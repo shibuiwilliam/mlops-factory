@@ -1,0 +1,65 @@
+# nlp / experiment contract v2 (C03, 2026-11-20). Adds a tuning section to v1;
+# every other value is copied from experiment.yaml (v1, unchanged). Human-owned values are not tunable (ADR-0069).
+schema_version: factory.contract.experiment/v2
+case: nlp
+owner:
+  role: model_operator
+  name: local-operator
+models:
+- id: tfidf-logreg
+  family: tfidf_logistic_regression
+  role: baseline
+  loader: skops
+- id: minilm-logreg
+  family: frozen_minilm_logistic_regression
+  role: comparison
+  loader: skops
+allowed_changes:
+- TF-IDFの語彙・n-gram（trainでfit）
+- 分類器の正則化
+- 最大token長
+forbidden_changes:
+- 本文のログ出力
+- 受入集合での語彙fit
+- MiniLMのfine-tune（標準では凍結）
+allowed_operations:
+- inspect
+- submit_trial
+- get_job
+- cancel_job
+- freeze
+- evaluate
+budgets:
+  lite:
+    max_trials_per_request: 3
+    max_trial_minutes: 10
+    max_request_minutes: 30
+    max_cpu_hours: 0.5
+    max_llm_usd_estimated: 2.0
+  standard:
+    max_trials_per_request: 8
+    max_trial_minutes: 30
+    max_request_minutes: 120
+    max_cpu_hours: 2.0
+    max_llm_usd_estimated: 5.0
+  extended:
+    max_trials_per_request: 12
+    max_trial_minutes: 60
+    max_request_minutes: 240
+    max_cpu_hours: 4.0
+    max_llm_usd_estimated: 10.0
+seeds:
+- 0
+- 1
+- 2
+device: cpu_or_mps_separate_trial
+tuning:
+  sampler: tpe
+  seed_policy: contract_seeds
+  trial_limit: budgets.max_trials_per_request
+  objective:
+    split: dev_validation
+    metric: average_precision
+    direction: maximize
+  pruner: none
+  parallelism: 1

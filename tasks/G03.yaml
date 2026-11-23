@@ -1,0 +1,86 @@
+# Task G03 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G03
+title: 人の配備許可と取消
+milestone: M2
+depends_on:
+- G02
+- C02
+- W01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/approval/**
+- src/mlops_factory/control/migrations/0006_*
+- tests/integration/test_approval.py
+- tests/scenarios/test_x18_permits.py
+- docs/dev/adr/0027-*
+inputs:
+- docs/dev/plan/m2.md#G03
+- docs/design/09-feedback-human.md
+- docs/design/10-security.md
+- src/mlops_factory/contracts/manifests.py#ReleasePermit
+- src/mlops_factory/policy/decide.py
+- src/mlops_factory/evaluation/report.py
+- src/mlops_factory/lineage/model_card.py
+outputs:
+- approval/permits.py（ReleasePermitの発行・取消・照合）
+- approval/app.py（loopbackの確認画面とAPI）
+- approval/audit.py（追記専用の監査）
+- control/migrations/0006_release_permits.sql
+- docs/dev/adr/0027-release-permits.md
+acceptance_scenarios:
+- id: G03-S1
+  description: 人が候補・評価・Model Card・復旧先を確認し、対象digest・target・現行release・期限に拘束した許可を出す
+  checks:
+  - tests/integration/test_approval.py::test_permit_binds_digests_target_release_and_expiry
+- id: G03-S2
+  description: agent tokenとoperator tokenを分け、エージェントの自己承認を拒否する
+  checks:
+  - tests/integration/test_approval.py::test_agent_cannot_approve_itself
+- id: G03-S3
+  description: 評価がpassでない候補、配備を阻止するunknownが残る契約の候補には許可を出さない
+  checks:
+  - tests/integration/test_approval.py::test_permit_requires_passing_evaluation_and_no_blocking_unknowns
+- id: G03-S4
+  description: 期限切れ・取消後のdeploy、承認後のmodel差替え、旧baselineへの許可流用を拒否し、理由と対象digestを監査する（X18）
+  checks:
+  - tests/scenarios/test_x18_permits.py::test_expired_revoked_or_swapped_permits_are_refused
+- id: G03-S5
+  description: 同じpermitの安全な再送は既存の結果を返す
+  checks:
+  - tests/integration/test_approval.py::test_permit_resend_returns_existing_result
+- id: G03-S6
+  description: 初回の人の包括設定を保存し、同じ設定を毎回質問し直さない
+  checks:
+  - tests/integration/test_approval.py::test_standing_settings_are_not_asked_again
+- id: G03-S7
+  description: 監査は追記専用で、改ざんを検知できる
+  checks:
+  - tests/integration/test_approval.py::test_audit_trail_is_append_only_and_tamper_evident
+- id: G03-S8
+  description: loopbackの最小画面で確認情報を表示し、operator tokenなしの操作を拒否する
+  checks:
+  - tests/integration/test_approval.py::test_review_page_shows_evidence_and_requires_operator_token
+- id: G03-S9
+  description: 統合時の追加：intakeを経ていない・古くなった評価証拠（evaluator変更、契約変更）では許可もdeploy照合も拒否する。CLIはtokenを出力しない
+  checks:
+  - tests/integration/test_approval.py::test_permit_refuses_unadmitted_or_stale_evaluation_evidence
+  - tests/integration/test_approval.py::test_permit_cli_never_prints_tokens
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_approval.py
+  - tests/scenarios/test_x18_permits.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/G03.json
+notes:
+- M2 batch 3（S03と並列）。migration番号0006はG03、0007はS03に割り当てる。実際のdeploy（route切替）はS05で、G03は許可の発行・取消・照合（S05が呼ぶ検査関数）までを担う

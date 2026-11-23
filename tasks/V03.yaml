@@ -1,0 +1,58 @@
+# Task V03 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: V03
+title: 画像・NLPのbackend実装（PyTorchとONNX Runtimeを測定して選ぶ）
+milestone: M7
+depends_on:
+- V01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/backends/torch_backend.py
+- src/mlops_factory/backends/onnx_backend.py
+- src/mlops_factory/cases/vision/predictor.py
+- src/mlops_factory/cases/nlp/predictor.py
+- pyproject.toml
+- uv.lock
+- tests/unit/test_v03_dl_backends.py
+- tests/integration/test_v03_dl_backends.py
+- docs/dev/report/m7-v03/**
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0070-tabular-models-and-serving-backends.md
+outputs:
+- 画像（小型CNN・MobileNet）とNLP（TF-IDF＋LogReg、MiniLM埋込み）のbackend。選定表の測定値に従い、PyTorch（safetensors）またはONNX Runtimeを使う
+- 'ONNXを採る場合: 学習・変換はPyTorch、推論はONNX Runtime。custom opとpickleを拒否し、変換前後の一致を検査する'
+acceptance_scenarios:
+- id: V03-S1
+  description: M5で固定したvision・nlpの候補が、変更後もロードでき予測のdigestが一致する（`legacy` backend）
+  checks:
+  - tests/integration/test_v03_dl_backends.py
+- id: V03-S2
+  description: 採用したbackendは、変換元との出力の差が契約の許容内で、遅延とRSSが測定として記録される（採用理由が測定値に基づく）
+  checks:
+  - tests/integration/test_v03_dl_backends.py
+- id: V03-S3
+  description: ONNXのcustom op・外部data・pickleは拒否される。MPSで失敗した試行をCPUで黙って続けない規則は不変
+  checks:
+  - tests/unit/test_v03_dl_backends.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_v03_dl_backends.py
+  - tests/integration/test_v03_dl_backends.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/V03.json
+notes:
+- 生のSMS・画像をログ・ツール出力へ出さない規則は不変（backendの例外メッセージにも出さない）
+- 2026-11-20に定義（ADR-0067）

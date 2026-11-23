@@ -1,0 +1,119 @@
+"""Task definition model: tasks/<ID>.yaml (docs/dev/plan/task-contract.md)."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import Field, StringConstraints, model_validator
+
+from mlops_factory.contracts.base import Digest, FactoryModel, NonEmptyStr, NonNegFloat, PosInt, Role
+
+TaskId = Annotated[str, StringConstraints(pattern=r"^[A-Z][0-9]{2}$")]
+TaskStatus = Literal["todo", "in_progress", "waiting_human", "blocked", "done"]
+# feature: develops something and is verified with the tests relevant to it only (ADR-0033).
+# regression: runs the whole offline suite at a milestone boundary; no feature task depends on it.
+TaskKind = Literal["feature", "regression"]
+# Repo-wide commands belong to regression tasks: in a feature task, an unrelated failure anywhere in
+# the repository would block the task (ADR-0033).
+REPO_WIDE_FACTORY_COMMANDS = ("check",)
+
+
+class Scenario(FactoryModel):
+    id: Annotated[str, StringConstraints(pattern=r"^[A-Z][0-9]{2}-S[0-9]{1,2}$")]
+    description: NonEmptyStr
+    # pytest node-id prefixes ("tests/x.py::test_y" or "tests/x.py"); every
+    # matching test must pass and at least one must run, else the scenario fails.
+    checks: Annotated[list[NonEmptyStr], Field(min_length=1)]
+
+
+FORBIDDEN_PYTEST_ARGS = (
+    "--deselect",
+    "-k",
+    "--ignore",
+    "--ignore-glob",
+    "-m",
+    "--lf",
+    "--last-failed",
+    "--sw",
+    "--stepwise",
+    "--co",
+    "--collect-only",
+    "-p",
+    "-c",
+    "--rootdir",
+    "-o",
+    "--override-ini",
+    "--noconftest",
+    "--confcutdir",
+    "--runxfail",
+    "-x",
+    "--exitfirst",
+    "--maxfail",
+)
+
+
+class VerifyCommand(FactoryModel):
+    name: NonEmptyStr
+    kind: Literal["pytest", "ruff", "mypy", "factory"]
+    args: list[NonEmptyStr] = []
+    # pytest only: run the tests carrying these explicit-only markers instead of excluding them.
+    # Only `isolated` (Docker containers, Q02/ADR-0059) may be selected; `real_claude` (cost) and
+    # `network` can never be selected by a task's verification.
+    explicit_markers: list[Literal["isolated"]] = []
+
+    @model_validator(mode="after")
+    def _no_deselection(self) -> VerifyCommand:
+        """A task cannot quietly drop tests from its own verification (review fix)."""
+        if self.kind == "pytest":
+            for a in self.args:
+                if a.split("=", 1)[0] in FORBIDDEN_PYTEST_ARGS:
+                    raise ValueError(f"pytest argument {a!r} is not allowed in verify commands")
+        elif self.explicit_markers:
+            raise ValueError("explicit_markers apply to pytest commands only")
+        return self
+
+
+class TaskBudget(FactoryModel):
+    max_minutes: NonNegFloat = 15
+    max_fixes: PosInt = 3
+    max_llm_usd_estimated: NonNegFloat = 2.0
+
+
+class TaskSpec(FactoryModel):
+    schema_version: Literal["factory.task/v1"]
+    id: TaskId
+    title: NonEmptyStr
+    milestone: Literal["M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"]
+    depends_on: list[TaskId]
+    status: TaskStatus
+    kind: TaskKind = "feature"
+    owner_role: Role
+    allowed_paths: list[NonEmptyStr]
+    inputs: list[NonEmptyStr]
+    outputs: Annotated[list[NonEmptyStr], Field(min_length=1)]
+    acceptance_scenarios: Annotated[list[Scenario], Field(min_length=1)]
+    verify_commands: Annotated[list[VerifyCommand], Field(min_length=1)]
+    budget: TaskBudget = TaskBudget()
+    protected_digests: dict[NonEmptyStr, Digest] = {}
+    evidence_refs: list[NonEmptyStr] = []
+    notes: list[NonEmptyStr] = []
+
+    @model_validator(mode="after")
+    def _consistency(self) -> TaskSpec:
+        if self.id in self.depends_on:
+            raise ValueError("task depends on itself")
+        if self.status == "done" and not self.evidence_refs:
+            raise ValueError("a done task must reference evidence")
+        if self.kind == "feature":
+            if not self.allowed_paths:
+                raise ValueError("a feature task must name the paths it may change")
+            for cmd in self.verify_commands:
+                if cmd.kind == "factory" and cmd.args and cmd.args[0] in REPO_WIDE_FACTORY_COMMANDS:
+                    raise ValueError(
+                        f"verify command {cmd.name!r} is repo-wide (factory {cmd.args[0]}): "
+                        "it belongs to a regression task (ADR-0033)"
+                    )
+        ids = [s.id for s in self.acceptance_scenarios]
+        if len(ids) != len(set(ids)) or any(not i.startswith(self.id + "-") for i in ids):
+            raise ValueError("scenario ids must be unique and prefixed with the task id")
+        return self

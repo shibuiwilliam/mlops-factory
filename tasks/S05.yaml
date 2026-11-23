@@ -1,0 +1,87 @@
+# Task S05 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: S05
+title: Blue-Green、route切替、rollback
+milestone: M2
+depends_on:
+- S03
+- S04
+- G03
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/release/**
+- src/mlops_factory/runtime/router.py
+- src/mlops_factory/batch/run.py
+- src/mlops_factory/control/migrations/0008_*
+- tests/integration/test_release.py
+- tests/scenarios/test_x10_blue_green.py
+- docs/dev/adr/0030-*
+inputs:
+- docs/dev/plan/m2.md#S05
+- docs/design/07-serving.md
+- src/mlops_factory/approval/permits.py#check_permit
+- src/mlops_factory/runtime/
+- src/mlops_factory/serving/records.py
+- contracts/cases/*/deployment.yaml
+outputs:
+- release/controller.py（Green起動・検査・切替・drain・rollback）
+- routerのversion付きroute（世代）
+- ReleaseManifestとpermitの使用記録
+- control/migrations/0008_releases.sql
+- docs/dev/adr/0030-blue-green-release.md
+acceptance_scenarios:
+- id: S05-S1
+  description: Greenに新bundleを起動し、warm-up・schema互換性・shadow検査を通してから切り替える
+  checks:
+  - tests/integration/test_release.py::test_green_is_warmed_checked_and_shadowed_before_switch
+- id: S05-S2
+  description: permitと期待route世代を照合して原子的にrouteを更新し、in-flightをdrainする
+  checks:
+  - tests/integration/test_release.py::test_switch_checks_permit_and_generation_and_drains_inflight
+- id: S05-S3
+  description: Green不健康・切替直前/直後のcrash・並行deploy・drain中のrequest・MLflow alias更新失敗から既知のrouteへ回復する（X10）
+  checks:
+  - tests/scenarios/test_x10_blue_green.py::test_crash_and_conflict_points_recover_a_known_route
+- id: S05-S4
+  description: routeが新旧不明にならず、既知版への復旧時間を実測する（初期SLO 30秒）
+  checks:
+  - tests/integration/test_release.py::test_rollback_within_slo_is_measured
+- id: S05-S5
+  description: permitの使用を記録し、同じpermitで再配備しない（rollback後の再利用を含む）
+  checks:
+  - tests/integration/test_release.py::test_permit_is_used_once
+- id: S05-S6
+  description: 旧bundleを復旧期間保持し、in-flight参照中のbundleを削除しない
+  checks:
+  - tests/integration/test_release.py::test_previous_release_is_kept_for_the_recovery_window
+- id: S05-S7
+  description: 誤答・5xxを含むrequest単位の記録から切替結果を説明でき、Registry aliasの変更だけで配備完了としない
+  checks:
+  - tests/integration/test_release.py::test_switch_outcome_is_explained_from_request_records
+- id: S05-S8
+  description: 未完了の冪等keyの再送を予約したreleaseへ回す
+  checks:
+  - tests/integration/test_release.py::test_unfinished_key_resend_goes_to_its_reserved_release
+- id: S05-S9
+  description: バッチjobの`release_id`を記録済みreleaseと照合し、別候補のreleaseへ出力を帰属させない（S03レビューからの申し送り）
+  checks:
+  - tests/integration/test_release.py::test_batch_release_id_must_match_a_recorded_release_of_its_candidate
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_release.py
+  - tests/scenarios/test_x10_blue_green.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/S05.json
+notes:
+- G03からの申し送り：check_permitへ渡すcurrent_releaseはS04のrelease記録から。permitは単回使用ではないのでS05で使用を記録する
+- S02からの申し送り：未完了keyの再送は今は409 release_mismatch。予約したreleaseへ回す

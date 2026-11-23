@@ -1,0 +1,112 @@
+{
+  "$defs": {
+    "PipelineStage": {
+      "additionalProperties": false,
+      "properties": {
+        "code_deps": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Code Deps",
+          "type": "array"
+        },
+        "depends_on": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+            "type": "string"
+          },
+          "title": "Depends On",
+          "type": "array"
+        },
+        "inputs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "params": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Params",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "code_deps",
+        "outputs"
+      ],
+      "title": "PipelineStage",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.pipeline.spec/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "case": {
+      "enum": [
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "common_code_deps": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Common Code Deps",
+      "type": "array"
+    },
+    "params_file": {
+      "title": "Params File",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "factory.pipeline.spec/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "stages": {
+      "items": {
+        "$ref": "#/$defs/PipelineStage"
+      },
+      "minItems": 1,
+      "title": "Stages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "case",
+    "params_file",
+    "stages"
+  ],
+  "title": "PipelineSpec",
+  "type": "object"
+}

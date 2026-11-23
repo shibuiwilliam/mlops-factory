@@ -1,0 +1,101 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Z01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:2c99aabd105fff696ec07cd1caa32af285481e0d5a18138da5f641aa893da95d",
+  "source_digest": "sha256:272be557d5360f73b9f61f42dc71d150360df8487b30c4c99abd99d299db507c",
+  "code_digest": "sha256:7f6edfe94a6e48bcc62ff9baaf75b6d6fa45e3eb47731c2c64291c270f7a2204",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T12:06:35.063313Z",
+  "ended_at": "2026-11-20T12:06:36.855634Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_z01_spike.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpyzqs4bs_/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.529,
+      "log_ref": ".factory/evidence/Z01/logs/20261120T120635063313-a2e2c11c-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Z01-S1",
+      "status": "pass",
+      "tests_matched": 32,
+      "tests_passed": 32,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Z01-S2",
+      "status": "pass",
+      "tests_matched": 32,
+      "tests_passed": 32,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Z01-S3",
+      "status": "pass",
+      "tests_matched": 32,
+      "tests_passed": 32,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Z01-S4",
+      "status": "pass",
+      "tests_matched": 32,
+      "tests_passed": 32,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Z01-S5",
+      "status": "pass",
+      "tests_matched": 32,
+      "tests_passed": 32,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K04": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 1.669,
+    "cpu_seconds": 3.055,
+    "tests": 32.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_z01_spike.py"
+      ],
+      "run": [
+        "tests/integration/test_z01_spike.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Z01/verify-20261120T120636855634Z-be4346d0.json"
+}

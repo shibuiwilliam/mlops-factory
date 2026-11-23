@@ -1,0 +1,58 @@
+# Task H05 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H05
+title: ハーネスの観測と失敗の回帰化
+milestone: M2
+depends_on:
+- H04
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/harness/trace.py
+- src/mlops_factory/harness/failures.py
+- tests/integration/test_harness_observe.py
+- docs/dev/runbooks/failure-regression.md
+- docs/dev/adr/0032-*
+inputs:
+- docs/dev/plan/m2.md#H05
+- docs/design/08-harness-loops.md
+- docs/dev/adr/0014-parallel-subagents.md#実践記録
+- src/mlops_factory/loops/
+outputs:
+- failure taxonomy
+- bounded trace
+- 回帰scenarioの登録手順（runbook）
+- docs/dev/adr/0032-harness-observability.md
+acceptance_scenarios:
+- id: H05-S1
+  description: 仕様不明・データ違反・実装bug・依存/環境・計算資源・統計的改善なし・ポリシー拒否を区別する
+  checks:
+  - tests/integration/test_harness_observe.py::test_failure_taxonomy_classifies_seven_kinds
+- id: H05-S2
+  description: traceは上限付きで、task・job・契約・候補のIDを含み、生データを含まない
+  checks:
+  - tests/integration/test_harness_observe.py::test_trace_is_bounded_and_carries_ids
+- id: H05-S3
+  description: 実際に起きた失敗3種以上（H06-R2・W01-R1・H01-R1など）が最小再現→修正→回帰検査として登録されている
+  checks:
+  - tests/integration/test_harness_observe.py::test_recorded_failures_have_regressions
+- id: H05-S4
+  description: harness自身の失敗を製品モデルの性能低下として集計しない
+  checks:
+  - tests/integration/test_harness_observe.py::test_harness_failures_are_not_model_regressions
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_harness_observe.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/H05.json
+notes:
+- M2の最後

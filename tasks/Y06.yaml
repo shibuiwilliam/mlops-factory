@@ -1,0 +1,59 @@
+# Task Y06 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y06
+title: コンソールの操作（停止・再開・取消・permit・review）と監査
+milestone: M7
+depends_on:
+- Y04
+- J03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/actions.py
+- src/mlops_factory/console/routes/**
+- console/src/**
+- tests/unit/test_y06_actions.py
+- tests/integration/test_y06_actions.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0071-management-console.md
+outputs:
+- 操作：kill switchの停止・解除（reason必須）、workflowの取消、permitの発行・失効、review queueの訂正・保留・承認。いずれも既存のmodule（`policy.decide`・permits・review）を呼び、判定を再実装しない
+- 全操作を監査logに残す（主体・役割・時刻・理由・対象のdigest）。確認画面で影響を表示する
+acceptance_scenarios:
+- id: Y06-S1
+  description: agentのtokenでは、どの操作も拒否される。人の役割でも、policyが許さない操作（自己承認・権限外）は拒否される
+  checks:
+  - tests/integration/test_y06_actions.py
+- id: Y06-S2
+  description: CSRF・Origin・二重送信が効き、同じ操作の再送は冪等。操作はすべて監査logに1行ずつ残り、後から改ざんを検出できる（append-onlyの限界は10-securityのとおり）
+  checks:
+  - tests/integration/test_y06_actions.py
+- id: Y06-S3
+  description: permitの発行は、評価報告と候補の両方のdigestを参照し、`inconclusive`の候補では発行できない（既存の規則と同じ）
+  checks:
+  - tests/unit/test_y06_actions.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y06_actions.py
+  - tests/integration/test_y06_actions.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y06.json
+notes:
+- ブラウザからの承認は、既存のreview画面（:8200）と同じリスクで、同じpolicyが判定する。新しい承認経路ではなく、同じ経路の別の入口
+- 2026-11-20に定義（ADR-0067）

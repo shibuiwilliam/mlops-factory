@@ -1,0 +1,60 @@
+# Task E03 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: E03
+title: 説明の証拠化と表示（model cardの節・配備許可画面・CLI）
+milestone: M4
+depends_on:
+- E01
+- G03
+- R02
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/lineage/model_card.py
+- src/mlops_factory/approval/app.py
+- src/mlops_factory/approval/review.py
+- tests/integration/test_explain_display.py
+- docs/dev/adr/0045-*
+inputs:
+- docs/design/13-explainability.md
+- docs/dev/adr/0042-explainability.md
+- docs/dev/adr/0043-explanation-library.md
+- docs/dev/plan/m4.md#E03
+- src/mlops_factory/explain/
+- src/mlops_factory/lineage/model_card.py
+- src/mlops_factory/approval/
+outputs:
+- model cardの説明の節（数値は説明報告から、未計算なら「未計算」）
+- 配備許可画面の大域説明の要約・状態・近道の疑い
+- CLI `factory explain report` / `factory explain local`（オーケストレータが統合）
+- docs/dev/adr/0045-explanation-display.md
+acceptance_scenarios:
+- id: E03-S1
+  description: model cardの説明の節の数値はすべて候補に添付した説明報告から出し、報告がなければ「未計算」と書いて埋めない。因果ではないことを明記する
+  checks:
+  - tests/integration/test_explain_display.py::test_model_card_explanation_section_comes_from_the_report
+- id: E03-S2
+  description: 配備許可画面が大域説明の要約・状態（unfaithfulを含む）・近道の疑いを表示し、説明は許可の判定条件を変えない
+  checks:
+  - tests/integration/test_explain_display.py::test_permit_desk_shows_explanations_without_changing_the_decision
+- id: E03-S3
+  description: '`factory explain report --candidate`と`factory explain local`が、報告の作成・添付と局所説明を行い、別の候補・壊れた束を拒否する'
+  checks:
+  - tests/integration/test_explain_display.py::test_explain_cli_reports_and_refuses_bad_candidates
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_explain_display.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/E03.json
+notes:
+- 利用者の指示で追加（ADR-0042）。`lineage/model_card.py`はR02、`approval/`はG03のコード。変更後にR02・G03を再検証する

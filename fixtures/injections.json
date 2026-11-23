@@ -1,0 +1,95 @@
+{
+ "anomaly/dirty.csv": [
+  {
+   "column": "Torque [Nm]",
+   "count": 7,
+   "kind": "missing",
+   "rows": [
+    3,
+    49,
+    80,
+    117,
+    221,
+    275,
+    280
+   ]
+  },
+  {
+   "column": "Type",
+   "count": 3,
+   "kind": "unknown_category",
+   "rows": [
+    41,
+    134,
+    150
+   ],
+   "value": "X"
+  },
+  {
+   "count": 4,
+   "kind": "duplicate",
+   "rows": [
+    58,
+    92,
+    125,
+    293
+   ]
+  }
+ ],
+ "forecast/future_leak.csv": [
+  {
+   "column": "leak_next_cnt",
+   "count": 498,
+   "horizon": 1,
+   "kind": "future_feature",
+   "rows": "all but last"
+  }
+ ],
+ "fraud/delayed_labels.csv": [
+  {
+   "count": 7,
+   "extra_days": 10,
+   "kind": "label_delay",
+   "late": [
+    167,
+    316,
+    394,
+    400
+   ],
+   "never": [
+    5,
+    70,
+    114
+   ],
+   "rows": [
+    5,
+    70,
+    114,
+    167,
+    316,
+    394,
+    400
+   ]
+  }
+ ],
+ "nlp/edge_cases.tsv": [
+  {
+   "count": 2,
+   "kind": "long_text",
+   "length": 5000,
+   "rows": [
+    74,
+    75
+   ]
+  },
+  {
+   "count": 3,
+   "kind": "edge_rows",
+   "rows": [
+    80,
+    81,
+    82
+   ]
+  }
+ ]
+}

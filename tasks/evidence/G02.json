@@ -1,0 +1,156 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:edefa753f5e8d9a499a8e5e94065dc8ddca87707c69581b26236f1f03de9911f",
+  "source_digest": "sha256:94d96847c05cf4016934385a87ebb5dcde1e017dc4525e0357dd45f3a7d58a2b",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-15T14:07:01.977549Z",
+  "ended_at": "2026-11-15T14:07:27.722140Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_acceptance.py",
+        "tests/scenarios/test_x19_evaluator_tamper.py",
+        "tests/integration/test_acceptance_cli.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp75ginsbq/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 25.459,
+      "log_ref": ".factory/evidence/G02/logs/20261115T140701-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G02-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S2",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S5",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S6",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S7",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S8",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S9",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S10",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G02-S11",
+      "status": "pass",
+      "tests_matched": 5,
+      "tests_passed": 5,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G01": "done",
+    "R02": "done",
+    "W03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 25.662,
+    "cpu_seconds": 66.259,
+    "tests": 16.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_acceptance.py",
+        "tests/scenarios/test_x19_evaluator_tamper.py",
+        "tests/integration/test_acceptance_cli.py"
+      ],
+      "run": [
+        "tests/integration/test_acceptance.py",
+        "tests/scenarios/test_x19_evaluator_tamper.py",
+        "tests/integration/test_acceptance_cli.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G02/verify-20261115T140727722140Z-5a761de6.json"
+}

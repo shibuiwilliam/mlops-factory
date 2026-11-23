@@ -1,0 +1,723 @@
+{
+  "$defs": {
+    "CallCount": {
+      "additionalProperties": false,
+      "properties": {
+        "batches": {
+          "minimum": 0,
+          "title": "Batches",
+          "type": "integer"
+        },
+        "evaluations": {
+          "minimum": 0,
+          "title": "Evaluations",
+          "type": "integer"
+        },
+        "max_batch": {
+          "exclusiveMinimum": 0,
+          "title": "Max Batch",
+          "type": "integer"
+        },
+        "max_evaluations": {
+          "exclusiveMinimum": 0,
+          "title": "Max Evaluations",
+          "type": "integer"
+        },
+        "planned_evaluations": {
+          "minimum": 0,
+          "title": "Planned Evaluations",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "evaluations",
+        "batches",
+        "planned_evaluations",
+        "max_evaluations",
+        "max_batch"
+      ],
+      "title": "CallCount",
+      "type": "object"
+    },
+    "CheckResult": {
+      "additionalProperties": false,
+      "properties": {
+        "ci_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ci High"
+        },
+        "ci_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ci Low"
+        },
+        "detail": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "n": {
+          "default": 0,
+          "minimum": 0,
+          "title": "N",
+          "type": "integer"
+        },
+        "name": {
+          "enum": [
+            "completeness",
+            "dummy",
+            "deletion",
+            "model_randomization",
+            "stability",
+            "sample"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive",
+            "not_applicable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "status",
+        "detail"
+      ],
+      "title": "CheckResult",
+      "type": "object"
+    },
+    "FallbackSummary": {
+      "additionalProperties": false,
+      "description": "How often the candidate answered with its own fallback rule on the sampled rows (E02).",
+      "properties": {
+        "by_unit": {
+          "items": {
+            "$ref": "#/$defs/UnitFallback"
+          },
+          "minItems": 1,
+          "title": "By Unit",
+          "type": "array"
+        },
+        "names": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+            "type": "string"
+          },
+          "title": "Names",
+          "type": "array"
+        },
+        "reference_rows": {
+          "minimum": 0,
+          "title": "Reference Rows",
+          "type": "integer"
+        },
+        "rows": {
+          "minimum": 0,
+          "title": "Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "names",
+        "rows",
+        "reference_rows",
+        "by_unit"
+      ],
+      "title": "FallbackSummary",
+      "type": "object"
+    },
+    "Interval": {
+      "additionalProperties": false,
+      "description": "Bootstrap percentile interval (evaluation.bootstrap). `reason` says why bounds are missing.",
+      "properties": {
+        "ci_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ci High"
+        },
+        "ci_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ci Low"
+        },
+        "level": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Level",
+          "type": "number"
+        },
+        "method": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Method",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "resamples": {
+          "minimum": 0,
+          "title": "Resamples",
+          "type": "integer"
+        },
+        "undefined": {
+          "minimum": 0,
+          "title": "Undefined",
+          "type": "integer"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "ci_low",
+        "ci_high",
+        "level",
+        "method",
+        "resamples",
+        "undefined"
+      ],
+      "title": "Interval",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "MethodRef": {
+      "additionalProperties": false,
+      "description": "One method used, with the parameters that determine its numbers.",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "params": {
+          "default": {},
+          "patternProperties": {
+            "^[a-z0-9][a-z0-9_.:\\-]{0,127}$": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "version": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "MethodRef",
+      "type": "object"
+    },
+    "MetricRef": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "enum": [
+            "maximize",
+            "minimize"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "params": {
+          "default": {},
+          "patternProperties": {
+            "^[a-z0-9][a-z0-9_.:\\-]{0,127}$": {
+              "type": "number"
+            }
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "direction",
+        "value"
+      ],
+      "title": "MetricRef",
+      "type": "object"
+    },
+    "SampleRef": {
+      "additionalProperties": false,
+      "properties": {
+        "available_rows": {
+          "exclusiveMinimum": 0,
+          "title": "Available Rows",
+          "type": "integer"
+        },
+        "file": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "File",
+          "type": "string"
+        },
+        "negatives": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Negatives"
+        },
+        "positives": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Positives"
+        },
+        "row_ids": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Row Ids",
+          "type": "string"
+        },
+        "rows": {
+          "exclusiveMinimum": 0,
+          "title": "Rows",
+          "type": "integer"
+        },
+        "split": {
+          "const": "dev",
+          "default": "dev",
+          "title": "Split",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "available_rows",
+        "rows",
+        "row_ids"
+      ],
+      "title": "SampleRef",
+      "type": "object"
+    },
+    "UnitFallback": {
+      "additionalProperties": false,
+      "properties": {
+        "switches": {
+          "minimum": 0,
+          "title": "Switches",
+          "type": "integer"
+        },
+        "unit": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "switches"
+      ],
+      "title": "UnitFallback",
+      "type": "object"
+    },
+    "UnitImportance": {
+      "additionalProperties": false,
+      "properties": {
+        "mean_abs_contribution": {
+          "minimum": 0,
+          "title": "Mean Abs Contribution",
+          "type": "number"
+        },
+        "mean_contribution": {
+          "title": "Mean Contribution",
+          "type": "number"
+        },
+        "negative_share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Negative Share",
+          "type": "number"
+        },
+        "permutation_importance": {
+          "$ref": "#/$defs/Interval"
+        },
+        "positive_share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Positive Share",
+          "type": "number"
+        },
+        "share_of_abs_contribution": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Share Of Abs Contribution",
+          "type": "number"
+        },
+        "unit": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "permutation_importance",
+        "mean_abs_contribution",
+        "mean_contribution",
+        "positive_share",
+        "negative_share",
+        "share_of_abs_contribution"
+      ],
+      "title": "UnitImportance",
+      "type": "object"
+    },
+    "UnitReference": {
+      "additionalProperties": false,
+      "description": "An explanation unit and the reference that replaces it (an aggregate such as the dev median,\nor a rule such as \"removed\"; never a row's value).",
+      "properties": {
+        "rule": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Rule",
+          "type": "string"
+        },
+        "unit": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/JsonValue",
+          "default": null
+        }
+      },
+      "required": [
+        "unit",
+        "rule"
+      ],
+      "title": "UnitReference",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.explanation.report/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "calls": {
+      "$ref": "#/$defs/CallCount"
+    },
+    "candidate": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Candidate",
+      "type": "string"
+    },
+    "case": {
+      "enum": [
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/CheckResult"
+      },
+      "minItems": 1,
+      "title": "Checks",
+      "type": "array"
+    },
+    "data_contract": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Data Contract",
+      "type": "string"
+    },
+    "evaluation_contract": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Evaluation Contract",
+      "type": "string"
+    },
+    "explainer": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Explainer",
+      "type": "string"
+    },
+    "fallback": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FallbackSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "importance": {
+      "items": {
+        "$ref": "#/$defs/UnitImportance"
+      },
+      "minItems": 1,
+      "title": "Importance",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Limitations",
+      "type": "array"
+    },
+    "methods": {
+      "items": {
+        "$ref": "#/$defs/MethodRef"
+      },
+      "minItems": 1,
+      "title": "Methods",
+      "type": "array"
+    },
+    "metric": {
+      "$ref": "#/$defs/MetricRef"
+    },
+    "model_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Model Id",
+      "type": "string"
+    },
+    "prediction_mean": {
+      "title": "Prediction Mean",
+      "type": "number"
+    },
+    "profile": {
+      "enum": [
+        "lite",
+        "standard",
+        "extended"
+      ],
+      "title": "Profile",
+      "type": "string"
+    },
+    "reasons": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Reasons",
+      "type": "array"
+    },
+    "reference_prediction": {
+      "title": "Reference Prediction",
+      "type": "number"
+    },
+    "sample": {
+      "$ref": "#/$defs/SampleRef"
+    },
+    "schema_version": {
+      "const": "factory.explanation.report/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seed": {
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "split_manifest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Split Manifest",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "faithful",
+        "unfaithful",
+        "inconclusive"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "unit_references": {
+      "items": {
+        "$ref": "#/$defs/UnitReference"
+      },
+      "minItems": 1,
+      "title": "Unit References",
+      "type": "array"
+    },
+    "unit_set": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Unit Set",
+      "type": "string"
+    },
+    "units": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Units",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "candidate",
+    "case",
+    "model_id",
+    "explainer",
+    "methods",
+    "unit_set",
+    "units",
+    "unit_references",
+    "split_manifest",
+    "data_contract",
+    "evaluation_contract",
+    "sample",
+    "seed",
+    "profile",
+    "metric",
+    "prediction_mean",
+    "reference_prediction",
+    "importance",
+    "checks",
+    "status",
+    "reasons",
+    "limitations",
+    "calls"
+  ],
+  "title": "ExplanationReport",
+  "type": "object"
+}

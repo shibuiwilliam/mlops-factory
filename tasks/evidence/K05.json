@@ -1,0 +1,94 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:cd3c5f402f471f123134d162adee4dfcfeeaeb66bf4294b66587b9953211347e",
+  "source_digest": "sha256:62c3ca0dfb3d7cb7163b244953ccd64353fdbcb60ff94ecb963f47735c161489",
+  "code_digest": "sha256:e5b74729489fd6a736cc4ff7ca038696ba24f7b1a25c018a41c6787f03d24af7",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-22T10:37:03.146287Z",
+  "ended_at": "2026-11-22T10:37:05.823446Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k05_m7_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmploce2ip2/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.225,
+      "log_ref": ".factory/evidence/K05/logs/20261122T103703146287-836fc90e-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K05-S1",
+      "status": "pass",
+      "tests_matched": 71,
+      "tests_passed": 71,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K05-S2",
+      "status": "pass",
+      "tests_matched": 71,
+      "tests_passed": 71,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K05-S3",
+      "status": "pass",
+      "tests_matched": 71,
+      "tests_passed": 71,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Z01": "done",
+    "J04": "done",
+    "J05": "done",
+    "N03": "done",
+    "M02": "done",
+    "M03": "done",
+    "V03": "done",
+    "V04": "done",
+    "Y07": "done",
+    "Q05": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 2.496,
+    "cpu_seconds": 6.202,
+    "tests": 71.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k05_m7_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_k05_m7_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K05/verify-20261122T103705823446Z-c776eadd.json"
+}

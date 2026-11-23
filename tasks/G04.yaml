@@ -1,0 +1,82 @@
+# Task G04 — see docs/dev/plan/m3.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G04
+title: 受入評価の5ケース対応（信頼側のrequest builderとadapter、評価器の新版）
+milestone: M3
+depends_on:
+- G01
+- G02
+- G03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/evaluation/**
+- tests/integration/test_acceptance_cases.py
+- docs/dev/adr/0035-*
+inputs:
+- docs/dev/plan/m3.md#G04
+- docs/design/06-evaluation.md
+- docs/dev/adr/0022-evaluation-gates.md
+- docs/dev/adr/0024-acceptance-evaluator.md
+- docs/dev/adr/0034-m3-case-interfaces.md
+- src/mlops_factory/interfaces/cases.py
+- src/mlops_factory/interfaces/evaluation.py
+- contracts/cases/*/data.yaml
+- contracts/cases/*/evaluation.yaml
+- src/mlops_factory/data/split.py
+- src/mlops_factory/data/cases.py
+outputs:
+- evaluation/のfraud・forecast・recommendation・vision・nlpの受入adapter（信頼側のrequest builder、label・truth、slice、cluster/block/day、凍結値の読取り）
+- 一覧型の予測（ranking）と一覧型の出力dtypeの厳密な照合
+- 評価器の新版（`interfaces/cases.py`を評価器のdigestに含める。anomalyの既存証拠は書き換えない）
+- docs/dev/adr/0035-acceptance-for-all-cases.md
+acceptance_scenarios:
+- id: G04-S1
+  description: 信頼側のrequest builderが`interfaces/cases.py`の規則（fraud H1–H3、forecast F1–F3、recommendation R1–R3、vision
+    V1、nlp N1）を、エージェント側のコードをimportせずに実装する。未来の取引・未来のlabel・起点以後の観測・as_of以後の明細を1件注入しても、requestへ入らない
+  checks:
+  - tests/integration/test_acceptance_cases.py::test_trusted_builders_follow_the_history_rules
+  - tests/integration/test_acceptance_cases.py::test_injected_future_rows_never_reach_a_request
+- id: G04-S2
+  description: ケースごとのtruthと評価母集団：fraudは合成truth、forecastは欠測targetを除外して件数をcoverageへ記録、recommendationは期間内の顧客ごとの最初のbasket（catalog外の正解itemを削除しない）、visionは公式label、nlpはspam。labelは予測を集め終えてから復号する
+  checks:
+  - tests/integration/test_acceptance_cases.py::test_truth_and_population_per_case
+- id: G04-S3
+  description: 評価契約のCI（fraudは顧客cluster、forecastは日block、recommendationは顧客）とslice・dayをgateへ渡し、凍結値（fraudの閾値と日次上限、nlpの閾値、recommendationのcatalog
+    size、visionのclass数）を候補manifestから読む
+  checks:
+  - tests/integration/test_acceptance_cases.py::test_ci_keys_slices_and_frozen_parameters_reach_the_gate
+- id: G04-S4
+  description: 一覧型の予測（`list[str]`）と出力dtype（`list[str]`・`list[float]`）を候補の出力schemaと厳密に照合し、要素の型違い・重複・長さ違いを拒否する
+  checks:
+  - tests/integration/test_acceptance_cases.py::test_list_outputs_are_checked_strictly
+- id: G04-S5
+  description: 閾値が未決（unknown）の契約では判定をinconclusiveにし、理由に未決の項目を挙げる（passにもfailにもしない）
+  checks:
+  - tests/integration/test_acceptance_cases.py::test_unknown_thresholds_make_the_verdict_inconclusive
+- id: G04-S6
+  description: 評価器のdigestに`interfaces/cases.py`と新しいmoduleが入り、新版として登録できる。anomalyの受入（G02の検査）は変わらず通る
+  checks:
+  - tests/integration/test_acceptance_cases.py::test_evaluator_digest_covers_the_case_interfaces
+  - tests/integration/test_acceptance.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_acceptance_cases.py
+  - tests/integration/test_acceptance.py
+budget:
+  max_minutes: 20
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/G04.json
+notes:
+- M3 batch 1（G04・U02–U06を並列開発、ADR-0014・ADR-0034）。U02–U06（候補の作り手）とは別の実装役が書く（評価器の独立性）
+- 評価器は保護された評価器である。変更は新しい版として登録し、anomalyの既存の評価報告・証拠を遡って書き換えない
+- 候補を使う縦断（5ケースの固定候補をG02+G04で受入評価する）はU07で行う。G04では信頼側のbuilder・adapterを、合成のfixture表と検査用のpredictorで確かめる
+- 変更後にオーケストレータがG02・G03を`factory task sweep`で再検証する（ADR-0033）

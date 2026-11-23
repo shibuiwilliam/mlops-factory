@@ -1,0 +1,93 @@
+# Task S02 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: S02
+title: 推論イベント・冪等性・durable記録
+milestone: M2
+depends_on:
+- S01
+- W01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/serving/**
+- src/mlops_factory/control/migrations/0005_*
+- tests/integration/test_prediction_records.py
+- tests/scenarios/test_x07_x08_prediction_retry.py
+- docs/dev/adr/0025-*
+inputs:
+- docs/dev/plan/m2.md#S02
+- docs/design/07-serving.md
+- docs/design/10-security.md
+- src/mlops_factory/contracts/manifests.py#PredictionEvent
+- src/mlops_factory/control/db.py
+- src/mlops_factory/control/crash.py
+- src/mlops_factory/serving/app.py
+outputs:
+- serving/records.py（予約・完了記録・再送応答）
+- serving/events.py（PredictionEventのexport）
+- app.pyへの記録の結合（記録不能なら503）
+- control/migrations/0005_prediction_records.sql
+- docs/dev/adr/0025-prediction-records.md
+acceptance_scenarios:
+- id: S02-S1
+  description: 推論前にrequest key・入力digest・release/routeを予約し、成功予測は同期durable記録の後に応答する
+  checks:
+  - tests/integration/test_prediction_records.py::test_success_is_recorded_before_response
+- id: S02-S2
+  description: 同じkey・同じ入力の再送は同じpredictionを返し、入力違いのkey再利用は409（X07の同時再送を含む）
+  checks:
+  - tests/integration/test_prediction_records.py::test_same_key_same_input_returns_same_prediction
+  - tests/scenarios/test_x07_x08_prediction_retry.py::test_concurrent_resend_x07
+- id: S02-S3
+  description: 記録基盤の停止・disk fullでは503とし、未記録の200を返さない
+  checks:
+  - tests/integration/test_prediction_records.py::test_record_failure_returns_503
+- id: S02-S4
+  description: commit後・応答前の終了は再送で既存予測を返し、記録前の終了は成功を残さない（X08）
+  checks:
+  - tests/scenarios/test_x07_x08_prediction_retry.py::test_crash_after_commit_before_response_x08
+  - tests/scenarios/test_x07_x08_prediction_retry.py::test_crash_before_record_leaves_no_success
+- id: S02-S5
+  description: 未完了予約の再開は予約したreleaseを使い、in-flight参照中のbundleを削除しない
+  checks:
+  - tests/integration/test_prediction_records.py::test_resumed_reservation_uses_reserved_release
+  - tests/integration/test_prediction_records.py::test_inflight_bundle_is_pinned
+- id: S02-S6
+  description: eventにraw入力・秘密を含めない（input_refと特徴量要約のみ）
+  checks:
+  - tests/integration/test_prediction_records.py::test_events_carry_no_raw_inputs_or_secrets
+- id: S02-S7
+  description: eventのexportは冪等で、二重eventを作らない
+  checks:
+  - tests/integration/test_prediction_records.py::test_event_export_is_idempotent
+- id: S02-S8
+  description: timeout・errorは予約側へ記録し、本番workerは推論記録なしでは提供しない（実装役が追加）
+  checks:
+  - tests/integration/test_prediction_records.py::test_timeouts_and_errors_are_recorded_on_the_reservation
+  - tests/integration/test_prediction_records.py::test_worker_main_serves_only_with_prediction_records
+- id: S02-S9
+  description: レビュー指摘の回帰：releaseでないmodelの記録を拒否、記録できない出力ではreadyにしない、要約は宣言された数値fieldだけ
+  checks:
+  - tests/integration/test_prediction_records.py::test_store_refuses_a_model_that_is_not_its_release
+  - tests/integration/test_prediction_records.py::test_unrecordable_output_keeps_the_worker_unready
+  - tests/integration/test_prediction_records.py::test_summary_uses_only_declared_fields_with_a_permissive_predictor
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_prediction_records.py
+  - tests/scenarios/test_x07_x08_prediction_retry.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/S02.json
+notes:
+- M2 batch 2（G02と並列）。routeはS05まで単一releaseの固定設定（route_generation 0）で扱う
+- S01の記録の継ぎ目：`create_app(..., recorder=)`の`recorder.record(InferenceOutcome)`が応答前に呼ばれ、失敗は503。timeoutした要求は継ぎ目に渡らない（ADR-0023の統合時の追加）。timeout・errorの記録は、S02の予約側で残す
+- 記録はcontrol台帳（`.factory/control.sqlite`、W01のdb）へmigration 0005で追加する。書込みに時間上限を設ける（記録が返らないと要求のslotが解放されない）
+- S01のtest file（test_serving.py・test_serving_anomaly.py）はS01が持つ。servingのコードを変えたらS01を再検証する（ADR-0033、2026-11-15）

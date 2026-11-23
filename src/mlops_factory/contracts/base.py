@@ -1,0 +1,154 @@
+"""Shared types for contracts, manifests and events (C01).
+
+Every document is a frozen pydantic model that forbids unknown fields.
+Values that are not yet decided are an explicit `Unknown` with an owner,
+the task that resolves them and the operations they block; they are never
+filled with plausible guesses (docs/design/05-contracts-evidence.md).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from enum import StrEnum
+from pathlib import PurePosixPath
+from typing import Annotated, Any, Literal
+
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+)
+
+from mlops_factory.canonical import digest_json
+
+CaseId = Literal["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"]
+CASES: tuple[str, ...] = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+
+NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_.:\-]{0,127}$")]
+Digest = Annotated[str, StringConstraints(pattern=r"^sha256:[0-9a-f]{64}$")]
+NonNegFloat = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+PosFloat = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+NonNegInt = Annotated[int, Field(ge=0)]
+PosInt = Annotated[int, Field(gt=0)]
+Probability = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+def _to_utc(value: datetime) -> datetime:
+    return value.astimezone(UTC)
+
+
+UtcDateTime = Annotated[AwareDatetime, AfterValidator(_to_utc)]
+"""Timezone-aware datetime normalized to UTC. Naive values (timezone unknown) are rejected."""
+
+
+def _rel_path(value: str) -> str:
+    p = PurePosixPath(value)
+    if p.is_absolute() or ".." in p.parts or value.startswith("~") or "\\" in value or not value:
+        raise ValueError(f"must be a project-relative POSIX path without '..': {value!r}")
+    return p.as_posix()
+
+
+RelPath = Annotated[str, AfterValidator(_rel_path)]
+
+
+class Role(StrEnum):
+    business_owner = "business_owner"
+    data_owner = "data_owner"
+    model_operator = "model_operator"
+    factory_admin = "factory_admin"
+    reviewer = "reviewer"
+    evaluation_owner = "evaluation_owner"
+    agent = "agent"
+    service = "service"
+
+
+class Operation(StrEnum):
+    """The closed set of operations. There is no free-form command operation."""
+
+    inspect = "inspect"
+    fetch = "fetch"
+    submit_trial = "submit_trial"
+    get_job = "get_job"
+    cancel_job = "cancel_job"
+    freeze = "freeze"
+    evaluate = "evaluate"
+    approve_release = "approve_release"
+    revoke_permit = "revoke_permit"
+    deploy = "deploy"
+    rollback = "rollback"
+    submit_batch = "submit_batch"
+    append_feedback = "append_feedback"
+    review = "review"
+    delete_data = "delete_data"
+    stop = "stop"
+    change_budget = "change_budget"
+    change_contract = "change_contract"
+    change_evaluator = "change_evaluator"
+    edit_source = "edit_source"
+    egress = "egress"
+
+
+class FactoryModel(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        str_strip_whitespace=True,
+        validate_default=True,
+        use_enum_values=False,
+        ser_json_inf_nan="strings",
+    )
+
+    def content_digest(self) -> str:
+        # python-mode dump keeps datetimes/enums, so canonical.py formats them (ADR-0004)
+        return digest_json(self.model_dump(mode="python", by_alias=True))
+
+
+class Unknown(FactoryModel):
+    """An explicitly undecided value. It must say who resolves it and what it blocks."""
+
+    unknown: Literal[True] = True
+    owner: Role
+    resolution_task: Annotated[str, StringConstraints(pattern=r"^[A-Z][0-9]{2}$")]
+    blocks: Annotated[list[Operation], Field(min_length=1)]
+    note: NonEmptyStr
+
+
+class Owner(FactoryModel):
+    role: Role
+    name: NonEmptyStr
+
+
+class MetricSpec(FactoryModel):
+    name: Identifier
+    direction: Literal["maximize", "minimize"]
+    unit: NonEmptyStr
+    definition: NonEmptyStr
+
+
+def iter_unknowns(value: Any, path: str = "$") -> Iterator[tuple[str, Unknown]]:
+    """Yield (json-path, Unknown) for every unknown value inside a model."""
+    if isinstance(value, Unknown):
+        yield path, value
+    elif isinstance(value, BaseModel):
+        for name in type(value).model_fields:
+            yield from iter_unknowns(getattr(value, name), f"{path}.{name}")
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from iter_unknowns(v, f"{path}.{k}")
+    elif isinstance(value, list | tuple):
+        for i, v in enumerate(value):
+            yield from iter_unknowns(v, f"{path}[{i}]")
+
+
+def blocked_operations(value: Any) -> dict[Operation, list[str]]:
+    """Operations that must stop because of unknown values, with the paths that block them."""
+    out: dict[Operation, list[str]] = {}
+    for path, unk in iter_unknowns(value):
+        for op in unk.blocks:
+            out.setdefault(op, []).append(path)
+    return out

@@ -1,0 +1,63 @@
+# Task U07 — see docs/dev/plan/m3.md. Status is canonical here.
+schema_version: factory.task/v1
+id: U07
+title: M3の縦断（5ケースの固定候補の受入評価と、builderの相互照合）
+milestone: M3
+depends_on:
+- G04
+- U02
+- U03
+- U04
+- U05
+- U06
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- tests/integration/test_m3_cases.py
+- src/mlops_factory/testing/m3.py
+- docs/dev/adr/0041-*
+inputs:
+- docs/dev/plan/m3.md#U07
+- docs/dev/adr/0034-m3-case-interfaces.md
+- docs/dev/adr/0035-acceptance-for-all-cases.md
+- src/mlops_factory/testing/
+- src/mlops_factory/evaluation/acceptance.py
+outputs:
+- 5ケースの縦断検査（fixtureの学習→基準と比較の固定→G02+G04の受入評価→報告）
+- エージェント側と信頼側のrequest builderの相互照合
+- docs/dev/adr/0041-m3-end-to-end.md
+acceptance_scenarios:
+- id: U07-S1
+  description: fraud・forecast・recommendation・vision・nlpのそれぞれで、小fixtureから基準と比較を学習・固定し、G02の受入評価（G04のadapter）が両方を同じ受入行で推論して報告を保存する。閾値が未決なので判定はinconclusiveで、理由に未決の項目が出る
+  checks:
+  - tests/integration/test_m3_cases.py::test_each_case_is_evaluated_end_to_end
+- id: U07-S2
+  description: 同じfixtureで、各ケースのエージェント側のbuilder（U02–U06）と信頼側のbuilder（G04）が同一のrequestを作る（canonical JSONで一致）
+  checks:
+  - tests/integration/test_m3_cases.py::test_agent_and_trusted_builders_agree
+- id: U07-S3
+  description: 6ケースすべてで`factory smoke --case <case>`が終了コード0で縦断する
+  checks:
+  - tests/integration/test_m3_cases.py::test_smoke_runs_for_all_six_cases
+- id: U07-S4
+  description: 受入行のない分割（既定のforecast fixtureはdevで終わる）は、intakeの記録（holdoutの枠）を作る前に`acceptance_data`で拒否する（U07の照合から）
+  checks:
+  - tests/integration/test_m3_cases.py::test_an_empty_holdout_is_refused_before_a_slot_is_used
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '6'
+  - tests/integration/test_m3_cases.py
+budget:
+  max_minutes: 20
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/U07.json
+notes:
+- M3 batch 2（batch 1の完了後）。ケースの縦断のうち受入評価の部分を、U02–U06とG04の両方がdoneになってから確かめる
+- 実データの受入評価（`factory acceptance`）は閾値が人に決まるまでinconclusiveのため、このtaskでは小fixtureで機構を確かめる

@@ -1,0 +1,25 @@
+# Budget caps (W03). Changing this file is a protected change (new version and an
+# independent acceptance check; CLAUDE.md §2). The dev-loop values are provisional
+# verification values; the operator sets them from the real usage plan. The CLI's
+# `--max-budget-usd` is a client-side estimate, not a billing limit, so the
+# session scope keeps its own cap and a reserve margin.
+schema_version: factory.policy.budgets/v1
+version: 1
+dimensions:
+  trials: {unit: count, paid: false}
+  wall_seconds: {unit: seconds, paid: false}
+  cpu_seconds: {unit: seconds, paid: false}
+  evaluations: {unit: count, paid: false}
+  fixes: {unit: count, paid: false}
+  llm_usd_estimated: {unit: USD (client estimate), paid: true}
+dev_loop:
+  per_task: {wall_seconds: 900, fixes: 3, llm_usd_estimated: 2.0}
+  session: {llm_usd_estimated: 10.0}
+  reserve_margin_ratio: 0.2
+profiles:
+  lite: {trials: 3, wall_seconds: 1800, cpu_seconds: 3600}
+  standard: {trials: 8, wall_seconds: 7200, cpu_seconds: 28800}
+  extended: {trials: 12, wall_seconds: 14400, cpu_seconds: 57600}
+acceptance:
+  per_request_candidates: 2
+  per_holdout_candidates: 10

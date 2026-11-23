@@ -1,0 +1,79 @@
+# Task S09 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: S09
+title: オンラインのA/B割付と記録の一致（routerの実験文書・workerの割付記録・fallback・6ケース）
+milestone: M4
+depends_on:
+- S06
+- S08
+- G03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/abtest/**
+- src/mlops_factory/runtime/router.py
+- src/mlops_factory/serving/app.py
+- src/mlops_factory/serving/records.py
+- src/mlops_factory/release/controller.py
+- src/mlops_factory/control/migrations/0013_ab_online.sql
+- tests/integration/test_abtest_online.py
+- docs/dev/adr/0053-*
+inputs:
+- docs/design/07-serving.md
+- docs/dev/plan/m4.md#S09
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/adr/0049-ab-design-and-analysis.md
+- docs/dev/adr/0052-runtime-release-integration.md
+- docs/dev/adr/0025-prediction-records.md
+- docs/dev/adr/0029-local-runtime.md
+- docs/dev/adr/0030-blue-green-release.md
+- src/mlops_factory/abtest/
+- src/mlops_factory/runtime/router.py
+- src/mlops_factory/serving/
+- src/mlops_factory/release/
+- src/mlops_factory/testing/m3.py
+outputs:
+- routerが、route文書（1つのrelease、Blue-Green）とは別の実験文書を読み、S06の安定割付でsubjectを腕へ割り付けて、その腕のworkerへ送る
+- workerが割付（experiment_id・subject・arm・確率）を推論記録に残し、自分のreleaseでない腕の割付を拒否する
+- 処置の腕が答えないときは対照で答え、fallbackとして記録する（当初の割付は書き換えない）。実験中のdeploy・rollbackの拒否（事前許可の緊急停止を除き、その場合は実験をstoppedとして記録する）
+- 実験の開始・停止（処置の候補の配備許可、S06の固定計画、両腕のready）と、exposure・outcomeの受付
+- docs/dev/adr/0053-online-ab.md
+acceptance_scenarios:
+- id: S09-S1
+  description: 全6ケースで、割付と実際の推論記録のrelease・candidate・modelが一致する（各ケースで両腕に要求が届く）
+  checks:
+  - tests/integration/test_abtest_online.py::test_assignment_matches_the_recorded_model_for_every_case
+- id: S09-S2
+  description: routerの停止・再起動と実験文書の再読込みで割付が変わらない。subject不明は計画どおりに扱う
+  checks:
+  - tests/integration/test_abtest_online.py::test_assignment_is_stable_across_router_restarts
+- id: S09-S3
+  description: 処置の腕が止まると対照で答えてfallbackを記録し、ITTの割付は変わらず、SRM・exposure欠損が解析で見える
+  checks:
+  - tests/integration/test_abtest_online.py::test_failed_treatment_falls_back_and_is_visible
+- id: S09-S4
+  description: 実験の開始は、処置の候補の有効な配備許可・固定計画・両腕のreadyを要する。実験中のdeploy・rollbackは拒否され、緊急停止は実験をstoppedとして記録する
+  checks:
+  - tests/integration/test_abtest_online.py::test_experiment_needs_a_permit_and_blocks_releases_while_active
+- id: S09-S5
+  description: exposure（実際に表示・採用された）とoutcomeを予測生成と区別して受け付け、重複・未知の予測IDを拒否する
+  checks:
+  - tests/integration/test_abtest_online.py::test_exposure_and_outcome_are_recorded_apart_from_predictions
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_abtest_online.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/S09.json
+notes:
+- 2026-11-16に定義（S06から分割、ADR-0048）。router・serving・controllerを変えるので、主セッションがS01・S02・S04・S05・S08・E04を再検証する
+- 6ケースの推論はtesting.m3.shared_trainedの学習済みfixtureで行い、テストのために学習し直さない

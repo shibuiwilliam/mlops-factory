@@ -1,0 +1,79 @@
+# Task S04 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: S04
+title: 起動・停止・再起動の統合
+milestone: M2
+depends_on:
+- W04
+- S01
+- S02
+- S03
+- R01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/runtime/**
+- tests/integration/test_runtime.py
+- docs/dev/adr/0029-*
+inputs:
+- docs/dev/plan/m2.md#S04
+- docs/design/02-mac-runtime.md
+- docs/design/07-serving.md
+- docs/design/11-commands.md
+- src/mlops_factory/tracking/server.py
+- src/mlops_factory/serving/worker.py
+- src/mlops_factory/approval/app.py
+- src/mlops_factory/control/executor.py
+- src/mlops_factory/control/operations.py
+outputs:
+- runtime/supervisor.py（依存順の起動・ready待ち・停止・再起動）
+- runtime/manifest.py（port・pid・開始時刻・所有token）
+- runtime/router.py（単一routeの最小router。S05がBlue/Greenへ拡張）
+- runtime/exclusive.py（学習・負荷試験の排他）
+- docs/dev/adr/0029-local-runtime.md
+acceptance_scenarios:
+- id: S04-S1
+  description: MLflow・control/review・router・workerを依存順に起動し、ready後にだけURLを表示する
+  checks:
+  - tests/integration/test_runtime.py::test_demo_starts_services_in_order_and_prints_urls
+- id: S04-S2
+  description: runtime manifestがport・process owner・開始時刻を保持し、所有を照合できる
+  checks:
+  - tests/integration/test_runtime.py::test_runtime_manifest_records_owned_processes
+- id: S04-S3
+  description: 学習と負荷試験を排他にする
+  checks:
+  - tests/integration/test_runtime.py::test_training_and_load_test_are_exclusive
+- id: S04-S4
+  description: 起動→HTTP予測→batch実行→停止→再起動で、DB・成果物・予算が保存される
+  checks:
+  - tests/integration/test_runtime.py::test_start_predict_batch_stop_restart_keeps_state
+- id: S04-S5
+  description: SIGINT後に所有プロセスが残らず、他案件のプロセスを停止しない
+  checks:
+  - tests/integration/test_runtime.py::test_sigint_leaves_no_owned_process_and_spares_foreign
+- id: S04-S6
+  description: 二重起動を拒否する
+  checks:
+  - tests/integration/test_runtime.py::test_double_start_is_refused
+- id: S04-S7
+  description: 人の承認待ちでは`waiting_human`とreview URLを出し、待機を成功した配備として扱わない
+  checks:
+  - tests/integration/test_runtime.py::test_waiting_human_is_not_a_deploy
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_runtime.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/S04.json
+notes:
+- M2。routerはS05まで単一release。G03のcheck_permitへ渡すcurrent_releaseの出所（release記録）をS04で用意し、S05がpermitの使用記録（単回使用）を追加する
+- '`make demo`・`make stop`のCLI（共有file）はオーケストレータが統合する'

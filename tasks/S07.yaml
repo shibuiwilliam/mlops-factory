@@ -1,0 +1,56 @@
+# Task S07 — see docs/dev/plan/m3.md. Status is canonical here.
+schema_version: factory.task/v1
+id: S07
+title: 推論記録の入力digestを鍵付きにする（短い本文の辞書逆引きを防ぐ）
+milestone: M3
+depends_on:
+- S02
+- U06
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/serving/records.py
+- tests/security/test_record_digests.py
+- docs/dev/adr/0047-*
+inputs:
+- docs/dev/adr/0025-prediction-records.md
+- docs/design/10-security.md
+- docs/dev/plan/m3.md#S07
+- src/mlops_factory/serving/records.py
+outputs:
+- 推論記録の要求・record単位の入力digestを、operator領域の鍵によるHMAC-SHA256にする（鍵の版を記録に残す）
+- docs/dev/adr/0047-keyed-record-digests.md
+acceptance_scenarios:
+- id: S07-S1
+  description: 記録の入力digestが鍵付き（HMAC-SHA256）で、鍵を知らなければ既知の文の辞書から逆引きできない（素のSHA-256と一致しない）
+  checks:
+  - tests/security/test_record_digests.py::test_record_digests_resist_dictionary_lookup
+- id: S07-S2
+  description: 同じ鍵では同じ入力が同じdigestになり、冪等keyの照合（同じkeyで別の入力は拒否）が従来どおり働く。鍵の版が記録に残る
+  checks:
+  - tests/security/test_record_digests.py::test_idempotency_still_detects_a_different_input
+- id: S07-S3
+  description: 鍵はoperator領域に0600で一度だけ作られ、記録・log・エラー文・Claude向けの出力に鍵が出ない。鍵が読めなければ記録をdurableにできないので503（黙って素のdigestへ戻らない）
+  checks:
+  - tests/security/test_record_digests.py::test_key_is_private_and_missing_key_fails_closed
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/security/test_record_digests.py
+  - tests/integration/test_prediction_records.py
+  - tests/scenarios/test_x07_x08_prediction_retry.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/S07.json
+notes:
+- U06のレビューで見つかった（S02の記録は素のSHA-256で、短い本文や公開コーパスの本文は辞書で逆引きできる）。M3 batch 2でU07と並行に行う
+- '`serving/records.py`はS02のコード。変更後にS02・S04・S05を再検証する'
+- 統合でオーケストレータが`control/db.py`（WAL切替の再試行、W01）、`serving/app.py`の注記（S01）、`test_prediction_records.py`（S02）・`test_release.py`（S05）の照合をkey付きに直した。W01・S01・S02・S05を再検証する

@@ -1,0 +1,96 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:211b1399632f7020527850faeb9c0afb5a6b555762adaba2932cc2ee33f08d7b",
+  "source_digest": "sha256:54c4496a38e2d741cb3033bb6b820b96d292c006d8de30f44de54389eca808b5",
+  "code_digest": "sha256:481ed8bf73de3dcf903b147179d57a7601496d82305408851b6158ded78e3f87",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T13:19:07.737605Z",
+  "ended_at": "2026-11-20T13:19:11.817545Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y01_console_security.py",
+        "tests/integration/test_y01_console_app.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmplkccja42/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.79,
+      "log_ref": ".factory/evidence/Y01/logs/20261120T131907737605-bad207c3-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y01-S1",
+      "status": "pass",
+      "tests_matched": 108,
+      "tests_passed": 108,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y01-S2",
+      "status": "pass",
+      "tests_matched": 108,
+      "tests_passed": 108,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y01-S3",
+      "status": "pass",
+      "tests_matched": 106,
+      "tests_passed": 106,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y01-S4",
+      "status": "pass",
+      "tests_matched": 106,
+      "tests_passed": 106,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 3.959,
+    "cpu_seconds": 10.13,
+    "tests": 214.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y01_console_security.py",
+        "tests/integration/test_y01_console_app.py"
+      ],
+      "run": [
+        "tests/unit/test_y01_console_security.py",
+        "tests/integration/test_y01_console_app.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y01/verify-20261120T131911817545Z-3d366904.json"
+}

@@ -1,0 +1,76 @@
+# Task W02 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: W02
+title: 制限付きjob executor
+milestone: M1
+depends_on:
+- W01
+- H01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/control/**
+- src/mlops_factory/testing/**
+- tests/**
+- docs/dev/adr/0009-*
+- tests/integration/test_executor.py
+inputs:
+- docs/dev/plan/m1.md#W02
+- docs/design/08-harness-loops.md
+outputs:
+- control/executor.py（registry・env allowlist・監視・TERM→KILL・分類・quarantine・所有判定）
+- control/operations.py
+- testing/procs.py・run_supervisor.py
+acceptance_scenarios:
+- id: W02-S1
+  description: 検証済みoperationをargvで起動し、環境をallowlist化
+  checks:
+  - tests/integration/test_executor.py::test_unregistered_operation_and_shell_like_args_refused
+  - tests/integration/test_executor.py::test_child_environment_is_allowlisted
+  - tests/integration/test_executor.py::test_success_keeps_outputs
+  - tests/integration/test_m1_review_regressions.py::test_result_manifest_must_stay_inside_and_be_non_empty
+- id: W02-S2
+  description: 子が孫を起動しても、取消でgroupと子孫を止める
+  checks:
+  - tests/integration/test_executor.py::test_grandchildren_are_stopped
+  - tests/integration/test_executor.py::test_term_ignoring_child_is_killed_after_grace
+- id: W02-S3
+  description: ログの無限増殖・hang・wall time超過・RSS超過を止めて分類
+  checks:
+  - tests/integration/test_executor.py::test_log_flood_is_capped
+  - tests/integration/test_executor.py::test_hang_without_heartbeat_is_stopped
+  - tests/integration/test_executor.py::test_wall_timeout
+  - tests/integration/test_executor.py::test_rss_cap
+- id: W02-S4
+  description: MPS相当のdevice失敗とOOM相当の異常終了を分類し、CPUで黙って継続しない
+  checks:
+  - tests/integration/test_executor.py::test_device_error_is_a_failure_not_a_silent_cpu_retry
+  - tests/integration/test_executor.py::test_external_sigkill_is_oom_like
+  - tests/integration/test_m1_review_regressions.py::test_exit_zero_after_cancel_request_is_cancelled
+- id: W02-S5
+  description: 部分成果物を隔離する
+  checks:
+  - tests/integration/test_executor.py::test_failure_quarantines_partial_outputs
+- id: W02-S6
+  description: SIGINT・親の終了で状態を保存し、所有していないプロセスを停止しない
+  checks:
+  - tests/integration/test_executor.py::test_sigint_to_supervisor_cancels_owned_jobs_and_saves_state
+  - tests/integration/test_executor.py::test_parent_death_leaves_state_for_recovery_and_ownership_is_checked
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests/integration/test_executor.py
+  - tests/integration/test_m1_review_regressions.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/W02.json
+notes:
+- ADR-0017のレビュー指摘の回帰検査を追加（2026-11-14）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

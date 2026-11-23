@@ -1,0 +1,73 @@
+# Task Q03 — see docs/dev/plan/m5.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Q03
+title: Macの性能・資源・再現性（負荷測定の道具・profileの実測・再学習による再現の確認）
+milestone: M5
+depends_on:
+- U01
+- U02
+- U03
+- U04
+- U05
+- U06
+- S05
+- S06
+- Q02
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/bench/**
+- tests/integration/test_bench.py
+- docs/dev/adr/0063-*
+inputs:
+- docs/dev/plan/m5.md#Q03
+- docs/dev/adr/0059-m5-plan.md
+- docs/design/02-mac-runtime.md
+- contracts/cases/*/deployment.yaml
+- docs/dev/adr/0003-dependency-lock-and-spike.md
+- docs/dev/adr/0029-local-runtime.md
+- docs/dev/adr/0030-blue-green-release.md
+- src/mlops_factory/profiles.py
+- src/mlops_factory/runtime/
+- src/mlops_factory/release/
+outputs:
+- bench/：固定の要求率と時間（tabular 5 req/s、vision・NLP 1 req/s、各120秒が既定）で推論workerまたはrouterへ負荷をかけ、p50・p95・5xx率・入力の大きさ・warm-up・件数・同時数・機種を記録する。cold
+  load、warm predict、batch、rollbackの時間、process群のRSS・保存量を別々に測る
+- SLOの判定は配備契約（`slo`）から読み、未達は未達として記録する（事後に緩めない）
+- 再現の確認：同じCPU・lock・snapshotで候補を再学習し、由来（digest）・実行・指標と結論を分けて比べる。CPUの数値の許容差は事前に校正し、PyTorchの非決定性は追加seedとCIで評価する
+- CLI（`bench/cli.py`のTyper app。主セッションが`bench`として登録する）。実測は主セッションが静かな機械で行い、docs/dev/report/に記録する
+- docs/dev/adr/0063-benchmarks-and-reproducibility.md
+acceptance_scenarios:
+- id: Q03-S1
+  description: 負荷の実行が、要求率・時間・入力の大きさ・warm-up・件数・同時数・機種とともに、p50・p95・5xx率を記録する
+  checks:
+  - tests/integration/test_bench.py::test_load_run_records_latency_errors_and_conditions
+- id: Q03-S2
+  description: cold load・warm predict・batch・rollbackの時間とRSS・保存量を別々に測る
+  checks:
+  - tests/integration/test_bench.py::test_phases_and_resources_are_measured_separately
+- id: Q03-S3
+  description: SLOの判定を配備契約から読み、未達を未達として記録し、事後の緩和を拒否する
+  checks:
+  - tests/integration/test_bench.py::test_slo_verdicts_come_from_the_contract_and_misses_are_recorded
+- id: Q03-S4
+  description: 再学習の再現を、由来・実行・指標と結論に分けて判定し、事前に校正した許容差とseedのばらつきを使う
+  checks:
+  - tests/integration/test_bench.py::test_reproduction_separates_provenance_execution_and_conclusions
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_bench.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Q03.json
+notes:
+- 2026-11-19に定義（ADR-0059）。testは小さなfixtureで機構だけを確かめる。実測（120秒の負荷、6ケースの再学習）は通常のtestに入れない

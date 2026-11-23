@@ -1,0 +1,85 @@
+# Task T07 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: T07
+title: M7の全件回帰検査
+milestone: M7
+depends_on:
+- Z01
+- H09
+- C03
+- M01
+- M02
+- M03
+- V01
+- V02
+- V03
+- V04
+- J01
+- J02
+- J03
+- J04
+- J05
+- N01
+- N02
+- N03
+- Y01
+- Y02
+- Y03
+- Y04
+- Y05
+- Y06
+- Y07
+- Q05
+- K05
+status: done
+kind: regression
+owner_role: agent
+allowed_paths: []
+inputs:
+- docs/dev/adr/0033-task-scoped-verification.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/plan/m7.md
+- docs/dev/runbooks/parallel-development.md
+outputs:
+- オフラインの全件検査と静的検査の証拠（tasks/evidence/T07.json）
+acceptance_scenarios:
+- id: T07-S1
+  description: 単体・性質検査がすべて通る
+  checks:
+  - tests/unit/
+  - tests/property/
+- id: T07-S2
+  description: 統合検査がすべて通る
+  checks:
+  - tests/integration/
+- id: T07-S3
+  description: 故障注入シナリオがすべて通る
+  checks:
+  - tests/scenarios/
+- id: T07-S4
+  description: security検査がすべて通る
+  checks:
+  - tests/security/
+verify_commands:
+- name: pytest (offline, all tiers)
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests
+- name: factory check (format, lint, types, schema drift)
+  kind: factory
+  args:
+  - check
+  - --workers
+  - '8'
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/T07.json
+notes:
+- 2026-11-20に定義（ADR-0067）
+- M7のfeature taskがすべてdoneになってから、編集が止まった状態で単独に実行する（ADR-0033・ADR-0064）

@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:8a7e012af0e9aa4e0bc9282598327d7fe0f2f024b628c06ff17ef5fe534a4a93",
+  "source_digest": "sha256:48c503ea9ca839889a4418011e22dae7f839e4027975d7e6fcb6083f2e3a7177",
+  "code_digest": "sha256:c1096054288f871214fc36fe92aa6395e9bb983e8bf603ba4f2108af19489a13",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T22:12:12.584489Z",
+  "ended_at": "2026-11-20T22:12:27.923022Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v02_tabular_backends.py",
+        "tests/integration/test_v02_tabular_backends.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpy1dcg4vt/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 14.912,
+      "log_ref": ".factory/evidence/V02/logs/20261120T221212584489-3d67faf3-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V02-S1",
+      "status": "pass",
+      "tests_matched": 39,
+      "tests_passed": 39,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V02-S2",
+      "status": "pass",
+      "tests_matched": 39,
+      "tests_passed": 39,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V02-S3",
+      "status": "pass",
+      "tests_matched": 42,
+      "tests_passed": 42,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V01": "done",
+    "M01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 15.227,
+    "cpu_seconds": 44.99,
+    "tests": 81.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v02_tabular_backends.py",
+        "tests/integration/test_v02_tabular_backends.py"
+      ],
+      "run": [
+        "tests/unit/test_v02_tabular_backends.py",
+        "tests/integration/test_v02_tabular_backends.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V02/verify-20261120T221227923022Z-39cdd449.json"
+}

@@ -1,0 +1,71 @@
+# Task C01 — see docs/dev/plan/m0.md. Status is canonical here.
+schema_version: factory.task/v1
+id: C01
+title: 契約とmanifestのschema
+milestone: M0
+depends_on:
+- B02
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/canonical.py
+- src/mlops_factory/contracts/**
+- contracts/schemas/**
+- fixtures/contracts/**
+- src/mlops_factory/testing/examples.py
+- docs/dev/adr/0004-*
+- tests/**
+- tests/unit/test_contracts.py
+- tests/property/test_canonical.py
+inputs:
+- docs/dev/plan/m0.md#C01
+- docs/design/05-contracts-evidence.md
+outputs:
+- 6契約・9 manifest/event・taskのPydanticモデル
+- contracts/schemas/v1/*.schema.json
+- fixtures/contracts/invalid/*
+- docs/dev/adr/0004-contracts-and-canonical-json.md
+acceptance_scenarios:
+- id: C01-S1
+  description: valid文書がparseでき、commitしたJSON Schemaがモデルと一致
+  checks:
+  - tests/unit/test_contracts.py::test_valid_examples_parse
+  - tests/unit/test_contracts.py::test_committed_json_schemas_match_code
+- id: C01-S2
+  description: 単位欠落・負の予算・timezone不明・unknown必須項目・余計な任意コマンド等を拒否
+  checks:
+  - tests/unit/test_contracts.py::test_invalid_documents_rejected
+  - tests/unit/test_contracts.py::test_invalid_fixture_files
+- id: C01-S3
+  description: 循環digest・自己申告digestを検出
+  checks:
+  - tests/unit/test_contracts.py::test_reference_chain_is_acyclic_and_self_reference_detected
+  - tests/unit/test_contracts.py::test_reference_cycle_reported_for_claimed_digests
+- id: C01-S4
+  description: canonical JSONとhashの安定性（property）
+  checks:
+  - tests/property/test_canonical.py
+  - tests/unit/test_contracts.py::test_model_digest_follows_adr_datetime_format
+- id: C01-S5
+  description: unknownは所有者と解決taskを持ち、依存する操作だけを止める
+  checks:
+  - tests/unit/test_contracts.py::test_unknown_values_block_only_their_operations
+  - tests/unit/test_contracts.py::test_utc_normalization
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_contracts.py
+  - tests/property/test_canonical.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/C01.json
+notes:
+- ADR-0008のレビュー指摘の回帰検査を受入シナリオへ追加（2026-11-14）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

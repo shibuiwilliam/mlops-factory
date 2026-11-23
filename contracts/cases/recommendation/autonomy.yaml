@@ -1,0 +1,99 @@
+# recommendation / autonomy contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.autonomy/v1
+case: recommendation
+owner:
+  role: factory_admin
+  name: local-operator
+standing_grants:
+- id: recommendation-agent-dev
+  actor_role: agent
+  operations:
+  - inspect
+  - fetch
+  - submit_trial
+  - get_job
+  - cancel_job
+  - freeze
+  - evaluate
+  - submit_batch
+  - edit_source
+  - egress
+  scope:
+    paths:
+    - src/**
+    - tests/**
+    - pipelines/**
+    - docs/**
+    - tasks/**
+    - fixtures/**
+    - scripts/**
+    - assets/**
+    - Makefile
+    - pyproject.toml
+    - uv.lock
+    - README.md
+    domains: &id001
+    - archive.ics.uci.edu
+    - fashion-mnist.s3-website.eu-central-1.amazonaws.com
+    - huggingface.co
+    cases:
+    - recommendation
+  granted_by: factory_admin
+  granted_at: '2026-11-14T00:00:00Z'
+  expires_at: '2027-02-14T00:00:00Z'
+  requires_budget: true
+- id: recommendation-service-ops
+  actor_role: service
+  operations:
+  - get_job
+  - cancel_job
+  - deploy
+  - rollback
+  - submit_batch
+  - append_feedback
+  - stop
+  scope:
+    cases:
+    - recommendation
+  granted_by: factory_admin
+  granted_at: '2026-11-14T00:00:00Z'
+  expires_at: '2027-02-14T00:00:00Z'
+  requires_budget: false
+human_decisions:
+- item: loss-assumptions
+  description: 損失・費用の仮定を確定する
+  owner_role: business_owner
+  status: pending
+- item: data-rights
+  description: 資産台帳のlicense・利用条件を確認する（未確認のlicenseを安全と断定しない）
+  owner_role: data_owner
+  status: pending
+- item: evaluation-thresholds
+  description: G01でdevから閾値を確定する
+  owner_role: evaluation_owner
+  status: pending
+- item: release-permits
+  description: 候補ごとの配備許可（digest・期限付き）
+  owner_role: model_operator
+  status: pending
+pre_authorized:
+- stop
+- rollback
+allowed_egress_domains: *id001
+protected_paths:
+- contracts/**
+- src/mlops_factory/evaluation/**
+- src/mlops_factory/policy/**
+- src/mlops_factory/harness/**
+- src/mlops_factory/control/**
+- .claude/**
+- tasks/*.yaml
+- tasks/evidence/**
+- assets/audit-exceptions.yaml
+stop_conditions:
+- 予算・時間の上限到達
+- kill switch
+- 同一失敗2回
+- 保護版digestの変更
+- unknown値による操作のblock

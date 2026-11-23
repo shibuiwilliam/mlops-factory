@@ -1,0 +1,229 @@
+{
+ "comparison": {
+  "result": "within_target",
+  "scope": "four measured components at fixture scale; not the whole Factory (see not_measured_items)"
+ },
+ "components": {
+  "console": {
+   "how": "RssSampler over the console process; load: a signed-in session, 120 reads",
+   "idle_rss_bytes": 117096448,
+   "os_reread_rss_bytes": 247545856,
+   "peak_rss_bytes": 247545856,
+   "pids": [
+    18179
+   ],
+   "roles_peak_bytes": {
+    "console": 247545856
+   },
+   "samples": 55,
+   "status": "measured"
+  },
+  "pipeline_worker": {
+   "how": "RssSampler over the worker and its descendants (the stage process included)",
+   "idle_rss_bytes": 129744896,
+   "os_reread_rss_bytes": 136511488,
+   "peak_rss_bytes": 258211840,
+   "pids": [
+    16527,
+    19724,
+    19919,
+    19951,
+    20112,
+    20179
+   ],
+   "roles_peak_bytes": {
+    "pipeline_worker": 258211840
+   },
+   "samples": 53,
+   "status": "measured"
+  },
+  "serving_worker": {
+   "how": "RssSampler over the serving worker; load: 40 predictions after 5 warm-ups",
+   "idle_rss_bytes": 265388032,
+   "os_reread_rss_bytes": 269238272,
+   "peak_rss_bytes": 269238272,
+   "pids": [
+    18591
+   ],
+   "roles_peak_bytes": {
+    "serving_worker": 269238272
+   },
+   "samples": 53,
+   "status": "measured"
+  },
+  "temporal_server": {
+   "how": "RssSampler over the server process tree (idle: max of 12 samples over 3 s; peak: during a pipeline run and the other load)",
+   "idle_rss_bytes": 131874816,
+   "os_reread_rss_bytes": 151109632,
+   "peak_rss_bytes": 151109632,
+   "pids": [
+    16520
+   ],
+   "roles_peak_bytes": {
+    "temporal_server": 151109632
+   },
+   "samples": 55,
+   "status": "measured"
+  }
+ },
+ "concurrent_idle_bytes": 644104192,
+ "concurrent_peak_bytes": 804405248,
+ "finding_for_human": null,
+ "load_average": [
+  13.1904296875,
+  17.16064453125,
+  16.982421875
+ ],
+ "machine": {
+  "arch": "arm64",
+  "cores_logical": 18,
+  "cores_performance": 6,
+  "cores_physical": 18,
+  "cpu": "Apple M5 Max",
+  "model": "Mac17,7",
+  "os": "macOS 27.0.1",
+  "python": "3.12.9",
+  "ram_bytes": 137438953472
+ },
+ "measured_at": "2026-11-22T18:10:18+0900",
+ "not_measured_items": {
+  "api_router_supervisor": "the inference router and the runtime supervisor are not started here",
+  "case_models": "the fixture pipeline and a toy candidate were used, not the six cases' real models",
+  "long_run_growth": "the longest run here is minutes; growth over hours is not observed",
+  "mlflow_server": "the MLflow tracking server (a Factory process of the full stack) is not started here",
+  "mps": "the MPS device is not used by any path measured here (CPU only)",
+  "serving_worker_jobs_on": "the `--jobs on` serving worker (V04) needs a router and a Temporal job queue; this test measures the plain serving worker that the job path wraps",
+  "x86_64": "no Intel Mac is available; only arm64 was run"
+ },
+ "over_target": false,
+ "pipeline_run": {
+  "state": "succeeded",
+  "training_runs": 1
+ },
+ "predictions": 40,
+ "profile": "lite",
+ "profile_table": {
+  "extended": {
+   "concurrent_within": true,
+   "target_bytes": 10737418240,
+   "within": true
+  },
+  "lite": {
+   "concurrent_within": true,
+   "target_bytes": 2147483648,
+   "within": true
+  },
+  "standard": {
+   "concurrent_within": true,
+   "target_bytes": 6442450944,
+   "within": true
+  }
+ },
+ "sampling": {
+  "interval_s": 0.25,
+  "limit": "RSS is sampled every 0.25 s; a spike shorter than that can be missed, so a peak is a lower bound of the true peak"
+ },
+ "schema_version": "factory.m7-resources/v1",
+ "serving_cold_load_s": 2.9314,
+ "storage": {
+  "console_project": {
+   "by_dir_bytes": {
+    "backups": 0,
+    "checkpoints": 0,
+    "control.sqlite": 708608,
+    "control.sqlite-shm": 32768,
+    "control.sqlite-wal": 1384352,
+    "data": 88370,
+    "events": 0,
+    "evidence": 0,
+    "jobs": 0,
+    "lineage": 100127,
+    "locks": 0,
+    "logs": 0,
+    "mlflow": 1618664,
+    "models": 0,
+    "objects": 3862884,
+    "operator": 26627,
+    "quarantine": 0,
+    "reports": 10230,
+    "runtime": 0,
+    "secrets": 32,
+    "tuning": 114688,
+    "work": 648312
+   },
+   "cap_bytes": 3221225472,
+   "factory_bytes": 8595662,
+   "within_cap": true
+  },
+  "pipeline_project": {
+   "by_dir_bytes": {
+    "backups": 0,
+    "checkpoints": 0,
+    "control.sqlite": 712704,
+    "control.sqlite-shm": 32768,
+    "control.sqlite-wal": 0,
+    "data": 29774,
+    "events": 0,
+    "evidence": 0,
+    "jobs": 0,
+    "lineage": 0,
+    "locks": 0,
+    "logs": 0,
+    "mlflow": 0,
+    "models": 0,
+    "objects": 0,
+    "operator": 0,
+    "quarantine": 0,
+    "reports": 0,
+    "runtime": 0,
+    "temporal": 713903,
+    "work": 45000
+   },
+   "cap_bytes": 3221225472,
+   "factory_bytes": 1534149,
+   "within_cap": true
+  },
+  "serving_project": {
+   "by_dir_bytes": {
+    "backups": 0,
+    "bench": 0,
+    "checkpoints": 0,
+    "control.sqlite": 4096,
+    "control.sqlite-shm": 32768,
+    "control.sqlite-wal": 3007632,
+    "data": 88256,
+    "events": 0,
+    "evidence": 0,
+    "jobs": 0,
+    "lineage": 26157,
+    "locks": 0,
+    "logs": 0,
+    "mlflow": 1618664,
+    "models": 0,
+    "objects": 590823,
+    "operator": 12316,
+    "quarantine": 0,
+    "reports": 0,
+    "runtime": 0,
+    "work": 648310
+   },
+   "cap_bytes": 3221225472,
+   "factory_bytes": 6029022,
+   "within_cap": true
+  },
+  "temporal_db_bytes_pipeline_project": {
+   "cap_bytes": 3221225472,
+   "factory_bytes": 712704,
+   "note": "temporal.db alone",
+   "within_cap": true
+  }
+ },
+ "sum_of_peaks_bytes": 926105600,
+ "target_bytes": 2147483648,
+ "temporal": {
+  "address_kind": "loopback",
+  "version": "1.6.1"
+ },
+ "unmeasured_components": [],
+ "verdict": "partial_not_all_measured"
+}

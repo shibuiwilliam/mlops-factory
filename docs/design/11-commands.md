@@ -1,0 +1,24 @@
+# コマンド契約と引継ぎ
+
+> CLAUDE.md §12 から分割（2026-11-14）。目的・制約の正本の一部であり、要約はCLAUDE.mdにある。
+
+以下は`docs/dev/PLAN.md`のタスクで実装する公開インターフェースであり、現時点では存在しない。
+
+| コマンド | 約束する動作 |
+|---|---|
+| `make setup PROFILE=lite` | このprojectのlockから環境を構築。ネットワーク利用を明示 |
+| `make doctor PROFILE=lite` | 機種、依存、容量、port、device、Claude CLIを診断。秘密を出さない |
+| `make check` | format/lint/type/schema/短いunit・property検査。ネットワーク不要 |
+| `make fetch CASE=anomaly` | 許可した公開資産だけを取得しmanifest化 |
+| `make smoke CASE=anomaly PROFILE=lite` | 小さなfixtureで縦断検査。通常はClaude不要 |
+| `make demo CASE=anomaly PROFILE=lite` | 取得済み実データ/合成データで学習からローカル起動までを実践 |
+| `make verify TASK=H01` | taskのDoDと対象シナリオを検査し証拠を出力 |
+| `make loop TASK=U02` | 上限付きClaude開発ループを一つ実行 |
+| `make stop` | このFactoryが所有するプロセスだけを停止し状態を保存 |
+| `make acceptance CASE=anomaly` | 固定候補の受入評価。配備許可は別に必要 |
+
+`make demo`は人の承認待ちがあればreview URLと再開方法を出して`waiting_human`へ遷移する。待機を成功した配備として扱わない。全6ケースの実行と人の実操作による受入は最終タスクで行う。
+
+引継ぎにはtask ID、変更、実行コマンド、終了コード、evidence参照、未解決事項、次の操作を残す。実装計画と受入シナリオの正本は[PLAN.md](../dev/PLAN.md)と`docs/dev/plan/`、タスク状態の正本は`tasks/<ID>.yaml`。
+
+**M7で追加した入口（実装済み）**：`factory temporal start｜stop｜status｜worker｜run｜reconcile｜workflow`（`workflow`は`status`・`cancel`）、`factory pipeline init｜run`（実行基盤はTemporal。`pipeline status`・`cancel`は作っていない）、`factory tune run｜status｜records｜report`（anomalyとforecastだけ）、`factory console serve｜openapi`、`factory console-check`・`factory console-e2e`（開発用。`make console-check`・`make console-e2e`も同じ）、`factory batch submit｜purge-inputs`（workflowで実行）。非同期推論API（`/v1/jobs`）は`--jobs on`で起動したserving worker（`python -m mlops_factory.serving.worker`）だけが提供し、`factory serve`からは指定できない。未実装の入口は、明示的にnonzeroを返す。詳細は[m7-results](../dev/report/m7-results.md)と[m7.md](../dev/plan/m7.md)。

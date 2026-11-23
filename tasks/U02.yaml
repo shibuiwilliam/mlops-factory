@@ -1,0 +1,104 @@
+# Task U02 — see docs/dev/plan/m3.md. Status is canonical here.
+schema_version: factory.task/v1
+id: U02
+title: 不正検知（as-of履歴特徴・金額ルール・重み付きモデル）
+milestone: M3
+depends_on:
+- D03
+- G01
+- G02
+- S01
+- S02
+- S03
+- S04
+- U01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cases/fraud/**
+- src/mlops_factory/testing/fraud.py
+- pipelines/fraud/**
+- tests/integration/test_fraud.py
+- docs/dev/adr/0036-*
+inputs:
+- docs/dev/plan/m3.md#U02
+- docs/design/04-cases-data.md
+- docs/dev/adr/0034-m3-case-interfaces.md
+- src/mlops_factory/interfaces/cases.py
+- src/mlops_factory/cases/__init__.py
+- src/mlops_factory/cases/anomaly/
+- contracts/cases/fraud/*.yaml
+- docs/dev/adr/0010-data-assets-and-fraud-generator.md
+- docs/dev/adr/0011-splits-and-point-in-time.md
+outputs:
+- cases/fraud（as-of特徴・金額ルール基準・class weight付きLogisticRegression/HistGradientBoosting・日次上限の閾値・Predictor・候補固定）
+- pipelines/fraudのtrain/predict_dev
+- testing/fraud（一時project・smoke）
+- docs/dev/adr/0036-fraud-adapter.md
+acceptance_scenarios:
+- id: U02-S1
+  description: 顧客/端末の過去取引件数・金額集計を予測時点より前の取引だけからas-ofで計算し、fraud履歴は予測時点までに観測されたlabelだけを使う。未来のlabelを1件注入すると漏洩検査が失敗する
+  checks:
+  - tests/integration/test_fraud.py::test_asof_features_use_only_the_past
+  - tests/integration/test_fraud.py::test_one_future_label_fails_the_leak_check
+- id: U02-S2
+  description: 未着・未到着のlabelを陰性にしない（学習の目的変数からも履歴特徴からも外し、件数を記録する）
+  checks:
+  - tests/integration/test_fraud.py::test_unarrived_labels_are_never_negatives
+- id: U02-S3
+  description: 7日遅延・端末侵害・class極少・選択的reviewの偏りを再生し、それぞれで特徴とdev指標が定義どおりに振る舞う（極少classはinconclusive、偏りは記録）
+  checks:
+  - tests/integration/test_fraud.py::test_label_delay_and_terminal_compromise_are_replayed
+  - tests/integration/test_fraud.py::test_rare_class_and_selective_review_bias_are_reported
+- id: U02-S4
+  description: 金額ルール（基準）と重み付き線形/木モデル（比較）をdevのAPと日次レビュー上限内のrecallで比べ、閾値と日次上限をdevで選んで候補へ固定する。損失単価は合成の仮定（未承認）として記録する
+  checks:
+  - tests/integration/test_fraud.py::test_daily_review_cap_threshold_is_chosen_on_dev_and_frozen
+  - tests/integration/test_fraud.py::test_loss_assumption_is_recorded_as_a_pending_proposal
+- id: U02-S5
+  description: DVC pipelineで基準と比較を学習し、MLflowに証拠（param・metric・dataset・artifact digest）が揃い、再実行はcache hit
+  checks:
+  - tests/integration/test_fraud.py::test_pipeline_trains_baseline_and_comparisons_with_mlflow_evidence
+- id: U02-S6
+  description: 固定候補をPredictorとしてloadし、入出力schemaは`interfaces/cases.py`と同一。不正な入力（余分なfield、予測時点以後の履歴、予測時点より後に観測されたlabel、上限超の履歴、NaN・負の金額・不正な時刻）を拒否する
+  checks:
+  - tests/integration/test_fraud.py::test_frozen_candidate_loads_with_the_interface_schemas
+  - tests/integration/test_fraud.py::test_invalid_requests_are_rejected
+- id: U02-S7
+  description: devの行から規則H1–H3で組んだrequestをPredictorで推論した値が、pipelineのdev予測fileと一致する（学習と推論の特徴のずれがない）
+  checks:
+  - tests/integration/test_fraud.py::test_predictor_on_built_requests_matches_dev_predictions
+- id: U02-S8
+  description: オンラインHTTP（S01）で推論し推論記録（S02）がdurableになり、batch（S03）が同じ値を出力する
+  checks:
+  - tests/integration/test_fraud.py::test_online_records_and_batch_agree
+- id: U02-S9
+  description: make smoke CASE=fraudが小fixtureで縦断する
+  checks:
+  - tests/integration/test_fraud.py::test_smoke_fraud_runs_end_to_end
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_fraud.py
+- name: real fraud pipeline
+  kind: factory
+  args:
+  - pipeline
+  - run
+  - --case
+  - fraud
+budget:
+  max_minutes: 20
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/U02.json
+notes:
+- M3 batch 1（G04・U02–U06を並列開発、ADR-0014・ADR-0034）。入出力は`interfaces/cases.py`で固定済み
+- 日次レビュー上限・閾値・損失単価はbusiness_owner/evaluation_ownerの未決事項。devで提案値を選び、状態（未承認）を`params.yaml`・MLflow・候補の`inference_config`へ記録する（anomalyのADR-0021と同じ扱い）。人が決めるまで受入評価はinconclusive
+- 受入評価の縦断（G02+G04）はU07で行う

@@ -1,0 +1,103 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H08",
+  "kind": "verify",
+  "task_spec_digest": "sha256:8219ba1745a08d7430dcb33e5ded5b20598246152023183d6c0c6c96b0bcb775",
+  "source_digest": "sha256:3a43eb16790c42c785b2342efe4adfaea53323d7e0d2b62cda47fff2cef4a7c9",
+  "code_digest": "sha256:023ac6b5c0a42145c35e2b0e6fff11e0b60223ef71bdac9cfa1e414645ad54d8",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-18T22:37:41.625126Z",
+  "ended_at": "2026-11-18T22:37:47.738367Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_harness_hardening.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpkicywmyo/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 5.896,
+      "log_ref": ".factory/evidence/H08/logs/20261118T223741625126-e9cc4833-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H08-S1",
+      "status": "pass",
+      "tests_matched": 10,
+      "tests_passed": 10,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H08-S2",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H08-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H08-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H08-S5",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H01": "done",
+    "H04": "done",
+    "L03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 6.02,
+    "cpu_seconds": 10.206,
+    "tests": 18.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_harness_hardening.py"
+      ],
+      "run": [
+        "tests/integration/test_harness_hardening.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H08/verify-20261118T223747738367Z-4c76d480.json"
+}

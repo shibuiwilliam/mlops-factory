@@ -1,0 +1,154 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "U02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:d7f75cb60c5ed826553600c3c827014e87f989cfb8a73be5f345006c3c4cfb59",
+  "source_digest": "sha256:1ca5c896d71c1a93c8246e4ba1c2f8407b6ea1234a35a51b137b7dfee9370214",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T15:27:48.703043Z",
+  "ended_at": "2026-11-17T15:28:25.389997Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_fraud.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp99ufda_y/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 34.913,
+      "log_ref": ".factory/evidence/U02/logs/20261117T152748703043-fd41cc47-0-pytest.log"
+    },
+    {
+      "name": "real fraud pipeline",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "pipeline",
+        "run",
+        "--case",
+        "fraud"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.206,
+      "log_ref": ".factory/evidence/U02/logs/20261117T152748703043-fd41cc47-1-real-fraud-pipeline.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "U02-S1",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U02-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U02-S3",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U02-S4",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U02-S5",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U02-S6",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U02-S7",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U02-S8",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U02-S9",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "D03": "done",
+    "G01": "done",
+    "G02": "done",
+    "S01": "done",
+    "S02": "done",
+    "S03": "done",
+    "S04": "done",
+    "U01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 36.596,
+    "cpu_seconds": 79.803,
+    "tests": 18.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_fraud.py"
+      ],
+      "run": [
+        "tests/integration/test_fraud.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/U02/verify-20261117T152825389997Z-a65a2ebe.json"
+}

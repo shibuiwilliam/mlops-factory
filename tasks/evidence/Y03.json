@@ -1,0 +1,101 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:601833af723cc680853a51476095fa65d1bd9f4350b9dc2f523f208fbd044103",
+  "source_digest": "sha256:90eaa17b6cc98cac36adea7b9ba3367d15cc93a5e0695cffb17553ee8f45c175",
+  "code_digest": "sha256:c1096054288f871214fc36fe92aa6395e9bb983e8bf603ba4f2108af19489a13",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T22:12:47.797052Z",
+  "ended_at": "2026-11-20T22:13:18.859332Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y03_web_scaffold.py",
+        "tests/integration/test_y03_web_build.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp12jcenol/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 24.936,
+      "log_ref": ".factory/evidence/Y03/logs/20261120T221247797052-7d1e4b68-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 5.495,
+      "log_ref": ".factory/evidence/Y03/logs/20261120T221247797052-7d1e4b68-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y03-S1",
+      "status": "pass",
+      "tests_matched": 108,
+      "tests_passed": 108,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y03-S2",
+      "status": "pass",
+      "tests_matched": 29,
+      "tests_passed": 29,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y03-S3",
+      "status": "pass",
+      "tests_matched": 108,
+      "tests_passed": 108,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y01": "done",
+    "H09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 30.934,
+    "cpu_seconds": 135.733,
+    "tests": 137.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y03_web_scaffold.py",
+        "tests/integration/test_y03_web_build.py"
+      ],
+      "run": [
+        "tests/unit/test_y03_web_scaffold.py",
+        "tests/integration/test_y03_web_build.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y03/verify-20261120T221318859332Z-423c21f3.json"
+}

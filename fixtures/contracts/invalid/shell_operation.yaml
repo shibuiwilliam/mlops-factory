@@ -1,0 +1,11 @@
+# expect: allowed_operations.0: Input should be
+schema_version: factory.contract.experiment/v1
+case: anomaly
+owner: {role: model_operator, name: operator}
+models:
+  - {id: robust-distance, family: robust_distance, role: baseline, loader: npz}
+  - {id: iforest, family: isolation_forest, role: comparison, loader: skops}
+allowed_changes: [features]
+allowed_operations: [shell]
+budgets: {}
+seeds: [0]

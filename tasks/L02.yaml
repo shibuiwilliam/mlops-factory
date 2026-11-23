@@ -1,0 +1,92 @@
+# Task L02 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: L02
+title: 外側の運用・診断ループ（event再生・診断rule・改善案件・cooldown・重複抑止）
+milestone: M4
+depends_on:
+- L01
+- F01
+- F02
+- S06
+- O02
+- O03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/loops/operations/**
+- src/mlops_factory/monitoring/drift/alerts.py
+- src/mlops_factory/monitoring/drift/config.py
+- src/mlops_factory/monitoring/drift/baseline.py
+- src/mlops_factory/monitoring/drift/cli.py
+- src/mlops_factory/monitoring/drift/signals.py
+- src/mlops_factory/control/migrations/0015_operations_loop.sql
+- tests/integration/test_operations_loop.py
+- tests/scenarios/test_x13_ops_diagnosis.py
+- docs/dev/adr/0055-*
+inputs:
+- docs/design/08-harness-loops.md
+- docs/design/09-feedback-human.md
+- docs/design/12-drift-detection.md
+- docs/dev/plan/state-machines.md
+- docs/dev/plan/m4.md#L02
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/adr/0019-drift-detection.md
+- docs/dev/adr/0020-drift-usecases.md
+- docs/dev/adr/0050-delayed-labels-and-snapshots.md
+- docs/dev/adr/0051-experiment-loop.md
+- docs/dev/adr/0054-human-review-queue.md
+- src/mlops_factory/monitoring/
+- src/mlops_factory/feedback/
+- src/mlops_factory/labeling/
+- src/mlops_factory/loops/experiment/
+- src/mlops_factory/release/controller.py
+- src/mlops_factory/interfaces/labeling.py
+outputs:
+- loops/operations/：event再生（推論記録・feedback・DriftReport・runtimeの記録）、診断rule（schema異常→隔離、到着遅延→待機、label不足→レビュー、成熟後の品質悪化→実験の改善案件、既知障害→事前許可のrollback）
+- drift・性能・サービス障害を別のsignalにし、基準期間・最小窓・複数検査・cooldown・同一incidentの重複抑止を持つ。driftだけでは再学習・昇格しない
+- Evidentlyのオフラインreport（O02の生成器を使う）と、改善案件（L01が受け取る形）
+- 状態は台帳のevent。再生は冪等で、再起動後に同じincidentを重複して発行しない
+- CLI（`loops/operations/cli.py`、主セッションが`ops`として登録する）
+- docs/dev/adr/0055-operations-loop.md
+acceptance_scenarios:
+- id: L02-S1
+  description: 需要の季節変動（forecast）では改善案件を出さず監視を続け、成熟後の品質悪化だけが実験の改善案件になる
+  checks:
+  - tests/integration/test_operations_loop.py::test_seasonal_demand_is_watched_not_retrained
+- id: L02-S2
+  description: 不正の手口の変化は、ラベル遅延中は待機し、成熟ラベルで劣化を確かめてから改善案件をL01へ出す
+  checks:
+  - tests/integration/test_operations_loop.py::test_fraud_pattern_change_waits_for_mature_labels
+- id: L02-S3
+  description: schema破損は隔離、driftは診断として区別し、どちらも再学習stormを起こさない（X13の診断）
+  checks:
+  - tests/scenarios/test_x13_ops_diagnosis.py
+- id: L02-S4
+  description: label不足はレビュー（F02のqueue）へ回し、既知のサービス障害は事前許可のrollbackで復旧し、権限外の操作はしない
+  checks:
+  - tests/integration/test_operations_loop.py::test_label_shortage_goes_to_review_and_known_failures_roll_back
+- id: L02-S5
+  description: cooldownと重複抑止により、同じincidentの再検査・再生・再起動で案件が増えない
+  checks:
+  - tests/integration/test_operations_loop.py::test_cooldown_and_dedup_survive_replay_and_restart
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_operations_loop.py
+  - tests/scenarios/test_x13_ops_diagnosis.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/L02.json
+notes:
+- 2026-11-16に定義（ADR-0048）。注入・再生の結果はsimulatedと表示する
+- 改善案件はL01の入力になる形で記録するが、このtaskで学習を起動しない（案件の発行まで）
+- レビューへの依頼はinterfaces/labeling.py（ReviewQueue）だけを通す。F02と同じbatchで開発する（pipelined）。テストでは、F02の実装が無い間はinterfaceを満たす代役で検証し、F02の完了後に実装で通す
+- O03のレビューで出たO02の変更をこのtaskで行う（2026-11-16、ADR-0020）：alert ledgerのlabelに基づくincidentを窓とlabel cohortで鍵にする（成熟後の再検査を重複として抑止しない）、MonitoringConfigに構造化された再生・simulatedの印を持たせ通常の場所では拒否する、ConceptReferenceに由来の行（splitと行digest）を記録する。O02とO03を主セッションが再検証する

@@ -1,0 +1,3 @@
+(version 1)
+(allow default)
+(deny file-read* (subpath "/opt/homebrew/opt/libomp") (subpath "/opt/homebrew/Cellar/libomp"))

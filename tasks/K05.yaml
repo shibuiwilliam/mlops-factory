@@ -1,0 +1,88 @@
+# Task K05 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K05
+title: M7の文書の整備（結果の記録・利用者向け手順・引継ぎ）
+milestone: M7
+depends_on:
+- Z01
+- J04
+- J05
+- N03
+- M02
+- M03
+- V03
+- V04
+- Y07
+- Q05
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0068-temporal-orchestration.md
+- docs/dev/adr/0069-optuna-tuning.md
+- docs/dev/adr/0070-tabular-models-and-serving-backends.md
+- docs/dev/adr/0071-management-console.md
+- docs/dev/plan/m7.md
+- docs/dev/handoff/**
+- docs/design/15-orchestration-and-tuning.md
+- docs/design/16-serving-backends.md
+- docs/design/17-management-console.md
+- docs/user/guides/**
+- docs/user/runbooks/**
+- README.md
+- DEVELOPMENT.md
+- docs/dev/report/m7-results.md
+- docs/dev/adr/0013-*.md
+- docs/design/02-mac-runtime.md
+- docs/design/03-stack.md
+- docs/design/04-cases-data.md
+- docs/design/05-contracts-evidence.md
+- docs/design/06-evaluation.md
+- docs/design/07-serving.md
+- docs/design/08-harness-loops.md
+- docs/design/10-security.md
+- docs/design/11-commands.md
+- docs/design/14-*.md
+- docs/dev/PLAN.md
+- docs/dev/plan/layout.md
+- docs/dev/report/m7-measurements.md
+- docs/dev/report/m7-j04-equivalence.md
+- tests/unit/test_k05_m7_docs.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+outputs:
+- 各ADRの「結果」節（実測した値、採否、実装した範囲、実装しなかった範囲）。計画の記述を、実装・実測した事実に書き直す
+- 利用者向け：READMEと手順書・runbookを、実際に動く操作（◎実行／○記録／△記述）だけで更新する。開発者向け：DEVELOPMENT.mdと引継ぎ
+- docs/dev/report/m7-results.md（M7の結果。未達・未測定・限界を含む）
+acceptance_scenarios:
+- id: K05-S1
+  description: ADR-0067〜0071に「結果」節があり、各task（done／未実施）の状態が`tasks/<ID>.yaml`と一致している。実装していないものを実装済みと書いていない
+  checks:
+  - tests/unit/test_k05_m7_docs.py
+- id: K05-S2
+  description: README・手順書・runbookのコマンドが、実在する命令（`factory --help`）だけを指し、◎○△の印が付いている
+  checks:
+  - tests/unit/test_k05_m7_docs.py
+- id: K05-S3
+  description: 計画の「（計画・未実装）」の表記が、done済みの機能では実装済みの記述に、未実装の機能では未実装のままに、それぞれ書き換わっている
+  checks:
+  - tests/unit/test_k05_m7_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k05_m7_docs.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/K05.json
+notes:
+- 文書はHaikuのsubagentが書き、Sonnetのreviewerが事実（コード・taskの状態・測定値）との一致を確認する。T07の前に完了させる（T07の後に文書を編集すると回帰の再実行になる）
+- 2026-11-20に定義（ADR-0067）

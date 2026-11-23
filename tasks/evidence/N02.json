@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "N02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:0a9cbaf4a0a1cb7e7d1e2538f6d6b3a07562449b4e9335849b6b66bfdc96962f",
+  "source_digest": "sha256:8d88eb21fc75af43160e3516d67d7f8491ffd72e026c8551e9f33d2a1b5857bf",
+  "code_digest": "sha256:233ea1fcedf8a9bea6190ee814570d681c51c91831f108c67498bd008baef76e",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-22T05:51:11.566858Z",
+  "ended_at": "2026-11-22T05:52:13.936080Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_n02_tuning_loop.py",
+        "tests/integration/test_n02_tuning_loop.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmplkv7575y/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 61.768,
+      "log_ref": ".factory/evidence/N02/logs/20261122T055111566858-4f9cdbed-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "N02-S1",
+      "status": "pass",
+      "tests_matched": 28,
+      "tests_passed": 28,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "N02-S2",
+      "status": "pass",
+      "tests_matched": 24,
+      "tests_passed": 24,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "N02-S3",
+      "status": "pass",
+      "tests_matched": 24,
+      "tests_passed": 24,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "N01": "done",
+    "J03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 62.226,
+    "cpu_seconds": 129.846,
+    "tests": 52.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_n02_tuning_loop.py",
+        "tests/integration/test_n02_tuning_loop.py"
+      ],
+      "run": [
+        "tests/unit/test_n02_tuning_loop.py",
+        "tests/integration/test_n02_tuning_loop.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/N02/verify-20261122T055213936080Z-68f20248.json"
+}

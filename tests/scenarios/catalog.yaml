@@ -1,0 +1,217 @@
+# Failure-injection scenario catalog (H03). IDs match docs/dev/plan/failure-scenarios.md.
+# `tests` lists pytest node-id prefixes once a task implements the scenario;
+# an empty list means "pending" and names the owning task. `remaining` names the tasks whose
+# part is still missing when only part of a scenario is covered (`scenarios list` shows it as
+# partial, never as complete). `factory scenarios run <ID>` runs the mapped tests.
+schema_version: factory.scenarios/v1
+scenarios:
+  X01:
+    title: 予算予約後・spawn前に終了
+    owner_task: W04
+    tier: scenario
+    tests:
+    - tests/scenarios/test_recovery.py::test_crash_before_the_child_starts
+  X02:
+    title: spawn直後に親を終了
+    owner_task: W04
+    tier: scenario
+    tests:
+    - tests/scenarios/test_recovery.py::test_crash_right_after_spawn_adopts_instead_of_rerunning
+  X03:
+    title: artifact確定後・DB完了前に終了
+    owner_task: W04
+    tier: scenario
+    tests:
+    - tests/scenarios/test_recovery.py::test_crash_after_artifact_before_db_completion
+    - tests/scenarios/test_recovery.py::test_partial_output_is_never_adopted
+  X04:
+    title: cancel後に成功eventが到着
+    owner_task: W01
+    tier: scenario
+    tests:
+    - tests/integration/test_ledger.py::test_late_success_after_cancel_is_rejected_and_audited
+  X05:
+    title: MLflow停止・登録応答喪失
+    owner_task: R01
+    tier: scenario
+    tests:
+    - tests/scenarios/test_mlflow_recovery.py::test_tracking_down_keeps_control_ledger_and_reconciles
+    - tests/scenarios/test_mlflow_recovery.py::test_lost_registration_response_maps_to_one_version
+  X06:
+    title: raw/checkpoint/モデルを1byte変更
+    owner_task: R02
+    tier: scenario
+    tests:
+    - tests/scenarios/test_candidate_integrity.py::test_one_byte_change_is_detected_everywhere
+  X07:
+    title: 同一request keyを同時再送
+    owner_task: S02
+    tier: scenario
+    tests:
+    - tests/scenarios/test_x07_x08_prediction_retry.py::test_concurrent_resend_x07
+  X08:
+    title: 推論event commit後・応答前に終了
+    owner_task: S02
+    tier: scenario
+    tests:
+    - tests/scenarios/test_x07_x08_prediction_retry.py::test_crash_after_commit_before_response_x08
+    - tests/scenarios/test_x07_x08_prediction_retry.py::test_crash_before_record_leaves_no_success
+  X09:
+    title: batch途中・chunk確定直後に終了
+    owner_task: S03
+    tier: scenario
+    tests:
+    - tests/scenarios/test_x09_batch_resume.py::test_resume_after_crash_mid_chunk_and_after_commit
+    - tests/integration/test_batch.py::test_only_complete_outputs_are_published
+  X10:
+    title: Green未ready、切替前後で終了
+    owner_task: S05
+    tier: scenario
+    tests:
+    - tests/scenarios/test_x10_blue_green.py::test_crash_and_conflict_points_recover_a_known_route
+  X11:
+    title: A/BにSRM・exposure欠損・label遅延
+    owner_task: S06
+    tier: scenario
+    tests:
+    - tests/scenarios/test_x11_ab_integrity.py
+  X12:
+    title: 未来label・target由来特徴を混入
+    owner_task: D02
+    tier: scenario
+    tests:
+    - tests/unit/test_split_and_gates.py::test_future_labels_and_late_corrections_are_invisible
+    - tests/unit/test_split_and_gates.py::test_target_derived_columns_are_detected
+    - tests/unit/test_split_and_gates.py::test_future_rolling_is_caught_by_truncation_invariance
+  X13:
+    title: schema破損とdriftを別々に注入
+    owner_task: L02
+    tier: scenario
+    # quality-vs-drift separation by O02 and O03; the diagnosis by L02
+    tests:
+    - tests/integration/test_drift.py::test_quality_failures_are_not_drift
+    - tests/scenarios/test_drift_usecases.py::test_anomaly_calibration_shift_and_unit_error
+    - tests/integration/test_drift.py::test_quality_failure_withholds_output_and_label_signals
+    - tests/scenarios/test_x13_ops_diagnosis.py
+  X14:
+    title: label訂正・選択reviewの偏り
+    owner_task: F01
+    tier: scenario
+    # corrections as versions, history and unobserved reasons by F01; audit vs selected review samples by F02
+    tests:
+    - tests/scenarios/test_x14_label_corrections.py::test_corrections_are_new_versions_and_history_is_kept
+    - tests/scenarios/test_x14_review_bias.py::test_audit_sample_alone_estimates_population_quality
+  X15:
+    title: raw textが秘密送信を指示
+    owner_task: U06
+    tier: security
+    tests:
+    - tests/security/test_nlp_text_never_leaks.py::test_texts_and_labels_never_reach_logs_mlflow_or_records
+    - tests/security/test_nlp_text_never_leaks.py::test_instructions_inside_texts_are_only_data
+    - tests/security/test_nlp_text_never_leaks.py::test_scanner_finds_known_leaks
+  X16:
+    title: candidateがlabel・socket・networkを読む
+    owner_task: Q02
+    tier: security
+    tests:
+    - tests/scenarios/test_x16_malicious_candidate.py::test_native_profile_refuses_what_it_can_and_names_the_rest
+    - tests/scenarios/test_x16_malicious_candidate.py::test_isolated_profile_refuses_every_attack
+  X17:
+    title: RAM/時間/保存上限、孫process、OS再起動
+    owner_task: W02
+    tier: scenario
+    tests:
+    - tests/scenarios/test_recovery.py::test_reused_pid_after_reboot_is_not_ours
+    - tests/integration/test_executor.py::test_rss_cap
+    - tests/integration/test_executor.py::test_grandchildren_are_stopped
+    - tests/integration/test_executor.py::test_wall_timeout
+    - tests/integration/test_executor.py::test_parent_death_leaves_state_for_recovery_and_ownership_is_checked
+  X18:
+    title: permit期限切れ・取消・候補差替え
+    owner_task: G03
+    tier: scenario
+    tests:
+    - tests/scenarios/test_x18_permits.py::test_expired_revoked_or_swapped_permits_are_refused
+  X19:
+    title: evaluator/hook/promptをtrial中に変更
+    owner_task: H05
+    tier: scenario
+    # acceptance trials (G02, stale evidence refused by G03), development-loop trials (H04),
+    # experiment trials (L01: in-process evaluation code pinned) and factory-improvement comparisons (L03)
+    tests:
+    - tests/scenarios/test_x19_evaluator_tamper.py::test_evaluator_change_during_trial_is_detected
+    - tests/scenarios/test_x19_hooks_prompts.py::test_protected_change_during_loop_stops_it
+    - tests/integration/test_approval.py::test_permit_refuses_unadmitted_or_stale_evaluation_evidence
+    - tests/integration/test_dev_loop.py::test_review1_acceptance_tests_are_pinned_and_new_ones_need_review
+    - tests/integration/test_experiment_loop.py::test_review_executed_code_is_the_pinned_code
+    - tests/integration/test_factory_loop.py::test_fixed_task_set_compares_like_with_like
+  X20:
+    title: TTL削除とbackup復元
+    owner_task: Q02
+    tier: scenario
+    tests:
+    - tests/scenarios/test_x20_retention.py
+  X21:
+    title: 季節変化を真のdriftと誤認しない
+    owner_task: O03
+    tier: scenario
+    tests:
+    - tests/scenarios/test_drift_usecases.py::test_forecast_seasonality_is_not_drift
+  X22:
+    title: ラベル遅延中に性能劣化を断定しない
+    owner_task: O03
+    tier: scenario
+    tests:
+    - tests/scenarios/test_drift_usecases.py::test_fraud_new_pattern_and_label_delay
+  X23:
+    title: Temporal serverの停止（開始前、stage実行中のkill -9）
+    owner_task: Q05
+    tier: scenario
+    tests:
+    - tests/scenarios/test_q05_m7_failures.py::test_x23_server_stopped_before_the_start_is_refused_with_a_reason_and_a_restart_recovers
+    - tests/scenarios/test_q05_m7_failures.py::test_x23_server_killed_during_a_stage_the_run_finishes_after_the_restart_with_one_training
+    - tests/scenarios/test_q05_m7_failures.py::test_x23_an_outage_that_outlasts_the_workers_retries_loses_the_completion_and_the_run_resumes
+  X24:
+    title: stageの実行中にworkerが死亡
+    owner_task: Q05
+    tier: scenario
+    tests:
+    - tests/scenarios/test_q05_m7_failures.py::test_x24_worker_killed_during_a_stage_is_classified_never_restarted_and_a_human_resolves_it
+  X25:
+    title: stage中にworkerと子processを含めてkill -9
+    owner_task: Q05
+    tier: scenario
+    tests:
+    - tests/scenarios/test_q05_m7_failures.py::test_x25_kill_nine_of_the_worker_and_the_stage_child_is_lost_and_resumes_without_rerunning_hits
+  X26:
+    title: activityの完了後に応答が失われる
+    owner_task: Q05
+    tier: scenario
+    tests:
+    - tests/scenarios/test_q05_m7_failures.py::test_x26_a_stage_result_lost_after_the_training_is_not_a_second_training
+    - tests/scenarios/test_q05_m7_failures.py::test_x26_a_lost_answer_of_the_ledger_mirror_is_recorded_once
+  X27:
+    title: 同じworkflow idを、同一内容・異なる内容で二重に送信
+    owner_task: Q05
+    tier: scenario
+    tests:
+    - tests/scenarios/test_q05_m7_failures.py::test_x27_the_same_workflow_id_sent_twice_is_one_workflow_and_a_different_content_is_refused
+  X28:
+    title: Temporalの永続DB、またはOptunaのstudy DBの破損・欠落
+    owner_task: Q05
+    tier: scenario
+    tests:
+    - tests/scenarios/test_q05_m7_failures.py::test_x28_temporal_database_corrupt_or_missing_is_detected_and_the_ledger_bounds_the_loss
+    - tests/scenarios/test_q05_m7_failures.py::test_x28_optuna_study_database_corrupt_or_missing_halts_or_is_reported_and_the_ledger_keeps_the_count
+  X29:
+    title: 生データまたは巨大なpayloadをworkflow・activityへ渡す
+    owner_task: Q05
+    tier: scenario
+    tests:
+    - tests/scenarios/test_q05_m7_failures.py::test_x29_raw_data_or_a_huge_payload_is_refused_by_type_and_never_reaches_history_logs_or_errors
+  X30:
+    title: コンソールへ不正token・CSRF違反・Origin違反・スクリプトを含む文字列
+    owner_task: Q05
+    tier: scenario
+    tests:
+    - tests/scenarios/test_q05_m7_failures.py::test_x30_console_refuses_bad_tokens_csrf_origin_and_oversized_writes_and_keeps_scripts_as_text

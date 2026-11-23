@@ -1,0 +1,58 @@
+# Task E04 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: E04
+title: オンラインの説明（/v1/explain、上限、記録）
+milestone: M4
+depends_on:
+- E02
+- S01
+- S02
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/serving/app.py
+- src/mlops_factory/serving/explain.py
+- tests/integration/test_explain_online.py
+- docs/dev/adr/0046-*
+inputs:
+- docs/design/13-explainability.md
+- docs/design/07-serving.md
+- docs/dev/adr/0023-online-serving.md
+- docs/dev/adr/0025-prediction-records.md
+- docs/dev/plan/m4.md#E04
+- src/mlops_factory/explain/
+outputs:
+- serving appの`POST /v1/explain`（推論と同じ入力検査・同じ固定候補）
+- 件数・呼出し数・時間の上限と明示的な拒否
+- 説明の記録（方法・digest・寄与の数値だけ、payloadを複製しない）
+- docs/dev/adr/0046-online-explanations.md
+acceptance_scenarios:
+- id: E04-S1
+  description: '`POST /v1/explain`が、配信中の固定候補を推論と同じ入力検査で説明し、予測値は`/v1/predict`と一致する'
+  checks:
+  - tests/integration/test_explain_online.py::test_explain_uses_the_served_candidate_and_matches_predict
+- id: E04-S2
+  description: 件数・呼出し数・時間の上限を超えるrequestを明示的に拒否し、推論の処理（同時実行・SLO）を妨げない
+  checks:
+  - tests/integration/test_explain_online.py::test_explain_limits_are_explicit_and_do_not_starve_predict
+- id: E04-S3
+  description: 説明の記録は方法・候補digest・入力digest・寄与の数値だけで、生の入力（SMS本文・画像・履歴）を複製しない
+  checks:
+  - tests/integration/test_explain_online.py::test_explanation_records_hold_no_payload
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_explain_online.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/E04.json
+notes:
+- 利用者の指示で追加（ADR-0042）。`serving/app.py`はS01のコード。変更後にS01・S02・S05を再検証する

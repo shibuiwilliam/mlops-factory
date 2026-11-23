@@ -1,0 +1,109 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "E02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:ca87b1a95def2187c4bea26ec77c82d49732217758b37014abba03aa1b02f09d",
+  "source_digest": "sha256:dc109c4c44fced1ba228de41acab1c1274b1545a3eef9df1971f1306cbc6ee62",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T15:30:38.111309Z",
+  "ended_at": "2026-11-17T15:32:35.184942Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_explain_cases.py",
+        "tests/security/test_explain_privacy.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpv0oum1yr/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 116.675,
+      "log_ref": ".factory/evidence/E02/logs/20261117T153038111309-b730240a-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "E02-S1",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "E02-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "E02-S3",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "E02-S4",
+      "status": "pass",
+      "tests_matched": 5,
+      "tests_passed": 5,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "E02-S5",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "E01": "done",
+    "G04": "done",
+    "U02": "done",
+    "U03": "done",
+    "U04": "done",
+    "U05": "done",
+    "U06": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 116.986,
+    "cpu_seconds": 259.51,
+    "tests": 16.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_explain_cases.py",
+        "tests/security/test_explain_privacy.py"
+      ],
+      "run": [
+        "tests/integration/test_explain_cases.py",
+        "tests/security/test_explain_privacy.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/E02/verify-20261117T153235184942Z-5df857b4.json"
+}

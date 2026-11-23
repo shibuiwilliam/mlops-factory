@@ -1,0 +1,91 @@
+# Task S06 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: S06
+title: A/Bの設計と解析（固定計画・安定割付・exposure/outcome・必要標本・SRM・ITT・A/Aの校正）
+milestone: M4
+depends_on:
+- S02
+- S05
+- U04
+- U05
+- U06
+- G01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/abtest/**
+- src/mlops_factory/control/migrations/0009_ab_experiments.sql
+- tests/integration/test_abtest.py
+- tests/property/test_abtest_properties.py
+- tests/scenarios/test_x11_ab_integrity.py
+- docs/dev/adr/0049-*
+inputs:
+- docs/design/07-serving.md
+- docs/dev/plan/m4.md#S06
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/adr/0025-prediction-records.md
+- docs/dev/adr/0030-blue-green-release.md
+- docs/dev/adr/0038-recommendation-adapter.md
+- src/mlops_factory/contracts/manifests.py
+- src/mlops_factory/serving/records.py
+- src/mlops_factory/evaluation/
+- src/mlops_factory/testing/m3.py
+outputs:
+- abtest/：実験計画（開始前に固定する不変の文書、digest付き）、安定割付（experiment_id+salt+subject_idのhash）、assignment・exposure・prediction・fallback・outcomeの別々の記録（migration
+  0009）、必要標本（alpha・power・MDE）、SRM検定、固定期間のITT解析と副解析、勝者を宣言しない条件
+- 推薦の合成応答器（基準率とMDEは合成の固定値で、実利用者のCTR仮定ではない）と、A/Aの複数seed再生・注入差の検出
+- ケース別の解析の種類（推薦は顧客単位のITT、ラベルが介入に依存しないケースは予測損失の比較、forecastは機構の検査とbacktest）
+- CLI（`abtest/cli.py`のTyper app。主セッションがcli/main.pyに`abtest`として登録する）
+- docs/dev/adr/0049-ab-design-and-analysis.md
+acceptance_scenarios:
+- id: S06-S1
+  description: 割付はexperiment_id+salt+subject_idの安定hashで決まり、process・順序・再起動で変わらず、計画の確率に従う。saltが変われば割付も変わる。subject不明の扱いは計画で固定する
+  checks:
+  - tests/property/test_abtest_properties.py::test_assignment_is_stable_and_follows_the_planned_split
+  - tests/integration/test_abtest.py::test_assignment_survives_a_restart_and_unknown_subjects_follow_the_plan
+- id: S06-S2
+  description: 主指標・MDE・alpha=0.05・power=0.8・必要標本・固定終了時点・label成熟・guardrailを開始前に計画へ固定し、digestで参照する。開始後の計画の変更は新しい版になり、旧計画のデータを新計画で解析しない
+  checks:
+  - tests/integration/test_abtest.py::test_plan_is_fixed_before_start_and_changes_are_new_versions
+- id: S06-S3
+  description: 主解析は、subjectごとに固定窓内のconversionを1つに集約したITTで、requestを独立標本に数えない。fallback利用者は当初の割付に含める。exposure別の解析は副解析と表示する
+  checks:
+  - tests/integration/test_abtest.py::test_itt_counts_subjects_not_requests_and_keeps_fallback_users
+- id: S06-S4
+  description: A/Aの複数seed再生で、割付・SRM・CIの実装を確かめ、偽陽性率がalphaの二項区間に入る（全A/Aで差が出ないことを合格にしない）
+  checks:
+  - tests/integration/test_abtest.py::test_aa_replays_calibrate_the_false_positive_rate
+- id: S06-S5
+  description: 既知の注入差（合成応答器の効果）を、計画の検出力に見合う割合で検出する。結果はsimulatedと表示する
+  checks:
+  - tests/integration/test_abtest.py::test_injected_effect_is_detected_at_the_planned_power
+- id: S06-S6
+  description: SRM・outcomeの重複・説明できないexposureの欠損・label遅延（未成熟）・早期の覗き見・標本不足では勝者を宣言せず、理由を示す（X11）
+  checks:
+  - tests/scenarios/test_x11_ab_integrity.py
+- id: S06-S7
+  description: 6ケースそれぞれの計画が、割付単位・解析の種類（推薦は顧客単位のITT、予測損失の比較、forecastは機構の検査とbacktest）を持ち、履歴の推薦購入率を施策のCTR改善と呼ばない
+  checks:
+  - tests/integration/test_abtest.py::test_every_case_has_a_unit_and_an_honest_analysis_kind
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_abtest.py
+  - tests/property/test_abtest_properties.py
+  - tests/scenarios/test_x11_ab_integrity.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/S06.json
+notes:
+- 2026-11-16に定義（ADR-0048）。オンラインの割付（router・worker）と6ケースの記録の一致はS09で行う
+- 合成応答器・再生の結果はsimulatedであり、実利用者の効果ではない。人が決める値（実際のMDE・guardrailの上限）はpendingのまま
+- 計画の型はabtest/のpydantic modelに置く。主セッションがcontracts/registry.pyのLAZY_MODELSへ登録する
+- A/Aの再生はnumpyでベクトル化し、verifyが90秒以内（-n 4）に収まる規模にする

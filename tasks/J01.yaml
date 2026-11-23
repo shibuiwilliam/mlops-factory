@@ -1,0 +1,66 @@
+# Task J01 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: J01
+title: Temporalのローカル実行基盤（取得・起動・停止・診断）
+milestone: M7
+depends_on:
+- Z01
+- H09
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- pyproject.toml
+- uv.lock
+- assets/**
+- src/mlops_factory/orchestration/runtime.py
+- src/mlops_factory/orchestration/cli.py
+- src/mlops_factory/profiles.py
+- tests/unit/test_j01_temporal_runtime.py
+- tests/integration/test_j01_temporal_runtime.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0068-temporal-orchestration.md
+outputs:
+- '`temporal` CLI（HomebrewのPATH上の版。ダウンロードしない）の版検査と、`factory temporal start|stop|status`'
+- dev serverをloopbackだけで起動し、永続DBを`.factory/temporal/`に置く。port衝突は他のprocessに触れず失敗する
+- profileごとのRSS目標への算入と、doctorの診断
+acceptance_scenarios:
+- id: J01-S1
+  description: PATH上の`temporal`が無い・測定した版（1.6.1）より古い・版が読めないときは、理由コードつきで拒否される（黙って別の道具を使わない）。この経路はネットワークを使わない
+  checks:
+  - tests/unit/test_j01_temporal_runtime.py
+- id: J01-S2
+  description: 起動はloopback限定で、他のprocessが使うportでは失敗し、そのprocessを止めない。停止はこの工場が所有するprocessだけを止める（PID開始時刻）
+  checks:
+  - tests/integration/test_j01_temporal_runtime.py
+- id: J01-S3
+  description: 再起動後も、永続DBから進行中のworkflowが見える。kill -9の後に`factory reconcile`が状態を整える
+  checks:
+  - tests/integration/test_j01_temporal_runtime.py
+- id: J01-S4
+  description: server・workerのRSSが測定され、profileの目標に収まらない場合は黙って続けず、明示的に報告して停止する
+  checks:
+  - tests/unit/test_j01_temporal_runtime.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_j01_temporal_runtime.py
+  - tests/integration/test_j01_temporal_runtime.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/J01.json
+notes:
+- dev serverは本番向けではないことを、runbookと限界に書く。Dockerや外部DBのTemporalは使わない（ADR-0068）
+- Temporalの履歴に生データを載せない規則はJ02で検査する
+- 2026-11-20に定義（ADR-0067）
+- 利用者向けのrunbook（docs/user/runbooks/temporal.md）はK05（Haikuの文書task）が、実装された実際の挙動に基づいて書く
+- Z01の実測：このMacではDockerが7233・8233を使うため既定portは使えない。`temporal`はHomebrewの1.6.1をPATHから使い（ダウンロードしない）、版を検査する。取得元の固定とchecksumは情報として記録する

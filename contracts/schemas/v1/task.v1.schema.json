@@ -1,0 +1,290 @@
+{
+  "$defs": {
+    "Role": {
+      "enum": [
+        "business_owner",
+        "data_owner",
+        "model_operator",
+        "factory_admin",
+        "reviewer",
+        "evaluation_owner",
+        "agent",
+        "service"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "Scenario": {
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "items": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Checks",
+          "type": "array"
+        },
+        "description": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[A-Z][0-9]{2}-S[0-9]{1,2}$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "checks"
+      ],
+      "title": "Scenario",
+      "type": "object"
+    },
+    "TaskBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_fixes": {
+          "default": 3,
+          "exclusiveMinimum": 0,
+          "title": "Max Fixes",
+          "type": "integer"
+        },
+        "max_llm_usd_estimated": {
+          "default": 2.0,
+          "minimum": 0,
+          "title": "Max Llm Usd Estimated",
+          "type": "number"
+        },
+        "max_minutes": {
+          "default": 15,
+          "minimum": 0,
+          "title": "Max Minutes",
+          "type": "number"
+        }
+      },
+      "title": "TaskBudget",
+      "type": "object"
+    },
+    "VerifyCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "default": [],
+          "items": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Args",
+          "type": "array"
+        },
+        "explicit_markers": {
+          "default": [],
+          "items": {
+            "const": "isolated",
+            "type": "string"
+          },
+          "title": "Explicit Markers",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "pytest",
+            "ruff",
+            "mypy",
+            "factory"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "title": "VerifyCommand",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.task/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "acceptance_scenarios": {
+      "items": {
+        "$ref": "#/$defs/Scenario"
+      },
+      "minItems": 1,
+      "title": "Acceptance Scenarios",
+      "type": "array"
+    },
+    "allowed_paths": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Allowed Paths",
+      "type": "array"
+    },
+    "budget": {
+      "$ref": "#/$defs/TaskBudget",
+      "default": {
+        "max_fixes": 3,
+        "max_llm_usd_estimated": 2.0,
+        "max_minutes": 15.0
+      }
+    },
+    "depends_on": {
+      "items": {
+        "pattern": "^[A-Z][0-9]{2}$",
+        "type": "string"
+      },
+      "title": "Depends On",
+      "type": "array"
+    },
+    "evidence_refs": {
+      "default": [],
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "id": {
+      "pattern": "^[A-Z][0-9]{2}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "inputs": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Inputs",
+      "type": "array"
+    },
+    "kind": {
+      "default": "feature",
+      "enum": [
+        "feature",
+        "regression"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "milestone": {
+      "enum": [
+        "M0",
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "M5",
+        "M6",
+        "M7",
+        "M8"
+      ],
+      "title": "Milestone",
+      "type": "string"
+    },
+    "notes": {
+      "default": [],
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "outputs": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Outputs",
+      "type": "array"
+    },
+    "owner_role": {
+      "$ref": "#/$defs/Role"
+    },
+    "protected_digests": {
+      "additionalProperties": {
+        "pattern": "^sha256:[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "default": {},
+      "propertyNames": {
+        "maxLength": 4000,
+        "minLength": 1
+      },
+      "title": "Protected Digests",
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "factory.task/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "todo",
+        "in_progress",
+        "waiting_human",
+        "blocked",
+        "done"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "verify_commands": {
+      "items": {
+        "$ref": "#/$defs/VerifyCommand"
+      },
+      "minItems": 1,
+      "title": "Verify Commands",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "title",
+    "milestone",
+    "depends_on",
+    "status",
+    "owner_role",
+    "allowed_paths",
+    "inputs",
+    "outputs",
+    "acceptance_scenarios",
+    "verify_commands"
+  ],
+  "title": "TaskSpec",
+  "type": "object"
+}

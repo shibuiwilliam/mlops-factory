@@ -1,0 +1,40 @@
+# forecast / business contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.business/v1
+case: forecast
+owner:
+  role: business_owner
+  name: local-operator
+decision: 翌1時間の自転車貸出需要の見込みを出す
+objective: 季節naiveより小さいMAEで翌1時間の需要を予測する
+target_population: UCI Bike Sharing hour.csv（2011–2012、Capital Bikeshare由来の集計）
+current_method: 前週同時刻のseasonal naive
+primary_metric:
+  name: mae
+  direction: minimize
+  unit: rentals per hour
+  definition: mean absolute error of cnt over [t,t+1h)
+secondary_metrics:
+- name: rmse
+  direction: minimize
+  unit: rentals per hour
+  definition: root mean squared error
+- name: mae_by_hour_band
+  direction: minimize
+  unit: rentals per hour
+  definition: 時間帯別MAE
+loss_assumptions:
+- name: under_forecast_cost
+  value:
+    unknown: true
+    owner: business_owner
+    resolution_task: G01
+    blocks:
+    - approve_release
+    note: 過小/過大予測の損失比は未合意
+  unit: relative
+  assumption: 合意まで費用判定に使わない
+non_applicable_uses:
+- 実在の配車・在庫補充の自動決定
+prohibited_uses:
+- 料金・個人への処遇の決定

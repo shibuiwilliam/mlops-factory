@@ -1,0 +1,83 @@
+# Task O01 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: O01
+title: 製品と工場の可観測性（DuckDB集計・ローカルHTML dashboard・export）
+milestone: M4
+depends_on:
+- S04
+- S06
+- S09
+- F01
+- F02
+- L01
+- L02
+- O02
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/obs/dashboard/**
+- tests/integration/test_dashboard.py
+- docs/dev/adr/0057-*
+inputs:
+- docs/design/02-mac-runtime.md
+- docs/dev/plan/m4.md#O01
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/adr/0025-prediction-records.md
+- docs/dev/adr/0029-local-runtime.md
+- docs/dev/adr/0019-drift-detection.md
+- docs/dev/adr/0049-ab-design-and-analysis.md
+- docs/dev/adr/0050-delayed-labels-and-snapshots.md
+- docs/dev/adr/0051-experiment-loop.md
+- docs/dev/adr/0055-operations-loop.md
+- docs/dev/adr/0052-runtime-release-integration.md
+- docs/dev/adr/0053-online-ab.md
+- docs/dev/adr/0054-human-review-queue.md
+- src/mlops_factory/control/
+- src/mlops_factory/serving/events.py
+- src/mlops_factory/runtime/
+- src/mlops_factory/monitoring/
+outputs:
+- obs/dashboard/：台帳・export・manifestをDuckDBで読む集計と、ローカルHTML dashboard（静的file、外部資源なし）
+- request/job/run/candidate/release/experiment/feedbackの相関。5xx・p50・p95、label coverage・成熟、ケース別品質、drift、quota、queue待ち、timeout、Claude費用を別々に表示する
+- metrics・診断のexport（JSON/CSV、生の入力なし）
+- CLI（`obs/dashboard/cli.py`、主セッションが`dashboard`として登録する）
+- docs/dev/adr/0057-observability-dashboard.md
+acceptance_scenarios:
+- id: O01-S1
+  description: 1つの予測IDから、release・candidate・run・data snapshot・feedback・A/Bの割付まで辿れる
+  checks:
+  - tests/integration/test_dashboard.py::test_records_correlate_from_a_prediction_to_its_lineage
+- id: O01-S2
+  description: 未知・欠測を0や正常と表示しない（未計測・未到着・未成熟を別の表示にする）
+  checks:
+  - tests/integration/test_dashboard.py::test_unknown_and_missing_are_never_zero_or_healthy
+- id: O01-S3
+  description: 各表示値が元のevent・manifestへの参照を持つ
+  checks:
+  - tests/integration/test_dashboard.py::test_every_value_links_to_its_source
+- id: O01-S4
+  description: errorと品質低下、nativeの保証範囲、simulatedな結果を画面で区別できる
+  checks:
+  - tests/integration/test_dashboard.py::test_errors_quality_native_and_simulated_are_distinguished
+- id: O01-S5
+  description: exportとHTMLに生のSMS本文・画像・顧客履歴・ラベル値が出ない。HTMLは外部資源を読み込まない
+  checks:
+  - tests/integration/test_dashboard.py::test_exports_hold_no_raw_inputs_and_html_is_self_contained
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_dashboard.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/O01.json
+notes:
+- 2026-11-16に定義（ADR-0048）。obs/log.pyは既存の共通loggerなので変えない
+- 2026-11-17：依存にS09（オンラインのA/B）とF02（review queue）を加えた。A/Bの割付・fallback、レビューのqueue・監査推定、運用loopのincident・改善案件も相関と表示の対象にする

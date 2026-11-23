@@ -1,0 +1,139 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "D01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:3aa4b6b9ca9d65cabb4eabcdc629b445af19629fd164cde11865f4ed2235561e",
+  "source_digest": "sha256:8b0a29314201dff559916ae5465e8c3caa6bdc050a9cb32cea4d865e4e199507",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-14T11:59:49.156752Z",
+  "ended_at": "2026-11-14T12:00:24.946083Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "6",
+        "tests/integration/test_fetch.py",
+        "tests/unit/test_fraud_generator.py",
+        "tests/integration/test_local_assets.py",
+        "tests/integration/test_m1_review_regressions.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpc3as4nzc/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 30.996,
+      "log_ref": ".factory/evidence/D01/logs/20261114T115949-0-pytest.log"
+    },
+    {
+      "name": "offline asset verification",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "fetch",
+        "--case",
+        "all",
+        "--offline"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.711,
+      "log_ref": ".factory/evidence/D01/logs/20261114T115949-1-offline-asset-verification.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "D01-S1",
+      "status": "pass",
+      "tests_matched": 4,
+      "tests_passed": 4,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D01-S2",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D01-S3",
+      "status": "pass",
+      "tests_matched": 7,
+      "tests_passed": 7,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D01-S4",
+      "status": "pass",
+      "tests_matched": 5,
+      "tests_passed": 5,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D01-S5",
+      "status": "pass",
+      "tests_matched": 4,
+      "tests_passed": 4,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D01-S6",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D01-S7",
+      "status": "pass",
+      "tests_matched": 4,
+      "tests_passed": 4,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D01-S8",
+      "status": "pass",
+      "tests_matched": 6,
+      "tests_passed": 6,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D01-S9",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "C02": "done",
+    "H01": "done",
+    "H03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 35.713,
+    "cpu_seconds": 18.693,
+    "tests": 48.0
+  },
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/D01/verify-20261114T120024946083Z-d94853df.json"
+}

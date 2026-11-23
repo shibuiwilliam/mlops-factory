@@ -1,0 +1,23 @@
+# Scoring policy of the factory task set (L03). Part of the pinned task set: a change while a comparison
+# runs invalidates it. These are the fixed values of this fixture set, chosen for the mechanism check
+# with the scripted Claude; they are not a person's decision about real work (ADR-0056).
+schema_version: factory.factory-loop.scoring/v1
+version: 1
+# Every run of every arm gets exactly these dev-loop limits (the same resources for every arm).
+# `fixes` applies to development-loop arms; a single-shot arm gets 0 (one Claude call, then the checks).
+# The development loop still caps them by contracts/policy/budgets.yaml (900 s, 3 fixes, 2.0 USD).
+resources:
+  wall_seconds: 900
+  llm_usd_estimated: 2.0
+  fixes: 3
+# A comparison never starts a run it cannot cover in full: before each run it reserves the run's whole
+# USD limit from this budget and stops (paused, cost_budget) when that is refused.
+comparison_budget:
+  llm_usd_estimated: 20.0
+  wall_seconds: 3600
+promotion:
+  repeats: 2                 # every regression task runs this many times per arm
+  min_regression_tasks: 3    # fewer held-out tasks: no candidate is evaluated
+  max_candidates: 10         # candidates evaluated on one version of the regression set
+# Results are exploratory below this many runs per arm, and always with the scripted Claude.
+confirmatory_min_runs: 30

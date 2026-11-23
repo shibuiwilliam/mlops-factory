@@ -1,0 +1,90 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "S07",
+  "kind": "verify",
+  "task_spec_digest": "sha256:216c9057e2debf107f3c78600a211a8f4551a3e78ce3c4b841a14b56ce79cebf",
+  "source_digest": "sha256:ab7a96c268f6243dc60de5cecaa49612b3e2ba34e218f6452401797ae920ac53",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-15T15:42:29.879783Z",
+  "ended_at": "2026-11-15T15:42:31.561322Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/security/test_record_digests.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpe2mceyxx/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.538,
+      "log_ref": ".factory/evidence/S07/logs/20261115T154229-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S07-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S07-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S07-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "S02": "done",
+    "U06": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 1.623,
+    "cpu_seconds": 3.455,
+    "tests": 5.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/security/test_record_digests.py",
+        "tests/integration/test_prediction_records.py",
+        "tests/scenarios/test_x07_x08_prediction_retry.py"
+      ],
+      "run": [
+        "tests/security/test_record_digests.py"
+      ],
+      "narrowed": [],
+      "dropped": [
+        "tests/integration/test_prediction_records.py",
+        "tests/scenarios/test_x07_x08_prediction_retry.py"
+      ]
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/S07/verify-20261115T154231561322Z-2877fffc.json"
+}

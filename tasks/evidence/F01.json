@@ -1,0 +1,118 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "F01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:0e57cbdfdd24ebfef5baa4e06199b7a962105294db229c67df58d44d04bc1387",
+  "source_digest": "sha256:85c16a26abff315a5e692a37488c4783efb9936d05bdafa464d595fa701435eb",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T10:29:59.434007Z",
+  "ended_at": "2026-11-17T10:30:22.629406Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_feedback.py",
+        "tests/scenarios/test_x14_label_corrections.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp9dowtv81/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 22.831,
+      "log_ref": ".factory/evidence/F01/logs/20261117T102959434007-284e0984-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "F01-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F01-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F01-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F01-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F01-S5",
+      "status": "pass",
+      "tests_matched": 6,
+      "tests_passed": 6,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F01-S6",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "S02": "done",
+    "S03": "done",
+    "U02": "done",
+    "U03": "done",
+    "U04": "done",
+    "U05": "done",
+    "U06": "done",
+    "W04": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 23.119,
+    "cpu_seconds": 42.838,
+    "tests": 21.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_feedback.py",
+        "tests/scenarios/test_x14_label_corrections.py"
+      ],
+      "run": [
+        "tests/integration/test_feedback.py",
+        "tests/scenarios/test_x14_label_corrections.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/F01/verify-20261117T103022629406Z-5740452b.json"
+}

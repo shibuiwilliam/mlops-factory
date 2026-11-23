@@ -1,0 +1,112 @@
+# Task U04 — see docs/dev/plan/m3.md. Status is canonical here.
+schema_version: factory.task/v1
+id: U04
+title: レコメンデーション（next-basket・人気順・item類似/低rank・ranking評価）
+milestone: M3
+depends_on:
+- D03
+- G01
+- G02
+- S01
+- S02
+- S03
+- S04
+- U01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cases/recommendation/**
+- src/mlops_factory/testing/recommendation.py
+- pipelines/recommendation/**
+- src/mlops_factory/batch/run.py
+- tests/integration/test_recommendation.py
+- tests/integration/test_batch_lists.py
+- docs/dev/adr/0038-*
+inputs:
+- docs/dev/plan/m3.md#U04
+- docs/design/04-cases-data.md
+- docs/dev/adr/0034-m3-case-interfaces.md
+- src/mlops_factory/interfaces/cases.py
+- src/mlops_factory/cases/__init__.py
+- src/mlops_factory/cases/anomaly/
+- contracts/cases/recommendation/*.yaml
+- docs/dev/adr/0011-splits-and-point-in-time.md
+- docs/dev/adr/0028-batch-inference.md
+outputs:
+- cases/recommendation（明細の清掃規則と件数・人気順基準・疎item-item cosine・TruncatedSVD 32・Top-K・fallback・Predictor・候補固定）
+- batchの一覧型出力（`list[str]`・`list[float]`を変換なしに保存）
+- pipelines/recommendationのtrain/predict_dev
+- testing/recommendation（一時project・smoke）
+- docs/dev/adr/0038-recommendation-adapter.md
+acceptance_scenarios:
+- id: U04-S1
+  description: 取消invoice・Quantity/UnitPrice異常・非商品行・CustomerID欠損の処理を記録し、除外・別集計の割合を報告する
+  checks:
+  - tests/integration/test_recommendation.py::test_cleaning_rules_are_counted_and_reported
+- id: U04-S2
+  description: 全train catalogでTop-Kを作り、tie-breakを固定する。重複推薦をしない。repeat購入を許し、未知顧客・使える履歴のない顧客は人気順へfallbackし理由を返す
+  checks:
+  - tests/integration/test_recommendation.py::test_top_k_covers_the_train_catalog_with_a_fixed_tie_break
+  - tests/integration/test_recommendation.py::test_unknown_customers_fall_back_to_popularity
+- id: U04-S3
+  description: future-only itemを正解から黙って削除せずmissとcatalog外率へ計上し、未閲覧を負例扱いしない。train/devのbasket重複を検査する
+  checks:
+  - tests/integration/test_recommendation.py::test_future_only_items_count_as_misses_not_dropped
+  - tests/integration/test_recommendation.py::test_train_and_dev_baskets_do_not_overlap
+- id: U04-S4
+  description: devのRecall@10・NDCG@10・catalog coverageと顧客block CIを計算し、cold-start/既知顧客を別に出す
+  checks:
+  - tests/integration/test_recommendation.py::test_dev_ranking_metrics_with_customer_block_ci
+- id: U04-S5
+  description: DVC pipelineで基準と比較を学習し、MLflowに証拠が揃い、再実行はcache hit
+  checks:
+  - tests/integration/test_recommendation.py::test_pipeline_trains_baseline_and_comparisons_with_mlflow_evidence
+- id: U04-S6
+  description: 固定候補をPredictorとしてloadし、入出力schemaは`interfaces/cases.py`と同一。不正な入力（as_of以後の履歴、上限超、不正なk・型）を拒否する
+  checks:
+  - tests/integration/test_recommendation.py::test_frozen_candidate_loads_with_the_interface_schemas
+  - tests/integration/test_recommendation.py::test_invalid_requests_are_rejected
+- id: U04-S7
+  description: devの顧客から規則R1–R3で組んだrequestをPredictorで推論した一覧がpipelineのdev予測fileと一致する
+  checks:
+  - tests/integration/test_recommendation.py::test_predictor_on_built_requests_matches_dev_predictions
+- id: U04-S8
+  description: batch（S03）が一覧型の出力（`list[str]`・`list[float]`）を変換なしに保存し、型違い・要素違いを拒否する（S03の残課題）
+  checks:
+  - tests/integration/test_batch_lists.py::test_list_outputs_are_stored_without_conversion
+  - tests/integration/test_batch_lists.py::test_wrong_list_elements_fail_the_chunk
+- id: U04-S9
+  description: オンラインHTTP（S01）で推論し推論記録（S02）がdurableになり、batch（S03）が同じ一覧を出力する
+  checks:
+  - tests/integration/test_recommendation.py::test_online_records_and_batch_agree
+- id: U04-S10
+  description: make smoke CASE=recommendationが小fixtureで縦断する
+  checks:
+  - tests/integration/test_recommendation.py::test_smoke_recommendation_runs_end_to_end
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_recommendation.py
+  - tests/integration/test_batch_lists.py
+- name: real recommendation pipeline
+  kind: factory
+  args:
+  - pipeline
+  - run
+  - --case
+  - recommendation
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/U04.json
+notes:
+- M3 batch 1（G04・U02–U06を並列開発、ADR-0014・ADR-0034）。入出力は`interfaces/cases.py`で固定済み
+- '`batch/run.py`はS03のコード。変更後にオーケストレータがS03とS05を`factory task sweep`で再検証する（ADR-0033）'
+- 受入評価の縦断（G02+G04）はU07で行う

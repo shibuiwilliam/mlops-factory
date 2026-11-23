@@ -1,0 +1,94 @@
+# Task B01 — see docs/dev/plan/m0.md. Status is canonical here.
+schema_version: factory.task/v1
+id: B01
+title: project境界とMac診断
+milestone: M0
+depends_on: []
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/paths.py
+- src/mlops_factory/profiles.py
+- src/mlops_factory/doctor.py
+- src/mlops_factory/snapshot.py
+- .gitignore
+- pyproject.toml
+- docs/dev/adr/0001-*
+- tests/**
+- tests/unit/test_paths_snapshot.py
+- tests/integration/test_doctor.py
+inputs:
+- docs/dev/plan/m0.md#B01
+- docs/design/02-mac-runtime.md
+outputs:
+- project root検出（paths.py）
+- doctor原型（stdlibのみ）
+- source snapshot（snapshot.py）
+- .gitignore
+- docs/dev/adr/0001-project-boundary-and-storage.md
+acceptance_scenarios:
+- id: B01-S1
+  description: 異なるcwd・project外・markerなしの親で正しくrootを決める
+  checks:
+  - tests/unit/test_paths_snapshot.py::test_root_found_from_nested_cwd
+  - tests/unit/test_paths_snapshot.py::test_parent_pyproject_without_marker_is_not_a_root
+  - tests/unit/test_paths_snapshot.py::test_nearest_marked_root_wins_over_parent
+  - tests/unit/test_paths_snapshot.py::test_env_root_must_carry_marker
+  - tests/integration/test_doctor.py::test_cli_from_subdirectory_and_outside
+- id: B01-S2
+  description: 親Git配下では未コミット件数だけ記録し、snapshotは親のファイルを含めない
+  checks:
+  - tests/integration/test_doctor.py::test_parent_git_records_dirty_count_only
+  - tests/unit/test_paths_snapshot.py::test_snapshot_restricted_to_project_inside_parent_git
+- id: B01-S3
+  description: port使用中は他プロセスを止めずに失敗
+  checks:
+  - tests/integration/test_doctor.py::test_port_in_use_fails_without_touching_owner
+- id: B01-S4
+  description: 容量・RAM不足は失敗、setup推奨容量未満は警告
+  checks:
+  - tests/integration/test_doctor.py::test_low_disk_fails_and_names_requirement
+  - tests/integration/test_doctor.py::test_low_but_sufficient_disk_warns_for_setup
+  - tests/integration/test_doctor.py::test_ram_below_profile_fails
+- id: B01-S5
+  description: MPS不在はinfo、Intelと高負荷は警告
+  checks:
+  - tests/integration/test_doctor.py::test_mps_absent_is_info_not_failure
+  - tests/integration/test_doctor.py::test_intel_is_warned_cpu_only
+  - tests/integration/test_doctor.py::test_contended_host_warns_measurements_are_upper_bounds
+- id: B01-S6
+  description: 秘密を環境dumpしない
+  checks:
+  - tests/integration/test_doctor.py::test_cli_never_prints_environment_secrets
+- id: B01-S7
+  description: 未追跡ファイルを黙って除外せず理由付きで記録する
+  checks:
+  - tests/unit/test_paths_snapshot.py::test_snapshot_lists_untracked_and_records_exclusions
+  - tests/unit/test_paths_snapshot.py::test_exclusion_reasons
+  - tests/unit/test_paths_snapshot.py::test_snapshot_records_nested_repos_ignored_files_and_symlink_targets
+- id: B01-S8
+  description: 終了コード（0/2/3/64）が仕様どおり
+  checks:
+  - tests/integration/test_doctor.py::test_healthy_machine_exits_zero
+  - tests/integration/test_doctor.py::test_cli_unknown_profile_is_usage_error
+  - tests/integration/test_doctor.py::test_missing_uv_is_blocking
+  - tests/integration/test_doctor.py::test_cli_reports_profile
+  - tests/integration/test_doctor.py::test_cli_bad_arguments_are_usage_errors_not_blocking
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_paths_snapshot.py
+  - tests/integration/test_doctor.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/B01.json
+notes:
+- ADR-0008のレビュー指摘の回帰検査を受入シナリオへ追加（2026-11-14）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

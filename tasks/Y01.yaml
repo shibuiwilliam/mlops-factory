@@ -1,0 +1,62 @@
+# Task Y01 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y01
+title: コンソールのbackend基盤（FastAPI・認証・Origin/CSRF・OpenAPI）
+milestone: M7
+depends_on:
+- H09
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/app.py
+- src/mlops_factory/console/auth.py
+- src/mlops_factory/console/security.py
+- src/mlops_factory/console/cli.py
+- src/mlops_factory/console/schemas.py
+- tests/unit/test_y01_console_security.py
+- tests/integration/test_y01_console_app.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0071-management-console.md
+outputs:
+- '`factory console serve`（既定 127.0.0.1:8300）。推論APIとは別のprocess・port'
+- 認証：既存のactor tokenで入り、HttpOnly・SameSite=Strictの短命なsession cookie。Origin検査・CSRF token・CORS禁止・CSP（`default-src 'self'`）
+- 応答はPydanticのresponse model（未知の項目を拒否）だけ。OpenAPI文書を出力する
+acceptance_scenarios:
+- id: Y01-S1
+  description: tokenなし・agentのtoken・期限切れsessionでは、書込みが拒否される。agentの役割は読取り専用で、自己承認はできない
+  checks:
+  - tests/unit/test_y01_console_security.py
+- id: Y01-S2
+  description: Originが違う・CSRF tokenが無い書込みは拒否される。CORSは許可しない。loopback以外にはbindしない
+  checks:
+  - tests/unit/test_y01_console_security.py
+- id: Y01-S3
+  description: 応答のschemaは未知の項目を拒否し、生のSMS・画像・顧客履歴・評価ラベルの項目を型として持てない。OpenAPIが安定して出力される
+  checks:
+  - tests/integration/test_y01_console_app.py
+- id: Y01-S4
+  description: portが使用中なら他のprocessに触れず失敗する。起動前に台帳・設定を検査する
+  checks:
+  - tests/integration/test_y01_console_app.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y01_console_security.py
+  - tests/integration/test_y01_console_app.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y01.json
+notes:
+- loopbackは認証の代替ではない（10-security）。`native`の同一UIDの限界は変わらない。承認の判定は`policy.decide`が再認証する
+- 2026-11-20に定義（ADR-0067）
+- 利用者向けのrunbook（docs/user/runbooks/console.md）はK05が書く

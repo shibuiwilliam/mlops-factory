@@ -1,0 +1,74 @@
+# Task T04 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: T04
+title: M4の全件回帰検査
+milestone: M4
+depends_on:
+- S06
+- S08
+- S09
+- F01
+- F02
+- L01
+- L02
+- L03
+- O01
+- O02
+- O03
+- E01
+- E02
+- E03
+- E04
+- H07
+status: done
+kind: regression
+owner_role: agent
+allowed_paths: []
+inputs:
+- docs/dev/adr/0033-task-scoped-verification.md
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/runbooks/parallel-development.md
+outputs:
+- オフラインの全件検査と静的検査の証拠（tasks/evidence/T04.json）
+acceptance_scenarios:
+- id: T04-S1
+  description: 単体・性質検査がすべて通る
+  checks:
+  - tests/unit/
+  - tests/property/
+- id: T04-S2
+  description: 統合検査がすべて通る
+  checks:
+  - tests/integration/
+- id: T04-S3
+  description: 故障注入シナリオがすべて通る
+  checks:
+  - tests/scenarios/
+- id: T04-S4
+  description: security検査がすべて通る
+  checks:
+  - tests/security/
+verify_commands:
+- name: pytest (offline, all tiers)
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests
+- name: factory check (format, lint, types, schema drift)
+  kind: factory
+  args:
+  - check
+  - --workers
+  - '8'
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/T04.json
+notes:
+- M4のfeature taskがすべてdoneになってから、実装役の編集が止まった状態で単独に実行する。feature taskはこのtaskに依存しない（ADR-0033）
+- 失敗は最小再現にして、壊したコードの持ち主のtaskで直す（そのtaskを関係するテストで再検証する）
+- 失敗したテストを再実行して通すことで合格にしない。不安定なテストは原因を直すか、harnessの失敗として記録する（H05）

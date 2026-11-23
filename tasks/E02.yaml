@@ -1,0 +1,74 @@
+# Task E02 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: E02
+title: 5ケースの説明単位（fraud・forecast・recommendation・vision・nlp）とプライバシーの規則
+milestone: M4
+depends_on:
+- E01
+- G04
+- U02
+- U03
+- U04
+- U05
+- U06
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/explain/**
+- tests/integration/test_explain_cases.py
+- tests/security/test_explain_privacy.py
+- docs/dev/adr/0044-*
+inputs:
+- docs/design/13-explainability.md
+- docs/dev/adr/0042-explainability.md
+- docs/dev/adr/0043-explanation-library.md
+- docs/dev/plan/m4.md#E02
+- src/mlops_factory/interfaces/cases.py
+- src/mlops_factory/evaluation/builders.py
+- src/mlops_factory/explain/
+- src/mlops_factory/testing/
+outputs:
+- explain/cases/のfraud・forecast・recommendation・vision・nlpの説明単位と基準値（requestの上で定義、devのrequestは信頼側のbuilderで作る）
+- nlpの語・visionのpatchの局所説明を保存物へ出さない規則と、大域説明の語のk-匿名
+- docs/dev/adr/0044-explanation-units-for-all-cases.md
+acceptance_scenarios:
+- id: E02-S1
+  description: fraud（金額・顧客履歴・端末履歴・履歴のlabel・時刻帯）とforecast（直近24時間・1週前・天気・暦）の説明単位で、固定候補の大域・局所説明を作り、置換は契約の入力規則（H1–H3、F1–F3）を破らない
+  checks:
+  - tests/integration/test_explain_cases.py::test_fraud_and_forecast_units_respect_the_request_rules
+- id: E02-S2
+  description: recommendationで、推薦itemごとに履歴basketのleave-one-outによる順位・scoreの変化を出し、未知顧客のfallbackでは説明を「人気順」とする
+  checks:
+  - tests/integration/test_explain_cases.py::test_recommendation_explains_items_by_history_baskets
+- id: E02-S3
+  description: visionの4×4 patchとnlpの語の削除による局所説明が、予測classの確率・spam scoreの変化を返し、忠実性検査を通る
+  checks:
+  - tests/integration/test_explain_cases.py::test_vision_patches_and_nlp_words_are_faithful
+- id: E02-S4
+  description: 5ケースすべてで、忠実な対照ではfaithful、無作為化した対照ではunfaithfulになる
+  checks:
+  - tests/integration/test_explain_cases.py::test_faithfulness_holds_for_every_case
+- id: E02-S5
+  description: 説明報告・記録・エラー文に生のSMS本文・語・画像・顧客履歴が出ない。大域説明の語はk=20の重複群を満たすものだけで、数字は伏せる
+  checks:
+  - tests/security/test_explain_privacy.py::test_reports_and_records_hold_no_raw_text_images_or_histories
+  - tests/security/test_explain_privacy.py::test_global_words_are_k_anonymous
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_explain_cases.py
+  - tests/security/test_explain_privacy.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/E02.json
+notes:
+- 利用者の指示で追加（ADR-0042）。M3のadapter（U02–U06）とG04がdoneになってから始める
+- E01はdone。`explain/**`全体を範囲にした（契約・報告の拡張が要る場合のため）。変更後にE01を再検証する。JSON schemaの書出し（`contracts/schemas/`）はオーケストレータが行う

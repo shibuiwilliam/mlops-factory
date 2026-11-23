@@ -1,0 +1,67 @@
+# Task H09 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H09
+title: M7の土台（snapshot・分類・doctor・Makefile・ルートdir）
+milestone: M7
+depends_on:
+- Z01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/snapshot.py
+- src/mlops_factory/doctor.py
+- src/mlops_factory/layout.py
+- src/mlops_factory/pathrules.py
+- src/mlops_factory/cli/panels.py
+- docs/dev/materials.yaml
+- docs/dev/materials.md
+- Makefile
+- tests/unit/test_h09_foundation.py
+- tests/unit/test_docs_layout.py
+- tests/unit/test_cli_panels.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+outputs:
+- 新しい場所（console/・src/mlops_factory/{orchestration,tuning,tabular,backends,console}/）の分類規則と境界
+- snapshotが`node_modules`・`dist`・Temporalの永続DBを理由つきで除外する
+- doctorが temporal・node・npm・libomp を診断する（未導入は warn と導入の手順。勝手に導入しない）
+- 利用・開発のパネルと`make help`の割り当て
+acceptance_scenarios:
+- id: H09-S1
+  description: '`console/`・`src/mlops_factory/{orchestration,tuning,tabular,backends,console}/`にファイルを足しても、分類が決まり、製品→開発の境界検査が働く'
+  checks:
+  - tests/unit/test_h09_foundation.py
+  - tests/unit/test_docs_layout.py
+- id: H09-S2
+  description: snapshotは`console/node_modules`と`console/dist`、`.factory/temporal`を除外し、除外した理由と件数を記録する。ソースの`console/src`は含める
+  checks:
+  - tests/unit/test_h09_foundation.py
+- id: H09-S3
+  description: doctorは、temporal・node・npm・libompの有無と版を報告し、無いときは`warn`と手順を出す（失敗にしない。秘密を出さない）
+  checks:
+  - tests/unit/test_h09_foundation.py
+- id: H09-S4
+  description: 新しい命令（temporal・tune・console・console-check・console-e2e）が利用または開発のパネルのどちらかに割り当てられる
+  checks:
+  - tests/unit/test_cli_panels.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_h09_foundation.py
+  - tests/unit/test_docs_layout.py
+  - tests/unit/test_cli_panels.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/H09.json
+notes:
+- materials.yamlは、規則が1つも当たらないと失敗する（optionalは実行時・個人のみ）ため、規則はこのtaskで、対象のディレクトリと同時に足す
+- 2026-11-20に定義（ADR-0067）

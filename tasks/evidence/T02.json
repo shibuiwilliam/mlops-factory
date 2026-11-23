@@ -1,0 +1,96 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "T02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:df82e5be00582c43d2ef074f0f7bc8a43a84152639296eb76401eb8b11dfd486",
+  "source_digest": "sha256:3093cfb5f6980272d8dcb1d0bc6fc69dc59b6a5699296007f69590d1cacb5c39",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-15T10:06:33.700957Z",
+  "ended_at": "2026-11-15T10:11:24.171715Z",
+  "commands": [
+    {
+      "name": "pytest (offline, all tiers)",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "8",
+        "tests",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpzh42ia2m/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 250.738,
+      "log_ref": ".factory/evidence/T02/logs/20261115T100633-0-pytest-offline-all-tiers-.log"
+    },
+    {
+      "name": "factory check (format, lint, types, schema drift)",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "check",
+        "--workers",
+        "8"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 38.995,
+      "log_ref": ".factory/evidence/T02/logs/20261115T100633-1-factory-check-format-lint-types-schema-drift-.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "T02-S1",
+      "status": "pass",
+      "tests_matched": 348,
+      "tests_passed": 348,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T02-S2",
+      "status": "pass",
+      "tests_matched": 381,
+      "tests_passed": 381,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T02-S3",
+      "status": "pass",
+      "tests_matched": 28,
+      "tests_passed": 28,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "U01": "done",
+    "G01": "done",
+    "G02": "done",
+    "G03": "done",
+    "S01": "done",
+    "S02": "done",
+    "S03": "done",
+    "S04": "done",
+    "S05": "done",
+    "H04": "done",
+    "H05": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 290.392,
+    "cpu_seconds": 883.197,
+    "tests": 757.0
+  },
+  "selection": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/T02/verify-20261115T101124171715Z-fdd246d4.json"
+}

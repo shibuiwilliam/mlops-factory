@@ -1,0 +1,72 @@
+# Task L03 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: L03
+title: 工場自体を改善するループ（固定課題集・harness版の比較・昇格記録）
+milestone: M4
+depends_on:
+- H05
+- L01
+- L02
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/loops/factory/**
+- src/mlops_factory/control/migrations/0016_factory_loop.sql
+- fixtures/factory_tasks/**
+- tests/integration/test_factory_loop.py
+- docs/dev/adr/0056-*
+inputs:
+- docs/design/08-harness-loops.md
+- docs/dev/plan/state-machines.md
+- docs/dev/plan/m4.md#L03
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/adr/0031-bounded-dev-loop.md
+- docs/dev/adr/0032-harness-observability.md
+- docs/dev/adr/0051-experiment-loop.md
+- docs/dev/adr/0055-operations-loop.md
+- src/mlops_factory/harness/
+- src/mlops_factory/harness/failures.py
+- src/mlops_factory/loops/
+- src/mlops_factory/testing/kits/loops.py
+- src/mlops_factory/loops/scripted_claude.py
+- tests/integration/test_dev_loop.py
+outputs:
+- loops/factory/：固定のFactory課題集（dev / regression-held-outに分割）、同じ開始snapshot・資源・Claude model IDでの比較（単発実行と開発loop、harness変更の前後）、比較report、harness版の昇格記録（製品の評価器とは別の版）
+- 計測：完了率、検証漏れ、policy拒否・違反、再現率、回復成功、wall time、推定LLM費用、人の介入
+- 実際の失敗（H05の登録）からharness改善候補を作り、固定回帰集合に通す
+- CLI（`loops/factory/cli.py`、主セッションが`factory-loop`として登録する）
+- docs/dev/adr/0056-factory-improvement-loop.md
+acceptance_scenarios:
+- id: L03-S1
+  description: 課題集をdevとregression-held-outに分け、同じ開始snapshot・資源・model IDで、単発実行と開発loop、harness変更の前後を比較する。候補の作成中に採点器を変えない
+  checks:
+  - tests/integration/test_factory_loop.py::test_fixed_task_set_compares_like_with_like
+- id: L03-S2
+  description: 8つの計測を出し、最良の1実行だけで優位性を主張しない。少数試行の結果は探索的と明記する
+  checks:
+  - tests/integration/test_factory_loop.py::test_report_has_every_measure_and_no_best_run_claims
+- id: L03-S3
+  description: H05に登録された実際の失敗から、harness改善候補を作り、固定回帰集合に通して昇格を記録する（新しい版）
+  checks:
+  - tests/integration/test_factory_loop.py::test_a_recorded_failure_becomes_a_candidate_that_passes_the_regression_set
+- id: L03-S4
+  description: 製品の受入閾値を緩める・評価器を変えることで工場の成功率を上げる候補を拒否する
+  checks:
+  - tests/integration/test_factory_loop.py::test_loosening_product_acceptance_is_refused
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_factory_loop.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/L03.json
+notes:
+- 2026-11-16に定義（ADR-0048）。比較はscripted Claudeでの機構の検査であり、harnessの優劣の証拠ではない（探索的）。実Claudeでの比較は費用がかかるため人の判断に残す

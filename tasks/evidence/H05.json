@@ -1,0 +1,92 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:6cc0e21c9dd39d3fffad6ad3a36b6b7dc804064f6b8329cadfa8dbcbc27dfc0c",
+  "source_digest": "sha256:7bde19952f354177a8cbda86113101067df83bc7a368d5e88e140c44cd8e9c1f",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T15:32:51.448235Z",
+  "ended_at": "2026-11-17T15:32:58.463727Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_harness_observe.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmphel7qwb5/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 6.822,
+      "log_ref": ".factory/evidence/H05/logs/20261117T153251448235-ce9fe54b-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H05-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H05-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H05-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H05-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H04": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 6.941,
+    "cpu_seconds": 13.379,
+    "tests": 12.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_harness_observe.py"
+      ],
+      "run": [
+        "tests/integration/test_harness_observe.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H05/verify-20261117T153258463727Z-44af79e4.json"
+}

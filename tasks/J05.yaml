@@ -1,0 +1,54 @@
+# Task J05 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: J05
+title: バッチ推論のworkflow
+milestone: M7
+depends_on:
+- J03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/orchestration/batch.py
+- src/mlops_factory/batch/**
+- tests/unit/test_j05_batch_workflow.py
+- tests/integration/test_j05_batch_workflow.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0068-temporal-orchestration.md
+- docs/dev/adr/0070-tabular-models-and-serving-backends.md
+outputs:
+- バッチ推論をworkflowにする（chunkごとのactivity・checkpoint・行ID・manifestの原子的確定は既存の契約を保つ）
+- 再開で行を重複させず、失敗行とcoverageを明示する
+acceptance_scenarios:
+- id: J05-S1
+  description: worker死亡・取消の後に再開しても、出力の行は重複せず欠落しない。manifestは検査後に原子的に確定する
+  checks:
+  - tests/integration/test_j05_batch_workflow.py
+- id: J05-S2
+  description: 既存のバッチCLIと同じ入力で、出力のdigestが一致する（Predictorが同じ）
+  checks:
+  - tests/integration/test_j05_batch_workflow.py
+- id: J05-S3
+  description: chunkの大きさ・並列度はprofileの上限内で、学習と同時に走らせない既存の資源規則が変わらない
+  checks:
+  - tests/unit/test_j05_batch_workflow.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_j05_batch_workflow.py
+  - tests/integration/test_j05_batch_workflow.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/J05.json
+notes:
+- 入力snapshot・candidate・設定からjob keyを作る既存の規則を、workflow idの元にする
+- 2026-11-20に定義（ADR-0067）

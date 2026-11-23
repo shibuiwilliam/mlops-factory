@@ -1,0 +1,60 @@
+# Task N01 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: N01
+title: Optunaの探索基盤（探索空間・study・目的関数）
+milestone: M7
+depends_on:
+- Z01
+- C03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- pyproject.toml
+- uv.lock
+- src/mlops_factory/tuning/**
+- tests/unit/test_n01_tuning_core.py
+- tests/integration/test_n01_tuning_core.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0069-optuna-tuning.md
+outputs:
+- 探索空間：各caseの`TUNABLES`（scope.py）の範囲から作る。人が所有する値と禁止特徴は含まれない
+- study：専用のSQLite（`.factory/tuning/`）。sampler・pruner・seedを契約で固定。ask/tellで1 trialずつ進める
+- 目的関数：dev用の評価（学習データ内の検証分割）だけを使い、受入データを読めない
+acceptance_scenarios:
+- id: N01-S1
+  description: 探索空間に、人が所有する値（alert rate上限・損失仮定・ham_fpr_cap等）と、禁止・目的変数・ラベル・IDの列は入れられない。入れると拒否される
+  checks:
+  - tests/unit/test_n01_tuning_core.py
+- id: N01-S2
+  description: 目的関数は受入データのpath・digestに触れられず、触れる試みは拒否される。目的値はdevの主指標で、評価器の再計算を使う
+  checks:
+  - tests/unit/test_n01_tuning_core.py
+- id: N01-S3
+  description: 同じseed・同じ探索空間・同じ逐次実行で、trialの系列が一致する。並列実行ではseedの再現を主張しない（記録に並列度を残す）
+  checks:
+  - tests/integration/test_n01_tuning_core.py
+- id: N01-S4
+  description: studyのDBはpickleを使わない形で保存・読込され、壊れたDB・別caseのstudyは拒否される。studyは台帳の正本ではなく作業用で、結果は型付きJSONで台帳へ書く
+  checks:
+  - tests/integration/test_n01_tuning_core.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_n01_tuning_core.py
+  - tests/integration/test_n01_tuning_core.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/N01.json
+notes:
+- trial数の上限はprofileの既存の試行上限（lite 3・standard 8・extended 12）を変えない。上限の改定は人の決定（ADR-0069）
+- 2026-11-20に定義（ADR-0067）

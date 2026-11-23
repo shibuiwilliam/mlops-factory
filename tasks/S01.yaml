@@ -1,0 +1,80 @@
+# Task S01 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: S01
+title: 共通Predictorとオンライン推論
+milestone: M2
+depends_on:
+- U01
+- R02
+- H01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/serving/**
+- tests/integration/test_serving.py
+- docs/dev/adr/0023-*
+- tests/integration/test_serving_anomaly.py
+inputs:
+- docs/dev/plan/m2.md#S01
+- docs/design/07-serving.md
+- src/mlops_factory/interfaces/predictor.py
+- src/mlops_factory/lineage/freeze.py
+- src/mlops_factory/lineage/toy.py
+outputs:
+- serving/loader.py（検証済みbundle→Predictor）
+- serving/app.py（FastAPI、livez/readyz、検証、timeout、並行数上限）
+- serving/worker.py（loopbackのUvicorn起動・停止）
+- docs/dev/adr/0023-online-serving.md
+acceptance_scenarios:
+- id: S01-S1
+  description: 実プロセスを起動してHTTP予測し、ローカルpredictと一致
+  checks:
+  - tests/integration/test_serving.py::test_http_prediction_matches_local_predict
+- id: S01-S2
+  description: warm-up後にだけreadyz
+  checks:
+  - tests/integration/test_serving.py::test_readyz_only_after_warmup
+- id: S01-S3
+  description: NaN/Inf・oversized・schema違いは明確な4xx
+  checks:
+  - tests/integration/test_serving.py::test_invalid_requests_are_rejected
+- id: S01-S4
+  description: digest違い・ロード失敗のbundleでは起動しない
+  checks:
+  - tests/integration/test_serving.py::test_tampered_or_unloadable_bundle_refuses_to_start
+- id: S01-S5
+  description: timeoutと並行数上限、推論がevent loopを占有しない
+  checks:
+  - tests/integration/test_serving.py::test_timeout_and_bounded_concurrency
+  - tests/integration/test_serving.py::test_event_loop_stays_responsive
+- id: S01-S6
+  description: loopbackのみ・auto-reloadなし・使用中portでは失敗
+  checks:
+  - tests/integration/test_serving.py::test_binds_loopback_and_refuses_busy_port
+- id: S01-S7
+  description: anomalyの固定候補をHTTPで提供できる（U01統合後にオーケストレータが追加）
+  checks:
+  - tests/integration/test_serving_anomaly.py::test_anomaly_candidate_served_over_http
+- id: S01-S8
+  description: レビュー指摘の回帰：要求内容（lone surrogate・予測器のエラー文）をログへ出さない、timeoutした要求を記録しない
+  checks:
+  - tests/integration/test_serving.py::test_request_content_never_reaches_logs
+  - tests/integration/test_serving.py::test_timed_out_request_is_never_recorded
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_serving.py
+  - tests/integration/test_serving_anomaly.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/S01.json
+notes:
+- M2 batch 1：U01に対してpipelined。ToyPredictor（interfaces/predictor.py）で開発し、anomalyとの結合はU01統合後
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

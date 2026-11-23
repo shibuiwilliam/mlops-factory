@@ -1,0 +1,79 @@
+# Task H06 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H06
+title: サブエージェントによる並列開発のハーネス（追加）
+milestone: M1
+depends_on:
+- H02
+- H03
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/harness/parallel.py
+- src/mlops_factory/harness/hooks.py
+- .claude/agents/**
+- src/mlops_factory/interfaces/**
+- src/mlops_factory/cli/main.py
+- src/mlops_factory/testing/workers.py
+- tests/unit/test_parallel.py
+- docs/**
+- CLAUDE.md
+- tests/unit/test_hooks.py
+inputs:
+- 利用者の指示（2026-11-14）
+- docs/dev/adr/0014-parallel-subagents.md
+outputs:
+- harness/parallel.py
+- hookのsubagent規則
+- .claude/agents/factory-implementer.md・factory-reviewer.md
+- factory task plan|claim|release|claims
+- docs/dev/runbooks/parallel-development.md
+acceptance_scenarios:
+- id: H06-S1
+  description: 依存とallowed_pathsから並列batchを作り、pipelinedな依存を許す
+  checks:
+  - tests/unit/test_parallel.py::test_overlap_is_conservative
+  - tests/unit/test_parallel.py::test_shared_integration_files_are_not_task_paths
+  - tests/unit/test_parallel.py::test_plan_batches_disjoint_tasks_and_pipelines_dependencies
+- id: H06-S2
+  description: claimは排他で、範囲が重なるclaimを拒否する（多プロセスでも1者だけ）
+  checks:
+  - tests/unit/test_parallel.py::test_claims_are_exclusive_and_disjoint
+  - tests/unit/test_parallel.py::test_concurrent_claims_have_one_winner
+- id: H06-S3
+  description: サブエージェントはclaim前・範囲外・共有ファイルに書けず、主セッションは制限されない
+  checks:
+  - tests/unit/test_parallel.py::test_subagent_must_claim_before_writing_and_stays_in_scope
+  - tests/unit/test_parallel.py::test_released_claim_revokes_write_scope
+  - tests/unit/test_parallel.py::test_regression_cannot_bind_to_someone_elses_claim
+- id: H06-S4
+  description: verify/doneはオーケストレータだけが実行する
+  checks:
+  - tests/unit/test_parallel.py::test_subagents_cannot_verify_or_complete
+- id: H06-S5
+  description: 実装役・レビュー役のagent定義とhook配線がある
+  checks:
+  - tests/unit/test_parallel.py::test_project_agent_definitions_exist
+- id: H06-S6
+  description: 既存のhook規則を壊さない
+  checks:
+  - tests/unit/test_hooks.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '6'
+  - tests/unit/test_parallel.py
+  - tests/unit/test_hooks.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/H06.json
+notes:
+- 実践：R01・R02を2つの実装役で並列開発し、M1のレビュー役を並行させた（ADR-0014）
+- ADR-0017のレビュー指摘の回帰検査を追加（2026-11-14）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

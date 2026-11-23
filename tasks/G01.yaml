@@ -1,0 +1,101 @@
+# Task G01 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G01
+title: dev評価と品質ゲート
+milestone: M2
+depends_on:
+- U01
+- R02
+- C02
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/evaluation/**
+- tests/unit/test_metrics.py
+- tests/property/test_bootstrap.py
+- tests/integration/test_quality_gate.py
+- docs/dev/adr/0022-*
+- tests/integration/test_threshold_cli.py
+inputs:
+- docs/dev/plan/m2.md#G01
+- docs/design/06-evaluation.md
+- src/mlops_factory/interfaces/evaluation.py
+- contracts/cases/*/evaluation.yaml
+outputs:
+- evaluation/metrics.py（6ケースの主/副指標）
+- evaluation/bootstrap.py（paired・cluster・block）
+- evaluation/gate.py（初回下限と比較規則、slice、最小件数）
+- evaluation/thresholds.py（devからの閾値提案）
+- docs/dev/adr/0022-evaluation-gates.md
+acceptance_scenarios:
+- id: G01-S1
+  description: 既知の小予測列から手計算できるmetric（6ケース分）
+  checks:
+  - tests/unit/test_metrics.py::test_metrics_match_hand_computed_values
+- id: G01-S2
+  description: 定義できない指標は0ではなくNone
+  checks:
+  - tests/unit/test_metrics.py::test_undefined_metrics_are_none
+- id: G01-S3
+  description: paired・cluster・block bootstrapのCIが決定的で、既知の差を含む
+  checks:
+  - tests/property/test_bootstrap.py
+- id: G01-S4
+  description: 良化/悪化/不変がpass/fail/inconclusiveになる
+  checks:
+  - tests/integration/test_quality_gate.py::test_gate_improvement_regression_and_no_change
+- id: G01-S5
+  description: class欠落・CI幅過大・slice不足はinconclusive
+  checks:
+  - tests/integration/test_quality_gate.py::test_gate_inconclusive_conditions
+- id: G01-S6
+  description: 初回baselineの絶対下限と更新候補の比較規則を分ける
+  checks:
+  - tests/integration/test_quality_gate.py::test_initial_baseline_floor_is_separate_from_comparison
+- id: G01-S7
+  description: 閾値はdevだけから提案する（acceptanceを拒否）
+  checks:
+  - tests/integration/test_quality_gate.py::test_threshold_proposal_uses_dev_only
+- id: G01-S8
+  description: 閾値がpendingの契約では判定せずinconclusive
+  checks:
+  - tests/integration/test_quality_gate.py::test_pending_thresholds_make_the_gate_inconclusive
+- id: G01-S9
+  description: レビュー指摘の回帰：多クラスのNaN・小数label、n_classes欠落、dev限定検査の迂回（hard link・名前・行）、契約への書込み、凍結閾値での再現率、契約のCI幅・slice最小件数
+  checks:
+  - tests/unit/test_metrics.py::test_recall_at_alert_rate_uses_the_frozen_threshold
+  - tests/unit/test_metrics.py::test_labels_parameters_and_coverage_are_validated
+  - tests/integration/test_quality_gate.py::test_multiclass_gate_needs_n_classes_and_finite_predictions
+  - tests/integration/test_quality_gate.py::test_contract_ci_max_width_and_slice_min_samples
+  - tests/integration/test_quality_gate.py::test_dev_source_check_catches_links_names_and_foreign_rows
+  - tests/integration/test_quality_gate.py::test_threshold_draft_never_follows_a_symlink_into_contracts
+  - tests/integration/test_quality_gate.py::test_frozen_thresholds_are_passed_per_model
+- id: G01-S10
+  description: factory eval propose-thresholdsがdev予測だけから草案を書き、契約を変更しない。slice定義は評価せず厳格に解釈する（統合時にオーケストレータが追加）
+  checks:
+  - tests/integration/test_threshold_cli.py::test_propose_thresholds_from_dev_predictions
+  - tests/integration/test_threshold_cli.py::test_slice_definitions_are_parsed_not_evaluated
+- id: G01-S11
+  description: evaluation_ownerが確定した異常検知の評価契約v2（floor 0.05、改善幅・非劣性幅0.037、sliceは報告のみ）で判定し、報告のみのsliceは判定を止めない（ADR-0026）
+  checks:
+  - tests/integration/test_quality_gate.py::test_decided_anomaly_contract_v2_makes_decisions
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_metrics.py
+  - tests/property/test_bootstrap.py
+  - tests/integration/test_quality_gate.py
+  - tests/integration/test_threshold_cli.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/G01.json
+notes:
+- M2 batch 1：U01に対してpipelined。anomalyの評価閾値の数値は、U01統合後にdev baselineから提案し、evaluation_ownerの確認を経て契約へ記入する
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

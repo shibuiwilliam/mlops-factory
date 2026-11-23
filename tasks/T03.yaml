@@ -1,0 +1,65 @@
+# Task T03 — see docs/dev/plan/m3.md. Status is canonical here.
+schema_version: factory.task/v1
+id: T03
+title: M3の全件回帰検査
+milestone: M3
+depends_on:
+- G04
+- U02
+- U03
+- U04
+- U05
+- U06
+- U07
+- S07
+status: done
+kind: regression
+owner_role: agent
+allowed_paths: []
+inputs:
+- docs/dev/adr/0033-task-scoped-verification.md
+- docs/dev/runbooks/parallel-development.md
+outputs:
+- オフラインの全件検査と静的検査の証拠（tasks/evidence/T03.json）
+acceptance_scenarios:
+- id: T03-S1
+  description: 単体・性質検査がすべて通る
+  checks:
+  - tests/unit/
+  - tests/property/
+- id: T03-S2
+  description: 統合検査がすべて通る
+  checks:
+  - tests/integration/
+- id: T03-S3
+  description: 故障注入シナリオがすべて通る
+  checks:
+  - tests/scenarios/
+- id: T03-S4
+  description: security検査がすべて通る
+  checks:
+  - tests/security/
+verify_commands:
+- name: pytest (offline, all tiers)
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests
+- name: factory check (format, lint, types, schema drift)
+  kind: factory
+  args:
+  - check
+  - --workers
+  - '8'
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/T03.json
+notes:
+- M3のfeature taskがすべてdoneになってから、実装役の編集が止まった状態で単独に実行する。feature taskはこのtaskに依存しない（ADR-0033）
+- 失敗は最小再現にして、壊したコードの持ち主のtaskで直す（そのtaskを関係するテストで再検証する）。その間も他のfeature taskは進めてよい
+- 失敗したテストを再実行して通すことで合格にしない。不安定なテストは原因を直すか、harnessの失敗として記録する（H05）

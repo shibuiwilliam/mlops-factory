@@ -1,0 +1,301 @@
+"""Parallel development with several Claude Code subagents (ADR-0014).
+
+Roles
+- The *orchestrator* (main session) plans batches, writes task definitions and the
+  interfaces shared between tasks, spawns one implementer subagent per task,
+  integrates shared files, and is the only one who runs `factory verify` and
+  `factory task done` — strictly one task at a time, after the code is quiet.
+- An *implementer* subagent first runs `uv run --frozen factory task claim <ID>`.
+  The PreToolUse hook binds its `agent_id` to that claim and from then on lets
+  it write only inside the task's `allowed_paths` (minus the shared files).
+
+Rules enforced here and in hooks.py
+- A claim is an exclusive file created with O_EXCL; two claims whose
+  `allowed_paths` may overlap are refused.
+- Shared integration files (task definitions, evidence, CLI entry point, lock,
+  scenario catalog, entry docs) are orchestrator-only in parallel mode.
+- A plan batch only contains tasks whose paths cannot overlap. A task whose
+  undone dependency is in the same batch is *pipelined*: it may be developed in
+  parallel against an agreed interface, but `task done` still requires the
+  dependency to be done first.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from mlops_factory.contracts.tasks import TaskSpec
+from mlops_factory.layout import PLAN_INDEX, STATUS_DOC
+from mlops_factory.pathrules import match_any
+
+SHARED_PATHS: tuple[str, ...] = (
+    "tasks/**",
+    STATUS_DOC,
+    "src/mlops_factory/cli/main.py",
+    "pyproject.toml",
+    "uv.lock",
+    "tests/scenarios/catalog.yaml",
+    "tests/conftest.py",
+    "CLAUDE.md",
+    PLAN_INDEX,
+    "docs/dev/materials.yaml",
+    ".claude/**",
+    "contracts/**",
+    "assets/assets.lock.json",
+    "src/mlops_factory/interfaces/**",
+)
+# Orchestrator-only actions, judged per simple command (review fix #2 + regression H06-R1:
+# the first version matched words anywhere, so shell keywords such as `for ...; done` were refused).
+_ENTRY = re.compile(r"(^|/)(factory|make)$|mlops_factory\.cli")
+_ACTIONS = {"done", "sweep", "release", "verify", "start"}
+_WRAPPERS = {"uv", "run", "--frozen", "python", "python3", "-m", "env", "exec", "time", "nice"}
+CLAIM_COMMAND = re.compile(r"factory\s+task\s+claim\s+([A-Z][0-9]{2})\b")
+OWNER_ARG = re.compile(r"--owner[=\s]+['\"]?([A-Za-z0-9_.-]+)")
+
+
+def is_orchestrator_only(command: str) -> bool:
+    """True if any simple command invokes the factory CLI or make with an orchestrator action."""
+    import shlex
+
+    for segment in re.split(r"&&|\|\||[;|\n&]", command):
+        try:
+            words = shlex.split(segment, posix=True)
+        except ValueError:
+            words = segment.split()
+        words = [w for w in words if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w)]  # env assignments
+        head = next((w for w in words if w not in _WRAPPERS and not w.startswith(".venv/")), "")
+        if not (_ENTRY.search(head) or any("mlops_factory.cli" in w for w in words)):
+            continue
+        if _ACTIONS & {w.strip("'\"") for w in words}:
+            return True
+    return False
+
+
+class ClaimError(RuntimeError):
+    pass
+
+
+def _literal_prefix(glob: str) -> str:
+    """Characters before the first wildcard, e.g. 'src/mlops_factory/tracking/' for 'src/.../tracking/**'."""
+    m = re.search(r"[*?\[]", glob)
+    return (glob if m is None else glob[: m.start()]).casefold()
+
+
+def may_overlap(a: str, b: str) -> bool:
+    """Conservative: True unless the two globs provably address disjoint paths."""
+    pa, pb = _literal_prefix(a), _literal_prefix(b)
+    if not pa or not pb:
+        return True
+    if "*" not in a and "*" not in b and "?" not in a and "?" not in b:
+        return pa == pb
+    return pa.startswith(pb) or pb.startswith(pa)
+
+
+def overlapping(paths_a: list[str], paths_b: list[str]) -> list[tuple[str, str]]:
+    return [(a, b) for a in paths_a for b in paths_b if may_overlap(a, b)]
+
+
+def own_paths(task: TaskSpec) -> list[str]:
+    """The task's allowed paths minus those that lie entirely inside a shared integration file/dir."""
+    out = []
+    for p in task.allowed_paths:
+        prefix = _literal_prefix(p).rstrip("/")
+        if match_any(p, SHARED_PATHS) or (prefix and match_any(prefix, SHARED_PATHS)):
+            continue
+        out.append(p)
+    return out
+
+
+@dataclass
+class Batch:
+    tasks: list[str]
+    pipelined: dict[str, list[str]]  # task -> undone deps developed in the same batch
+
+
+def plan(tasks: dict[str, TaskSpec], *, max_parallel: int = 3) -> list[Batch]:
+    """Greedy batches of tasks that can be developed at the same time.
+
+    Regression tasks are never batched: they run the whole suite alone, on a quiet tree, once their
+    dependencies are done (`regression_status`, ADR-0033)."""
+    done = {t for t, s in tasks.items() if s.status == "done"}
+    pending = [t for t, s in tasks.items() if s.status in ("todo", "in_progress") and s.kind == "feature"]
+    batches: list[Batch] = []
+    scheduled = set(done)
+    while pending:
+        batch: list[str] = []
+        pipelined: dict[str, list[str]] = {}
+        # Repeat the pass until nothing more fits, so a dependent that sorts before its
+        # dependency (G01 before U01) can still be pipelined after the dependency joins.
+        added = True
+        while added and len(batch) < max_parallel:
+            added = False
+            for tid in sorted(t for t in pending if t not in batch):
+                spec = tasks[tid]
+                undone = [d for d in spec.depends_on if d not in scheduled]
+                in_batch = [d for d in undone if d in batch]
+                if len(undone) != len(in_batch):
+                    continue
+                if any(overlapping(own_paths(spec), own_paths(tasks[o])) for o in batch):
+                    continue
+                batch.append(tid)
+                added = True
+                if in_batch:
+                    pipelined[tid] = in_batch
+                if len(batch) >= max_parallel:
+                    break
+        if not batch:
+            break  # remaining tasks depend on undefined or blocked work
+        batches.append(Batch(batch, pipelined))
+        scheduled |= set(batch)
+        pending = [t for t in pending if t not in batch]
+    return batches
+
+
+def regression_status(tasks: dict[str, TaskSpec]) -> list[tuple[str, list[str]]]:
+    """(id, dependencies not done yet) for each regression task that is not done; [] means ready."""
+    return [
+        (tid, [d for d in spec.depends_on if d not in tasks or tasks[d].status != "done"])
+        for tid, spec in sorted(tasks.items())
+        if spec.kind == "regression" and spec.status != "done"
+    ]
+
+
+# ------------------------------------------------------------------ claims
+
+
+def claims_dir(root: Path) -> Path:
+    return root / ".factory" / "runtime" / "claims"
+
+
+def agents_dir(root: Path) -> Path:
+    return root / ".factory" / "runtime" / "agents"
+
+
+def list_claims(root: Path) -> dict[str, dict[str, Any]]:
+    out = {}
+    d = claims_dir(root)
+    for p in sorted(d.glob("*.json")) if d.exists() else []:
+        try:
+            out[p.stem] = json.loads(p.read_text())
+        except ValueError:
+            continue
+    return out
+
+
+def claim(root: Path, task: TaskSpec, owner: str) -> dict[str, Any]:
+    if task.status == "done":
+        raise ClaimError(f"{task.id} is already done")
+    if task.kind == "regression":
+        raise ClaimError(f"{task.id} is a regression task: the orchestrator runs it alone (ADR-0033)")
+    mine = own_paths(task)
+    if not mine:
+        raise ClaimError(f"{task.id} has no non-shared paths to work in")
+    for other_id, other in list_claims(root).items():
+        if other_id == task.id:
+            continue
+        clash = overlapping(mine, other["paths"])
+        if clash:
+            raise ClaimError(f"{task.id} paths overlap claim {other_id}: {clash[:3]}")
+    d = claims_dir(root)
+    d.mkdir(parents=True, exist_ok=True)
+    record = {
+        "task": task.id,
+        "owner": owner,
+        "paths": mine,
+        "claimed_at": datetime.now(UTC).isoformat(),
+        "agent_id": None,
+    }  # set once, after the claim succeeded (bind_after_claim)
+    try:
+        fd = os.open(d / f"{task.id}.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError as exc:
+        existing = json.loads((d / f"{task.id}.json").read_text())
+        raise ClaimError(f"{task.id} is already claimed by {existing.get('owner')}") from exc
+    with os.fdopen(fd, "w") as fh:
+        json.dump(record, fh)
+    return record
+
+
+def release(root: Path, task_id: str) -> bool:
+    p = claims_dir(root) / f"{task_id}.json"
+    if not p.exists():
+        return False
+    p.unlink()
+    for b in agents_dir(root).glob("*.json") if agents_dir(root).exists() else []:
+        try:
+            if json.loads(b.read_text()).get("task") == task_id:
+                b.unlink()
+        except (OSError, ValueError):
+            continue
+    return True
+
+
+def bind_after_claim(root: Path, agent_id: str, command: str) -> str | None:
+    """Bind a subagent to a claim *after* its claim command ran (PostToolUse).
+
+    Review fix: binding used to happen before the command ran and from any text that
+    looked like a claim, so an agent could attach itself to someone else's claim. Now
+    the claim file must exist, its owner must equal the command's `--owner`, and it must
+    not be bound yet; the first successful binding is recorded in the claim file and wins."""
+    m, o = CLAIM_COMMAND.search(command), OWNER_ARG.search(command)
+    if m is None or o is None:
+        return None
+    task_id, owner = m.group(1), o.group(1)
+    path = claims_dir(root) / f"{task_id}.json"
+    try:
+        record = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if record.get("owner") != owner or record.get("agent_id") not in (None, agent_id):
+        return None
+    record["agent_id"] = agent_id
+    tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(record))
+    os.replace(tmp, path)
+    bind_agent(root, agent_id, task_id)
+    return task_id
+
+
+def bind_agent(root: Path, agent_id: str, task_id: str) -> None:
+    d = agents_dir(root)
+    d.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", agent_id)
+    (d / f"{safe}.json").write_text(json.dumps({"agent_id": agent_id, "task": task_id}))
+
+
+def agent_task(root: Path, agent_id: str) -> str | None:
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", agent_id)
+    p = agents_dir(root) / f"{safe}.json"
+    try:
+        task: str = json.loads(p.read_text())["task"]
+        return task
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def subagent_write_decision(root: Path, agent_id: str, agent_type: str | None, rel: str) -> str | None:
+    """None if a subagent may write `rel`, else the reason to deny."""
+    task_id = agent_task(root, agent_id)
+    if task_id is None:
+        # every subagent must hold a claim before it writes project files, whatever its type
+        return (
+            f"subagent ({agent_type or 'unknown'}) must claim a task before writing project files: "
+            "`uv run --frozen factory task claim <ID> --owner <name>`"
+        )
+    record = list_claims(root).get(task_id)
+    if record is None:
+        return f"task {task_id} is not claimed (the claim failed or was released)"
+    if "agent_id" in record and record["agent_id"] != agent_id:
+        # claims made after the review fix carry the bound agent; legacy claims (no field)
+        # created before it rely on the binding file alone
+        return f"task {task_id} is claimed by another agent"
+    if match_any(rel, SHARED_PATHS):
+        return f"{rel} is a shared integration file: report the change for the orchestrator instead"
+    if not match_any(rel, record["paths"]):
+        return f"{rel} is outside the paths of task {task_id}: {record['paths']}"
+    return None

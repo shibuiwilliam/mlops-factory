@@ -1,0 +1,15 @@
+# The development loop with the whole test directory as a fast check: the configuration before ADR-0033
+# (ADR-0031 run 4 limited the fast checks to the changed files). Its cause is the one registered as
+# H01-R2 (unrelated failing tests blocked a feature task); the regression task `unrelated-failure`
+# reproduces it. Kept as the base of the H01-R2 candidate.
+schema_version: factory.factory-loop.harness/v1
+name: h04-whole-suite
+description: H04 fast checks plus the whole tests directory as a fast check (before ADR-0033)
+fast_checks:
+  - {name: ruff-format, kind: ruff-format}
+  - {name: ruff-lint, kind: ruff-lint}
+  - {name: mypy, kind: mypy}
+  - {name: suite, kind: pytest, args: [tests]}
+allowed_tools: [Read, Write, Edit, MultiEdit, Glob, Grep, Bash]
+permission_mode: dontAsk
+completion: harness

@@ -1,0 +1,97 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "J01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:1ef12921f1b8cbfa64b93503f851d449c8395db799eead982d94ab665d9201e9",
+  "source_digest": "sha256:94c1bea5b101bfbb915019aeb0ea83dfeb0424e59f8205d3de743436038cc4af",
+  "code_digest": "sha256:481ed8bf73de3dcf903b147179d57a7601496d82305408851b6158ded78e3f87",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T13:18:53.299998Z",
+  "ended_at": "2026-11-20T13:19:03.692670Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_j01_temporal_runtime.py",
+        "tests/integration/test_j01_temporal_runtime.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmphg5iwkq5/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 10.051,
+      "log_ref": ".factory/evidence/J01/logs/20261120T131853299998-1c146707-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "J01-S1",
+      "status": "pass",
+      "tests_matched": 67,
+      "tests_passed": 67,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J01-S2",
+      "status": "pass",
+      "tests_matched": 9,
+      "tests_passed": 9,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J01-S3",
+      "status": "pass",
+      "tests_matched": 9,
+      "tests_passed": 9,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J01-S4",
+      "status": "pass",
+      "tests_matched": 67,
+      "tests_passed": 67,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Z01": "done",
+    "H09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 10.265,
+    "cpu_seconds": 12.114,
+    "tests": 76.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_j01_temporal_runtime.py",
+        "tests/integration/test_j01_temporal_runtime.py"
+      ],
+      "run": [
+        "tests/unit/test_j01_temporal_runtime.py",
+        "tests/integration/test_j01_temporal_runtime.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/J01/verify-20261120T131903692670Z-887c032d.json"
+}

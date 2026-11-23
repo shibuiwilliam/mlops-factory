@@ -1,0 +1,67 @@
+{
+ "files": {
+  "anomaly/clean.csv": {
+   "bytes": 23911,
+   "digest": "sha256:1651a848b96229ab9717926817cdf42f84c00ce65c7ef3a8d381265f9f9f8390"
+  },
+  "anomaly/dirty.csv": {
+   "bytes": 22681,
+   "digest": "sha256:e4330cacc728f1aed0312ffd64ec22f99514fd454fb634621af62e3194a23bde"
+  },
+  "forecast/clean.csv": {
+   "bytes": 38322,
+   "digest": "sha256:ba0253c1b54279163bef657a38ef6d6e1927e82b8c5832dee5d605307bac7f2d"
+  },
+  "forecast/future_leak.csv": {
+   "bytes": 43478,
+   "digest": "sha256:c39ba2824503a14f45cb2c0878109fa0d2071fba41d183e1c47f1333bd585540"
+  },
+  "fraud/clean.csv": {
+   "bytes": 40610,
+   "digest": "sha256:17c4720bbed01ab29768d5a1ccc22394dad903ba37ff777a80c9671fdd1733fb"
+  },
+  "fraud/delayed_labels.csv": {
+   "bytes": 40607,
+   "digest": "sha256:c2f24f53b6f54394acde3ac0d2854602a97dcc636313ce1854571ff084087199"
+  },
+  "injections.json": {
+   "bytes": 1073,
+   "digest": "sha256:21c867c83a0bd892974cfe602291b94e33b8e0fd72f879ca14f3c1552bd1fc59"
+  },
+  "nlp/clean.tsv": {
+   "bytes": 2304,
+   "digest": "sha256:e7988a4589292fb59ec8e9430ad4aca7217de64d6bec71eaa2f8d5ff3f33c116"
+  },
+  "nlp/edge_cases.tsv": {
+   "bytes": 12406,
+   "digest": "sha256:77da457dd4c451d5be6ff934b272c359cd234351c7c090a2731e782923968515"
+  },
+  "recommendation/clean.csv": {
+   "bytes": 26310,
+   "digest": "sha256:325a55130884f8ef47b9243379c83bb870c924b01d1f01a5fb995e53a872890a"
+  },
+  "vision/good.png": {
+   "bytes": 831,
+   "digest": "sha256:ab1fdc7e0430970992885ac7da8356ac7fee69699df96e885e5c9fb1a439d8f7"
+  },
+  "vision/huge_dims.png": {
+   "bytes": 831,
+   "digest": "sha256:1231ffdf8d885c3258001eb03f4b0820b36a2f38a784f9a90b7d9952da8423f3"
+  },
+  "vision/images.npz": {
+   "bytes": 47570,
+   "digest": "sha256:0688b84bee48a98efd04a35fb78f63a90069119f5d982764a551238abe78f6f9"
+  },
+  "vision/not_png.png": {
+   "bytes": 10,
+   "digest": "sha256:8482dea691286619ad10a43fd6d8f998463018bea3f22587a4eab2426a812be0"
+  },
+  "vision/truncated.png": {
+   "bytes": 415,
+   "digest": "sha256:025ccbd343bb8fa2e29e94afaddde9c2aee803cc3ad9eb9c03590ff6771e6090"
+  }
+ },
+ "purpose": "structure/failure-path checks only; never performance evidence",
+ "schema_version": "factory.fixtures/v1",
+ "seed": 20261114
+}

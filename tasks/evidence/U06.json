@@ -1,0 +1,158 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "U06",
+  "kind": "verify",
+  "task_spec_digest": "sha256:066e9975e516b37c0a1067add4de93fc9cd405b3cc19fb61a456c9901212f968",
+  "source_digest": "sha256:144fff75a3e66046b3149fd113de74391f7bddb5a2e110ecf92c0a403119e015",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T15:29:33.112608Z",
+  "ended_at": "2026-11-17T15:30:37.737232Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_nlp.py",
+        "tests/security/test_nlp_text_never_leaks.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpjzob64a9/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 62.383,
+      "log_ref": ".factory/evidence/U06/logs/20261117T152933112608-96e80c04-0-pytest.log"
+    },
+    {
+      "name": "real nlp pipeline",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "pipeline",
+        "run",
+        "--case",
+        "nlp"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.667,
+      "log_ref": ".factory/evidence/U06/logs/20261117T152933112608-96e80c04-1-real-nlp-pipeline.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "U06-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U06-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U06-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U06-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U06-S5",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U06-S6",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U06-S7",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U06-S8",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U06-S9",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "B02": "done",
+    "D03": "done",
+    "G01": "done",
+    "G02": "done",
+    "S01": "done",
+    "S02": "done",
+    "S03": "done",
+    "S04": "done",
+    "U01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 64.533,
+    "cpu_seconds": 90.497,
+    "tests": 15.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_nlp.py",
+        "tests/security/test_nlp_text_never_leaks.py"
+      ],
+      "run": [
+        "tests/integration/test_nlp.py",
+        "tests/security/test_nlp_text_never_leaks.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/U06/verify-20261117T153037737232Z-1a29ea56.json"
+}

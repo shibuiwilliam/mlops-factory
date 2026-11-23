@@ -1,0 +1,86 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "E03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:c92d203a5c1f6d929d4926d7c3088223173f47c3659fd5143c6a8ac2e8db848a",
+  "source_digest": "sha256:deef335ae589bf13dd05e1a137773ed4f3fe9b6a89de676fd3aa2f9f5f1b381d",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T10:28:36.506413Z",
+  "ended_at": "2026-11-17T10:29:17.940980Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_explain_display.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp23xnqf7o/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 40.858,
+      "log_ref": ".factory/evidence/E03/logs/20261117T102836506413-a0a9048c-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "E03-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "E03-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "E03-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "E01": "done",
+    "G03": "done",
+    "R02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 41.357,
+    "cpu_seconds": 82.314,
+    "tests": 5.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_explain_display.py"
+      ],
+      "run": [
+        "tests/integration/test_explain_display.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/E03/verify-20261117T102917940980Z-916511a2.json"
+}

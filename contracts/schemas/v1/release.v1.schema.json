@@ -1,0 +1,128 @@
+{
+  "$defs": {
+    "ModelRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Artifact Digest",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "exclusiveMinimum": 0,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "artifact_digest"
+      ],
+      "title": "ModelRef",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.release/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "candidate": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Candidate",
+      "type": "string"
+    },
+    "case": {
+      "enum": [
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "config": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Config",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelRef"
+    },
+    "permit": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Permit",
+      "type": "string"
+    },
+    "preprocess": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Preprocess",
+      "type": "string"
+    },
+    "recovery_release": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Recovery Release"
+    },
+    "release_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "route_generation": {
+      "minimum": 0,
+      "title": "Route Generation",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "factory.release/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "slot": {
+      "enum": [
+        "blue",
+        "green"
+      ],
+      "title": "Slot",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "release_id",
+    "case",
+    "model",
+    "candidate",
+    "permit",
+    "preprocess",
+    "config",
+    "slot",
+    "route_generation",
+    "recovery_release",
+    "created_at"
+  ],
+  "title": "ReleaseManifest",
+  "type": "object"
+}

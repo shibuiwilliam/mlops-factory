@@ -1,0 +1,64 @@
+# Task K02 — see docs/dev/plan/m6.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K02
+title: コードの境界（共有部の抽出とtest補助の移設）（追加タスク）
+milestone: M6
+depends_on:
+- K01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/loops/**
+- src/mlops_factory/testing/**
+- src/mlops_factory/approval/**
+- src/mlops_factory/feedback/**
+- src/mlops_factory/release/**
+- tests/**
+- docs/dev/adr/0066-separate-dev-and-user-materials.md
+inputs:
+- docs/dev/adr/0066-separate-dev-and-user-materials.md
+- docs/dev/plan/m6.md
+outputs:
+- 製品のモジュールが開発用モジュールをimportしない境界（許可は理由つきの一覧）
+- loops/refusals.py（ENV_REFUSALSの共有）
+- testing/kits/へ移したtest補助（旧approval・feedback・release・labeling・loops・bench・trackingのtestkit）
+- 境界の検査（tests/unit/test_architecture_boundaries.py）
+acceptance_scenarios:
+- id: K02-S1
+  description: 製品のモジュールは、許可の一覧にない開発用モジュールをimportしない。許可の各項目は理由を持ち、使われなくなった許可は失敗する
+  checks:
+  - tests/unit/test_architecture_boundaries.py::test_product_modules_do_not_import_dev_modules
+  - tests/unit/test_architecture_boundaries.py::test_every_allowance_has_a_reason_and_is_used
+- id: K02-S2
+  description: 開発用のtest補助は製品パッケージの外にあり、製品のパッケージにtestkitは残らない
+  checks:
+  - tests/unit/test_architecture_boundaries.py::test_no_testkit_in_product_packages
+- id: K02-S3
+  description: 移設後も、test補助を使う既存のtest（承認・feedback・release・labeling・bench・開発loop・実験loop）が通る
+  checks:
+  - tests/unit/test_architecture_boundaries.py::test_moved_helpers_are_importable
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_architecture_boundaries.py
+  - tests/integration/test_release.py
+  - tests/integration/test_feedback.py
+  - tests/integration/test_labeling.py
+  - tests/integration/test_bench.py
+  - tests/integration/test_dev_loop.py
+  - tests/integration/test_experiment_loop.py
+  - tests/integration/test_factory_loop.py
+budget:
+  max_minutes: 40
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/K02.json
+notes:
+- 2026-11-19に定義（ADR-0066）
+- harness/**は保護pathなので動かさない。claude_adapterは製品の実験loopが使う共有の基盤として、許可に理由を書く

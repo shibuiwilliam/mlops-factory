@@ -1,0 +1,64 @@
+# Task Q01 — see docs/dev/plan/m5.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Q01
+title: crashと整合性の総合試験（故障表とcrash pointの対応・recovery evidence・複数部品をまたぐcrash）
+milestone: M5
+depends_on:
+- S06
+- F01
+- L01
+- L02
+- O01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/harness/crash_matrix.py
+- tests/scenarios/test_q01_crash_matrix.py
+- tests/scenarios/test_q01_cross_component.py
+- docs/dev/adr/0061-*
+inputs:
+- docs/dev/plan/m5.md#Q01
+- docs/dev/plan/failure-scenarios.md
+- docs/dev/adr/0059-m5-plan.md
+- docs/dev/adr/0009-control-plane.md
+- tests/scenarios/catalog.yaml
+- src/mlops_factory/control/crash.py
+- src/mlops_factory/harness/
+outputs:
+- harness/crash_matrix.py：codeの全crash point（`FACTORY_CRASH_AT`の名前）と、それを使って終了させ再開後の状態を検査するtestの対応表。故障表（catalog、X01–X22）の各scenarioとtestの対応。全scenarioを実行してrecovery
+  evidence（結果、所要時間、testが記録した復旧時間、再現のcommand）を残す
+- M4の部品（feedback・experiment loop・ops loop・A/B・release）をまたぐcrashの総合scenario（少なくとも1つ）
+- CLIの関数（主セッションが`factory scenarios matrix`として登録する）
+- docs/dev/adr/0061-crash-matrix.md
+acceptance_scenarios:
+- id: Q01-S1
+  description: codeの全crash pointに、そこで終了させて再開後の整合を検査するtestがある。故障表の全scenarioが、存在しskipされないtestへ対応する（X16・X20はQ02の後に埋まる）
+  checks:
+  - tests/scenarios/test_q01_crash_matrix.py::test_every_crash_point_has_a_recovery_test
+  - tests/scenarios/test_q01_crash_matrix.py::test_every_failure_scenario_maps_to_runnable_tests
+- id: Q01-S2
+  description: 実行したscenarioごとにrecovery evidenceを残し、best effortをexactly-onceの保証として報告しない
+  checks:
+  - tests/scenarios/test_q01_crash_matrix.py::test_recovery_evidence_is_recorded_per_scenario
+- id: Q01-S3
+  description: 複数の部品をまたぐ処理の途中で終了しても、再開後に重複・欠落・二重の会計がなく、一つの論理結果へ収束する
+  checks:
+  - tests/scenarios/test_q01_cross_component.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/scenarios/test_q01_crash_matrix.py
+  - tests/scenarios/test_q01_cross_component.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Q01.json
+notes:
+- 2026-11-19に定義（ADR-0059）。全scenarioの実行（重い）は検証の道具として持ち、verifyでは対応表の検査と縮小した実行だけを行う

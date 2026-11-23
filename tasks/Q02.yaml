@@ -1,0 +1,100 @@
+# Task Q02 — see docs/dev/plan/m5.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Q02
+title: セキュリティと隔離した評価profile（脅威モデル・native検査・Docker隔離・悪意ある候補・TTL削除とbackup復元）
+milestone: M5
+depends_on:
+- H02
+- G02
+- G03
+- F02
+- Q01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/isolation/**
+- src/mlops_factory/lifecycle/**
+- src/mlops_factory/control/migrations/0017_lifecycle.sql
+- tests/security/test_q02_threat_model.py
+- tests/security/test_q02_isolated.py
+- tests/security/test_q02_inputs_and_supply_chain.py
+- tests/scenarios/test_x16_malicious_candidate.py
+- tests/scenarios/test_x20_retention.py
+- docs/design/14-threat-model.md
+- docs/user/runbooks/isolated-profile.md
+- docs/user/runbooks/retention.md
+- docs/dev/adr/0062-*
+inputs:
+- docs/dev/plan/m5.md#Q02
+- docs/dev/adr/0059-m5-plan.md
+- docs/design/10-security.md
+- docs/design/05-contracts-evidence.md
+- docs/dev/plan/failure-scenarios.md
+- docs/dev/adr/0024-acceptance-evaluator.md
+- docs/dev/adr/0027-release-permits.md
+- docs/dev/adr/0047-keyed-record-digests.md
+- src/mlops_factory/evaluation/
+- src/mlops_factory/serving/loader.py
+- src/mlops_factory/release/retention.py
+- src/mlops_factory/testing/
+outputs:
+- docs/design/14-threat-model.md：資産・主体・信頼境界・脅威と、対応する制御とtest（node id）の表。nativeの保証範囲（同一UIDの論理分離）を明記する
+- isolation/：Docker Desktop（Linux VM）上で候補の推論を隔離して実行する（network無し、read-only root、限定tmpfs、権限削除、PID・CPU・RAM制限、非root。候補にはbundleと入力だけを渡し、評価label・管理token・Docker制御socket・host
+  homeを渡さない）。評価器は候補の外でlabelと突合する。image（固定の版）の作成と削除の手順
+- 悪意ある候補（label読取り、network送信、別pathへの書込み、管理socket接続、未許可loader、log経由の流出）を、nativeでは拒否できるものと保証外を区別し、isolatedではすべて拒否する（X16）
+- lifecycle/：TTL削除（推論・feedbackのevent 30日、再生成できる入力payload 7日を初期値）。派生copy（DVC cache、MLflow artifact、派生Parquet、backup）を追跡し、削除した参照と失効した評価を記録する。backupの復元で削除済みのdataを再露出させない（X20）
+- 入力URL・path traversal、prompt injection、CSRF、認証、logの秘匿、依存の監査（offlineでのlockと許可の照合。脆弱性DBはnetworkが要るので限界として記録）
+- docs/user/runbooks/isolated-profile.md、docs/user/runbooks/retention.md、docs/dev/adr/0062-security-and-isolation.md
+acceptance_scenarios:
+- id: Q02-S1
+  description: 脅威モデルが各脅威を制御と存在するtestへ対応させ、nativeの保証外を明記する
+  checks:
+  - tests/security/test_q02_threat_model.py::test_threat_model_maps_every_threat_to_a_control_and_a_test
+- id: Q02-S2
+  description: nativeでは、悪意ある候補の試みのうち拒否できるもの（未許可loader、管理APIの認証、labelの所在など）を拒否し、同一UIDで防げないものを保証外として報告する（X16のnative部分）
+  checks:
+  - tests/scenarios/test_x16_malicious_candidate.py::test_native_profile_refuses_what_it_can_and_names_the_rest
+- id: Q02-S3
+  description: 隔離profile（Docker）では、悪意ある候補のすべての試みが拒否され、評価は候補の外でlabelと突合される（X16）
+  checks:
+  - tests/scenarios/test_x16_malicious_candidate.py::test_isolated_profile_refuses_every_attack
+- id: Q02-S4
+  description: 隔離した実行主体からは、評価領域・管理token・Docker制御socket・host homeへ到達できない
+  checks:
+  - tests/security/test_q02_isolated.py::test_isolated_container_reaches_no_labels_tokens_socket_or_home
+- id: Q02-S5
+  description: TTL削除が派生copyまで追跡し、削除した参照と失効した評価を記録する。backupの復元で削除済みdataを再露出させない（X20）
+  checks:
+  - tests/scenarios/test_x20_retention.py
+- id: Q02-S6
+  description: 入力path・URLのtraversal、CSRF・認証、logの秘匿、依存のlockの照合を検査する
+  checks:
+  - tests/security/test_q02_inputs_and_supply_chain.py
+verify_commands:
+- name: pytest (offline)
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/security/test_q02_threat_model.py
+  - tests/security/test_q02_inputs_and_supply_chain.py
+  - tests/scenarios/test_x16_malicious_candidate.py
+  - tests/scenarios/test_x20_retention.py
+- name: pytest (isolated profile, Docker)
+  kind: pytest
+  explicit_markers:
+  - isolated
+  args:
+  - tests/security/test_q02_isolated.py
+  - tests/scenarios/test_x16_malicious_candidate.py
+budget:
+  max_minutes: 40
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Q02.json
+notes:
+- 2026-11-19に定義（ADR-0059）。Docker Desktopの利用は利用者が承認した。imageはこのdirectoryの外（Dockerの記憶域）に作る。名前・版・削除の手順をrunbookに記録する
+- 隔離のtestは`isolated` markerで、`-m isolated`の時だけ実行する（通常の全件には入らない）

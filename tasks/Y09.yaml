@@ -1,0 +1,71 @@
+# Task Y09 — see docs/dev/plan/m8.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y09
+title: コンソールのfrontend：ログインなしで開いて全画面が見える（操作の時だけログイン）
+milestone: M8
+depends_on:
+- Y08
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/**
+- console/openapi.json
+- tests/unit/test_y03_web_scaffold.py
+- tests/integration/test_y03_web_build.py
+- tests/unit/test_y09_open_read_ui.py
+- tests/integration/test_y09_open_read_ui.py
+- tests/unit/test_y04_views.py
+- tests/integration/test_y04_views.py
+- tests/unit/test_y05_workflow_views.py
+- tests/integration/test_y05_workflow_views.py
+inputs:
+- docs/dev/plan/m8.md
+- docs/dev/adr/0072-console-open-read.md
+- docs/design/17-management-console.md
+outputs:
+- ログイン画面を経ずに全画面が表示される。読取り専用であることと、操作するにはログインが要ることを示す
+- 操作の部品（ActionPanel）は、ログインしていなければ無効で、理由を示す。ログイン後は従来どおり
+- OpenAPIから生成したclientを更新する（drift検査が通る）
+acceptance_scenarios:
+- id: Y09-S1
+  description: tokenなしで開くと、全画面（モデル・release・推論・監視・台帳・pipeline・探索・非同期job）が読取り専用で表示される。ログインを促す全面の壁は出ない
+  checks:
+  - tests/unit/test_y09_open_read_ui.py
+- id: Y09-S2
+  description: 未ログインでは操作の部品が無効で理由が出る。ログイン後は有効になり、既存の操作（停止・取消・permit・review）は変わらない。tokenはブラウザに保存しない
+  checks:
+  - tests/unit/test_y09_open_read_ui.py
+  - tests/integration/test_y09_open_read_ui.py
+- id: Y09-S3
+  description: 生成clientがOpenAPIと一致し（drift）、配信HTMLは外部originを参照せずCSPが効く
+  checks:
+  - tests/integration/test_y09_open_read_ui.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y09_open_read_ui.py
+  - tests/integration/test_y09_open_read_ui.py
+  - tests/unit/test_y03_web_scaffold.py
+  - tests/integration/test_y03_web_build.py
+  - tests/unit/test_y04_views.py
+  - tests/integration/test_y04_views.py
+  - tests/unit/test_y05_workflow_views.py
+  - tests/integration/test_y05_workflow_views.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y09.json
+notes:
+- Node・npmは人が導入済みであること（setupは勝手に導入しない）。`make check`にはconsoleを含めない（Y03）
+- 2026-11-23に定義（ADR-0072）

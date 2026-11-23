@@ -1,0 +1,92 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Q01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e7ffbc7f1e7c5cb6f1da34d9ad824b988e0d3da92205fabec0937d09a2b45aa1",
+  "source_digest": "sha256:6fba454d7f3a1a5ac5a367bb6ff544042bffd141712ca0082329e2b8759b83f8",
+  "code_digest": "sha256:023ac6b5c0a42145c35e2b0e6fff11e0b60223ef71bdac9cfa1e414645ad54d8",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-18T22:37:53.474259Z",
+  "ended_at": "2026-11-18T22:38:14.067145Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/scenarios/test_q01_crash_matrix.py",
+        "tests/scenarios/test_q01_cross_component.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpnj9hdgbs/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 20.374,
+      "log_ref": ".factory/evidence/Q01/logs/20261118T223753474259-eadb3a65-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Q01-S1",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q01-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q01-S3",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "S06": "done",
+    "F01": "done",
+    "L01": "done",
+    "L02": "done",
+    "O01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 20.516,
+    "cpu_seconds": 39.992,
+    "tests": 9.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/scenarios/test_q01_crash_matrix.py",
+        "tests/scenarios/test_q01_cross_component.py"
+      ],
+      "run": [
+        "tests/scenarios/test_q01_crash_matrix.py",
+        "tests/scenarios/test_q01_cross_component.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Q01/verify-20261118T223814067145Z-b53eb97e.json"
+}

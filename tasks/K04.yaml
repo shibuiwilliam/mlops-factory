@@ -1,0 +1,58 @@
+# Task K04 — see docs/dev/plan/m6.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K04
+title: 入口の整理（CLI・文書・Makefile）（追加タスク）
+milestone: M6
+depends_on:
+- K03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cli/main.py
+- Makefile
+- README.md
+- CLAUDE.md
+- docs/README.md
+- docs/user/**
+- tests/unit/test_cli_panels.py
+- tests/unit/test_docs.py
+inputs:
+- docs/dev/adr/0066-separate-dev-and-user-materials.md
+- docs/dev/plan/m6.md
+outputs:
+- factory --helpの「利用」「開発」のパネル（命令名は変えない）
+- make helpの分類
+- docs/README.md（誰が何を読むか）
+- README.md（利用の入口）とCLAUDE.md（開発の入口）の相互参照
+- CLIの検査（tests/unit/test_cli_panels.py）
+acceptance_scenarios:
+- id: K04-S1
+  description: すべての命令が「利用」か「開発」のパネルに属し、開発の命令（task・verify・snapshot・trace・failures・scenarios・factory-loopほか）が利用のパネルに無い。命令名は変わらない
+  checks:
+  - tests/unit/test_cli_panels.py::test_every_command_has_a_panel
+  - tests/unit/test_cli_panels.py::test_dev_commands_are_not_in_the_user_panel
+  - tests/unit/test_cli_panels.py::test_command_names_are_unchanged
+- id: K04-S2
+  description: make helpが利用と開発に分かれ、入口文書（README.md・CLAUDE.md・docs/README.md）のリンクが解決し、長さの規則を守る
+  checks:
+  - tests/unit/test_cli_panels.py::test_make_help_is_split
+  - tests/unit/test_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_cli_panels.py
+  - tests/unit/test_docs.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/K04.json
+notes:
+- 2026-11-19に定義（ADR-0066）
+- 命令名を変えない：Makefile・hook・orchestrator専用命令の検出・手順書・taskが旧名を使う

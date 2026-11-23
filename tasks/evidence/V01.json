@@ -1,0 +1,86 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:922399db0a990d776ca1e3e60059300ea8bbe805baa87d30efbd7e9f186b6b3a",
+  "source_digest": "sha256:b5ab7555e765ea6e97bc8fa4839b63231da0b70eee0df07a22682b1f9f7226bf",
+  "code_digest": "sha256:481ed8bf73de3dcf903b147179d57a7601496d82305408851b6158ded78e3f87",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T13:19:04.910935Z",
+  "ended_at": "2026-11-20T13:19:06.520805Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v01_backend_contract.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpzbjidy3f/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.325,
+      "log_ref": ".factory/evidence/V01/logs/20261120T131904910935-fd344732-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V01-S1",
+      "status": "pass",
+      "tests_matched": 87,
+      "tests_passed": 87,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V01-S2",
+      "status": "pass",
+      "tests_matched": 87,
+      "tests_passed": 87,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V01-S3",
+      "status": "pass",
+      "tests_matched": 87,
+      "tests_passed": 87,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Z01": "done",
+    "C03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 1.488,
+    "cpu_seconds": 3.162,
+    "tests": 87.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v01_backend_contract.py"
+      ],
+      "run": [
+        "tests/unit/test_v01_backend_contract.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V01/verify-20261120T131906520805Z-8f9c8243.json"
+}

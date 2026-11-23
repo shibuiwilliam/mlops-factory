@@ -1,0 +1,68 @@
+# Task D03 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: D03
+title: 6ケースのEDA
+milestone: M1
+depends_on:
+- D02
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/data/eda.py
+- src/mlops_factory/data/build.py
+- docs/user/cards/data/**
+- src/mlops_factory/cli/main.py
+- tests/**
+- docs/**
+- tests/integration/test_eda.py
+inputs:
+- docs/dev/plan/m1.md#D03
+- docs/design/06-evaluation.md
+outputs:
+- data/eda.py（JSON・HTML・PNG、データカードのEDA節）
+- .factory/reports/eda/<case>/
+- docs/dev/adr/0012-eda.md
+acceptance_scenarios:
+- id: D03-S1
+  description: 注入した欠損・重複・未知カテゴリが件数どおりに出る
+  checks:
+  - tests/integration/test_eda.py::test_injected_tabular_problems_are_counted_exactly
+- id: D03-S2
+  description: 時間欠落・ラベル遅延・未着を件数どおりに出す
+  checks:
+  - tests/integration/test_eda.py::test_time_gaps_and_label_delays
+- id: D03-S3
+  description: 画像破損・文長/重複・長文・空文を出す
+  checks:
+  - tests/integration/test_eda.py::test_image_integrity_checks
+  - tests/integration/test_eda.py::test_text_edge_cases_counted_but_never_printed
+- id: D03-S4
+  description: SMS本文や顧客basketの生内容がreportへ漏れない
+  checks:
+  - tests/integration/test_eda.py::test_text_edge_cases_counted_but_never_printed
+  - tests/integration/test_eda.py::test_baskets_and_descriptions_are_not_listed
+  - tests/integration/test_eda.py::test_real_sms_report_contains_no_message_text
+- id: D03-S5
+  description: train/dev以外を参照しない
+  checks:
+  - tests/integration/test_eda.py::test_acceptance_is_refused
+- id: D03-S6
+  description: 6ケースのJSON profile・HTML・PNG・データカード原型
+  checks:
+  - tests/integration/test_eda.py::test_real_reports_exist_and_cover_train_dev
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '6'
+  - tests/integration/test_eda.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/D03.json
+notes:
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

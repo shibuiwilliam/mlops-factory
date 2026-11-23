@@ -1,0 +1,108 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:a5854c19c5c206b89628f7c304e686178aedfae6e697247a19b1954a6f007b53",
+  "source_digest": "sha256:bf0db558c03832dcb8252bb3a487ad96bca27e9736544a3edd35fa62257bba0e",
+  "code_digest": "sha256:0a10446debe3fa1109f829c9d8c06ceea721514f7f6ea1543624a25479b959ae",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-19T02:50:35.461877Z",
+  "ended_at": "2026-11-19T02:50:41.722567Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_architecture_boundaries.py::test_product_modules_do_not_import_dev_modules",
+        "tests/unit/test_architecture_boundaries.py::test_every_allowance_has_a_reason_and_is_used",
+        "tests/unit/test_architecture_boundaries.py::test_no_testkit_in_product_packages",
+        "tests/unit/test_architecture_boundaries.py::test_moved_helpers_are_importable",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpsgmyx4u8/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 6.044,
+      "log_ref": ".factory/evidence/K02/logs/20261119T025035461877-dd21f534-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K02-S1",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K02-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K02-S3",
+      "status": "pass",
+      "tests_matched": 7,
+      "tests_passed": 7,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 6.174,
+    "cpu_seconds": 8.205,
+    "tests": 10.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_architecture_boundaries.py",
+        "tests/integration/test_release.py",
+        "tests/integration/test_feedback.py",
+        "tests/integration/test_labeling.py",
+        "tests/integration/test_bench.py",
+        "tests/integration/test_dev_loop.py",
+        "tests/integration/test_experiment_loop.py",
+        "tests/integration/test_factory_loop.py"
+      ],
+      "run": [
+        "tests/unit/test_architecture_boundaries.py::test_product_modules_do_not_import_dev_modules",
+        "tests/unit/test_architecture_boundaries.py::test_every_allowance_has_a_reason_and_is_used",
+        "tests/unit/test_architecture_boundaries.py::test_no_testkit_in_product_packages",
+        "tests/unit/test_architecture_boundaries.py::test_moved_helpers_are_importable"
+      ],
+      "narrowed": [
+        "tests/unit/test_architecture_boundaries.py"
+      ],
+      "dropped": [
+        "tests/integration/test_release.py",
+        "tests/integration/test_feedback.py",
+        "tests/integration/test_labeling.py",
+        "tests/integration/test_bench.py",
+        "tests/integration/test_dev_loop.py",
+        "tests/integration/test_experiment_loop.py",
+        "tests/integration/test_factory_loop.py"
+      ]
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K02/verify-20261119T025041722567Z-e03ade64.json"
+}

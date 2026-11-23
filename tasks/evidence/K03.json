@@ -1,0 +1,85 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e6c591c9fbfa2915c335f18276e2580c9e530cdc101bea4ea323ed99597dc162",
+  "source_digest": "sha256:99cdb50acbce6ccb567cd15834215ba7bf6298b526c7cd5e9d4d9f0e2dc71843",
+  "code_digest": "sha256:382a825feab8d782bb6df01ce796c76cda2dd5ecf5fe0b8090d9a6c98751ec87",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-19T02:54:09.959447Z",
+  "ended_at": "2026-11-19T02:54:11.587389Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_materials.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpr54jdudd/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.403,
+      "log_ref": ".factory/evidence/K03/logs/20261119T025409959447-49ca5bef-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K03-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K03-S2",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K03-S3",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 1.541,
+    "cpu_seconds": 2.893,
+    "tests": 17.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_materials.py"
+      ],
+      "run": [
+        "tests/unit/test_materials.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K03/verify-20261119T025411587389Z-719e71b2.json"
+}

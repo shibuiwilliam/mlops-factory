@@ -1,0 +1,257 @@
+{
+  "$defs": {
+    "Assignment": {
+      "additionalProperties": false,
+      "properties": {
+        "arm": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Arm"
+        },
+        "experiment_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Experiment Id"
+        },
+        "probability": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Probability"
+        },
+        "subject_id": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject Id"
+        }
+      },
+      "title": "Assignment",
+      "type": "object"
+    },
+    "InputRef": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "uri": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Uri",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri",
+        "digest"
+      ],
+      "title": "InputRef",
+      "type": "object"
+    },
+    "ModelRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Artifact Digest",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "exclusiveMinimum": 0,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "artifact_digest"
+      ],
+      "title": "ModelRef",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.prediction/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "assignment": {
+      "$ref": "#/$defs/Assignment",
+      "default": {
+        "arm": null,
+        "experiment_id": null,
+        "probability": null,
+        "subject_id": null
+      }
+    },
+    "candidate": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Candidate",
+      "type": "string"
+    },
+    "case": {
+      "enum": [
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "event_at": {
+      "format": "date-time",
+      "title": "Event At",
+      "type": "string"
+    },
+    "feature_summary": {
+      "default": {},
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9_.:\\-]{0,127}$": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "Feature Summary",
+      "type": "object"
+    },
+    "idempotency_key": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "input_ref": {
+      "$ref": "#/$defs/InputRef"
+    },
+    "latency_ms": {
+      "minimum": 0,
+      "title": "Latency Ms",
+      "type": "number"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelRef"
+    },
+    "output": {
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9_.:\\-]{0,127}$": {}
+      },
+      "title": "Output",
+      "type": "object"
+    },
+    "prediction_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Prediction Id",
+      "type": "string"
+    },
+    "recorded_at": {
+      "format": "date-time",
+      "title": "Recorded At",
+      "type": "string"
+    },
+    "release_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "request_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "route_generation": {
+      "minimum": 0,
+      "title": "Route Generation",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "factory.prediction/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "error",
+        "rejected"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "prediction_id",
+    "request_id",
+    "idempotency_key",
+    "case",
+    "release_id",
+    "candidate",
+    "model",
+    "route_generation",
+    "input_ref",
+    "output",
+    "latency_ms",
+    "status",
+    "event_at",
+    "recorded_at"
+  ],
+  "title": "PredictionEvent",
+  "type": "object"
+}

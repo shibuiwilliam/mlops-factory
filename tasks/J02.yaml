@@ -1,0 +1,58 @@
+# Task J02 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: J02
+title: workflow契約・stage activity・stage cache
+milestone: M7
+depends_on:
+- J01
+- C03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/orchestration/spec.py
+- src/mlops_factory/orchestration/activities.py
+- src/mlops_factory/orchestration/stagecache.py
+- src/mlops_factory/orchestration/payloads.py
+- src/mlops_factory/pipelines/stage.py
+- tests/unit/test_j02_activities.py
+- tests/integration/test_j02_activities.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0068-temporal-orchestration.md
+outputs:
+- '`pipeline.spec`の読込と検証（stage・依存・params・cache key）と、stageを実行するactivity（既存の監督付きsubprocessで実行し、wall time・RSS・取消を守る）'
+- stage cache：code・params・入力digestから作るkeyで、同じkeyなら再実行せず、cache hitを新しい学習として報告しない
+- payloadの契約：workflow・activityの入出力は参照とdigestだけ。生のSMS・画像・顧客履歴・ラベルを載せない
+acceptance_scenarios:
+- id: J02-S1
+  description: codeまたはparamsまたは入力のどれかが変わったstageだけが再実行され、変わらないstageはcache hitとして記録される（旧DVCと同じ粒度）
+  checks:
+  - tests/integration/test_j02_activities.py
+- id: J02-S2
+  description: payloadに生データが入ろうとすると、型検査で拒否される。履歴・ログ・例外メッセージにも本文が出ない
+  checks:
+  - tests/unit/test_j02_activities.py
+- id: J02-S3
+  description: activityの取消でstageのprocess群にSIGTERM→猶予→SIGKILLが届き、成果物は隔離され、予算が精算される。応答喪失後に学習を自動で二重起動しない
+  checks:
+  - tests/integration/test_j02_activities.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_j02_activities.py
+  - tests/integration/test_j02_activities.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/J02.json
+notes:
+- 学習stageのactivityは自動retryしない（`maximum_attempts=1`）。再試行はcontrollerの予算・状態遷移の責任（state-machines.md）で、retryを重複させない
+- 2026-11-20に定義（ADR-0067）

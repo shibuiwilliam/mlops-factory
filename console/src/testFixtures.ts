@@ -1,0 +1,507 @@
+/**
+ * Typed fixtures of the read API for the view tests: every builder returns a type generated from the
+ * backend's OpenAPI document, so a fixture that the schema no longer allows fails the type check. They
+ * are test support only (nothing in the application imports this file).
+ */
+import type {
+  AsyncJobItem,
+  AsyncJobs,
+  BatchJobItem,
+  BatchJobs,
+  Budget,
+  CandidateItem,
+  Candidate,
+  Candidates,
+  Cases,
+  DashboardRows,
+  Jobs,
+  KillSwitch,
+  LoopItem,
+  Loops,
+  Measure,
+  Overview,
+  Pipelines,
+  Releases,
+  Row,
+  RowsPage,
+  SearchItem,
+  Searches,
+  SourceItem,
+  StageItem,
+  WorkflowItem,
+} from "./api/client";
+import { AGENT, ANONYMOUS, CSRF, ME, json, type Handler } from "./testing";
+
+export const DIGEST_A = `sha256:${"a1b2c3d4".repeat(8)}`;
+export const DIGEST_B = `sha256:${"0f".repeat(32)}`;
+export const DIGEST_C = `sha256:${"9e".repeat(32)}`;
+export const NOW = "2026-11-21T07:30:00Z";
+
+export function measured(
+  metric: string,
+  value: number | string,
+  unit = "count",
+  extra: Partial<Measure> = {},
+): Measure {
+  return { metric, state: "measured", value, unit, simulated: false, estimated: false, source_ids: ["src-000000000001"], ...extra };
+}
+
+export function notMeasured(metric: string, reason: NonNullable<Measure["reason"]> = "not_measured", unit = "count"): Measure {
+  return { metric, state: "not_measured", reason, unit, simulated: false, estimated: false, source_ids: ["src-000000000001"] };
+}
+
+export function refused(metric: string, reason: NonNullable<Measure["reason"]> = "integrity_mismatch", unit = "count"): Measure {
+  return { metric, state: "refused", reason, unit, simulated: false, estimated: false, source_ids: ["src-000000000001"] };
+}
+
+export const SOURCE: SourceItem = {
+  id: "src-000000000001",
+  kind: "ledger_table",
+  table: "jobs",
+  where: { case_id: "anomaly" },
+  row_count: 3,
+  present: true,
+};
+
+export function row(id: string, over: Partial<Row> = {}): Row {
+  return {
+    id,
+    section: "jobs",
+    family: "ledger",
+    provenance: "live",
+    dimensions: { case: "anomaly", state: "running" },
+    values: [measured("jobs", 2)],
+    ...over,
+  };
+}
+
+const header = { schema_version: "factory.console.read/v1", generated_at: NOW, sources: [SOURCE] } as const;
+const dashboard = {
+  ...header,
+  as_of: NOW,
+  ledger: { present: true, taken_at: NOW, problem_code: null, size_bytes: 4096, profile: "lite" },
+  replay_project: false,
+  problems: [],
+} as const;
+const paged = (n: number, limit = 50, offset = 0) =>
+  ({ total: measured("total", n), offset, limit, max_limit: 100 }) as const;
+
+export function overview(over: Partial<Overview> = {}): Overview {
+  return {
+    ...dashboard,
+    profile: measured("profile", "lite", "profile"),
+    kill_switch: measured("kill_switch", "clear", "flag"),
+    claude_cost: [measured("claude_cost_usd", 0.4, "usd", { estimated: true }), notMeasured("claude_cost_limit", "unknown", "usd")],
+    jobs: [row("row-000000000001")],
+    requests: [row("row-000000000002", { section: "requests", family: "operational", dimensions: { case: "anomaly" }, values: [measured("requests", 3)] })],
+    running: [row("row-000000000003", { section: "processes", dimensions: { job: "job-0123456789abcdef" }, values: [measured("pid", 4242, "pid")] })],
+    running_total: measured("running_total", 1),
+    release_operations_active: [],
+    release_operations_active_total: measured("release_operations_active_total", 0),
+    ...over,
+  };
+}
+
+export function candidateItem(over: Partial<CandidateItem> = {}): CandidateItem {
+  return {
+    candidate: DIGEST_A,
+    integrity: "verified",
+    case: "anomaly",
+    model_id: "isolation-forest",
+    schema_version: "factory.candidate/v1",
+    created_at: NOW,
+    registry_model: measured("registry_model", "anomaly-detector", "model_name"),
+    registry_version: measured("registry_version", 3, "version"),
+    inference_backend: measured("inference_backend", "legacy", "backend"),
+    backend_format: measured("backend_format", "legacy", "format"),
+    model_card: measured("model_card", DIGEST_B, "digest"),
+    explanation: measured("explanation_status", "faithful", "status"),
+    explanation_reports: measured("explanation_reports", 1),
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+export function candidates(items: CandidateItem[] = [candidateItem()], over: Partial<Candidates> = {}): Candidates {
+  return {
+    ...header,
+    ...paged(items.length),
+    scanned: measured("scanned", items.length),
+    truncated: false,
+    truncation_note: null,
+    items,
+    ...over,
+  };
+}
+
+export function candidate(item: CandidateItem = candidateItem()): Candidate {
+  return { ...header, item };
+}
+
+export function cases(over: Partial<Cases> = {}): Cases {
+  const names = ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"] as const;
+  return {
+    ...dashboard,
+    scanned: measured("scanned", 6),
+    truncated: false,
+    truncation_note: null,
+    items: names.map((name, index) => ({
+      case: name,
+      contracts: [
+        { name: "data", version: measured("contract_version", "factory.data/v1", "schema_version"), digest: measured("contract_digest", DIGEST_B, "digest") },
+        { name: "evaluation", version: notMeasured("contract_version", "not_recorded", "schema_version"), digest: refused("contract_digest", "unreadable", "digest") },
+      ],
+      baseline_model: measured("baseline_model", `${name}-baseline`, "model_name"),
+      comparison_models: [measured("comparison_model", `${name}-linear`, "model_name")],
+      current_candidate: index === 0 ? measured("current_candidate", DIGEST_A, "digest") : notMeasured("current_candidate", "not_recorded", "digest"),
+      route_generation: index === 0 ? measured("route_generation", 2, "generation") : notMeasured("route_generation", "not_recorded", "generation"),
+      newest_candidate: index === 0 ? measured("newest_candidate", DIGEST_C, "digest") : notMeasured("newest_candidate", "not_recorded", "digest"),
+      candidate_count: measured("candidate_count", index === 0 ? 3 : 0),
+    })),
+    ...over,
+  };
+}
+
+export function releases(over: Partial<Releases> = {}): Releases {
+  return {
+    ...dashboard,
+    ...paged(1),
+    items: [row("row-0000000000a1", { section: "releases", family: "release", dimensions: { case: "anomaly", release_id: "rel-1" }, values: [measured("release_version", 1, "version")] })],
+    routes: [row("row-0000000000a2", { section: "routes", family: "release", dimensions: { case: "anomaly", slot: "blue" }, values: [measured("route_generation", 2, "generation")] })],
+    operations_active: [],
+    operations_active_total: measured("operations_active_total", 0),
+    ...over,
+  };
+}
+
+export function rowsPage(rows: Row[] | null, over: Partial<RowsPage> = {}): RowsPage {
+  return {
+    ...header,
+    ...(rows === null
+      ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
+      : paged(rows.length)),
+    refused: rows === null ? notMeasured("refused", "unavailable") : measured("refused", rows.filter((r) => r.values.some((v) => v.state === "refused")).length),
+    items: rows,
+    ...over,
+  };
+}
+
+export function dashboardRows(rows: Row[], over: Partial<DashboardRows> = {}): DashboardRows {
+  return { ...dashboard, ...paged(rows.length), items: rows, ...over };
+}
+
+export function jobs(rows: Row[] | null, over: Partial<Jobs> = {}): Jobs {
+  return {
+    ...dashboard,
+    ...(rows === null
+      ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
+      : paged(rows.length)),
+    refused: rows === null ? notMeasured("refused", "unavailable") : measured("refused", 0),
+    aggregates: [row("row-0000000000b1", { section: "queues", dimensions: { state: "running" }, values: [measured("jobs", 1)] })],
+    items: rows,
+    ...over,
+  };
+}
+
+export function budget(over: Partial<Budget> = {}): Budget {
+  return {
+    ...dashboard,
+    items: [row("row-0000000000c1", { section: "budget", family: "budget", dimensions: { scope: "session:claude" }, values: [measured("llm_usd_held", 0.6, "usd")] })],
+    ...over,
+  };
+}
+
+export function killSwitch(state: "clear" | "set" | "unmeasured" | "refused" = "clear"): KillSwitch {
+  const base = { ...header, last_changed_by: measured("last_changed_by", "operator", "actor_id"), last_changed_at: measured("last_changed_at", NOW, "time") };
+  if (state === "set") {
+    return { ...base, kill_switch: measured("kill_switch", "set", "flag"), set_by: measured("set_by", "operator", "actor_id"), since: measured("since", NOW, "time") };
+  }
+  const missing = state === "refused" ? refused("kill_switch", "unreadable", "flag") : notMeasured("kill_switch", "unavailable", "flag");
+  if (state === "clear") {
+    return { ...base, kill_switch: measured("kill_switch", "clear", "flag"), set_by: notMeasured("set_by", "not_applicable", "actor_id"), since: notMeasured("since", "not_applicable", "time") };
+  }
+  return { ...base, kill_switch: missing, set_by: notMeasured("set_by", "unavailable", "actor_id"), since: notMeasured("since", "unavailable", "time") };
+}
+
+// ----------------------------------------------------------------------------- the workflow views (Y05)
+
+export const WORKFLOW_ID = "pipeline-fraud-0000000007-0000000007-000000007";
+export const WORKFLOW_ID_B = "pipeline-anomaly-0000000011-0000000011-000000011";
+export const OPTIMISM = "The dev value of a trial a search selected from is optimistic: it is a search result, never an acceptance result.";
+
+export function stage(name: StageItem["stage"], status: StageItem["status"], over: Partial<StageItem> = {}): StageItem {
+  const hit = status === "hit";
+  const idle = status === "pending" || status === "running";
+  return {
+    stage: name,
+    status,
+    reason: hit ? "cache_hit" : status === "ran" ? "executed" : null,
+    cache: hit ? "hit" : status === "ran" ? "recorded" : null,
+    cache_key_digest: idle ? null : DIGEST_B,
+    trained: status === "ran" && name === "train",
+    budget: hit ? "none" : status === "ran" ? "settled" : null,
+    quarantined: false,
+    job_id: status === "ran" ? "job-0123456789abcdef" : null,
+    wall_seconds:
+      status === "ran"
+        ? measured("wall_seconds", 12.5, "seconds")
+        : notMeasured("wall_seconds", hit ? "not_applicable" : "not_recorded", "seconds"),
+    peak_rss_mib:
+      status === "ran"
+        ? measured("peak_rss_mib", 301.2, "mib")
+        : notMeasured("peak_rss_mib", hit ? "not_applicable" : "not_recorded", "mib"),
+    ...over,
+  };
+}
+
+export function workflow(over: Partial<WorkflowItem> = {}): WorkflowItem {
+  const stages = over.stages ?? [
+    stage("validate", "hit"),
+    stage("split", "hit"),
+    stage("features", "ran"),
+    stage("train", "ran"),
+    stage("predict_dev", "hit"),
+  ];
+  return {
+    workflow_id: WORKFLOW_ID,
+    integrity: "ok",
+    case: "fraud",
+    status: "succeeded",
+    reason: "completed",
+    attempt: 1,
+    started_at: NOW,
+    ended_at: NOW,
+    request_digest: DIGEST_A,
+    training_runs: measured("training_runs", stages.filter((s) => s.trained).length),
+    cache_hits: measured("cache_hits", stages.filter((s) => s.status === "hit").length),
+    stages,
+    temporal_ui: null,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+export function pipelines(items: WorkflowItem[] | null = [workflow()], over: Partial<Pipelines> = {}): Pipelines {
+  return {
+    ...header,
+    ...(items === null
+      ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
+      : paged(items.length)),
+    refused: measured("refused", 0),
+    temporal: { server: "stopped", ui_url: null, note: "the Temporal server is not running: workflow history is not live" },
+    items,
+    last_runs: [],
+    ...over,
+  };
+}
+
+export function search(over: Partial<SearchItem> = {}): SearchItem {
+  const trial = (n: number, value: number | null, decision: "adopted" | "kept" | null) => ({
+    study_trial: n,
+    loop_trial: n + 1,
+    proposal: n + 1,
+    status: value === null ? ("failed" as const) : ("complete" as const),
+    reason: value === null ? ("tell_refused" as const) : null,
+    params: [
+      { path: "train.hgb.max_iter", setting: 100 + n },
+      { path: "train.hgb.loss", setting: "poisson" },
+    ],
+    dev_value:
+      value === null
+        ? notMeasured("dev_objective_value", "not_applicable", "dev_metric")
+        : measured("dev_objective_value", value, "dev_metric", { note: "dev value of a search trial: optimistic after selection, not an acceptance result" }),
+    decision,
+    workflow_id: null,
+  });
+  return {
+    loop_id: "exploop-req-forecast-1",
+    integrity: "ok",
+    case: "forecast",
+    status: "kept",
+    stop_reason: "trial_cap",
+    sampler: "tpe",
+    seed: 0,
+    direction: "maximize",
+    trials_per_range: 3,
+    trial_count: measured("trial_count", 3),
+    trials_truncated: false,
+    dev_values_optimistic: true,
+    study: { db: "present", refusal: null, studies: measured("studies", 1), db_trials: measured("db_trials", 3) },
+    ranges: [
+      {
+        proposal: 0,
+        space_digest: DIGEST_C,
+        dimensions: [
+          { path: "train.hgb.max_iter", kind: "int", low: 50, high: 400, choices: [], log: false },
+          { path: "train.hgb.loss", kind: "choice", low: null, high: null, choices: ["squared_error", "poisson"], log: false },
+        ],
+        points: 3,
+        closed: true,
+        trials_per_range: 3,
+      },
+    ],
+    trials: [trial(0, 0.61, "kept"), trial(1, null, null), trial(2, 0.64, "adopted")],
+    best_trial: 2,
+    best_dev_value: measured("best_dev_value", 0.64, "dev_metric", { n: 2, note: "dev value of a search trial: optimistic after selection, not an acceptance result" }),
+    incumbent_trial: 3,
+    adopted_chain: [3],
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+export function searches(items: SearchItem[] | null = [search()], over: Partial<Searches> = {}): Searches {
+  return {
+    ...header,
+    ...(items === null
+      ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
+      : paged(items.length)),
+    refused: measured("refused", 0),
+    optimism_notice: OPTIMISM,
+    search_count: items === null ? notMeasured("search_count", "unavailable") : measured("search_count", items.length),
+    items,
+    ...over,
+  };
+}
+
+export function loopItem(over: Partial<LoopItem> = {}): LoopItem {
+  return {
+    loop_id: "exploop-req-forecast-1",
+    kind: "experiment",
+    integrity: "ok",
+    case: "forecast",
+    status: "kept",
+    stop_reason: "trial_cap",
+    created_at: NOW,
+    updated_at: NOW,
+    trials: measured("trials", 3),
+    hypotheses: measured("hypotheses", 4),
+    attempts: measured("attempts", 3),
+    fixes: notMeasured("fixes", "not_applicable"),
+    stagnation: measured("stagnation", 1),
+    resumes: measured("resumes", 0),
+    incumbent_trial: 3,
+    searched: true,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+export function loops(items: LoopItem[] | null = [loopItem()], over: Partial<Loops> = {}): Loops {
+  return {
+    ...header,
+    ...(items === null
+      ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
+      : paged(items.length)),
+    refused: measured("refused", 0),
+    items,
+    ...over,
+  };
+}
+
+export function asyncJob(over: Partial<AsyncJobItem> = {}): AsyncJobItem {
+  return {
+    job_id: "ij-0000000001-0000000001-000000001",
+    integrity: "ok",
+    case: "fraud",
+    status: "succeeded",
+    reason: "completed",
+    record_count: measured("record_count", 3),
+    attempt: 1,
+    deduplicated_by_client: true,
+    release_id: `rel-${"a".repeat(64)}`,
+    candidate: DIGEST_C,
+    model_version: 2,
+    http_status: null,
+    result_available: true,
+    result_bytes: measured("result_bytes", 512, "bytes"),
+    created_at: NOW,
+    started_at: NOW,
+    finished_at: NOW,
+    deadline_at: NOW,
+    expires_at: NOW,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+export function asyncJobs(items: AsyncJobItem[] | null = [asyncJob()], over: Partial<AsyncJobs> = {}): AsyncJobs {
+  const names = ["queued", "running", "succeeded", "failed", "cancelled", "expired", "deleted"] as const;
+  return {
+    ...header,
+    ...(items === null
+      ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
+      : paged(items.length)),
+    refused: measured("refused", 0),
+    store: items === null ? "absent" : "present",
+    status_counts: items === null ? null : names.map((n) => ({ status: n, count: measured("job_count", items.filter((i) => i.status === n).length) })),
+    items,
+    ...over,
+  };
+}
+
+export function batchJob(over: Partial<BatchJobItem> = {}): BatchJobItem {
+  return {
+    job_id: `bj-${"a".repeat(16)}`,
+    integrity: "ok",
+    case: "fraud",
+    status: "running",
+    candidate: DIGEST_C,
+    release_id: `rel-${"b".repeat(64)}`,
+    attempt: 1,
+    cancel_requested: false,
+    row_count: measured("row_count", 1000),
+    chunk_count: measured("chunk_count", 4),
+    committed_chunk_count: measured("committed_chunk_count", 2),
+    failed_row_count: notMeasured("failed_row_count", "not_recorded"),
+    created_at: NOW,
+    updated_at: NOW,
+    ended_at: null,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+export function batchJobs(items: BatchJobItem[] | null = [batchJob()], over: Partial<BatchJobs> = {}): BatchJobs {
+  return {
+    ...header,
+    ...(items === null
+      ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
+      : paged(items.length)),
+    refused: measured("refused", 0),
+    items,
+    ...over,
+  };
+}
+
+export type Routes = Record<string, Handler>;
+
+/** A scripted API that answers every read endpoint with a healthy fixture; `over` replaces some of them. */
+export function readRoutes(over: Routes = {}, who: typeof ME | typeof AGENT | typeof ANONYMOUS = ME): Routes {
+  const ok = (body: unknown): Handler => () => json(200, body);
+  return {
+    "GET /api/me": ok(who),
+    "GET /api/csrf": ok(CSRF),
+    "GET /api/overview": ok(overview()),
+    "GET /api/cases": ok(cases()),
+    "GET /api/candidates": ok(candidates()),
+    [`GET /api/candidates/${DIGEST_A}`]: ok(candidate()),
+    "GET /api/releases": ok(releases()),
+    "GET /api/releases/operations": ok(rowsPage([])),
+    "GET /api/releases/permits": ok(rowsPage([row("row-0000000000d1", { section: "permits", family: "release", dimensions: { status: "unknown" }, values: [measured("permits", 1)] })])),
+    "GET /api/releases/experiments": ok(rowsPage([])),
+    "GET /api/inference": ok(dashboardRows([row("row-0000000000e1", { section: "latency", family: "operational", dimensions: { case: "anomaly" }, values: [measured("latency_p95", 12.5, "ms")] })])),
+    "GET /api/drift": ok(dashboardRows([row("row-0000000000e2", { section: "drift", family: "quality", dimensions: { case: "anomaly" }, values: [measured("verdict", "no_drift", "status")] })])),
+    "GET /api/feedback": ok(dashboardRows([row("row-0000000000e3", { section: "labels", family: "quality", dimensions: { case: "anomaly" }, values: [notMeasured("label_coverage", "not_arrived", "ratio")] })])),
+    "GET /api/review-queue": ok(dashboardRows([row("row-0000000000e4", { section: "review", family: "human", dimensions: { case: "anomaly" }, values: [measured("queued", 4)] })])),
+    "GET /api/ledger/jobs": ok(jobs([row("row-0000000000f1", { dimensions: { job: "job-0123456789abcdef", state: "running" }, values: [measured("age", 12, "s")] })])),
+    "GET /api/ledger/budget": ok(budget()),
+    "GET /api/kill-switch": ok(killSwitch("clear")),
+    "GET /api/pipelines": ok(pipelines()),
+    "GET /api/tuning": ok(searches()),
+    "GET /api/development": ok(loops()),
+    "GET /api/async-jobs": ok(asyncJobs()),
+    "GET /api/batch-jobs": ok(batchJobs()),
+    ...over,
+  };
+}

@@ -1,0 +1,67 @@
+# Task S03 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: S03
+title: バッチ推論と再開
+milestone: M2
+depends_on:
+- S01
+- S02
+- W02
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/batch/**
+- src/mlops_factory/control/migrations/0007_*
+- tests/integration/test_batch.py
+- tests/scenarios/test_x09_batch_resume.py
+- docs/dev/adr/0028-*
+inputs:
+- docs/dev/plan/m2.md#S03
+- docs/design/07-serving.md
+- src/mlops_factory/serving/loader.py
+- src/mlops_factory/serving/records.py
+- src/mlops_factory/control/executor.py
+- contracts/cases/*/deployment.yaml#batch_max_failed_row_rate
+outputs:
+- batch/job.py（job key・chunkの状態・checkpoint）
+- batch/run.py（worker・原子的な公開・最終manifest）
+- control/migrations/0007_batch_jobs.sql
+- docs/dev/adr/0028-batch-inference.md
+acceptance_scenarios:
+- id: S03-S1
+  description: snapshot・candidate・configからjob keyを決め、row IDとchunkごとの処理状態を管理する
+  checks:
+  - tests/integration/test_batch.py::test_job_key_and_chunk_state
+- id: S03-S2
+  description: 完了出力の公開は原子的で、完了manifestだけを公開する
+  checks:
+  - tests/integration/test_batch.py::test_only_complete_outputs_are_published
+- id: S03-S3
+  description: 失敗行は別manifestへ出し、許容率（batch_max_failed_row_rate）を契約で判定する
+  checks:
+  - tests/integration/test_batch.py::test_failed_rows_manifest_and_tolerance
+- id: S03-S4
+  description: chunk書込み中・commit直後の終了から再開し、行の重複・欠落がない（X09）
+  checks:
+  - tests/scenarios/test_x09_batch_resume.py::test_resume_after_crash_mid_chunk_and_after_commit
+- id: S03-S5
+  description: 同一入力のオンライン/バッチ出力、前処理、model/release記録が一致する
+  checks:
+  - tests/integration/test_batch.py::test_online_and_batch_outputs_match
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_batch.py
+  - tests/scenarios/test_x09_batch_resume.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/S03.json
+notes:
+- M2 batch 3（G03と並列）。同じPredictor（serving.loader.load_predictor）を使い、前処理を再fitしない

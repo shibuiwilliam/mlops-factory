@@ -1,0 +1,3 @@
+# expect: invalid YAML
+schema_version: factory.contract.business/v1
+owner: !!python/object/apply:os.system ["echo pwned"]

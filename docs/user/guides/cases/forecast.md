@@ -1,0 +1,172 @@
+# forecast：翌 1 時間の需要予測の手順書（構築 → 実行 → 削除、Claude Code 併用）
+
+共通の前提・コマンドの意味・削除の考え方は[README](README.md)にあります。この文書は **`forecast` ケース固有の値と注意**を持ちます。確認状況は[末尾の表](#9-確認状況)にあります（◎ 今回実行、○ 以前の実行記録、△ 未実行の記述）。
+
+## 0. このケースの要点
+
+| 項目 | 内容 |
+|---|---|
+| 題材 | 予測の起点 `t` から、次の 1 時間 `[t, t+1h)` の需要を予測する |
+| データ | UCI Bike Sharing `hour.csv`（17,379 行、CC BY 4.0）。実際の天気・`casual`・`registered`・予測区間の `cnt` は入力に使わない |
+| モデル（`--model` に渡す名前） | `baseline`（前週同時刻の seasonal naive）、`hgb`（過去 lag と暦の HistGradientBoosting、既定） |
+| 主指標 | MAE（主）。RMSE と時間帯別誤差（副） |
+| 入力 → 出力 | 起点 `origin`・暦・過去 336 時間の履歴 → `target_time`・`prediction`・`fallback` |
+| Claude Code の実験ループ | **あり**（`forecast`）。コードは対応、実 Claude での実行記録はなし |
+| この環境の結果（M5、`lite`） | 基準 MAE 68.3、`hgb` 37.2 で改善の兆候だが `inconclusive`（閾値未決）。負荷 p95 33.6 ms、5xx 0 |
+| 人の決定待ち | 評価閾値（評価責任者）。損失の仮定 |
+
+## 1. 構築
+
+```bash
+make doctor PROFILE=lite
+make setup PROFILE=lite        # ネットワーク
+make fetch CASE=forecast         # ネットワーク：UCI から取得（約 1 MB）
+make check
+make smoke CASE=forecast
+```
+
+- UCI のページは 17,389 行と記載していますが、実ファイルは 17,379 行です（ADR-0010）。
+- 取得後の保存先と目安のサイズ（この環境）：`.factory/data/raw/bike-sharing` 約 1 MB、`.factory/work/forecast` 約 1 MB
+- `make smoke` は小さな固定データでの縦断確認で、モデルの品質は見ません。
+
+## 2. Claude Code に頼む
+
+プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。
+
+**構築**
+
+> `CLAUDE.md` を読んで、`forecast` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=forecast`、`make check`、`make smoke CASE=forecast` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。
+
+**学習から評価まで**
+
+> `forecast` の基準（`baseline`）と比較モデル（`hgb`）を `factory pipeline run --case forecast` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価（基準→比較の順、同じ `--request-id`）を実行して。`verdict`、`reason_codes`、指標と信頼区間の表を報告して。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。受入は 1 要求 2 候補までなので、やり直しはしないこと。
+
+**実験ループ（Claude が仮説を提案）**
+
+> `forecast` の実験ループを `uv run factory experiment run forecast --request req-forecast-exp1 --proposer claude --max-trials 1` で実行して。終了後に `factory experiment status --request req-forecast-exp1` の `final.outcome`・`budget.used.llm_usd_estimated`・dev の指標と信頼区間を報告して。`incumbent_kept` は正常な結果。受入評価の合格とは書かないこと。
+
+Claude が提案できるのは、次のパラメータの変更だけです（コードは触れません）：`train.hgb.max_iter`・`learning_rate`・`max_leaf_nodes`・`min_samples_leaf`・`l2_regularization`・`loss`。費用は見積もりで、上限は 1 要求あたり推定 2 USD です。
+
+## 3. 学習・候補固定・評価
+
+```bash
+uv run factory pipeline run --case forecast
+
+uv run factory candidate freeze --case forecast --model baseline \
+    --request-id req-forecast-1 --reservation-id res-forecast-base       # → 出力の "candidate" を BASE として控える
+uv run factory candidate freeze --case forecast --model hgb \
+    --request-id req-forecast-1 --reservation-id res-forecast-cand       # → CAND
+
+make acceptance CASE=forecast CANDIDATE=<BASE> REQUEST=req-forecast-1
+make acceptance CASE=forecast CANDIDATE=<CAND> REQUEST=req-forecast-1 BASELINE=<BASE>
+```
+
+`pipeline run` は、時間軸を検査してから lag を作ります。行順の shift を時間 lag と同一視しません。欠けた時間は `target_missing` の列で示されます。
+M7 で、LightGBM と XGBoost の候補も学習されます（`tabular` の依存グループ。libomp が要る。導入は人が行います）。**ただし、CLI の `factory candidate freeze --model lightgbm` は、booster の候補を `provenance_missing` で拒否します**（CLI が workflow の由来を渡さないため。M7 では配線していない）。booster の候補を `candidate.v2` で固定できるのは、Python の `freeze_candidate(..., pipeline=pipeline_provenance(root, "forecast"))` だけです（`tests/integration/test_m03_forecast_boosters.py` が実行）。固定すると `candidate.v2` になり、由来を持ちます。受入評価はまだ実行していません（dev の MAE だけ）。M5 までの候補（`hgb`）は変わりません。
+
+出力の読み方（`forecast` の主指標は MAE）：
+
+- `verdict` が `pass` でも配備許可ではありません。`inconclusive` の主な理由は `threshold_pending`（閾値が人の決定待ち）です。
+- 比較候補が基準を**上回らなければ現状維持**です。この環境では `hgb`（MAE 37.2）が基準（68.3）を大きく下回りましたが、閾値が未決のため `inconclusive` です。
+
+## 4. 実行する
+
+### 4.1 1 候補を直接起動して試す（permit 不要）
+
+```bash
+uv run factory serve --candidate <CAND> --port 8101            # 別の端末で。Ctrl-C で停止
+curl -s http://127.0.0.1:8101/readyz
+uv run --frozen python scripts/user/case_sample_request.py forecast > /tmp/req.json
+curl -s -X POST http://127.0.0.1:8101/v1/predict \
+     -H 'content-type: application/json' -d @/tmp/req.json
+```
+
+### 4.2 入力と出力
+
+入力（`records` に 1 件以上、最大 256 件）：
+
+`origin` は**正時**、`horizon_hours` は 1 だけです。`history` は `origin` の**直前 336 時間以内**の過去の観測（最大 336 件）で、窓の外の時刻は 422 で拒否されます。
+
+```json
+{"records":[{"origin":"2012-06-01T09:00:00Z","horizon_hours":1,
+  "calendar":{"season":2,"yr":1,"mnth":6,"hr":9,"holiday":0,"weekday":5,"workingday":1},
+  "history":[{"ts":"2012-05-18T09:00:00Z","cnt":95.0,"weathersit":1,"temp":0.5,"atemp":0.5,"hum":0.6,"windspeed":0.1},
+             "…（336 件）"]}]}
+```
+
+履歴は件数が多いので、`scripts/user/case_sample_request.py forecast` で生成します。`cnt` は欠損（null）可です。
+
+応答の例（上の**合成の入力**に対するもので、品質の証拠ではありません）：
+
+```json
+{"candidate":"sha256:…","model_version":1,"predictions":[{"target_time":"2012-06-01T09:00:00.000000Z","prediction":90.59,"fallback":false}]}
+```
+
+`fallback` が `true` のときは、履歴が足りず代替の予測になっています。`prediction` は 0 以上です。
+
+### 4.3 説明（診断用）
+
+```bash
+uv run --frozen python -c "import json,sys; print(json.dumps(json.load(sys.stdin)['records'][0]))" \
+    < /tmp/req.json > /tmp/record.json
+uv run factory explain local --candidate <CAND> --input /tmp/record.json     # 保存しない。呼び出し側にだけ返す
+curl -s -X POST http://127.0.0.1:8101/v1/explain -H 'content-type: application/json' -d @/tmp/req.json
+```
+
+説明は診断であり、因果・合否・個人への処分の根拠にはなりません。
+
+### 4.4 配備（人の承認が要る）
+
+```bash
+make demo CASE=forecast PROFILE=lite       # permit が無いと waiting_human（終了 75）で待機。配備はしない
+```
+
+permit の発行と `release deploy` の手順は[README §5 ⑤⑥](README.md#5-共通の手順各手順書のコマンドの意味)にあります。評価閾値が未決のため、この環境では permit を出せる状態ではありません。
+
+## 5. 運用のときの注意
+
+- 季節性が強いので、ドリフトは**季節基準**と比べます（前年同時期など。`docs/design/12-drift-detection.md`）。単純な前日比で再学習を判断しません。
+- 実需要は予測の 1 時間後に確定します。ラベルが成熟してから品質を見ます。
+- 履歴の窓（336 時間）を満たさない入力は拒否されます。上流の欠損に注意します。
+
+## 6. 停止
+
+- `make demo` / `factory serve`：そのターミナルで Ctrl-C。
+- 工場全体：`make stop`。その後は `uv run factory resume --reason "<理由>"` で kill switch を解除します。
+- 異常終了のあと：`uv run factory reconcile`。
+
+## 7. 削除
+
+**人が自分の端末で行います（Claude Code には頼まない）。** 先にサービスを止め、`du -sh` で大きさを確認します。共通の段階表と、消してはいけないものは[README §6](README.md#6-削除共通)にあります。
+
+| 段階 | 消すもの（`forecast`） | コマンド | 戻し方 |
+|---|---|---|---|
+| 1 | 実験ループの作業領域 | `uv run factory experiment clean`（`--request <id>` で絞れる） | 出力・台帳・MLflow は残る |
+| 2 | 期限切れの記録 | `uv run --frozen python -m mlops_factory.lifecycle ttl` → `... audit` | 戻らない |
+| 3 | 学習結果 `.factory/work/forecast/` | `rm -rf .factory/work/forecast` | `pipeline run` で再生成 |
+| 4 | `.factory/data/raw/bike-sharing`（約 1 MB） | `rm -rf .factory/data/raw/bike-sharing` | `make fetch CASE=forecast` |
+| 5 | `.factory/` 全体 | `rm -rf .factory` | **戻らない（証拠も消える）** |
+
+分割の manifest は消さないでください。
+
+削除したあとは、README §6.3 の確認（`fetch --offline`、`lifecycle audit`、`make doctor`）を行います。
+
+## 8. このケースの落とし穴
+
+- 予測の起点より**後**の実測天気・`casual`・`registered`・予測区間の `cnt` を入力にしません（未来の漏洩）。
+- 原データの時刻は集計区間の**開始**を表すと扱い、`[t-1h, t)` の需要が `t` に確定する、という再生上の仮定を置いています。
+- 合成の履歴（サンプル）の予測値は、需要の予測として意味を持ちません。
+
+## 9. 確認状況
+
+| 手順 | 状況 | 根拠・備考 |
+|---|---|---|
+| `make check` | ◎ | 終了 0（ruff・mypy・schema・fast tests） |
+| `fetch` / `smoke` | ○ | 取得済みのデータが `.factory/data` に存在、`smoke` は全件回帰 T05 に含まれる |
+| `pipeline run` / `candidate freeze` / `acceptance` | ○ | M5 の実行記録（DVC の時代。[ADR-0065](../../../dev/adr/0065-m5-results.md)）。今回は再実行していない。M7 で `pipeline run` は Temporal に切り替わった（6 ケースの fixture で、出力は DVC の記録と一致。J04）。この case の実データでは再実行していない |
+| `serve` → `/readyz`・`/v1/predict`・`/v1/explain` | ◎ | `scripts/user/case_sample_request.py` の合成入力で 3 つとも 200 |
+| `explain local` | △ | `/v1/explain`（HTTP）で ◎。`explain local` は `nlp` のみ ◎ |
+| 実験ループ（Claude） | △ | コード上は対応（`devcompare.SUPPORTED`）。実 Claude での実行は未実施。決定的な提案者のテストは通る |
+| `make demo`（permit なし） | ○ | `waiting_human`（終了 75）で止まった記録 |
+| permit 発行・`release deploy`・`rollback` | △ | **permit は 1 件も出ていない**。手順は `--help` と runbook からの記述 |
+| 削除（段階 1〜6） | △ | 実行していない。`lifecycle audit` のみ ◎（残存なし、終了 0） |

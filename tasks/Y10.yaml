@@ -1,0 +1,63 @@
+# Task Y10 — see docs/dev/plan/m8.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y10
+title: コンソールの実ブラウザ検査・security検査（認証なし閲覧）
+milestone: M8
+depends_on:
+- Y08
+- Y09
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/e2e/**
+- src/mlops_factory/console/e2echeck.py
+- src/mlops_factory/console/webcheck.py
+- tests/security/test_y07_console_security.py
+- tests/integration/test_y07_console_e2e.py
+- tests/security/test_y10_console_open_read.py
+- tests/integration/test_y10_console_open_read.py
+inputs:
+- docs/dev/plan/m8.md
+- docs/dev/adr/0072-console-open-read.md
+- docs/dev/adr/0071-management-console.md
+outputs:
+- 実ブラウザ（headless chromium）で、tokenなしにコンソールを開いて全画面が見えることの検査
+- security検査：匿名の書込み・DNS rebinding・cross-origin・生データの走査（匿名で全エンドポイントと全画面）
+acceptance_scenarios:
+- id: Y10-S1
+  description: 実ブラウザでtokenなしに開き、全画面が表示される。コンソールのエラー・外部originへの要求・生データの表示が無い
+  checks:
+  - tests/integration/test_y10_console_open_read.py
+- id: Y10-S2
+  description: 匿名の書込み・agentのtoken・cross-origin・不正Hostの攻撃が拒否され、匿名の全読取りに生のSMS・画像・顧客履歴・評価ラベル・秘密・tokenが無い
+  checks:
+  - tests/security/test_y10_console_open_read.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/security/test_y10_console_open_read.py
+  - tests/integration/test_y10_console_open_read.py
+  - tests/security/test_y07_console_security.py
+  - tests/integration/test_y07_console_e2e.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+- name: factory console-e2e
+  kind: factory
+  args:
+  - console-e2e
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y10.json
+notes:
+- 実ブラウザは、人が取得したchromium（Y07と同じ）。取得できなければ理由つきで失敗し、成功を装わない。実ブラウザで確認したと書くのは実行した範囲だけ
+- 2026-11-23に定義（ADR-0072）

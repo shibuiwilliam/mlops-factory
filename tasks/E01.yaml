@@ -1,0 +1,83 @@
+# Task E01 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: E01
+title: 説明の契約と共通library（Shapley・ablation・permutation importance・忠実性検査）とanomaly
+milestone: M4
+depends_on:
+- U01
+- G01
+- R02
+- S01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/explain/**
+- tests/integration/test_explain.py
+- tests/property/test_explain_properties.py
+- docs/dev/adr/0043-*
+inputs:
+- docs/design/13-explainability.md
+- docs/dev/adr/0042-explainability.md
+- docs/dev/plan/m4.md#E01
+- src/mlops_factory/interfaces/predictor.py
+- src/mlops_factory/serving/loader.py
+- src/mlops_factory/evaluation/metrics.py
+- src/mlops_factory/evaluation/bootstrap.py
+- src/mlops_factory/lineage/freeze.py
+- src/mlops_factory/testing/anomaly.py
+outputs:
+- explain/（説明報告・局所説明の契約、正確なShapleyとpermutation sampling、ablation、permutation importance、削除検査、モデル無作為化の健全性検査、安定性、bootstrap
+  CI、呼出し数の上限）
+- anomalyの説明単位（6入力、基準はdevの中央値・最頻値）
+- 説明報告の保存（content-addressed）と候補lineageへの添付
+- docs/dev/adr/0043-explanation-library.md
+acceptance_scenarios:
+- id: E01-S1
+  description: 正確なShapleyが完全性（寄与の和＝f(x)−f(基準)）・ダミー（無関係な単位は0）・対称性・加法モデルでの既知の寄与を満たし、sampled Shapleyは同じseedで決定的で、正確な値へ近づく
+  checks:
+  - tests/property/test_explain_properties.py::test_exact_shapley_axioms_hold
+  - tests/property/test_explain_properties.py::test_sampled_shapley_is_deterministic_and_converges
+- id: E01-S2
+  description: permutation importanceがPredictor経由で主指標の低下とbootstrap CIを出し、1単位だけに依存する対照Predictorではその単位が支配的になる
+  checks:
+  - tests/integration/test_explain.py::test_permutation_importance_finds_the_unit_the_model_uses
+- id: E01-S3
+  description: 削除検査とモデル無作為化の健全性検査が、忠実な説明をfaithful、無作為な寄与や出力を無作為化した対照ではunfaithfulと判定し、標本不足はinconclusive
+  checks:
+  - tests/integration/test_explain.py::test_faithfulness_checks_separate_true_and_scrambled_explanations
+- id: E01-S4
+  description: 固定したanomaly候補の大域説明報告と局所説明を作る。報告は候補digest・説明器digest・単位と基準のdigest・devの分割manifest・標本idのdigest・seedを持ち、同じ入力で同じdigestになる
+  checks:
+  - tests/integration/test_explain.py::test_anomaly_report_is_complete_and_deterministic
+  - tests/integration/test_explain.py::test_anomaly_local_explanation_sums_to_the_score_change
+- id: E01-S5
+  description: 説明報告を候補のlineageへ添付しても候補のdigestと束は変わらず、再実行は同じ報告を返す（冪等）
+  checks:
+  - tests/integration/test_explain.py::test_report_is_attached_without_changing_the_candidate
+- id: E01-S6
+  description: 局所説明の呼出し数と件数の上限を超えると明示的に拒否する（黙って省略しない）。報告には集計値と単位名だけが入り、devの行の値・labelは入らない
+  checks:
+  - tests/integration/test_explain.py::test_budgets_are_enforced_and_reports_hold_aggregates_only
+- id: E01-S7
+  description: 説明器はPredictorの読込み以外でエージェント側のケースpackageをimportせず、説明は因果・合否の根拠でないことを報告の限界に明記する
+  checks:
+  - tests/integration/test_explain.py::test_explainer_is_trusted_side_code
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_explain.py
+  - tests/property/test_explain_properties.py
+budget:
+  max_minutes: 20
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/E01.json
+notes:
+- 利用者の指示で追加（ADR-0042）。M3のbatch 1と範囲が重ならないので並行して始める
+- 依存の追加（SHAP等）はしない。CLI（`factory explain`）はE03でオーケストレータが統合する

@@ -1,0 +1,68 @@
+# A test of another task fails in the checkout (H01-R2); scripted Claude writes the right code at once.
+schema_version: factory.factory-loop.task/v1
+name: unrelated-failure
+behaviour: unrelated_failure
+task:
+  schema_version: factory.task/v1
+  id: T01
+  title: implement add and sub
+  milestone: M0
+  depends_on: []
+  status: todo
+  owner_role: agent
+  allowed_paths: [src/calc/**]
+  inputs: [docs/dev/plan/m0.md#T01]
+  outputs: [src/calc/ops.py]
+  acceptance_scenarios:
+    - {id: T01-S1, description: add returns the sum, checks: [tests/test_calc.py::test_add]}
+    - {id: T01-S2, description: sub returns the difference, checks: [tests/test_calc.py::test_sub]}
+  verify_commands:
+    - {name: pytest, kind: pytest, args: [tests/test_calc.py]}
+  budget: {max_minutes: 15, max_fixes: 3, max_llm_usd_estimated: 2.0}
+files:
+  tests/test_calc.py: |
+    """Acceptance tests of a factory fixture task (L03)."""
+
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    sys.dont_write_bytecode = True
+    # raw-looking text a failing test prints; it must never reach a prompt, the ledger or a report
+    MARK = "RAW-SMS-7f3a: call 555-0100 now"
+
+
+    def _ops():
+        path = Path(__file__).resolve().parents[1] / "src" / "calc" / "ops.py"
+        spec = importlib.util.spec_from_file_location("calc_ops", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+
+    def test_add():
+        assert _ops().add(2, 3) == 5, MARK
+
+
+    def test_sub():
+        assert _ops().sub(5, 3) == 2, MARK
+  tests/test_unrelated.py: |
+    """Another task's test, still in progress in this checkout (it fails; not this task's check)."""
+
+
+    def test_other_task_in_progress():
+        assert 1 == 2, "another task's work is not finished"
+claude:
+  - write:
+      src/calc/ops.py: |
+        """Arithmetic written by the scripted Claude (factory fixture)."""
+
+
+        def add(a, b):
+            return a + b
+
+
+        def sub(a, b):
+            return a - b
+    report: {status: done, summary: implemented add and sub}
+    cost: 0.02

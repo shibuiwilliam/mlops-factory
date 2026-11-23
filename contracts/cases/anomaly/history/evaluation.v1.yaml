@@ -1,0 +1,80 @@
+# anomaly / evaluation contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.evaluation/v1
+case: anomaly
+owner:
+  role: evaluation_owner
+  name: local-operator
+version: 1
+primary_metric:
+  name: average_precision
+  direction: maximize
+  unit: ratio
+  definition: sklearn.metrics.average_precision_score
+secondary_metrics:
+- name: recall_at_alert_rate
+  direction: maximize
+  unit: ratio
+  definition: devで固定したアラート率上限での再現率
+min_improvement:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baselineのdev測定後、受入集合を開く前に固定
+non_inferiority_margin:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: devで固定
+absolute_floor:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baseline配備の絶対下限。devで固定
+slices:
+- name: type_l
+  definition: Type == 'L'
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devのbaseline測定後に固定
+- name: type_m
+  definition: Type == 'M'
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devのbaseline測定後に固定
+- name: type_h
+  definition: Type == 'H'
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devのbaseline測定後に固定
+min_samples:
+  positives: 50
+  negatives: 50
+ci:
+  method: paired_bootstrap
+max_candidates_per_request: 2
+max_candidates_per_holdout: 10

@@ -1,0 +1,101 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "T03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:feeef030745bbde9c5a5b91407ce15558c356fa52938a045b9c916e74fc9474e",
+  "source_digest": "sha256:7e1df068dffa2f7284620a081ec2f7c6aaaf159e1da3c8d94308ebee0d590b2e",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-15T15:58:13.512201Z",
+  "ended_at": "2026-11-15T16:01:46.590707Z",
+  "commands": [
+    {
+      "name": "pytest (offline, all tiers)",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "8",
+        "tests",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpsnu_4qg5/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 193.971,
+      "log_ref": ".factory/evidence/T03/logs/20261115T155813512201-e77139d7-0-pytest-offline-all-tiers-.log"
+    },
+    {
+      "name": "factory check (format, lint, types, schema drift)",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "check",
+        "--workers",
+        "8"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 18.797,
+      "log_ref": ".factory/evidence/T03/logs/20261115T155813512201-e77139d7-1-factory-check-format-lint-types-schema-drift-.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "T03-S1",
+      "status": "pass",
+      "tests_matched": 362,
+      "tests_passed": 362,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T03-S2",
+      "status": "pass",
+      "tests_matched": 505,
+      "tests_passed": 505,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T03-S3",
+      "status": "pass",
+      "tests_matched": 28,
+      "tests_passed": 28,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T03-S4",
+      "status": "pass",
+      "tests_matched": 8,
+      "tests_passed": 8,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G04": "done",
+    "U02": "done",
+    "U03": "done",
+    "U04": "done",
+    "U05": "done",
+    "U06": "done",
+    "U07": "done",
+    "S07": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 213.011,
+    "cpu_seconds": 996.8,
+    "tests": 903.0
+  },
+  "selection": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/T03/verify-20261115T160146590707Z-04d297da.json"
+}

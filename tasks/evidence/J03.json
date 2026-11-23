@@ -1,0 +1,96 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "J03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e5de789e0e1520e3e442650369d0ac228e2e8788f9d36a1d1ba182ebf5f7c514",
+  "source_digest": "sha256:cc3d4f0f3e9480e05a57fae99b9ccedbea8107d7a9697531703d0092fd73e553",
+  "code_digest": "sha256:8f375d72f55e1ad2afd4ec82a6fbecf7a7ac8f74e89774f1fc029f0e7ff01b26",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-21T01:09:55.072617Z",
+  "ended_at": "2026-11-21T01:11:10.270786Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_j03_workflows.py",
+        "tests/integration/test_j03_pipeline_workflow.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp8nlcjcih/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 74.806,
+      "log_ref": ".factory/evidence/J03/logs/20261121T010955072617-6adc9297-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "J03-S1",
+      "status": "pass",
+      "tests_matched": 12,
+      "tests_passed": 12,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J03-S2",
+      "status": "pass",
+      "tests_matched": 12,
+      "tests_passed": 12,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J03-S3",
+      "status": "pass",
+      "tests_matched": 12,
+      "tests_passed": 12,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J03-S4",
+      "status": "pass",
+      "tests_matched": 98,
+      "tests_passed": 98,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "J02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 75.084,
+    "cpu_seconds": 45.595,
+    "tests": 110.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_j03_workflows.py",
+        "tests/integration/test_j03_pipeline_workflow.py"
+      ],
+      "run": [
+        "tests/unit/test_j03_workflows.py",
+        "tests/integration/test_j03_pipeline_workflow.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/J03/verify-20261121T011110270786Z-bfcad498.json"
+}

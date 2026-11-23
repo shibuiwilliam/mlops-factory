@@ -1,0 +1,99 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H09",
+  "kind": "verify",
+  "task_spec_digest": "sha256:f788d3ad642c3a207828c7c3ee8fc8ffa3a09d5f73891e815e8dfd4438862f40",
+  "source_digest": "sha256:dead329d9bcd907dfadac4e95343907e232e4e8ae0f381725a1741f1456e9bf3",
+  "code_digest": "sha256:7f6edfe94a6e48bcc62ff9baaf75b6d6fa45e3eb47731c2c64291c270f7a2204",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T12:06:37.873146Z",
+  "ended_at": "2026-11-20T12:06:45.760850Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_h09_foundation.py",
+        "tests/unit/test_docs_layout.py",
+        "tests/unit/test_cli_panels.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp9b2_tn16/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 7.634,
+      "log_ref": ".factory/evidence/H09/logs/20261120T120637873146-84a9115d-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H09-S1",
+      "status": "pass",
+      "tests_matched": 98,
+      "tests_passed": 98,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H09-S2",
+      "status": "pass",
+      "tests_matched": 86,
+      "tests_passed": 86,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H09-S3",
+      "status": "pass",
+      "tests_matched": 86,
+      "tests_passed": 86,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H09-S4",
+      "status": "pass",
+      "tests_matched": 10,
+      "tests_passed": 10,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Z01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 7.768,
+    "cpu_seconds": 5.183,
+    "tests": 108.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_h09_foundation.py",
+        "tests/unit/test_docs_layout.py",
+        "tests/unit/test_cli_panels.py"
+      ],
+      "run": [
+        "tests/unit/test_h09_foundation.py",
+        "tests/unit/test_docs_layout.py",
+        "tests/unit/test_cli_panels.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H09/verify-20261120T120645760850Z-2994805f.json"
+}

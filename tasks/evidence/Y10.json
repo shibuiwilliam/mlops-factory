@@ -1,0 +1,111 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y10",
+  "kind": "verify",
+  "task_spec_digest": "sha256:adde6b1f982bb71152fc2482c406ad56b4f0c41bb0d54f499363ec815a91372c",
+  "source_digest": "sha256:2a5206c090d1bad7cff45311e74c3d7754a762b46217cbd5040a332b1dd4ccb2",
+  "code_digest": "sha256:c4bd95c86a7a39a4e02614c574decde6e977634ccadf6d77bf69413c90ba78b8",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-23T04:45:01.315648Z",
+  "ended_at": "2026-11-23T04:46:58.763735Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/security/test_y10_console_open_read.py",
+        "tests/integration/test_y10_console_open_read.py",
+        "tests/security/test_y07_console_security.py",
+        "tests/integration/test_y07_console_e2e.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpa5583m43/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 84.187,
+      "log_ref": ".factory/evidence/Y10/logs/20261123T044501315648-b3ca7df8-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 13.32,
+      "log_ref": ".factory/evidence/Y10/logs/20261123T044501315648-b3ca7df8-1-factory-console-check.log"
+    },
+    {
+      "name": "factory console-e2e",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-e2e"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 19.113,
+      "log_ref": ".factory/evidence/Y10/logs/20261123T044501315648-b3ca7df8-2-factory-console-e2e.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y10-S1",
+      "status": "pass",
+      "tests_matched": 10,
+      "tests_passed": 10,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y10-S2",
+      "status": "pass",
+      "tests_matched": 20,
+      "tests_passed": 20,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y08": "done",
+    "Y09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 117.334,
+    "cpu_seconds": 201.072,
+    "tests": 76.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/security/test_y10_console_open_read.py",
+        "tests/integration/test_y10_console_open_read.py",
+        "tests/security/test_y07_console_security.py",
+        "tests/integration/test_y07_console_e2e.py"
+      ],
+      "run": [
+        "tests/security/test_y10_console_open_read.py",
+        "tests/integration/test_y10_console_open_read.py",
+        "tests/security/test_y07_console_security.py",
+        "tests/integration/test_y07_console_e2e.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y10/verify-20261123T044658763735Z-13e97cea.json"
+}

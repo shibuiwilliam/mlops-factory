@@ -1,0 +1,94 @@
+# Task H01 — see docs/dev/plan/m0.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H01
+title: コマンドと証拠生成のハーネス
+milestone: M0
+depends_on:
+- B02
+- C01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cli/**
+- src/mlops_factory/harness/**
+- src/mlops_factory/obs/**
+- src/mlops_factory/testing/netguard.py
+- Makefile
+- tests/**
+- docs/**
+- tasks/**
+- tests/integration/test_harness.py
+- tests/unit/test_log.py
+- tests/unit/test_docs.py
+- tests/integration/test_task_selection.py
+inputs:
+- docs/dev/plan/m0.md#H01
+- docs/design/11-commands.md
+- docs/dev/plan/task-contract.md
+outputs:
+- factory CLI（setup/doctor/check/fetch/smoke/demo/verify/loop/stop/acceptance、task、schema、snapshot）
+- Makefile
+- 構造化logging
+- evidence writer・verify・task done
+- docs/dev/plan/status.md生成
+acceptance_scenarios:
+- id: H01-S1
+  description: 未実装の入口は明示的なnonzero（69）、project外は3
+  checks:
+  - tests/integration/test_harness.py::test_unimplemented_entry_points_exit_69
+  - tests/integration/test_harness.py::test_cli_outside_project_is_boundary_error
+- id: H01-S2
+  description: コマンド失敗がMakeとevidenceへ伝播
+  checks:
+  - tests/integration/test_harness.py::test_make_propagates_failures
+  - tests/integration/test_harness.py::test_judge_rules
+- id: H01-S3
+  description: 失敗taskのdone・空report/skipのpass・検証後の変更・未完了依存・保護版変更を拒否
+  checks:
+  - tests/integration/test_harness.py::test_failing_scenario_cannot_complete
+  - tests/integration/test_harness.py::test_skipped_test_is_not_a_pass
+  - tests/integration/test_harness.py::test_scenario_matching_no_test_is_an_empty_report
+  - tests/integration/test_harness.py::test_source_change_after_verify_requires_reverify
+  - tests/integration/test_harness.py::test_dependency_must_be_done
+  - tests/integration/test_harness.py::test_protected_digest_change_fails
+  - tests/integration/test_harness.py::test_passing_task_completes
+  - tests/integration/test_harness.py::test_forged_pass_evidence_is_refused
+  - tests/integration/test_harness.py::test_dependency_needs_evidence_not_just_yaml_status
+  - tests/integration/test_harness.py::test_verify_commands_cannot_drop_tests
+- id: H01-S4
+  description: ネットワーク無しで検査が動く（offline guard）
+  checks:
+  - tests/integration/test_harness.py::test_offline_guard_blocks_internet_but_not_loopback
+- id: H01-S5
+  description: 構造化ログは上限付きで秘密を伏せる
+  checks:
+  - tests/unit/test_log.py
+- id: H01-S6
+  description: 分割した文書のリンクと44タスクが保たれ、入口文書が短い
+  checks:
+  - tests/unit/test_docs.py
+- id: H01-S7
+  description: feature taskの検証は関係するテストだけを実行し、全件の検査は回帰task（kind regression）が単独で行う（ADR-0033）
+  checks:
+  - tests/integration/test_task_selection.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '6'
+  - tests/integration/test_harness.py
+  - tests/unit/test_log.py
+  - tests/unit/test_docs.py
+  - tests/integration/test_task_selection.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/H01.json
+notes:
+- ADR-0008のレビュー指摘の回帰検査を受入シナリオへ追加（2026-11-14）
+- 全体の`factory check`は回帰task（T02以降）へ移した。feature taskのverifyには入れない（ADR-0033、2026-11-15）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

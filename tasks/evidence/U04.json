@@ -1,0 +1,165 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "U04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:00720d2fa41dbfe932747e8db76903665b6e8e1b8112f2f3b3e0e3e75af17488",
+  "source_digest": "sha256:9207d8fd7b2c7ecb01c2b9efbaf1a2f4fd1cf953a8469b4e38bb34733602c1ff",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-15T15:43:20.891052Z",
+  "ended_at": "2026-11-15T15:43:35.252065Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_recommendation.py",
+        "tests/integration/test_batch_lists.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpod4m2y8k/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 13.282,
+      "log_ref": ".factory/evidence/U04/logs/20261115T154320-0-pytest.log"
+    },
+    {
+      "name": "real recommendation pipeline",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "pipeline",
+        "run",
+        "--case",
+        "recommendation"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.818,
+      "log_ref": ".factory/evidence/U04/logs/20261115T154320-1-real-recommendation-pipeline.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "U04-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U04-S2",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U04-S3",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U04-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U04-S5",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U04-S6",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U04-S7",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U04-S8",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U04-S9",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U04-S10",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "D03": "done",
+    "G01": "done",
+    "G02": "done",
+    "S01": "done",
+    "S02": "done",
+    "S03": "done",
+    "S04": "done",
+    "U01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 14.294,
+    "cpu_seconds": 33.948,
+    "tests": 21.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_recommendation.py",
+        "tests/integration/test_batch_lists.py"
+      ],
+      "run": [
+        "tests/integration/test_recommendation.py",
+        "tests/integration/test_batch_lists.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/U04/verify-20261115T154335252065Z-bbe38352.json"
+}

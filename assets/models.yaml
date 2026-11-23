@@ -1,0 +1,27 @@
+# Public pretrained models. Revisions are immutable commit SHAs (pinned in B02,
+# 2026-11-14). Only safetensors weights and small configs/tokenizers are fetched;
+# pickle-based .bin/.pt, ONNX/OpenVINO/TF/Rust exports and train scripts are not.
+# The README (model card) is fetched as data for the license record only.
+schema_version: factory.models/v1
+models:
+  mobilenetv3_small_100:
+    repo_id: timm/mobilenetv3_small_100.lamb_in1k
+    revision: 76b303ec28c466e9df37f4745dfb7aef20ab87ae
+    license: apache-2.0
+    license_source: model card metadata (huggingface.co API cardData.license)
+    use: vision transfer learning, frozen backbone (U05)
+    allow_patterns: ["model.safetensors", "config.json", "README.md"]
+    loader: safetensors+timm.create_model(pretrained=False)
+    limits: "ImageNet-1k学習。学習corpusの権利やモデルの正しさは保証しない"
+  all-MiniLM-L6-v2:
+    repo_id: sentence-transformers/all-MiniLM-L6-v2
+    revision: 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+    license: apache-2.0
+    license_source: model card metadata (huggingface.co API cardData.license)
+    use: frozen 384-dim sentence embedding for nlp (U06)
+    allow_patterns: ["model.safetensors", "config.json", "modules.json", "1_Pooling/config.json",
+                     "sentence_bert_config.json", "config_sentence_transformers.json",
+                     "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
+                     "vocab.txt", "README.md"]
+    loader: sentence_transformers(local path, trust_remote_code=False, local_files_only=True)
+    limits: "学習corpusの権利やモデルの正しさは保証しない。SMS Spamの事前学習混入は確認できない"

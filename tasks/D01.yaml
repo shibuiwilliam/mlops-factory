@@ -1,0 +1,110 @@
+# Task D01 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: D01
+title: 公開資産取得と独自合成取引
+milestone: M1
+depends_on:
+- C02
+- H01
+- H03
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/data/**
+- assets/**
+- src/mlops_factory/cli/main.py
+- tests/**
+- docs/**
+- tests/integration/test_fetch.py
+- tests/unit/test_fraud_generator.py
+- tests/integration/test_local_assets.py
+inputs:
+- docs/dev/plan/m1.md#D01
+- docs/design/04-cases-data.md
+- assets/assets.yaml
+- assets/models.yaml
+outputs:
+- data/fetch.py（許可domain・リダイレクト検査・上限・原子的公開・安全な展開）
+- data/materialize.py（factory fetch）
+- data/fraud_generator.py（fraud-gen/1.0.0）
+- assets/assets.yaml・assets.lock.json
+- docs/dev/adr/0010-data-assets-and-fraud-generator.md
+acceptance_scenarios:
+- id: D01-S1
+  description: 許可した公開資産だけを取得しmanifest化、redirect先も検査
+  checks:
+  - tests/integration/test_fetch.py::test_download_extract_manifest_and_cache
+  - tests/integration/test_fetch.py::test_allowed_redirect_is_followed
+  - tests/integration/test_fetch.py::test_manifest_records_source_license_and_digests
+  - tests/integration/test_fetch.py::test_host_and_scheme_rules
+- id: D01-S2
+  description: checksum不一致・改ざんされたローカルcopyを拒否
+  checks:
+  - tests/integration/test_fetch.py::test_checksum_mismatch_is_refused_and_leaves_nothing
+  - tests/integration/test_fetch.py::test_tampered_local_copy_is_not_trusted
+  - tests/integration/test_m1_review_regressions.py::test_mismatching_extracted_member_is_not_published
+- id: D01-S3
+  description: offline cacheで動き、cacheがなければ通信せず失敗
+  checks:
+  - tests/integration/test_fetch.py::test_offline_without_cache_fails
+  - tests/integration/test_local_assets.py::test_case_assets_verify_offline
+- id: D01-S4
+  description: 部分download・HTTP失敗・サイズ超過で何も残さない
+  checks:
+  - tests/integration/test_fetch.py::test_network_failures
+  - tests/integration/test_fetch.py::test_size_cap
+- id: D01-S5
+  description: zip path traversal・symlink・爆弾を拒否
+  checks:
+  - tests/integration/test_fetch.py::test_hostile_archives
+- id: D01-S6
+  description: 公開モデルはrevision固定・safetensorsのみ（pickleやremote codeなし）
+  checks:
+  - tests/integration/test_local_assets.py::test_model_directories_hold_no_pickle_or_code
+- id: D01-S7
+  description: 独自生成器は同seedで同じ内容、版を固定し、改変を検出
+  checks:
+  - tests/unit/test_fraud_generator.py::test_same_seed_same_bytes_and_seed_matters
+  - tests/unit/test_fraud_generator.py::test_version_is_frozen
+  - tests/integration/test_local_assets.py::test_regenerated_fraud_data_must_match_the_pin
+  - tests/integration/test_local_assets.py::test_generator_reproduces_the_pinned_bytes
+- id: D01-S8
+  description: 生成器が金額・行動・端末侵害・ラベル遅延・未着・訂正を持ち、profileの上限を守る
+  checks:
+  - tests/unit/test_fraud_generator.py::test_scenarios_and_truth_are_consistent
+  - tests/unit/test_fraud_generator.py::test_amount_rule_alone_cannot_separate_classes
+  - tests/unit/test_fraud_generator.py::test_label_arrival_never_negative_and_corrections
+  - tests/unit/test_fraud_generator.py::test_profile_caps_and_rates
+  - tests/unit/test_fraud_generator.py::test_cap_is_enforced
+- id: D01-S9
+  description: 実ファイルから件数を確定して記録
+  checks:
+  - tests/integration/test_local_assets.py::test_recorded_dataset_facts
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '6'
+  - tests/integration/test_fetch.py
+  - tests/unit/test_fraud_generator.py
+  - tests/integration/test_local_assets.py
+  - tests/integration/test_m1_review_regressions.py
+- name: offline asset verification
+  kind: factory
+  args:
+  - fetch
+  - --case
+  - all
+  - --offline
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/D01.json
+notes:
+- 実データの取得（network）は2026-11-14に`make fetch CASE=all`で実施し、digestをassets/assets.lock.jsonに固定した
+- ADR-0017のレビュー指摘の回帰検査を追加（2026-11-14）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

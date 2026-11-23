@@ -1,0 +1,93 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "S08",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e8cc6a13bc1ed390d7b3abdc6b409917197e3ad822b64ffe9715c4742b3e5d81",
+  "source_digest": "sha256:cfcb641ad4fdd16ddbef53abdf51f41bc75340cfc72ed5ccb662a974b99cf743",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T10:33:33.242972Z",
+  "ended_at": "2026-11-17T10:34:30.148081Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_runtime_releases.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpz8ye5cny/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 56.215,
+      "log_ref": ".factory/evidence/S08/logs/20261117T103333242972-f9f71d57-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S08-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S08-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S08-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S08-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "S04": "done",
+    "S05": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 56.802,
+    "cpu_seconds": 120.245,
+    "tests": 12.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_runtime_releases.py"
+      ],
+      "run": [
+        "tests/integration/test_runtime_releases.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/S08/verify-20261117T103430148081Z-37cdc044.json"
+}

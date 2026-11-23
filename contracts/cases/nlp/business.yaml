@@ -1,0 +1,32 @@
+# nlp / business contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.business/v1
+case: nlp
+owner:
+  role: business_owner
+  name: local-operator
+decision: 英語SMSをspam/hamへ分類する
+objective: TF-IDF線形モデルよりspamのAverage Precisionを高め、hamの誤検知を増やさない
+target_population: UCI SMS Spam Collection（英語SMS）
+current_method: TF-IDF + LogisticRegression
+primary_metric:
+  name: average_precision
+  direction: maximize
+  unit: ratio
+  definition: spam=1としたaverage_precision_score
+secondary_metrics:
+- name: f1
+  direction: maximize
+  unit: ratio
+  definition: spamのF1
+- name: ham_false_positive_rate
+  direction: minimize
+  unit: ratio
+  definition: hamをspamと誤る割合
+loss_assumptions: []
+non_applicable_uses:
+- 日本語SMS
+- 実在利用者の通信の監視
+prohibited_uses:
+- 送信者の特定・処分
+- 本文のLLM・ログへの送信

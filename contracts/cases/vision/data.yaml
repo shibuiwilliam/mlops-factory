@@ -1,0 +1,43 @@
+# vision / data contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.data/v1
+case: vision
+owner:
+  role: data_owner
+  name: local-operator
+assets:
+- fashion-mnist
+rights:
+  license: MIT
+  source_url: https://github.com/zalandoresearch/fashion-mnist
+  redistribution: MITライセンス表示
+  personal_data: none
+row_id: image_id
+columns:
+- name: image_id
+  dtype: str
+  role: id
+  reason: official split名と添字
+- name: image
+  dtype: image
+  role: feature
+  reason: 28x28 uint8
+- name: label
+  dtype: int
+  role: target
+label:
+  column: label
+  source: original
+  delay: 再生時に遅延開示（F01）
+time:
+  available_at_rule: 時間軸なし
+  source_timezone: unprovided
+  assumption: 画像に時刻はない
+split:
+  method: official_plus_stratified
+  seed: 20261114
+  notes: 公式train 60,000をlabel層化でtrain 54,000 / dev 6,000、公式test 10,000をacceptance。liteは学習標本をclass層化で2,000件
+retention_days: 30
+known_limits:
+- 公式testは公開済みで未知の将来分布ではない
+- 事前学習モデルへのbenchmark混入は確認できない

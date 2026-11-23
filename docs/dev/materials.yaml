@@ -1,0 +1,61 @@
+# Classification of every file of the repository (K03, ADR-0066). The human-readable table is
+# docs/dev/materials.md, generated from this file by `uv run python scripts/dev/render_materials.py`.
+# Rules are matched top to bottom; the first match decides (glob semantics of mlops_factory.pathrules).
+# A rule that matches nothing fails the test, unless it is `optional` (local state that a fresh clone lacks).
+schema_version: factory.materials/v1
+categories:
+  user: 利用者が工場を動かす・使うために読む／使う
+  dev: 開発者（とClaude Code）が工場を作る・検証するために使う
+  shared: 両方が依存する（製品コード・契約・仕様・設定）
+  runtime: 実行時の生成物・環境・cache（Gitに入れない）
+  personal: 端末ごとの設定
+rules:
+  # ---- user
+  - {path: README.md, category: user, note: 利用者向けREADME（MLOps Factoryを使ってML開発をする人の入口）}
+  - {path: "docs/user/**", category: user, note: ケース別手順書・運用のrunbook・Data Card}
+  - {path: "scripts/user/**", category: user, note: 利用の補助（合成の入力を作る）}
+  # ---- dev: documents, tasks, tests, tooling
+  - {path: CLAUDE.md, category: dev, note: 開発の入口（Claude Codeがルートから読む契約）}
+  - {path: DEVELOPMENT.md, category: dev, note: 開発者向けREADME（開発の進め方・構成・守るもの）}
+  - {path: "docs/dev/**", category: dev, note: 計画・ADR・引継ぎ・検証報告・開発のrunbook・設計の根拠}
+  - {path: "tasks/**", category: dev, note: タスク定義と完了証拠（保護path）}
+  - {path: "tests/**", category: dev, note: 単体・性質・統合・故障注入・security検査}
+  - {path: "scripts/dev/**", category: dev, note: 開発の補助（lockの検査）}
+  - {path: ".claude/**", category: dev, note: hook・subagent・設定（保護path）}
+  # ---- dev: code (the dependency may only go dev -> product, tests/unit/test_architecture_boundaries.py)
+  - {path: "src/mlops_factory/harness/claude_adapter.py", category: shared, note: 製品の実験loopも使うClaude起動の基盤（保護path配下のため動かさない）}
+  - {path: "src/mlops_factory/harness/**", category: dev, note: タスク検証・証拠・hook・並列開発・trace・故障の登録（保護path）}
+  - {path: "src/mlops_factory/testing/**", category: dev, note: test補助・fixture生成・smokeの駆動・test kit}
+  - {path: "src/mlops_factory/spike.py", category: dev, note: 依存のspike}
+  - {path: "src/mlops_factory/loops/__init__.py", category: shared, note: loopsパッケージ（製品のloopが親packageとして読む）}
+  - {path: "src/mlops_factory/loops/refusals.py", category: shared, note: loopがClaudeのsession内で動かない規則（製品loopと開発loopが共有）}
+  - {path: "src/mlops_factory/loops/*.py", category: dev, note: 開発loopの機構（dev・checks・protected・prompt・scripted_claude・store）。loops直下の新しいmoduleは既定で開発用（製品はimportできない）}
+  - {path: "src/mlops_factory/loops/prompts/**", category: dev, note: 開発loopのprompt template}
+  - {path: "src/mlops_factory/loops/factory/**", category: dev, note: 工場改善loop（L03）}
+  # ---- shared: product and its configuration
+  - {path: "src/**", category: shared, note: 製品コード}
+  - {path: "console/**", category: shared, note: 管理コンソールのfrontend（TypeScript。node_modules・distはGit対象外・snapshotから除外。ADR-0071）}
+  - {path: "contracts/**", category: shared, note: ケース契約・policy・schema（保護path）}
+  - {path: "pipelines/**", category: shared, note: ケース別のpipeline定義（pipeline.yaml）とparams}
+  - {path: "assets/**", category: shared, note: 出典・license・revisionの台帳}
+  - {path: "fixtures/**", category: shared, note: 小さな非機密・再生成可能入力（smokeとtestが読む）}
+  - {path: "docs/design/**", category: shared, note: 仕様の正本（利用者も開発者も参照する）}
+  - {path: "docs/README.md", category: shared, note: どちらを読むかの地図}
+  - {path: LICENSE, category: shared, note: ライセンス}
+  - {path: Makefile, category: shared, note: 入口のcommand}
+  - {path: pyproject.toml, category: shared, note: 依存・tool設定}
+  - {path: uv.lock, category: shared, note: 依存のlock}
+  - {path: .python-version, category: shared, note: Pythonの版}
+  - {path: .gitignore, category: shared, note: Gitに入れないもの}
+  # ---- runtime and personal (a fresh clone does not have them)
+  - {path: ".factory/**", category: runtime, note: 台帳・MLflow・データ・候補・証拠（実行時にすべて生成）, optional: true}
+  - {path: ".venv/**", category: runtime, note: 仮想環境, optional: true}
+  - {path: ".git/**", category: runtime, note: Gitの内部, optional: true}
+  - {path: ".mypy_cache/**", category: runtime, note: 型検査のcache, optional: true}
+  - {path: ".ruff_cache/**", category: runtime, note: lintのcache, optional: true}
+  - {path: ".hypothesis/**", category: runtime, note: 性質検査のcache, optional: true}
+  - {path: ".pytest_cache/**", category: runtime, note: pytestのcache, optional: true}
+  - {path: "**/__pycache__/**", category: runtime, note: bytecode, optional: true}
+  - {path: ".vscode/**", category: personal, note: 端末ごとのeditor設定, optional: true}
+  - {path: ".idea/**", category: personal, note: 端末ごとのeditor設定, optional: true}
+  - {path: "**/.DS_Store", category: personal, note: macOSのFinder, optional: true}

@@ -1,0 +1,136 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "S02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:54ec6e859ec4b5317dc3d30a10185ca473182c9fd2d64212a143fd20f3cdf786",
+  "source_digest": "sha256:8bebbac1948e2f077b52dd790b25bc69c064f5234496a1ee722f8cf8d7a9456f",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T10:29:40.335456Z",
+  "ended_at": "2026-11-17T10:29:49.386799Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_prediction_records.py",
+        "tests/scenarios/test_x07_x08_prediction_retry.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp5i4vp0u_/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 8.857,
+      "log_ref": ".factory/evidence/S02/logs/20261117T102940335456-8760aad1-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S02-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S02-S2",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S02-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S02-S4",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S02-S5",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S02-S6",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S02-S7",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S02-S8",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "S02-S9",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "S01": "done",
+    "W01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 8.979,
+    "cpu_seconds": 15.413,
+    "tests": 15.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_prediction_records.py",
+        "tests/scenarios/test_x07_x08_prediction_retry.py"
+      ],
+      "run": [
+        "tests/integration/test_prediction_records.py",
+        "tests/scenarios/test_x07_x08_prediction_retry.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/S02/verify-20261117T102949386799Z-b19e7b6d.json"
+}

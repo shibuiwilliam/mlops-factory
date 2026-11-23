@@ -1,0 +1,638 @@
+"""The parameter search and the loops (Y05): study, ranges, trials, best and adopted trials, stop reasons.
+
+Source of truth: the control ledger. A search is an experiment loop whose `created` event enables tuning;
+its trials are the loop's `tuning_trial` events (the study's typed record of each trial), folded by the
+loop's own `store.fold` over a read-only connection. The Optuna study database
+(`.factory/tuning/<case>.db`) is only a working store: it is never opened with Optuna here (opening a
+study can create tables and write) and never unpickled; it is checked read-only with the same rules the
+search applies (SQLite header, integrity, an Optuna study, no binary value, no pickle header) and its
+study and trial counts are read with plain SQL.
+
+Every dev value shown here is the dev primary metric of a trial a search selected from: optimistic once
+a best trial is picked. No acceptance (holdout) value is read, and no field could hold one.
+"""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, get_args
+
+from mlops_factory.contracts.base import CASES
+from mlops_factory.paths import FactoryPaths
+
+from .build import Sources, marker, measured_value, missing_value, refused_measure, utcnow
+from .dashboard import ReadModels
+from .ledger import LedgerReader, open_reader
+from .models import Measure
+from .wf_common import (
+    SQLITE_MAGIC,
+    as_int,
+    as_number,
+    as_time,
+    count_of,
+    json_object,
+    literal_words,
+    open_sqlite_ro,
+    query,
+    shaped,
+    shaped_or_none,
+    word_or,
+    word_or_none,
+)
+from .wf_models import (
+    PARAM_CHOICES,
+    DimensionItem,
+    Direction,
+    LoopItem,
+    LoopQuery,
+    LoopReason,
+    LoopsResponse,
+    LoopStatus,
+    Optimism,
+    ParamItem,
+    RangeItem,
+    SearchesResponse,
+    SearchItem,
+    SearchQuery,
+    StudyDb,
+    StudyInfo,
+    StudyRefusal,
+    TrialItem,
+    TrialReason,
+    TrialStatus,
+)
+
+EXPERIMENT = "experiment_loop"
+DEV = "dev_loop"
+MAX_TRIALS_SHOWN = 100
+MAX_DIMENSIONS = 16
+MAX_STUDY_BYTES = 16 * 1024 * 1024  # a larger study database is not scanned (`too_large`), only reported
+UNREADABLE = "the table or the ledger cannot be read"
+OPTIMISM_NOTE = "dev value of a search trial: optimistic after selection, not an acceptance result"
+PICKLE_HEADERS = tuple(bytes([0x80, p]) for p in range(2, 6))
+PARAM_PATH_RX = re.compile(r"train(?:\.[A-Za-z0-9_]{1,32}){1,3}")
+DIGEST_RX = re.compile(r"sha256:[0-9a-f]{64}")
+EXP_LOOP_RX = re.compile(r"exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}")
+DEV_LOOP_RX = re.compile(r"devloop-[A-Z][0-9]{2}-[0-9]{1,4}")
+WORKFLOW_RX = re.compile(r"pipeline-(?:" + "|".join(CASES) + r")-[0-9]{10}-[0-9]{10}-[0-9]{9}")
+_CASES = frozenset(CASES)
+_STATUSES = frozenset(literal_words(LoopStatus)) - {"unreadable"}
+_LOOP_REASONS = literal_words(LoopReason)
+_TRIAL_STATUS = tuple(w for w in literal_words(TrialStatus) if w != "not_recorded")
+_TRIAL_REASONS = literal_words(TrialReason)
+_DIRECTIONS = literal_words(Direction)
+_STUDY_REFUSALS = literal_words(StudyRefusal)
+_KINDS = ("int", "float", "choice")
+
+
+def _ledger(led: LedgerReader) -> Any:
+    """What the loops' own `fold` needs of a ledger: a connection (read-only here)."""
+    return SimpleNamespace(conn=led.conn)
+
+
+# ----------------------------------------------------------------------------- the study database
+
+
+_STUDY_CACHE: dict[tuple[str, int, int], tuple[StudyDb, str | None, int | None, int | None]] = {}
+
+
+def _scan_study(db: Path) -> tuple[StudyDb, str | None, int | None, int | None]:
+    """(state, refusal code, studies, trials) of a study database, opened read-only."""
+    with open_sqlite_ro(db) as conn:
+        if conn is None:
+            with db.open("rb") as fh:
+                head = fh.read(len(SQLITE_MAGIC))
+            return (
+                ("refused", "corrupt_db", None, None)
+                if head != SQLITE_MAGIC
+                else ("unreadable", None, None, None)
+            )
+        try:
+            if [r[0] for r in conn.execute("PRAGMA integrity_check")] != ["ok"]:
+                return "refused", "corrupt_db", None, None
+            tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+            if tables and "studies" not in tables:
+                return "refused", "not_a_study_db", None, None
+            for table in tables:
+                if re.fullmatch(r"[A-Za-z0-9_]+", table) is None:
+                    return "refused", "not_a_study_db", None, None
+                for row in conn.execute(f'SELECT * FROM "{table}"'):  # noqa: S608 - name checked above
+                    for value in row:
+                        if isinstance(value, bytes):  # the schema stores numbers and JSON only
+                            code = "pickle_in_db" if value.startswith(PICKLE_HEADERS) else "binary_in_db"
+                            return "refused", code, None, None
+                        if isinstance(value, str) and (
+                            value.encode("utf-8", "ignore").startswith(PICKLE_HEADERS)
+                            or value.encode("latin-1", "ignore").startswith(PICKLE_HEADERS)
+                        ):
+                            return "refused", "pickle_in_db", None, None
+            studies = conn.execute("SELECT COUNT(*) FROM studies").fetchone()[0] if "studies" in tables else 0
+            trials = conn.execute("SELECT COUNT(*) FROM trials").fetchone()[0] if "trials" in tables else 0
+            return "present", None, int(studies), int(trials)
+        except sqlite3.Error:
+            return "unreadable", None, None, None
+
+
+def inspect_study_db(paths: FactoryPaths, case: str) -> tuple[StudyDb, str | None, int | None, int | None]:
+    """The state of the case's study database. It is opened read-only (an Optuna study is journal-mode, so not
+    even a sidecar is made; a WAL database would get SQLite's own `-wal`/`-shm` for any reader); a result is
+    cached by (path, mtime, size) so a poll does not scan an unchanged file again."""
+    db = paths.factory / "tuning" / f"{case}.db"
+    chain = [paths.factory, paths.factory / "tuning", db, db.with_name(db.name + ".lock")]
+    # `?`, `#` and `%` in the project path are safe here: the file is opened by a percent-encoded `file:` URI
+    # (the search refuses them because it builds an SQLAlchemy URL; this check never does)
+    if any(p.is_symlink() for p in chain):
+        return "refused", "symlink_in_path", None, None
+    try:
+        st = db.stat()
+    except OSError:
+        return "missing", None, None, None
+    if not db.is_file():
+        return "unreadable", None, None, None
+    if st.st_size > MAX_STUDY_BYTES:
+        return "too_large", None, None, None
+    if st.st_size == 0:
+        return "present", None, 0, 0
+    key = (str(db), st.st_mtime_ns, st.st_size)
+    hit = _STUDY_CACHE.get(key)
+    if hit is None:
+        if len(_STUDY_CACHE) > 64:
+            _STUDY_CACHE.clear()
+        hit = _STUDY_CACHE[key] = _scan_study(db)
+    return hit
+
+
+def _study_info(paths: FactoryPaths, case: str | None, sid: str, src: Sources) -> StudyInfo:
+    if case not in _CASES:
+        state: Any = ("unreadable", None, None, None)
+    else:
+        state = inspect_study_db(paths, str(case))
+    db, refusal, studies, trials = state
+    why: Any = "unavailable" if db in ("missing", "unreadable", "too_large") else "not_measured"
+    if db == "refused":
+        return StudyInfo(
+            db=db,
+            refusal=word_or_none(refusal, _STUDY_REFUSALS),  # type: ignore[arg-type]
+            studies=refused_measure("studies", "unreadable", "count", [sid], src=src),
+            db_trials=refused_measure("db_trials", "unreadable", "count", [sid], src=src),
+        )
+    return StudyInfo(
+        db=db,
+        studies=missing_value("studies", why, "count", [sid], src)
+        if studies is None
+        else measured_value("studies", studies, "count", [sid], src),
+        db_trials=missing_value("db_trials", why, "count", [sid], src)
+        if trials is None
+        else measured_value("db_trials", trials, "count", [sid], src),
+    )
+
+
+# ----------------------------------------------------------------------------- values
+
+
+def _param_value(v: object) -> int | float | bool | str | None:
+    if isinstance(v, bool):
+        return v
+    n = as_number(v)
+    if n is not None:
+        return n
+    if isinstance(v, str):
+        return v if v in PARAM_CHOICES else marker(v)
+    return None
+
+
+def _params(raw: object) -> list[ParamItem]:
+    out: list[ParamItem] = []
+    if isinstance(raw, dict):
+        for path, value in list(raw.items())[:MAX_DIMENSIONS]:
+            shown = _param_value(value)
+            if shown is not None:
+                out.append(
+                    ParamItem(path=shaped(str(path), [PARAM_PATH_RX]) or marker(str(path)), setting=shown)
+                )
+    return out
+
+
+def _dimensions(raw: object) -> list[DimensionItem]:
+    out: list[DimensionItem] = []
+    for d in (raw if isinstance(raw, list) else [])[:MAX_DIMENSIONS]:
+        if not isinstance(d, dict):
+            continue
+        kind = word_or_none(d.get("kind"), _KINDS)
+        if kind is None:
+            continue
+        choices = [
+            c for c in (_param_value(c) for c in (d.get("choices") or [])[:MAX_DIMENSIONS]) if c is not None
+        ]
+        out.append(
+            DimensionItem(
+                path=shaped(str(d.get("path")), [PARAM_PATH_RX]) or marker(str(d.get("path"))),
+                kind=kind,  # type: ignore[arg-type]
+                low=as_number(d.get("low")),
+                high=as_number(d.get("high")),
+                choices=choices,
+                log=d.get("log") is True,
+            )
+        )
+    return out
+
+
+def _stop_reason(view: Any) -> str | None:
+    if view.state in ("stopped", "frozen", "kept", "halted", "waiting_human", "abandoned"):
+        raw = view.reason
+        return None if raw is None else word_or(raw, _LOOP_REASONS)
+    return None
+
+
+# ----------------------------------------------------------------------------- one search
+
+
+def _dict(value: object) -> dict[str, Any]:
+    """`value` when it is a JSON object, else an empty one (a stored document has no promised shape)."""
+    return value if isinstance(value, dict) else {}
+
+
+def _trial_item(proposal: int, event: dict[str, Any], view: Any, sid: str, src: Sources) -> TrialItem:
+    rec = _dict(event.get("record"))
+    tuning = _dict(rec.get("tuning"))
+    status = word_or(rec.get("state"), _TRIAL_STATUS, "not_recorded")
+    value = as_number(rec.get("value")) if status == "complete" else None
+    loop_trial = as_int(event.get("trial"), 0, 10**6)
+    decided = view.trials.get(loop_trial) if loop_trial is not None else None
+    outcome = (decided.decision or {}).get("outcome") if decided is not None else None
+    link = _dict(event.get("workflow"))
+    reason = rec.get("outcome_reason")
+    if isinstance(reason, str) and reason.startswith("refused_"):
+        reason = "proposal_refused"  # the scope code after `refused_` is not shown
+    if value is None:
+        dev = missing_value(
+            "dev_objective_value",
+            "not_applicable" if status in ("failed", "cancelled", "pruned") else "not_recorded",
+            "dev_metric",
+            [sid],
+            src,
+        )
+    else:
+        dev = measured_value("dev_objective_value", value, "dev_metric", [sid], src, note=OPTIMISM_NOTE)
+    return TrialItem(
+        study_trial=as_int(tuning.get("trial_number"), 0, 10**6),  # None when the record has no number
+        loop_trial=loop_trial,
+        proposal=proposal,
+        status=status,  # type: ignore[arg-type]
+        reason=None if reason is None else word_or(reason, _TRIAL_REASONS),  # type: ignore[arg-type]
+        params=_params(rec.get("params")),
+        dev_value=dev,
+        decision=word_or_none(outcome, ("adopted", "kept")),  # type: ignore[arg-type]
+        workflow_id=shaped(link.get("workflow_id"), [WORKFLOW_RX]),
+    )
+
+
+def _best(
+    trials: list[TrialItem], direction: str | None, sid: str, src: Sources
+) -> tuple[int | None, Measure]:
+    done = [(t, as_number(t.dev_value.value)) for t in trials if t.status == "complete"]
+    scored = [(t, v) for t, v in done if v is not None]
+    if direction not in _DIRECTIONS or not scored:
+        return None, missing_value("best_dev_value", "not_recorded", "dev_metric", [sid], src, note=None)
+    pick = max(scored, key=lambda tv: tv[1]) if direction == "maximize" else min(scored, key=lambda tv: tv[1])
+    if pick[0].study_trial is None:  # the best trial cannot be named: its value is not shown as "the best"
+        return None, missing_value("best_dev_value", "unknown", "dev_metric", [sid], src)
+    return pick[0].study_trial, measured_value(
+        "best_dev_value", pick[1], "dev_metric", [sid], src, n=len(scored), note=OPTIMISM_NOTE
+    )
+
+
+def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
+    sid = src.book.rows("events", {"entity": EXPERIMENT})
+    src.use([sid])
+    created = _dict(view.created)
+    tuning = _dict(created.get("tuning"))
+    case = word_or_none(view.case, _CASES)
+    events = [(i, e) for i, e in sorted(view.tuned.items())]
+    every = [_trial_item(i, e, view, sid, src) for i, e in events]  # the best is over ALL trials
+    trials = every[:MAX_TRIALS_SHOWN]
+    directions = [
+        ((e.get("record") or {}).get("tuning") or {}).get("direction")
+        for _i, e in events
+        if isinstance(e.get("record"), dict)
+    ]
+    direction = word_or_none(next((d for d in directions if d in _DIRECTIONS), None), _DIRECTIONS)
+    best_trial, best_value = _best(every, direction, sid, src)
+    ranges = [
+        RangeItem(
+            proposal=int(r),
+            space_digest=shaped_or_none(info.get("space_digest"), [DIGEST_RX]),
+            dimensions=_dimensions(info.get("dimensions")),
+            points=len(info.get("points", [])),
+            closed=bool(info.get("closed")),
+            trials_per_range=as_int(info.get("trials_per_range"), 1, 10**4),
+        )
+        for r, info in sorted(view.ranges.items())
+    ]
+    chain = [
+        t.n
+        for t in sorted(view.trials.values(), key=lambda t: t.n)
+        if (t.decision or {}).get("outcome") == "adopted"
+    ]
+    return SearchItem(
+        loop_id=shaped(view.loop_id, [EXP_LOOP_RX]) or marker(view.loop_id),
+        case=case,  # type: ignore[arg-type]
+        status=word_or(view.state, _STATUSES, "unreadable"),  # type: ignore[arg-type]
+        stop_reason=_stop_reason(view),  # type: ignore[arg-type]
+        sampler="tpe" if tuning.get("sampler") == "tpe" else None,
+        seed=as_int(tuning.get("seed"), 0, 2**63),
+        direction=direction,  # type: ignore[arg-type]
+        trials_per_range=as_int(tuning.get("trials_per_range"), 1, 10**4),
+        trial_count=measured_value("trial_count", len(events), "count", [sid], src, n=len(events)),
+        trials_truncated=len(events) > MAX_TRIALS_SHOWN,
+        study=_study_info(paths, case, sid, src),
+        ranges=ranges,
+        trials=trials,
+        best_trial=best_trial,
+        best_dev_value=best_value,
+        incumbent_trial=as_int((view.incumbent or {}).get("trial"), 0, 10**6),
+        adopted_chain=chain,
+        source_ids=[sid],
+    )
+
+
+def _refused_search(loop_id: str, src: Sources) -> SearchItem:
+    sid = src.book.rows("events", {"entity": EXPERIMENT})
+    src.use([sid])
+    bad = refused_measure("trial_count", "unreadable", "count", [sid], src=src)
+    return SearchItem(
+        loop_id=shaped(loop_id, [EXP_LOOP_RX]) or marker(loop_id),
+        integrity="unreadable",
+        status="unreadable",
+        trial_count=bad,
+        study=StudyInfo(
+            db="unreadable",
+            studies=refused_measure("studies", "unreadable", "count", [sid], src=src),
+            db_trials=refused_measure("db_trials", "unreadable", "count", [sid], src=src),
+        ),
+        ranges=[],
+        trials=[],
+        best_dev_value=refused_measure("best_dev_value", "unreadable", "dev_metric", [sid], src=src),
+        adopted_chain=[],
+        source_ids=[sid],
+    )
+
+
+_TUNED = "CASE WHEN json_valid(e.detail_json) THEN json_extract(e.detail_json, '$.tuning.enabled') END = 1"
+
+
+def searches(rm: ReadModels, q: SearchQuery) -> SearchesResponse:
+    from mlops_factory.loops.experiment import store
+
+    paths = rm.paths
+    src = Sources()
+    table_sid = src.book.rows("events", {"entity": EXPERIMENT})
+    src.use([table_sid])
+    where = [f"e.entity = '{EXPERIMENT}'", "e.kind = 'created'", _TUNED]
+    args: list[Any] = []
+    if q.case is not None:
+        where.append("CASE WHEN json_valid(e.detail_json) THEN json_extract(e.detail_json, '$.case') END = ?")
+        args.append(q.case)
+    if q.loop is not None:
+        where.append("e.entity_id = ?")
+        args.append(q.loop)
+    clause = " AND ".join(where)
+    items: list[SearchItem] | None = None
+    bad = 0
+    with open_reader(paths) as led:
+        n = led.count(f"SELECT COUNT(*) FROM events e WHERE {clause}", args) if led.has("events") else None  # noqa: S608
+        heads = (
+            led.query(
+                f"SELECT e.entity_id AS loop_id, (SELECT MAX(x.seq) FROM events x WHERE x.entity = e.entity"  # noqa: S608
+                f" AND x.entity_id = e.entity_id) AS last FROM events e WHERE {clause}"
+                " ORDER BY last DESC LIMIT ? OFFSET ?",
+                [*args, q.limit, q.offset],
+            )
+            if n is not None
+            else None
+        )
+        if heads is not None:
+            items = []
+            for h in heads:
+                lid = str(h["loop_id"])
+                try:
+                    items.append(_search_item(store.fold(_ledger(led), lid), paths, src))
+                except Exception:  # noqa: BLE001 - one unreadable loop must not hide the others
+                    items.append(_refused_search(lid, src))
+                    bad += 1
+    total = (
+        missing_value("total", "unavailable", "count", [table_sid], src, note=UNREADABLE)
+        if heads is None or n is None
+        else measured_value("total", n, "count", [table_sid], src, n=n)
+    )
+    return SearchesResponse(
+        generated_at=utcnow(),
+        sources=src.items(),
+        total=total,
+        offset=q.offset,
+        limit=q.limit,
+        refused=count_of("refused", bad, table_sid, src),
+        optimism_notice=get_args(Optimism)[0],
+        search_count=total.model_copy(update={"metric": "search_count"}),
+        items=items,
+    )
+
+
+# ----------------------------------------------------------------------------- loops
+
+
+@dataclass
+class DevLoopView:
+    """What the console shows of a development loop (a fold of its events)."""
+
+    state: str = "selected"
+    reason: str | None = None
+    attempts: int = 0
+    fixes: int = 0
+    resumes: int = 0
+
+
+_DEV_PAUSED = ("waiting_human", "stopped")
+
+
+def fold_dev_loop(led: LedgerReader, loop_id: str) -> DevLoopView:
+    """A development loop's state from its events. The development loop's own store is a development module
+    that a product module may not import, so this reads the same events with the same rules (a test compares
+    the two on a loop that went through every transition). Raises ValueError when it cannot be read."""
+    rows = led.query(
+        "SELECT kind, from_state, to_state, detail_json FROM events WHERE entity = ? AND entity_id = ?"
+        " ORDER BY seq",
+        [DEV, loop_id],
+    )  # one statement, so one snapshot of the loop
+    if not rows or rows[0]["kind"] != "created":
+        raise ValueError("not a development loop")
+    view = DevLoopView()
+    for r in rows:
+        if r["kind"] != "transition":
+            continue
+        d = json_object(r["detail_json"])
+        if d is None:
+            raise ValueError("a transition cannot be read")
+        frm, to = r["from_state"], r["to_state"]
+        view.state = str(to)
+        if to == "implementing":
+            view.attempts += 1
+            if frm == "fixing":
+                view.fixes += 1
+        if to in _DEV_PAUSED:
+            view.reason = d.get("reason")
+        elif frm in _DEV_PAUSED:
+            view.reason = None
+    view.resumes = sum(1 for r in rows if r["kind"] == "resumed")
+    return view
+
+
+def _loop_item(
+    entity: str, lid: str, first: str | None, last: str | None, led: LedgerReader, src: Sources
+) -> LoopItem:
+    from mlops_factory.loops.experiment import store as exp_store
+
+    sid = src.book.rows("events", {"entity": entity})
+    src.use([sid])
+    na: Any = "not_applicable"
+
+    def count(metric: str, n: int | None) -> Measure:
+        if n is None:
+            return missing_value(metric, na, "count", [sid], src)
+        return measured_value(metric, n, "count", [sid], src)
+
+    if entity == EXPERIMENT:
+        view = exp_store.fold(_ledger(led), lid)
+        created = _dict(view.created)
+        tuning = _dict(created.get("tuning"))
+        return LoopItem(
+            loop_id=shaped(lid, [EXP_LOOP_RX]) or marker(lid),
+            kind="experiment",
+            case=word_or_none(view.case, _CASES),  # type: ignore[arg-type]
+            status=word_or(view.state, _STATUSES, "unreadable"),  # type: ignore[arg-type]
+            stop_reason=_stop_reason(view),  # type: ignore[arg-type]
+            created_at=as_time(first),
+            updated_at=as_time(last),
+            trials=count("trials", view.trial_count),
+            hypotheses=count("hypotheses", len(view.proposals)),
+            attempts=count("attempts", sum(t.attempt for t in view.trials.values())),
+            fixes=count("fixes", None),
+            stagnation=count("stagnation", view.stagnation),
+            resumes=count("resumes", view.resumes),
+            incumbent_trial=as_int((view.incumbent or {}).get("trial"), 0, 10**6),
+            searched=tuning.get("enabled") is True,
+            source_ids=[sid],
+        )
+    dview = fold_dev_loop(led, lid)
+    return LoopItem(
+        loop_id=shaped(lid, [DEV_LOOP_RX]) or marker(lid),
+        kind="development",
+        status=word_or(dview.state, _STATUSES, "unreadable"),  # type: ignore[arg-type]
+        stop_reason=(
+            None
+            if dview.reason is None or dview.state not in ("stopped", "waiting_human", "abandoned")
+            else word_or(dview.reason, _LOOP_REASONS)
+        ),  # type: ignore[arg-type]
+        created_at=as_time(first),
+        updated_at=as_time(last),
+        trials=count("trials", None),
+        hypotheses=count("hypotheses", None),
+        attempts=count("attempts", dview.attempts),
+        fixes=count("fixes", dview.fixes),
+        stagnation=count("stagnation", None),
+        resumes=count("resumes", dview.resumes),
+        source_ids=[sid],
+    )
+
+
+def _refused_loop(entity: str, lid: str, src: Sources) -> LoopItem:
+    sid = src.book.rows("events", {"entity": entity})
+    src.use([sid])
+
+    def bad(metric: str) -> Measure:
+        return refused_measure(metric, "unreadable", "count", [sid], src=src)
+
+    rx = EXP_LOOP_RX if entity == EXPERIMENT else DEV_LOOP_RX
+    return LoopItem(
+        loop_id=shaped(lid, [rx]) or marker(lid),
+        kind="experiment" if entity == EXPERIMENT else "development",
+        integrity="unreadable",
+        status="unreadable",
+        trials=bad("trials"),
+        hypotheses=bad("hypotheses"),
+        attempts=bad("attempts"),
+        fixes=bad("fixes"),
+        stagnation=bad("stagnation"),
+        resumes=bad("resumes"),
+        source_ids=[sid],
+    )
+
+
+def loops(rm: ReadModels, q: LoopQuery) -> LoopsResponse:
+    paths = rm.paths
+    src = Sources()
+    table_sid = src.book.rows("events", {"entity": "loops"})
+    src.use([table_sid])
+    entities = [EXPERIMENT, DEV]
+    if q.kind == "experiment":
+        entities = [EXPERIMENT]
+    elif q.kind == "development":
+        entities = [DEV]
+    marks = ",".join("?" for _ in entities)
+    where = [f"e.entity IN ({marks})", "e.kind = 'created'"]
+    args: list[Any] = [*entities]
+    if q.case is not None:
+        where.append(
+            "e.entity = 'experiment_loop' AND CASE WHEN json_valid(e.detail_json) THEN "
+            "json_extract(e.detail_json, '$.case') END = ?"
+        )
+        args.append(q.case)
+    clause = " AND ".join(where)
+    items: list[LoopItem] | None = None
+    bad = 0
+    with open_reader(paths) as led:
+        n = led.count(f"SELECT COUNT(*) FROM events e WHERE {clause}", args) if led.has("events") else None  # noqa: S608
+        heads = (
+            led.query(
+                "SELECT e.entity AS entity, e.entity_id AS loop_id,"  # noqa: S608
+                " (SELECT MAX(x.seq) FROM events x"
+                " WHERE x.entity = e.entity AND x.entity_id = e.entity_id) AS last,"
+                " e.ts AS first_ts,"
+                " (SELECT x.ts FROM events x WHERE x.entity = e.entity AND x.entity_id = e.entity_id"
+                "  ORDER BY x.seq DESC LIMIT 1) AS last_ts"
+                f" FROM events e WHERE {clause} ORDER BY last DESC LIMIT ? OFFSET ?",
+                [*args, q.limit, q.offset],
+            )
+            if n is not None
+            else None
+        )
+        if heads is not None:
+            items = []
+            for h in heads:
+                entity, lid = str(h["entity"]), str(h["loop_id"])
+                try:
+                    items.append(_loop_item(entity, lid, h["first_ts"], h["last_ts"], led, src))
+                except Exception:  # noqa: BLE001 - one unreadable loop must not hide the others
+                    items.append(_refused_loop(entity, lid, src))
+                    bad += 1
+    total = (
+        missing_value("total", "unavailable", "count", [table_sid], src, note=UNREADABLE)
+        if heads is None or n is None
+        else measured_value("total", n, "count", [table_sid], src, n=n)
+    )
+    return LoopsResponse(
+        generated_at=utcnow(),
+        sources=src.items(),
+        total=total,
+        offset=q.offset,
+        limit=q.limit,
+        refused=count_of("refused", bad, table_sid, src),
+        items=items,
+    )
+
+
+__all__ = ["inspect_study_db", "loops", "query", "searches"]

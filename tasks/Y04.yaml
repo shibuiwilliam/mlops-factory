@@ -1,0 +1,58 @@
+# Task Y04 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y04
+title: コンソールの画面（モデル・release・推論・監視・台帳）
+milestone: M7
+depends_on:
+- Y02
+- Y03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/**
+- tests/unit/test_y04_views.py
+- tests/integration/test_y04_views.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0071-management-console.md
+outputs:
+- 画面：概要（状態と予算とkill switch）、ケース、モデル／候補（digest・registry version・Model Card・説明の要約）、release／配備（Blue/Green・A/B・permit）、推論（件数・遅延・エラーの集計）、drift・feedback・review
+  queue、台帳のjob
+- 状態表示：測定済み／未測定／拒否を区別して表示。更新は一定間隔のpolling（ETag）
+acceptance_scenarios:
+- id: Y04-S1
+  description: 各画面が、実際のAPI（fixtureのproject）から表示され、型検査・単体testが通る。未測定が空欄や0で表示されない
+  checks:
+  - tests/integration/test_y04_views.py
+- id: Y04-S2
+  description: 表示する文字列はすべてエスケープされ、HTMLとして解釈されない。生の本文・画像・ラベルを表示する部品が存在しない
+  checks:
+  - tests/unit/test_y04_views.py
+- id: Y04-S3
+  description: 大きな一覧でもページングし、APIの失敗・認証切れ・503を、画面が明示する（成功を装わない）
+  checks:
+  - tests/unit/test_y04_views.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y04_views.py
+  - tests/integration/test_y04_views.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y04.json
+notes:
+- 画面のtestはVitest（jsdom等）。実ブラウザでの確認はY07
+- 2026-11-20に定義（ADR-0067）

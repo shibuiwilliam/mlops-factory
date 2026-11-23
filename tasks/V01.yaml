@@ -1,0 +1,55 @@
+# Task V01 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: V01
+title: 推論backendの選定基準と共通の契約
+milestone: M7
+depends_on:
+- Z01
+- C03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/interfaces/backends.py
+- src/mlops_factory/interfaces/predictor.py
+- src/mlops_factory/backends/registry.py
+- docs/dev/report/m7-serving-selection.md
+- tests/unit/test_v01_backend_contract.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0070-tabular-models-and-serving-backends.md
+outputs:
+- '`InferenceBackend`の契約（load・warmup・predict・info＝ライブラリと版と形式・スレッド制限）と、モデル族からbackendへの登録'
+- 選定表（docs/dev/report/m7-serving-selection.md）：モデル族×候補ライブラリの測定値と採否の理由、serving frameworkの却下理由
+- 候補のbackend記録を、ロード時に再検査する規則
+acceptance_scenarios:
+- id: V01-S1
+  description: 候補が記録したbackendと、ロードしたbackend（ライブラリ・版・形式）が違うと拒否される。未登録のbackend・任意のmodule pathは拒否される
+  checks:
+  - tests/unit/test_v01_backend_contract.py
+- id: V01-S2
+  description: 選定表の各項目は、測定値とその出所（Z01の項目）を持つか、`not_measured`と書かれる。測定していない値で採用を決めない
+  checks:
+  - tests/unit/test_v01_backend_contract.py
+- id: V01-S3
+  description: backendを差し替えても、`Predictor`のvalidate・predictの型と、オンライン・バッチが同じ実装を使う規則は変わらない（共通のparity検査が提供される）
+  checks:
+  - tests/unit/test_v01_backend_contract.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_v01_backend_contract.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/V01.json
+notes:
+- serving framework（BentoML・MLServer・Triton・Ray Serve・TorchServe）は、単一Mac・loopback・durable記録後に応答・Blue/Greenの既存routerとの重複を理由に評価し、採否と理由を選定表に残す。採用する場合も人の確認を要する（ADR-0070）
+- 2026-11-20に定義（ADR-0067）

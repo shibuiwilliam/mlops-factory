@@ -1,0 +1,87 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Q05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:999c788933211a2c6c551fece791e971e7ddc8fd46c3a3863ff9b4406efd6ae0",
+  "source_digest": "sha256:7bfcfb770b56eaca9708ed66c25f8476af4dbc37219bc8b331ea017fa53c8057",
+  "code_digest": "sha256:923cc44ec963ff86a533f86ff91a75167e6c4a88b096acf55ed3db754cde380a",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-22T09:54:30.622953Z",
+  "ended_at": "2026-11-22T09:56:45.115858Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/scenarios/test_q05_m7_failures.py",
+        "tests/integration/test_q05_m7_resources.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpi58uleyh/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 133.778,
+      "log_ref": ".factory/evidence/Q05/logs/20261122T095430622953-886c656e-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Q05-S1",
+      "status": "pass",
+      "tests_matched": 13,
+      "tests_passed": 13,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q05-S2",
+      "status": "pass",
+      "tests_matched": 6,
+      "tests_passed": 6,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "J04": "done",
+    "J05": "done",
+    "N03": "done",
+    "V03": "done",
+    "V04": "done",
+    "M02": "done",
+    "M03": "done",
+    "Y07": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 134.279,
+    "cpu_seconds": 246.859,
+    "tests": 19.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/scenarios/test_q05_m7_failures.py",
+        "tests/integration/test_q05_m7_resources.py"
+      ],
+      "run": [
+        "tests/scenarios/test_q05_m7_failures.py",
+        "tests/integration/test_q05_m7_resources.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Q05/verify-20261122T095645115858Z-2525658c.json"
+}

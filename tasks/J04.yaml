@@ -1,0 +1,89 @@
+# Task J04 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: J04
+title: pipelineの切替とDVCの退役（同値の検査つき）
+milestone: M7
+depends_on:
+- J03
+- C03
+- M02
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/pipelines/runner.py
+- src/mlops_factory/cli/main.py
+- pipelines/**
+- pyproject.toml
+- uv.lock
+- .dvc/**
+- .dvcignore
+- src/mlops_factory/loops/experiment/workspace.py
+- src/mlops_factory/bench/repro.py
+- src/mlops_factory/lineage/freeze.py
+- tests/integration/test_j04_dvc_equivalence.py
+- tests/unit/test_j04_switchover.py
+- src/mlops_factory/orchestration/spec.py
+- src/mlops_factory/loops/experiment/memory.py
+- src/mlops_factory/testing/*.py
+- scripts/dev/b02_lock_checks.sh
+- docs/dev/materials.md
+- tests/unit/test_j02_activities.py
+- tests/integration/test_j02_activities.py
+- tests/unit/test_m02_fraud_boosters.py
+- tests/integration/test_m02_fraud_boosters.py
+- tests/unit/test_materials.py
+- tests/integration/test_pipeline.py
+- tests/integration/test_anomaly.py
+- tests/integration/test_forecast.py
+- tests/integration/test_fraud.py
+- tests/integration/test_recommendation.py
+- tests/integration/test_vision.py
+- tests/integration/test_nlp.py
+- tests/integration/test_experiment_loop.py
+- tests/integration/test_lineage.py
+- tests/integration/test_stack_spike.py
+- tests/integration/test_m1_review_regressions.py
+- tests/integration/test_c03_v1_still_verifies.py
+- tests/security/test_nlp_text_never_leaks.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0068-temporal-orchestration.md
+outputs:
+- '`factory pipeline run`が`CasePipelineWorkflow`を実行する。`pipelines/<case>/pipeline.yaml`が定義の正本になり、`dvc.yaml`と`dvc.lock`は廃止する'
+- 切替前に、同じ入力・seed・paramsで、Temporal経路とDVC経路の各stage出力のdigestが一致する同値検査
+- 実験loop・再現測定・候補固定が新しい経路を使い、リネージのeventに由来（workflow id）を残す。`dvc`依存をpyprojectから外す
+acceptance_scenarios:
+- id: J04-S1
+  description: 6ケースのfixtureで、旧DVC経路と新経路のstage出力digestが一致する。一致しない項目があれば、その切替を止める（廃止は同値が示された後だけ）
+  checks:
+  - tests/integration/test_j04_dvc_equivalence.py
+- id: J04-S2
+  description: 新しい経路で固定した候補は`candidate.v2`で、由来にworkflow idとstage cache keyを持つ。M5の候補（v1）は変更なしで検証できる
+  checks:
+  - tests/integration/test_j04_dvc_equivalence.py
+- id: J04-S3
+  description: '`dvc`のimport・設定・生成物がsrcとpipelinesから消え、`pip-audit`・lockの再現・`factory check`が通る。実験loopと再現測定が新経路で動く'
+  checks:
+  - tests/unit/test_j04_switchover.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_j04_dvc_equivalence.py
+  - tests/unit/test_j04_switchover.py
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/J04.json
+notes:
+- DVCの廃止は戻しにくい。同値検査の記録と、旧`dvc.lock`のdigestを証拠に残してから行う。M5の証拠・候補は書き換えない
+- 次の`pipeline run`で全stageが新しいcache keyで再実行されることを、引継ぎに書く
+- 2026-11-20に定義（ADR-0067）
+- candidate.v2の固定経路（M02が拡張）にpipelineの由来（workflow id・stage cache key）を載せる。M02の後に行う

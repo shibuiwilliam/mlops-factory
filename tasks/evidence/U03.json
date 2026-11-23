@@ -1,0 +1,154 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "U03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:1a676959311cd4ea704fb29f4bc81a8e5a6f0544919c9400a769f7bedd34ad0e",
+  "source_digest": "sha256:e6d9f5ea47bc6618ab879758682f38e3e24d184871b15b0a93b331fe5d065387",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T15:28:25.812013Z",
+  "ended_at": "2026-11-17T15:28:54.678102Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_forecast.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpfs96y6h2/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 27.03,
+      "log_ref": ".factory/evidence/U03/logs/20261117T152825812013-715c4f4c-0-pytest.log"
+    },
+    {
+      "name": "real forecast pipeline",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "pipeline",
+        "run",
+        "--case",
+        "forecast"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.224,
+      "log_ref": ".factory/evidence/U03/logs/20261117T152825812013-715c4f4c-1-real-forecast-pipeline.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "U03-S1",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U03-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U03-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U03-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U03-S5",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U03-S6",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U03-S7",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U03-S8",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U03-S9",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "D03": "done",
+    "G01": "done",
+    "G02": "done",
+    "S01": "done",
+    "S02": "done",
+    "S03": "done",
+    "S04": "done",
+    "U01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 28.778,
+    "cpu_seconds": 63.089,
+    "tests": 14.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_forecast.py"
+      ],
+      "run": [
+        "tests/integration/test_forecast.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/U03/verify-20261117T152854678102Z-631d7167.json"
+}

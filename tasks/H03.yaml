@@ -1,0 +1,92 @@
+# Task H03 — see docs/dev/plan/m0.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H03
+title: fixtures、故障注入、検査の階層
+milestone: M0
+depends_on:
+- H01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/testing/**
+- fixtures/**
+- tests/**
+- pyproject.toml
+- uv.lock
+- docs/dev/adr/0007-*
+- src/mlops_factory/cli/main.py
+- tests/unit/test_fixtures.py
+- tests/unit/test_doubles.py
+inputs:
+- docs/dev/plan/m0.md#H03
+- docs/dev/plan/failure-scenarios.md
+outputs:
+- fixtures/（6ケース、MANIFEST.json、injections.json）
+- testing/fixtures.py・doubles.py・procs.py
+- tests/conftest.py（層marker）
+- tests/scenarios/catalog.yaml
+- factory fixtures/scenarios CLI
+- docs/dev/adr/0007-test-tiers-and-fixtures.md
+acceptance_scenarios:
+- id: H03-S1
+  description: seed固定fixtureをbyte単位で再生成でき、commit済みと一致
+  checks:
+  - tests/unit/test_fixtures.py::test_regeneration_is_byte_identical
+  - tests/unit/test_fixtures.py::test_committed_fixtures_match_seed
+  - tests/unit/test_fixtures.py::test_fixture_files_are_source_not_excluded_data
+- id: H03-S2
+  description: 欠損・重複・未知カテゴリを件数どおりに再生
+  checks:
+  - tests/unit/test_fixtures.py::test_missing_unknown_and_duplicates_are_exact
+- id: H03-S3
+  description: 未来特徴・欠測時間・遅延/未着ラベル・取消invoiceを再生
+  checks:
+  - tests/unit/test_fixtures.py::test_future_feature_leak_is_detectable
+  - tests/unit/test_fixtures.py::test_forecast_fixture_has_missing_hours
+  - tests/unit/test_fixtures.py::test_delayed_and_missing_labels
+  - tests/unit/test_fixtures.py::test_cancellations_and_missing_customers_in_retail
+- id: H03-S4
+  description: 壊れた画像・pickleなしの配列・長文と境界値の文を再生
+  checks:
+  - tests/unit/test_fixtures.py::test_broken_images
+  - tests/unit/test_fixtures.py::test_images_npz_has_no_pickle
+  - tests/unit/test_fixtures.py::test_text_edge_cases
+- id: H03-S5
+  description: clock/process/trackerのtest double
+  checks:
+  - tests/unit/test_doubles.py::test_fake_clock_advances_without_os_clock
+  - tests/unit/test_doubles.py::test_tracker_down_and_lost_response
+  - tests/unit/test_doubles.py::test_child_behaviours_exit_codes
+- id: H03-S6
+  description: 検査を層で選べ、通常の検査はネットワークとClaude認証を要求しない
+  checks:
+  - tests/unit/test_doubles.py::test_tiers_select_layers_and_exclude_costly_markers
+  - tests/integration/test_harness.py::test_offline_guard_blocks_internet_but_not_loopback
+- id: H03-S7
+  description: 故障シナリオ台帳がX01–X20を所有taskと検査へ対応付ける
+  checks:
+  - tests/unit/test_fixtures.py::test_scenario_catalog_covers_failure_table
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '6'
+  - tests/unit/test_fixtures.py
+  - tests/unit/test_doubles.py
+  - tests/integration/test_harness.py::test_offline_guard_blocks_internet_but_not_loopback
+- name: fixtures check
+  kind: factory
+  args:
+  - fixtures
+  - check
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/H03.json
+notes:
+- numpy 2.5とpandas 2.3の非推奨警告を検出し、numpy<2.5へ制約（ADR-0003に追記）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

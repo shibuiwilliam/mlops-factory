@@ -1,0 +1,78 @@
+# Task H07 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H07
+title: テストの実行時間の測定と短縮（全件の所要時間・長いテストのケース別分割）
+milestone: M4
+depends_on:
+- S06
+- S08
+- S09
+- F01
+- F02
+- L01
+- L02
+- L03
+- O01
+- O03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- tests/integration/test_explain_cases.py
+- tests/security/test_explain_privacy.py
+- tests/integration/test_explain_display.py
+- src/mlops_factory/testing/**
+- tests/unit/test_worker_threads.py
+- tests/unit/test_explicit_only_markers.py
+- docs/dev/adr/0058-*
+inputs:
+- docs/dev/adr/0033-task-scoped-verification.md
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/handoff/2026-11-16.md
+outputs:
+- offline全件のテストごとの所要時間（上位）と全体の時間の記録（分割の前後）
+- 複数ケースを1つのテストで順に回す重いテストを、ケースごとのparametrizeに分けてxdistへ分散させる（同じassertを同じ件数だけ実行し、検査を弱めない）
+- docs/dev/adr/0058-test-runtime.md（ADR-0033への追記を含む）
+acceptance_scenarios:
+- id: H07-S1
+  description: E02の説明のテストがケースごとに分かれ、同じ検査が全ケースで実行される
+  checks:
+  - tests/integration/test_explain_cases.py::test_faithfulness_holds_for_every_case
+  - tests/integration/test_explain_cases.py::test_fraud_and_forecast_units_respect_the_request_rules
+- id: H07-S2
+  description: 分割したprivacy・表示のテストが通る
+  checks:
+  - tests/security/test_explain_privacy.py
+  - tests/integration/test_explain_display.py
+- id: H07-S3
+  description: xdistの各workerは、BLAS・OpenMPのスレッドをコア数の等分に制限され、利用者の指定値は保たれる
+  checks:
+  - tests/unit/test_worker_threads.py::test_xdist_workers_get_an_equal_share_and_user_values_are_kept
+- id: H07-S4
+  description: -mの式がないpytestでは、実Claude・実networkのテストにskipが付く（全件の直接実行で実Claudeを呼ばない）
+  checks:
+  - tests/unit/test_explicit_only_markers.py::test_explicit_only_markers_skip_without_a_marker_expression
+  - tests/unit/test_explicit_only_markers.py::test_plain_collection_marks_the_real_claude_tests_skipped
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests/integration/test_explain_cases.py
+  - tests/security/test_explain_privacy.py
+  - tests/integration/test_explain_display.py
+  - tests/unit/test_worker_threads.py
+  - tests/unit/test_explicit_only_markers.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/H07.json
+notes:
+- 2026-11-16に定義（利用者の指示「テストは実行時間が長くなりすぎないように」、ADR-0048）。M4のfeature taskの編集が止まってから単独で測る
+- 測定で見つかった他の長いテストは、そのtaskの範囲を足してから分ける（allowed_pathsを主セッションが更新する）
+- 分割したテストの持ち主のtask（E02・E03）を主セッションが再検証する
+- 2026-11-18：主セッションが実施。tests/conftest.py（共有file）に、workerごとのスレッド制限と、-mなしでのreal_claude・network testのskipを入れた（ADR-0058、ADR-0007の追記）

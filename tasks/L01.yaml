@@ -1,0 +1,88 @@
+# Task L01 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: L01
+title: 内側の実験ループ（仮説schema・予算予約・DVC trial・devの比較・停止・再開・記憶の索引）
+milestone: M4
+depends_on:
+- H04
+- H05
+- W03
+- G02
+- U01
+- U02
+- U03
+- U04
+- U05
+- U06
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/loops/experiment/**
+- src/mlops_factory/control/migrations/0014_experiment_loop.sql
+- tests/integration/test_experiment_loop.py
+- docs/dev/adr/0051-*
+inputs:
+- docs/design/08-harness-loops.md
+- docs/dev/plan/state-machines.md
+- docs/dev/plan/m4.md#L01
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/adr/0009-control-plane.md
+- docs/dev/adr/0013-dvc-pipelines.md
+- docs/dev/adr/0022-evaluation-gates.md
+- docs/dev/adr/0031-bounded-dev-loop.md
+- docs/dev/adr/0032-harness-observability.md
+- contracts/cases/*/experiment.yaml
+- src/mlops_factory/contracts/manifests.py
+- src/mlops_factory/control/
+- src/mlops_factory/pipelines/runner.py
+- src/mlops_factory/loops/
+- src/mlops_factory/harness/claude_adapter.py
+- src/mlops_factory/testing/m3.py
+outputs:
+- loops/experiment/：反証可能な仮説のschema（観測・変更・変更範囲・期待する方向と最小効果・反証条件）、上限付きの実験controller（観測→仮説→変更範囲の検査→予算予約→DVC trial→devの比較→次の仮説/候補固定/停止）
+- 状態は台帳のevent（H04と同じevent-sourced）。提案（LLMの結果）を保存し、再生時に再生成しない
+- 同じ仮説の再実験と計算失敗のretry（一時障害に限り最大2回）の区別、停止規則（改善停滞3回、profileの試行上限、時間・CPU・推定費用、受入申請の上限、kill switch）
+- 採否の理由と根拠runを検索できる記憶の索引（会話要約を唯一の記憶にしない）
+- 提案者：決定的な提案者と、H02 adapter経由のClaude（テストはscripted Claude）
+- CLI（`loops/experiment/cli.py`、主セッションが`experiment`として登録する）
+- docs/dev/adr/0051-experiment-loop.md
+acceptance_scenarios:
+- id: L01-S1
+  description: 仮説は反証可能な形で、実験契約のallowed_changesの範囲内だけを変える。範囲外（評価契約・保護path・受入集合・forbidden_changes）の提案はtrialの前に拒否する
+  checks:
+  - tests/integration/test_experiment_loop.py::test_hypotheses_are_falsifiable_and_bounded_by_the_contract
+- id: L01-S2
+  description: anomalyとforecastで、予算予約→DVC trial→devの比較を複数回行い、採否は保存されたmetric（devの再計算とCI）で決まる。Claudeの主張がmetricと矛盾すれば採らない
+  checks:
+  - tests/integration/test_experiment_loop.py::test_trials_run_and_decisions_follow_stored_metrics
+- id: L01-S3
+  description: 改善しない場合は現状維持を正常な結果として記録する。改善停滞3回・試行上限・予算・kill switchで止まり、止める判断はLLMを待たない
+  checks:
+  - tests/integration/test_experiment_loop.py::test_no_improvement_keeps_the_incumbent_and_limits_stop_the_loop
+- id: L01-S4
+  description: 中断後の新しいprocessが台帳から再開し、保存済みの提案を再生成しない。計算失敗の一時的なretryと、同じ仮説の再実験を区別する
+  checks:
+  - tests/integration/test_experiment_loop.py::test_resume_replays_stored_proposals_and_separates_retry_from_rerun
+- id: L01-S5
+  description: 採否の理由・仮説・根拠run・metricを、ケース・仮説・結果で検索できる
+  checks:
+  - tests/integration/test_experiment_loop.py::test_memory_index_finds_decisions_and_their_evidence
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_experiment_loop.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/L01.json
+notes:
+- 2026-11-16に定義（ADR-0048）。テストはfixture projectの写し（testing.m3.shared_trained / copy_project、anomalyは既存のfixture）で行い、projectのpipelines/<case>/params.yaml・dvc.lockを書き換えない
+- 実Claudeの呼出しはreal_claude markerに限る（通常の検査に含めない）
+- 受入評価の申請はG02の受付（1候補1回、同一holdout累計10候補）を通す。上限の扱いを変えない

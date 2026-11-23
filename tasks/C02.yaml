@@ -1,0 +1,95 @@
+# Task C02 — see docs/dev/plan/m0.md. Status is canonical here.
+schema_version: factory.task/v1
+id: C02
+title: case契約と操作ポリシー
+milestone: M0
+depends_on:
+- C01
+status: done
+owner_role: agent
+allowed_paths:
+- contracts/cases/**
+- contracts/policy/**
+- src/mlops_factory/policy/**
+- docs/dev/adr/0005-*
+- tests/**
+- tests/unit/test_policy.py
+- tests/unit/test_pathrules.py
+inputs:
+- docs/dev/plan/m0.md#C02
+- docs/design/04-cases-data.md
+- docs/design/09-feedback-human.md
+outputs:
+- contracts/cases/<case>/{business,data,experiment,evaluation,deployment,autonomy}.yaml（6ケース）
+- contracts/policy/operations.yaml
+- policy.decide（allow/deny/inconclusive）
+- docs/dev/adr/0005-operation-policy.md
+acceptance_scenarios:
+- id: C02-S1
+  description: 6ケース×6契約が検証を通り、禁止列と評価閾値pendingを表す
+  checks:
+  - tests/unit/test_policy.py::test_every_case_has_six_valid_contracts
+  - tests/unit/test_policy.py::test_forbidden_columns_cover_known_leaks
+- id: C02-S2
+  description: 認証不足はdeny
+  checks:
+  - tests/unit/test_policy.py::test_authentication_failures_deny
+- id: C02-S3
+  description: 期限切れのgrant・permitはdeny
+  checks:
+  - tests/unit/test_policy.py::test_expired_grant_denies
+  - tests/unit/test_policy.py::test_deploy_rejections
+- id: C02-S4
+  description: candidate差替え・現行版/route世代の不一致・permitなしを拒否または保留
+  checks:
+  - tests/unit/test_policy.py::test_deploy_rejections
+  - tests/unit/test_policy.py::test_deploy_without_permit_is_inconclusive
+  - tests/unit/test_policy.py::test_valid_permit_allows_deploy
+  - tests/unit/test_policy.py::test_deploy_needs_case_and_known_route
+  - tests/unit/test_policy.py::test_route_generation_zero_is_a_value_not_missing
+  - tests/unit/test_policy.py::test_permit_issued_in_the_future_is_denied
+- id: C02-S5
+  description: 許可外path/domain/operation、自己承認はdeny
+  checks:
+  - tests/unit/test_policy.py::test_path_scope
+  - tests/unit/test_policy.py::test_domain_allowlist
+  - tests/unit/test_policy.py::test_unknown_operation_denied
+  - tests/unit/test_policy.py::test_agent_cannot_self_approve_or_deploy
+  - tests/unit/test_policy.py::test_agent_allowed_within_grant
+  - tests/unit/test_policy.py::test_review_path_regressions
+  - tests/unit/test_pathrules.py
+  - tests/unit/test_policy.py::test_grant_without_path_scope_denies_edits
+  - tests/unit/test_policy.py::test_future_grant_is_not_active
+- id: C02-S6
+  description: 必須証拠欠損とunknown値はinconclusive
+  checks:
+  - tests/unit/test_policy.py::test_missing_evidence_is_inconclusive
+  - tests/unit/test_policy.py::test_pending_thresholds_hold_evaluation
+  - tests/unit/test_policy.py::test_operator_approval_requires_passing_report
+  - tests/unit/test_policy.py::test_edit_without_paths_is_inconclusive
+- id: C02-S7
+  description: 停止・既知版への復旧は事前許可の範囲で実行できる
+  checks:
+  - tests/unit/test_policy.py::test_kill_switch_blocks_work_but_allows_stop_and_rollback
+- id: C02-S8
+  description: 予算・契約・評価器の変更は新版と独立検査を要する
+  checks:
+  - tests/unit/test_policy.py::test_protected_change_needs_new_version
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_policy.py
+  - tests/unit/test_pathrules.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/C02.json
+notes:
+- ADR-0008のレビュー指摘の回帰検査を受入シナリオへ追加（2026-11-14）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

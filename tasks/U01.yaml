@@ -1,0 +1,103 @@
+# Task U01 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: U01
+title: 異常検知の基準・比較・推論
+milestone: M2
+depends_on:
+- D03
+- P01
+- R01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cases/anomaly/**
+- src/mlops_factory/pipelines/stage.py
+- src/mlops_factory/pipelines/runner.py
+- pipelines/anomaly/**
+- tests/integration/test_anomaly.py
+- docs/dev/adr/0021-*
+- tests/integration/test_smoke.py
+- tests/integration/test_skops_io.py
+inputs:
+- docs/dev/plan/m2.md#U01
+- docs/design/04-cases-data.md
+- contracts/cases/anomaly/*.yaml
+- src/mlops_factory/interfaces/predictor.py
+- src/mlops_factory/interfaces/evaluation.py
+- src/mlops_factory/lineage/freeze.py
+- src/mlops_factory/tracking/mlflow_adapter.py
+outputs:
+- cases/anomaly（特徴・robust距離baseline・IsolationForest比較・閾値・Predictor）
+- pipelinesのanomaly train/predict_dev
+- MLflowの基準/比較run
+- freezeした候補
+- docs/dev/adr/0021-anomaly-adapter.md
+acceptance_scenarios:
+- id: U01-S1
+  description: 禁止列（UDI・Product ID・故障種別・目的変数）を入力から排除し、trainの正常行だけでfitする
+  checks:
+  - tests/integration/test_anomaly.py::test_forbidden_columns_never_reach_the_model
+  - tests/integration/test_anomaly.py::test_fit_uses_train_normals_only
+- id: U01-S2
+  description: anomaly scoreの向きを統一する（大きいほど異常）
+  checks:
+  - tests/integration/test_anomaly.py::test_score_direction_means_more_anomalous
+- id: U01-S3
+  description: devでアラート率制約に沿って閾値を選び、閾値もcandidateへ固定する
+  checks:
+  - tests/integration/test_anomaly.py::test_threshold_respects_alert_rate_on_dev_and_is_frozen
+- id: U01-S4
+  description: 未知設備種別・欠損・型違いを拒否し、極端値は落ちずに採点する
+  checks:
+  - tests/integration/test_anomaly.py::test_invalid_inputs_are_rejected
+  - tests/integration/test_anomaly.py::test_extreme_values_are_scored_not_crashed
+- id: U01-S5
+  description: 全正常/全異常の評価はinconclusive（0にしない）
+  checks:
+  - tests/integration/test_anomaly.py::test_single_class_evaluation_is_inconclusive
+- id: U01-S6
+  description: DVC pipelineで基準と比較を学習し、MLflowに証拠が揃う
+  checks:
+  - tests/integration/test_anomaly.py::test_pipeline_trains_baseline_and_comparison_with_mlflow_evidence
+- id: U01-S7
+  description: freezeした候補をPredictorとしてloadし、ローカル推論と一致
+  checks:
+  - tests/integration/test_anomaly.py::test_frozen_candidate_loads_as_predictor
+- id: U01-S8
+  description: make smoke CASE=anomalyが小fixtureで縦断する（統合時にオーケストレータが追加）
+  checks:
+  - tests/integration/test_smoke.py::test_smoke_anomaly_runs_end_to_end
+- id: U01-S9
+  description: MLflowへ記録する非派生のparam（アラート率上限の承認状態）はtrial keyに含める（統合時の回帰）
+  checks:
+  - tests/integration/test_anomaly.py::test_logged_status_is_part_of_the_trial_key
+- id: U01-S10
+  description: skopsをtorchなしでimportし（起動時間の短縮）、信頼型の一覧は変えない（統合時の追加）
+  checks:
+  - tests/integration/test_skops_io.py::test_skops_without_torch_keeps_the_same_trusted_types
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_anomaly.py
+  - tests/integration/test_smoke.py
+  - tests/integration/test_skops_io.py
+- name: real anomaly pipeline
+  kind: factory
+  args:
+  - pipeline
+  - run
+  - --case
+  - anomaly
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/U01.json
+notes:
+- M2 batch 1（U01・G01・S01をpipelinedで並列開発、ADR-0014）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

@@ -1,0 +1,149 @@
+# vision / evaluation contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.evaluation/v1
+case: vision
+owner:
+  role: evaluation_owner
+  name: local-operator
+version: 1
+primary_metric:
+  name: macro_f1
+  direction: maximize
+  unit: ratio
+  definition: macro-F1
+secondary_metrics:
+- name: accuracy
+  direction: maximize
+  unit: ratio
+  definition: accuracy
+min_improvement:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baselineのdev測定後、受入集合を開く前に固定
+non_inferiority_margin:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: devで固定
+absolute_floor:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baseline配備の絶対下限。devで固定
+slices:
+- name: class_0
+  definition: label == 0
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: class_1
+  definition: label == 1
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: class_2
+  definition: label == 2
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: class_3
+  definition: label == 3
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: class_4
+  definition: label == 4
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: class_5
+  definition: label == 5
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: class_6
+  definition: label == 6
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: class_7
+  definition: label == 7
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: class_8
+  definition: label == 8
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: class_9
+  definition: label == 9
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+min_samples:
+  positives: 50
+ci:
+  method: paired_bootstrap
+max_candidates_per_request: 2
+max_candidates_per_holdout: 10

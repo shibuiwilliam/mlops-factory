@@ -1,0 +1,154 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Q02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:87813f544920f9b18387ffff142f7d5e232faa1fd32045c565027c37d36f24be",
+  "source_digest": "sha256:c20dc42d47ace6a59a19f740063054f59b80431e756b6f9076479a9e9c3ae0b0",
+  "code_digest": "sha256:023ac6b5c0a42145c35e2b0e6fff11e0b60223ef71bdac9cfa1e414645ad54d8",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-18T22:38:39.997335Z",
+  "ended_at": "2026-11-18T22:39:19.977460Z",
+  "commands": [
+    {
+      "name": "pytest (offline)",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/security/test_q02_threat_model.py",
+        "tests/security/test_q02_inputs_and_supply_chain.py",
+        "tests/scenarios/test_x16_malicious_candidate.py",
+        "tests/scenarios/test_x20_retention.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp15rlumgo/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 5.91,
+      "log_ref": ".factory/evidence/Q02/logs/20261118T223839997335-f65c2ef4-0-pytest-offline-.log"
+    },
+    {
+      "name": "pytest (isolated profile, Docker)",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "isolated",
+        "tests/security/test_q02_isolated.py",
+        "tests/scenarios/test_x16_malicious_candidate.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp15rlumgo/report-1.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 33.762,
+      "log_ref": ".factory/evidence/Q02/logs/20261118T223839997335-f65c2ef4-1-pytest-isolated-profile-docker-.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Q02-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q02-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q02-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q02-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q02-S5",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q02-S6",
+      "status": "pass",
+      "tests_matched": 8,
+      "tests_passed": 8,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H02": "done",
+    "G02": "done",
+    "G03": "done",
+    "F02": "done",
+    "Q01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 39.904,
+    "cpu_seconds": 25.92,
+    "tests": 16.0
+  },
+  "selection": [
+    {
+      "command": "pytest (offline)",
+      "requested": [
+        "tests/security/test_q02_threat_model.py",
+        "tests/security/test_q02_inputs_and_supply_chain.py",
+        "tests/scenarios/test_x16_malicious_candidate.py",
+        "tests/scenarios/test_x20_retention.py"
+      ],
+      "run": [
+        "tests/security/test_q02_threat_model.py",
+        "tests/security/test_q02_inputs_and_supply_chain.py",
+        "tests/scenarios/test_x16_malicious_candidate.py",
+        "tests/scenarios/test_x20_retention.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    },
+    {
+      "command": "pytest (isolated profile, Docker)",
+      "requested": [
+        "tests/security/test_q02_isolated.py",
+        "tests/scenarios/test_x16_malicious_candidate.py"
+      ],
+      "run": [
+        "tests/security/test_q02_isolated.py",
+        "tests/scenarios/test_x16_malicious_candidate.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Q02/verify-20261118T223919977460Z-1ca3e472.json"
+}

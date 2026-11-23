@@ -1,0 +1,89 @@
+# Task F01 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: F01
+title: 遅延ラベルと新しいdata snapshot（feedbackの受付・watermark・訂正ledger・成熟cohort）
+milestone: M4
+depends_on:
+- S02
+- S03
+- U02
+- U03
+- U04
+- U05
+- U06
+- W04
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/feedback/**
+- src/mlops_factory/control/migrations/0010_feedback.sql
+- src/mlops_factory/approval/app.py
+- tests/integration/test_feedback.py
+- tests/scenarios/test_x14_label_corrections.py
+- docs/dev/adr/0050-*
+inputs:
+- docs/design/09-feedback-human.md
+- docs/dev/plan/m4.md#F01
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/adr/0025-prediction-records.md
+- docs/dev/adr/0028-batch-inference.md
+- docs/dev/adr/0011-splits-and-point-in-time.md
+- src/mlops_factory/contracts/manifests.py
+- src/mlops_factory/contracts/contracts.py
+- contracts/cases/*/data.yaml
+- src/mlops_factory/serving/records.py
+- src/mlops_factory/batch/
+- src/mlops_factory/data/
+- src/mlops_factory/testing/m3.py
+outputs:
+- feedback/：prediction IDで突合するfeedbackの受付（`FeedbackEvent`、出典・観測時刻・到着時刻・訂正履歴・未観測理由）、冪等な再送、migration 0010
+- ケースごとのlabel watermarkと成熟cohort（契約のlabel.delayと最小coverage）。未到着を陰性にしない
+- 成熟cohortから不変な新しいdata snapshot（content-addressed）を作るbuilderと、feedback→snapshot→次のrunのリネージ
+- 仮想時計による再生のラベル開示（train・devの行だけ。fraudの7日遅延・未到着・訂正、forecastのt+1h、他ケースの再生遅延）
+- 運用API（approval/app.py）へのfeedback受付（認証したservice/operatorだけ）と、CLI（`feedback/cli.py`、主セッションが`feedback`として登録する）
+- docs/dev/adr/0050-delayed-labels-and-snapshots.md
+acceptance_scenarios:
+- id: F01-S1
+  description: 予測IDで突合し、重複（同じ内容は同じ結果、違う内容は拒否）・逆順到着・未知のprediction・cancel/失敗/期限切れの推論・期限切れの入力を区別して扱う
+  checks:
+  - tests/integration/test_feedback.py::test_feedback_matches_predictions_and_refuses_what_it_cannot_match
+- id: F01-S2
+  description: 訂正は新しい版として追加し、元のラベルを書き換えない。出典・観測時刻・到着時刻・訂正履歴・未観測理由を保持する（X14）
+  checks:
+  - tests/scenarios/test_x14_label_corrections.py
+- id: F01-S3
+  description: watermarkと最小coverageを満たした成熟cohortだけが品質指標と再学習に使われ、未成熟cohortは混ざらない。未到着のラベルを陰性にしない
+  checks:
+  - tests/integration/test_feedback.py::test_only_mature_cohorts_reach_quality_and_retraining
+- id: F01-S4
+  description: 成熟cohortから不変の新しいsnapshotを作り、feedbackから次のrunまでリネージがつながる。予測値を自己ラベルにしない
+  checks:
+  - tests/integration/test_feedback.py::test_mature_cohort_becomes_an_immutable_snapshot_with_lineage
+- id: F01-S5
+  description: 仮想時計の再生で、ケースごとの遅延規則どおりにラベルが開示される（6ケース）。受入のholdoutは使えない
+  checks:
+  - tests/integration/test_feedback.py::test_replay_discloses_labels_by_each_case_rule
+- id: F01-S6
+  description: 運用APIのfeedback受付は認証とrole、Host・Originの検査を持ち、無権限は拒否する。応答・エラー・記録に生のSMS本文・画像・履歴を出さない
+  checks:
+  - tests/integration/test_feedback.py::test_feedback_api_is_authenticated_and_never_echoes_inputs
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_feedback.py
+  - tests/scenarios/test_x14_label_corrections.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/F01.json
+notes:
+- 2026-11-16に定義（ADR-0048）。approval/app.pyを変えるので、主セッションがG03・E03を再検証する
+- 選択review（F02）の偏りによるX14の後半（監査標本と選択標本の区別）はF02で行う
+- テストの出力・失敗文にラベルや入力本文を出さない

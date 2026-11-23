@@ -1,0 +1,73 @@
+# Task P01 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: P01
+title: DVCパイプラインとcache
+milestone: M1
+depends_on:
+- D02
+- W02
+- H01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/pipelines/**
+- src/mlops_factory/objects.py
+- pipelines/**
+- .dvc/config
+- .dvcignore
+- src/mlops_factory/cli/main.py
+- src/mlops_factory/control/operations.py
+- tests/**
+- docs/**
+- tests/integration/test_pipeline.py
+inputs:
+- docs/dev/plan/m1.md#P01
+- docs/design/03-stack.md
+outputs:
+- pipelines/stage.py・runner.py・repro_job.py
+- pipelines/<case>/dvc.yaml・params.yaml（6ケース）
+- objects.py（内容アドレスのobject store）
+- .dvc/config（テレメトリ無効）
+- docs/dev/adr/0013-dvc-pipelines.md
+acceptance_scenarios:
+- id: P01-S1
+  description: validate→split→features→train→predict_devをDVCでつなぎ、同じ入力はcache hit
+  checks:
+  - tests/integration/test_pipeline.py::test_first_run_then_cache_hits
+- id: P01-S2
+  description: データ・変換・学習設定・device・コード・依存lockの変更で必要stageを再実行
+  checks:
+  - tests/integration/test_pipeline.py::test_changes_rerun_exactly_the_affected_stages
+- id: P01-S3
+  description: DVC/学習workspaceを排他にする
+  checks:
+  - tests/integration/test_pipeline.py::test_workspace_is_exclusive
+- id: P01-S4
+  description: 別trialが作業出力を上書きしても既存candidateのdigestは変わらない
+  checks:
+  - tests/integration/test_pipeline.py::test_frozen_outputs_do_not_change_when_work_is_overwritten
+- id: P01-S5
+  description: 未実装caseを成功扱いしない
+  checks:
+  - tests/integration/test_pipeline.py::test_unimplemented_training_is_not_success
+- id: P01-S6
+  description: 受入正解をDAGへ混ぜず、時刻・外部状態を黙ってcacheしない（テレメトリも無効）
+  checks:
+  - tests/integration/test_pipeline.py::test_acceptance_never_enters_the_dag
+  - tests/integration/test_pipeline.py::test_dvc_telemetry_is_off
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests/integration/test_pipeline.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/P01.json
+notes:
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

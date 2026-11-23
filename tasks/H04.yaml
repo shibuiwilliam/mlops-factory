@@ -1,0 +1,66 @@
+# Task H04 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H04
+title: 上限付きのClaude開発ループ
+milestone: M2
+depends_on:
+- H02
+- H03
+- W03
+- S04
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/loops/**
+- tests/integration/test_dev_loop.py
+- tests/integration/test_dev_loop_real.py
+- tests/scenarios/test_x19_hooks_prompts.py
+- docs/dev/adr/0031-*
+inputs:
+- docs/dev/plan/m2.md#H04
+- docs/design/08-harness-loops.md
+- docs/dev/plan/state-machines.md
+- src/mlops_factory/harness/{claude_adapter,hooks,evidence,tasks}.py
+- src/mlops_factory/control/{ledger,budget}.py
+outputs:
+- loops/dev.py（task runnerの状態機械）
+- 構造化task result、checkpoint、再開CLI
+- docs/dev/adr/0031-bounded-dev-loop.md
+acceptance_scenarios:
+- id: H04-S1
+  description: task選択→Claude実装→fast検査→対象scenario→差分/保護版検査→修正/完了/人待ちを一つの状態機械で実行する（fake Claude）
+  checks:
+  - tests/integration/test_dev_loop.py::test_loop_runs_a_task_to_done_with_fake_claude
+- id: H04-S2
+  description: 会話が変わっても同じtaskと累計予算から再開する
+  checks:
+  - tests/integration/test_dev_loop.py::test_loop_resumes_same_task_and_cumulative_budget
+- id: H04-S3
+  description: 偽の完了報告・検査の省略を拒否する
+  checks:
+  - tests/integration/test_dev_loop.py::test_false_completion_and_skipped_checks_are_refused
+- id: H04-S4
+  description: 同じ失敗2回・最大3修正・15分・推定2 USDで停止する
+  checks:
+  - tests/integration/test_dev_loop.py::test_stop_rules
+- id: H04-S5
+  description: loop中のhook・prompt・評価器の変更を検知して停止する（X19の残り）
+  checks:
+  - tests/scenarios/test_x19_hooks_prompts.py::test_protected_change_during_loop_stops_it
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_dev_loop.py
+  - tests/scenarios/test_x19_hooks_prompts.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/H04.json
+notes:
+- 実Claudeでの1件（`tests/integration/test_dev_loop_real.py::test_real_claude_completes_one_small_task`、real_claude marker）は費用が掛かるため通常のverifyに含めず、利用者の承認を得てから一度だけ実行し、証拠を別に残す

@@ -1,0 +1,72 @@
+# Task O02 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: O02
+title: ドリフト検知の基盤（追加）
+milestone: M4
+depends_on:
+- D03
+- S02
+- S03
+- G01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/monitoring/drift/**
+- tests/integration/test_drift.py
+- tests/unit/test_drift_stats.py
+- docs/dev/adr/0019-*
+inputs:
+- docs/design/12-drift-detection.md
+- docs/dev/plan/m4.md#O02
+- docs/dev/adr/0018-drift-detection-plan.md
+outputs:
+- monitoring/drift/（統計量・窓・閾値・多重性・抑止）
+- DriftReport（不変object、リネージ付き）
+- Evidentlyのオフラインreport
+- ケース別monitoring設定（閾値はunknownで開始）
+acceptance_scenarios:
+- id: O02-S1
+  description: 品質・入力・予測・ラベル事前分布・概念・運用の信号を別々に出す
+  checks:
+  - tests/integration/test_drift.py::test_signals_are_kept_separate
+- id: O02-S2
+  description: ドリフトのない窓での誤警報率が上限以下（閾値はdev/再生窓から校正）
+  checks:
+  - tests/integration/test_drift.py::test_false_alarm_rate_on_no_drift_windows
+- id: O02-S3
+  description: 注入差を宣言した件数で検出し検出力を記録
+  checks:
+  - tests/integration/test_drift.py::test_detects_injected_shifts_with_recorded_power
+- id: O02-S4
+  description: 最小件数未満・未成熟ラベルのcohortはinconclusive
+  checks:
+  - tests/integration/test_drift.py::test_small_windows_and_immature_labels_are_inconclusive
+- id: O02-S5
+  description: 品質障害をdriftと混同しない（X13）
+  checks:
+  - tests/integration/test_drift.py::test_quality_failures_are_not_drift
+- id: O02-S6
+  description: cooldown・重複抑止で再学習stormを起こさない
+  checks:
+  - tests/integration/test_drift.py::test_cooldown_and_dedup
+- id: O02-S7
+  description: DriftReportがリネージで辿れ、生データを含まない
+  checks:
+  - tests/integration/test_drift.py::test_reports_are_traceable_and_aggregate_only
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_drift_stats.py
+  - tests/integration/test_drift.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/O02.json
+notes:
+- 2026-11-14に利用者の指示で追加（ADR-0018）。未着手

@@ -1,0 +1,157 @@
+{
+  "$defs": {
+    "Owner": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "role",
+        "name"
+      ],
+      "title": "Owner",
+      "type": "object"
+    },
+    "Role": {
+      "enum": [
+        "business_owner",
+        "data_owner",
+        "model_operator",
+        "factory_admin",
+        "reviewer",
+        "evaluation_owner",
+        "agent",
+        "service"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "SLOSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "load_rps": {
+          "exclusiveMinimum": 0,
+          "title": "Load Rps",
+          "type": "number"
+        },
+        "load_seconds": {
+          "exclusiveMinimum": 0,
+          "title": "Load Seconds",
+          "type": "integer"
+        },
+        "max_error_rate": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Max Error Rate",
+          "type": "number"
+        },
+        "p95_latency_ms": {
+          "exclusiveMinimum": 0,
+          "title": "P95 Latency Ms",
+          "type": "number"
+        },
+        "rollback_seconds": {
+          "exclusiveMinimum": 0,
+          "title": "Rollback Seconds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "p95_latency_ms",
+        "max_error_rate",
+        "rollback_seconds",
+        "load_rps",
+        "load_seconds"
+      ],
+      "title": "SLOSpec",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.contract.deployment/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "batch_max_failed_row_rate": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Batch Max Failed Row Rate",
+      "type": "number"
+    },
+    "case": {
+      "enum": [
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "compatibility_checks": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Compatibility Checks",
+      "type": "array"
+    },
+    "fallback": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Fallback",
+      "type": "string"
+    },
+    "keep_previous_release_hours": {
+      "default": 24,
+      "exclusiveMinimum": 0,
+      "title": "Keep Previous Release Hours",
+      "type": "number"
+    },
+    "owner": {
+      "$ref": "#/$defs/Owner"
+    },
+    "recording_unavailable": {
+      "const": "fail_503",
+      "default": "fail_503",
+      "title": "Recording Unavailable",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "factory.contract.deployment/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "slo": {
+      "$ref": "#/$defs/SLOSpec"
+    },
+    "strategy": {
+      "const": "blue_green",
+      "default": "blue_green",
+      "title": "Strategy",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "case",
+    "owner",
+    "slo",
+    "compatibility_checks",
+    "batch_max_failed_row_rate",
+    "fallback"
+  ],
+  "title": "DeploymentContract",
+  "type": "object"
+}

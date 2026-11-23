@@ -1,0 +1,103 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "C01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:490fb532c8cf9bd11d601cf588e69e8289112912689d36c6dad5f54aac85ca0e",
+  "source_digest": "sha256:939337ed3d96ca748b6a6c8ade74fc3f3ec512b2736bdbfc57a0f7b9d9bf36cb",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-15T14:05:43.761407Z",
+  "ended_at": "2026-11-15T14:05:47.440963Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/unit/test_contracts.py",
+        "tests/property/test_canonical.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpf9wj_3io/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.383,
+      "log_ref": ".factory/evidence/C01/logs/20261115T140543-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "C01-S1",
+      "status": "pass",
+      "tests_matched": 13,
+      "tests_passed": 13,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "C01-S2",
+      "status": "pass",
+      "tests_matched": 35,
+      "tests_passed": 35,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "C01-S3",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "C01-S4",
+      "status": "pass",
+      "tests_matched": 9,
+      "tests_passed": 9,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "C01-S5",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "B02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 3.575,
+    "cpu_seconds": 5.801,
+    "tests": 61.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_contracts.py",
+        "tests/property/test_canonical.py"
+      ],
+      "run": [
+        "tests/unit/test_contracts.py",
+        "tests/property/test_canonical.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/C01/verify-20261115T140547440963Z-243842da.json"
+}

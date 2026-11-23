@@ -1,0 +1,59 @@
+# Task Q05 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Q05
+title: M7の故障注入・資源の実測・再現
+milestone: M7
+depends_on:
+- J04
+- J05
+- N03
+- V03
+- V04
+- M02
+- M03
+- Y07
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- tests/scenarios/**
+- src/mlops_factory/harness/failures.py
+- src/mlops_factory/bench/**
+- docs/dev/plan/failure-scenarios.md
+- docs/dev/report/m7-measurements.md
+- tests/scenarios/test_q05_m7_failures.py
+- tests/integration/test_q05_m7_resources.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+outputs:
+- 故障注入X23–X30：Temporal server停止・workerの死亡・stage中のkill・応答喪失・二重配送・DB破損・consoleのCSRF・不正token・巨大payload
+- 資源の実測：server・worker・console・推論workerのRSS合計がprofileの目標内か（超える場合は予算改定を人の決定として報告）
+- 再現：6ケースの新経路での学習・studyの再現（一致・不一致の別）
+acceptance_scenarios:
+- id: Q05-S1
+  description: 各故障で、状態が壊れず、学習が二重に走らず、`factory reconcile`と`resume`で回復する。回復できない故障は理由つきで人へ戻る
+  checks:
+  - tests/scenarios/test_q05_m7_failures.py
+- id: Q05-S2
+  description: RSS合計・保存量が測定として記録され、目標を超えたときは明示的に報告する（未測定を測定済みと書かない）
+  checks:
+  - tests/integration/test_q05_m7_resources.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/scenarios/test_q05_m7_failures.py
+  - tests/integration/test_q05_m7_resources.py
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Q05.json
+notes:
+- profileの予算を通すために測定の条件や上限を変えない（人の決定）
+- 2026-11-20に定義（ADR-0067）

@@ -1,0 +1,68 @@
+# Task M02 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: M02
+title: 不正検知にXGBoost・LightGBMの候補を追加
+milestone: M7
+depends_on:
+- M01
+- V02
+- C03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cases/fraud/**
+- pipelines/fraud/**
+- tests/integration/test_m02_fraud_boosters.py
+- tests/unit/test_m02_fraud_boosters.py
+- src/mlops_factory/lineage/freeze.py
+- src/mlops_factory/lineage/graph.py
+- src/mlops_factory/serving/loader.py
+- src/mlops_factory/contracts/manifests.py
+- src/mlops_factory/loops/experiment/scope.py
+- src/mlops_factory/tabular/**
+- src/mlops_factory/explain/report.py
+- src/mlops_factory/serving/explain.py
+- src/mlops_factory/lineage/openlineage.py
+- src/mlops_factory/interfaces/cases.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0070-tabular-models-and-serving-backends.md
+outputs:
+- fraudのmodel keyにxgboost・lightgbmを追加（dev評価のAverage Precision。禁止特徴・分割・日次review容量は不変）
+- 候補の固定（candidate.v2、backend記録）と、同じPredictorでのオンライン・バッチ一致
+acceptance_scenarios:
+- id: M02-S1
+  description: 禁止特徴・時点整合の分割・日次review容量の制約は不変で、新しいモデルも禁止列を受け取れない（既存の漏洩検査が両モデルに掛かる）
+  checks:
+  - tests/unit/test_m02_fraud_boosters.py
+- id: M02-S2
+  description: fixtureで学習→dev評価→候補固定ができ、候補にbackendと版が記録され、オンラインとバッチの予測が一致する
+  checks:
+  - tests/integration/test_m02_fraud_boosters.py
+- id: M02-S3
+  description: 受入データ（holdout）を一切読まない。受入評価はこのtaskで実行せず、固定した候補は未評価として記録される
+  checks:
+  - tests/integration/test_m02_fraud_boosters.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_m02_fraud_boosters.py
+  - tests/integration/test_m02_fraud_boosters.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/M02.json
+notes:
+- 同一holdoutの累計10候補の上限を消費しない（受入評価は人が閾値を決めた後）。M5で固定済みの候補は変えない
+- 2026-11-20に定義（ADR-0067）
+- v2候補を固定・検証・提供する経路（lineage/freeze.py・graph.py、serving/loader.py、ModelArtifact.loaderのbooster形式）はこのtaskが拡張する（V02の報告）。M03はこの上に載るためM02に依存する。J04（pipeline由来のworkflow
+  id等）はこの後に同じ経路を拡張する
+- 2026-11-21の実測：xgboost/lightgbmを（どちらの順でも）importしたprocessで、2 thread以上のtorchの演算がsegfaultする。boosterはimportも含めてtorchと同じprocessに置かない（tabular/process.pyのguardを拡張、tests/conftest.pyのtripwire）

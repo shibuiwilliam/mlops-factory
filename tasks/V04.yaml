@@ -1,0 +1,56 @@
+# Task V04 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: V04
+title: 非同期推論API（job方式）とオンライン・バッチ一致
+milestone: M7
+depends_on:
+- J05
+- V02
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/serving/jobs.py
+- src/mlops_factory/serving/app.py
+- src/mlops_factory/orchestration/inference.py
+- tests/unit/test_v04_async_inference.py
+- tests/integration/test_v04_async_inference.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0070-tabular-models-and-serving-backends.md
+- docs/dev/adr/0068-temporal-orchestration.md
+outputs:
+- '`POST /v1/jobs`（202とjob id）・`GET /v1/jobs/{id}`・`DELETE /v1/jobs/{id}`。実体はTemporalのworkflowで、routerを通して推論する（release・割付・durable記録・起動モデル数の規則を保つ）'
+- 同期推論（既存）と、非同期のjobと、バッチの3経路で同じPredictorの結果が一致する検査
+acceptance_scenarios:
+- id: V04-S1
+  description: jobは冪等キーで二重に作られず、取消と期限切れが状態に残る。記録をdurableにできないときは完了とせず503相当で失敗する
+  checks:
+  - tests/integration/test_v04_async_inference.py
+- id: V04-S2
+  description: 非同期jobの結果が、同期APIとバッチの結果と一致する。releaseの切替中でも、1つのjobは1つのreleaseで完結する
+  checks:
+  - tests/integration/test_v04_async_inference.py
+- id: V04-S3
+  description: 上限（同時job数・入力の大きさ・結果の保持期間）を超えると明示的に拒否する。入力・結果の本文はログ・イベントに残らない（digestと参照だけ）
+  checks:
+  - tests/unit/test_v04_async_inference.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_v04_async_inference.py
+  - tests/integration/test_v04_async_inference.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/V04.json
+notes:
+- 推論記録を運用APIへ同期書込みしてから成功応答する規則（07-serving）はjobにも適用する
+- 2026-11-20に定義（ADR-0067）

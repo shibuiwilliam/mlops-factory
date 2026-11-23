@@ -1,0 +1,463 @@
+{
+  "$defs": {
+    "Arm": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "anyOf": [
+            {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidate"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "probability": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Probability",
+          "type": "number"
+        },
+        "role": {
+          "enum": [
+            "control",
+            "treatment"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "probability"
+      ],
+      "title": "Arm",
+      "type": "object"
+    },
+    "Guardrail": {
+      "additionalProperties": false,
+      "description": "`fallback_rate`: the share of the treatment arm's predictions answered by control (S09 fallback).\nAbove `max_value` the treatment as delivered is not the treatment as planned: no winner.",
+      "properties": {
+        "max_value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlannedValue"
+            },
+            {
+              "$ref": "#/$defs/Unknown"
+            }
+          ],
+          "title": "Max Value"
+        },
+        "name": {
+          "const": "fallback_rate",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "max_value"
+      ],
+      "title": "Guardrail",
+      "type": "object"
+    },
+    "Operation": {
+      "description": "The closed set of operations. There is no free-form command operation.",
+      "enum": [
+        "inspect",
+        "fetch",
+        "submit_trial",
+        "get_job",
+        "cancel_job",
+        "freeze",
+        "evaluate",
+        "approve_release",
+        "revoke_permit",
+        "deploy",
+        "rollback",
+        "submit_batch",
+        "append_feedback",
+        "review",
+        "delete_data",
+        "stop",
+        "change_budget",
+        "change_contract",
+        "change_evaluator",
+        "edit_source",
+        "egress"
+      ],
+      "title": "Operation",
+      "type": "string"
+    },
+    "PlannedValue": {
+      "additionalProperties": false,
+      "description": "A decided planning value. `simulated`: a fixed synthetic value of a replay, not a user assumption.",
+      "properties": {
+        "source": {
+          "enum": [
+            "simulated",
+            "human"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "title": "PlannedValue",
+      "type": "object"
+    },
+    "PrimaryMetric": {
+      "additionalProperties": false,
+      "description": "One value per subject: `conversion` = 1 if the subject has at least one outcome whose event time\nis in [first assignment, first assignment + window), else 0; `mean` = the mean of the subject's\noutcome values in that window (subjects without a value are not analysed and are counted).",
+      "properties": {
+        "description": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "increase",
+            "decrease"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "conversion",
+            "mean"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "window_hours": {
+          "exclusiveMinimum": 0,
+          "title": "Window Hours",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "direction",
+        "window_hours",
+        "description"
+      ],
+      "title": "PrimaryMetric",
+      "type": "object"
+    },
+    "Role": {
+      "enum": [
+        "business_owner",
+        "data_owner",
+        "model_operator",
+        "factory_admin",
+        "reviewer",
+        "evaluation_owner",
+        "agent",
+        "service"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "Unknown": {
+      "additionalProperties": false,
+      "description": "An explicitly undecided value. It must say who resolves it and what it blocks.",
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        },
+        "note": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        },
+        "owner": {
+          "$ref": "#/$defs/Role"
+        },
+        "resolution_task": {
+          "pattern": "^[A-Z][0-9]{2}$",
+          "title": "Resolution Task",
+          "type": "string"
+        },
+        "unknown": {
+          "const": true,
+          "default": true,
+          "title": "Unknown",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owner",
+        "resolution_task",
+        "blocks",
+        "note"
+      ],
+      "title": "Unknown",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.abtest.plan/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "alpha": {
+      "default": 0.05,
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Alpha",
+      "type": "number"
+    },
+    "analysis_kind": {
+      "enum": [
+        "subject_itt",
+        "predictive_loss",
+        "mechanism_and_backtest"
+      ],
+      "title": "Analysis Kind",
+      "type": "string"
+    },
+    "arms": {
+      "items": {
+        "$ref": "#/$defs/Arm"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Arms",
+      "type": "array"
+    },
+    "baseline": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlannedValue"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Baseline"
+    },
+    "case": {
+      "enum": [
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "ends_at": {
+      "format": "date-time",
+      "title": "Ends At",
+      "type": "string"
+    },
+    "evidence": {
+      "enum": [
+        "simulated",
+        "online"
+      ],
+      "title": "Evidence",
+      "type": "string"
+    },
+    "experiment_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Experiment Id",
+      "type": "string"
+    },
+    "guardrails": {
+      "items": {
+        "$ref": "#/$defs/Guardrail"
+      },
+      "title": "Guardrails",
+      "type": "array"
+    },
+    "label_maturity_hours": {
+      "minimum": 1.0,
+      "title": "Label Maturity Hours",
+      "type": "number"
+    },
+    "max_unexplained_exposure_loss": {
+      "default": 0.01,
+      "exclusiveMinimum": 0,
+      "maximum": 0.05,
+      "title": "Max Unexplained Exposure Loss",
+      "type": "number"
+    },
+    "mde": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlannedValue"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Mde"
+    },
+    "notes": {
+      "default": [],
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "power": {
+      "default": 0.8,
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Power",
+      "type": "number"
+    },
+    "primary": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrimaryMetric"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "required_per_arm": {
+      "anyOf": [
+        {
+          "patternProperties": {
+            "^[a-z0-9][a-z0-9_.:\\-]{0,127}$": {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Required Per Arm"
+    },
+    "required_total": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Required Total"
+    },
+    "salt": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Salt",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "factory.abtest.plan/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "srm_alpha": {
+      "default": 0.001,
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Srm Alpha",
+      "type": "number"
+    },
+    "starts_at": {
+      "format": "date-time",
+      "title": "Starts At",
+      "type": "string"
+    },
+    "unit": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Unit",
+      "type": "string"
+    },
+    "unknown_subject": {
+      "enum": [
+        "control_excluded",
+        "refuse"
+      ],
+      "title": "Unknown Subject",
+      "type": "string"
+    },
+    "version": {
+      "exclusiveMinimum": 0,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "experiment_id",
+    "version",
+    "case",
+    "evidence",
+    "unit",
+    "unknown_subject",
+    "analysis_kind",
+    "salt",
+    "arms",
+    "primary",
+    "baseline",
+    "mde",
+    "required_total",
+    "required_per_arm",
+    "starts_at",
+    "ends_at",
+    "label_maturity_hours",
+    "guardrails",
+    "created_at"
+  ],
+  "title": "ABPlan",
+  "type": "object"
+}

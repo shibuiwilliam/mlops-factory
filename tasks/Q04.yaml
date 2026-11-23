@@ -1,0 +1,91 @@
+# Task Q04 — see docs/dev/plan/m5.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Q04
+title: 全ケース受入・runbook・検証報告の道具（coverage表・Model/Data Card・case別の縦断driver・実Claude費用の記録）
+milestone: M5
+depends_on:
+- H08
+- Q01
+- Q02
+- Q03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/report/**
+- tests/integration/test_q04_report.py
+- tests/unit/test_q04_coverage.py
+- docs/user/runbooks/operations.md
+- docs/user/runbooks/acceptance-walkthrough.md
+- docs/dev/adr/0064-*
+inputs:
+- docs/dev/plan/m5.md#Q04
+- docs/dev/plan/traceability.md
+- docs/dev/adr/0059-m5-plan.md
+- docs/design/01-purpose.md
+- docs/design/11-commands.md
+- docs/dev/plan/task-contract.md
+- tasks/
+- tasks/evidence/
+- src/mlops_factory/lineage/
+- src/mlops_factory/runtime/
+- src/mlops_factory/loops/
+- src/mlops_factory/cli/main.py
+outputs:
+- report/coverage.py：traceability.mdの要求 → task → status → tasks/evidence/<ID>.jsonのdigestと現sourceの一致、を機械的に辿るcoverage表。行の状態は
+  verified / partial / not_done / human_pending / out_of_scope（限界として明記）。taskが未完了、証拠が無い、証拠のsource digestが現在のsourceと違う、人の判断が未確定、のいずれかなら
+  verified にならない
+- report/limits.py：検証報告に必須の限界の一覧（未確認の機種・Intel・extended、合成のA/B応答、公開holdout、nativeは同一UIDの論理分離、単一MacでHAなし、法令準拠・本番不正への有効性・実利用者のCTR・因果効果は保証しない）。欠けた報告は生成を拒否する
+- report/cards.py：6ケースのModel Card・Data Cardを、固定候補・評価報告・EDA・split manifestの証拠から生成する。指標と信頼区間、採否（性能が上がらない・inconclusive・現状維持も正常な結果として書く）、既知の限界を含み、生のrow・SMS・画像・labelを含めない
+- report/casedriver.py：caseごとに setup→doctor→fetch→check→demo→acceptance を順に実行し、各stepの終了コード・所要時間・RSS・出力のdigestをSQLite台帳に残す。人の承認が要る所で`waiting_human`として止まり、承認後に同じ状態から続きから進む。既にdoneのstepを繰り返さない
+- report/claude_spend.py：実Claude loopの費用の見積りを台帳（W03）の予約で2 USD以内に収め、使った見積りと実行の記録を残す。上限を超える予約は拒否する。道具だけを作り、実際の呼出しは主セッションが行う
+- report/render.py：coverage・cards・限界・実測（Q03）・故障試験（Q01）・隔離（Q02）を、設計（実装の事実）と実測を分けた最終の検証報告のMarkdownにまとめる。証拠が無い節は「未実施」と書く
+- CLIの関数（主セッションが`factory report coverage|cards|case|render`として登録する）
+- docs/user/runbooks/operations.md：起動・停止・再開・rollback・人の承認・kill switch・復旧
+- docs/user/runbooks/acceptance-walkthrough.md：利用者が人の操作（review・承認）を行う手順と、確認すべき証拠
+- docs/dev/adr/0064-final-acceptance-tooling.md
+acceptance_scenarios:
+- id: Q04-S1
+  description: coverage表は完了を過大に報告しない。task未完了・証拠なし・証拠のsource digest不一致・人の判断が未確定の要求は verified にならず、理由が行に残る
+  checks:
+  - tests/unit/test_q04_coverage.py
+- id: Q04-S2
+  description: 検証報告は必須の限界を欠いたまま生成されず、証拠のない節は「未実施」と書かれる
+  checks:
+  - tests/integration/test_q04_report.py::test_report_refuses_to_render_without_mandatory_limits
+  - tests/integration/test_q04_report.py::test_missing_evidence_is_rendered_as_not_run
+- id: Q04-S3
+  description: Model/Data Cardは証拠から生成され、現状維持の結論を含み、生のrow・label・画像・SMSが混入しない（カナリアで確認）
+  checks:
+  - tests/integration/test_q04_report.py::test_cards_are_generated_from_evidence_and_leak_no_raw_data
+- id: Q04-S4
+  description: case driverは人の承認の場面で`waiting_human`として止まり、承認後に同じ状態から続け、doneのstepを繰り返さず、途中で終了させても再開できる
+  checks:
+  - tests/integration/test_q04_report.py::test_case_driver_stops_at_waiting_human_and_resumes
+- id: Q04-S5
+  description: offline cacheからClaude無しでsmoke/demoの経路を再実行できる（claude CLIが見えない環境で完了する）
+  checks:
+  - tests/integration/test_q04_report.py::test_offline_replay_needs_no_claude
+- id: Q04-S6
+  description: 実Claudeの費用は台帳の予約で2 USD以内に収まり、上限を超える予約は拒否され、使った見積りが記録される（実CLIは呼ばない）
+  checks:
+  - tests/integration/test_q04_report.py::test_claude_spend_is_capped_by_the_ledger
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_q04_coverage.py
+  - tests/integration/test_q04_report.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Q04.json
+notes:
+- 2026-11-19に定義（ADR-0059、ADR-0064）。この定義は主セッションが書いた（旧「未定義」を置き換える）
+- 道具（本task）と、道具を使った実行（主セッションがMac上で行う：6ケースの縦断、実Claude loop、最終報告）を分ける。実行の結果は docs/dev/report/ に置き、doneの根拠にしない（doneはtaskの受入と証拠で決まる）
+- 人の承認は利用者が行う。行えない項目は「未実施（人の判断待ち）」と報告し、完了扱いにしない

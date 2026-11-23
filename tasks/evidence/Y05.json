@@ -1,0 +1,103 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:cf80ea88038901989a6c410790aa277e117d1fa58c2a7461b84f0eea8be0db5d",
+  "source_digest": "sha256:0bdd44a29797d07b47e541897eea17e6531f402449142146bee24446b9539068",
+  "code_digest": "sha256:c2687253b363cf36c518af2ec81c848df48a5d300d69a34ce99eade70ba84c4f",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-22T06:52:24.131690Z",
+  "ended_at": "2026-11-22T06:52:53.069930Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y05_workflow_views.py",
+        "tests/integration/test_y05_workflow_views.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpownbp607/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 8.931,
+      "log_ref": ".factory/evidence/Y05/logs/20261122T065224131690-ee6e3aac-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 19.358,
+      "log_ref": ".factory/evidence/Y05/logs/20261122T065224131690-ee6e3aac-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y05-S1",
+      "status": "pass",
+      "tests_matched": 26,
+      "tests_passed": 26,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y05-S2",
+      "status": "pass",
+      "tests_matched": 26,
+      "tests_passed": 26,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y05-S3",
+      "status": "pass",
+      "tests_matched": 26,
+      "tests_passed": 26,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y04": "done",
+    "J03": "done",
+    "N02": "done",
+    "V04": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 28.788,
+    "cpu_seconds": 112.927,
+    "tests": 52.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y05_workflow_views.py",
+        "tests/integration/test_y05_workflow_views.py"
+      ],
+      "run": [
+        "tests/unit/test_y05_workflow_views.py",
+        "tests/integration/test_y05_workflow_views.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y05/verify-20261122T065253069930Z-f67c17c4.json"
+}

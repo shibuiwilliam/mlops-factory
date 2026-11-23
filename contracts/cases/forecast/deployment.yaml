@@ -1,0 +1,21 @@
+# forecast / deployment contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.deployment/v1
+case: forecast
+owner:
+  role: model_operator
+  name: local-operator
+slo:
+  p95_latency_ms: 300
+  max_error_rate: 0.01
+  rollback_seconds: 30
+  load_rps: 5
+  load_seconds: 120
+keep_previous_release_hours: 24
+compatibility_checks:
+- 入力schema digestが現行releaseと一致
+- 出力schema digestが一致
+- 前処理・閾値をrelease束に含む
+- warm-up後のreadyz
+batch_max_failed_row_rate: 0.0
+fallback: 現行releaseを維持。現行がなければ予測を返さず明示的に503

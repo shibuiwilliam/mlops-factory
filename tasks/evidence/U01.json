@@ -1,0 +1,163 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "U01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:c8afdc79b8a1c631380be23b81864310b2017b10fdc3332f9e4d7a8a00cc8912",
+  "source_digest": "sha256:a8231cb4bac6c9660c0c594350b5961d8f047936842cf498d7ea7eff5fc6e7e2",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-15T14:06:26.854465Z",
+  "ended_at": "2026-11-15T14:06:45.884195Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_anomaly.py",
+        "tests/integration/test_smoke.py",
+        "tests/integration/test_skops_io.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp0wi0ennt/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 17.783,
+      "log_ref": ".factory/evidence/U01/logs/20261115T140626-0-pytest.log"
+    },
+    {
+      "name": "real anomaly pipeline",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "pipeline",
+        "run",
+        "--case",
+        "anomaly"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.914,
+      "log_ref": ".factory/evidence/U01/logs/20261115T140626-1-real-anomaly-pipeline.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "U01-S1",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U01-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U01-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U01-S4",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U01-S5",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U01-S6",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U01-S7",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U01-S8",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U01-S9",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U01-S10",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "D03": "done",
+    "P01": "done",
+    "R01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 18.966,
+    "cpu_seconds": 41.137,
+    "tests": 12.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_anomaly.py",
+        "tests/integration/test_smoke.py",
+        "tests/integration/test_skops_io.py"
+      ],
+      "run": [
+        "tests/integration/test_anomaly.py",
+        "tests/integration/test_smoke.py",
+        "tests/integration/test_skops_io.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/U01/verify-20261115T140645884195Z-8b7dee64.json"
+}

@@ -1,0 +1,30 @@
+{
+ "minilm-logreg": {
+  "atol": 1e-05,
+  "convert_seconds": 0.2,
+  "label_agreement": 1.0,
+  "max_abs_diff": 1.9744038581848145e-07,
+  "max_abs_score_diff": 1.6397300817150295e-07,
+  "n": 64,
+  "onnx_bytes": 90394459,
+  "onnx_digest": "sha256:dcb2862bc6538067accafb1e55339feeedffcb2be431a4505837dc1dd0aa6274",
+  "tokens_T": 81
+ },
+ "mobilenetv3-transfer": {
+  "atol": 0.0001,
+  "convert_seconds": 0.44,
+  "label_agreement": 1.0,
+  "max_abs_diff": 1.71661376953125e-05,
+  "n": 64,
+  "onnx_bytes": 6120576,
+  "onnx_digest": "sha256:7a09e37268c47b8ff92f67d9715271ce6916cc48dd01d2343d01b37f027f0f2a"
+ },
+ "small-cnn": {
+  "atol": 0.0001,
+  "label_agreement": 1.0,
+  "max_abs_diff": 3.814697265625e-06,
+  "n": 256,
+  "onnx_bytes": 82607,
+  "onnx_digest": "sha256:94afe38106855b42180ae12aaa78bdf72221ed8ac2b7f0a64de5452ef003b735"
+ }
+}

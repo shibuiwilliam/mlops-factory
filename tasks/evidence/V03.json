@@ -1,0 +1,88 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:5782a8b437e3d4d02505f4ae580ec37a3712bbe6ea47718da1441fbd7cf4f168",
+  "source_digest": "sha256:b3da6de9b46e1991fdd7e6efa0f56ea1dbfc86f1e52519decad1e9c878aeaddf",
+  "code_digest": "sha256:8f375d72f55e1ad2afd4ec82a6fbecf7a7ac8f74e89774f1fc029f0e7ff01b26",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-21T01:09:29.920385Z",
+  "ended_at": "2026-11-21T01:09:43.484044Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v03_dl_backends.py",
+        "tests/integration/test_v03_dl_backends.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpdxmq5i4x/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 13.035,
+      "log_ref": ".factory/evidence/V03/logs/20261121T010929920385-52829ea2-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V03-S1",
+      "status": "pass",
+      "tests_matched": 22,
+      "tests_passed": 22,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V03-S2",
+      "status": "pass",
+      "tests_matched": 22,
+      "tests_passed": 22,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V03-S3",
+      "status": "pass",
+      "tests_matched": 35,
+      "tests_passed": 35,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 13.447,
+    "cpu_seconds": 35.525,
+    "tests": 57.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v03_dl_backends.py",
+        "tests/integration/test_v03_dl_backends.py"
+      ],
+      "run": [
+        "tests/unit/test_v03_dl_backends.py",
+        "tests/integration/test_v03_dl_backends.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V03/verify-20261121T010943484044Z-5cd3ce46.json"
+}

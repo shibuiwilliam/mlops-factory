@@ -1,0 +1,112 @@
+# Task G02 — see docs/dev/plan/m2.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G02
+title: 固定版の受入評価器
+milestone: M2
+depends_on:
+- G01
+- R02
+- W03
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/evaluation/acceptance.py
+- src/mlops_factory/evaluation/bundle.py
+- src/mlops_factory/evaluation/intake.py
+- src/mlops_factory/evaluation/report.py
+- src/mlops_factory/evaluation/cases.py
+- src/mlops_factory/control/migrations/0004_*
+- tests/integration/test_acceptance.py
+- tests/scenarios/test_x19_evaluator_tamper.py
+- docs/dev/adr/0024-*
+- tests/integration/test_acceptance_cli.py
+inputs:
+- docs/dev/plan/m2.md#G02
+- docs/design/06-evaluation.md
+- docs/design/10-security.md
+- src/mlops_factory/evaluation/gate.py
+- src/mlops_factory/contracts/manifests.py#EvaluationReport
+- src/mlops_factory/lineage/freeze.py
+- src/mlops_factory/control/ledger.py
+outputs:
+- evaluation/bundle.py（評価器ソースの固定bundleとdigest）
+- evaluation/intake.py（受付台帳：1候補1契約1論理評価、1要求2候補、同一holdout累計10候補）
+- evaluation/acceptance.py（信頼側でcandidateを実行し、labelを結合して再計算）
+- evaluation/report.py（EvaluationReportと開発loop向けの集計view）
+- control/migrations/0004_evaluation_intake.sql
+- docs/dev/adr/0024-acceptance-evaluator.md
+acceptance_scenarios:
+- id: G02-S1
+  description: 評価器は保存予測から指標を再計算し、自己申告scoreを証拠にしない
+  checks:
+  - tests/integration/test_acceptance.py::test_metrics_are_recomputed_and_self_reported_scores_are_ignored
+- id: G02-S2
+  description: 受入labelをcandidateへ渡さず、出力schemaとcoverage（行欠落・metric欠損）を検査する
+  checks:
+  - tests/integration/test_acceptance.py::test_labels_never_reach_the_candidate
+  - tests/integration/test_acceptance.py::test_missing_rows_or_schema_mismatch_are_refused
+- id: G02-S3
+  description: 1候補・1契約につき1論理評価。応答再送は既存reportを返す
+  checks:
+  - tests/integration/test_acceptance.py::test_one_logical_evaluation_per_candidate_and_contract
+- id: G02-S4
+  description: 1要求2候補・同一holdout累計10候補。要求・契約の作り直しで累計をリセットしない
+  checks:
+  - tests/integration/test_acceptance.py::test_request_and_holdout_limits_survive_recreation
+- id: G02-S5
+  description: candidate差替え・保護契約の変更を拒否する
+  checks:
+  - tests/integration/test_acceptance.py::test_swapped_candidate_or_changed_contract_is_refused
+- id: G02-S6
+  description: trial中の評価器変更を検知し、旧証拠で昇格しない（X19）
+  checks:
+  - tests/scenarios/test_x19_evaluator_tamper.py::test_evaluator_change_during_trial_is_detected
+- id: G02-S7
+  description: pass/fail/inconclusive、isolationのモード、公開holdoutへの反復適合の限界を報告する
+  checks:
+  - tests/integration/test_acceptance.py::test_report_states_verdict_isolation_and_holdout_limits
+- id: G02-S8
+  description: 詳細な受入labelや行別正誤を開発loopへ返さない
+  checks:
+  - tests/integration/test_acceptance.py::test_development_view_has_no_row_level_results
+- id: G02-S9
+  description: 障害後の再計算は新しい照会として数えない
+  checks:
+  - tests/integration/test_acceptance.py::test_recovery_rerun_is_not_a_new_query
+- id: G02-S10
+  description: factory acceptanceがCLIから開発loop向けの集計viewだけを出し、再送で同じreportを返し、拒否を理由codeで返す（統合時にオーケストレータが追加）
+  checks:
+  - tests/integration/test_acceptance_cli.py::test_acceptance_cli_prints_the_development_view_only
+- id: G02-S11
+  description: レビュー指摘の回帰：digest外の候補code・in-process patch、候補実行中の受入file変更、test hookの証拠、request idと評価器のholdout固定、同時評価の単一実行
+  checks:
+  - tests/integration/test_acceptance.py::test_unhashed_or_patched_code_is_refused
+  - tests/integration/test_acceptance.py::test_acceptance_file_changed_while_the_candidate_runs_is_refused
+  - tests/integration/test_acceptance.py::test_test_hooks_never_yield_current_evidence
+  - tests/integration/test_acceptance.py::test_request_ids_and_the_holdout_evaluator_pin
+  - tests/integration/test_acceptance.py::test_concurrent_evaluations_run_the_candidate_once
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_acceptance.py
+  - tests/scenarios/test_x19_evaluator_tamper.py
+  - tests/integration/test_acceptance_cli.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/G02.json
+notes:
+- M2 batch 2（S02と並列）。migration番号0004はG02、0005はS02に割り当てる
+- 受入行は`.factory/operator/acceptance/<case>/acceptance.parquet`（特徴とlabelが同じtable、data/build.py）。評価器は特徴だけをcandidateのPredictorへ渡し、label・slice
+  maskは信頼側で結合する（`evaluation/cases.py`にcase別のadapter。anomalyはdev側の`cases/anomaly/evaldata.py`と同じslice規則）
+- candidateは`serving.loader.load_predictor(paths, digest)`でdigest検証済みのbundleからloadする。gateは`evaluate_gate(contract,
+  GateInputs, candidate_params=, baseline_params=)`で、再現率には各候補の`manifest.inference_config['threshold']`（凍結した閾値）を渡す（ADR-0022）
+- anomalyの評価契約はv2で閾値が確定済み（ADR-0026）。他caseは未決定でinconclusiveになる
+- CLIの`factory acceptance`（現在は未実装でexit 69）は共有fileのため、必要なコードを報告で依頼する
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

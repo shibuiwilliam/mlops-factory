@@ -1,0 +1,19 @@
+# Known vulnerabilities accepted with a reason and an expiry (B02).
+# An expired exception fails the audit again; re-review before the date.
+schema_version: factory.audit-exceptions/v1
+exceptions:
+  - id: PYSEC-2026-2447
+    aliases: [CVE-2025-69872, GHSA-w8v5-vhqr-4h9v]
+    package: diskcache
+    version: 5.6.3
+    via: dvc -> dvc-data -> diskcache
+    fix_available: false
+    reason: >-
+      diskcache deserializes with pickle; exploitation needs write access to the
+      cache directory. DVC's caches live in this project (.dvc/tmp, site cache) and
+      are written by the same OS user, which the native profile already treats as
+      trusted (docs/design/10-security.md). The evaluator and router never read
+      diskcache. Revisit when a fixed diskcache/dvc-data is released.
+    accepted_by: factory_admin
+    accepted_at: 2026-11-14
+    expires_at: 2027-02-14

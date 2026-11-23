@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "W03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e8ce93b6ae039cdefaf2b32d0d2831fe61df813263343c61a969018346677f0e",
+  "source_digest": "sha256:18e56b56130b3823c3b137b9a0a8c6dee89b2e7a2ed55717435df0b4f95ea34a",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-14T12:07:46.623513Z",
+  "ended_at": "2026-11-14T12:08:07.678048Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "6",
+        "tests/integration/test_budget.py",
+        "tests/integration/test_m1_review_regressions.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp5z_o9at_/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 21.0,
+      "log_ref": ".factory/evidence/W03/logs/20261114T120746-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "W03-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "W03-S2",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "W03-S3",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "W03-S4",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "W03-S5",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "W01": "done",
+    "W02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 21.01,
+    "cpu_seconds": 13.405,
+    "tests": 24.0
+  },
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/W03/verify-20261114T120807678048Z-50e7dfbf.json"
+}

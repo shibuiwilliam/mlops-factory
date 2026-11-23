@@ -1,0 +1,290 @@
+{
+  "$defs": {
+    "LossAssumption": {
+      "additionalProperties": false,
+      "properties": {
+        "assumption": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Assumption",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "unit": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/Unknown"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "unit",
+        "assumption"
+      ],
+      "title": "LossAssumption",
+      "type": "object"
+    },
+    "MetricSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "definition": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Definition",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "maximize",
+            "minimize"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "unit": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "direction",
+        "unit",
+        "definition"
+      ],
+      "title": "MetricSpec",
+      "type": "object"
+    },
+    "Operation": {
+      "description": "The closed set of operations. There is no free-form command operation.",
+      "enum": [
+        "inspect",
+        "fetch",
+        "submit_trial",
+        "get_job",
+        "cancel_job",
+        "freeze",
+        "evaluate",
+        "approve_release",
+        "revoke_permit",
+        "deploy",
+        "rollback",
+        "submit_batch",
+        "append_feedback",
+        "review",
+        "delete_data",
+        "stop",
+        "change_budget",
+        "change_contract",
+        "change_evaluator",
+        "edit_source",
+        "egress"
+      ],
+      "title": "Operation",
+      "type": "string"
+    },
+    "Owner": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "role",
+        "name"
+      ],
+      "title": "Owner",
+      "type": "object"
+    },
+    "Role": {
+      "enum": [
+        "business_owner",
+        "data_owner",
+        "model_operator",
+        "factory_admin",
+        "reviewer",
+        "evaluation_owner",
+        "agent",
+        "service"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "Unknown": {
+      "additionalProperties": false,
+      "description": "An explicitly undecided value. It must say who resolves it and what it blocks.",
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        },
+        "note": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        },
+        "owner": {
+          "$ref": "#/$defs/Role"
+        },
+        "resolution_task": {
+          "pattern": "^[A-Z][0-9]{2}$",
+          "title": "Resolution Task",
+          "type": "string"
+        },
+        "unknown": {
+          "const": true,
+          "default": true,
+          "title": "Unknown",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owner",
+        "resolution_task",
+        "blocks",
+        "note"
+      ],
+      "title": "Unknown",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.contract.business/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "case": {
+      "enum": [
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "current_method": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Current Method",
+      "type": "string"
+    },
+    "decision": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Decision",
+      "type": "string"
+    },
+    "loss_assumptions": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/LossAssumption"
+      },
+      "title": "Loss Assumptions",
+      "type": "array"
+    },
+    "non_applicable_uses": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Non Applicable Uses",
+      "type": "array"
+    },
+    "objective": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Objective",
+      "type": "string"
+    },
+    "owner": {
+      "$ref": "#/$defs/Owner"
+    },
+    "primary_metric": {
+      "$ref": "#/$defs/MetricSpec"
+    },
+    "prohibited_uses": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Prohibited Uses",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "factory.contract.business/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "secondary_metrics": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/MetricSpec"
+      },
+      "title": "Secondary Metrics",
+      "type": "array"
+    },
+    "target_population": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Target Population",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "case",
+    "owner",
+    "decision",
+    "objective",
+    "target_population",
+    "current_method",
+    "primary_metric",
+    "non_applicable_uses",
+    "prohibited_uses"
+  ],
+  "title": "BusinessContract",
+  "type": "object"
+}

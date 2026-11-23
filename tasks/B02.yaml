@@ -1,0 +1,72 @@
+# Task B02 — see docs/dev/plan/m0.md. Status is canonical here.
+schema_version: factory.task/v1
+id: B02
+title: 依存lockとCPUスパイク
+milestone: M0
+depends_on:
+- B01
+status: done
+owner_role: agent
+allowed_paths:
+- pyproject.toml
+- uv.lock
+- assets/**
+- src/mlops_factory/spike.py
+- scripts/dev/b02_lock_checks.sh
+- docs/dev/adr/0003-*
+- tests/**
+- tests/unit/test_assets.py
+- tests/integration/test_stack_spike.py
+inputs:
+- docs/dev/plan/m0.md#B02
+- docs/design/03-stack.md
+outputs:
+- pyproject.tomlのdependency groups
+- uv.lock
+- assets/models.yaml（revision固定）
+- assets/audit-exceptions.yaml
+- docs/dev/adr/0003-dependency-lock-and-spike.md（version・測定・Intel未検証・license）
+acceptance_scenarios:
+- id: B02-S1
+  description: lockがpyprojectと一致し、groupとmarkerが仕様どおり
+  checks:
+  - tests/unit/test_assets.py::test_dependency_groups_and_environments
+  - tests/unit/test_assets.py::test_lock_is_current_with_pyproject
+- id: B02-S2
+  description: 別の空venvへlockのみで再構築できる（uv cacheからoffline）
+  checks:
+  - tests/integration/test_stack_spike.py::test_empty_venv_rebuilds_from_lock_only
+- id: B02-S3
+  description: sklearn/skops・MLflow+SQLite登録・PyTorch CPUがoffline小入力で動く
+  checks:
+  - tests/integration/test_stack_spike.py::test_spike_step_offline[sklearn_skops]
+  - tests/integration/test_stack_spike.py::test_spike_step_offline[mlflow_registry]
+  - tests/integration/test_stack_spike.py::test_spike_step_offline[torch_cpu]
+- id: B02-S4
+  description: 公開重みをrevision固定・safetensorsのみでローカルloadする
+  checks:
+  - tests/unit/test_assets.py::test_model_revisions_are_immutable_and_safetensors_only
+  - tests/integration/test_stack_spike.py::test_spike_step_offline[weights_vision]
+  - tests/integration/test_stack_spike.py::test_spike_step_offline[weights_nlp]
+- id: B02-S5
+  description: 既知脆弱性の例外は理由と期限を持ち、期限切れなら失敗
+  checks:
+  - tests/unit/test_assets.py::test_audit_exceptions_have_reason_and_unexpired_deadline
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '6'
+  - tests/unit/test_assets.py
+  - tests/integration/test_stack_spike.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/B02.json
+notes:
+- pip-auditとIntel binary解決はnetworkが必要なためscripts/dev/b02_lock_checks.shで実行し、結果をADR-0003と.factory/evidence/B02に記録した
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

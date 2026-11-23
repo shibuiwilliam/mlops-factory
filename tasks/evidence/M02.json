@@ -1,0 +1,90 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "M02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:6529c12c6d8d3c6790ee1f01149f6fd1d4e973d3b4e8d7c9ecb69d273e460589",
+  "source_digest": "sha256:329065d6b492fac66301aed9477b8dd33bf0f5e2a902be8ddee4126aa22d8e1c",
+  "code_digest": "sha256:897f06ed33f8a731c3f6c391f8fa2a00e7c8eabacffff1729af76bffe89c649b",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-21T02:58:37.512183Z",
+  "ended_at": "2026-11-21T03:03:24.656331Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_m02_fraud_boosters.py",
+        "tests/integration/test_m02_fraud_boosters.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpznsrc0hn/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 280.427,
+      "log_ref": ".factory/evidence/M02/logs/20261121T025837512183-d8fae640-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "M02-S1",
+      "status": "pass",
+      "tests_matched": 66,
+      "tests_passed": 66,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "M02-S2",
+      "status": "pass",
+      "tests_matched": 23,
+      "tests_passed": 23,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "M02-S3",
+      "status": "pass",
+      "tests_matched": 23,
+      "tests_passed": 23,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "M01": "done",
+    "V02": "done",
+    "C03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 286.88,
+    "cpu_seconds": 116.79,
+    "tests": 89.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_m02_fraud_boosters.py",
+        "tests/integration/test_m02_fraud_boosters.py"
+      ],
+      "run": [
+        "tests/unit/test_m02_fraud_boosters.py",
+        "tests/integration/test_m02_fraud_boosters.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/M02/verify-20261121T030324656331Z-fa8afc95.json"
+}

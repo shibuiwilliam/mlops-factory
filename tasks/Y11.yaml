@@ -1,0 +1,64 @@
+# Task Y11 — see docs/dev/plan/m8.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y11
+title: コンソール：actor未登録でも閲覧の起動ができる（登録ファイルが無い・空のとき）
+milestone: M8
+depends_on:
+- Y08
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/app.py
+- src/mlops_factory/console/auth.py
+- src/mlops_factory/console/cli.py
+- src/mlops_factory/console/security.py
+- tests/unit/test_y11_open_start.py
+- tests/integration/test_y11_open_start.py
+- tests/unit/test_y01_console_security.py
+- tests/integration/test_y01_console_app.py
+- tests/unit/test_y08_console_open_read.py
+- tests/integration/test_y08_console_open_read.py
+- tests/security/test_y10_console_open_read.py
+- tests/security/test_y07_console_security.py
+inputs:
+- docs/dev/plan/m8.md
+- docs/dev/adr/0072-console-open-read.md
+- docs/design/17-management-console.md
+outputs:
+- actor登録ファイルが無い・actorが0人でも、`factory console serve`が（既定の閲覧モードで）起動し、全画面が読取り専用で見える。ログインと書込みは使えず、`factory permit actor-add`で登録するよう案内する
+- 登録ファイルがあるのに壊れている・権限が0600でない場合は、従来どおり理由コードで起動を拒否する。`--require-login`は従来どおり（登録が無ければ拒否）。制御台帳が無ければ従来どおり拒否
+acceptance_scenarios:
+- id: Y11-S1
+  description: actor未登録（登録ファイルなし・空）でも既定で起動し、tokenなしで全読取りAPIが200、ログインは401（actorがいない）、書込みは401。起動時の表示に、閲覧のみで操作には登録が要ると出る
+  checks:
+  - tests/integration/test_y11_open_start.py
+- id: Y11-S2
+  description: 登録ファイルが壊れている・権限が緩い・読めない場合は起動を拒否する（理由コード）。`--require-login`で登録が無ければ従来どおり`no_actors`で拒否する。制御台帳が無ければ拒否する。後からactorを登録すると、再起動なしまたは再起動後にログインできる
+  checks:
+  - tests/unit/test_y11_open_start.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y11_open_start.py
+  - tests/integration/test_y11_open_start.py
+  - tests/unit/test_y01_console_security.py
+  - tests/integration/test_y01_console_app.py
+  - tests/unit/test_y08_console_open_read.py
+  - tests/integration/test_y08_console_open_read.py
+  - tests/security/test_y10_console_open_read.py
+  - tests/security/test_y07_console_security.py
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y11.json
+notes:
+- K06のHaikuが、新規環境でactor未登録だと`console serve`が`no_actors`で起動しないことを見つけた（2026-11-23）。「トークン不要で起動してブラウザで開けば見える」という依頼に反するので、Y08の漏れとして追加（ADR-0072）
+- 書込みを認証なしにしない。壊れた・緩い登録ファイルを黙って通さない（改ざんの兆候）。無い・空だけを許す
+- 2026-11-23に定義（ADR-0072）

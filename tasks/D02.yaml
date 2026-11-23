@@ -1,0 +1,95 @@
+# Task D02 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: D02
+title: データ契約・分割・時点整合性
+milestone: M1
+depends_on:
+- D01
+- C01
+- H03
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/data/**
+- contracts/cases/*/data.yaml
+- docs/user/cards/data/**
+- src/mlops_factory/cli/main.py
+- tests/**
+- docs/**
+- tests/unit/test_split_and_gates.py
+- tests/integration/test_splits_real.py
+inputs:
+- docs/dev/plan/m1.md#D02
+- docs/dev/plan/design-decisions.md#2.3
+- contracts/cases/*/data.yaml
+outputs:
+- data/split.py・validate.py・cases.py・build.py（split/1.0.0）
+- 6ケースの固定split（train/dev、acceptanceはoperator配下）
+- split・labels_review manifest
+- docs/user/cards/data/*.md
+- docs/dev/adr/0011-splits-and-point-in-time.md
+acceptance_scenarios:
+- id: D02-S1
+  description: row ID・固定split・近重複群・basket境界・時刻・欠損・除外とcoverageを固定
+  checks:
+  - tests/unit/test_split_and_gates.py::test_stratified_split_is_deterministic_order_independent_and_proportional
+  - tests/unit/test_split_and_gates.py::test_time_ordered_split_is_contiguous
+  - tests/unit/test_split_and_gates.py::test_cutoffs_and_horizon_purge
+  - tests/integration/test_splits_real.py::test_every_row_is_assigned_once_and_acceptance_is_kept_apart
+  - tests/integration/test_splits_real.py::test_split_rules_hold_on_real_data
+  - tests/integration/test_splits_real.py::test_build_is_deterministic
+- id: D02-S2
+  description: 同一groupのsplit越境を検出
+  checks:
+  - tests/unit/test_split_and_gates.py::test_group_crossing_is_detected
+  - tests/unit/test_split_and_gates.py::test_grouped_split_keeps_near_duplicates_together
+  - tests/integration/test_m1_review_regressions.py::test_grouped_split_does_not_depend_on_row_order
+- id: D02-S3
+  description: target由来列を検出し禁止列の特徴利用を拒否
+  checks:
+  - tests/unit/test_split_and_gates.py::test_target_derived_columns_are_detected
+  - tests/integration/test_splits_real.py::test_gates_recorded
+- id: D02-S4
+  description: 未来のrolling・後日訂正の先取り・到着前ラベルの利用を検出
+  checks:
+  - tests/unit/test_split_and_gates.py::test_future_rolling_is_caught_by_truncation_invariance
+  - tests/unit/test_split_and_gates.py::test_future_labels_and_late_corrections_are_invisible
+  - tests/integration/test_m1_review_regressions.py::test_same_interval_weather_is_a_leak
+- id: D02-S5
+  description: 異なるschemaの混在とschema違反を拒否
+  checks:
+  - tests/unit/test_split_and_gates.py::test_mixed_schemas_are_not_combined
+  - tests/unit/test_split_and_gates.py::test_schema_validation_reports_missing_and_nulls
+  - tests/unit/test_split_and_gates.py::test_retail_exclusions_on_fixture
+- id: D02-S6
+  description: trainだけでfitされた変換器であることを確認
+  checks:
+  - tests/unit/test_split_and_gates.py::test_transformer_must_be_fitted_on_train_rows_only
+- id: D02-S7
+  description: 原ラベルとレビューlabelを別datasetにし、manifestが元資産へ辿れる
+  checks:
+  - tests/integration/test_splits_real.py::test_review_labels_are_a_separate_empty_dataset
+  - tests/integration/test_splits_real.py::test_manifests_link_to_the_raw_snapshot
+- id: D02-S8
+  description: 公開benchmarkの受入集合が未知ではないこと、nativeでraw全体が同一UIDから読めることをデータカードへ記載
+  checks:
+  - tests/integration/test_splits_real.py::test_data_cards_state_the_limits
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_split_and_gates.py
+  - tests/integration/test_splits_real.py
+  - tests/integration/test_m1_review_regressions.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/D02.json
+notes:
+- ADR-0017のレビュー指摘の回帰検査を追加（2026-11-14）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

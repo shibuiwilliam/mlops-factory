@@ -1,0 +1,65 @@
+# Task Y03 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y03
+title: TypeScriptフロントエンドの基盤（build・型付きclient・配信）
+milestone: M7
+depends_on:
+- Y01
+- H09
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/**
+- Makefile
+- src/mlops_factory/console/static.py
+- src/mlops_factory/console/webcheck.py
+- tests/unit/test_y03_web_scaffold.py
+- tests/integration/test_y03_web_build.py
+- src/mlops_factory/console/security.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0071-management-console.md
+outputs:
+- '`console/`：TypeScript（strict）・React・Vite・TanStack Query・React Router・Vitest・ESLint。lockfile（`package-lock.json`）を固定し、`npm
+  ci --ignore-scripts`で導入する'
+- OpenAPIからの型付きclientの生成（生成物は`console/src/api/generated`。drift検査つき）と、buildした静的ファイルのFastAPIからの配信（外部CDN・外部font・解析なし）
+- '`factory console-check`（tsc・eslint・vitest・build。network不要）と`make console-*`'
+acceptance_scenarios:
+- id: Y03-S1
+  description: '`console-check`が、型検査・lint・単体test・buildを、networkなしで実行して結果を返す。`node_modules`が無ければ理由つきのnonzeroで失敗する（成功を装わない）'
+  checks:
+  - tests/integration/test_y03_web_build.py
+- id: Y03-S2
+  description: 生成されたclientがOpenAPIと一致し、APIのschemaを変えると型検査が失敗する（drift検査）
+  checks:
+  - tests/unit/test_y03_web_scaffold.py
+- id: Y03-S3
+  description: 配信されるHTMLは外部originを参照せず、CSPが効く。dependencyのlockfileが固定され、`npm audit`の結果が記録される
+  checks:
+  - tests/integration/test_y03_web_build.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y03_web_scaffold.py
+  - tests/integration/test_y03_web_build.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y03.json
+notes:
+- Nodeとnpmは人が導入する（setupは勝手に導入しない）。`make check`にはconsoleを含めず、`console-check`を別に持つ（Node無しの環境で`make check`を壊さない。スキップを成功として扱わない）
+- npmのsupply chain：`--ignore-scripts`、lockfile、版固定、`npm audit`の記録。ADR-0071
+- 2026-11-20に定義（ADR-0067）
+- '静的HTMLのCache-Control: no-store（security.py）はY03のreviewで追加した'

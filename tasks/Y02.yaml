@@ -1,0 +1,58 @@
+# Task Y02 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y02
+title: コンソールの読取りAPI（既存の領域）
+milestone: M7
+depends_on:
+- Y01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/routes/**
+- src/mlops_factory/console/readmodels/**
+- tests/unit/test_y02_readmodels.py
+- tests/integration/test_y02_read_api.py
+- src/mlops_factory/console/app.py
+- src/mlops_factory/console/cli.py
+- src/mlops_factory/console/schemas.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0071-management-console.md
+outputs:
+- 読取りAPI：モデル・候補・registry version・Model Card、release（Blue/Green・A/B・permit）、推論記録の集計、drift・feedback・review queue、台帳のjob・予算・kill
+  switch。dashboard（O01）のread modelを再利用する
+- 各値に状態（測定済み／未測定とその理由）と出所を付ける（dashboardの規則）。一覧は件数上限とページング
+acceptance_scenarios:
+- id: Y02-S1
+  description: 各APIの値は、dashboardと同じ元データから同じ値になる（二重の集計実装を作らない）
+  checks:
+  - tests/integration/test_y02_read_api.py
+- id: Y02-S2
+  description: 応答に、生のSMS・画像・顧客履歴・評価ラベル・秘密・tokenが含まれない（全エンドポイントを走査する検査）
+  checks:
+  - tests/integration/test_y02_read_api.py
+- id: Y02-S3
+  description: 未測定の値は未測定と返り、0や空で埋めない。ページングと上限が効く
+  checks:
+  - tests/unit/test_y02_readmodels.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y02_readmodels.py
+  - tests/integration/test_y02_read_api.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y02.json
+notes:
+- 読取り専用。台帳へ書かない（書込みはY06）
+- 2026-11-20に定義（ADR-0067）
+- Y01のdefault-deny・型付きresponse guardの下で、読取りrouterをdefaultで有効にする（app.py・cli.py）。自由文字列のresponse項目はschemas.pyのFREE_STRING_FIELDSに、長さと型の制約つきで登録する

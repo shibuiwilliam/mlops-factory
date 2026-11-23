@@ -1,0 +1,97 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "N01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:ca4b2f849b1f5f68a81e7fb507d285266732734398e632d6e44a6430c28f83c5",
+  "source_digest": "sha256:683e6fd8191cae43f1993e0197f5c40469b2e99c6b2bb6ca3713c970b6b82d1b",
+  "code_digest": "sha256:481ed8bf73de3dcf903b147179d57a7601496d82305408851b6158ded78e3f87",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T13:19:13.016546Z",
+  "ended_at": "2026-11-20T13:19:27.520662Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_n01_tuning_core.py",
+        "tests/integration/test_n01_tuning_core.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpn8vj_hv7/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 14.085,
+      "log_ref": ".factory/evidence/N01/logs/20261120T131913016546-e09a92d9-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "N01-S1",
+      "status": "pass",
+      "tests_matched": 188,
+      "tests_passed": 188,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "N01-S2",
+      "status": "pass",
+      "tests_matched": 188,
+      "tests_passed": 188,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "N01-S3",
+      "status": "pass",
+      "tests_matched": 45,
+      "tests_passed": 45,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "N01-S4",
+      "status": "pass",
+      "tests_matched": 45,
+      "tests_passed": 45,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Z01": "done",
+    "C03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 14.371,
+    "cpu_seconds": 30.523,
+    "tests": 233.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_n01_tuning_core.py",
+        "tests/integration/test_n01_tuning_core.py"
+      ],
+      "run": [
+        "tests/unit/test_n01_tuning_core.py",
+        "tests/integration/test_n01_tuning_core.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/N01/verify-20261120T131927520662Z-5da410b6.json"
+}

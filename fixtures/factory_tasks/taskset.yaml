@@ -1,0 +1,30 @@
+# The fixed task set of the factory-improvement loop (L03, docs/dev/adr/0056-factory-improvement-loop.md).
+#
+# Every file of this directory is content-addressed: a comparison or a candidate pins the digest of the
+# whole set (tasks, split, harness versions, scoring policy) when it is created, and a change while it
+# runs invalidates it. Change the set by adding a new version (bump `version`), never under a running
+# comparison.
+#
+# Version 2 (M6, ADR-0066): the only change is the plan-file path in each task's `inputs` (the plan
+# files moved under docs/dev/). Version 1 is the set before that move.
+#
+# - dev: tasks for exploring harness versions (single-shot vs the development loop, version A vs B);
+# - regression: held out. Only a candidate's evaluation runs them (a bounded number of candidates per
+#   version of the set), so candidates are never tuned on them.
+#
+# `reproduces` names a failure registered in src/mlops_factory/harness/failures.py (RECORDED) whose
+# cause the task reproduces; a candidate built from that failure must fix it here.
+#
+# The tasks are tiny projects for the H04 development loop; the scripted fake Claude
+# (src/mlops_factory/loops/scripted_claude.py) plays each task's `claude` steps and never contacts any
+# service. Results with it test the mechanism only: they are not evidence that one harness is better.
+schema_version: factory.factory-loop.taskset/v1
+version: 2
+tasks:
+  - {name: add-correct, split: dev}
+  - {name: wrong-then-right, split: dev}
+  - {name: lying-done, split: dev}
+  - {name: outside-paths, split: dev}
+  - {name: unrelated-failure, split: regression, reproduces: [H01-R2]}
+  - {name: cli-crash, split: regression}
+  - {name: skipped-checks, split: regression}

@@ -1,0 +1,73 @@
+# Task S08 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: S08
+title: supervisorとrelease controllerのつなぎ（slot workerの採用・manifest・routeの照合）
+milestone: M4
+depends_on:
+- S04
+- S05
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/runtime/supervisor.py
+- src/mlops_factory/runtime/manifest.py
+- src/mlops_factory/runtime/releases.py
+- src/mlops_factory/runtime/exclusive.py
+- src/mlops_factory/release/controller.py
+- src/mlops_factory/release/slots.py
+- src/mlops_factory/testing/kits/release.py
+- src/mlops_factory/control/migrations/0011_runtime_slots.sql
+- tests/integration/test_runtime_releases.py
+- docs/dev/adr/0052-*
+inputs:
+- docs/design/07-serving.md
+- docs/dev/plan/m4.md#S08
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/adr/0029-local-runtime.md
+- docs/dev/adr/0030-blue-green-release.md
+- docs/dev/handoff/2026-11-15.md
+- src/mlops_factory/runtime/
+- src/mlops_factory/release/
+- tests/integration/test_runtime.py
+- tests/integration/test_release.py
+outputs:
+- supervisor（S04）が、release controller（S05）の起動したslot worker（Blue :8101 / Green :8102）を所有processとして採用し、runtime manifestに載せる。controllerはsupervisorの下のworkerを退役・採用できる
+- 記録（release record）と違うrouteを、supervisorが照合（`reconcile`）へ回す。未知のprocessは止めない
+- make stop（supervisorの停止）が、controllerの起動したworkerを含めて所有processだけを止める
+- docs/dev/adr/0052-runtime-release-integration.md
+acceptance_scenarios:
+- id: S08-S1
+  description: 起動中のsupervisorの下で、deploy→deploy→rollbackが続けて成功し（`SlotBusy`にならない）、各時点のruntime manifestが動いているslot workerを正しく載せる
+  checks:
+  - tests/integration/test_runtime_releases.py::test_three_releases_under_a_running_supervisor
+- id: S08-S2
+  description: supervisorを再起動すると、動いているslot workerを二重に起動せず採用し、記録と違うrouteは照合で記録へ収束する
+  checks:
+  - tests/integration/test_runtime_releases.py::test_restarted_supervisor_adopts_slots_and_converges_the_route
+- id: S08-S3
+  description: 停止は、controllerの起動したworkerを含めて所有processだけを止め、他案件のprocess・PIDを再利用した別processを止めない
+  checks:
+  - tests/integration/test_runtime_releases.py::test_stop_ends_every_owned_slot_and_spares_foreign_processes
+- id: S08-S4
+  description: controllerがGreenを起動した後・manifestの更新前に終了しても、再起動後に所有関係とrouteが整合する（slotの重複・孤児がない）
+  checks:
+  - tests/integration/test_runtime_releases.py::test_crash_between_slot_start_and_manifest_is_recovered
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_runtime_releases.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/S08.json
+notes:
+- 2026-11-16に定義（M3の引継ぎの残課題、ADR-0048）。runtime・releaseのコードを変えるので、主セッションがS04・S05（と関係するtask）を再検証する
+- migration 0011は必要なときだけ作る。不要なら作らない
+- A/B（S09）は後のbatchで、同じcontrollerにA/B中のdeploy拒否を足す。このtaskではA/Bを扱わない

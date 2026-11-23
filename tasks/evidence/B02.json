@@ -1,0 +1,88 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "B02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:fd418e38bb4df846bd731d5cdada6c07e868691b61595d4bd88b2a32ddfe3507",
+  "source_digest": "sha256:25644f6ad5714c41e06771b0d9f21eeb63e924bf9f6a44e24dd5476db4a29716",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-14T11:54:47.274000Z",
+  "ended_at": "2026-11-14T11:56:32.238265Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "6",
+        "tests/unit/test_assets.py",
+        "tests/integration/test_stack_spike.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp_qh7ukv1/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 104.905,
+      "log_ref": ".factory/evidence/B02/logs/20261114T115447-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "B02-S1",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "B02-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "B02-S3",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "B02-S4",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "B02-S5",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "B01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 104.907,
+    "cpu_seconds": 65.715,
+    "tests": 10.0
+  },
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/B02/verify-20261114T115632238265Z-665f922b.json"
+}

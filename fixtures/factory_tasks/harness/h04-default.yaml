@@ -1,0 +1,12 @@
+# The development loop's configuration as H04 ships it (loops/dev.py LoopConfig defaults): fast checks
+# on the changed files only; the task's own scenarios run in verify (ADR-0031, ADR-0033).
+schema_version: factory.factory-loop.harness/v1
+name: h04-default
+description: H04 defaults - ruff format, ruff lint and mypy on the changed files; scenarios in verify
+fast_checks:
+  - {name: ruff-format, kind: ruff-format}
+  - {name: ruff-lint, kind: ruff-lint}
+  - {name: mypy, kind: mypy}
+allowed_tools: [Read, Write, Edit, MultiEdit, Glob, Grep, Bash]
+permission_mode: dontAsk
+completion: harness

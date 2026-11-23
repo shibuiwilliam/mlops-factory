@@ -1,0 +1,148 @@
+{
+  "$defs": {
+    "ArmBinding": {
+      "additionalProperties": false,
+      "description": "One arm of a running experiment: the release that serves it and its worker.",
+      "properties": {
+        "arm": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Arm",
+          "type": "string"
+        },
+        "candidate": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Candidate",
+          "type": "string"
+        },
+        "release_id": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "control",
+            "treatment"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "upstream": {
+          "title": "Upstream",
+          "type": "string"
+        }
+      },
+      "required": [
+        "arm",
+        "role",
+        "release_id",
+        "candidate",
+        "upstream"
+      ],
+      "title": "ArmBinding",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.runtime.experiment/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "arms": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/ArmBinding"
+        },
+        {
+          "$ref": "#/$defs/ArmBinding"
+        }
+      ],
+      "title": "Arms",
+      "type": "array"
+    },
+    "case": {
+      "enum": [
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "experiment_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Experiment Id",
+      "type": "string"
+    },
+    "generation": {
+      "minimum": 0,
+      "title": "Generation",
+      "type": "integer"
+    },
+    "plan_digest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Plan Digest",
+      "type": "string"
+    },
+    "route_generation": {
+      "minimum": 0,
+      "title": "Route Generation",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "factory.runtime.experiment/v1",
+      "default": "factory.runtime.experiment/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "active",
+        "stopped"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "stop_kind": {
+      "anyOf": [
+        {
+          "enum": [
+            "stopped",
+            "emergency",
+            "ended",
+            "start_failed",
+            "revoked",
+            "inconsistent"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stop Kind"
+    },
+    "written_at": {
+      "format": "date-time",
+      "title": "Written At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case",
+    "generation",
+    "state",
+    "experiment_id",
+    "plan_digest",
+    "arms",
+    "route_generation",
+    "written_at"
+  ],
+  "title": "ExperimentDoc",
+  "type": "object"
+}

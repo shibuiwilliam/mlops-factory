@@ -1,0 +1,106 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:004b71a8ab5ed4140046a5866f85e528c7899922f05de7b9d8fd0f9b2c4ff70e",
+  "source_digest": "sha256:bf8ce05491f0ba36580808e1fb8db14f3d9535a6471e13ffe9b883c8136636e3",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T14:36:14.829273Z",
+  "ended_at": "2026-11-17T14:36:42.718805Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_dev_loop.py",
+        "tests/scenarios/test_x19_hooks_prompts.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpujw8e0b7/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 27.361,
+      "log_ref": ".factory/evidence/H04/logs/20261117T143614829273-e998fccb-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H04-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H04-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H04-S3",
+      "status": "pass",
+      "tests_matched": 4,
+      "tests_passed": 4,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H04-S4",
+      "status": "pass",
+      "tests_matched": 5,
+      "tests_passed": 5,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H04-S5",
+      "status": "pass",
+      "tests_matched": 9,
+      "tests_passed": 9,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H02": "done",
+    "H03": "done",
+    "W03": "done",
+    "S04": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 27.793,
+    "cpu_seconds": 37.247,
+    "tests": 36.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_dev_loop.py",
+        "tests/scenarios/test_x19_hooks_prompts.py"
+      ],
+      "run": [
+        "tests/integration/test_dev_loop.py",
+        "tests/scenarios/test_x19_hooks_prompts.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H04/verify-20261117T143642718805Z-d0685392.json"
+}

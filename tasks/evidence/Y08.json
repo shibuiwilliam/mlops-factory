@@ -1,0 +1,104 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y08",
+  "kind": "verify",
+  "task_spec_digest": "sha256:5aa2915d47957ce8e0643a0a927b815b1d90221a082a612c92c0f728807f28d0",
+  "source_digest": "sha256:ed53c0be706c0aa78ee180b5a9bd8da2b818dfb89dc224eb484a24c4e66f4d77",
+  "code_digest": "sha256:c48aa628bdfba6d789c4f2d0b082cd5f558daea5ba3b2d054430e506ecc9cd63",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-23T02:55:10.007061Z",
+  "ended_at": "2026-11-23T02:55:44.084353Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y08_console_open_read.py",
+        "tests/integration/test_y08_console_open_read.py",
+        "tests/unit/test_y01_console_security.py",
+        "tests/integration/test_y01_console_app.py",
+        "tests/integration/test_y02_read_api.py",
+        "tests/unit/test_y06_actions.py",
+        "tests/integration/test_y06_actions.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpefpwe6fn/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 33.424,
+      "log_ref": ".factory/evidence/Y08/logs/20261123T025510007061-bcb60e0b-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y08-S1",
+      "status": "pass",
+      "tests_matched": 13,
+      "tests_passed": 13,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y08-S2",
+      "status": "pass",
+      "tests_matched": 55,
+      "tests_passed": 55,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y08-S3",
+      "status": "pass",
+      "tests_matched": 68,
+      "tests_passed": 68,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H10": "done",
+    "Y06": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 33.863,
+    "cpu_seconds": 109.054,
+    "tests": 396.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y08_console_open_read.py",
+        "tests/integration/test_y08_console_open_read.py",
+        "tests/unit/test_y01_console_security.py",
+        "tests/integration/test_y01_console_app.py",
+        "tests/integration/test_y02_read_api.py",
+        "tests/unit/test_y06_actions.py",
+        "tests/integration/test_y06_actions.py"
+      ],
+      "run": [
+        "tests/unit/test_y08_console_open_read.py",
+        "tests/integration/test_y08_console_open_read.py",
+        "tests/unit/test_y01_console_security.py",
+        "tests/integration/test_y01_console_app.py",
+        "tests/integration/test_y02_read_api.py",
+        "tests/unit/test_y06_actions.py",
+        "tests/integration/test_y06_actions.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y08/verify-20261123T025544084353Z-e90c3ffb.json"
+}

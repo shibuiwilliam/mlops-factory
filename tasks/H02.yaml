@@ -1,0 +1,108 @@
+# Task H02 — see docs/dev/plan/m0.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H02
+title: Claude Code adapter・hook・最小権限
+milestone: M0
+depends_on:
+- C02
+- H01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/harness/claude_adapter.py
+- src/mlops_factory/harness/hooks.py
+- src/mlops_factory/testing/fake_claude.py
+- .claude/**
+- docs/dev/adr/0006-*
+- tests/**
+- tests/unit/test_hooks.py
+- tests/integration/test_claude_adapter.py
+inputs:
+- docs/dev/plan/m0.md#H02
+- docs/design/08-harness-loops.md
+- https://code.claude.com/docs/en/hooks
+- https://code.claude.com/docs/en/cli-reference
+outputs:
+- .claude/settings.json（deny・hook）
+- .claude/loop-settings.json（sandbox）
+- .claude/hooks/factory_hook.sh
+- harness/hooks.py
+- harness/claude_adapter.py
+- docs/dev/adr/0006-claude-adapter-and-hooks.md
+acceptance_scenarios:
+- id: H02-S1
+  description: fake Claudeで正常・不正JSON・schema違反・CLI非対応・CLIエラーを区別する
+  checks:
+  - tests/integration/test_claude_adapter.py::test_ok_result_is_validated_and_costed
+  - tests/integration/test_claude_adapter.py::test_invalid_json
+  - tests/integration/test_claude_adapter.py::test_schema_violation
+  - tests/integration/test_claude_adapter.py::test_incompatible_cli_is_refused
+  - tests/integration/test_claude_adapter.py::test_cli_error_exit
+- id: H02-S2
+  description: timeoutでprocess groupごと停止し、課金情報欠落はcost_unknown
+  checks:
+  - tests/integration/test_claude_adapter.py::test_timeout_kills_the_whole_process_group
+  - tests/integration/test_claude_adapter.py::test_missing_cost_is_reported_unknown
+  - tests/integration/test_claude_adapter.py::test_timeout_survives_an_escaped_term_ignoring_descendant
+- id: H02-S3
+  description: 危険なpermission bypassを既定にせず、予算上限と環境allowlistを強制
+  checks:
+  - tests/integration/test_claude_adapter.py::test_dangerous_permission_modes_refused
+  - tests/integration/test_claude_adapter.py::test_budget_cap_bounds
+  - tests/integration/test_claude_adapter.py::test_child_env_drops_cloud_credentials
+  - tests/unit/test_hooks.py::test_project_settings_wire_every_required_event
+- id: H02-S4
+  description: 外部から来た指示で権限が増えない（Bashの粗い検査は境界ではなく、誤検知の回帰も防ぐ）
+  checks:
+  - tests/integration/test_claude_adapter.py::test_external_text_cannot_raise_permissions
+  - tests/unit/test_hooks.py::test_bash_is_screened_but_not_a_boundary
+  - tests/unit/test_hooks.py::test_regression_heredoc_mentioning_protected_paths_is_not_blocked
+  - tests/integration/test_claude_adapter.py::test_prompt_travels_by_stdin_and_cannot_become_a_flag
+- id: H02-S5
+  description: raw data・secret・受入ラベル・証拠への読み書きをhookで拒否
+  checks:
+  - tests/unit/test_hooks.py::test_always_denied
+  - tests/unit/test_hooks.py::test_interactive_allows_normal_work
+  - tests/unit/test_hooks.py::test_scratchpad_write_allowed_but_other_outside_denied
+  - tests/unit/test_hooks.py::test_symlink_escape_is_denied
+  - tests/unit/test_hooks.py::test_review_regressions_denied
+  - tests/unit/test_hooks.py::test_reports_and_evidence_are_readable
+- id: H02-S6
+  description: loopではtask範囲と保護pathをcontrollerの判定で検査
+  checks:
+  - tests/unit/test_hooks.py::test_loop_mode_enforces_task_paths_and_protected_paths
+  - tests/unit/test_hooks.py::test_loop_check_errors_fail_closed
+  - tests/unit/test_hooks.py::test_loop_without_allowed_paths_denies_writes
+  - tests/unit/test_hooks.py::test_loop_protects_enforcement_code_and_task_state
+- id: H02-S7
+  description: hook再入・Stopの再帰ループを起こさない
+  checks:
+  - tests/unit/test_hooks.py::test_stop_blocks_without_evidence_then_never_twice
+  - tests/unit/test_hooks.py::test_stop_does_not_block_interactive_sessions
+  - tests/unit/test_hooks.py::test_reentry_guard_short_circuits
+  - tests/unit/test_hooks.py::test_shim_is_non_blocking_on_garbage_and_denies_via_json
+- id: H02-S8
+  description: SessionStartで状態を復元し、PostToolUse/Failureは内容を残さず記録
+  checks:
+  - tests/unit/test_hooks.py::test_session_start_context_is_bounded
+  - tests/unit/test_hooks.py::test_post_tool_use_records_digest_not_content
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '6'
+  - tests/unit/test_hooks.py
+  - tests/integration/test_claude_adapter.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/H02.json
+notes:
+- 実CLIの接続確認は予算0.30 USDを予約して1回実行（real_claude marker、推定0.157 USD）。結果はADR-0006と.factory/evidence/H02/
+- 回帰H02-R1（Bashの部分文字列遮断による誤検知）を修正し回帰検査を追加
+- ADR-0008のレビュー指摘の回帰検査を受入シナリオへ追加（2026-11-14）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

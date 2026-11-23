@@ -1,0 +1,108 @@
+# Operation policy v1 (C02). The closed set of operations, the roles that may
+# perform them, and the evidence they require. The agent additionally needs an
+# unexpired standing grant in the case autonomy contract (or a pre-authorized
+# operation: stop, rollback to a known safe release). Changing this file is a
+# protected change: new version + independent acceptance check (CLAUDE.md §2).
+schema_version: factory.policy.operations/v1
+version: 1
+acceptance_data_globs:
+  - ".factory/operator/**"
+  - ".factory/data/splits/*/acceptance*"
+  - ".factory/data/labels/acceptance/**"
+secret_globs:
+  - ".env"
+  - ".env.*"
+  - "**/*.pem"
+  - "**/*.key"
+  - ".factory/operator/tokens/**"
+operations:
+  inspect:
+    roles: [agent, data_owner, model_operator, evaluation_owner, factory_admin]
+    requires: [snapshot_ref]
+    denies_acceptance_data: true
+    allowed_while_stopped: true
+    description: EDA/profile on train/dev only
+  fetch:
+    roles: [agent, data_owner, factory_admin]
+    egress_checked: true
+    description: download allow-listed public assets
+  submit_trial:
+    roles: [agent, model_operator]
+    requires: [budget_reservation, contract_digest]
+    description: start one training trial within a reserved budget
+  get_job:
+    roles: [agent, model_operator, factory_admin, service]
+    allowed_while_stopped: true
+    description: read job state and bounded logs
+  cancel_job:
+    roles: [agent, model_operator, factory_admin, service]
+    requires: [reason]
+    allowed_while_stopped: true
+    description: cancel a job
+  freeze:
+    roles: [agent, model_operator]
+    description: freeze a successful run into an immutable candidate
+  evaluate:
+    roles: [agent, model_operator, evaluation_owner]
+    requires: [candidate, evaluation_contract]
+    denies_acceptance_data: true
+    description: request the acceptance evaluation of a frozen candidate
+  approve_release:
+    roles: [model_operator, business_owner]
+    requires: [candidate, evaluation_report_pass]
+    description: human-only release permit bound to digests and expiry
+  revoke_permit:
+    roles: [model_operator, business_owner, factory_admin]
+    requires: [reason]
+    allowed_while_stopped: true
+    description: revoke a release permit
+  deploy:
+    roles: [model_operator, service]
+    requires: [candidate, expected_route_generation]
+    description: switch route with a valid permit
+  rollback:
+    roles: [agent, model_operator, service, factory_admin]
+    requires: [known_safe_release]
+    allowed_while_stopped: true
+    description: restore a known safe release (pre-authorized, audited afterwards)
+  submit_batch:
+    roles: [agent, model_operator, service]
+    requires: [candidate]
+    description: batch inference job
+  append_feedback:
+    roles: [service, reviewer, data_owner]
+    requires: [prediction_ref]
+    description: record a label or correction
+  review:
+    roles: [reviewer]
+    requires: [review_item]
+    description: human review decision
+  delete_data:
+    roles: [data_owner, factory_admin]
+    requires: [reason]
+    description: retention deletion with lineage tracking
+  stop:
+    roles: [agent, model_operator, factory_admin, service]
+    allowed_while_stopped: true
+    description: kill switch for owned processes (pre-authorized)
+  change_budget:
+    roles: [factory_admin]
+    requires: [new_version_and_acceptance]
+    description: change budget caps
+  change_contract:
+    roles: [business_owner, data_owner, evaluation_owner, factory_admin]
+    requires: [new_version_and_acceptance]
+    description: new contract version
+  change_evaluator:
+    roles: [evaluation_owner, factory_admin]
+    requires: [new_version_and_acceptance]
+    description: new evaluator version
+  edit_source:
+    roles: [agent, factory_admin]
+    agent_paths_checked: true
+    denies_acceptance_data: true
+    description: edit project files within the task's allowed paths
+  egress:
+    roles: [agent, factory_admin]
+    egress_checked: true
+    description: any outbound network access

@@ -1,0 +1,68 @@
+{
+ "schema": "factory.report.measurement-index/v1",
+ "machine": "Mac17,7 (Apple M5 Max), 18 CPU, 128 GiB, macOS 27.0.1",
+ "profile": "lite",
+ "note": "details in docs/dev/report/measurements.md; load measured against a worker serving the frozen candidate (no permit, so no router/release); rollback not measured",
+ "cases": {
+  "anomaly": {
+   "n": 600,
+   "p50_ms": 19.276,
+   "p95_ms": 24.148,
+   "server_error_rate": 0.0,
+   "p95_latency": "met",
+   "error_rate": "met",
+   "rollback": "not_measured",
+   "reproduction": "reproduced"
+  },
+  "fraud": {
+   "n": 600,
+   "p50_ms": 26.808,
+   "p95_ms": 33.179,
+   "server_error_rate": 0.0,
+   "p95_latency": "met",
+   "error_rate": "met",
+   "rollback": "not_measured",
+   "reproduction": "reproduced"
+  },
+  "forecast": {
+   "n": 600,
+   "p50_ms": 27.597,
+   "p95_ms": 33.561,
+   "server_error_rate": 0.0,
+   "p95_latency": "met",
+   "error_rate": "met",
+   "rollback": "not_measured",
+   "reproduction": "reproduced"
+  },
+  "recommendation": {
+   "n": 600,
+   "p50_ms": 13.65,
+   "p95_ms": 20.227,
+   "server_error_rate": 0.0,
+   "p95_latency": "met",
+   "error_rate": "met",
+   "rollback": "not_measured",
+   "reproduction": "reproduced"
+  },
+  "vision": {
+   "n": 120,
+   "p50_ms": 12.481,
+   "p95_ms": 17.886,
+   "server_error_rate": 0.0,
+   "p95_latency": "met",
+   "error_rate": "met",
+   "rollback": "not_measured",
+   "reproduction": "reproduced"
+  },
+  "nlp": {
+   "n": 120,
+   "p50_ms": 22.889,
+   "p95_ms": 28.107,
+   "server_error_rate": 0.0,
+   "p95_latency": "met",
+   "error_rate": "met",
+   "rollback": "not_measured",
+   "reproduction": "reproduced"
+  }
+ }
+}

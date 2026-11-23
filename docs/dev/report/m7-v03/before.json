@@ -1,0 +1,34 @@
+{
+ "nlp/minilm-logreg": {
+  "batch_digest": "sha256:c087c326f175de496f07d735d0cb847c283498c5861dcad1e6d9a608be8b93c1",
+  "candidate": "sha256:83ae9d58a580817e7fc69645d3bfd9ea038ed16307ded20ca6fba2f28295fb0e",
+  "load_status": "loaded",
+  "n": 12,
+  "online_equals_batch": true,
+  "single_digest": "sha256:c087c326f175de496f07d735d0cb847c283498c5861dcad1e6d9a608be8b93c1"
+ },
+ "nlp/tfidf-logreg": {
+  "batch_digest": "sha256:3c451e49aa30bb81448f945783d6ef95de33f820b2a8b26d4b1bc5b1c4ac7859",
+  "candidate": "sha256:91d2b429995e3ec112a1e304dcbe6fd2ffffcb3f1b7ee7b002e9573cb48fd024",
+  "load_status": "loaded",
+  "n": 12,
+  "online_equals_batch": true,
+  "single_digest": "sha256:3c451e49aa30bb81448f945783d6ef95de33f820b2a8b26d4b1bc5b1c4ac7859"
+ },
+ "vision/linear-pixels": {
+  "batch_digest": "sha256:c3a31d26c803fee792348c27c782a5f8ba5fc0a99710197de101f81769b98ee5",
+  "candidate": "sha256:f8c4305409050f78679196c6afec5cd881dc66c4cf89d0298516f8737d8d7cc8",
+  "load_status": "loaded",
+  "n": 11,
+  "online_equals_batch": true,
+  "single_digest": "sha256:c3a31d26c803fee792348c27c782a5f8ba5fc0a99710197de101f81769b98ee5"
+ },
+ "vision/small-cnn": {
+  "batch_digest": "sha256:6f72f3e456d0fecd7e17b380db124153868c764d3d9579a2a08b5d90bbbc4d11",
+  "candidate": "sha256:af6038c1d3ac424d7555bd4ee38b11fb73ebe895f024d2f3cfed8ecfef720a96",
+  "load_status": "loaded",
+  "n": 11,
+  "online_equals_batch": true,
+  "single_digest": "sha256:6f72f3e456d0fecd7e17b380db124153868c764d3d9579a2a08b5d90bbbc4d11"
+ }
+}

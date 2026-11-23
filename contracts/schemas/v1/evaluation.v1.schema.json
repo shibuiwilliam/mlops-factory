@@ -1,0 +1,204 @@
+{
+  "$defs": {
+    "MetricResult": {
+      "additionalProperties": false,
+      "properties": {
+        "ci_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ci High"
+        },
+        "ci_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ci Low"
+        },
+        "n": {
+          "minimum": 0,
+          "title": "N",
+          "type": "integer"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "n"
+      ],
+      "title": "MetricResult",
+      "type": "object"
+    },
+    "SliceResult": {
+      "additionalProperties": false,
+      "properties": {
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetricResult"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "metrics",
+        "verdict"
+      ],
+      "title": "SliceResult",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.evaluation/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "baseline_candidate": {
+      "anyOf": [
+        {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Baseline Candidate"
+    },
+    "candidate": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Candidate",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "data_manifest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Data Manifest",
+      "type": "string"
+    },
+    "evaluation_contract": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Evaluation Contract",
+      "type": "string"
+    },
+    "evaluator": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Evaluator",
+      "type": "string"
+    },
+    "isolation": {
+      "enum": [
+        "native_logical",
+        "isolated_vm"
+      ],
+      "title": "Isolation",
+      "type": "string"
+    },
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/MetricResult"
+      },
+      "title": "Metrics",
+      "type": "array"
+    },
+    "predictions": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Predictions",
+      "type": "string"
+    },
+    "reasons": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Reasons",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "factory.evaluation/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "slices": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SliceResult"
+      },
+      "title": "Slices",
+      "type": "array"
+    },
+    "verdict": {
+      "enum": [
+        "pass",
+        "fail",
+        "inconclusive"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "candidate",
+    "evaluation_contract",
+    "evaluator",
+    "data_manifest",
+    "predictions",
+    "baseline_candidate",
+    "metrics",
+    "verdict",
+    "reasons",
+    "isolation",
+    "created_at"
+  ],
+  "title": "EvaluationReport",
+  "type": "object"
+}

@@ -1,0 +1,88 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "J05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e2a4cc24b86e0cd1dbfee9a197012f53bdf6ed0a062cc367210ed090442b6c06",
+  "source_digest": "sha256:4f33626bb7eccafac43036f5d930bea1ce1edac58360e5f199367fdb2dbd2d37",
+  "code_digest": "sha256:897f06ed33f8a731c3f6c391f8fa2a00e7c8eabacffff1729af76bffe89c649b",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-21T03:03:45.183499Z",
+  "ended_at": "2026-11-21T03:05:34.499991Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_j05_batch_workflow.py",
+        "tests/integration/test_j05_batch_workflow.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmputc543ad/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 107.559,
+      "log_ref": ".factory/evidence/J05/logs/20261121T030345183499-6aae8f96-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "J05-S1",
+      "status": "pass",
+      "tests_matched": 22,
+      "tests_passed": 22,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J05-S2",
+      "status": "pass",
+      "tests_matched": 22,
+      "tests_passed": 22,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J05-S3",
+      "status": "pass",
+      "tests_matched": 98,
+      "tests_passed": 98,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "J03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 109.066,
+    "cpu_seconds": 126.649,
+    "tests": 120.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_j05_batch_workflow.py",
+        "tests/integration/test_j05_batch_workflow.py"
+      ],
+      "run": [
+        "tests/unit/test_j05_batch_workflow.py",
+        "tests/integration/test_j05_batch_workflow.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/J05/verify-20261121T030534499991Z-fecee2bf.json"
+}

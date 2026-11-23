@@ -1,0 +1,88 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "C03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:6d0a36e793e341de604c6ceb66cfec61e35d54a67e35af9c8bfdd5d7f364a82c",
+  "source_digest": "sha256:60688519abafa86df6ff9c405e8779eedb5ec5251f4de099a42b534cd2210797",
+  "code_digest": "sha256:7f6edfe94a6e48bcc62ff9baaf75b6d6fa45e3eb47731c2c64291c270f7a2204",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T12:06:46.646062Z",
+  "ended_at": "2026-11-20T12:06:50.385958Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_c03_contract_versions.py",
+        "tests/integration/test_c03_v1_still_verifies.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpx1w9y5yi/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.491,
+      "log_ref": ".factory/evidence/C03/logs/20261120T120646646062-4523d32c-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "C03-S1",
+      "status": "pass",
+      "tests_matched": 17,
+      "tests_passed": 17,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "C03-S2",
+      "status": "pass",
+      "tests_matched": 243,
+      "tests_passed": 243,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "C03-S3",
+      "status": "pass",
+      "tests_matched": 243,
+      "tests_passed": 243,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Z01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 3.631,
+    "cpu_seconds": 7.4,
+    "tests": 260.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_c03_contract_versions.py",
+        "tests/integration/test_c03_v1_still_verifies.py"
+      ],
+      "run": [
+        "tests/unit/test_c03_contract_versions.py",
+        "tests/integration/test_c03_v1_still_verifies.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/C03/verify-20261120T120650385958Z-eac2652f.json"
+}

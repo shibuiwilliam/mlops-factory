@@ -1,0 +1,115 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "F02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:017b2661c057df414194d7ffd57e71e24caab9afc5bed61acf1bf152baafe4c0",
+  "source_digest": "sha256:3851a236ac7973da10f8613a7b6cb6220ecf323284321dfe2801093091450a5e",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T10:30:22.939726Z",
+  "ended_at": "2026-11-17T10:30:42.895640Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "4",
+        "tests/integration/test_labeling.py",
+        "tests/security/test_labeling_access.py",
+        "tests/scenarios/test_x14_review_bias.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpup36_1j_/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 19.542,
+      "log_ref": ".factory/evidence/F02/logs/20261117T103022939726-eaa41ed7-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "F02-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F02-S2",
+      "status": "pass",
+      "tests_matched": 6,
+      "tests_passed": 6,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F02-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F02-S4",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F02-S5",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "F02-S6",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "F01": "done",
+    "G03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 19.858,
+    "cpu_seconds": 50.121,
+    "tests": 22.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_labeling.py",
+        "tests/security/test_labeling_access.py",
+        "tests/scenarios/test_x14_review_bias.py"
+      ],
+      "run": [
+        "tests/integration/test_labeling.py",
+        "tests/security/test_labeling_access.py",
+        "tests/scenarios/test_x14_review_bias.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/F02/verify-20261117T103042895640Z-47d43278.json"
+}

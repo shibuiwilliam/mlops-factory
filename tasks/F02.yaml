@@ -1,0 +1,82 @@
+# Task F02 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: F02
+title: Human-in-the-loopのレビュー画面（queue種別・抽出確率・ラベル/保留/棄却・監査・label dataset）
+milestone: M4
+depends_on:
+- F01
+- G03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/labeling/**
+- src/mlops_factory/approval/app.py
+- src/mlops_factory/control/migrations/0012_review_queue.sql
+- tests/integration/test_labeling.py
+- tests/security/test_labeling_access.py
+- tests/scenarios/test_x14_review_bias.py
+- docs/user/runbooks/human-review.md
+- docs/dev/adr/0054-*
+inputs:
+- docs/design/09-feedback-human.md
+- docs/design/10-security.md
+- docs/dev/plan/m4.md#F02
+- docs/dev/adr/0048-m4-plan.md
+- docs/dev/adr/0050-delayed-labels-and-snapshots.md
+- docs/dev/adr/0027-release-permits.md
+- src/mlops_factory/feedback/
+- src/mlops_factory/approval/
+- src/mlops_factory/testing/m3.py
+- src/mlops_factory/interfaces/labeling.py
+outputs:
+- labeling/：queue（不確実・高リスク・無作為監査を別の種別に）、抽出確率と選択理由、ラベル・保留・棄却、AI予測と人の判断の区別、監査、label dataset（F01のfeedbackとしてsource=review）
+- 運用API（approval/app.py）のレビュー画面：認証したレビュー担当者だけが参照可能な入力を見る（no-store）。監査・export・記録にはdigestと位置だけ
+- docs/user/runbooks/human-review.md（人が画面で6ケースを処理する手順）
+- docs/dev/adr/0054-human-review-queue.md
+acceptance_scenarios:
+- id: F02-S1
+  description: 不確実・高リスク・無作為監査が別のqueue種別で、各itemが抽出確率と選択理由を持つ
+  checks:
+  - tests/integration/test_labeling.py::test_queues_are_separate_and_items_carry_their_selection
+- id: F02-S2
+  description: 模擬の操作者が実際のformとtokenで6ケース各1件以上を処理し、AI予測と人の判断を区別してF01のfeedbackへ記録する（人の操作ではないと証拠に記す）
+  checks:
+  - tests/integration/test_labeling.py::test_operator_processes_one_item_per_case_through_the_page
+- id: F02-S3
+  description: 二重レビュー・競合編集・保留・誤ラベルの訂正（新しい版）を正しく扱う
+  checks:
+  - tests/integration/test_labeling.py::test_double_review_conflicts_holds_and_corrections
+- id: F02-S4
+  description: 無権限のアクセス・CSRF（Origin）・Hostの偽装を拒否し、入力は認証したレビュー担当者へのno-storeの応答にだけ出る
+  checks:
+  - tests/security/test_labeling_access.py
+- id: F02-S5
+  description: 選択標本の精度を母集団の精度として報告しない。監査標本だけから抽出確率で重み付けした推定を出す（X14）
+  checks:
+  - tests/scenarios/test_x14_review_bias.py
+- id: F02-S6
+  description: L02からのレビュー依頼（interfaces/labeling.pyのReviewQueue、`mlops_factory.labeling:open_queue`）を受け、参照可能な入力だけを指定のqueue種別に入れて件数と理由を返す。同じ依頼の再送は同じ結果、内容の違う再送は拒否する
+  checks:
+  - tests/integration/test_labeling.py::test_review_requests_from_the_operations_loop
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_labeling.py
+  - tests/security/test_labeling_access.py
+  - tests/scenarios/test_x14_review_bias.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/F02.json
+notes:
+- 2026-11-16に定義（ADR-0048）。「実際の人の操作」は自動検証できない。機構は模擬の操作者で検証し、人の実施はrunbookの手順として人の判断に残す
+- approval/app.pyを変えるので、主セッションがG03・E03・F01を再検証する
+- テストの出力・失敗文に入力本文・画像・ラベルを出さない
+- interfaces/labeling.py（主セッションが固定、ADR-0048）を実装する。L02が同じbatchでこのinterfaceを使う

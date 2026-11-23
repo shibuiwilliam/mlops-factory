@@ -1,0 +1,67 @@
+# Task K01 — see docs/dev/plan/m6.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K01
+title: 配置の分離（docs・ルート・scripts）（追加タスク）
+milestone: M6
+depends_on:
+- Q04
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/**
+- README.md
+- CLAUDE.md
+- PLAN.md
+- REPORT.md
+- scripts/**
+- probe_db/**
+- tasks/*.yaml
+- src/mlops_factory/layout.py
+- tests/unit/test_docs.py
+- tests/unit/test_docs_layout.py
+inputs:
+- docs/dev/adr/0066-separate-dev-and-user-materials.md
+- docs/dev/plan/m6.md
+- docs/dev/plan/m5.md
+- docs/dev/adr/0002-plan-corrections.md
+outputs:
+- docs/user/・docs/dev/の新しい配置（旧→新の対応はADR-0066）
+- 配置の定数（src/mlops_factory/layout.py）
+- 旧位置を指す参照の書き換え（markdownのリンク、tasks/*.yamlのinputs・allowed_paths、コードの定数・既定値・test）
+- 配置の検査（tests/unit/test_docs_layout.py）
+acceptance_scenarios:
+- id: K01-S1
+  description: docs/の直下はREADME.md・design・user・devだけで、旧位置（adr・plan・handoff・report・guides・runbooks・cards）にファイルが残らない。ルートにPLAN.md・REPORT.md・probe_dbが無い。scriptsはdev/とuser/に分かれる
+  checks:
+  - tests/unit/test_docs_layout.py::test_docs_top_level_is_split
+  - tests/unit/test_docs_layout.py::test_nothing_is_left_at_the_old_locations
+  - tests/unit/test_docs_layout.py::test_root_and_scripts_are_clean
+- id: K01-S2
+  description: すべての文書の相対リンクが解決し、入口文書は短いまま、タスクは欠けずに数えられる
+  checks:
+  - tests/unit/test_docs.py
+- id: K01-S3
+  description: 生成物（status・検証報告・Data Card・coverage入力）が新しい場所を指し、配置の定数に従う
+  checks:
+  - tests/unit/test_docs_layout.py::test_layout_constants_point_at_existing_locations
+  - tests/unit/test_docs_layout.py::test_no_code_refers_to_an_old_docs_path
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_docs_layout.py
+  - tests/unit/test_docs.py
+budget:
+  max_minutes: 30
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/K01.json
+notes:
+- 2026-11-19に定義（ADR-0066）
+- 機械的な書き換えは、移動の対応表を1つに固定して行い、履歴（ADR・引継ぎ本文のコード位置）は書き換えない
+- docs/dev/report/・docs/user/cards/はコードが生成する場所なので、既定値も同時に直す

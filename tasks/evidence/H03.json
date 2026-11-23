@@ -1,0 +1,135 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:fe5c9a5055143a617999674f71cd3ea4fc6b70dffe94e0599554196e44dd310a",
+  "source_digest": "sha256:8d7feaf1235e6d1735ec71f66a5831f1ae175753f505c94676e0151d5031c2d2",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-17T15:32:46.946779Z",
+  "ended_at": "2026-11-17T15:32:51.166413Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "6",
+        "tests/unit/test_fixtures.py",
+        "tests/unit/test_doubles.py",
+        "tests/integration/test_harness.py::test_offline_guard_blocks_internet_but_not_loopback",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpfvfjjzsr/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.713,
+      "log_ref": ".factory/evidence/H03/logs/20261117T153246946779-7fec596c-0-pytest.log"
+    },
+    {
+      "name": "fixtures check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "fixtures",
+        "check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 0.338,
+      "log_ref": ".factory/evidence/H03/logs/20261117T153246946779-7fec596c-1-fixtures-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H03-S1",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H03-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H03-S3",
+      "status": "pass",
+      "tests_matched": 4,
+      "tests_passed": 4,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H03-S4",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H03-S5",
+      "status": "pass",
+      "tests_matched": 6,
+      "tests_passed": 6,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H03-S6",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H03-S7",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 4.151,
+    "cpu_seconds": 7.943,
+    "tests": 20.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_fixtures.py",
+        "tests/unit/test_doubles.py",
+        "tests/integration/test_harness.py::test_offline_guard_blocks_internet_but_not_loopback"
+      ],
+      "run": [
+        "tests/unit/test_fixtures.py",
+        "tests/unit/test_doubles.py",
+        "tests/integration/test_harness.py::test_offline_guard_blocks_internet_but_not_loopback"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H03/verify-20261117T153251166413Z-4253a7d0.json"
+}

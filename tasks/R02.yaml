@@ -1,0 +1,81 @@
+# Task R02 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: R02
+title: 候補固定・リネージ・Model Card
+milestone: M1
+depends_on:
+- R01
+- P01
+- C01
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/lineage/**
+- tests/integration/test_lineage.py
+- tests/scenarios/test_candidate_integrity.py
+- tests/unit/test_model_card.py
+- docs/dev/adr/0016-*
+inputs:
+- docs/dev/plan/m1.md#R02
+- docs/design/05-contracts-evidence.md
+- src/mlops_factory/interfaces/tracking.py
+- src/mlops_factory/objects.py
+- src/mlops_factory/contracts/manifests.py
+outputs:
+- lineage/freeze.py（immutable candidate bundle）
+- lineage/openlineage.py（Job/Run/Dataset＋独自facet、ローカルJSON）
+- lineage/graph.py（探索）
+- lineage/model_card.py
+- docs/dev/adr/0016-candidates-lineage-model-cards.md
+acceptance_scenarios:
+- id: R02-S1
+  description: 重み・変換器・source/lock・schema・seed/device・データ/分割・runを束ねたimmutable bundle
+  checks:
+  - tests/integration/test_lineage.py::test_freeze_creates_immutable_candidate_bundle
+- id: R02-S2
+  description: 欠けたartifact・digest違い・未完了run・許可外loaderをfreezeできない
+  checks:
+  - tests/integration/test_lineage.py::test_freeze_refuses_missing_artifact
+  - tests/integration/test_lineage.py::test_freeze_refuses_digest_mismatch
+  - tests/integration/test_lineage.py::test_freeze_refuses_unfinished_run
+  - tests/integration/test_lineage.py::test_freeze_refuses_disallowed_loader
+- id: R02-S3
+  description: raw/checkpoint/モデルの1byte変更を検出し拒否（X06）
+  checks:
+  - tests/scenarios/test_candidate_integrity.py::test_one_byte_change_is_detected_everywhere
+- id: R02-S4
+  description: candidateからrawまで辿れ、OpenLineage schemaに適合するeventと独自facetを保存
+  checks:
+  - tests/integration/test_lineage.py::test_lineage_traces_candidate_to_raw
+  - tests/integration/test_lineage.py::test_openlineage_events_follow_the_spec
+- id: R02-S5
+  description: Model Cardの数値がrun/評価証拠と一致し、限界とunknownを記す
+  checks:
+  - tests/unit/test_model_card.py::test_card_numbers_come_from_evidence
+  - tests/unit/test_model_card.py::test_card_states_limits_and_unknowns
+- id: R02-S6
+  description: MLflowだけにない変換・feedback由来も表現できる
+  checks:
+  - tests/integration/test_lineage.py::test_feedback_to_next_run_is_representable
+- id: R02-S7
+  description: 探索用の問い合わせ関数
+  checks:
+  - tests/integration/test_lineage.py::test_lineage_query_functions
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_lineage.py
+  - tests/scenarios/test_candidate_integrity.py
+  - tests/unit/test_model_card.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/R02.json
+notes:
+- 並列開発（ADR-0014）：R01とpipelinedで同時開発し、TrackingStore interface（InMemoryTracking）に対して実装。doneはR01の後

@@ -1,0 +1,75 @@
+# Task H08 — see docs/dev/plan/m5.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H08
+title: harnessの強化（gitの安全な呼出し・.gitへの書込み拒否・bytecode・ネストしたproject）
+milestone: M5
+depends_on:
+- H01
+- H04
+- L03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/snapshot.py
+- src/mlops_factory/loops/checks.py
+- src/mlops_factory/loops/protected.py
+- src/mlops_factory/testing/kits/loops.py
+- src/mlops_factory/loops/factory/controller.py
+- src/mlops_factory/loops/factory/workspace.py
+- tests/integration/test_harness_hardening.py
+- docs/dev/adr/0060-*
+inputs:
+- docs/dev/plan/m5.md#H08
+- docs/dev/adr/0059-m5-plan.md
+- docs/dev/adr/0056-factory-improvement-loop.md
+- docs/dev/adr/0001-project-boundary-and-storage.md
+- docs/dev/adr/0031-bounded-dev-loop.md
+- src/mlops_factory/snapshot.py
+- src/mlops_factory/loops/
+- .claude/loop-settings.json
+outputs:
+- snapshotのgit呼出しを安全な設定で行う（fsmonitor・hooks・untracked cache・filter・includeを無効化し、system/globalの設定を読まず、optional lockを取らない）。危険な設定を持つ作業木は拒否する
+- 開発loopが`.git`の制御file（config・hooks・info・alternates）を保護版として固定し、変更を検出する。loop settingsで`.git`への書込みを拒否する（`.claude/loop-settings.json`は共有file。主セッションが入れる）
+- pytestのfast checkがbytecodeを書かない
+- git-ignoredなdirectoryの中のprojectは、directoryの走査に切り替えてsnapshotが空にならない
+- L03の実CLIの封じ込め（`REAL_CLI_ALLOWED = False`）を、強化の確認（上記の強化が入っていること）に置き換える
+- docs/dev/adr/0060-harness-hardening.md
+acceptance_scenarios:
+- id: H08-S1
+  description: '`.git/config`にcore.fsmonitor・core.hooksPath・filter・includeを置いた作業木でsnapshotを取っても、設定されたcommandは実行されず、危険な設定の作業木は理由付きで拒否される'
+  checks:
+  - tests/integration/test_harness_hardening.py::test_snapshot_never_runs_repository_configured_commands
+- id: H08-S2
+  description: loop settingsが`.git`への書込みを拒否し、開発loopが`.git`の制御fileの変更を保護版の変更として止まる
+  checks:
+  - tests/integration/test_harness_hardening.py::test_git_control_files_are_protected_during_a_loop
+- id: H08-S3
+  description: pytestのfast checkはbytecodeを書かず、1回目が失敗した後の2回目の試行が禁止fileで拒否されずに完了する
+  checks:
+  - tests/integration/test_harness_hardening.py::test_fast_checks_write_no_bytecode_and_a_second_attempt_completes
+- id: H08-S4
+  description: git-ignoredなdirectoryの中のprojectのsnapshotは空にならず、diffの検査が変更を見る
+  checks:
+  - tests/integration/test_harness_hardening.py::test_nested_project_in_an_ignored_directory_is_walked
+- id: H08-S5
+  description: L03は、強化が入っている時だけ実CLIの比較を受け付け、強化が欠けていれば拒否する（実CLIは呼ばない）
+  checks:
+  - tests/integration/test_harness_hardening.py::test_factory_loop_admits_a_real_cli_only_with_the_hardened_harness
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_harness_hardening.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/H08.json
+notes:
+- 2026-11-19に定義（M4のL03で見つかった課題、ADR-0059、ADR-0056の統合項目3–5）
+- snapshot・checks・protectedを変えるので、主セッションがH01・H04・L03（と関係するtask）を再検証する

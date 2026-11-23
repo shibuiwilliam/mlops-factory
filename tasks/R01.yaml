@@ -1,0 +1,81 @@
+# Task R01 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: R01
+title: MLflow TrackingとModel Registry
+milestone: M1
+depends_on:
+- B02
+- W01
+- D02
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/tracking/**
+- tests/integration/test_tracking.py
+- tests/scenarios/test_mlflow_recovery.py
+- docs/dev/adr/0015-*
+- docs/user/runbooks/mlflow.md
+- tests/integration/test_tracking_ownership.py
+inputs:
+- docs/dev/plan/m1.md#R01
+- docs/design/03-stack.md
+- src/mlops_factory/interfaces/tracking.py
+- src/mlops_factory/control/ledger.py
+outputs:
+- tracking/mlflow_adapter.py（TrackingStore実装、冪等なrun・version登録、照合）
+- tracking/server.py（loopback server）
+- docs/dev/adr/0015-mlflow-tracking.md
+- docs/user/runbooks/mlflow.md
+acceptance_scenarios:
+- id: R01-S1
+  description: 基準/比較/失敗/取消の各runがUIとAPIから辿れる
+  checks:
+  - tests/integration/test_tracking.py::test_baseline_comparison_failed_and_cancelled_runs_are_traceable
+  - tests/integration/test_tracking.py::test_ui_and_rest_api_serve_the_runs
+- id: R01-S2
+  description: Registryの数値versionを解決でき、aliasの後日変更で固定candidateが変化しない
+  checks:
+  - tests/integration/test_tracking.py::test_numeric_version_resolves_and_alias_move_does_not_change_pinned
+- id: R01-S3
+  description: 再送で同じ論理trialが増殖しない
+  checks:
+  - tests/integration/test_tracking.py::test_resubmitting_a_trial_does_not_duplicate_runs
+- id: R01-S4
+  description: parameters・metrics・dataset参照・baseline・資源・失敗分類・signatureを記録
+  checks:
+  - tests/integration/test_tracking.py::test_run_records_params_metrics_datasets_resources_and_signature
+- id: R01-S5
+  description: MLflow停止・登録応答喪失でも制御台帳を保持し、照合で1論理run/versionへ対応付け（X05）
+  checks:
+  - tests/scenarios/test_mlflow_recovery.py::test_tracking_down_keeps_control_ledger_and_reconciles
+  - tests/scenarios/test_mlflow_recovery.py::test_lost_registration_response_maps_to_one_version
+- id: R01-S6
+  description: serverはloopbackのみ・専用SQLite、使用中portでは他プロセスを止めずに失敗
+  checks:
+  - tests/integration/test_tracking.py::test_server_binds_loopback_and_refuses_busy_port
+- id: R01-S7
+  description: 共有TrackingStore interfaceを満たす
+  checks:
+  - tests/integration/test_tracking.py::test_adapter_satisfies_tracking_store_protocol
+- id: R01-S8
+  description: 複製したproject（.factoryごとの複製・backupの復元）から元のprojectのMLflow serverを止めない（S04レビューからの申し送り、2026-11-15）
+  checks:
+  - tests/integration/test_tracking_ownership.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_tracking.py
+  - tests/scenarios/test_mlflow_recovery.py
+  - tests/integration/test_tracking_ownership.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/R01.json
+notes:
+- 並列開発（ADR-0014）：R02とpipelinedで同時開発。interfaceはsrc/mlops_factory/interfaces/tracking.py

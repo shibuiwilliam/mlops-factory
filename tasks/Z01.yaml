@@ -1,0 +1,61 @@
+# Task Z01 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Z01
+title: M7の依存と実行条件の実測（スパイク）
+milestone: M7
+depends_on:
+- K04
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/spike.py
+- tests/integration/test_z01_spike.py
+- docs/dev/report/m7-spike.md
+- docs/dev/report/m7-spike/**
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+outputs:
+- docs/dev/report/m7-spike.md（項目ごとに measured / not_measured / failed、コマンド、終了コード、環境）
+- 採用する版の候補と、採否を決める測定値（lockは変えない。lockの変更はM01・J01・N01・Y03が行う）
+acceptance_scenarios:
+- id: Z01-S1
+  description: 'Temporal: 取得方法・checksum・license、起動時間、idleと負荷時のRSS、再起動後の永続、kill -9後の回復、loopback限定の起動、workflowのsandboxでの工場module
+    import が、項目ごとに測定または未測定として記録されている'
+  checks:
+  - tests/integration/test_z01_spike.py
+- id: Z01-S2
+  description: 'Optuna・XGBoost・LightGBM・onnxruntime: arm64（可能ならx86_64）のwheel、libompの要否、スレッド制限、保存形式（pickleを使わない）、同seedの再現、import時間とRSSが記録されている'
+  checks:
+  - tests/integration/test_z01_spike.py
+- id: Z01-S3
+  description: Node・npm・TypeScript・Vite・Vitest・Playwrightの版、`npm ci`、build時間、browser取得の大きさが記録され、重すぎる項目には代替案（jsdomだけ等）が書かれている
+  checks:
+  - tests/integration/test_z01_spike.py
+- id: Z01-S4
+  description: モデル族ごと（sklearn木・線形、XGBoost、LightGBM、推薦の行列、CNN、MiniLM）の推論候補ライブラリの遅延・RSS・予測の一致が、V01の入力として記録されている
+  checks:
+  - tests/integration/test_z01_spike.py
+- id: Z01-S5
+  description: 新しい依存を足したlockが両environments（arm64・x86_64）で解決することを、複製したprojectで確認した記録がある（本体のuv.lockは変えない）
+  checks:
+  - tests/integration/test_z01_spike.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_z01_spike.py
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Z01.json
+notes:
+- 実測は`-m network`で人が明示して行い、その記録を検査する（verifyはnetworkなしで記録の形式と正直さを検査する）。未測定を測定済みと書かない
+- 測定値がprofileのRSS目標（lite 2 GiB）を超える見込みなら、予算の改定は人の決定として停止する（ADR-0067）
+- 2026-11-20に定義（ADR-0067）

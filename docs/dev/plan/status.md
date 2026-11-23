@@ -1,0 +1,110 @@
+# タスク状態（生成物）
+
+> `uv run factory task status --write`が`tasks/*.yaml`から生成する。手で編集しない。状態の正本は`tasks/<ID>.yaml`、完了証拠は`tasks/evidence/<ID>.json`。
+
+| ID | タスク | 計画 | 状態 | 依存 | 証拠 |
+|---|---|---|---|---|---|
+| B01 | project境界とMac診断 | [m0.md](m0.md) | done |  | [B01](../../../tasks/evidence/B01.json) |
+| B02 | 依存lockとCPUスパイク | [m0.md](m0.md) | done | B01 | [B02](../../../tasks/evidence/B02.json) |
+| C01 | 契約とmanifestのschema | [m0.md](m0.md) | done | B02 | [C01](../../../tasks/evidence/C01.json) |
+| C02 | case契約と操作ポリシー | [m0.md](m0.md) | done | C01 | [C02](../../../tasks/evidence/C02.json) |
+| H01 | コマンドと証拠生成のハーネス | [m0.md](m0.md) | done | B02、C01 | [H01](../../../tasks/evidence/H01.json) |
+| H02 | Claude Code adapter・hook・最小権限 | [m0.md](m0.md) | done | C02、H01 | [H02](../../../tasks/evidence/H02.json) |
+| H03 | fixtures、故障注入、検査の階層 | [m0.md](m0.md) | done | H01 | [H03](../../../tasks/evidence/H03.json) |
+| W01 | 永続台帳と状態遷移 | [m1.md](m1.md) | done | C01、C02、H03 | [W01](../../../tasks/evidence/W01.json) |
+| W02 | 制限付きjob executor | [m1.md](m1.md) | done | W01、H01 | [W02](../../../tasks/evidence/W02.json) |
+| W03 | 予算予約・費用・停止 | [m1.md](m1.md) | done | W01、W02 | [W03](../../../tasks/evidence/W03.json) |
+| W04 | outbox・照合・再起動回復 | [m1.md](m1.md) | done | W01、W02、W03 | [W04](../../../tasks/evidence/W04.json) |
+| D01 | 公開資産取得と独自合成取引 | [m1.md](m1.md) | done | C02、H01、H03 | [D01](../../../tasks/evidence/D01.json) |
+| D02 | データ契約・分割・時点整合性 | [m1.md](m1.md) | done | D01、C01、H03 | [D02](../../../tasks/evidence/D02.json) |
+| D03 | 6ケースのEDA | [m1.md](m1.md) | done | D02 | [D03](../../../tasks/evidence/D03.json) |
+| P01 | DVCパイプラインとcache | [m1.md](m1.md) | done | D02、W02、H01 | [P01](../../../tasks/evidence/P01.json) |
+| R01 | MLflow TrackingとModel Registry | [m1.md](m1.md) | done | B02、W01、D02 | [R01](../../../tasks/evidence/R01.json) |
+| R02 | 候補固定・リネージ・Model Card | [m1.md](m1.md) | done | R01、P01、C01 | [R02](../../../tasks/evidence/R02.json) |
+| H06 | サブエージェントによる並列開発のハーネス（追加タスク） | [m1.md](m1.md) | done | H02、H03 | [H06](../../../tasks/evidence/H06.json) |
+| U01 | 異常検知の基準・比較・推論 | [m2.md](m2.md) | done | D03、P01、R01 | [U01](../../../tasks/evidence/U01.json) |
+| G01 | dev評価と品質ゲート | [m2.md](m2.md) | done | U01、R02、C02 | [G01](../../../tasks/evidence/G01.json) |
+| G02 | 固定版の受入評価器 | [m2.md](m2.md) | done | G01、R02、W03 | [G02](../../../tasks/evidence/G02.json) |
+| G03 | 人の配備許可と取消 | [m2.md](m2.md) | done | G02、C02、W01 | [G03](../../../tasks/evidence/G03.json) |
+| S01 | 共通Predictorとオンライン推論 | [m2.md](m2.md) | done | U01、R02、H01 | [S01](../../../tasks/evidence/S01.json) |
+| S02 | 推論イベント・冪等性・durable記録 | [m2.md](m2.md) | done | S01、W01 | [S02](../../../tasks/evidence/S02.json) |
+| S03 | バッチ推論と再開 | [m2.md](m2.md) | done | S01、S02、W02 | [S03](../../../tasks/evidence/S03.json) |
+| S04 | 起動・停止・再起動の統合 | [m2.md](m2.md) | done | W04、S01、S02、S03、R01 | [S04](../../../tasks/evidence/S04.json) |
+| S05 | Blue-Green、route切替、rollback | [m2.md](m2.md) | done | S03、S04、G03 | [S05](../../../tasks/evidence/S05.json) |
+| H04 | 上限付きのClaude開発ループ | [m2.md](m2.md) | done | H02、H03、W03、S04 | [H04](../../../tasks/evidence/H04.json) |
+| H05 | ハーネスの観測と失敗の回帰化 | [m2.md](m2.md) | done | H04 | [H05](../../../tasks/evidence/H05.json) |
+| T02 | M2の全件回帰検査 | [m2.md](m2.md) | done | U01、G01、G02、G03、S01、S02、S03、S04、S05、H04、H05 | [T02](../../../tasks/evidence/T02.json) |
+| U02 | 不正検知 | [m3.md](m3.md) | done | D03、G01、G02、S01、S02、S03、S04、U01 | [U02](../../../tasks/evidence/U02.json) |
+| U03 | 時系列需要予測 | [m3.md](m3.md) | done | D03、G01、G02、S01、S02、S03、S04、U01 | [U03](../../../tasks/evidence/U03.json) |
+| U04 | レコメンデーション | [m3.md](m3.md) | done | D03、G01、G02、S01、S02、S03、S04、U01 | [U04](../../../tasks/evidence/U04.json) |
+| U05 | 画像認識 | [m3.md](m3.md) | done | B02、D03、G01、G02、S01、S02、S03、S04、U01 | [U05](../../../tasks/evidence/U05.json) |
+| U06 | 自然言語処理 | [m3.md](m3.md) | done | B02、D03、G01、G02、S01、S02、S03、S04、U01 | [U06](../../../tasks/evidence/U06.json) |
+| G04 | 受入評価の5ケース対応 | [m3.md](m3.md) | done | G01、G02、G03 | [G04](../../../tasks/evidence/G04.json) |
+| U07 | M3の縦断 | [m3.md](m3.md) | done | G04、U02、U03、U04、U05、U06 | [U07](../../../tasks/evidence/U07.json) |
+| S07 | 推論記録の入力digestを鍵付きにする（U06のレビューから追加） | [m3.md](m3.md) | done | S02、U06 | [S07](../../../tasks/evidence/S07.json) |
+| T03 | M3の全件回帰 | [m3.md](m3.md) | done | G04、U02、U03、U04、U05、U06、U07、S07 | [T03](../../../tasks/evidence/T03.json) |
+| S06 | 安定割付とA/B統計判定 | [m4.md](m4.md) | done | S02、S05、U04、U05、U06、G01 | [S06](../../../tasks/evidence/S06.json) |
+| S08 | supervisorとrelease controllerのつなぎ（追加タスク） | [m4.md](m4.md) | done | S04、S05 | [S08](../../../tasks/evidence/S08.json) |
+| S09 | オンラインのA/B割付と記録の一致（追加タスク） | [m4.md](m4.md) | done | S06、S08、G03 | [S09](../../../tasks/evidence/S09.json) |
+| F01 | 遅延ラベルと新しいデータsnapshot | [m4.md](m4.md) | done | S02、S03、U02、U03、U04、U05、U06、W04 | [F01](../../../tasks/evidence/F01.json) |
+| F02 | Human-in-the-loopのレビュー画面 | [m4.md](m4.md) | done | F01、G03 | [F02](../../../tasks/evidence/F02.json) |
+| L01 | 内側の実験ループ | [m4.md](m4.md) | done | H04、H05、W03、G02、U01、U02、U03、U04、U05、U06 | [L01](../../../tasks/evidence/L01.json) |
+| L02 | 外側の運用・診断ループ | [m4.md](m4.md) | done | L01、F01、F02、S06、O02、O03 | [L02](../../../tasks/evidence/L02.json) |
+| L03 | 工場自体を改善するループ | [m4.md](m4.md) | done | H05、L01、L02 | [L03](../../../tasks/evidence/L03.json) |
+| O02 | ドリフト検知の基盤（追加タスク） | [m4.md](m4.md) | done | D03、S02、S03、G01 | [O02](../../../tasks/evidence/O02.json) |
+| O03 | 6ケースのドリフトのユースケースと再生シナリオ（追加タスク） | [m4.md](m4.md) | done | O02、F01、U02、U03、U04、U05、U06 | [O03](../../../tasks/evidence/O03.json) |
+| O01 | 製品と工場の可観測性 | [m4.md](m4.md) | done | S04、S06、S09、F01、F02、L01、L02、O02 | [O01](../../../tasks/evidence/O01.json) |
+| H07 | テストの実行時間の測定と短縮（追加タスク） | [m4.md](m4.md) | done | S06、S08、S09、F01、F02、L01、L02、L03、O01、O03 | [H07](../../../tasks/evidence/H07.json) |
+| T04 | M4の全件回帰検査 | [m4.md](m4.md) | done | S06、S08、S09、F01、F02、L01、L02、L03、O01、O02、O03、E01、E02、E03、E04、H07 | [T04](../../../tasks/evidence/T04.json) |
+| E01 | 説明の契約と共通library（追加タスク） | [m4.md](m4.md) | done | U01、G01、R02、S01 | [E01](../../../tasks/evidence/E01.json) |
+| E02 | 5ケースの説明単位（追加タスク） | [m4.md](m4.md) | done | E01、G04、U02、U03、U04、U05、U06 | [E02](../../../tasks/evidence/E02.json) |
+| E03 | 説明の証拠化と表示（追加タスク） | [m4.md](m4.md) | done | E01、G03、R02 | [E03](../../../tasks/evidence/E03.json) |
+| E04 | オンラインの説明（追加タスク） | [m4.md](m4.md) | done | E02、S01、S02 | [E04](../../../tasks/evidence/E04.json) |
+| Q01 | crashと整合性の総合試験 | [m5.md](m5.md) | done | S06、F01、L01、L02、O01 | [Q01](../../../tasks/evidence/Q01.json) |
+| Q02 | セキュリティとisolated評価profile | [m5.md](m5.md) | done | H02、G02、G03、F02、Q01 | [Q02](../../../tasks/evidence/Q02.json) |
+| Q03 | Mac性能・資源・再現性 | [m5.md](m5.md) | done | U01、U02、U03、U04、U05、U06、S05、S06、Q02 | [Q03](../../../tasks/evidence/Q03.json) |
+| Q04 | 全ケース受入・runbook・検証報告 | [m5.md](m5.md) | done | H08、Q01、Q02、Q03 | [Q04](../../../tasks/evidence/Q04.json) |
+| H08 | harnessの強化（gitの安全な呼出し・bytecode・ネストしたproject）（追加タスク） | [m5.md](m5.md) | done | H01、H04、L03 | [H08](../../../tasks/evidence/H08.json) |
+| T05 | M5の全件回帰検査 | [m5.md](m5.md) | done | H08、Q01、Q02、Q03、Q04、T04 | [T05](../../../tasks/evidence/T05.json) |
+| K01 | 配置の分離（docs・ルート・scripts）（追加タスク） | [m6.md](m6.md) | done | Q04 | [K01](../../../tasks/evidence/K01.json) |
+| K02 | コードの境界（共有部の抽出とtest補助の移設）（追加タスク） | [m6.md](m6.md) | done | K01 | [K02](../../../tasks/evidence/K02.json) |
+| K03 | 資料の分類表と混在の防止（追加タスク） | [m6.md](m6.md) | done | K02 | [K03](../../../tasks/evidence/K03.json) |
+| K04 | 入口の整理（CLI・文書・Makefile）（追加タスク） | [m6.md](m6.md) | done | K03 | [K04](../../../tasks/evidence/K04.json) |
+| T06 | M6の全件回帰検査 | [m6.md](m6.md) | done | K01、K02、K03、K04、T05 | [T06](../../../tasks/evidence/T06.json) |
+| Z01 | M7の依存と実行条件の実測（スパイク） | [m7.md](m7.md) | done | K04 | [Z01](../../../tasks/evidence/Z01.json) |
+| H09 | M7の土台（snapshot・分類・doctor・Makefile・ルートdir） | [m7.md](m7.md) | done | Z01 | [H09](../../../tasks/evidence/H09.json) |
+| C03 | 契約の新版（candidate.v2・experiment契約v2・pipeline仕様・trial.v2） | [m7.md](m7.md) | done | Z01 | [C03](../../../tasks/evidence/C03.json) |
+| M01 | 表形式モデルのdependency group（XGBoost・LightGBM）と保存・読込 | [m7.md](m7.md) | done | Z01、C03 | [M01](../../../tasks/evidence/M01.json) |
+| M02 | 不正検知にXGBoost・LightGBMの候補を追加 | [m7.md](m7.md) | done | M01、V02、C03 | [M02](../../../tasks/evidence/M02.json) |
+| M03 | 需要予測にLightGBM・XGBoostの候補を追加 | [m7.md](m7.md) | done | M01、V02、C03、M02 | [M03](../../../tasks/evidence/M03.json) |
+| V01 | 推論backendの選定基準と共通の契約 | [m7.md](m7.md) | done | Z01、C03 | [V01](../../../tasks/evidence/V01.json) |
+| V02 | 表形式・推薦・sklearnのbackend実装 | [m7.md](m7.md) | done | V01、M01 | [V02](../../../tasks/evidence/V02.json) |
+| V03 | 画像・NLPのbackend実装（PyTorchとONNX Runtimeを測定して選ぶ） | [m7.md](m7.md) | done | V01 | [V03](../../../tasks/evidence/V03.json) |
+| V04 | 非同期推論API（job方式）とオンライン・バッチ一致 | [m7.md](m7.md) | done | J05、V02 | [V04](../../../tasks/evidence/V04.json) |
+| J01 | Temporalのローカル実行基盤（取得・起動・停止・診断） | [m7.md](m7.md) | done | Z01、H09 | [J01](../../../tasks/evidence/J01.json) |
+| J02 | workflow契約・stage activity・stage cache | [m7.md](m7.md) | done | J01、C03 | [J02](../../../tasks/evidence/J02.json) |
+| J03 | ケースpipelineのworkflowと台帳の整合 | [m7.md](m7.md) | done | J02 | [J03](../../../tasks/evidence/J03.json) |
+| J04 | pipelineの切替とDVCの退役（同値の検査つき） | [m7.md](m7.md) | done | J03、C03、M02 | [J04](../../../tasks/evidence/J04.json) |
+| J05 | バッチ推論のworkflow | [m7.md](m7.md) | done | J03 | [J05](../../../tasks/evidence/J05.json) |
+| N01 | Optunaの探索基盤（探索空間・study・目的関数） | [m7.md](m7.md) | done | Z01、C03 | [N01](../../../tasks/evidence/N01.json) |
+| N02 | 実験loopへのOptuna統合（trialをworkflowで実行） | [m7.md](m7.md) | done | N01、J03 | [N02](../../../tasks/evidence/N02.json) |
+| N03 | 探索の証拠・再現・過学習の限界の記録 | [m7.md](m7.md) | done | N02 | [N03](../../../tasks/evidence/N03.json) |
+| Y01 | コンソールのbackend基盤（FastAPI・認証・Origin/CSRF・OpenAPI） | [m7.md](m7.md) | done | H09 | [Y01](../../../tasks/evidence/Y01.json) |
+| Y02 | コンソールの読取りAPI（既存の領域） | [m7.md](m7.md) | done | Y01 | [Y02](../../../tasks/evidence/Y02.json) |
+| Y03 | TypeScriptフロントエンドの基盤（build・型付きclient・配信） | [m7.md](m7.md) | done | Y01、H09 | [Y03](../../../tasks/evidence/Y03.json) |
+| Y04 | コンソールの画面（モデル・release・推論・監視・台帳） | [m7.md](m7.md) | done | Y02、Y03 | [Y04](../../../tasks/evidence/Y04.json) |
+| Y05 | コンソールの画面（pipeline・探索・非同期job） | [m7.md](m7.md) | done | Y04、J03、N02、V04 | [Y05](../../../tasks/evidence/Y05.json) |
+| Y06 | コンソールの操作（停止・再開・取消・permit・review）と監査 | [m7.md](m7.md) | done | Y04、J03 | [Y06](../../../tasks/evidence/Y06.json) |
+| Y07 | コンソールの実ブラウザ検査・security検査・利用者向け手順書 | [m7.md](m7.md) | done | Y05、Y06 | [Y07](../../../tasks/evidence/Y07.json) |
+| Q05 | M7の故障注入・資源の実測・再現 | [m7.md](m7.md) | done | J04、J05、N03、V03、V04、M02、M03、Y07 | [Q05](../../../tasks/evidence/Q05.json) |
+| K05 | M7の文書の整備（結果の記録・利用者向け手順・引継ぎ） | [m7.md](m7.md) | done | Z01、J04、J05、N03、M02、M03、V03、V04、Y07、Q05 | [K05](../../../tasks/evidence/K05.json) |
+| T07 | M7の全件回帰検査 | [m7.md](m7.md) | done | Z01、H09、C03、M01、M02、M03、V01、V02、V03、V04、J01、J02、J03、J04、J05、N01、N02、N03、Y01、Y02、Y03、Y04、Y05、Y06、Y07、Q05、K05 | [T07](../../../tasks/evidence/T07.json) |
+| H10 | M8の土台（milestone M8・planの検査・v1ガードの更新） | [m8.md](m8.md) | done | K05 | [H10](../../../tasks/evidence/H10.json) |
+| Y08 | コンソールのbackend：読取りをセッションなしで許す（書込みは従来どおり） | [m8.md](m8.md) | done | H10、Y06 | [Y08](../../../tasks/evidence/Y08.json) |
+| Y09 | コンソールのfrontend：ログインなしで開いて全画面が見える（操作の時だけログイン） | [m8.md](m8.md) | done | Y08 | [Y09](../../../tasks/evidence/Y09.json) |
+| Y10 | コンソールの実ブラウザ検査・security検査（認証なし閲覧） | [m8.md](m8.md) | done | Y08、Y09 | [Y10](../../../tasks/evidence/Y10.json) |
+| Y11 | コンソール：actor未登録でも閲覧の起動ができる | [m8.md](m8.md) | done | Y08 | [Y11](../../../tasks/evidence/Y11.json) |
+| K06 | M8の文書の整備（ADR・設計・利用者向け手順・README・結果の記録） | [m8.md](m8.md) | done | Y08、Y09、Y10、Y11 | [K06](../../../tasks/evidence/K06.json) |
+| T08 | M8の全件回帰検査 | [m8.md](m8.md) | done | H10、Y08、Y09、Y10、K06、Y11 | [T08](../../../tasks/evidence/T08.json) |
+
+集計：done 102

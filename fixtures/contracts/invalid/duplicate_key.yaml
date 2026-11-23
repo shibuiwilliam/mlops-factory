@@ -1,0 +1,4 @@
+# expect: duplicate YAML key
+schema_version: factory.contract.business/v1
+case: anomaly
+case: fraud

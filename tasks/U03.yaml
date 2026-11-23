@@ -1,0 +1,102 @@
+# Task U03 — see docs/dev/plan/m3.md. Status is canonical here.
+schema_version: factory.task/v1
+id: U03
+title: 時系列需要予測（seasonal naive・lag/暦の回帰・rolling-origin）
+milestone: M3
+depends_on:
+- D03
+- G01
+- G02
+- S01
+- S02
+- S03
+- S04
+- U01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cases/forecast/**
+- src/mlops_factory/testing/forecast.py
+- pipelines/forecast/**
+- tests/integration/test_forecast.py
+- docs/dev/adr/0037-*
+inputs:
+- docs/dev/plan/m3.md#U03
+- docs/design/04-cases-data.md
+- docs/dev/adr/0034-m3-case-interfaces.md
+- src/mlops_factory/interfaces/cases.py
+- src/mlops_factory/cases/__init__.py
+- src/mlops_factory/cases/anomaly/
+- contracts/cases/forecast/*.yaml
+- docs/dev/adr/0011-splits-and-point-in-time.md
+outputs:
+- cases/forecast（時間軸検査・seasonal naive 168h基準・lag/rolling/暦のHistGradientBoostingRegressor・欠損lag時のfallback・Predictor・候補固定）
+- rolling-origin report（MAE/RMSE、時間block CI、曜日/時間帯別誤差、coverage）
+- pipelines/forecastのtrain/predict_dev
+- testing/forecast（一時project・smoke）
+- docs/dev/adr/0037-forecast-adapter.md
+acceptance_scenarios:
+- id: U03-S1
+  description: 日時indexの等間隔性・欠測時間・利用可能時刻を学習前に検査し、rollingの前に時間軸とshiftを確かめる（予測起点より後の値を変えても特徴は変わらない）
+  checks:
+  - tests/integration/test_forecast.py::test_time_axis_is_checked_before_training
+  - tests/integration/test_forecast.py::test_features_are_invariant_to_values_after_the_origin
+- id: U03-S2
+  description: 未来天気・`casual+registered`・予測対象区間の`cnt`を特徴に使うと拒否される。既知の将来暦は使える
+  checks:
+  - tests/integration/test_forecast.py::test_future_weather_and_target_components_are_refused
+- id: U03-S3
+  description: 週境界と欠測時間で、lagが欠けたときは固定のseasonal-naive fallbackを使い、未来の値で補間しない
+  checks:
+  - tests/integration/test_forecast.py::test_missing_lags_use_the_fixed_fallback_across_week_boundaries
+- id: U03-S4
+  description: rolling-origin reportがMAE主・RMSE副、時間block CI、曜日/時間帯別誤差、coverage（評価不能な欠測target）を出す
+  checks:
+  - tests/integration/test_forecast.py::test_rolling_origin_report_has_block_ci_slices_and_coverage
+- id: U03-S5
+  description: DVC pipelineで基準と比較を学習し、MLflowに証拠が揃い、再実行はcache hit
+  checks:
+  - tests/integration/test_forecast.py::test_pipeline_trains_baseline_and_comparison_with_mlflow_evidence
+- id: U03-S6
+  description: 固定候補をPredictorとしてloadし、入出力schemaは`interfaces/cases.py`と同一。不正な入力（起点以後の履歴、暦と起点の不一致、horizon≠1、時刻の重複・逆順、上限超の履歴）を拒否する
+  checks:
+  - tests/integration/test_forecast.py::test_frozen_candidate_loads_with_the_interface_schemas
+  - tests/integration/test_forecast.py::test_invalid_requests_are_rejected
+- id: U03-S7
+  description: devの行から規則F1–F3で組んだrequestをPredictorで推論した値がpipelineのdev予測fileと一致する（batchでも起点より後の値を使わない）
+  checks:
+  - tests/integration/test_forecast.py::test_predictor_on_built_requests_matches_dev_predictions
+- id: U03-S8
+  description: オンラインHTTP（S01）で推論し推論記録（S02）がdurableになり、batch（S03）が同じ値を出力する
+  checks:
+  - tests/integration/test_forecast.py::test_online_records_and_batch_agree
+- id: U03-S9
+  description: make smoke CASE=forecastが小fixtureで縦断する
+  checks:
+  - tests/integration/test_forecast.py::test_smoke_forecast_runs_end_to_end
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_forecast.py
+- name: real forecast pipeline
+  kind: factory
+  args:
+  - pipeline
+  - run
+  - --case
+  - forecast
+budget:
+  max_minutes: 20
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/U03.json
+notes:
+- M3 batch 1（G04・U02–U06を並列開発、ADR-0014・ADR-0034）。入出力は`interfaces/cases.py`で固定済み
+- m3.mdの直列（U02→U03→…）は、共通の入口（ADR-0034）と入出力の固定により並列化した。順序の正本は依存ID
+- 受入評価の縦断（G02+G04）はU07で行う

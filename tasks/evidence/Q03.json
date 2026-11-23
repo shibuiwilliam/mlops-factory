@@ -1,0 +1,101 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Q03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:93db5f21f7a6a74b7f97240b8c5f3ef6a31e2251602046a89286921ce8d185a9",
+  "source_digest": "sha256:da33074736f712ac19f0a2d0bbe04db3efef2c8eb5e7410eab328c45566068a3",
+  "code_digest": "sha256:023ac6b5c0a42145c35e2b0e6fff11e0b60223ef71bdac9cfa1e414645ad54d8",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-18T22:39:28.763667Z",
+  "ended_at": "2026-11-18T22:39:48.017803Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_bench.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpp8wvqccn/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 18.936,
+      "log_ref": ".factory/evidence/Q03/logs/20261118T223928763667-3451028a-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Q03-S1",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q03-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q03-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q03-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "U01": "done",
+    "U02": "done",
+    "U03": "done",
+    "U04": "done",
+    "U05": "done",
+    "U06": "done",
+    "S05": "done",
+    "S06": "done",
+    "Q02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 19.178,
+    "cpu_seconds": 21.653,
+    "tests": 4.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_bench.py"
+      ],
+      "run": [
+        "tests/integration/test_bench.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Q03/verify-20261118T223948017803Z-840fae4f.json"
+}

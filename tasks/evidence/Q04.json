@@ -1,0 +1,115 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Q04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:b844c370ca2d9f299ed7440b9a3190086dfed2ca9c1ac7facc3c2dea2f5f8862",
+  "source_digest": "sha256:76ca0a22327139c7d7410558929e7405ab778d062932b8a10409c52c80e57aa0",
+  "code_digest": "sha256:023ac6b5c0a42145c35e2b0e6fff11e0b60223ef71bdac9cfa1e414645ad54d8",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-18T22:39:48.866137Z",
+  "ended_at": "2026-11-18T22:39:54.072271Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_q04_coverage.py",
+        "tests/integration/test_q04_report.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp82eb3b0r/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.982,
+      "log_ref": ".factory/evidence/Q04/logs/20261118T223948866137-b0c24dca-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Q04-S1",
+      "status": "pass",
+      "tests_matched": 28,
+      "tests_passed": 28,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q04-S2",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q04-S3",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q04-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q04-S5",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Q04-S6",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H08": "done",
+    "Q01": "done",
+    "Q02": "done",
+    "Q03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 5.129,
+    "cpu_seconds": 6.978,
+    "tests": 39.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_q04_coverage.py",
+        "tests/integration/test_q04_report.py"
+      ],
+      "run": [
+        "tests/unit/test_q04_coverage.py",
+        "tests/integration/test_q04_report.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Q04/verify-20261118T223954072271Z-001c6f61.json"
+}

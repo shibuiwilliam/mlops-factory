@@ -1,0 +1,74 @@
+# Task W01 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: W01
+title: 永続台帳と状態遷移
+milestone: M1
+depends_on:
+- C01
+- C02
+- H03
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/control/**
+- tests/**
+- docs/dev/adr/0009-*
+- tests/integration/test_ledger.py
+inputs:
+- docs/dev/plan/m1.md#W01
+- docs/dev/plan/state-machines.md
+- docs/dev/plan/design-decisions.md#2.1
+outputs:
+- control/db.py（WAL・FULL sync・IMMEDIATE tx・migration checksum）
+- control/migrations/0001_ledger.sql
+- control/ledger.py（jobs/trials/requests/events/outbox/idempotency）
+acceptance_scenarios:
+- id: W01-S1
+  description: 同時送信でも1論理job、同一key/異なるpayloadは409相当
+  checks:
+  - tests/integration/test_ledger.py::test_concurrent_submissions_create_one_job
+  - tests/integration/test_ledger.py::test_same_key_different_payload_is_conflict
+- id: W01-S2
+  description: 状態versionのcompare-and-swapは1者だけが勝ち、違法な遷移を拒否
+  checks:
+  - tests/integration/test_ledger.py::test_compare_and_swap_has_one_winner
+  - tests/integration/test_ledger.py::test_illegal_transitions_rejected
+- id: W01-S3
+  description: 取消後の遅着成功を上書きせず監査に残す
+  checks:
+  - tests/integration/test_ledger.py::test_late_success_after_cancel_is_rejected_and_audited
+  - tests/integration/test_ledger.py::test_cancel_of_planned_job_is_immediate
+- id: W01-S4
+  description: 状態と監査イベントが片方だけ更新されない
+  checks:
+  - tests/integration/test_ledger.py::test_state_and_audit_never_diverge
+- id: W01-S5
+  description: DB再起動で状態が残り、migrationは冪等で改変を拒否
+  checks:
+  - tests/integration/test_ledger.py::test_restart_keeps_state_and_migrations_are_idempotent
+  - tests/integration/test_ledger.py::test_changed_migration_is_refused
+- id: W01-S6
+  description: 監査はappend-onlyで、trigger回避の改変もhash chainで検出
+  checks:
+  - tests/integration/test_ledger.py::test_events_are_append_only_and_chain_detects_bypass
+- id: W01-S7
+  description: ジョブ状態と製品の改善要求状態を分ける
+  checks:
+  - tests/integration/test_ledger.py::test_request_state_is_separate_from_job_state
+  - tests/integration/test_ledger.py::test_trial_spec_is_immutable
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_ledger.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/W01.json
+notes:
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

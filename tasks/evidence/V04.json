@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:75ed7a52d318e163c788b86c7022594c2c9fc531fe718e120088eb2e611f2ba7",
+  "source_digest": "sha256:b4a74520d690dc0e3941653b8141ad8b89d98dc26fac29a2839b32fe3a414012",
+  "code_digest": "sha256:7367eda2c3eed86be0311ad239b521830f65176e3d2979857587168fc4bee267",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-21T06:10:40.352424Z",
+  "ended_at": "2026-11-21T06:14:02.687404Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v04_async_inference.py",
+        "tests/integration/test_v04_async_inference.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpwrijj5cs/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 192.545,
+      "log_ref": ".factory/evidence/V04/logs/20261121T061040352424-9d20b0db-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V04-S1",
+      "status": "pass",
+      "tests_matched": 12,
+      "tests_passed": 12,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V04-S2",
+      "status": "pass",
+      "tests_matched": 12,
+      "tests_passed": 12,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V04-S3",
+      "status": "pass",
+      "tests_matched": 71,
+      "tests_passed": 71,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "J05": "done",
+    "V02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 201.963,
+    "cpu_seconds": 63.415,
+    "tests": 83.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v04_async_inference.py",
+        "tests/integration/test_v04_async_inference.py"
+      ],
+      "run": [
+        "tests/unit/test_v04_async_inference.py",
+        "tests/integration/test_v04_async_inference.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V04/verify-20261121T061402687404Z-975d1d40.json"
+}

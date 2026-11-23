@@ -1,0 +1,32 @@
+# recommendation / business contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.business/v1
+case: recommendation
+owner:
+  role: business_owner
+  name: local-operator
+decision: 次の買物かごに入りそうな商品Top-10を提示する
+objective: 過去人気順よりRecall@10とNDCG@10を高める
+target_population: UCI Online Retail（英国の小売、2010-12〜2011-12）の顧客
+current_method: train期間の人気順
+primary_metric:
+  name: recall_at_10
+  direction: maximize
+  unit: ratio
+  definition: 次basketの商品のうちTop-10に含まれる割合（顧客平均）
+secondary_metrics:
+- name: ndcg_at_10
+  direction: maximize
+  unit: ratio
+  definition: NDCG@10（二値relevance）
+- name: catalog_coverage
+  direction: maximize
+  unit: ratio
+  definition: 推薦に現れた商品のtrain catalogに対する割合
+loss_assumptions: []
+non_applicable_uses:
+- 実利用者のCTR向上の主張
+- 価格・在庫の決定
+prohibited_uses:
+- 個人への与信・処遇
+- 顧客の再識別

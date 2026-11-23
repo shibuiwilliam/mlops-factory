@@ -1,0 +1,111 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "W04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:6d978ba2cc354205b0b2afdfe73568bb1c43ae55749c8c7676a59fa0610a0be9",
+  "source_digest": "sha256:4f5a00bea09b8dadd394e9099968415601b035bae6682b4adfa9a403670ec20b",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-14T12:08:09.310547Z",
+  "ended_at": "2026-11-14T12:08:44.575071Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "8",
+        "tests/scenarios/test_recovery.py",
+        "tests/integration/test_m1_review_regressions.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp4hjj2cx0/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 33.643,
+      "log_ref": ".factory/evidence/W04/logs/20261114T120809-0-pytest.log"
+    },
+    {
+      "name": "audit chain",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "db",
+        "verify"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.555,
+      "log_ref": ".factory/evidence/W04/logs/20261114T120809-1-audit-chain.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "W04-S1",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "W04-S2",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "W04-S3",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "W04-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "W04-S5",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "W04-S6",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "W01": "done",
+    "W02": "done",
+    "W03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 35.21,
+    "cpu_seconds": 20.262,
+    "tests": 23.0
+  },
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/W04/verify-20261114T120844575071Z-641898ca.json"
+}

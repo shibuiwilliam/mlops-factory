@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "J02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:b62bce4e8f2ec38933dd0fe4c4417d127f7b40ed44e2397fc48a506ba256032d",
+  "source_digest": "sha256:c557319150055af358640b97893a312cfa12e0da9f337e953614683310df14d1",
+  "code_digest": "sha256:c1096054288f871214fc36fe92aa6395e9bb983e8bf603ba4f2108af19489a13",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T22:11:46.754935Z",
+  "ended_at": "2026-11-20T22:12:11.095877Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_j02_activities.py",
+        "tests/integration/test_j02_activities.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpb6so36y7/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 23.848,
+      "log_ref": ".factory/evidence/J02/logs/20261120T221146754935-a7d8f038-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "J02-S1",
+      "status": "pass",
+      "tests_matched": 34,
+      "tests_passed": 34,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J02-S2",
+      "status": "pass",
+      "tests_matched": 133,
+      "tests_passed": 133,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J02-S3",
+      "status": "pass",
+      "tests_matched": 34,
+      "tests_passed": 34,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "J01": "done",
+    "C03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 24.228,
+    "cpu_seconds": 80.444,
+    "tests": 167.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_j02_activities.py",
+        "tests/integration/test_j02_activities.py"
+      ],
+      "run": [
+        "tests/unit/test_j02_activities.py",
+        "tests/integration/test_j02_activities.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/J02/verify-20261120T221211095877Z-c3af3f1a.json"
+}

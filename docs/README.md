@@ -1,0 +1,26 @@
+# docs/ の案内：利用者と開発者
+
+この工場の文書は、**利用者**と**開発者**（工場自体を開発・検証する人とClaude Code）で分けてある（[ADR-0066](dev/adr/0066-separate-dev-and-user-materials.md)）。全ファイルの分類は[materials.md](dev/materials.md)。
+
+## 利用者
+
+1. [README](../README.md)：何ができるか、動かし方、現状と限界。
+2. [はじめて使う](user/guides/getting-started.md)：必要なもの、用語、最初の 30 分の手順、よくあるエラー。
+3. [サンプルを動かす](user/guides/samples.md)：6 ケースの小さな確認、`make demo` の待機、結果の読み方、通しの例。
+4. [ケース別の手順書](user/guides/cases/README.md)：6ケースの構築・学習・評価・実行・停止・削除（Claude Code 併用）。
+5. [応用](user/guides/advanced.md)：探索、実験ループ、バッチ推論、非同期の推論、管理コンソール。
+6. [運用のrunbook](user/runbooks/operations.md)：起動・停止・再開・rollback・人の承認・kill switch・復旧。ほかのrunbookは`docs/user/runbooks/`。
+7. [Data Card](user/cards/data/)：ケースごとのデータの出典・分割・EDAの要約。
+8. 結果と限界：[M7 の結果](dev/report/m7-results.md)、[実機確認の記録](dev/report/m7-usage-check.md)、[検証報告](dev/report/verification-report.md)（M5）、[ADR-0065](dev/adr/0065-m5-results.md)（M5）。
+
+## 開発者
+
+1. [DEVELOPMENT.md](../DEVELOPMENT.md)：開発者向けREADME（入口）。タスクの`verify`→`done`、検査の階層、並列開発、コードと資料の地図。
+2. [CLAUDE.md](../CLAUDE.md)：常に守る開発契約（Claude Codeがルートから読む）。
+3. [PLAN.md](dev/PLAN.md)：計画の索引。[タスク一覧](dev/plan/status.md)（生成物）、[M7の計画](dev/plan/m7.md)。
+4. [最新の引継ぎ](dev/handoff/)：状態・未解決・次の操作。
+5. [ADR](dev/adr/)・[開発のrunbook](dev/runbooks/parallel-development.md)・調査（`docs/dev/research/REPORT.md`、設計の根拠）。
+
+## 両方が参照する
+
+[docs/design/](design/01-purpose.md)：目的・資源・構成・ケース・契約・評価・推論・ハーネス・人・セキュリティ・コマンド・ドリフト検知・説明可能性の**仕様の正本**。

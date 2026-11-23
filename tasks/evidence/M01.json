@@ -1,0 +1,97 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "M01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:3b992c32f1a56be309937c0189983c38f782684109eca511e56ba7b1a1f15eb2",
+  "source_digest": "sha256:2864bb746b02f1d161943a5c6b862f3323ae666b36785169b1dc3210e13c776f",
+  "code_digest": "sha256:481ed8bf73de3dcf903b147179d57a7601496d82305408851b6158ded78e3f87",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-20T13:19:28.903465Z",
+  "ended_at": "2026-11-20T13:19:54.168188Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_m01_tabular_group.py",
+        "tests/integration/test_m01_boosters.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp38tahl6p/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 24.977,
+      "log_ref": ".factory/evidence/M01/logs/20261120T131928903465-62485524-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "M01-S1",
+      "status": "pass",
+      "tests_matched": 13,
+      "tests_passed": 13,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "M01-S2",
+      "status": "pass",
+      "tests_matched": 113,
+      "tests_passed": 113,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "M01-S3",
+      "status": "pass",
+      "tests_matched": 113,
+      "tests_passed": 113,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "M01-S4",
+      "status": "pass",
+      "tests_matched": 13,
+      "tests_passed": 13,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Z01": "done",
+    "C03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 25.146,
+    "cpu_seconds": 82.975,
+    "tests": 126.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_m01_tabular_group.py",
+        "tests/integration/test_m01_boosters.py"
+      ],
+      "run": [
+        "tests/unit/test_m01_tabular_group.py",
+        "tests/integration/test_m01_boosters.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/M01/verify-20261120T131954168188Z-a1176bde.json"
+}

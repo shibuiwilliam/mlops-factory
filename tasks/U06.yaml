@@ -1,0 +1,106 @@
+# Task U06 — see docs/dev/plan/m3.md. Status is canonical here.
+schema_version: factory.task/v1
+id: U06
+title: 自然言語処理（TF-IDF線形・凍結MiniLM分類器）
+milestone: M3
+depends_on:
+- B02
+- D03
+- G01
+- G02
+- S01
+- S02
+- S03
+- S04
+- U01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cases/nlp/**
+- src/mlops_factory/testing/nlp.py
+- pipelines/nlp/**
+- tests/integration/test_nlp.py
+- tests/security/test_nlp_text_never_leaks.py
+- docs/dev/adr/0040-*
+inputs:
+- docs/dev/plan/m3.md#U06
+- docs/design/04-cases-data.md
+- docs/design/10-security.md
+- docs/dev/adr/0034-m3-case-interfaces.md
+- src/mlops_factory/interfaces/cases.py
+- src/mlops_factory/cases/__init__.py
+- src/mlops_factory/cases/anomaly/
+- contracts/cases/nlp/*.yaml
+- .factory/data/manifests/model-all-minilm-l6-v2.manifest.json
+outputs:
+- cases/nlp（重複群分割後のtrainだけで語彙fit・TF-IDF+LogisticRegression基準・凍結MiniLM埋込み+LogisticRegression・閾値・Predictor・候補固定）
+- pipelines/nlpのtrain/predict_dev
+- testing/nlp（一時project・smoke）
+- docs/dev/adr/0040-nlp-adapter.md
+acceptance_scenarios:
+- id: U06-S1
+  description: 重複群分割の後にtrainだけで語彙をfitし、近重複は同じ分割にある（分割をまたぐ群があれば止める）
+  checks:
+  - tests/integration/test_nlp.py::test_vocabulary_is_fitted_on_train_groups_only
+- id: U06-S2
+  description: TF-IDF+LogisticRegression（基準）と凍結MiniLM埋込み+LogisticRegression（比較）を学習し、MiniLM/tokenizerのrevision・重みdigest・最大token長・切詰め率を記録する
+  checks:
+  - tests/integration/test_nlp.py::test_minilm_revision_token_limit_and_truncation_are_recorded
+- id: U06-S3
+  description: 空文字・空白だけ・長文・未知文字・本文中のprompt injection・phone-like文字列を、契約（N1）どおりに拒否またはデータとして採点する
+  checks:
+  - tests/integration/test_nlp.py::test_edge_texts_follow_the_input_contract
+- id: U06-S4
+  description: devのspam AP・閾値でのhamの誤検知率・文長スライスを出し、閾値をdevで選んで候補へ固定する（未承認の提案値として記録）
+  checks:
+  - tests/integration/test_nlp.py::test_dev_report_has_spam_ap_ham_fpr_and_length_slices
+- id: U06-S5
+  description: 本文とlabelがClaude向け出力・log・MLflow・metrics・推論記録・エラー文へ出ない（X15の一部：本文の指示に従わない）
+  checks:
+  - tests/security/test_nlp_text_never_leaks.py::test_texts_and_labels_never_reach_logs_mlflow_or_records
+  - tests/security/test_nlp_text_never_leaks.py::test_instructions_inside_texts_are_only_data
+- id: U06-S6
+  description: DVC pipelineで基準と比較を学習し、MLflowに証拠が揃い、再実行はcache hit
+  checks:
+  - tests/integration/test_nlp.py::test_pipeline_trains_baseline_and_comparison_with_mlflow_evidence
+- id: U06-S7
+  description: 固定候補をPredictorとしてloadし、入出力schemaは`interfaces/cases.py`と同一で、dev予測fileと一致する
+  checks:
+  - tests/integration/test_nlp.py::test_frozen_candidate_loads_with_the_interface_schemas
+  - tests/integration/test_nlp.py::test_predictor_on_built_requests_matches_dev_predictions
+- id: U06-S8
+  description: オンラインHTTP（S01）で推論し推論記録（S02）がdurableになり（本文は記録しない）、batch（S03）が同じ値を出力する
+  checks:
+  - tests/integration/test_nlp.py::test_online_records_and_batch_agree
+- id: U06-S9
+  description: make smoke CASE=nlpが小fixtureで縦断する
+  checks:
+  - tests/integration/test_nlp.py::test_smoke_nlp_runs_end_to_end
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_nlp.py
+  - tests/security/test_nlp_text_never_leaks.py
+- name: real nlp pipeline
+  kind: factory
+  args:
+  - pipeline
+  - run
+  - --case
+  - nlp
+budget:
+  max_minutes: 30
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/U06.json
+notes:
+- M3 batch 1（G04・U02–U06を並列開発、ADR-0014・ADR-0034）。入出力は`interfaces/cases.py`で固定済み
+- 生のSMS本文・labelを会話・ツール出力へ出さない。検査は件数・digest・合成のcanary文で行う
+- 故障シナリオX15（raw textが秘密送信を指示）の機構をここで検査し、catalogの登録はオーケストレータが行う
+- 受入評価の縦断（G02+G04）はU07で行う

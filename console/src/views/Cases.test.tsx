@@ -1,0 +1,80 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
+import { DIGEST_A, cases, readRoutes } from "../testFixtures";
+
+function open(over = {}) {
+  const { fetch, calls } = scriptedFetch(readRoutes(over));
+  renderApp(createApiClient(fetch), "/cases");
+  return calls;
+}
+const article = (name: string) => document.querySelector(`[data-case='${name}']`) as HTMLElement;
+
+describe("Cases", () => {
+  it("shows the six cases with contract versions, models and the current candidate", async () => {
+    open();
+    await screen.findByRole("heading", { name: "anomaly" });
+    expect([...document.querySelectorAll("article")].map((a) => a.getAttribute("data-case"))).toEqual([
+      "anomaly",
+      "fraud",
+      "forecast",
+      "recommendation",
+      "vision",
+      "nlp",
+    ]);
+    const anomaly = article("anomaly");
+    expect(anomaly.textContent).toContain("anomaly-baseline");
+    expect(anomaly.textContent).toContain("anomaly-linear");
+    expect(anomaly.textContent).toContain("factory.data/v1");
+    expect(anomaly.querySelector("[data-metric='current_candidate'] code")?.getAttribute("title")).toBe(DIGEST_A);
+    expect(anomaly.textContent).toContain("Route generation");
+  });
+
+  it("a case without a current candidate says not measured with the reason (never blank or 0)", async () => {
+    open();
+    await screen.findByRole("heading", { name: "fraud" });
+    const current = article("fraud").querySelector("[data-metric='current_candidate']");
+    expect(current?.getAttribute("data-state")).toBe("not_measured");
+    expect(current?.textContent).toContain("not recorded");
+    const count = article("fraud").querySelector("[data-metric='candidate_count']");
+    expect(count?.getAttribute("data-state")).toBe("measured"); // a real zero is a measured zero
+    expect(count?.querySelector(".measure-value")?.textContent).toBe("0");
+  });
+
+  it("a refused contract digest is shown as refused", async () => {
+    open();
+    await screen.findByRole("heading", { name: "anomaly" });
+    const refusedDigest = article("anomaly").querySelector("[data-metric='contract_digest'][data-state='refused']");
+    expect(refusedDigest?.textContent).toContain("refused");
+    expect(refusedDigest?.textContent).toContain("unreadable");
+  });
+
+  it("shows the truncation notice when the scan was cut short", async () => {
+    open({ "GET /api/cases": () => json(200, cases({ truncated: true, truncation_note: "scan limit reached" })) });
+    const notice = await screen.findByRole("note");
+    expect(notice.getAttribute("data-truncated")).toBe("true");
+    expect(notice.textContent).toContain("Truncated");
+    expect(notice.textContent).toContain("scan limit reached");
+  });
+
+  it("shows no truncation notice when nothing was cut", async () => {
+    open();
+    await screen.findByRole("heading", { name: "anomaly" });
+    expect(document.querySelector("[data-truncated]")).toBeNull();
+  });
+
+  it("the candidate details button opens the candidate page", async () => {
+    open();
+    await screen.findByRole("heading", { name: "anomaly" });
+    fireEvent.click(screen.getByRole("button", { name: "Candidate details" }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Candidate" })).toBeTruthy();
+    });
+  });
+
+  it("names a 503 and shows no case", async () => {
+    open({ "GET /api/cases": () => json(503, { error: "dashboard_unavailable", reasons: [] }) });
+    await screen.findByText(/dashboard_unavailable/);
+    expect(document.querySelector("article")).toBeNull();
+  });
+});

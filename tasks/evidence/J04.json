@@ -1,0 +1,90 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "J04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e932e9b85427e77897250c62a335d954c900f7f30e16fc78ba5a69757a157ef6",
+  "source_digest": "sha256:3c1f8b24e64aab3559fe9e3ba5e9b6c9c5211ff4a5c67f86d1284fa7826762a6",
+  "code_digest": "sha256:e335555b1108faf879f5e21bd4bdbd24b76d1b9d15fe5e2b7f9045bb0a32ae65",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-21T06:52:08.287682Z",
+  "ended_at": "2026-11-21T06:55:24.235377Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_j04_dvc_equivalence.py",
+        "tests/unit/test_j04_switchover.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpzklqx160/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 193.727,
+      "log_ref": ".factory/evidence/J04/logs/20261121T065208287682-f1212458-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "J04-S1",
+      "status": "pass",
+      "tests_matched": 27,
+      "tests_passed": 27,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J04-S2",
+      "status": "pass",
+      "tests_matched": 27,
+      "tests_passed": 27,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "J04-S3",
+      "status": "pass",
+      "tests_matched": 44,
+      "tests_passed": 44,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "J03": "done",
+    "C03": "done",
+    "M02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 195.745,
+    "cpu_seconds": 476.247,
+    "tests": 71.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_j04_dvc_equivalence.py",
+        "tests/unit/test_j04_switchover.py"
+      ],
+      "run": [
+        "tests/integration/test_j04_dvc_equivalence.py",
+        "tests/unit/test_j04_switchover.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/J04/verify-20261121T065524235377Z-1a4d957c.json"
+}

@@ -1,0 +1,72 @@
+# Task O03 — see docs/dev/plan/m4.md. Status is canonical here.
+schema_version: factory.task/v1
+id: O03
+title: 6ケースのドリフトのユースケースと再生シナリオ（追加）
+milestone: M4
+depends_on:
+- O02
+- F01
+- U02
+- U03
+- U04
+- U05
+- U06
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/monitoring/scenarios/**
+- tests/scenarios/test_drift_usecases.py
+- docs/dev/adr/0020-*
+inputs:
+- docs/design/12-drift-detection.md#ケース別のユースケース（O03）
+- docs/dev/plan/m4.md#O03
+outputs:
+- 6ケースのdrift監視設定
+- 自然なドリフトの再生と注入用の合成変換
+- 期待する診断の表と実行記録
+acceptance_scenarios:
+- id: O03-S1
+  description: anomaly：校正ずれは入力drift→レビュー、単位誤りは品質障害→隔離
+  checks:
+  - tests/scenarios/test_drift_usecases.py::test_anomaly_calibration_shift_and_unit_error
+- id: O03-S2
+  description: fraud：手口の変化は成熟ラベルで確認してから改善案件、遅延は待機（X22）
+  checks:
+  - tests/scenarios/test_drift_usecases.py::test_fraud_new_pattern_and_label_delay
+- id: O03-S3
+  description: forecast：季節変化を季節基準で誤警報しない、段差は性能劣化として確認（X21）
+  checks:
+  - tests/scenarios/test_drift_usecases.py::test_forecast_seasonality_is_not_drift
+- id: O03-S4
+  description: recommendation：年末のcatalog drift・cold-start増加を報告
+  checks:
+  - tests/scenarios/test_drift_usecases.py::test_recommendation_catalog_drift
+- id: O03-S5
+  description: vision：明るさ・回転・事前分布の変化を検出し監査標本で確認
+  checks:
+  - tests/scenarios/test_drift_usecases.py::test_vision_capture_shift
+- id: O03-S6
+  description: nlp：新手口の語彙・文長・対象外言語を区別
+  checks:
+  - tests/scenarios/test_drift_usecases.py::test_nlp_vocabulary_and_language_shift
+- id: O03-S7
+  description: どのシナリオでもdrift検知だけでは再学習・昇格しない
+  checks:
+  - tests/scenarios/test_drift_usecases.py::test_drift_alone_never_retrains_or_promotes
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/scenarios/test_drift_usecases.py
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/O03.json
+notes:
+- 2026-11-14に利用者の指示で追加（ADR-0018）。2026-11-16に実装・レビュー（3回）・verify・done（ADR-0020）
+- O02への変更提案（simulatedの印、ConceptReferenceの由来、label cohortを含むincidentの鍵）はL02で行う

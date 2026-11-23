@@ -1,0 +1,59 @@
+# Task Y07 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y07
+title: コンソールの実ブラウザ検査・security検査・利用者向け手順書
+milestone: M7
+depends_on:
+- Y05
+- Y06
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/e2e/**
+- src/mlops_factory/console/e2echeck.py
+- tests/security/test_y07_console_security.py
+- tests/integration/test_y07_console_e2e.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0071-management-console.md
+outputs:
+- 実ブラウザ（Playwright）での主要な流れの確認：ログイン→概要→モデル→release→pipeline→停止・解除。`factory console-e2e`
+- security検査：CSRF・Origin・XSS・秘密・生データの非表示・agentの拒否を、実際のHTTPで確認
+acceptance_scenarios:
+- id: Y07-S1
+  description: 実ブラウザで主要な流れが通る。Z01で重すぎると判断した場合は、実ブラウザ検査を代替（jsdom）にし、その限界を手順書とreportに明記する（実ブラウザで確認したと書かない）
+  checks:
+  - tests/integration/test_y07_console_e2e.py
+- id: Y07-S2
+  description: 全エンドポイントと全画面を走査し、生のSMS・画像・顧客履歴・評価ラベル・秘密・tokenがどこにも現れない
+  checks:
+  - tests/security/test_y07_console_security.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/security/test_y07_console_security.py
+  - tests/integration/test_y07_console_e2e.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+- name: factory console-e2e
+  kind: factory
+  args:
+  - console-e2e
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y07.json
+notes:
+- 実ブラウザ検査のbrowser取得はsetupの一部（network）。verifyはnetworkを使わない
+- 2026-11-20に定義（ADR-0067）
+- 利用者向けの手順書（docs/user/guides/console.md）とREADMEの更新はK05（Haiku）が書く。◎○△の検査はK05-S2

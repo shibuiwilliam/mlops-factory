@@ -1,0 +1,91 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "M03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:6138953c0222877634ed45edc49fa038d13f315daa9fcaa6310f2b892eb1ec49",
+  "source_digest": "sha256:44ec54f3f0a04a6358001ffcb16b9583e24ea8a7098a8e9e7ca6dfddd99c66f8",
+  "code_digest": "sha256:233ea1fcedf8a9bea6190ee814570d681c51c91831f108c67498bd008baef76e",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-22T05:48:52.627617Z",
+  "ended_at": "2026-11-22T05:49:43.356826Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_m03_forecast_boosters.py",
+        "tests/integration/test_m03_forecast_boosters.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp5to3r1xj/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 49.911,
+      "log_ref": ".factory/evidence/M03/logs/20261122T054852627617-0712f9d6-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "M03-S1",
+      "status": "pass",
+      "tests_matched": 51,
+      "tests_passed": 51,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "M03-S2",
+      "status": "pass",
+      "tests_matched": 16,
+      "tests_passed": 16,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "M03-S3",
+      "status": "pass",
+      "tests_matched": 16,
+      "tests_passed": 16,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "M01": "done",
+    "V02": "done",
+    "C03": "done",
+    "M02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 50.609,
+    "cpu_seconds": 80.332,
+    "tests": 67.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_m03_forecast_boosters.py",
+        "tests/integration/test_m03_forecast_boosters.py"
+      ],
+      "run": [
+        "tests/unit/test_m03_forecast_boosters.py",
+        "tests/integration/test_m03_forecast_boosters.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/M03/verify-20261122T054943356826Z-930f6953.json"
+}

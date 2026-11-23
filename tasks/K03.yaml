@@ -1,0 +1,53 @@
+# Task K03 — see docs/dev/plan/m6.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K03
+title: 資料の分類表と混在の防止（追加タスク）
+milestone: M6
+depends_on:
+- K02
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/dev/materials.md
+- docs/dev/materials.yaml
+- tests/unit/test_materials.py
+inputs:
+- docs/dev/adr/0066-separate-dev-and-user-materials.md
+- docs/dev/plan/m6.md
+outputs:
+- docs/dev/materials.md（人が読む分類表）
+- docs/dev/materials.yaml（機械が読む規則）
+- 分類の検査（tests/unit/test_materials.py）
+acceptance_scenarios:
+- id: K03-S1
+  description: リポジトリの全ファイルが分類の規則に当たる。未分類があれば失敗し、どのファイルかを示す
+  checks:
+  - tests/unit/test_materials.py::test_every_file_is_classified
+- id: K03-S2
+  description: 使われていない規則は失敗する（古い規則を残さない）。分類は固定の5種に限る
+  checks:
+  - tests/unit/test_materials.py::test_no_rule_is_unused
+  - tests/unit/test_materials.py::test_categories_are_the_fixed_set
+- id: K03-S3
+  description: 利用向けの文書は、開発向けの文書へ必須の参照を持たない。分類表の人向けの文書は規則と一致する
+  checks:
+  - tests/unit/test_materials.py::test_user_docs_do_not_depend_on_dev_docs
+  - tests/unit/test_materials.py::test_the_human_table_matches_the_rules
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_materials.py
+budget:
+  max_minutes: 25
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/K03.json
+notes:
+- 2026-11-19に定義（ADR-0066）
+- 規則は上から順に最初に当たったものを採用する。開発・利用・共有・実行時・個人の5分類

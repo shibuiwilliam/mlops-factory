@@ -1,0 +1,97 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "U07",
+  "kind": "verify",
+  "task_spec_digest": "sha256:9f79c75a18635f4e0e929703cd0ef24d9936580a4cdc26c729a78862e36e2b19",
+  "source_digest": "sha256:8a9026614cbef9aa0f2433eccd6a939a1cb4ad051de388e9b0b93707744ab3cd",
+  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "git_dirty": true,
+  "started_at": "2026-11-15T15:44:01.108693Z",
+  "ended_at": "2026-11-15T15:44:25.882664Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude",
+        "-n",
+        "6",
+        "tests/integration/test_m3_cases.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp7lvyx3x6/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 24.33,
+      "log_ref": ".factory/evidence/U07/logs/20261115T154401-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "U07-S1",
+      "status": "pass",
+      "tests_matched": 5,
+      "tests_passed": 5,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U07-S2",
+      "status": "pass",
+      "tests_matched": 5,
+      "tests_passed": 5,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U07-S3",
+      "status": "pass",
+      "tests_matched": 6,
+      "tests_passed": 6,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "U07-S4",
+      "status": "pass",
+      "tests_matched": 1,
+      "tests_passed": 1,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G04": "done",
+    "U02": "done",
+    "U03": "done",
+    "U04": "done",
+    "U05": "done",
+    "U06": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 24.71,
+    "cpu_seconds": 106.954,
+    "tests": 17.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_m3_cases.py"
+      ],
+      "run": [
+        "tests/integration/test_m3_cases.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/U07/verify-20261115T154425882664Z-9c4485be.json"
+}

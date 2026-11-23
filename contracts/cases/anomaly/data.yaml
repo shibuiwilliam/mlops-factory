@@ -1,0 +1,92 @@
+# anomaly / data contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.data/v1
+case: anomaly
+owner:
+  role: data_owner
+  name: local-operator
+assets:
+- ai4i2020
+rights:
+  license: CC BY 4.0
+  source_url: https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset
+  redistribution: 出典表示が必要
+  personal_data: none
+row_id: UDI
+columns:
+- name: UDI
+  dtype: int
+  role: id
+- name: Product ID
+  dtype: str
+  role: forbidden
+  reason: 個体識別子。品質区分の先頭文字はTypeと重複し、識別子の学習は汎化しない
+- name: Type
+  dtype: category
+  role: feature
+  reason: L/M/H。未知値は推論で拒否
+- name: Air temperature [K]
+  dtype: float
+  role: feature
+  unit: K
+- name: Process temperature [K]
+  dtype: float
+  role: feature
+  unit: K
+- name: Rotational speed [rpm]
+  dtype: float
+  role: feature
+  unit: rpm
+- name: Torque [Nm]
+  dtype: float
+  role: feature
+  unit: Nm
+- name: Tool wear [min]
+  dtype: float
+  role: feature
+  unit: min
+- name: Machine failure
+  dtype: int
+  role: target
+- name: TWF
+  dtype: int
+  role: forbidden
+  reason: 故障種別。目的変数の内訳であり入力にすると漏洩
+- name: HDF
+  dtype: int
+  role: forbidden
+  reason: 故障種別。目的変数の内訳であり入力にすると漏洩
+- name: PWF
+  dtype: int
+  role: forbidden
+  reason: 故障種別。目的変数の内訳であり入力にすると漏洩
+- name: OSF
+  dtype: int
+  role: forbidden
+  reason: 故障種別。目的変数の内訳であり入力にすると漏洩
+- name: RNF
+  dtype: int
+  role: forbidden
+  reason: 故障種別。目的変数の内訳であり入力にすると漏洩
+label:
+  column: Machine failure
+  positive_value: 1
+  source: original
+  delay: 再生時に仮想時計で遅延開示（F01）
+time:
+  available_at_rule: 時間軸を持たない。各行を独立な観測として扱う
+  source_timezone: unprovided
+  assumption: AI4Iは実在設備の連続時刻・個体履歴を持たない合成データであり、時刻を仮定しない
+split:
+  method: stratified_random
+  fractions:
+    train: 0.6
+    dev: 0.2
+    acceptance: 0.2
+  seed: 20261114
+  notes: Machine failureで層化。train内の正常行だけでfitし、train内の故障行はfitに使わないことを記録する
+retention_days: 30
+known_limits:
+- 合成データであり、故障は特徴量の規則から生成されている
+- Machine failureと故障種別列の不一致行はD02で件数を記録する
+- 公開データの受入集合は未知の将来分布ではない

@@ -1,0 +1,57 @@
+# Task N02 — see docs/dev/plan/m7.md. Status is canonical here.
+schema_version: factory.task/v1
+id: N02
+title: 実験loopへのOptuna統合（trialをworkflowで実行）
+milestone: M7
+depends_on:
+- N01
+- J03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/loops/experiment/**
+- src/mlops_factory/tuning/**
+- src/mlops_factory/orchestration/tuning.py
+- tests/unit/test_n02_tuning_loop.py
+- tests/integration/test_n02_tuning_loop.py
+inputs:
+- docs/dev/plan/m7.md
+- docs/dev/adr/0067-m7-plan.md
+- docs/dev/adr/0069-optuna-tuning.md
+- docs/dev/adr/0068-temporal-orchestration.md
+outputs:
+- Claudeの仮説は、探索する値の範囲（TUNABLESの内側）と期待を提案する。範囲内の点はOptunaが選ぶ。仮説の反証条件（対応のあるdelta CI）は不変
+- 1 trialを1つのpipeline workflowで実行し、予算予約・停止（改善停滞3回・profile上限）は既存のcontrollerが行う
+- Claude不使用（deterministic）の経路でもOptunaを使える。Claude経路との比較を保つ
+acceptance_scenarios:
+- id: N02-S1
+  description: 仮説の探索範囲がTUNABLESの外に出る・人が所有する値を含む場合は、予算を予約する前に拒否される（既存のscope検査の延長）
+  checks:
+  - tests/unit/test_n02_tuning_loop.py
+- id: N02-S2
+  description: trial数・時間・RSSの上限、改善停滞3回、取消が効き、上限到達でloopが止まる。trialの失敗・取消がstudyと台帳に正しく残る
+  checks:
+  - tests/integration/test_n02_tuning_loop.py
+- id: N02-S3
+  description: loopの出力は候補1件の固定まで。受入評価は実行されない。最良trialでも、受入申請は1要求2候補・1候補1回の規則に従う
+  checks:
+  - tests/integration/test_n02_tuning_loop.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_n02_tuning_loop.py
+  - tests/integration/test_n02_tuning_loop.py
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/N02.json
+notes:
+- Claudeが仮説を提案する実験loopの対象（anomaly・forecast）は広げない。他のcaseはdeterministicな探索のみ（ADR-0069）
+- 2026-11-20に定義（ADR-0067）

@@ -1,0 +1,75 @@
+# Task Y08 — see docs/dev/plan/m8.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y08
+title: コンソールのbackend：読取りをセッションなしで許す（書込みは従来どおり）
+milestone: M8
+depends_on:
+- H10
+- Y06
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/app.py
+- src/mlops_factory/console/auth.py
+- src/mlops_factory/console/security.py
+- src/mlops_factory/console/cli.py
+- src/mlops_factory/console/schemas.py
+- src/mlops_factory/console/routes/read.py
+- src/mlops_factory/console/routes/workflows.py
+- tests/unit/test_y08_console_open_read.py
+- tests/integration/test_y08_console_open_read.py
+- tests/unit/test_y01_console_security.py
+- tests/integration/test_y01_console_app.py
+- tests/integration/test_y02_read_api.py
+- tests/integration/test_y06_actions.py
+- tests/unit/test_y06_actions.py
+inputs:
+- docs/dev/plan/m8.md
+- docs/dev/adr/0072-console-open-read.md
+- docs/dev/adr/0071-management-console.md
+- docs/design/17-management-console.md
+outputs:
+- GET・HEADの`/api/*`がセッションなしで応答する（匿名の閲覧者）。書込みはセッション・CSRF・Origin・人の役割を要する
+- '`GET /api/me`は匿名なら`authenticated: false`の読取り専用の閲覧者を返す。`GET /api/csrf`は実のセッションだけ'
+- '`factory console serve --require-login`で従来の全面ログイン（default deny）に戻せる'
+- Host検査・CORSなし・CSP・生データ非表示・response modelは変えない
+acceptance_scenarios:
+- id: Y08-S1
+  description: セッションなしでGET/HEADの全読取りAPI（OpenAPI含む）が200で応答し、ログイン後に見える内容と同じ（新たに見える情報が増えない）。応答に生のSMS・画像・顧客履歴・評価ラベル・秘密・tokenが無い
+  checks:
+  - tests/integration/test_y08_console_open_read.py
+- id: Y08-S2
+  description: セッションなしの書込み（POST/PUT/PATCH/DELETE）は401。agentのtokenは403、CSRF・Originの欠落も拒否される。匿名の閲覧者は監査にactorとして記録されない（拒否の記録だけ）
+  checks:
+  - tests/unit/test_y08_console_open_read.py
+- id: Y08-S3
+  description: Hostがloopback以外（DNS rebinding）の読取りは403。CORSのヘッダは出ない。loopback以外にはbindしない。`--require-login`では読取りも401（従来のdefault
+    deny）
+  checks:
+  - tests/unit/test_y08_console_open_read.py
+  - tests/integration/test_y08_console_open_read.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y08_console_open_read.py
+  - tests/integration/test_y08_console_open_read.py
+  - tests/unit/test_y01_console_security.py
+  - tests/integration/test_y01_console_app.py
+  - tests/integration/test_y02_read_api.py
+  - tests/unit/test_y06_actions.py
+  - tests/integration/test_y06_actions.py
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y08.json
+notes:
+- 書込みを認証なしにしない：配備許可・承認は人が確定し、エージェントの自己承認は拒否する（CLAUDE.md §3、ADR-0071 決定3・5）。読取りの開放だけがADR-0072の決定
+- 既存の試験が「セッションなしの読取りは401」を固定している箇所は、新しい契約（200）に合わせて直す。書込みの拒否を弱めない
+- 2026-11-23に定義（ADR-0072）

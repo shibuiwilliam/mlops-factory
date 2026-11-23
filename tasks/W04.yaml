@@ -1,0 +1,81 @@
+# Task W04 — see docs/dev/plan/m1.md. Status is canonical here.
+schema_version: factory.task/v1
+id: W04
+title: outbox・照合・再起動回復
+milestone: M1
+depends_on:
+- W01
+- W02
+- W03
+status: done
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/control/**
+- src/mlops_factory/testing/**
+- src/mlops_factory/cli/main.py
+- tests/**
+- docs/**
+- tests/scenarios/test_recovery.py
+inputs:
+- docs/dev/plan/m1.md#W04
+- docs/dev/plan/failure-scenarios.md
+outputs:
+- control/dispatch.py（Controller：投入・dispatch・lease・照合）
+- control/crash.py
+- migrations/0003_leases.sql
+- factory reconcile / db backup / db verify
+- docs/user/runbooks/control-ledger.md
+acceptance_scenarios:
+- id: W04-S1
+  description: reserve直後・token記録直後に終了しても1論理job・予約の二重消費なし（X01）
+  checks:
+  - tests/scenarios/test_recovery.py::test_crash_before_the_child_starts
+  - tests/integration/test_m1_review_regressions.py::test_bad_payload_is_refused_at_submit_and_cannot_block_the_queue
+- id: W04-S2
+  description: spawn直後に親が終了しても、tokenと開始時刻で照合して重複学習しない（X02）
+  checks:
+  - tests/scenarios/test_recovery.py::test_crash_right_after_spawn_adopts_instead_of_rerunning
+- id: W04-S3
+  description: artifact確定後・DB完了前の終了はdigestで再照合し、部分/改変出力を採用しない（X03）
+  checks:
+  - tests/scenarios/test_recovery.py::test_crash_after_artifact_before_db_completion
+  - tests/scenarios/test_recovery.py::test_partial_output_is_never_adopted
+  - tests/integration/test_m1_review_regressions.py::test_failed_pipeline_publishes_no_result_manifest
+- id: W04-S4
+  description: 完了後・精算前の終了でも精算は1回、再照合は冪等
+  checks:
+  - tests/scenarios/test_recovery.py::test_crash_after_finish_settles_once
+- id: W04-S5
+  description: PIDだけで所有を推定せず、再起動後のpid再利用を停止しない（X17）
+  checks:
+  - tests/scenarios/test_recovery.py::test_reused_pid_after_reboot_is_not_ours
+  - tests/integration/test_m1_review_regressions.py::test_adopted_job_wall_time_counts_from_process_start
+- id: W04-S6
+  description: dispatcherは1つだけ（lease）、backup/restore手順が働く
+  checks:
+  - tests/scenarios/test_recovery.py::test_single_dispatcher_lease
+  - tests/scenarios/test_recovery.py::test_backup_and_restore
+  - tests/integration/test_m1_review_regressions.py::test_live_lease_holder_keeps_the_lease_past_expiry
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests/scenarios/test_recovery.py
+  - tests/integration/test_m1_review_regressions.py
+- name: audit chain
+  kind: factory
+  args:
+  - db
+  - verify
+budget:
+  max_minutes: 15
+  max_fixes: 3
+  max_llm_usd_estimated: 2.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/W04.json
+notes:
+- ADR-0017のレビュー指摘の回帰検査を追加（2026-11-14）
+- 関係するテストだけを実行するため、このtaskのtest fileを`allowed_paths`に明記した（ADR-0033、2026-11-15）

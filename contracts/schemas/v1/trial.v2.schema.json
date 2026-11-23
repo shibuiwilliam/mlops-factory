@@ -1,0 +1,270 @@
+{
+  "$defs": {
+    "Hypothesis": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Claim",
+          "type": "string"
+        },
+        "expected_failure": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Failure"
+        },
+        "falsify_if": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Falsify If",
+          "type": "string"
+        },
+        "mechanism": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Mechanism",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "mechanism",
+        "falsify_if"
+      ],
+      "title": "Hypothesis",
+      "type": "object"
+    },
+    "TrialInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_digests": {
+          "additionalProperties": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "business",
+              "data",
+              "experiment"
+            ]
+          },
+          "title": "Contract Digests",
+          "type": "object"
+        },
+        "data_manifest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Data Manifest",
+          "type": "string"
+        },
+        "source_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Source Digest",
+          "type": "string"
+        },
+        "split_manifest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Split Manifest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contract_digests",
+        "source_digest",
+        "data_manifest",
+        "split_manifest"
+      ],
+      "title": "TrialInputs",
+      "type": "object"
+    },
+    "TrialTuning": {
+      "additionalProperties": false,
+      "description": "Where a trial sits in a parameter search (trial.v2, ADR-0069).\n\nThe sampler seed is the study's; the training seed stays the trial's `seed`. `parallelism` is\nrecorded so that a non-sequential study never claims a reproducible trial sequence.",
+      "properties": {
+        "direction": {
+          "enum": [
+            "maximize",
+            "minimize"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "parallelism": {
+          "exclusiveMinimum": 0,
+          "title": "Parallelism",
+          "type": "integer"
+        },
+        "sampler": {
+          "const": "tpe",
+          "title": "Sampler",
+          "type": "string"
+        },
+        "seed": {
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "study_id": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Study Id",
+          "type": "string"
+        },
+        "trial_number": {
+          "minimum": 0,
+          "title": "Trial Number",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "study_id",
+        "trial_number",
+        "sampler",
+        "seed",
+        "direction",
+        "parallelism"
+      ],
+      "title": "TrialTuning",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.trial/v2.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "trial.v1 plus `tuning`. A separate class (not a subclass) so a v1 reader never accepts it.",
+  "properties": {
+    "baseline_ref": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Baseline Ref",
+      "type": "string"
+    },
+    "budget_reservation_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Budget Reservation Id",
+      "type": "string"
+    },
+    "case": {
+      "enum": [
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "change": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Change",
+      "type": "string"
+    },
+    "config": {
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9_.:\\-]{0,127}$": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "Config",
+      "type": "object"
+    },
+    "device": {
+      "enum": [
+        "cpu",
+        "mps"
+      ],
+      "title": "Device",
+      "type": "string"
+    },
+    "hypothesis": {
+      "$ref": "#/$defs/Hypothesis"
+    },
+    "inputs": {
+      "$ref": "#/$defs/TrialInputs"
+    },
+    "model_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Model Id",
+      "type": "string"
+    },
+    "profile": {
+      "enum": [
+        "lite",
+        "standard",
+        "extended"
+      ],
+      "title": "Profile",
+      "type": "string"
+    },
+    "request_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "factory.trial/v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seed": {
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "trial_key": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Trial Key",
+      "type": "string"
+    },
+    "tuning": {
+      "$ref": "#/$defs/TrialTuning"
+    }
+  },
+  "required": [
+    "schema_version",
+    "trial_key",
+    "request_id",
+    "case",
+    "hypothesis",
+    "baseline_ref",
+    "change",
+    "model_id",
+    "config",
+    "seed",
+    "device",
+    "profile",
+    "inputs",
+    "budget_reservation_id",
+    "tuning"
+  ],
+  "title": "TrialSpecV2",
+  "type": "object"
+}
