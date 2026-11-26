@@ -1,15 +1,15 @@
 /// <reference types="node" />
 /**
- * The console opened WITHOUT a token, on recorded answers of the REAL backend (Y09-S2/S3).
- * `tests/integration/test_y09_open_read_ui.py` serves a fixture project with `create_app` (reads open, ADR-0072),
- * records every read answer WITHOUT a session into a JSON file, and runs this file with `Y09_LIVE_FIXTURES` set to
- * it. Without that variable these tests are skipped here (vitest reports them as skipped, not passed); the
- * integration test fails unless every one of them ran and passed.
+ * The console opened with no login, on recorded answers of the REAL backend (Y09-S2/S3, Y22).
+ * `tests/integration/test_y09_open_read_ui.py` serves a fixture project with `create_app(operate_as=...)` (reads
+ * open, operations as the resolved actor, ADR-0073), records every read answer into a JSON file, and runs this
+ * file with `Y09_LIVE_FIXTURES` set to it. Without that variable these tests are skipped here (vitest reports them as
+ * skipped, not passed); the integration test fails unless every one of them ran and passed.
  *
  * What is checked: the typed client's runtime validation (`validate.ts`, the guard of `/api/me`) accepts every
- * real anonymous answer; `/api/me` is the anonymous viewer; every screen is shown from those answers with the
- * read-only notice and no login wall, sends only GET, and shows none of the canary strings the project was
- * seeded with (raw SMS, labels, tokens ...).
+ * real answer; `/api/me` names the operating actor; every screen is shown from those answers with the bar that
+ * says the operations are open, no login wall and no token field, sends only GET, and shows none of the canary
+ * strings the project was seeded with (raw SMS, labels, tokens ...).
  */
 import { readFileSync } from "node:fs";
 import { screen, waitFor } from "@testing-library/react";
@@ -35,17 +35,19 @@ function client() {
 
 const PAGE = { limit: 50, offset: 0 };
 
-describe.skipIf(recorded === null)("the console opened without a token, on the real backend's answers", () => {
-  it("GET /api/me is the anonymous viewer: not authenticated, no role, read-only", async () => {
+describe.skipIf(recorded === null)("the console opened with no login, on the real backend's answers", () => {
+  it("GET /api/me names the operating actor: can operate, a human role, no reason", async () => {
     const me = await client().api.me();
-    expect(me.authenticated).toBe(false);
-    expect(me.role).toBeNull();
-    expect(me.read_only).toBe(true);
-    expect(me.expires_in_s).toBe(0);
-    expect(me.actor_id).toBe("(anonymous)");
+    expect(me.can_operate).toBe(true);
+    expect(me.read_only).toBe(false);
+    expect(me.actor_id).toBe("operator");
+    expect(me.role).not.toBeNull();
+    expect(me.reason).toBeNull();
+    expect(me.remedies).toEqual([]);
+    expect(Object.keys(me).sort()).toEqual(["actor_id", "auto_selected", "can_operate", "read_only", "reason", "remedies", "role"]);
   });
 
-  it("every read of the typed client validates the real anonymous answer", async () => {
+  it("every read of the typed client validates the real answer", async () => {
     const { api } = client();
     const answers = await Promise.all([
       api.overview(),
@@ -73,11 +75,14 @@ describe.skipIf(recorded === null)("the console opened without a token, on the r
     for (const answer of answers) expect(answer).toBeTruthy();
   });
 
-  it.each(NAV.map((n) => [n.label, n.path] as const))("%s (%s) is shown read-only with no login and no canary", async (label, path) => {
+  it.each(NAV.map((n) => [n.label, n.path] as const))("%s (%s) is shown with no login, the open-operations bar and no canary", async (label, path) => {
     const { api, calls } = client();
     renderApp(api, path);
-    await screen.findByTestId("anonymous-notice");
-    expect(screen.queryByLabelText("Actor token")).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByTestId("operations-bar").textContent).toContain("Operations are open: they run as operator");
+    });
+    expect(screen.queryByLabelText(/token/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /sign (in|out)/i })).toBeNull();
     const main = screen.getByRole("main", { name: "View" });
     await waitFor(() => {
       expect(main.querySelector("h2")).not.toBeNull();
@@ -96,18 +101,20 @@ describe.skipIf(recorded === null)("the console opened without a token, on the r
     }
   });
 
-  it("the operations are locked on the real answers (the kill switch is set in this project)", async () => {
+  it("the operations are enabled on the real answers (the kill switch is set in this project: Resume is offered)", async () => {
     const { api, calls } = client();
     renderApp(api, "/operations");
-    const panels = await screen.findAllByRole("heading", { level: 3 });
-    expect(panels.length).toBeGreaterThan(0);
     await waitFor(() => {
-      expect(document.querySelectorAll("section.action-panel[data-locked='true']").length).toBeGreaterThanOrEqual(6);
+      expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("open");
+    });
+    await waitFor(() => {
+      expect(document.querySelectorAll("section.action-panel").length).toBeGreaterThanOrEqual(4);
     });
     for (const panel of document.querySelectorAll("section.action-panel")) {
-      expect(panel.getAttribute("data-locked")).toBe("true");
-      for (const control of panel.querySelectorAll("button, input, select")) expect(control.hasAttribute("disabled")).toBe(true);
+      expect(panel.getAttribute("data-locked")).toBeNull();
+      for (const control of panel.querySelectorAll("input, select")) expect(control.hasAttribute("disabled")).toBe(false);
     }
-    expect(calls.every((c) => c.method === "GET")).toBe(true);
+    expect(document.querySelector("[data-group='permits'] input")).toBeNull();
+    expect(calls.every((c) => c.method === "GET")).toBe(true); // opening the screen sends no write
   });
 });

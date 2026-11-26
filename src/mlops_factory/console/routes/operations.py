@@ -1,16 +1,16 @@
-"""`POST /api/operations/...` write endpoints (Y06). Each one is a thin wrapper of `actions.ConsoleActions`.
+"""`POST /api/operations/...` write endpoints (Y06; no login: Y20, ADR-0073). Each one is a thin wrapper of
+`actions.ConsoleActions`.
 
 | route | operation |
 |---|---|
 | `/api/operations/kill-switch/stop`, `/resume` | set / clear the kill switch (reason required) |
 | `/api/operations/jobs/cancel`, `/workflows/cancel` | cancel one ledger job / one Temporal workflow |
-| `/api/operations/permits/preview` | the review packet of one report (audited as presented) |
-| `/api/operations/permits/issue`, `/revoke` | issue / revoke a release permit (the :8200 path) |
 | `/api/operations/review/decide` | hold or reject one review item with a reason code |
 
-Every route depends on `require_human`, so the agent and the service are refused (403
-`read_only_role`) before anything else, and the guard (`security.ConsoleGuard`) has already checked the
-Host, the Origin, the session and the CSRF token. These routes are NOT part of `default_routers()`: the
+There is no permit route: a release permit is issued and revoked only by `factory permit` and the :8200
+screen (ADR-0073 decision 4). Every route depends on `require_operator`, so a request without an operating
+subject is refused (403) before anything else, and the guard (`security.ConsoleGuard`) has already checked the
+Host, the Origin and the CSRF value (double submit). These routes are NOT part of `default_routers()`: the
 read API stays GET only (its tests say so). They are added through `create_app(routers=...)`
 (`operation_routers()`), which is how `factory console serve` serves them.
 
@@ -22,6 +22,7 @@ its error names field names and rules only. The documented request schema is att
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any, Literal
@@ -31,53 +32,40 @@ from pydantic import Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from mlops_factory.canonical import CanonicalError, loads_strict
-from mlops_factory.contracts.base import CaseId
 
 from ..actions import (
     OPERATIONS,
-    PERMIT_ID,
-    RELEASE_ID,
     WORKFLOW_ID,
     ActionRequest,
     ActionResult,
     CancelJobRequest,
     CancelWorkflowRequest,
     ConsoleActions,
-    PermitIssueRequest,
-    PermitPreviewRequest,
-    PermitRevokeRequest,
-    PreviewResult,
     ResumeRequest,
     ReviewDecideRequest,
     StopRequest,
     validation_reasons,
 )
-from ..auth import Session
+from ..auth import Subject
 from ..schemas import ConsoleResponse, ErrorResponse, RequestModel
-from ..security import ConsoleError, require_human
+from ..security import ConsoleError, require_operator
 
 OperationName = Literal[
     "stop",
     "resume",
     "cancel_job",
     "cancel_workflow",
-    "permit_preview",
-    "permit_issue",
-    "permit_revoke",
     "review_decide",
 ]
 TargetRef = Annotated[
     str,
     Field(
         pattern=(
-            r"^(sha256:[0-9a-f]{64}|permit-[0-9a-f]{16}|job-[0-9a-f]{16}|ri-[0-9a-f]{24}|kill-switch"
+            r"^(job-[0-9a-f]{16}|ri-[0-9a-f]{24}|kill-switch"
             r"|pipeline-[a-z]+-[0-9]{10}-[0-9]{10}-[0-9]{9})$"
         )
     ),
 ]
-PermitRef = Annotated[str, Field(pattern=PERMIT_ID)]
-ReleaseRef = Annotated[str, Field(pattern=RELEASE_ID)]
-DigestRef = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
 ResultCode = Literal[
     "set",
     "clear",
@@ -90,7 +78,6 @@ ResultCode = Literal[
     "lost",
     "cancel_requested",
     "already_finished",
-    "revoked",
     "held",
     "rejected",
 ]
@@ -105,47 +92,25 @@ class ActionResponse(ConsoleResponse):
     at: datetime
     target: TargetRef | None
     result: ResultCode | None
-    permit_id: PermitRef | None
-    permit_digest: DigestRef | None
-    expires_at: datetime | None
-    candidate: DigestRef | None
-    evaluation_report: DigestRef | None
     jobs_handled: int | None
 
 
-class PermitPreviewResponse(ConsoleResponse):
-    """The review packet of one report: digests, the verdict and counts. `problems` are the desk's own
-    sentences (clipped), the same shape as an error."""
-
-    review: DigestRef
-    candidate: DigestRef
-    evaluation_report: DigestRef
-    case: CaseId
-    verdict: Literal["pass", "fail", "inconclusive"] | None
-    current_release: ReleaseRef | None
-    issuable: bool
-    problem_count: int
-    problems: ErrorResponse | None
-    settings_set: bool
-    default_expiry_hours: float | None
-    max_expiry_hours: float | None
-    at: datetime
-
-
 OP_ERRORS: dict[int | str, dict[str, Any]] = {
-    401: {"model": ErrorResponse, "description": "no live session"},
     403: {
         "model": ErrorResponse,
-        "description": "refused: origin, CSRF, read-only role, wrong token or the policy",
+        "description": "refused: host, origin, CSRF, no operating subject, or the policy",
     },
-    404: {"model": ErrorResponse, "description": "no such job, workflow, permit or item"},
+    404: {"model": ErrorResponse, "description": "no such job, workflow or item"},
     409: {"model": ErrorResponse, "description": "inconclusive, conflict or stale"},
     415: {"model": ErrorResponse, "description": "the body is not JSON"},
     422: {"model": ErrorResponse, "description": "invalid request (field names and rules only)"},
     503: {"model": ErrorResponse, "description": "a module the operation needs is unavailable"},
 }
 
-Human = Annotated[Session, Depends(require_human)]
+Operator = Annotated[Subject, Depends(require_operator)]
+
+
+_CREATE_LOCK = threading.Lock()
 
 
 def console_actions(request: Request) -> ConsoleActions:
@@ -154,7 +119,12 @@ def console_actions(request: Request) -> ConsoleActions:
     state = request.app.state
     acts = getattr(state, "console_actions", None)
     if acts is None:
-        acts = state.console_actions = ConsoleActions(state.console)
+        # a sync dependency runs in the threadpool: two first requests must not build two instances (each has
+        # its own lock table and result cache, so one request id would be done twice)
+        with _CREATE_LOCK:
+            acts = getattr(state, "console_actions", None)
+            if acts is None:
+                acts = state.console_actions = ConsoleActions(state.console)
     assert isinstance(acts, ConsoleActions)
     return acts
 
@@ -173,7 +143,7 @@ def request_schema(model: type[RequestModel]) -> dict[str, Any]:
 
 
 async def _parse[M: RequestModel](
-    request: Request, sess: Session, acts: ConsoleActions, operation: str, model: type[M]
+    request: Request, sess: Subject, acts: ConsoleActions, operation: str, model: type[M]
 ) -> M:
     """The body as `model`, or a refusal that is itself audited (names and rules only, never a value)."""
 
@@ -204,32 +174,7 @@ def _response(result: ActionResult) -> ActionResponse:
         at=result.at,
         target=result.target,
         result=result.result,  # type: ignore[arg-type]
-        permit_id=result.permit_id,
-        permit_digest=result.permit_digest,
-        expires_at=result.expires_at,
-        candidate=result.candidate,
-        evaluation_report=result.evaluation_report,
         jobs_handled=result.jobs_handled,
-    )
-
-
-def _preview(result: PreviewResult) -> PermitPreviewResponse:
-    return PermitPreviewResponse(
-        review=result.review,
-        candidate=result.candidate,
-        evaluation_report=result.evaluation_report,
-        case=result.case,  # type: ignore[arg-type]
-        verdict=result.verdict,  # type: ignore[arg-type]
-        current_release=result.current_release,
-        issuable=result.issuable,
-        problem_count=result.problem_count,
-        problems=ErrorResponse(error="review_blocked", reasons=list(result.problems))
-        if result.problems
-        else None,
-        settings_set=result.settings_set,
-        default_expiry_hours=result.default_expiry_hours,
-        max_expiry_hours=result.max_expiry_hours,
-        at=result.at,
     )
 
 
@@ -238,11 +183,11 @@ def build_operations_router() -> APIRouter:
 
     async def run[M: RequestModel](
         request: Request,
-        sess: Session,
+        sess: Subject,
         acts: ConsoleActions,
         operation: str,
         model: type[M],
-        call: Callable[[Session, Any], ActionResult],
+        call: Callable[[Subject, Any], ActionResult],
     ) -> ActionResponse:
         req = await _parse(request, sess, acts, operation, model)
         return _response(await run_in_threadpool(call, sess, req))
@@ -253,7 +198,7 @@ def build_operations_router() -> APIRouter:
         openapi_extra=request_schema(StopRequest),
         operation_id="operation_stop",
     )
-    async def stop(request: Request, sess: Human, acts: Actions) -> ActionResponse:
+    async def stop(request: Request, sess: Operator, acts: Actions) -> ActionResponse:
         return await run(request, sess, acts, "stop", StopRequest, acts.stop)
 
     @router.post(
@@ -262,7 +207,7 @@ def build_operations_router() -> APIRouter:
         openapi_extra=request_schema(ResumeRequest),
         operation_id="operation_resume",
     )
-    async def resume(request: Request, sess: Human, acts: Actions) -> ActionResponse:
+    async def resume(request: Request, sess: Operator, acts: Actions) -> ActionResponse:
         return await run(request, sess, acts, "resume", ResumeRequest, acts.resume)
 
     @router.post(
@@ -271,7 +216,7 @@ def build_operations_router() -> APIRouter:
         openapi_extra=request_schema(CancelJobRequest),
         operation_id="operation_cancel_job",
     )
-    async def cancel_job(request: Request, sess: Human, acts: Actions) -> ActionResponse:
+    async def cancel_job(request: Request, sess: Operator, acts: Actions) -> ActionResponse:
         return await run(request, sess, acts, "cancel_job", CancelJobRequest, acts.cancel_job)
 
     @router.post(
@@ -280,36 +225,8 @@ def build_operations_router() -> APIRouter:
         openapi_extra=request_schema(CancelWorkflowRequest),
         operation_id="operation_cancel_workflow",
     )
-    async def cancel_workflow(request: Request, sess: Human, acts: Actions) -> ActionResponse:
+    async def cancel_workflow(request: Request, sess: Operator, acts: Actions) -> ActionResponse:
         return await run(request, sess, acts, "cancel_workflow", CancelWorkflowRequest, acts.cancel_workflow)
-
-    @router.post(
-        "/permits/preview",
-        response_model=PermitPreviewResponse,
-        openapi_extra=request_schema(PermitPreviewRequest),
-        operation_id="operation_permit_preview",
-    )
-    async def permit_preview(request: Request, sess: Human, acts: Actions) -> PermitPreviewResponse:
-        req = await _parse(request, sess, acts, "permit_preview", PermitPreviewRequest)
-        return _preview(await run_in_threadpool(acts.permit_preview, sess, req))
-
-    @router.post(
-        "/permits/issue",
-        response_model=ActionResponse,
-        openapi_extra=request_schema(PermitIssueRequest),
-        operation_id="operation_permit_issue",
-    )
-    async def permit_issue(request: Request, sess: Human, acts: Actions) -> ActionResponse:
-        return await run(request, sess, acts, "permit_issue", PermitIssueRequest, acts.permit_issue)
-
-    @router.post(
-        "/permits/revoke",
-        response_model=ActionResponse,
-        openapi_extra=request_schema(PermitRevokeRequest),
-        operation_id="operation_permit_revoke",
-    )
-    async def permit_revoke(request: Request, sess: Human, acts: Actions) -> ActionResponse:
-        return await run(request, sess, acts, "permit_revoke", PermitRevokeRequest, acts.permit_revoke)
 
     @router.post(
         "/review/decide",
@@ -317,7 +234,7 @@ def build_operations_router() -> APIRouter:
         openapi_extra=request_schema(ReviewDecideRequest),
         operation_id="operation_review_decide",
     )
-    async def review_decide(request: Request, sess: Human, acts: Actions) -> ActionResponse:
+    async def review_decide(request: Request, sess: Operator, acts: Actions) -> ActionResponse:
         return await run(request, sess, acts, "review_decide", ReviewDecideRequest, acts.review_decide)
 
     return router
@@ -333,7 +250,6 @@ __all__ = [
     "WORKFLOW_ID",
     "ActionRequest",
     "ActionResponse",
-    "PermitPreviewResponse",
     "build_operations_router",
     "console_actions",
     "operation_routers",

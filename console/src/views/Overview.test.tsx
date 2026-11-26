@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
+import { NO_ACTOR, createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { measured, notMeasured, overview, readRoutes, refused, row } from "../testFixtures";
 
 function open(over = {}) {
@@ -83,7 +83,11 @@ describe("Overview", () => {
       "GET /api/overview": () =>
         json(200, overview({ problems: ["ledger_busy"], replay_project: true, ledger: { present: false } })),
     });
-    await screen.findByText(/as of 2026-11-21T07:30:00Z/);
+    // Y17: the overview reads two answers (the overview and the budget its chart draws), and each says when it is from
+    const asOf = await screen.findAllByText(
+      (_, element) => element?.tagName === "SPAN" && /^as of 2026-11-21 07:30:00 \(UTC\)$/.test(element.textContent),
+    );
+    expect(asOf).toHaveLength(2);
     expect(screen.getByText(/ledger busy/)).toBeTruthy();
     expect(screen.getByText(/ledger: not present/)).toBeTruthy();
     expect(screen.getByText(/replay project/)).toBeTruthy();
@@ -97,10 +101,22 @@ describe("Overview", () => {
     expect(screen.queryByRole("heading", { name: "State" })).toBeNull();
   });
 
-  it("shows who is signed in and the access", async () => {
+  it("shows who the operations run as and says they are open", async () => {
     open();
-    expect((await screen.findByTestId("actor")).textContent).toBe("alice");
+    await waitFor(() => {
+      expect(screen.getByTestId("actor").textContent).toBe("alice");
+    });
     expect(screen.getByTestId("role").textContent).toBe("reviewer");
-    expect(screen.getByTestId("access").textContent).toContain("can operate");
+    expect(screen.getByTestId("access").textContent).toContain("open");
+    expect(screen.getByTestId("access").textContent).toContain("anyone who can reach this port can operate");
+  });
+
+  it("says the console is read-only, with no actor, when nobody was resolved", async () => {
+    open({ "GET /api/me": () => json(200, NO_ACTOR) });
+    await waitFor(() => {
+      expect(screen.getByTestId("access").textContent).toContain("disabled");
+    });
+    expect(screen.getByTestId("actor").textContent).toBe("none");
+    expect(screen.getByTestId("role").textContent).toBe("none");
   });
 });

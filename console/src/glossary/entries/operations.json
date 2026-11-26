@@ -1,0 +1,107 @@
+{
+  "operation.stop": {
+    "term": "Stop (kill switch)",
+    "meaning": "kill switchを立て、台帳が自分のものと示すactive jobを止める操作。解除はResume。",
+    "reading": "確認の画面に、影響、実行する主体、理由が出る。送った後の結果はLast operationに残る。",
+    "caution": "止めたjobは、Resumeでも再開されない。台帳が自分のものと確認できないprocessは、lostと記録されて動いたまま残る。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    },
+    "operation": {
+      "happens": "kill switchを立て、台帳が自分のものと示すactive jobを順に止める。新しい仕事は、誰かがResumeするまで拒否される。",
+      "who": "このMacからこのコンソールのport（127.0.0.1:8300）に届く誰でも。ログインは無く、起動時に解決した人の操作主体（--as で指定、または登録済みの人のactorが1人だけならそれ）として実行される。人かagentかはHTTPだけでは区別できず、agentのprocessがこのAPIを直接呼んでも、その人の名前で実行される（agentの呼出しを拒むhookは補助で、事後の監査で見つける）。その主体の役割（model_operatorかfactory_admin）がoperation policyで検査される。コンソール自身の役割検査は、起動時に解決した主体がagentかserviceなら操作を無効にするもので、agentのprocessがAPIを呼ぶことは止めない。",
+      "undo": "Resumeでkill switchは解除できる。ただし止めたjobは再開されないので、必要なら出し直す。",
+      "audit": "主体のid・役割、via=console_open、時刻、対象、理由が監査logに残る。Stopは緊急用で、監査logが書けなくても実行され、その場合は応答で知らされる。"
+    }
+  },
+  "operation.resume": {
+    "term": "Resume (clear the kill switch)",
+    "meaning": "kill switchを解除し、新しい仕事を受け付ける状態に戻す操作。",
+    "reading": "解除は、止めたjobの再開ではない。確認の画面に、影響と実行する主体が出る。",
+    "caution": "解除の後に何を動かすかは、別の操作として決める。解除はStopと同じpolicyの操作で判定される。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    },
+    "operation": {
+      "happens": "kill switchを解除する。新しい仕事が受け付けられるが、Stopで止めた仕事は再開されない。",
+      "who": "このMacからこのコンソールのport（127.0.0.1:8300）に届く誰でも。ログインは無く、起動時に解決した人の操作主体（--as で指定、または登録済みの人のactorが1人だけならそれ）として実行される。人かagentかはHTTPだけでは区別できず、agentのprocessがこのAPIを直接呼んでも、その人の名前で実行される（agentの呼出しを拒むhookは補助で、事後の監査で見つける）。役割（model_operatorかfactory_admin）の検査は、Stopと同じ（operation policyにresumeが無いため、stopで判定される）。コンソール自身の役割検査は、起動時に解決した主体がagentかserviceなら操作を無効にするもので、agentのprocessがAPIを呼ぶことは止めない。",
+      "undo": "もう一度Stopで、kill switchを立てられる。",
+      "audit": "意図行を先に監査logへ書き、書けなければ実行しない。続けて、主体のid・役割、via=console_open、時刻、理由を結果行として残す。"
+    }
+  },
+  "operation.cancel_job": {
+    "term": "Cancel a job",
+    "meaning": "台帳のjob 1件を取り消す操作。",
+    "reading": "job idは、job- と16桁の16進数の形。終了済みのjobは変わらない。",
+    "caution": "実行中のjobは、台帳が自分のprocessだと示す場合だけ止まる。取り消したjobを再開する操作は無い。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    },
+    "operation": {
+      "happens": "台帳のjob 1件を取り消す。実行中なら、台帳が自分のprocessだと示す場合だけ停止する。終了済みのjobは変えない。",
+      "who": "このMacからこのコンソールのport（127.0.0.1:8300）に届く誰でも。ログインは無く、起動時に解決した人の操作主体（--as で指定、または登録済みの人のactorが1人だけならそれ）として実行される。人かagentかはHTTPだけでは区別できず、agentのprocessがこのAPIを直接呼んでも、その人の名前で実行される（agentの呼出しを拒むhookは補助で、事後の監査で見つける）。役割（model_operatorかfactory_admin）がoperation policyで検査される。コンソール自身の役割検査は、起動時に解決した主体がagentかserviceなら操作を無効にするもので、agentのprocessがAPIを呼ぶことは止めない。",
+      "undo": "取り消したjobを再開する操作は無い。必要なら出し直す。学習が自動で再起動されることはない。",
+      "audit": "意図行を先に監査logへ書き、書けなければ実行しない。続けて、主体のid・役割、via=console_open、時刻、対象のjob id、理由を結果行として残す。"
+    }
+  },
+  "operation.cancel_workflow": {
+    "term": "Cancel a workflow",
+    "meaning": "Temporalにpipeline workflow 1件の取消を依頼する操作。",
+    "reading": "workflow idは、pipeline-ケース名-数字 の形。実行中でなければ変わらない。",
+    "caution": "取消の後、実行中のstageの出力は隔離される。取消を取り消す操作は、このコンソールに無い。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    },
+    "operation": {
+      "happens": "Temporalにworkflow 1件の取消を依頼する。実行中のstageにSIGTERM、猶予、SIGKILLが届き、成果物は隔離される。実行中でなければ変えない。",
+      "who": "このMacからこのコンソールのport（127.0.0.1:8300）に届く誰でも。ログインは無く、起動時に解決した人の操作主体（--as で指定、または登録済みの人のactorが1人だけならそれ）として実行される。人かagentかはHTTPだけでは区別できず、agentのprocessがこのAPIを直接呼んでも、その人の名前で実行される（agentの呼出しを拒むhookは補助で、事後の監査で見つける）。役割（model_operatorかfactory_admin）がoperation policyで検査される。コンソール自身の役割検査は、起動時に解決した主体がagentかserviceなら操作を無効にするもので、agentのprocessがAPIを呼ぶことは止めない。",
+      "undo": "取消は元に戻せない。このコンソールには、取り消したworkflowを再開する操作は無い。",
+      "audit": "意図行を先に監査logへ書き、書けなければ実行しない。続けて、主体のid・役割、via=console_open、時刻、対象のworkflow id、理由を結果行として残す。"
+    }
+  },
+  "operation.review_decide": {
+    "term": "Hold or reject a review item",
+    "meaning": "人手レビューのitem 1件に、保留（hold）か却下（reject）の判断を、理由コードつきで記録する操作。",
+    "reading": "itemのidと、画面で見た版（revision）を入力する。holdならitemはqueueに残り、rejectならlabeling queueから外れる。",
+    "caution": "ラベルの訂正・付与とsecond reviewはこのコンソールに無く、review画面（:8200）で行う。判断に入力やラベルは載せない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    },
+    "operation": {
+      "happens": "itemに、保留か却下の判断と理由コードを記録する。holdはqueueに残し、rejectはlabeling queueから外す。",
+      "who": "このMacからこのコンソールのport（127.0.0.1:8300）に届く誰でも。ログインは無く、起動時に解決した人の操作主体（--as で指定、または登録済みの人のactorが1人だけならそれ）として実行される。人かagentかはHTTPだけでは区別できず、agentのprocessがこのAPIを直接呼んでも、その人の名前で実行される（agentの呼出しを拒むhookは補助で、事後の監査で見つける）。その主体の役割がreviewerのときだけ通る（review operationの役割はreviewerだけ）。コンソール自身の役割検査は、起動時に解決した主体がagentかserviceなら操作を無効にするもので、agentのprocessがAPIを呼ぶことは止めない。",
+      "undo": "このコンソールには、記録した判断を取り消す操作は無い。",
+      "audit": "意図行を先に監査logへ書き、書けなければ実行しない。続けて、主体のid・役割、via=console_open、時刻、itemのid、理由コードを結果行として残す。"
+    }
+  }
+}

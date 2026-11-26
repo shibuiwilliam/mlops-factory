@@ -1,12 +1,16 @@
-"""Y01-S3 / Y01-S4: response schemas, the OpenAPI document, startup checks and the port.
+"""Y01-S3 / Y01-S4 under the no-login contract (Y20): response schemas, the OpenAPI document, startup
+checks, the
+port and the operating subject.
 
 S3: every response model of the console rejects unknown fields and cannot carry a field named like
 raw data or a secret (the guard refuses the class when it is defined, and `create_app` refuses an
 app that exposes such a model); the OpenAPI document is identical every time it is produced, from the
 app, the route and the CLI, and holds no raw-data field.
 S4: a busy port makes `serve` fail with a reason code while the process holding it keeps running and
-is never contacted; the project root, ledger and actor registry are checked before anything listens;
-one real uvicorn process serves the login flow and keeps the audit chain valid.
+is never contacted; the project root, ledger and actor registry are checked before anything listens and the
+operating subject is resolved (`--as` that cannot operate is refused); one real uvicorn process serves
+open reading
+and the open operations as its subject and keeps the audit chain valid.
 
 Temporary project roots and a throwaway actor registry only (never the real `.factory/`).
 """
@@ -341,7 +345,7 @@ def test_every_response_model_of_the_app_rejects_unknown_fields_and_has_no_raw_d
             for resp in op["responses"].values():
                 ref = resp["content"]["application/json"]["schema"]["$ref"]
                 models.add(by_name[ref.rsplit("/", 1)[-1]])  # KeyError: not a registered response model
-    assert {m.__name__ for m in models} >= {"HealthResponse", "MeResponse", "CsrfResponse", "StatusResponse"}
+    assert {m.__name__ for m in models} >= {"HealthResponse", "MeResponse", "CsrfResponse"}
     for model in set(models) | set(all_response_models()):
         assert issubclass(model, ConsoleResponse), model
         assert model.model_config["extra"] == "forbid", model.__name__
@@ -369,34 +373,45 @@ def _example(model: type[BaseModel]) -> dict[str, Any] | None:
             "schema_version": "factory.console.health/v1",
         },
         "MeResponse": {
+            "can_operate": True,
             "actor_id": "a",
             "role": "reviewer",
             "read_only": False,
-            "expires_in_s": 1,
-            "authenticated": True,
+            "reason": None,
+            "remedies": [],
+            "auto_selected": False,
         },
         "CsrfResponse": {"csrf": "c" * 43, "header": "X-CSRF-Token"},
-        "StatusResponse": {"status": "ok"},
     }
     return known.get(model.__name__)
 
 
 def test_the_documented_response_models_are_the_known_ones() -> None:
     names = {m.__name__ for m in all_response_models()}
-    assert {"ErrorResponse", "HealthResponse", "MeResponse", "CsrfResponse", "StatusResponse"} <= names
+    assert {"ErrorResponse", "HealthResponse", "MeResponse", "CsrfResponse"} <= names
     for m in all_response_models():
-        if m.__name__ in {"ErrorResponse", "HealthResponse", "MeResponse", "CsrfResponse", "StatusResponse"}:
+        if m.__name__ in {"ErrorResponse", "HealthResponse", "MeResponse", "CsrfResponse"}:
             assert _example(m) is not None, f"{m.__name__} needs an example in this test"
-    # the login request is the only schema allowed to name a token, and it names nothing else
-    assert [m.__name__ for m in REQUEST_MODELS] == ["LoginRequest"]
-    assert set(schemas.LoginRequest.model_fields) == {"token"}
-    assert schemas.LoginRequest.model_config["extra"] == "forbid"
+    # there is no login (ADR-0073): no request model of the console's own may name a token
+    assert REQUEST_MODELS == () and not hasattr(schemas, "LoginRequest")
 
 
-def test_the_login_token_is_a_secret_in_reprs_and_dumps() -> None:
-    req = schemas.LoginRequest(token="fct_super_secret")  # type: ignore[arg-type]
-    assert "fct_super_secret" not in repr(req) and "fct_super_secret" not in str(req)
-    assert "fct_super_secret" not in req.model_dump_json()
+def test_no_schema_of_the_console_names_a_token_or_a_session_login() -> None:
+    from mlops_factory.console.actions import ActionRequest
+
+    for model in (ActionRequest, *ActionRequest.__subclasses__()):
+        assert not [n for n in model.model_fields if n in ("token", "password", "secret")], model.__name__
+    me = schemas.MeResponse
+    assert set(me.model_fields) == {
+        "can_operate",
+        "actor_id",
+        "role",
+        "read_only",
+        "reason",
+        "remedies",
+        "auto_selected",
+    }
+    assert not [f for f in me.model_fields if f in ("authenticated", "expires_in_s")]
 
 
 def test_an_app_that_exposes_an_unsafe_model_cannot_be_built(
@@ -429,20 +444,20 @@ def test_an_app_that_exposes_an_unsafe_model_cannot_be_built(
 
     hidden = APIRouter(prefix="/api/hidden")
 
-    @hidden.get("/one", response_model=schemas.StatusResponse, include_in_schema=False)
-    def one_hidden() -> schemas.StatusResponse:
-        return schemas.StatusResponse(status="ok")
+    @hidden.get("/one", response_model=schemas.CsrfResponse, include_in_schema=False)
+    def one_hidden() -> schemas.CsrfResponse:
+        return schemas.CsrfResponse(csrf="c" * 43, header="X-CSRF-Token")
 
     with pytest.raises(TypeError, match="hidden route"):
         create_app(project[0].root, routers=[hidden])  # a hidden route would escape the schema checks
 
 
-def test_a_router_must_be_under_api_and_every_write_must_depend_on_require_human(
+def test_a_router_must_be_under_api_and_every_write_must_depend_on_require_operator(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
     from fastapi import Depends
 
-    from mlops_factory.console.security import require_human
+    from mlops_factory.console.security import require_operator
 
     class Out(ConsoleResponse):
         done: bool
@@ -453,7 +468,7 @@ def test_a_router_must_be_under_api_and_every_write_must_depend_on_require_human
         def handler() -> Out:
             return Out(done=True)
 
-        deps = [Depends(require_human)] if guarded else []
+        deps = [Depends(require_operator)] if guarded else []
         router.add_api_route(path, handler, methods=[method], response_model=Out, dependencies=deps)
         return router
 
@@ -463,9 +478,9 @@ def test_a_router_must_be_under_api_and_every_write_must_depend_on_require_human
         with pytest.raises(TypeError, match=match):
             create_app(root, routers=[router])
 
-    # a write without require_human, for each unsafe method
+    # a write without require_operator, for each unsafe method
     for method in ("POST", "PUT", "PATCH", "DELETE"):
-        refused(build("/api/w/nodep", method, False), "require_human")
+        refused(build("/api/w/nodep", method, False), "require_operator")
     # a path outside /api (it would sit beside the frontend, outside the API's checks)
     refused(build("/leak", "GET", False), "under /api/")
     refused(build("/apix/leak", "GET", False), "under /api/")
@@ -473,7 +488,7 @@ def test_a_router_must_be_under_api_and_every_write_must_depend_on_require_human
     # a nested router is held to the same rules, with its prefix
     outer = APIRouter(prefix="/api/outer")
     outer.include_router(build("/inner", "POST", False))
-    refused(outer, "require_human")
+    refused(outer, "require_operator")
     outside = APIRouter()
     outside.include_router(build("/inner", "GET", False), prefix="/elsewhere")
     refused(outside, "under /api/")
@@ -482,9 +497,9 @@ def test_a_router_must_be_under_api_and_every_write_must_depend_on_require_human
     nested.include_router(build("/inner", "POST", True))
     for router in (build("/api/w/ok", "POST", True), build("/api/r/ok", "GET", False), nested):
         create_app(root, routers=[router]).state.console.close()
-    # the login and logout are the only writes without it, and only on the console's own router
-    refused(build("/api/session", "POST", False), "require_human")
-    refused(build("/api/session", "DELETE", False), "require_human")
+    # no write is exempt any more: the login and logout of a session are gone (ADR-0073)
+    refused(build("/api/session", "POST", False), "require_operator")
+    refused(build("/api/session", "DELETE", False), "require_operator")
 
 
 def test_the_schema_scan_finds_a_leaky_schema_in_any_app() -> None:
@@ -519,17 +534,16 @@ def test_openapi_is_stable_and_holds_no_raw_data_field(
     doc = json.loads(first)
     assert first.endswith("\n") and json.dumps(doc, indent=2, sort_keys=True) + "\n" == first
     assert doc["info"] == {"title": "mlops-factory console", "version": "1"}
-    assert {"/api/health", "/api/session", "/api/me", "/api/csrf"} <= set(doc["paths"])
+    assert {"/api/health", "/api/me", "/api/csrf"} <= set(doc["paths"])
+    assert "/api/session" not in doc["paths"]  # no login route
+    assert all(set(ops) <= {"get", "head"} for ops in doc["paths"].values())  # the read API alone is GET only
     # no FastAPI default validation schema (it would admit unknown fields and echo inputs)
     names = set(doc["components"]["schemas"])
     assert "HTTPValidationError" not in names and "ValidationError" not in names
-    allowed = {m.__name__ for m in REQUEST_MODELS}
+    assert not REQUEST_MODELS
     for name, schema in doc["components"]["schemas"].items():
         if schema.get("enum") is not None:
             assert name == "Role"  # the contract's role names: an enumeration, no field
-            continue
-        if name in allowed:
-            assert set(schema["properties"]) == {"token"}
             continue
         for prop in schema.get("properties", {}):
             assert forbidden_field_reason(prop) is None, (name, prop)
@@ -549,9 +563,7 @@ def test_the_openapi_route_returns_the_same_document_as_the_cli(
 
     base = "http://127.0.0.1:8300"
     with TestClient(live_app, base_url=base) as c:
-        r = c.post("/api/session", json={"token": project[1]["agent"]}, headers={"Origin": base})
-        assert r.status_code == 200
-        served = c.get("/api/openapi.json")
+        served = c.get("/api/openapi.json")  # reading is open: no login first
     assert served.status_code == 200 and served.text == dump_openapi(live_app.openapi())
     out = CliRunner().invoke(console_app, ["openapi"])
     assert out.exit_code == 0 and out.output == served.text
@@ -611,17 +623,19 @@ def test_a_missing_empty_or_broken_actor_registry_is_refused_or_views_only(
         encoding="utf-8",
     )
     _expect(paths.root, "actor_registry_invalid")  # an unknown role
-    # no actor in a well-formed registry: `--require-login` needs one; the default (viewing only, Y11) starts
+    # no actor in a well-formed registry: the console starts read-only (Y11), and `--as` has nobody to name
     reg.write_text(json.dumps({"schema_version": "x", "actors": {}}), encoding="utf-8")
-    _expect(paths.root, "no_actors", require_login=True)
-    create_app(paths.root).state.console.close()
+    app = create_app(paths.root)
+    assert app.state.console.subject is None and app.state.console.subject_reason == "no_actor_registered"
+    app.state.console.close()
+    _expect(paths.root, "subject_unknown", operate_as="alice")
     reg.write_text(good, encoding="utf-8")
     os.chmod(reg, 0o644)  # readable by others: refused (the file holds token hashes)
     _expect(paths.root, "actor_registry_permissions")
     os.chmod(reg, 0o600)
     reg.unlink()
-    _expect(paths.root, "no_actors", require_login=True)
     create_app(paths.root).state.console.close()  # no registry at all: viewing only
+    _expect(paths.root, "subject_unknown", operate_as="alice")
     # and with the registry back the app builds again
     reg.write_text(good, encoding="utf-8")
     os.chmod(reg, 0o600)
@@ -669,12 +683,16 @@ def test_startup_failures_exit_nonzero_with_a_reason_and_listen_on_nothing(
     res = runner.invoke(console_app, ["serve", "--port", str(port)])
     cases.append((res.output, res.exit_code))
     assert res.exit_code == 3 and "reason=no_project_root" in res.output
-    # 2. a project without actors: refused with --require-login (the default starts for viewing, Y11)
+    # 2. `--as` names an actor that cannot operate: an agent, or nobody
     paths, _ = make_project(tmp_path / "p")
-    registry_path(paths).write_text(json.dumps({"schema_version": "x", "actors": {}}), encoding="utf-8")
     monkeypatch.setenv("FACTORY_PROJECT_ROOT", str(paths.root))
+    res = runner.invoke(console_app, ["serve", "--port", str(port), "--as", "claude"])
+    assert res.exit_code == 4 and "reason=subject_not_human" in res.output
+    res = runner.invoke(console_app, ["serve", "--port", str(port), "--as", "nobody"])
+    assert res.exit_code == 4 and "reason=subject_unknown" in res.output
+    assert "fct_" not in res.output
     res = runner.invoke(console_app, ["serve", "--port", str(port), "--require-login"])
-    assert res.exit_code == 4 and "reason=no_actors" in res.output
+    assert res.exit_code == 2  # no such option: there is no login to require (a usage error)
     # 3. no ledger
     paths2, _ = make_project(tmp_path / "q")
     paths2.control_db.unlink()
@@ -792,16 +810,45 @@ def _wait_ready(base: str, proc: subprocess.Popen[str]) -> None:
     raise AssertionError("console did not become ready")
 
 
-def test_a_real_server_serves_the_login_flow_and_logs_no_token(
+def _install_policy(paths: FactoryPaths) -> None:
+    """The decision function reads the project's operation policy: give the throwaway project the real one."""
+    import shutil
+
+    dest = paths.root / "contracts" / "policy"
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(
+        Path(__file__).resolve().parents[2] / "contracts/policy/operations.yaml", dest / "operations.yaml"
+    )
+
+
+def _stop_server(proc: subprocess.Popen[str]) -> tuple[str, str]:
+    proc.send_signal(signal.SIGTERM)
+    try:
+        return proc.communicate(timeout=30)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        raise
+
+
+def test_a_real_server_reads_and_operates_as_its_subject_without_a_login_and_logs_no_token(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
     paths, tokens = project
+    tokens["operator"] = register_actor(paths, "olga", Role.model_operator)
+    _install_policy(paths)
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     proc = subprocess.Popen(
-        _serve_cmd(port), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=_env(paths.root)
+        _serve_cmd(port, "--as", "olga"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=_env(paths.root),
     )
     out = err = ""
+    stop = "/api/operations/kill-switch/stop"
+    body = {"request_id": "y20-real-server-stop", "reason": "a real server stop for the test"}
     try:
         _wait_ready(base, proc)
         with httpx.Client(base_url=base, timeout=10, trust_env=False) as c:
@@ -813,106 +860,92 @@ def test_a_real_server_serves_the_login_flow_and_logs_no_token(
             }
             assert "server" not in health.headers  # no server banner
             assert "default-src 'self'" in health.headers["content-security-policy"]
-            # reading needs no login (ADR-0072): the viewer is told apart; a write still needs one
-            viewer = c.get("/api/me")
-            assert viewer.status_code == 200 and viewer.json()["authenticated"] is False
-            assert "set-cookie" not in viewer.headers
-            assert c.get("/api/csrf").status_code == 401
-            assert c.delete("/api/session", headers={"Origin": base}).status_code == 401
+            # reading is open and says who the operations run as; nothing is signed in
+            me = c.get("/api/me")
+            assert (
+                me.status_code == 200 and me.json()["actor_id"] == "olga" and me.json()["can_operate"] is True
+            )
+            assert "set-cookie" not in me.headers
+            assert c.get("/api/openapi.json").status_code == 200
+            assert c.request(
+                "POST", "/api/session", json={"token": tokens["human"]}, headers={"Origin": base}
+            ).status_code in (403, 404, 405)
             assert c.get("/api/health", headers={"Host": "evil.example"}).status_code == 403
             assert c.get("/api/me", headers={"Host": "evil.example"}).status_code == 403
+            # a write needs the Origin, then the CSRF value (the cookie AND the header)
+            assert c.post(stop, json=body, headers={"Origin": "http://evil.example"}).status_code == 403
+            assert c.post(stop, json=body, headers={"Origin": base}).status_code == 403  # no CSRF value yet
+            csrf = c.get("/api/csrf")
             assert (
-                c.post(
-                    "/api/session", json={"token": tokens["human"]}, headers={"Origin": "http://evil.example"}
-                ).status_code
-                == 403
+                "httponly" in csrf.headers["set-cookie"].lower()
+                and "samesite=strict" in csrf.headers["set-cookie"].lower()
             )
+            value = csrf.json()["csrf"]
+            assert c.post(stop, json=body, headers={"Origin": base}).status_code == 403  # cookie only
+            done = c.post(stop, json=body, headers={"Origin": base, "X-CSRF-Token": value})
+            assert done.status_code == 200 and done.json()["result"] == "set", done.text
             assert (
-                c.post("/api/session", json={"token": "fct_nope"}, headers={"Origin": base}).status_code
-                == 401
+                c.post(stop, json=body, headers={"Origin": base, "X-CSRF-Token": value}).json()["outcome"]
+                == "replayed"
             )
-            ok = c.post("/api/session", json={"token": tokens["human"]}, headers={"Origin": base})
-            assert ok.status_code == 200 and ok.json()["actor_id"] == "alice"
-            assert "httponly" in ok.headers["set-cookie"].lower()
-            assert c.get("/api/me").json()["read_only"] is False
-            csrf = c.get("/api/csrf").json()["csrf"]
-            assert c.delete("/api/session", headers={"Origin": base}).status_code == 403  # no CSRF value
-            assert c.delete("/api/session", headers={"Origin": base, "X-CSRF-Token": csrf}).status_code == 200
-            assert c.get("/api/me").json()["authenticated"] is False  # signed out: the viewer again
-            assert c.get("/api/csrf").status_code == 401
             preflight = c.options(
-                "/api/session",
-                headers={"Origin": "http://evil.example", "Access-Control-Request-Method": "POST"},
+                stop, headers={"Origin": "http://evil.example", "Access-Control-Request-Method": "POST"}
             )
             assert preflight.status_code == 403 and not [
                 h for h in preflight.headers if h.startswith("access-control")
             ]
     finally:
-        proc.send_signal(signal.SIGTERM)
-        try:
-            out, err = proc.communicate(timeout=30)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            out, err = proc.communicate()
-            raise
+        out, err = _stop_server(proc)
     # uvicorn re-raises SIGTERM after a graceful shutdown, so a clean stop is 0 or -SIGTERM
     assert proc.returncode in (0, -signal.SIGTERM), err[-2000:]
     assert "Application shutdown complete" in err
     for secret in tokens.values():
         assert secret not in out and secret not in err
-    assert "loopback only" in err and "reading is open" in err  # the startup line says the default
-    # the audit kept its chain and recorded the sign-ins (a refusal for the wrong token, two allowed in)
+    assert "loopback only" in err and "no login" in err and "olga" in err  # the startup line says how it runs
+    # the audit kept its chain: the refused write, the intent-free (fail-open) stop, its replay
     conn = connect(paths.control_db)
     try:
         trail = AuditTrail(conn)
         assert trail.verify() == []
-        kinds = [(e.kind, e.outcome) for e in trail.entries()]
+        rows = [(e.kind, e.outcome, e.actor_id, e.detail.get("via")) for e in trail.entries()]
     finally:
         conn.close()
-    # Y06: a guard-refused authenticated write (missing CSRF token) leaves one console_refused row
-    assert kinds == [
-        ("console_login", "deny"),
-        ("console_login", "allow"),
-        ("console_refused", "deny"),
-        ("console_logout", "recorded"),
+    assert rows == [
+        ("console_refused", "deny", None, "console_open"),  # the write to the removed login route (no CSRF)
+        ("console_refused", "deny", None, "console_open"),  # the stop without the CSRF value
+        ("console_refused", "deny", None, "console_open"),  # the stop with the cookie half only
+        ("console_action", "allow", "olga", "console_open"),
+        ("console_action", "allow", "olga", "console_open"),
     ]
 
 
-def test_a_real_server_with_require_login_refuses_reads_without_a_session(
+def test_a_real_server_without_a_subject_is_read_only_and_says_so(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
     paths, tokens = project
+    tokens["owner"] = register_actor(paths, "olivia", Role.data_owner)  # two humans: none is chosen for you
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     proc = subprocess.Popen(
-        _serve_cmd(port, "--require-login"),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        env=_env(paths.root),
+        _serve_cmd(port), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=_env(paths.root)
     )
     try:
         _wait_ready(base, proc)
         with httpx.Client(base_url=base, timeout=10, trust_env=False) as c:
-            assert c.get("/api/health").status_code == 200
-            for path in ("/api/me", "/api/csrf", "/api/openapi.json", "/api/overview"):
-                r = c.get(path)
-                assert r.status_code == 401 and r.json()["error"] == "not_authenticated", path
-            assert c.get("/api/me", headers={"Host": "evil.example"}).status_code == 403
-            ok = c.post("/api/session", json={"token": tokens["human"]}, headers={"Origin": base})
-            assert ok.status_code == 200 and ok.json()["authenticated"] is True
-            assert c.get("/api/me").json()["authenticated"] is True
-            assert c.get("/api/openapi.json").status_code == 200
+            me = c.get("/api/me").json()
+            assert me["can_operate"] is False and me["reason"] == "several_human_actors"
+            assert c.get("/api/overview").status_code == 200
+            value = c.get("/api/csrf").json()["csrf"]
+            r = c.post(
+                "/api/operations/kill-switch/stop",
+                json={"request_id": "y20-real-readonly", "reason": "must not run at all"},
+                headers={"Origin": base, "X-CSRF-Token": value},
+            )
+            assert r.status_code == 403 and r.json()["error"] == "no_operating_subject"
     finally:
-        proc.send_signal(signal.SIGTERM)
-        try:
-            out, err = proc.communicate(timeout=30)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            out, err = proc.communicate()
-            raise
+        out, err = _stop_server(proc)
     assert proc.returncode in (0, -signal.SIGTERM), err[-2000:]
-    assert "login required for reading too" in err and "reading is open" not in err
+    assert "READ-ONLY" in err and "--as <actor-id>" in err and "no login" in err
     for secret in tokens.values():
         assert secret not in out and secret not in err
 

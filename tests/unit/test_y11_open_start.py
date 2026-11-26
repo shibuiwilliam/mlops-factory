@@ -1,13 +1,14 @@
-"""Y11-S2: the console starts for viewing when no actor is registered, and refuses what is suspect.
+"""Y11-S2 under the no-login contract (Y20, ADR-0073): the console starts for viewing when no actor is
+registered, and refuses what is suspect.
 
-The default (reading open, ADR-0072) needs no actor: an actor registry that is missing, or present with
-no actor in it, is a fresh environment, not a fault. Everything else about the registry is still checked
-before anything listens: a registry that exists but cannot be parsed, has an unknown role or another shape,
-is not mode 0600, is not a file or cannot be read is refused with its reason code (a sign of tampering
-or a mistake, never passed over). `--require-login` still needs an actor (`no_actors`). The control ledger
-is checked in every mode. After start the registry is read again on every use: an actor registered later
-signs in without a restart, and a registry that becomes broken or loose fails closed (503) while reads
-stay anonymous.
+The default needs no actor: an actor registry that is missing, or present with no actor in it, is a fresh
+environment, not a fault. The console starts READ-ONLY (it has no operating subject) and says what to do:
+`factory permit actor-add`, then restart (the subject is resolved once, at the start). Everything else about
+the registry is still checked before anything listens. A registry that exists but cannot be parsed, has an
+unknown role or another shape, is not mode 0600, is not a file or cannot be read is refused with its reason
+code (a sign of tampering or a mistake, never passed over). The control ledger is checked in every case.
+After the start the registry is read again at every write: a registry that becomes broken or loose fails
+closed (503) while reads stay open.
 
 Temporary project roots only (never the real `.factory/`).
 """
@@ -37,6 +38,8 @@ from mlops_factory.paths import FactoryPaths
 PORT = 8300
 BASE = f"http://127.0.0.1:{PORT}"
 ORIGIN = {"Origin": BASE}
+CSRF_COOKIE = f"fct_csrf_{PORT}"
+STOP = "/api/operations/kill-switch/stop"
 EMPTY = json.dumps({"schema_version": "factory.approval.actors/v1", "actors": {}})
 
 
@@ -78,8 +81,9 @@ def started(root: Path, **kw: Any) -> TestClient:
     return TestClient(app, base_url=BASE, raise_server_exceptions=False)
 
 
-def login(client: TestClient, token: str) -> Any:
-    return client.post("/api/session", json={"token": token}, headers=ORIGIN)
+def write_headers(client: TestClient) -> dict[str, str]:
+    """Origin and the CSRF value as the frontend sends them (the cookie stays in the client's jar)."""
+    return {**ORIGIN, "X-CSRF-Token": client.get("/api/csrf").json()["csrf"]}
 
 
 @pytest.fixture
@@ -103,22 +107,20 @@ def test_no_registry_and_an_empty_registry_start_by_default(
     # the checks report which of the two it was
     checked, audit = preflight(paths.root)
     audit.close()
-    assert checked.actors == 0
+    assert checked.actors == 0 and checked.subject is None and checked.subject_reason == "no_actor_registered"
     os.unlink(registry_path(paths))
     checked, audit = preflight(paths.root)
     audit.close()
-    assert checked.actors == 0
+    assert checked.actors == 0 and checked.subject is None and checked.subject_reason == "no_actor_registered"
 
 
-def test_the_empty_file_and_the_missing_file_are_told_apart_under_require_login(paths: FactoryPaths) -> None:
-    missing = refused(paths.root, "no_actors", require_login=True)
-    put_registry(paths, EMPTY)
-    empty = refused(paths.root, "no_actors", require_login=True)
-    assert missing.message != empty.message  # the operator is told whether the file exists
-    assert "actor-add" in missing.message or "register" in missing.message
-    # and with an actor the same flag starts
+def test_one_registered_human_is_the_subject_and_there_is_no_require_login(paths: FactoryPaths) -> None:
     register_actor(paths, "alice", Role.reviewer)
-    started(paths.root, require_login=True).app.state.console.close()  # type: ignore[attr-defined]
+    checked, audit = preflight(paths.root)
+    audit.close()
+    assert checked.actors == 1 and checked.subject is not None and checked.subject.actor_id == "alice"
+    with pytest.raises(TypeError):
+        create_app(paths.root, require_login=True)  # type: ignore[call-arg]  # the option is gone
 
 
 def test_a_zero_byte_registry_is_not_empty_it_is_broken(paths: FactoryPaths) -> None:
@@ -148,12 +150,10 @@ def test_a_zero_byte_registry_is_not_empty_it_is_broken(paths: FactoryPaths) -> 
         '{"schema_version": "x"}',
     ],
 )
-@pytest.mark.parametrize("require_login", [False, True])
-def test_a_broken_registry_is_refused_by_default_too(
-    paths: FactoryPaths, content: str, require_login: bool
-) -> None:
+def test_a_broken_registry_is_refused(paths: FactoryPaths, content: str) -> None:
     put_registry(paths, content)
-    refused(paths.root, "actor_registry_invalid", require_login=require_login)
+    refused(paths.root, "actor_registry_invalid")
+    refused(paths.root, "actor_registry_invalid", operate_as="alice")  # `--as` does not get past it
 
 
 @pytest.mark.parametrize("mode", [0o644, 0o640, 0o604, 0o660, 0o666, 0o700 | 0o007])
@@ -167,7 +167,7 @@ def test_a_loose_registry_is_refused_even_when_it_has_no_actor(
         register_actor(paths, "alice", Role.reviewer)
         os.chmod(registry_path(paths), mode)
     refused(paths.root, "actor_registry_permissions")
-    refused(paths.root, "actor_registry_permissions", require_login=True)
+    refused(paths.root, "actor_registry_permissions", operate_as="alice")
     os.chmod(registry_path(paths), 0o600)  # and the same file at 0600 starts (nothing else changed)
     create_app(paths.root).state.console.close()
 
@@ -196,7 +196,7 @@ def test_a_missing_ledger_is_refused_in_every_mode(tmp_path: Path) -> None:
     refused(bare.root, "ledger_missing")  # default, no actors: the ledger decides
     register_actor(bare, "alice", Role.reviewer)
     refused(bare.root, "ledger_missing")
-    refused(bare.root, "ledger_missing", require_login=True)
+    refused(bare.root, "ledger_missing", operate_as="alice")
     assert not bare.control_db.exists()  # not created behind the operator's back
 
 
@@ -218,87 +218,76 @@ def test_no_project_root_is_refused(tmp_path: Path) -> None:
 # ----------------------------------------------------------------------------- what the viewing console does
 
 
-def test_without_an_actor_reads_are_anonymous_and_login_and_writes_are_closed(
+def test_without_an_actor_the_console_reads_and_says_why_it_cannot_operate(
     paths: FactoryPaths, clients: list[TestClient]
 ) -> None:
     client = started(paths.root)
     clients.append(client)
-    me = client.get("/api/me")
-    assert me.status_code == 200 and me.json()["authenticated"] is False and me.json()["read_only"] is True
+    me = client.get("/api/me").json()
+    assert me["can_operate"] is False and me["read_only"] is True and me["actor_id"] is None
+    assert me["reason"] == "no_actor_registered" and me["remedies"] == ["factory permit actor-add"]
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/openapi.json").status_code == 200
-    # a well-formed token that nobody registered: 401, the answer of every wrong token (never 503, no cookie)
-    wrong = login(client, "fct_" + "A" * 43)
-    assert wrong.status_code == 401 and wrong.json()["error"] == "invalid_credentials"
-    assert "set-cookie" not in wrong.headers
-    # a populated console answers a wrong token with the same status and body (no way to tell it is empty)
-    other = make_root(paths.root.parent / "withactor")
-    register_actor(other, "alice", Role.reviewer)
-    twin = started(other.root)
-    clients.append(twin)
-    again = login(twin, "fct_" + "A" * 43)
-    assert (again.status_code, again.json(), again.headers.get("content-type")) == (
-        wrong.status_code,
-        wrong.json(),
-        wrong.headers.get("content-type"),
-    )
-    # a write is the anonymous 401 with an Origin, and the Origin check's 403 without one
-    assert client.post("/api/operations/kill-switch/stop", json={}, headers=ORIGIN).status_code == 401
-    assert client.post("/api/operations/kill-switch/stop", json={}).status_code == 403
-    assert client.delete("/api/session", headers=ORIGIN).status_code == 401
-    assert client.get("/api/csrf").status_code == 401
+    # a write: the Origin check first, the CSRF value next, then the subject (there is none: a coded 403)
+    assert client.post(STOP, json={}).status_code == 403
+    assert client.post(STOP, json={}, headers=ORIGIN).json()["error"] == "csrf_invalid"
+    refused_write = client.post(STOP, json={}, headers=write_headers(client))
+    assert refused_write.status_code == 403 and refused_write.json()["error"] == "no_operating_subject"
+    assert any("factory permit actor-add" in r for r in refused_write.json()["reasons"])
+    # there is no login to try, and `--as` has nobody to name
+    assert client.post("/api/session", json={"token": "fct_" + "A" * 43}, headers=ORIGIN).status_code == 403
+    gone = client.post("/api/session", json={}, headers=write_headers(client))
+    assert gone.status_code == 403 and gone.json()["error"] == "no_operating_subject"  # nothing is a login
+    refused(paths.root, "subject_unknown", operate_as="alice")
 
 
-def test_a_cookie_does_not_make_a_viewer_anyone_when_there_is_no_registry(
+def test_a_cookie_or_token_does_not_make_anyone_the_subject_when_there_is_no_registry(
     paths: FactoryPaths, clients: list[TestClient]
 ) -> None:
     client = started(paths.root)
     clients.append(client)
-    for cookie in (f"fct_console_{PORT}=nope", f"fct_console_{PORT}=" + "x" * 43):
-        r = client.get("/api/me", headers={"Cookie": cookie})
-        assert r.status_code == 200 and r.json()["authenticated"] is False
+    for headers in (
+        {"Cookie": f"{CSRF_COOKIE}=nope"},
+        {"Cookie": f"fct_console_{PORT}=" + "x" * 43},
+        {"Authorization": "Bearer fct_" + "x" * 43},
+    ):
+        r = client.get("/api/me", headers=headers)
+        assert r.status_code == 200 and r.json()["can_operate"] is False and r.json()["actor_id"] is None
 
 
-def test_an_actor_registered_after_the_start_signs_in_without_a_restart(
+def test_an_actor_registered_after_the_start_is_not_the_subject_until_a_restart(
     paths: FactoryPaths, clients: list[TestClient]
 ) -> None:
+    """The subject is resolved ONCE, at the start (ADR-0073): the registry is checked again at every write,
+    but only to confirm the subject, never to pick one. So a console that started without an actor stays
+    read-only after `factory permit actor-add`, and says so; a restart picks the actor up."""
     client = started(paths.root)
     clients.append(client)
-    assert login(client, "fct_" + "B" * 43).status_code == 401
-    token = register_actor(paths, "alice", Role.reviewer)  # `factory permit actor-add` does exactly this
+    register_actor(paths, "alice", Role.model_operator)  # `factory permit actor-add` does exactly this
     assert stat.S_IMODE(registry_path(paths).stat().st_mode) == 0o600
-    ok = login(client, token)
-    assert ok.status_code == 200 and ok.json()["actor_id"] == "alice" and ok.json()["authenticated"] is True
-    assert client.get("/api/me").json()["authenticated"] is True
-    assert client.get("/api/csrf").status_code == 200
-    # the console started without one: signing in did not change that actors_at_start is a start fact
+    me = client.get("/api/me").json()
+    assert me["can_operate"] is False and me["reason"] == "no_actor_registered"
+    r = client.post(STOP, json={}, headers=write_headers(client))
+    assert r.status_code == 403 and r.json()["error"] == "no_operating_subject"
     assert client.app.state.console.actors_at_start == 0  # type: ignore[attr-defined]
-    # a wrong token is still 401 once the registry exists
-    client.cookies.clear()
-    assert login(client, "fct_" + "B" * 43).status_code == 401
-
-
-def test_an_empty_registry_that_gains_an_actor_signs_in_too(
-    paths: FactoryPaths, clients: list[TestClient]
-) -> None:
-    put_registry(paths, EMPTY)
-    client = started(paths.root)
-    clients.append(client)
-    assert login(client, "fct_" + "C" * 43).status_code == 401
-    token = register_actor(paths, "bob", Role.reviewer)
-    assert login(client, token).status_code == 200
+    restarted = started(paths.root)
+    clients.append(restarted)
+    me = restarted.get("/api/me").json()
+    assert me["can_operate"] is True and me["actor_id"] == "alice" and me["role"] == "model_operator"
 
 
 @pytest.mark.parametrize("how", ["loose", "broken", "other_shape", "directory"])
-def test_a_registry_that_goes_bad_after_the_start_fails_closed_and_reads_stay_open(
+def test_a_registry_that_goes_bad_after_the_start_fails_closed_for_writes_and_reads_stay_open(
     paths: FactoryPaths, clients: list[TestClient], how: str
 ) -> None:
-    client = started(paths.root)  # no registry at the start
+    register_actor(paths, "alice", Role.model_operator)
+    client = started(paths.root)  # a good registry at the start: alice is the subject
     clients.append(client)
+    headers = write_headers(client)
     reg = registry_path(paths)
-    token = register_actor(paths, "alice", Role.reviewer)  # a good registry appears ...
+    assert client.get("/api/me").json()["actor_id"] == "alice"
     if how == "loose":
-        os.chmod(reg, 0o644)  # ... then loosens (valid JSON, wrong mode)
+        os.chmod(reg, 0o644)  # valid JSON, wrong mode
     elif how == "broken":
         reg.write_text("{ not json", encoding="utf-8")
     elif how == "other_shape":
@@ -306,31 +295,32 @@ def test_a_registry_that_goes_bad_after_the_start_fails_closed_and_reads_stay_op
     else:
         reg.unlink()
         reg.mkdir()
-    r = login(client, token)
+    r = client.post(STOP, json={}, headers=headers)
     assert r.status_code == 503 and r.json()["error"] == "registry_unavailable", how
     assert "set-cookie" not in r.headers
-    # a wrong token is not told apart from the right one while nobody can be authenticated
-    assert login(client, "fct_" + "D" * 43).status_code == 503
-    # reads are the anonymous viewer's, and a write is refused
+    # reads go on, and say that nobody can operate for now
     me = client.get("/api/me")
-    assert me.status_code == 200 and me.json()["authenticated"] is False
-    assert client.post("/api/operations/kill-switch/stop", json={}, headers=ORIGIN).status_code == 401
+    assert me.status_code == 200 and me.json()["can_operate"] is False
+    assert me.json()["reason"] == "registry_unavailable"
+    assert client.get("/api/overview").status_code in (200, 503)  # (the read model, not the registry)
 
 
-def test_a_loose_registry_never_authenticates_anyone_at_runtime(paths: FactoryPaths) -> None:
+def test_a_loose_registry_never_confirms_the_subject_at_runtime(paths: FactoryPaths) -> None:
     """The mode is checked on every read of the registry, not only at the start (a file that appears or
     loosens later is as suspect as one found at the start)."""
+    register_actor(paths, "alice", Role.reviewer)
     client = started(paths.root)
     try:
         runtime = client.app.state.console  # type: ignore[attr-defined]
-        assert runtime.identify("fct_nobody") is None  # no file: nobody, and no error
-        token = register_actor(paths, "alice", Role.reviewer)
-        assert runtime.identify(token) is not None
+        subject, why = runtime.operating()
+        assert subject is not None and subject.actor_id == "alice" and why is None
         os.chmod(registry_path(paths), 0o640)
         with pytest.raises(RegistryUnavailable):
-            runtime.identify(token)
+            runtime.operating()
         os.chmod(registry_path(paths), 0o600)
-        assert runtime.identify(token) is not None
+        assert runtime.operating()[0] is not None
+        register_actor(paths, "alice", Role.reviewer)  # a rotated token: the subject is no longer confirmed
+        assert runtime.operating() == (None, "subject_changed")
     finally:
         client.app.state.console.close()  # type: ignore[attr-defined]
 
@@ -359,38 +349,41 @@ def serve(monkeypatch: pytest.MonkeyPatch, root: Path, *flags: str) -> Any:
     return CliRunner().invoke(console_app, ["serve", "--port", str(port), *flags])
 
 
-def test_serve_starts_without_an_actor_and_says_that_it_is_viewing_only(
+def test_serve_starts_without_an_actor_and_says_that_it_is_read_only(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     res = serve(monkeypatch, paths.root)
     assert res.exit_code == 0, res.output
-    assert "no actor is registered: viewing only" in res.output
+    assert "READ-ONLY" in res.output and "no_actor_registered" in res.output
     assert "factory permit actor-add" in res.output
-    assert "reading is open" in res.output and "loopback only" in res.output
+    assert "no login" in res.output and "loopback only" in res.output
     # an empty registry says the same
     put_registry(paths, EMPTY)
     again = serve(monkeypatch, paths.root)
-    assert again.exit_code == 0 and "no actor is registered: viewing only" in again.output
+    assert again.exit_code == 0 and "READ-ONLY" in again.output
 
 
-def test_serve_with_an_actor_prints_the_usual_line_only(
+def test_serve_with_one_human_actor_says_who_the_operations_run_as(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     register_actor(paths, "alice", Role.reviewer)
     res = serve(monkeypatch, paths.root)
     assert res.exit_code == 0, res.output
-    assert "no actor is registered" not in res.output and "actor-add" not in res.output
-    assert "reading is open without a login; writes need the actor-token login" in res.output
+    assert "READ-ONLY" not in res.output and "actor-add" not in res.output
+    assert "operations run as alice (reviewer)" in res.output and "no login" in res.output
+    # `--as` names one of several
+    register_actor(paths, "olga", Role.model_operator)
+    both = serve(monkeypatch, paths.root)
+    assert "READ-ONLY" in both.output and "several_human_actors" in both.output
+    chosen = serve(monkeypatch, paths.root, "--as", "olga")
+    assert chosen.exit_code == 0 and "operations run as olga (model_operator)" in chosen.output
+    nope = serve(monkeypatch, paths.root, "--as", "nobody")
+    assert nope.exit_code == EXIT_STARTUP and "reason=subject_unknown" in nope.output
 
 
-def test_serve_with_require_login_and_no_actor_still_exits_4_with_no_actors(
-    paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_serve_has_no_require_login_option(paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch) -> None:
     res = serve(monkeypatch, paths.root, "--require-login")
-    assert res.exit_code == EXIT_STARTUP and "reason=no_actors" in res.output
-    put_registry(paths, EMPTY)
-    res = serve(monkeypatch, paths.root, "--require-login")
-    assert res.exit_code == EXIT_STARTUP and "reason=no_actors" in res.output
+    assert res.exit_code == 2  # a usage error: there is no login to require
 
 
 @pytest.mark.parametrize(
@@ -409,16 +402,15 @@ def test_serve_without_a_ledger_exits_4_in_every_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bare = make_root(tmp_path / "noledger", ledger=False)
-    for flags in ((), ("--require-login",)):
+    register_actor(bare, "alice", Role.reviewer)
+    for flags in ((), ("--as", "alice")):
         res = serve(monkeypatch, bare.root, *flags)
         assert res.exit_code == EXIT_STARTUP, flags
-        assert "reason=ledger_missing" in res.output or "reason=no_actors" in res.output
-    res = serve(monkeypatch, bare.root)
-    assert "reason=ledger_missing" in res.output  # by default the missing ledger is the reason
+        assert "reason=ledger_missing" in res.output
 
 
 def test_the_startup_line_helper_is_not_the_only_signal(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A stub app that does not say how many actors it started with gets the usual line (no false alarm)."""
+    """A stub app that names no subject and no reason is read-only without a reason (no crash)."""
     import uvicorn
 
     class _Server:
@@ -431,6 +423,9 @@ def test_the_startup_line_helper_is_not_the_only_signal(monkeypatch: pytest.Monk
     class _App:
         class state:
             class console:
+                subject = None
+                subject_reason = None
+
                 @staticmethod
                 def close() -> None:
                     return None
@@ -439,4 +434,4 @@ def test_the_startup_line_helper_is_not_the_only_signal(monkeypatch: pytest.Monk
     monkeypatch.setattr(uvicorn, "Server", _Server)
     monkeypatch.setattr(uvicorn, "Config", lambda *a, **k: None)
     res = CliRunner().invoke(console_app, ["serve", "--port", "18311"])
-    assert res.exit_code == 0 and "no actor is registered" not in res.output
+    assert res.exit_code == 0 and "READ-ONLY" in res.output

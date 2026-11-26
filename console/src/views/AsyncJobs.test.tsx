@@ -84,7 +84,7 @@ describe("AsyncJobs", () => {
   it("filters by status and case; the filter is in the request", async () => {
     const calls = open();
     await screen.findByRole("table", { name: "Asynchronous inference jobs, newest first" });
-    fireEvent.change(screen.getByLabelText("Status", { selector: "#jobs-async ~ .filters select" }), { target: { value: "failed" } });
+    fireEvent.change(screen.getByLabelText("Status", { selector: "[data-panel='async-jobs'] .filters select" }), { target: { value: "failed" } });
     await waitFor(() => {
       expect(calls.map((c) => c.url)).toContain("/api/async-jobs?limit=50&offset=0&status=failed");
     });

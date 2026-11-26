@@ -46,7 +46,7 @@ from .build import (
     utcnow,
 )
 from .cases import case_items
-from .dashboard import ReadModels
+from .dashboard import DashboardUnavailable, ReadModels, StoreUnreadable, releases_readable
 from .ledger import JOB_COLUMNS, LedgerReader, open_reader
 from .models import (
     RUNNING_LIST_CAP,
@@ -66,6 +66,17 @@ from .models import (
     ReleasesResponse,
     Row,
     RowsResponse,
+    ScopeQuery,
+)
+from .scope import (
+    NONE,
+    Selector,
+    attributed_records,
+    filter_rows,
+    global_scope,
+    scope_of,
+    select,
+    sql_where,
 )
 
 FAMILY_OF = {
@@ -147,29 +158,49 @@ def _refused_total(bad: int, source_ids: Sequence[str], src: Sources) -> Measure
 # ----------------------------------------------------------------------------- dashboard-backed lists
 
 
+def _dash_label(r: Any, key: str) -> str | None:
+    label: str | None = r.label(key)
+    return label
+
+
+def _dash_filter(dash: Dashboard, sections: Sequence[str], sel: Selector) -> tuple[list[Any], list[str]]:
+    """The dashboard's rows of some sections, limited to the selection (rows that name no case stay)."""
+    every = [r for r in dash.rows if r.section in sections]
+    # a drift row names its candidate as its `target` (a release id or a digest)
+    return filter_rows(
+        every, sel, _dash_label, lambda r: str(r.section), candidate_keys=("candidate", "target")
+    )
+
+
+def _dash_total(every: Sequence[Any], sel: Selector, src: Sources) -> Measure:
+    sid = dash_source(src)
+    if not sel.complete:  # the candidates of the model may be incomplete: no number rather than a wrong one
+        return missing_value("total", "unavailable", "count", [sid], src, note=TRUNCATED)
+    if every:
+        return _total(len(every), [sid], src)
+    # the dashboard has no row for these sections: nothing was measured, which is not a 0
+    note = (
+        "the dashboard has no row of this project for this section"
+        if sel.active
+        else "the dashboard has no row for this section"
+    )
+    return missing_value("total", "not_measured", "count", [sid], src, n=0, note=note)
+
+
 def _dash_page(
     rm: ReadModels, sections: Sequence[str], q: PageQuery, *, fresh: bool = False
 ) -> DashboardRowsResponse:
     dash = rm.dashboard.get(fresh=fresh)
     src = Sources(dash)
-    every = [r for r in dash.rows if r.section in sections]
+    sel = select(rm, q)
+    every, unfiltered = _dash_filter(dash, sections, sel)
     start, size = q.offset, q.limit
     items = [dash_row(r, src) for r in every[start : start + size]]
-    if every:
-        total = _total(len(every), [dash_source(src)], src)
-    else:  # the dashboard has no row for these sections: nothing was measured, which is not a 0
-        total = missing_value(
-            "total",
-            "not_measured",
-            "count",
-            [dash_source(src)],
-            src,
-            n=0,
-            note="the dashboard has no row for this section",
-        )
+    total = _dash_total(every, sel, src)  # (names the dashboard source: before the sources are listed)
     return DashboardRowsResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        scope=scope_of(sel, unfiltered),
         total=total,
         offset=start,
         limit=size,
@@ -194,13 +225,14 @@ def review_queue(rm: ReadModels, q: PageQuery) -> DashboardRowsResponse:
     return _dash_page(rm, ("review",), q)
 
 
-def budget(rm: ReadModels) -> BudgetResponse:
+def budget(rm: ReadModels, q: ScopeQuery | None = None) -> BudgetResponse:
     dash = rm.dashboard.get(
         fresh=True
     )  # the holds are safety-relevant: a build that started after the request
     src = Sources(dash)
     return BudgetResponse(
         generated_at=utcnow(),
+        scope=global_scope(q),
         items=dash_rows(dash, ("budget",), src),
         sources=src.items(),
         **_dash_header(dash),
@@ -245,16 +277,13 @@ def jobs(rm: ReadModels, q: JobQuery) -> JobsResponse:
     dash = rm.dashboard.get(fresh=True)  # the queue aggregates hold the running count: not from the cache
     src = Sources(dash)
     aggregates = dash_rows(dash, ("queues",), src)
-    where: list[str] = []
-    args: list[Any] = []
-    if q.case is not None:
-        where.append("case_id = ?")
-        args.append(q.case)
+    sel = select(rm, q)
+    where, args = sql_where(Selector(sel.project), "case_id", None)  # a job names no model: only the case
     if q.state is not None:
         where.append("state = ?")
         args.append(q.state)
     clause = (" WHERE " + " AND ".join(where)) if where else ""
-    table_sid = src.book.rows("jobs", {"case": q.case, "state": q.state})
+    table_sid = src.book.rows("jobs", {"case": sel.project, "state": q.state})
     src.use([table_sid])
     with open_reader(rm.paths) as led:
         total_n = led.count(f"SELECT count(*) FROM jobs{clause}", args) if led.has("jobs") else None  # noqa: S608
@@ -278,6 +307,8 @@ def jobs(rm: ReadModels, q: JobQuery) -> JobsResponse:
     return JobsResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        # the queue aggregates have no case: they stay as they are (a job names no model either)
+        scope=scope_of(sel, ["aggregates"], model_attributed=False),
         total=_total(total_n if rows is not None else None, [table_sid], src),
         offset=q.offset,
         limit=q.limit,
@@ -333,7 +364,7 @@ def _kill_measure(flag: Flag, src: Sources) -> Measure:
     return measured_value("kill_switch", "set" if flag.is_set else "clear", "flag", [sid], src)
 
 
-def kill_switch(rm: ReadModels) -> KillSwitchResponse:
+def kill_switch(rm: ReadModels, q: ScopeQuery | None = None) -> KillSwitchResponse:
     src = Sources()
     with open_reader(rm.paths) as led:
         flag = read_flag(led)
@@ -377,6 +408,7 @@ def kill_switch(rm: ReadModels) -> KillSwitchResponse:
             )
     return KillSwitchResponse(
         generated_at=utcnow(),
+        scope=global_scope(q),
         kill_switch=kill,
         set_by=by,
         since=since,
@@ -397,7 +429,7 @@ _FLAG_FIELDS = (
 # ----------------------------------------------------------------------------- overview
 
 
-def overview(rm: ReadModels) -> OverviewResponse:
+def overview(rm: ReadModels, q: ScopeQuery | None = None) -> OverviewResponse:
     dash = rm.dashboard.get(fresh=True)  # budget holds and the queue: a build that started after the request
     src = Sources(dash)
     dsid = dash_source(src)
@@ -496,6 +528,7 @@ def overview(rm: ReadModels) -> OverviewResponse:
     return OverviewResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        scope=global_scope(q),
         profile=profile,
         kill_switch=_kill_measure(flag, src),
         claude_cost=claude_cost,
@@ -509,9 +542,12 @@ def overview(rm: ReadModels) -> OverviewResponse:
     )
 
 
-def _total_named(metric: str, n: int | None, src: Sources) -> Measure:
+def _total_named(metric: str, n: int | None, src: Sources, *, cut: bool = False) -> Measure:
+    """A count of the open operations; `cut`: the model's digests may be incomplete, so no number."""
     sid = src.book.rows("release_operations", {"state": "started"})
     src.use([sid])
+    if cut:
+        return missing_value(metric, "unavailable", "count", [sid], src, note=TRUNCATED)
     if n is None:
         return missing_value(metric, "unavailable", "count", [sid], src, note=UNREADABLE)
     return measured_value(metric, n, "count", [sid], src, n=n)
@@ -529,15 +565,18 @@ def _iso_epoch(epoch: float | None) -> str | None:
 def _operation_row(r: Any, src: Sources) -> Row:
     sid = src.book.rows("release_operations", {"op_id": r["op_id"]}, rows=1)
     src.use([sid])
-    vals = []
-    for metric in ("from_generation", "to_generation"):
-        vals.append(
-            measured_value(metric, int(r[metric]), "generation", [sid], src)
-            if r[metric] is not None
-            else missing_value(
-                metric, "not_recorded", "generation", [sid], src, note="the operation names none"
-            )
-        )
+    vals = [
+        measured_value("from_generation", int(r["from_generation"]), "generation", [sid], src)
+        if r["from_generation"] is not None
+        else missing_value(
+            "from_generation", "not_recorded", "generation", [sid], src, note="the operation names none"
+        ),
+        measured_value("to_generation", int(r["to_generation"]), "generation", [sid], src)
+        if r["to_generation"] is not None
+        else missing_value(
+            "to_generation", "not_recorded", "generation", [sid], src, note="the operation names none"
+        ),
+    ]
     return _own(
         "releases",
         {
@@ -558,21 +597,41 @@ def _operation_row(r: Any, src: Sources) -> Row:
 
 
 def _operations(
-    led: LedgerReader, src: Sources, *, active_only: bool, limit: int, offset: int
+    led: LedgerReader,
+    src: Sources,
+    *,
+    active_only: bool,
+    limit: int,
+    offset: int,
+    sel: Selector = NONE,
+    release: str | None = None,
+    permit: str | None = None,
+    ascending: bool = False,
 ) -> tuple[int | None, list[Row] | None, int]:
-    """(total, rows or None when the list cannot be read, refused rows)."""
+    """(total, rows or None when the list cannot be read, refused rows). `release` limits the list to the
+    operations that name that release (from or to): the timeline of a release (Y18), oldest first; `permit`
+    to those that used that permit."""
     if not led.has("release_operations"):
         return None, None, 0
-    clause = " WHERE ended_epoch IS NULL" if active_only else ""
-    total = led.count(f"SELECT count(*) FROM release_operations{clause}")  # noqa: S608
+    where, args = sql_where(sel, "case_id", "candidate")
+    if active_only:
+        where.insert(0, "ended_epoch IS NULL")
+    if release is not None:
+        where.append("(to_release = ? OR from_release = ?)")
+        args.extend([release, release])
+    if permit is not None:
+        where.append("permit_id = ?")
+        args.append(permit)
+    clause = (" WHERE " + " AND ".join(where)) if where else ""
+    total = led.count(f"SELECT count(*) FROM release_operations{clause}", args)  # noqa: S608
     columns = (
         "op_id, case_id, kind, state, from_release, to_release, candidate, permit_id, alias_state,"
         " from_generation, to_generation, created_at, started_epoch, ended_epoch"
     )
     rows = led.query(
         f"SELECT {columns} FROM release_operations{clause}"  # noqa: S608 - `clause` is this function's own
-        " ORDER BY started_epoch DESC, op_id LIMIT ? OFFSET ?",
-        [limit, offset],
+        f" ORDER BY started_epoch {'ASC' if ascending else 'DESC'}, op_id LIMIT ? OFFSET ?",
+        [*args, limit, offset],
     )
     if total is None or rows is None:
         return None, None, 0
@@ -584,11 +643,13 @@ def _operations(
     return total, out, bad
 
 
-def _routes(paths: FactoryPaths, src: Sources) -> list[Row]:
+def _routes(paths: FactoryPaths, src: Sources, sel: Selector = NONE) -> list[Row]:
     from mlops_factory.runtime.router import RouteError, read_route, route_path
 
     out: list[Row] = []
     for case in CASES:
+        if sel.project is not None and case != sel.project:
+            continue
         try:
             rel = route_path(paths, case).relative_to(paths.root).as_posix()
         except ValueError:
@@ -665,23 +726,38 @@ def _routes(paths: FactoryPaths, src: Sources) -> list[Row]:
     return out
 
 
+def _row_dim(r: Row, key: str) -> str | None:
+    return r.dimensions.get(key)  # type: ignore[call-overload,no-any-return]
+
+
 def releases(rm: ReadModels, q: PageQuery) -> ReleasesResponse:
     dash = rm.dashboard.get()
     src = Sources(dash)
-    all_rows = [r for r in dash.rows if r.section == "releases"]
+    sel = select(rm, q)
+    all_rows, unfiltered = _dash_filter(dash, ("releases",), sel)
     start, size = q.offset, q.limit
     items = [dash_row(r, src) for r in all_rows[start : start + size]]
     with open_reader(rm.paths) as led:
-        ops_total, active, _bad = _operations(led, src, active_only=True, limit=RUNNING_LIST_CAP, offset=0)
+        ops_total, active, _bad = _operations(
+            led, src, active_only=True, limit=RUNNING_LIST_CAP, offset=0, sel=sel
+        )
+    total = _total(len(all_rows), [dash_source(src)], src)
+    if not sel.complete:  # the model's candidates may be incomplete: no number rather than a wrong one
+        total = missing_value("total", "unavailable", "count", [dash_source(src)], src, note=TRUNCATED)
+    routes, route_unfiltered = filter_rows(
+        _routes(rm.paths, src, sel), sel, _row_dim, lambda r: str(r.section)
+    )
+    active_total = _total_named("operations_active", ops_total, src, cut=not sel.complete)
     return ReleasesResponse(
         generated_at=utcnow(),
-        total=_total(len(all_rows), [dash_source(src)], src),
+        scope=scope_of(sel, [*unfiltered, *route_unfiltered]),
+        total=total,
         offset=start,
         limit=size,
         items=items,
-        routes=_routes(rm.paths, src),
+        routes=routes,
         operations_active=active,
-        operations_active_total=_total_named("operations_active", ops_total, src),
+        operations_active_total=active_total,
         sources=src.items(),
         **_dash_header(dash),
     )
@@ -690,18 +766,25 @@ def releases(rm: ReadModels, q: PageQuery) -> ReleasesResponse:
 def _ledger_page(
     rm: ReadModels,
     table: str,
-    fetch: Callable[[LedgerReader, Sources, PageQuery], tuple[int | None, list[Row] | None, int]],
+    fetch: Callable[[LedgerReader, Sources, PageQuery, Selector], tuple[int | None, list[Row] | None, int]],
     q: PageQuery,
+    *,
+    model_attributed: bool = True,
 ) -> RowsResponse:
     src = Sources()
+    sel = select(rm, q)
     tsid = src.book.rows(table)
     src.use([tsid])
     with open_reader(rm.paths) as led:
-        total, items, bad = fetch(led, src, q)
+        total, items, bad = fetch(led, src, q, sel)
+    total_m = _total(total if items is not None else None, [tsid], src)
+    if model_attributed and not sel.complete:  # the model's candidates may be incomplete: no wrong number
+        total_m = missing_value("total", "unavailable", "count", [tsid], src, note=TRUNCATED)
     return RowsResponse(
         generated_at=utcnow(),
         sources=src.items(),
-        total=_total(total if items is not None else None, [tsid], src),
+        scope=scope_of(sel, model_attributed=model_attributed),
+        total=total_m,
         offset=q.offset,
         limit=q.limit,
         items=items,
@@ -713,7 +796,9 @@ def operations(rm: ReadModels, q: PageQuery) -> RowsResponse:
     return _ledger_page(
         rm,
         "release_operations",
-        lambda led, src, q: _operations(led, src, active_only=False, limit=q.limit, offset=q.offset),
+        lambda led, src, q, sel: _operations(
+            led, src, active_only=False, limit=q.limit, offset=q.offset, sel=sel
+        ),
         q,
     )
 
@@ -768,8 +853,16 @@ def _named_by_releases(led: LedgerReader) -> tuple[set[str], int] | None:
 
 
 def _permits(
-    led: LedgerReader, paths: FactoryPaths, src: Sources, q: PageQuery
+    led: LedgerReader,
+    paths: FactoryPaths,
+    src: Sources,
+    q: PageQuery,
+    sel: Selector = NONE,
+    *,
+    permit: str | None = None,
+    candidate: str | None = None,
 ) -> tuple[int | None, list[Row] | None, int]:
+    """`permit` and `candidate` limit the list to one permit or to the permits of one candidate (Y18)."""
     needed = (
         "release_permits",
         "permit_revocations",
@@ -782,10 +875,19 @@ def _permits(
         return None, None, 0
     from mlops_factory.approval.permits import PermitStore
 
-    total = led.count("SELECT count(*) FROM release_permits")
+    where, args = sql_where(sel, "case_id", "candidate")
+    if permit is not None:
+        where.append("permit_id = ?")
+        args.append(permit)
+    if candidate is not None:
+        where.append("candidate = ?")
+        args.append(candidate)
+    clause = (" WHERE " + " AND ".join(where)) if where else ""
+    total = led.count(f"SELECT count(*) FROM release_permits{clause}", args)  # noqa: S608
     page = led.query(
-        "SELECT permit_id FROM release_permits ORDER BY issued_at DESC, permit_id LIMIT ? OFFSET ?",
-        [q.limit, q.offset],
+        f"SELECT permit_id FROM release_permits{clause}"  # noqa: S608 - `clause` is this function's own
+        " ORDER BY issued_at DESC, permit_id LIMIT ? OFFSET ?",
+        [*args, q.limit, q.offset],
     )
     uses = led.query("SELECT permit_id, release_id FROM permit_uses")
     online = led.query("SELECT permit_id FROM ab_online_runs WHERE permit_id IS NOT NULL")
@@ -847,7 +949,9 @@ def _permits(
 
 
 def permits(rm: ReadModels, q: PageQuery) -> RowsResponse:
-    return _ledger_page(rm, "release_permits", lambda led, src, q: _permits(led, rm.paths, src, q), q)
+    return _ledger_page(
+        rm, "release_permits", lambda led, src, q, sel: _permits(led, rm.paths, src, q, sel), q
+    )
 
 
 # ----------------------------------------------------------------------------- experiments
@@ -880,17 +984,22 @@ def _experiment_row(r: Any, src: Sources) -> Row:
     )
 
 
-def _experiments(led: LedgerReader, src: Sources, q: PageQuery) -> tuple[int | None, list[Row] | None, int]:
+def _experiments(
+    led: LedgerReader, src: Sources, q: PageQuery, sel: Selector = NONE
+) -> tuple[int | None, list[Row] | None, int]:
     if not (led.has("ab_plans") and led.has("ab_online_runs") and led.has("ab_online_stops")):
         return None, None, 0
-    total = led.count("SELECT count(*) FROM ab_plans")
+    # a plan names its arms' candidates inside the plan document, which is not read: by case only
+    where, args = sql_where(Selector(sel.project), "p.case_id", None)
+    clause = (" WHERE " + " AND ".join(where)) if where else ""
+    total = led.count(f"SELECT count(*) FROM ab_plans p{clause}", args)  # noqa: S608
     rows = led.query(
-        "SELECT p.plan_digest, p.experiment_id, p.version, p.case_id, p.registered_at, o.permit_id,"
+        "SELECT p.plan_digest, p.experiment_id, p.version, p.case_id, p.registered_at, o.permit_id,"  # noqa: S608
         " o.route_generation, o.started_at, s.kind AS stop_kind, s.at AS stopped_at"
         " FROM ab_plans p LEFT JOIN ab_online_runs o ON o.plan_digest = p.plan_digest"
-        " LEFT JOIN ab_online_stops s ON s.plan_digest = p.plan_digest"
+        f" LEFT JOIN ab_online_stops s ON s.plan_digest = p.plan_digest{clause}"
         " ORDER BY p.registered_at DESC, p.plan_digest LIMIT ? OFFSET ?",
-        [q.limit, q.offset],
+        [*args, q.limit, q.offset],
     )
     if total is None or rows is None:
         return None, None, 0
@@ -903,7 +1012,7 @@ def _experiments(led: LedgerReader, src: Sources, q: PageQuery) -> tuple[int | N
 
 
 def experiments(rm: ReadModels, q: PageQuery) -> RowsResponse:
-    return _ledger_page(rm, "ab_plans", _experiments, q)
+    return _ledger_page(rm, "ab_plans", _experiments, q, model_attributed=False)
 
 
 # ----------------------------------------------------------------------------- candidates and cases
@@ -1056,7 +1165,10 @@ def _schema_name(text: str) -> bool:
 def candidates(rm: ReadModels, q: CaseFilterQuery) -> CandidatesResponse:
     src = Sources()
     result = cand.scan(rm.paths, rm.scan_limit)
-    records = [r for r in result.records if q.case is None or r.case == q.case]
+    sel = Selector(q.selected_project(), q.model)
+    records, unfiltered = attributed_records(result.records, sel)
+    if sel.active and result.truncated:  # the selection may lack documents that were not read
+        unfiltered.append("candidate_scan")
     store = rm.paths.lineage / "docs"
     tsid = src.book.file(
         store.relative_to(rm.paths.root).as_posix(),
@@ -1073,18 +1185,20 @@ def candidates(rm: ReadModels, q: CaseFilterQuery) -> CandidatesResponse:
     if not store.is_dir():
         total = _total(None, [tsid], src)
         scanned = missing_value("scanned", "unavailable", "count", [tsid], src, note="no candidate store")
-    elif q.case is None:
+    elif not sel.active:
         total = _total(result.total, [tsid], src)  # the true number of documents (a directory listing)
         scanned = measured_value("scanned", result.scanned, "count", [tsid], src, n=result.scanned)
-    elif result.truncated:  # a case's size is only known from the documents read
-        total = missing_value("total", "unavailable", "count", [tsid], src, note=TRUNCATED)
-        scanned = measured_value("scanned", result.scanned, "count", [tsid], src, n=result.scanned)
     else:
-        total = _total(len(records), [tsid], src)
-        scanned = measured_value("scanned", result.scanned, "count", [tsid], src, n=result.scanned)
+        # `scanned` is the selection's documents that were read (not the store's)
+        scanned = measured_value("scanned", len(records), "count", [tsid], src, n=len(records))
+        if result.truncated:  # a selection's size is only known from the documents read
+            total = missing_value("total", "unavailable", "count", [tsid], src, note=TRUNCATED)
+        else:
+            total = _total(len(records), [tsid], src)
     return CandidatesResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        scope=scope_of(sel, unfiltered),
         total=total,
         offset=q.offset,
         limit=q.limit,
@@ -1095,22 +1209,110 @@ def candidates(rm: ReadModels, q: CaseFilterQuery) -> CandidatesResponse:
     )
 
 
+DETAIL_LIST_CAP = 20  # the releases and permits named on a candidate's page
+
+
+def _candidate_releases(rm: ReadModels, digest: str, src: Sources) -> tuple[list[Row] | None, bool]:
+    """The NEWEST release records that serve this candidate (newest first, at most `DETAIL_LIST_CAP`) and
+    whether older ones were left out; None when the release records cannot be read."""
+    try:
+        dash = rm.dashboard.get()
+    except DashboardUnavailable:
+        return None, False
+    if not releases_readable(dash):
+        return None, False
+    named = [r for r in dash.rows if r.section == "releases" and r.label("candidate") == digest]
+    newest = named[::-1]  # the dashboard lists records oldest first (by event sequence)
+    return [dash_row(r, src) for r in newest[:DETAIL_LIST_CAP]], len(newest) > DETAIL_LIST_CAP
+
+
+def _candidate_permits(rm: ReadModels, digest: str, src: Sources) -> tuple[list[Row] | None, bool]:
+    """The newest permits issued for this candidate (the Release screen's permit rows, newest first) and
+    whether older ones were left out; None when the permits cannot be read."""
+    with open_reader(rm.paths) as led:
+        _total, rows, _bad = _permits(
+            led, rm.paths, src, PageQuery(limit=DETAIL_LIST_CAP + 1, offset=0), NONE, candidate=digest
+        )
+    if rows is None:
+        return None, False
+    return rows[:DETAIL_LIST_CAP], len(rows) > DETAIL_LIST_CAP
+
+
+def _candidate_named(
+    rm: ReadModels, digest: str, releases: list[Row] | None, permits: list[Row] | None
+) -> bool:
+    """Whether the ledger or a job store names this candidate: a release record, a permit, a release
+    operation, or a job that ran on it. A candidate that is named and whose document is gone (deleted or never
+    copied) is shown as unreadable, not as unknown: a link to it must not be a dead one. When nothing names it
+    but a source that could have could not be read, that is not "unknown": it raises `StoreUnreadable`."""
+    if releases or permits:
+        return True
+    unreadable = releases is None or permits is None
+    with open_reader(rm.paths) as led:
+        for table in ("release_operations", "batch_jobs"):
+            if not led.has(table):
+                unreadable = True
+                continue
+            n = led.count(f"SELECT count(*) FROM {table} WHERE candidate = ?", [digest])  # noqa: S608
+            if n is None:
+                unreadable = True
+            elif n > 0:
+                return True
+    from . import asyncjobs
+
+    named = asyncjobs.job_refs(rm, "candidate", digest, 1)
+    if named.async_ids or named.batch_refs:
+        return True
+    unreadable = unreadable or named.async_ids is None
+    if unreadable:
+        raise StoreUnreadable("a source that could name this candidate cannot be read")
+    return False
+
+
 def candidate(rm: ReadModels, digest: str) -> CandidateResponse | None:
     rec = cand.find(rm.paths, digest, rm.scan_limit)
-    if rec is None:
-        return None
     src = Sources()
+    releases, releases_more = _candidate_releases(rm, digest, src)
+    permits, permits_more = _candidate_permits(rm, digest, src)
+    if rec is None:
+        if not _candidate_named(rm, digest, releases, permits):
+            return None
+        # named by the ledger, with no document in the store: listed by its digest only, every value refused
+        hexd = digest.removeprefix("sha256:")
+        rec = cand.CandidateRecord(digest, "unreadable", f".factory/lineage/docs/candidate-v1/{hexd}.json")
     item = candidate_item(
         rec, rm.paths, src, explanation_truncated=cand.scan(rm.paths, rm.scan_limit).explanation_truncated
     )
-    return CandidateResponse(generated_at=utcnow(), sources=src.items(), item=item)
+    return CandidateResponse(
+        generated_at=utcnow(),
+        sources=src.items(),
+        item=item,
+        releases=releases,
+        releases_more=releases_more,
+        permits=permits,
+        permits_more=permits_more,
+    )
 
 
-def cases(rm: ReadModels) -> CasesResponse:
+def cases(rm: ReadModels, q: ScopeQuery | None = None) -> CasesResponse:
     dash = rm.dashboard.get()
     src = Sources(dash)
     result = cand.scan(rm.paths, rm.scan_limit)
-    items = case_items(rm.paths, dash, result, src)
+    sel = select(rm, q)
+    items = case_items(rm.paths, dash, result, src, sel)
+    # with a model, the contracts are the case's (not the model's) and so is the baseline of another model
+    unfiltered: list[str] = []
+    if sel.model is not None:
+        unfiltered.append("contracts")
+        if not all(i.baseline_model.value == sel.model for i in items):
+            unfiltered.append("baseline_model")
+    # the candidate documents of the selection (`scanned` is theirs, not the store's); a document that names
+    # no case is listed in no case, and a cut scan may lack documents of the selection: both are named
+    kept, unattributed = attributed_records(result.records, sel)
+    unfiltered += unattributed
+    if sel.active and result.truncated:
+        unfiltered.append("candidate_scan")
+    selected = [r for r in kept if r.case is not None and (sel.model is None or r.model_id is not None)]
     store = rm.paths.lineage / "docs"
     tsid = src.book.file(
         store.relative_to(rm.paths.root).as_posix(),
@@ -1120,14 +1322,16 @@ def cases(rm: ReadModels) -> CasesResponse:
         note="candidate documents (candidate-v1, candidate-v2)",
     )
     src.use([tsid])
+    n_scanned = len(selected) if sel.active else result.scanned
     scanned = (
-        measured_value("scanned", result.scanned, "count", [tsid], src, n=result.scanned)
+        measured_value("scanned", n_scanned, "count", [tsid], src, n=n_scanned)
         if store.is_dir()
         else missing_value("scanned", "unavailable", "count", [tsid], src, note="no candidate store")
     )
     return CasesResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        scope=scope_of(sel, unfiltered),
         items=items,
         scanned=scanned,
         truncated=result.truncated,

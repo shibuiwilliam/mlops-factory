@@ -1,18 +1,19 @@
 import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
-import { BASE_URL, TOKEN_HUMAN } from "./env";
-import { ORIGIN, getJson, openAnonymous, signIn, watch } from "./helpers";
+import { BASE_URL } from "./env";
+import { ORIGIN, csrfCookie, getJson, openConsole, watch } from "./helpers";
 
 /**
- * A page on ANOTHER origin, opened in the browser of a signed-in human and in a browser with no session (the
- * situation of CSRF and of a hostile page that reads the console; reading is open since ADR-0072, so what stands
- * between a hostile page and the console's data is the browser's own cross-origin rule, the console sending no CORS
- * header, and the Host check against DNS rebinding). The page is served from memory by the test (no network); the requests
- * it makes to the console are real, and they CARRY THE HUMAN'S REAL SESSION: the session cookie is re-planted
- * with `SameSite=None; Secure` (the way a weaker deployment would have set it), so the browser attaches it to
- * cross-site requests. What then stands between the hostile page and the ledger is the console's own Origin
- * guard: every cross-site write must be answered exactly 403 `cross_origin`. Take that guard away and the
- * request is answered something else (401 or 403 `csrf_invalid`), and this spec fails.
+ * A page on ANOTHER origin, opened in a browser that holds the console's CSRF cookie and in a browser that holds
+ * nothing (the situation of CSRF and of a hostile page that reads the console). There is no login and no session since
+ * ADR-0073: a write needs no credential, so what stands between a hostile page and the ledger is the browser's own
+ * cross-origin rule, the console sending no CORS header, the Host check against DNS rebinding, the Origin guard and the
+ * CSRF value (cookie AND header). The page is served from memory by the test (no network); the requests it makes to the
+ * console are real. In the first test the CSRF cookie is re-planted with `SameSite=None; Secure` (the way a weaker
+ * deployment would have set it), so the browser attaches it to cross-site requests; what then stands between the
+ * hostile page and the ledger is the console's own Origin guard: every cross-site write must be answered exactly 403
+ * `cross_origin`. Take that guard away and the request is answered something else (403 `csrf_invalid`, a carried-out
+ * stop...), and this spec fails.
  *
  * The hostile page cannot read any answer either (no CORS header), and the console's state does not change.
  */
@@ -36,15 +37,15 @@ const OVERVIEW = `${ORIGIN}/api/overview`;
 
 const attackPage = (reason: string): string => `<!doctype html><title>evil</title><body>
 <form id="g" method="GET" action="${OVERVIEW}"></form>
-<form id="f" method="POST" action="${STOP}" enctype="text/plain"><input name='{"token":"x","request_id":"e2e-csrf-form-0001","reason":"${reason}","pad":"' value='"}'></form>
+<form id="f" method="POST" action="${STOP}" enctype="text/plain"><input name='{"request_id":"e2e-csrf-form-0001","reason":"${reason}","pad":"' value='"}'></form>
 <script>
 window.results = {};
-const body = JSON.stringify({token: ${JSON.stringify(TOKEN_HUMAN)}, request_id: "e2e-csrf-fetch-0001", reason: "${reason}"});
+const body = JSON.stringify({request_id: "e2e-csrf-fetch-0001", reason: "${reason}"});
 const attempt = async (name, f) => { try { const r = await f(); window.results[name] = r; } catch (e) { window.results[name] = "blocked: " + e.name; } };
 (async () => {
   await attempt("read", async () => { const r = await fetch("${OVERVIEW}", {credentials: "include"}); return "readable " + r.status; });
   await attempt("read_open", async () => { const r = await fetch("${OVERVIEW}"); return "readable " + r.status; });
-  await attempt("read_session", async () => { const r = await fetch("${OVERVIEW}", {mode: "no-cors", credentials: "include"}); return "sent " + r.type; });
+  await attempt("read_cookie", async () => { const r = await fetch("${OVERVIEW}", {mode: "no-cors", credentials: "include"}); return "sent " + r.type; });
   await attempt("write_json", async () => { const r = await fetch("${STOP}", {method: "POST", credentials: "include", headers: {"Content-Type": "application/json"}, body}); return "readable " + r.status; });
   await attempt("write_simple", async () => { const r = await fetch("${STOP}", {method: "POST", mode: "no-cors", credentials: "include", headers: {"Content-Type": "text/plain"}, body}); return "sent " + r.type; });
   window.results.done = true;
@@ -66,8 +67,8 @@ interface Crossing {
 
 
 /**
- * One visit of the hostile page, in the browser of `page` (signed in with a session cookie that is carried on
- * cross-site requests, or not signed in at all). Returns what the console answered to the page's requests.
+ * One visit of the hostile page, in the browser of `page` (holding a CSRF cookie that is carried on cross-site
+ * requests, or holding nothing). Returns what the console answered to the page's requests.
  */
 async function hostileVisit(page: Page, context: BrowserContext, seen: Awaited<ReturnType<typeof watch>>, carried: boolean) {
   // every answer of the console to a request that came from the hostile page (Origin or Referer: the hostile page)
@@ -135,8 +136,8 @@ async function hostileVisit(page: Page, context: BrowserContext, seen: Awaited<R
   expect((JSON.parse(answerBody) as { error: string }).error).toBe("cross_origin");
   await Promise.all(pending);
 
-  // a navigation from the hostile page (a form GET) is answered 200: with the session when there is one, and as the
-  // open read of the anonymous viewer when there is not. The page could not read that answer with a fetch (above).
+  // a navigation from the hostile page (a form GET) is answered 200: reading is open, with a cookie or without. The page
+  // could not read that answer with a fetch (above).
   await page.goto(`${EVIL}/`);
   const read = page.waitForResponse((r) => r.url().startsWith(OVERVIEW), { timeout: 20_000 });
   await page.evaluate(() => {
@@ -147,9 +148,9 @@ async function hostileVisit(page: Page, context: BrowserContext, seen: Awaited<R
   expect(isFromHostilePage(readHeaders), "the read did not come from the hostile page").toBe(true);
   expect(readAnswer.status(), "the cross-site navigation was not answered").toBe(200);
   if (carried) {
-    expect((readHeaders["cookie"] ?? "").includes("fct_console_"), "the planted session was not carried").toBe(true);
+    expect((readHeaders["cookie"] ?? "").includes("fct_csrf_"), "the planted CSRF cookie was not carried").toBe(true);
   } else {
-    expect(readHeaders["cookie"] ?? "", "an anonymous browser sent a cookie").toBe("");
+    expect(readHeaders["cookie"] ?? "", "a browser that holds nothing sent a cookie").toBe("");
   }
   await Promise.all(pending);
 
@@ -162,7 +163,6 @@ async function hostileVisit(page: Page, context: BrowserContext, seen: Awaited<R
   }
   expect(crossings.every((c) => c.allow === undefined), "a CORS header was sent").toBe(true);
   expect(answer.headers()["access-control-allow-origin"]).toBeUndefined();
-  expect(answerBody).not.toContain(TOKEN_HUMAN);
   // the hostile page's reads REACHED the console and were answered 200 (reading is open): the browser received the
   // answer (the raw network events, which the page cannot see) and it carried no Access-Control-* header, which is
   // what kept the page from reading it. They were not requests the browser never sent.
@@ -177,25 +177,28 @@ async function hostileVisit(page: Page, context: BrowserContext, seen: Awaited<R
   expect(seen.pageErrors).toEqual([]);
 }
 
-test("a page on another origin, with the human's real session, can neither read the console nor change its state", async ({
+test("a page on another origin, with the console's CSRF cookie carried on cross-site requests, can neither read the console nor change its state", async ({
   page,
   context,
 }) => {
   const seen = await watch(page);
-  await signIn(page, TOKEN_HUMAN);
+  await openConsole(page);
+  // the CSRF cookie is set by `GET /api/csrf` (the console's own page does it before a write); fetch it the way the page does
+  const csrf = await getJson(page, "/api/csrf");
+  expect(csrf.status).toBe(200);
   const before = await getJson(page, "/api/kill-switch");
   expect(before.status).toBe(200);
 
-  // re-plant the session cookie so that the browser sends it on cross-site requests
-  const [session] = (await context.cookies()).filter((c) => c.name.startsWith("fct_console_"));
-  expect(session).toBeDefined();
-  if (session === undefined) throw new Error("no session cookie");
-  await context.addCookies([{ ...session, sameSite: "None", secure: true }]);
-  expect((await context.cookies()).find((c) => c.name === session.name)?.sameSite).toBe("None");
+  // re-plant the CSRF cookie so that the browser sends it on cross-site requests
+  const cookie = await csrfCookie(context);
+  expect(cookie.httpOnly).toBe(true);
+  expect(cookie.sameSite).toBe("Strict");
+  await context.addCookies([{ ...cookie, sameSite: "None", secure: true }]);
+  expect((await context.cookies()).find((c) => c.name === cookie.name)?.sameSite).toBe("None");
 
   await hostileVisit(page, context, seen, true);
 
-  // the signed-in tab of the same browser: the state did not change
+  // the console's own tab of the same browser: the state did not change
   const tab = await context.newPage();
   const after = await getJson(tab, "/api/kill-switch");
   expect(after.status).toBe(200);
@@ -204,15 +207,15 @@ test("a page on another origin, with the human's real session, can neither read 
   await seen.save("attack");
 });
 
-test("a page on another origin, in a browser with no session, can neither read the console nor change its state", async ({
+test("a page on another origin, in a browser that holds nothing, can neither read the console nor change its state", async ({
   page,
   context,
 }) => {
   const seen = await watch(page);
-  await openAnonymous(page);
+  await openConsole(page);
   const before = await getJson(page, "/api/kill-switch");
   expect(before.status).toBe(200);
-  expect((await context.cookies()).filter((c) => c.name.startsWith("fct_console_"))).toHaveLength(0);
+  expect(await context.cookies()).toHaveLength(0);
 
   await hostileVisit(page, context, seen, false);
 
@@ -221,8 +224,8 @@ test("a page on another origin, in a browser with no session, can neither read t
   expect(after.status).toBe(200);
   const flag = (b: unknown) => (b as { kill_switch: unknown }).kill_switch;
   expect(flag(after.body)).toEqual(flag(before.body));
-  expect((await context.cookies()).filter((c) => c.name.startsWith("fct_console_"))).toHaveLength(0);
-  await seen.save("attack-anonymous");
+  expect(await context.cookies()).toHaveLength(0);
+  await seen.save("attack-no-cookie");
 });
 
 /**
@@ -267,7 +270,7 @@ test.describe("a name the browser resolves to loopback (DNS rebinding)", () => {
         } catch {
           error = null;
         }
-        out.push({ path, status: r.status, error, leaked: text.includes("sha256:") || text.includes("(anonymous)") });
+        out.push({ path, status: r.status, error, leaked: text.includes("sha256:") || text.includes("can_operate") });
       }
       return out;
     });

@@ -1,19 +1,32 @@
-"""K06 (M8 documentation): the written record matches the implementation and the task states.
+"""K06 (M8 documentation), kept in step with M9 (ADR-0073): the record matches the implementation and the
+states.
 
-K06-S1  the documents of M8 say one thing: reading the management console needs no login (the
-        default), writing still needs the actor-token login, CSRF, Origin and a human role,
-        `--require-login` restores the old default deny. The checks, each failing on a wrong document:
+K06-S1  the documents say one thing about the scope of the console. Under M8 reading needed no login and
+writing
+        still needed the actor-token login (`--require-login` restored the old default deny). **M9 (Y20,
+        Y22, K07)
+        removed the login**: reading and the operations need no authentication, the operations run as the
+        subject
+        resolved at the start, `--require-login` is gone, and a document that says the writes need no
+        authentication
+        also says that any process on the Mac can operate. The M8 record (the plan, the results, the
+        hand-off, the
+        original text of ADR-0071 and ADR-0072) keeps what it said then, under a dated note. The checks, each
+        failing on a wrong document:
 
         1. the task states written in the record equal `tasks/*.yaml` (done is done, todo is todo / 未実施 /
            作成中), and nothing says T08 (the full regression) passed while it is todo; once T08 is done the
            evidence record must exist and pass;
-        2. the scope is the same everywhere (open read, login only to operate, `--require-login`), and no
-           sentence says a write can be done without authentication;
-        3. no paragraph still says that reading needs a token, that the default start refuses without an
-           actor (`no_actors`), or that the first thing a browser meets is a token wall -- unless it is about
+        2. the scope is the same everywhere (no login to read or to operate, the operating subject, no
+           `--require-login`), and the open writes are never stated without the limit;
+        3. no paragraph still says that reading needs a token, that the default start refuses without an actor
+           (`no_actors`), or that the first thing a browser meets is a token wall -- unless it is about
            `--require-login` or is dated history;
-        4. the tests, files and evidence the M8 text cites exist; a ◎ cites a test of a task that is done;
-           the relative links of `console/README.md` resolve;
+        4. the tests, files and evidence the M8 text cites exist (the specs M9 removed with the login are
+        named
+           and must be gone); a ◎ cites a test of a task that is done; the relative links of
+           `console/README.md`
+           resolve;
         5. the limits and the human decisions are not dropped from the results;
         6. (self-checks) the helpers fail on synthetic wrong documents and accept the allowed forms.
 
@@ -497,7 +510,11 @@ def test_the_numbers_in_the_record_equal_the_evidence() -> None:
     for t, ev in evidence.items():
         assert ev["status"] == "pass" and ev["reasons"] == [], t
     checked = 0
-    for path in (RESULTS, ADR72, M8_PLAN, HANDOFF, GUIDE):
+    # ADR-0072 is left out on purpose: its counts are what was MEASURED when M8 was done. The evidence file is
+    # overwritten each time a task is re-verified (the M9 sweep rewrote the login tests, so Y01-Y11 hold other
+    # counts now), and the ADR's original text must not be rewritten (K07 pins it by SHA-256), so its numbers
+    # are a dated record, not a claim about the current evidence.
+    for path in (RESULTS, M8_PLAN, HANDOFF, GUIDE):
         problems, n = count_problems(text(path), rel(path), evidence)
         assert problems == []
         checked += n
@@ -541,6 +558,9 @@ def count_problems(doc_text: str, name: str, evidence: Mapping[str, Any]) -> tup
     return out, checked
 
 
+M9_REMOVED_SPECS = frozenset({"require-login"})
+
+
 def test_the_commands_the_evidence_is_said_to_contain_are_in_it() -> None:
     """A results row that says `console-check` / `console-e2e` ran: the evidence ran it with exit 0."""
     rows = 0
@@ -561,38 +581,63 @@ def test_the_commands_the_evidence_is_said_to_contain_are_in_it() -> None:
     parts = re.findall(r"([a-z-]+) (\d+)", total.group(2))
     assert parts and sum(int(n) for _s, n in parts) == int(total.group(1)), e2e
     for spec, _n in parts:
-        assert (ROOT / f"console/e2e/{spec}.spec.ts").is_file(), spec
+        if spec in M9_REMOVED_SPECS:  # the M8 record names it; the login it tested is gone (Y23)
+            assert not (ROOT / f"console/e2e/{spec}.spec.ts").exists(), f"{spec} should be gone in M9"
+        else:
+            assert (ROOT / f"console/e2e/{spec}.spec.ts").is_file(), spec
+    assert any(spec in M9_REMOVED_SPECS for spec, _n in parts), "the M8 record still names the removed spec"
 
 
 # ------------------------------------------------------------------------------------------ 2. one scope
+# M9 (ADR-0073, K07): the login is gone. The scope the documents state is: reading needs no login, the
+# operations
+# need no authentication either and run as the subject resolved at the start, `--require-login` no longer
+# exists,
+# and the limit (any process on the Mac can operate) is named wherever the open operations are.
 READ_OPEN = re.compile(
     r"(?:ログイン|認証|token|トークン)\s*(?:なし|不要)|(?:ログイン|認証|token|トークン)[^。\n]{0,6}(?:要りません|要らない)"
-    r"|without (?:a )?sign-?in|without signing in|no (?:session|sign-?in|login)|need(?:s)? no session",
+    r"|without (?:a )?sign-?in|without signing in|no (?:session|sign-?in|login)|need(?:s)? no session"
+    r"|ログイン(?:は|が)?(?:ありません|無い|廃止)",
     re.I,
 )
-WRITE_LOGIN = re.compile(
-    r"操作[^。\n]{0,30}ログイン|(?:書込み|書き込み)[^。\n]{0,30}(?:ログイン|token|セッション|従来)|ログイン[^。\n]{0,30}操作"
-    r"|writes? (?:always )?need(?:s)? a sign-?in|operat\w+[^.\n]{0,40}sign|signs? in with an actor token",
+OPERATE_OPEN = re.compile(
+    r"(?:操作|書込み|書き込み|停止|operat\w+|writes?)[^。\n.]{0,40}"
+    r"(?:認証なし|ログイン(?:なし|不要)|without authentication|no login|need no)"
+    r"|認証なしで(?:操作|書込み|書き込み|行|実行)|(?:すべて|全て)認証なし",
     re.I,
 )
+SUBJECT = re.compile(r"操作の主体|operating subject|起動時に解決した主体|主体として", re.I)
 REQUIRE_LOGIN = "--require-login"
+REMOVED = re.compile(
+    r"廃止|削除|無い|ありません|removed|no longer|gone|取り下げ|改め|M8時点の記述|もう|\bno\b", re.I
+)
+ANY_PROCESS = re.compile(
+    r"任意の(?:ローカル)?\s*(?:プロセス|process)|any (?:local )?process|どのprocess", re.I
+)
 
 
-def scope_problems(doc_text: str, name: str) -> list[str]:
-    """The document says: read without login, login to operate, and `--require-login`."""
+def scope_problems(doc_text: str, name: str, history: bool = False) -> list[str]:
+    """The document says: reading needs no login, the operations need no authentication and run as the
+    resolved
+    subject, and `--require-login` (when it is named) is named as removed. A document that keeps the M8 text
+    (`history`: ADR-0072) names it as a live option in its original lines, under the note that withdrew it."""
     out = []
     if not READ_OPEN.search(doc_text):
         out.append(f"{name}: does not say that reading needs no login")
-    if not WRITE_LOGIN.search(doc_text):
-        out.append(f"{name}: does not say that operating still needs the login")
-    if REQUIRE_LOGIN not in doc_text:
-        out.append(f"{name}: does not describe {REQUIRE_LOGIN}")
+    if not OPERATE_OPEN.search(doc_text):
+        out.append(f"{name}: does not say that the operations need no authentication")
+    if not SUBJECT.search(doc_text):
+        out.append(f"{name}: does not say whose name the operations run in (the operating subject)")
+    for no, line in enumerate(doc_text.splitlines(), 1):
+        for sentence in SENT.split(line):
+            if REQUIRE_LOGIN in sentence and not REMOVED.search(sentence) and not history:
+                out.append(f"{name}:{no}: {REQUIRE_LOGIN} is named but not as removed")
     return out
 
 
 WRITE_OPEN = (
     re.compile(
-        r"(?:書込み|書き込み|操作|停止|解除|取消|permit|review|kill switch)[^。\n]{0,25}"
+        r"(?:書込み|書き込み|操作|停止|解除|取消|review|kill switch)[^。\n]{0,25}"
         r"(?:認証|ログイン|token|トークン|セッション)(?:なし|不要|無し)(?:で|に)?(?:も)?"
         r"(?:できる|行える|実行できる|可能|通る|通ります|できます)"
     ),
@@ -601,57 +646,61 @@ WRITE_OPEN = (
         r"(?:要らない|要りません|不要|必要ありません|必要ない)"
     ),
     re.compile(r"認証なしで(?:書込み|書き込み|操作|停止)"),
-    re.compile(
-        r"anonymous[^.\n]{0,40}(?:can|may|is allowed to) (?:write|operate|stop|issue|cancel|permit)", re.I
-    ),
     re.compile(r"writes? (?:need|require)s? no (?:session|sign-?in|login|token|authentication)", re.I),
 )
-WRITE_OPEN_NEGATION = (
-    "却下",
-    "反する",
-    "範囲外",
-    "しない",
-    "できません",
-    "できない",
-    "拒否",
-    "401",
-    "ではない",
-    "いいえ",
-)
 
 
-def write_open_problems(doc_text: str, name: str) -> list[str]:
-    """Sentences that read as "a write can be done without authentication"."""
-    out = []
-    for no, line in enumerate(doc_text.splitlines(), 1):
-        for sentence in SENT.split(line):
-            if any(p.search(sentence) for p in WRITE_OPEN) and not any(
-                w in sentence for w in WRITE_OPEN_NEGATION
-            ):
-                out.append(f"{name}:{no}: writes read as open: {sentence.strip()[:100]}")
+ANYONE = re.compile(r"anyone who (?:can )?reach|届く誰でも|届く任意", re.I)
+
+
+def open_write_without_the_limit_problems(doc_text: str, name: str) -> list[str]:
+    """A section that says the writes need no authentication must also say what that means in the same
+    section (any process on the Mac can operate; a quote of the limit elsewhere in the document does not
+    count). Under the M8 contract this check forbade the sentence; the contract changed in M9."""
+    out: list[str] = []
+    sections = re.split(r"^#{1,6}\s.*$", doc_text, flags=re.M)
+    for section in sections:
+        says_open = any(p.search(section) for p in WRITE_OPEN)
+        if says_open and not (ANY_PROCESS.search(section) or ANYONE.search(section)):
+            first = next(x for p in WRITE_OPEN for x in [p.search(section)] if x)
+            out.append(
+                f"{name}: a section says the writes need no authentication without the limit: "
+                f"{first.group(0)[:60]}"
+            )
     return out
 
 
 @pytest.mark.parametrize("path", SCOPE_DOCS, ids=rel)
-def test_the_scope_documents_say_open_read_login_to_operate_and_require_login(path: Path) -> None:
-    assert scope_problems(text(path), rel(path)) == []
+def test_the_scope_documents_say_no_login_for_reading_and_operating_and_name_the_subject(path: Path) -> None:
+    assert scope_problems(text(path), rel(path), history=path in HISTORICAL_DOCS) == []
 
 
 @pytest.mark.parametrize("path", ALL_DOCS, ids=rel)
-def test_no_document_says_a_write_can_be_done_without_authentication(path: Path) -> None:
-    assert write_open_problems(text(path), rel(path)) == []
+def test_a_document_that_says_the_writes_need_no_authentication_also_names_the_limit(path: Path) -> None:
+    assert open_write_without_the_limit_problems(text(path), rel(path)) == []
 
 
-def test_the_scope_documents_keep_the_write_rules_next_to_the_open_read() -> None:
-    """Each scope document also names what still guards a write (not only that the read is open)."""
+def test_the_open_write_statement_is_really_found_in_the_scope_documents() -> None:
+    for path in (README, GUIDE, DESIGN17, CONSOLE_README):
+        assert any(p.search(text(path)) for p in WRITE_OPEN) or OPERATE_OPEN.search(text(path)), rel(path)
+        assert ANY_PROCESS.search(text(path)), rel(path)
+
+
+def test_the_scope_documents_keep_the_write_rules_next_to_the_open_operations() -> None:
+    """Each scope document also names what still guards a write (not only that it needs no login)."""
     for path in (GUIDE, ADR72, DESIGN17, CONSOLE_README):
         body = text(path)
         assert re.search(r"CSRF", body), rel(path)
         assert re.search(r"Origin", body), rel(path)
         assert re.search(r"role|役割", body), rel(path)
-    for path in (GUIDE, ADR72, DESIGN17, RESULTS):
-        body = text(path)
-        assert "401" in body and re.search(r"actor|token", body), f"{rel(path)} names no refusal of a write"
+    refusal = re.compile(r"403|no_operating_subject|subject_changed|read_only_role|bad_host")
+    for path in (GUIDE, DESIGN17):
+        assert refusal.search(text(path)), f"{rel(path)} names no refusal of a write"
+    # ADR-0072 keeps the M8 text (401 for an anonymous write); the note says what replaced it
+    assert "401" in text(ADR72) and "no_operating_subject" in text(ADR72)
+    assert "401" in text(RESULTS) and re.search(
+        r"actor|token", text(RESULTS)
+    )  # the M8 result, kept as written
 
 
 # ------------------------------------------------------------------------------------ 3. stale statements
@@ -868,7 +917,8 @@ def test_the_citations_are_really_found() -> None:
     nodes = [m for p in ALL_DOCS for m in NODE.finditer(text(p)) if m.group(2)]
     specs = {m.group(1) for p in ALL_DOCS for m in SPEC.finditer(text(p))}
     assert len(nodes) >= 5, "documents cite node ids"
-    assert {"open", "require-login", "scan", "attack", "flow", "agent"} <= specs
+    assert {"open", "scan", "attack", "flow", "agent"} <= specs
+    assert "require-login" not in specs, "no document cites the removed spec as a file that exists"
 
 
 def circle_task_problems(
@@ -973,14 +1023,23 @@ def option_problems(doc_text: str, name: str, command: object) -> list[str]:
     return out
 
 
-def test_require_login_is_a_real_option_and_the_documents_name_only_real_serve_options() -> None:
+# the documents that keep the M8 (or M7) text: they may still name the option M9 removed, and only that one
+HISTORICAL_DOCS = frozenset({ADR71, ADR72, M8_PLAN, RESULTS, HANDOFF})
+
+
+def test_require_login_is_gone_and_the_documents_name_only_real_serve_options() -> None:
     command = cli_tree()
     serve = leaf_options(command, ["console", "serve"])
-    assert serve is not None and {"--require-login", "--port", "--host"} <= serve
+    assert serve == frozenset({"--host", "--port", "--as"}), (
+        serve
+    )  # M9: `--require-login` was removed, `--as` added
     cited = 0
     for path in ALL_DOCS:
         body = text(path)
-        assert option_problems(body, rel(path), command) == []
+        problems = option_problems(body, rel(path), command)
+        if path in HISTORICAL_DOCS:  # the record of M8 says what M8 had
+            problems = [x for x in problems if "--require-login" not in x]
+        assert problems == [], rel(path)
         cited += sum(1 for line in body.splitlines() if "console serve" in line)
     assert cited >= 10
 
@@ -1005,13 +1064,29 @@ RESULT_LIMITS: dict[str, tuple[str, ...]] = {
     "the absolute URI and static path limits": (r"絶対URI", r"%2e%2e"),
     "T08 is not run": (r"T08", r"未実施"),
 }
-DOC_LIMITS: dict[str, tuple[str, ...]] = {
+DOC_LIMITS: dict[str, tuple[str, ...]] = {  # the ADR-0072 text, kept as written (M8)
     "the read opens to other processes and users": (r"OS\s*ユーザー", r"--require-login"),
     "no rate limit": (r"速度制限",),
     "the registry check is stat then read": (r"stat",),
     "symlink": (r"symlink",),
     "the UI is English": (r"日本語化",),
     "register_actor has no id rule": (r"検証規則",),
+}
+# M9: what the guide and design 17 state as limits (any process can operate; the hook is a hint; ...)
+GUIDE_LIMITS: dict[str, tuple[str, ...]] = {
+    "any process on the Mac can operate": (r"任意のプロセス", r"D-3"),
+    "the hook is a hint, not a guarantee": (r"補助", r"保証ではありません"),
+    "no rate limit": (r"速度制限",),
+    "forwarding the port is out of scope": (r"転送",),
+    "other browsers are not checked": (r"Firefox",),
+    "the UI is English, no language switch": (r"言語の切替",),
+}
+DESIGN_LIMITS: dict[str, tuple[str, ...]] = {
+    "any process can operate, D-3": (r"任意のプロセス|任意のローカルプロセス|どのプロセス", r"D-3"),
+    "no self-approval protection": (r"自己承認", r"防げない"),
+    "the registry check is stat then read": (r"stat",),
+    "symlink": (r"symlink",),
+    "no rate limit": (r"速度制限",),
 }
 
 
@@ -1043,7 +1118,9 @@ def test_the_results_keep_the_limits_and_the_decisions_that_are_a_humans() -> No
 def test_the_adr_and_the_guide_keep_the_limits() -> None:
     adr = section_text(text(ADR72), ("限界", "結果"))
     assert limit_problems(adr, rel(ADR72), DOC_LIMITS) == []
-    assert limit_problems(section_text(text(GUIDE), ("限界",)), rel(GUIDE), DOC_LIMITS) == []
+    guide = section_text(text(GUIDE), ("限界",))
+    assert limit_problems(guide, rel(GUIDE), GUIDE_LIMITS) == []
+    assert limit_problems(section_text(text(DESIGN17), ("限界",)), rel(DESIGN17), DESIGN_LIMITS) == []
     assert re.search(r"T08", adr) and re.search(r"M5|Firefox", adr)
 
 
@@ -1198,46 +1275,62 @@ def test_selfcheck_the_stale_check_judges_per_paragraph_and_row_not_per_document
     )
 
 
-def test_selfcheck_a_write_that_reads_as_open_is_found() -> None:
+def test_selfcheck_an_open_write_stated_without_the_limit_is_found() -> None:
     bad = [
         "書込みも認証なしでできる。",
-        "書込みを認証なしにできる。",
         "停止・解除・取消は、ログイン不要でできます。",
         "操作にはログインが要りません。",
         "認証なしで操作できる。",
-        "An anonymous viewer can stop the kill switch.",
         "Writes need no session.",
     ]
     for sentence in bad:
-        assert write_open_problems(sentence, "x"), sentence
-    good = [
-        "書込みを認証なしにしない。",
-        "書込みも認証なしにする案は却下した。",
-        "匿名の書込みは 401 で拒否される。",
-        "閲覧にはログインが要りません。操作するときだけログインします。",
-        "閲覧はログイン不要で、停止・解除はログインしてから行う。",
+        assert open_write_without_the_limit_problems(sentence, "x"), sentence
+    limit = "このMacの任意のプロセスが操作できます。"
+    for sentence in bad:
+        assert open_write_without_the_limit_problems(sentence + limit, "x") == [], sentence
+        far = f"## 操作\n\n{sentence}\n\n## 限界\n\n{limit}\n"
+        assert open_write_without_the_limit_problems(far, "x"), f"the limit in another section: {sentence}"
+    quiet = [
+        "書込みを認証なしにしない。",  # a sentence that does not say writes need no authentication
+        "閲覧にはログインが要りません。",
         "Writes always need a sign-in.",
-        "| 書込みも認証なしにする | agent が自己承認できる。CLAUDE.md に反する |",
+        "メッセージ本文は表示しない。",
     ]
-    for sentence in good:
-        assert write_open_problems(sentence, "x") == [], sentence
+    for sentence in quiet:
+        assert open_write_without_the_limit_problems(sentence, "x") == [], sentence
 
 
-def test_selfcheck_the_scope_needs_all_three_statements() -> None:
+def test_selfcheck_the_scope_needs_the_no_login_statements() -> None:
     full = (
-        "閲覧はログイン不要です。操作するときだけ、actor の token でログインします。"
-        "`--require-login` で従来の動きに戻せます。"
+        "ログインはありません。閲覧も操作も認証なしです。操作は、起動時に決まる操作の主体として実行されます。"
+        "`--require-login` は廃止しました。"
     )
     assert scope_problems(full, "x") == []
-    assert scope_problems(full.replace("閲覧はログイン不要です。", ""), "x"), "no open read"
-    assert scope_problems(full.replace("操作するときだけ、actor の token でログインします。", ""), "x")
-    assert scope_problems(full.replace("`--require-login` で従来の動きに戻せます。", ""), "x")
+    assert scope_problems(full.replace("ログインはありません。", ""), "x") == [], (
+        "`認証なし` says it for both"
+    )
+    no_open = full.replace("ログインはありません。閲覧も操作も認証なしです。", "")
+    assert scope_problems(no_open, "x"), "no statement about reading or operating"
+    assert scope_problems("ログインはありません。", "x"), (
+        "reading only: the operations are not said to be open"
+    )
+    assert scope_problems(full + "\n`--require-login` で戻せます。", "x", history=True) == [], "M8 text"
+    assert scope_problems(full.replace("操作は、起動時に決まる操作の主体として実行されます。", ""), "x")
+    assert scope_problems(full.replace("廃止しました", "で従来の動きに戻せます"), "x"), (
+        "the option as present"
+    )
+    assert scope_problems(full.replace("`--require-login` は廃止しました。", ""), "x") == [], (
+        "unnamed is fine"
+    )
     english = (
-        "Reads need no session. Writes always need a sign-in. "
-        "`factory console serve --require-login` restores it."
+        "Reads need no session; operations are carried out without authentication as the operating subject. "
+        "`--require-login` was removed."
     )
     assert scope_problems(english, "x") == []
     assert scope_problems("The console shows screens.", "x")
+    assert scope_problems(full + "\n`factory console serve --require-login` で戻せます。", "x"), (
+        "a second mention"
+    )
 
 
 def test_selfcheck_a_missing_citation_and_a_circle_for_a_todo_task_are_found() -> None:
@@ -1247,7 +1340,7 @@ def test_selfcheck_a_missing_citation_and_a_circle_for_a_todo_task_are_found() -
     assert citation_problems("`nothing.spec.ts`", "x", ROOT)
     assert citation_problems("`test_no_such_file_at_all.py`", "x", ROOT)
     ok = (
-        "`tests/unit/test_k06_m8_docs.py::test_selfcheck_the_scope_needs_all_three_statements`、`open.spec.ts`、"
+        "`tests/unit/test_k06_m8_docs.py::test_selfcheck_the_scope_needs_the_no_login_statements`、`open.spec.ts`、"
         "`test_y08_console_open_read.py::test_the_get_routes_are_the_reviewed_allowlist`"
     )
     assert citation_problems(ok, "x", ROOT) == []
@@ -1262,7 +1355,10 @@ def test_selfcheck_a_missing_citation_and_a_circle_for_a_todo_task_are_found() -
     assert link_problems("[ok](../docs/README.md)", CONSOLE_README.parent, ROOT) == []
     command = cli_tree()
     assert option_problems("`uv run factory console serve --no-such-flag`", "x", command)
-    assert option_problems("`uv run factory console serve --require-login --port 8310`", "x", command) == []
+    assert option_problems("`uv run factory console serve --require-login --port 8310`", "x", command), (
+        "removed"
+    )
+    assert option_problems("`uv run factory console serve --as <actor-id> --port 8310`", "x", command) == []
 
 
 def test_selfcheck_a_lost_limit_is_found() -> None:

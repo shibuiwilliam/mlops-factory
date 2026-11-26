@@ -10,15 +10,15 @@ const ok = { dataUpdatedAt: Date.UTC(2026, 10, 21, 7, 31, 0), isError: false, er
 describe("FreshnessBar", () => {
   it("says when the answer is from and when it was fetched", () => {
     const { container } = renderUi(<FreshnessBar query={ok} data={{ generated_at: NOW, as_of: "2026-11-21T07:29:00Z" }} />);
-    expect(container.textContent).toContain("as of 2026-11-21T07:29:00Z");
-    expect(container.textContent).toContain(`generated ${NOW}`);
-    expect(container.textContent).toContain("fetched 2026-11-21T07:31:00.000Z");
+    expect(container.textContent).toContain("as of 2026-11-21 07:29:00 (UTC)");
+    expect(container.textContent).toContain("generated 2026-11-21 07:30:00 (UTC)");
+    expect(container.textContent).toContain("fetched 2026-11-21 07:31:00 (UTC)");
     expect(container.querySelector("[data-stale='false']")).not.toBeNull();
   });
 
   it("uses generated_at as the 'as of' when the read model has no time of its own", () => {
     const { container } = renderUi(<FreshnessBar query={ok} data={{ generated_at: NOW }} />);
-    expect(container.textContent).toContain(`as of ${NOW}`);
+    expect(container.textContent).toContain("as of 2026-11-21 07:30:00 (UTC)");
   });
 
   it("marks the answer STALE, with the failure named, when the last refresh failed", () => {
@@ -27,7 +27,7 @@ describe("FreshnessBar", () => {
     const { container } = renderUi(<FreshnessBar query={failed} data={{ generated_at: NOW }} />);
     expect(container.querySelector("[data-stale='true']")).not.toBeNull();
     expect(container.textContent).toContain("STALE");
-    expect(container.textContent).toContain("2026-11-21T07:31:00.000Z");
+    expect(container.textContent).toContain("2026-11-21 07:31:00 (UTC)");
     expect(container.textContent).toContain("ledger_down");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledOnce();

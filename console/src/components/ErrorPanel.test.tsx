@@ -1,11 +1,10 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, kindOfStatus } from "../api/errors";
-import { json, renderUi, scriptedFetch, createApiClient } from "../testing";
+import { renderUi } from "../testing";
 import { ErrorPanel } from "./ErrorPanel";
 
 const CASES: [number, string, RegExp][] = [
-  [401, "unauthenticated", /Sign in again/],
   [403, "forbidden", /refused this request/],
   [408, "timeout", /HTTP 408/],
   [422, "invalid", /page size above 100/],
@@ -48,16 +47,12 @@ describe("ErrorPanel says what failed", () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it("a 401 offers to sign in again, which asks the session check again", async () => {
-    const { fetch } = scriptedFetch({ "GET /api/me": () => json(401, { error: "not_authenticated", reasons: [] }) });
-    const { queryClient } = renderUi(<ErrorPanel error={new ApiError("unauthenticated", 401, "not_authenticated", [])} />, {
-      api: createApiClient(fetch),
-    });
-    queryClient.setQueryData(["me"], { actor_id: "a", role: "reviewer", read_only: false, expires_in_s: 1, authenticated: true });
-    fireEvent.click(screen.getByRole("button", { name: "Sign in again" }));
-    await vi.waitFor(() => {
-      expect(queryClient.getQueryState(["me"])?.isInvalidated).toBe(true);
-    });
+  it("never offers a sign-in: there is no login, and a 401 is an answer it does not understand", () => {
+    renderUi(<ErrorPanel error={new ApiError(kindOfStatus(401), 401, "not_authenticated", [])} />);
+    const alert = screen.getByRole("alert");
+    expect(alert.getAttribute("data-kind")).toBe("unexpected");
+    expect(alert.textContent).not.toMatch(/sign in|signed|session/i);
+    expect(screen.queryByRole("button", { name: /sign in/i })).toBeNull();
   });
 
   it("reasons are text: markup in a reason does not become an element", () => {

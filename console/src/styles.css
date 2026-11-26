@@ -1,66 +1,116 @@
-/* System fonts only and no url(): the CSP is default-src 'self', so nothing external or inline loads. */
+/*
+ * System fonts only and no url(): the CSP is default-src 'self', so nothing external or inline loads.
+ * The console is LIGHT only (ADR-0073 decision 6): `color-scheme: light`, no dark mode, and no black page
+ * under an OS dark setting. Every colour is a token on :root so it can be checked: page, panel, table and nav
+ * backgrounds have a relative luminance of at least 0.8, and the text colours reach WCAG AA (4.5:1) on them
+ * (tests/unit/test_y12_theme.py). A status banner may be strongly coloured, but is never black, and a state is
+ * always in words as well.
+ */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+  --bg-page: #f6f7f9;
+  --bg-panel: #ffffff;
+  --bg-nav: #eef1f5;
+  --bg-table-head: #e9edf2;
+  --bg-code: #eceff3;
+  --bg-alert: #fff3c4;
+  --text: #1b1f24;
+  --text-muted: #4a5159;
+  --link: #0a4a99;
+  --border: #8884;
+  --border-strong: #8886;
+  --ok: #1b5e20;
+  --warn: #7a5a00;
+  --danger: #b3261e;
+  --danger-strong: #7a0f0a;
+  --accent: #1f3a5f;
+  --on-banner: #ffffff;
+  --bg-banner-set: #b3261e;
+  --bg-banner-clear: #1b5e20;
+  --bg-banner-unknown: #7a5a00;
+  /* Y16 charts: a colour-blind-safe categorical set (blue, vermilion-brown, bluish green, purple, violet, olive; adapted from the Okabe-Ito set so each reaches 3:1 as a graphic on --bg-panel, checked in tests/unit/test_y16_chart_policy.py). Colour is never the only cue: shape, pattern and words carry the meaning too. */
+  --chart-1: #0072b2;
+  --chart-2: #b35900;
+  --chart-3: #007a5a;
+  --chart-4: #a8447f;
+  --chart-5: #5e3c99;
+  --chart-6: #6b5b00;
+  --chart-gap: #6b7280;
+  --chart-grid: #8a8f98;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.45;
 }
-body { margin: 0; }
+html { background-color: var(--bg-page); color: var(--text); }
+a { color: var(--link); }
+body { margin: 0; background-color: var(--bg-page); color: var(--text); }
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
-.topbar { display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid #8884; }
+.topbar { display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--border); background-color: var(--bg-nav); }
 .brand { font-weight: 600; }
 .who { margin-left: auto; }
 .body { display: flex; flex: 1; }
-nav { width: 14rem; padding: 1rem; border-right: 1px solid #8884; }
+nav { width: 14rem; padding: 1rem; border-right: 1px solid var(--border); background-color: var(--bg-nav); }
 nav ul { list-style: none; margin: 0; padding: 0; }
 nav a { display: block; padding: 0.25rem 0.5rem; text-decoration: none; }
 nav a.active { font-weight: 600; text-decoration: underline; }
-main { padding: 1rem 1.5rem; flex: 1; }
-.login { max-width: 28rem; margin: 3rem auto; padding: 0 1rem; }
-.login form, .sign-in-panel form { display: grid; gap: 0.5rem; }
-.sign-in-panel { max-width: 28rem; margin: 0.75rem 1rem; }
+main { padding: 1rem 1.5rem; flex: 1; background-color: var(--bg-page); }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .facts dt { font-weight: 600; }
 .facts dd { margin: 0; }
-.notice { padding: 0.5rem 0.75rem; border: 1px solid #8886; border-radius: 4px; margin: 0.75rem 0; }
-.notice-error { border-color: #b3261e; }
-.notice-info { border-color: #1f3a5f; }
+/* A notice has its own panel background, so it also sets its own text colour (it can sit inside a banner, whose text is white). */
+.notice { padding: 0.5rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 4px; margin: 0.75rem 0; background-color: var(--bg-panel); color: var(--text); --muted: var(--text-muted); }
+.notice-error { border-color: var(--danger); }
+.notice-info { border-color: var(--accent); }
 .notice-code { font-family: ui-monospace, monospace; margin: 0.25rem 0; }
 
 /* Y04 views. State is always also in words: colour is only a second cue. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-main:focus { outline: 2px solid #1f3a5f; outline-offset: 2px; }
-.killswitch { padding: 0.5rem 1rem; border-bottom: 2px solid #8886; }
-.killswitch-set { background: #b3261e; color: #fff; border-bottom-color: #7a0f0a; }
-.killswitch-clear { background: #1b5e20; color: #fff; }
-.killswitch-unknown { background: #7a5a00; color: #fff; }
+main:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Inside a banner the muted text is the banner text (--muted is read by .hint, .measure-n, .measure-note); a notice nested in it resets it. */
+.killswitch { padding: 0.5rem 1rem; border-bottom: 2px solid var(--border-strong); --muted: var(--on-banner); }
+.killswitch-set { background-color: var(--bg-banner-set); color: var(--on-banner); border-bottom-color: var(--danger-strong); }
+.killswitch-clear { background-color: var(--bg-banner-clear); color: var(--on-banner); }
+.killswitch-unknown { background-color: var(--bg-banner-unknown); color: var(--on-banner); }
 .killswitch .notice { border-color: currentColor; }
-.panel { margin: 1rem 0; padding: 0 0 0.5rem; border-top: 1px solid #8884; }
-.hint { color: #555; font-size: 0.9em; margin: 0.25rem 0; }
+.panel { margin: 1rem 0; padding: 0 0 0.5rem; border-top: 1px solid var(--border); }
+.hint { color: var(--muted, var(--text-muted)); font-size: 0.9em; margin: 0.25rem 0; }
 .none { font-style: italic; }
 .plain { list-style: none; margin: 0; padding: 0; }
-.badge { display: inline-block; padding: 0 0.4rem; border: 1px solid currentColor; border-radius: 3px; font-size: 0.8em; }
-.badge-measured { color: #1b5e20; }
-.badge-unmeasured { color: #7a5a00; border-style: dashed; }
-.badge-refused { color: #b3261e; font-weight: 700; border-width: 2px; }
+/* A badge (and a refused flag) is a small panel of its own: its colour is checked against --bg-panel wherever it sits, also in a banner. */
+.badge { display: inline-block; padding: 0 0.4rem; border: 1px solid currentColor; border-radius: 3px; font-size: 0.8em; background-color: var(--bg-panel); color: var(--text); }
+.badge-measured { color: var(--ok); }
+.badge-unmeasured { color: var(--warn); border-style: dashed; }
+.badge-refused { color: var(--danger); font-weight: 700; border-width: 2px; }
 .flag { font-size: 0.85em; font-style: italic; }
-.flag-refused { color: #b3261e; font-weight: 700; font-style: normal; }
+.flag-refused { color: var(--danger); font-weight: 700; font-style: normal; background-color: var(--bg-panel); padding: 0 0.3em; border-radius: 3px; }
 .measure-metric { font-weight: 600; }
-.measure-n, .measure-note { font-size: 0.85em; color: #555; }
+.measure-n, .measure-note { font-size: 0.85em; color: var(--muted, var(--text-muted)); }
 .digest code { font-family: ui-monospace, monospace; }
 .digest .copy { margin-left: 0.4rem; font-size: 0.8em; }
 table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
-th, td { text-align: left; vertical-align: top; padding: 0.25rem 0.5rem; border-bottom: 1px solid #8884; }
+th, td { text-align: left; vertical-align: top; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--border); }
+thead th { background-color: var(--bg-table-head); }
+table { background-color: var(--bg-panel); }
+code { background-color: var(--bg-code); color: var(--text); border-radius: 3px; padding: 0 0.2em; }
+.num, .time { white-space: nowrap; }
+.num { border-bottom: 1px dotted var(--text-muted); }
 caption { text-align: left; font-weight: 600; padding: 0.25rem 0; }
-tr[data-refused="true"], tr[data-integrity="digest_mismatch"], tr[data-integrity="unreadable"] { outline: 2px solid #b3261e; }
+tr[data-refused="true"], tr[data-integrity="digest_mismatch"], tr[data-integrity="unreadable"] { outline: 2px solid var(--danger); }
 .dims { margin: 0; }
 .dims div { display: flex; gap: 0.4rem; }
 .dims dt { font-weight: 600; }
 .dims dd { margin: 0; }
 .pager { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin: 0.5rem 0; }
 .freshness { font-size: 0.9em; }
-.notice-warn { border-color: #7a5a00; }
-.notice-stale { border-color: #b3261e; border-style: dashed; }
-.notice-unreadable { border-color: #7a5a00; border-style: dashed; }
+.notice-warn { border-color: var(--warn); }
+/* The bar that says the operations are open (Y22): a strong light-amber surface with dark text (AA, checked in
+   tests/unit/test_y12_theme.py), a heavy bottom border, and sticky together with the kill switch banner so neither
+   scrolls away. It is in the flow (it takes its own space and hides no content) and has no way to be closed. */
+.sticky-status { position: sticky; top: 0; z-index: 30; }
+.operations-bar { margin: 0; padding: 0.5rem 1rem; border: 0; border-bottom: 3px solid var(--warn); border-radius: 0; background-color: var(--bg-alert); color: var(--text); font-size: 1.05em; }
+.operations-bar strong { font-weight: 800; }
+.operations-bar-readonly { background-color: var(--bg-panel); border-bottom-color: var(--accent); font-size: 1em; }
+.notice-stale { border-color: var(--danger); border-style: dashed; }
+.notice-unreadable { border-color: var(--warn); border-style: dashed; }
 .filters { margin: 0.5rem 0; }
 
 /* Y06 operations: confirm-then-act. Danger and state are also in words. */
@@ -68,8 +118,169 @@ tr[data-refused="true"], tr[data-integrity="digest_mismatch"], tr[data-integrity
 .action-panel .field { display: grid; gap: 0.15rem; margin: 0.5rem 0; max-width: 40rem; }
 .action-panel input, .action-panel select { padding: 0.25rem 0.4rem; font: inherit; }
 .action-panel .buttons { display: flex; gap: 0.5rem; margin: 0.5rem 0; }
-.action-panel .impact { padding: 0.5rem 0.75rem; border: 1px solid #7a5a00; border-radius: 4px; margin: 0.5rem 0; }
-.action-panel button.danger { border: 2px solid #b3261e; font-weight: 600; }
-.action-panel .prepared { margin: 0.5rem 0; padding: 0.25rem 0.75rem; border-left: 3px solid #8886; }
-.field-problem { color: #b3261e; font-size: 0.9em; }
+.action-panel .impact { padding: 0.5rem 0.75rem; border: 1px solid var(--warn); border-radius: 4px; margin: 0.5rem 0; }
+.action-panel button.danger { border: 2px solid var(--danger); font-weight: 600; }
+.action-panel button:disabled { cursor: not-allowed; }
+.last-operation { border-left: 4px solid var(--accent); padding-left: 0.75rem; }
+.field-problem { color: var(--danger); font-size: 0.9em; }
 .quoted { font-style: italic; }
+
+/* Y13 explanation chips. The chip is a real button (Enter and Space open it, no hover needed); its glyph is drawn here so
+   it adds no text to the page, and its name comes from aria-label. The note it opens is a surface of its own (panel
+   background, body text colour), so it reads the same on a page, in a table head or beside a banner. */
+.info-chip { position: relative; display: inline-block; margin-left: 0.25rem; vertical-align: baseline; white-space: normal; }
+.info-chip-button { box-sizing: border-box; min-width: 1.4rem; height: 1.4rem; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background-color: var(--bg-panel); color: var(--link); font: inherit; font-size: 0.85rem; font-weight: 400; line-height: 1; cursor: pointer; }
+.info-chip-button::before { content: "ⓘ"; }
+.info-chip-button:hover { background-color: var(--bg-code); }
+.info-chip-button[aria-expanded="true"] { background-color: var(--bg-code); border-color: var(--accent); }
+.info-chip-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.info-popover { position: absolute; z-index: 40; left: 0; top: 100%; display: block; box-sizing: border-box; width: max-content; max-width: min(28rem, 85vw); margin-top: 0.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 4px; background-color: var(--bg-panel); color: var(--text); font-size: 0.9rem; font-weight: 400; font-style: normal; line-height: 1.45; text-align: left; text-transform: none; white-space: normal; box-shadow: 0 2px 8px var(--border); }
+.info-popover-end { left: auto; right: 0; }
+.info-popover .info-term { display: block; font-weight: 700; margin-bottom: 0.25rem; }
+.info-popover .info-line { display: block; margin: 0.2rem 0; }
+.info-popover .info-key { display: inline-block; min-width: 3em; font-weight: 700; color: var(--accent); }
+.info-popover .info-source { color: var(--text-muted); font-size: 0.85em; }
+.info-popover .info-footer { color: var(--text-muted); font-size: 0.85em; border-top: 1px solid var(--border); padding-top: 0.25rem; }
+.heading-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem; }
+.heading-row > h2, .heading-row > h3, .heading-row > h4 { margin-block: 0.5rem; }
+.label-row { display: flex; align-items: center; }
+.killswitch-row { position: relative; }
+.killswitch-chip { position: absolute; top: 0.4rem; right: 0.75rem; }
+.killswitch-chip .info-popover { left: auto; right: 0; }
+.killswitch-row .killswitch { padding-right: 3rem; }
+/* the legend of a table: one chip for all the terms in its cells; its list can be long, so it scrolls (and can be focused) */
+.legend-scope { margin: 0.25rem 0; }
+.legend-row { display: flex; align-items: center; gap: 0.25rem; }
+.info-legend { max-height: 22rem; overflow-y: auto; }
+.info-legend:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.info-popover .info-item { display: block; margin: 0.4rem 0; padding-top: 0.3rem; border-top: 1px solid var(--border); }
+.info-popover .info-item .info-term { margin-bottom: 0.1rem; }
+
+/* Y16 charts and diagrams (ADR-0073 decision 3). Hand-written SVG with no inline style and no url(): every mark is a class
+   here with token colours, or an SVG presentation attribute in the component. A chart is a panel of its own (panel
+   background, body text colour), so it reads the same wherever it sits. Marks reach 3:1 against the panel and the text
+   4.5:1 (tests/unit/test_y16_chart_policy.py). A value that was not measured is the hatched, dashed gap mark, never a bar. */
+.chart { margin: 1rem 0; padding: 0.25rem 0.75rem 0.5rem; border: 1px solid var(--border); border-radius: 4px; background-color: var(--bg-panel); color: var(--text); }
+.chart-direction { margin: 0.25rem 0; font-weight: 600; }
+.chart-optimistic { margin: 0.25rem 0; padding: 0.35rem 0.6rem; border-left: 4px solid var(--warn); background-color: var(--bg-alert); color: var(--text); }
+.chart-actions { margin: 0.25rem 0; }
+.chart-toggle { font: inherit; padding: 0.25rem 0.7rem; border: 1px solid var(--border-strong); border-radius: 4px; background-color: var(--bg-panel); color: var(--link); cursor: pointer; }
+.chart-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chart-view { max-width: 100%; overflow-x: auto; }
+.chart-svg { display: block; width: 100%; max-width: 44rem; height: auto; font-size: 12px; }
+.chart-svg text { fill: var(--text); font-family: inherit; }
+.chart-value { font-weight: 700; }
+.chart-value-small, .chart-kind { font-size: 10.5px; }
+.chart-axis-text, .chart-axis-name, .chart-note, .chart-label-small, .chart-tag { font-size: 10.5px; }
+.chart-svg .chart-axis-text, .chart-svg .chart-axis-name, .chart-svg .chart-note, .chart-svg .chart-tag { fill: var(--text-muted); }
+.chart-svg .chart-gap-text, .chart-svg .chart-gap-word { fill: var(--warn); font-weight: 700; font-size: 10.5px; }
+.chart-svg .chart-gap-word-small { font-size: 10px; }
+.chart-svg .chart-empty-text { font-style: italic; }
+.chart-svg .chart-condition, .chart-svg .chart-stage-word, .chart-svg .chart-traffic { font-weight: 700; font-size: 11px; }
+.chart-svg .chart-event-number { font-weight: 700; font-size: 11px; }
+.chart-node-label { font-weight: 700; }
+.chart-grid { stroke: var(--chart-grid); stroke-width: 1; stroke-dasharray: 2 3; }
+.chart-zero { stroke: var(--text-muted); stroke-width: 1.5; }
+.chart-tick-mark { stroke: var(--text-muted); stroke-width: 1; }
+.chart-reference { stroke: var(--chart-2); stroke-width: 2; stroke-dasharray: 6 3; }
+.chart-bar { stroke: var(--text); stroke-width: 1; }
+.chart-bar-candidate { fill: var(--chart-1); }
+.chart-bar-baseline { fill: var(--bg-panel); stroke: var(--chart-2); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.chart-bar-other { fill: var(--chart-gap); }
+.chart-tick { stroke: var(--text); stroke-width: 2.5; }
+.chart-whisker line { stroke: var(--text); stroke-width: 1.5; }
+.chart-hatch { stroke: var(--chart-gap); stroke-width: 1; }
+.chart-gap-box { fill: none; stroke: var(--chart-gap); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.chart-line { fill: none; stroke: var(--chart-1); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart-band { fill: var(--chart-1); fill-opacity: 0.18; stroke: none; }
+.chart-band-edge { fill: none; stroke: var(--chart-1); stroke-width: 1; stroke-dasharray: 3 2; }
+.chart-mark { fill: var(--bg-panel); stroke: var(--chart-1); stroke-width: 2; }
+.chart-mark-kept { fill: var(--chart-1); stroke: var(--text); stroke-width: 1.5; }
+.chart-meter-track { fill: var(--bg-code); stroke: var(--chart-gap); stroke-width: 1; }
+.chart-meter-fill { fill: var(--chart-1); stroke: var(--text); stroke-width: 1; }
+.chart-meter-held { fill: var(--bg-panel); stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 2; }
+.chart-meter-within { fill: var(--chart-3); }
+.chart-meter-near { fill: var(--chart-5); }
+.chart-meter-over { fill: var(--danger); }
+.chart-near-tick { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 2 2; }
+.chart-icon { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chart-icon-fill { fill: var(--text); }
+.chart-svg .chart-icon-text { fill: var(--text); font-size: 15px; font-weight: 700; }
+.chart-stage { fill: var(--bg-panel); stroke: var(--text); stroke-width: 1.5; }
+.chart-stage-succeeded { stroke: var(--ok); stroke-width: 2; }
+.chart-stage-failed { stroke: var(--danger); stroke-width: 3.5; }
+.chart-stage-running { stroke: var(--accent); stroke-width: 2; }
+.chart-stage-cache { stroke: var(--chart-1); stroke-width: 2; }
+.chart-stage-pending { stroke: var(--text-muted); stroke-dasharray: 5 3; }
+.chart-stage-cancelled { stroke: var(--text-muted); stroke-dasharray: 2 3; }
+.chart-stage-unknown { stroke: var(--text-muted); stroke-dasharray: 1 3; }
+.chart-stage-inner { fill: none; stroke: var(--chart-1); stroke-width: 1; }
+.chart-edge polyline, .chart-edge line { fill: none; stroke: var(--text-muted); stroke-width: 1.5; }
+.chart-arrow { fill: var(--text-muted); stroke: none; }
+.chart-svg .chart-edge-label { font-size: 10.5px; stroke: var(--bg-panel); stroke-width: 3px; paint-order: stroke; }
+.chart-node { fill: var(--bg-panel); stroke: var(--text); stroke-width: 1.5; }
+.chart-node-missing { fill: var(--bg-code); stroke-dasharray: 5 3; }
+a.chart-link { cursor: pointer; }
+a.chart-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chart-router { fill: var(--bg-nav); stroke: var(--text); stroke-width: 1.5; }
+.chart-slot { fill: var(--bg-panel); stroke: var(--text); stroke-width: 1.5; }
+.chart-slot-live { stroke-width: 4; }
+.chart-slot-missing { fill: var(--bg-code); stroke-dasharray: 5 3; }
+.chart-slot-glyph { fill: var(--text); stroke: var(--text); stroke-width: 1; }
+.chart-ab { fill: var(--bg-table-head); stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 8 4; }
+.chart-spine { stroke: var(--text-muted); stroke-width: 2; }
+.chart-event { fill: var(--bg-panel); stroke: var(--text); stroke-width: 2; }
+.chart-event-untimed { stroke-dasharray: 3 2; }
+.chart-event-current { fill: none; stroke: var(--text); stroke-width: 2; }
+.chart-notes ul { margin: 0.25rem 0; padding-left: 1.2rem; }
+.chart-gaps li { color: var(--warn); font-weight: 600; }
+.chart-kept li { font-weight: 600; }
+.chart-links { margin: 0.25rem 0; }
+.chart-links li { margin: 0.15rem 0; }
+.chart-table { font-size: 0.9em; }
+.chart-svg .chart-label { font-size: 12px; }
+.chart-key { margin: 0.25rem 0; }
+.chart-empty { margin: 0.25rem 0; }
+.chart-table-wrap { max-width: 100%; overflow-x: auto; }
+.chart-gap-cell { color: var(--warn); font-weight: 700; }
+
+/* Y15 Project and Model: the selector under the header, and the note of what the selection did to an answer. A global
+   note is a bordered notice (it must never look like a filtered item); a filtered one is quiet text. Light tokens only. */
+.scope-bar { padding: 0.5rem 1rem; border-bottom: 1px solid var(--border); background-color: var(--bg-panel); color: var(--text); }
+.scope-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
+.scope-controls label { font-weight: 600; }
+.scope-controls select { padding: 0.2rem 0.4rem; font: inherit; }
+.scope-ignored ul { margin: 0.25rem 0; padding-left: 1.2rem; }
+.scope-ignored p { margin: 0; }
+.scope-detail { margin: 0.4rem 0 0; color: var(--text-muted); }
+.scope-note { margin: 0.35rem 0; font-size: 0.92em; color: var(--text-muted); }
+.scope-global { font-size: 1em; border-width: 2px; color: var(--text); }
+.scope-section { display: inline-block; margin-right: 0.5rem; padding: 0 0.35rem; border: 1px dashed var(--border-strong); border-radius: 3px; background-color: var(--bg-panel); color: var(--text); }
+.scope-announce:empty { display: none; }
+.killswitch-scope { margin: 0; padding: 0.2rem 3rem 0.2rem 1rem; border-bottom: 1px solid var(--border-strong); background-color: var(--bg-panel); color: var(--text); font-size: 0.9em; }
+
+/* Y18 links and detail screens. A link to a resource is an ordinary link (the colour is the link token, an underline is
+   always on, so it is not only a colour); a value that is not a link says why in a quiet note beside it. */
+a.resource-link { text-decoration: underline; }
+a.resource-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.resource-reason { margin-left: 0.25rem; }
+nav.breadcrumbs { width: auto; padding: 0.25rem 0; border-right: 0; }
+nav.breadcrumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+nav.breadcrumbs li + li::before { content: "/"; margin-right: 0.25rem; color: var(--text-muted); }
+nav.breadcrumbs a { display: inline; padding: 0; }
+.detail-related ul { margin: 0.25rem 0; padding-left: 1.2rem; }
+.detail-related li { margin: 0.15rem 0; }
+.detail-more { margin: 0.25rem 0; }
+.not-found { border-color: var(--warn); }
+
+/* Y19 Getting Started: a banner for the first visit (a bordered notice, closable, light tokens only; it is NOT the
+   operations bar, which cannot be closed) and the glossary lookup. */
+.first-visit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 0; border-width: 0 0 1px; border-radius: 0; }
+.first-visit button { font: inherit; padding: 0.15rem 0.6rem; }
+[data-testid="getting-started"] ul, [data-testid="getting-started"] ol { margin: 0.35rem 0; padding-left: 1.4rem; }
+[data-testid="getting-started"] li { margin: 0.25rem 0; }
+.glossary-results { margin: 0.5rem 0; }
+.glossary-results li { margin: 0.5rem 0; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 4px; background-color: var(--bg-panel); color: var(--text); }
+.glossary-results p { margin: 0.25rem 0; }
+.glossary-results summary { cursor: pointer; color: var(--link); }
+[data-testid="glossary-lookup"] input { font: inherit; padding: 0.2rem 0.4rem; min-width: 16rem; }

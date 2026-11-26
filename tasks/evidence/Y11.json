@@ -2,13 +2,13 @@
   "schema_version": "factory.evidence/v1",
   "task": "Y11",
   "kind": "verify",
-  "task_spec_digest": "sha256:15e11345c41aab2aba8e658a94348976244ca4c100327be0a78a03875a908e53",
-  "source_digest": "sha256:f050dcff91122d109420ce543801ade92598515832649a8c8e90d27f5742acb3",
-  "code_digest": "sha256:37e20f505477e5dacc116cbcaf4dcc3fa4f317e407398414391f277cbcf4c69e",
-  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "task_spec_digest": "sha256:bd7f8f8e230e7d4600fafe2b6415d95eb18aa2ef78d73e0b601ed3f07b16b0c6",
+  "source_digest": "sha256:a215394cbf212a7954940fd0bb91a2b801625d9915ad6a8ea0180bf1f3400cf2",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
   "git_dirty": true,
-  "started_at": "2026-11-23T05:23:53.972462Z",
-  "ended_at": "2026-11-23T05:24:36.849328Z",
+  "started_at": "2026-11-26T13:32:12.352802Z",
+  "ended_at": "2026-11-26T13:32:48.904838Z",
   "commands": [
     {
       "name": "pytest",
@@ -31,27 +31,27 @@
         "tests/integration/test_y08_console_open_read.py",
         "tests/security/test_y10_console_open_read.py",
         "tests/security/test_y07_console_security.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmplxb8ep_j/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpdr9wf5yu/report-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 42.464,
-      "log_ref": ".factory/evidence/Y11/logs/20261123T052353972462-7a0f4a21-0-pytest.log"
+      "duration_seconds": 35.977,
+      "log_ref": ".factory/evidence/Y11/logs/20261126T133212352802-b839f885-0-pytest.log"
     }
   ],
   "scenarios": [
     {
       "id": "Y11-S1",
       "status": "pass",
-      "tests_matched": 12,
-      "tests_passed": 12,
+      "tests_matched": 14,
+      "tests_passed": 14,
       "not_passed": [],
       "unmatched_checks": []
     },
     {
       "id": "Y11-S2",
       "status": "pass",
-      "tests_matched": 62,
-      "tests_passed": 62,
+      "tests_matched": 48,
+      "tests_passed": 48,
       "not_passed": [],
       "unmatched_checks": []
     }
@@ -61,9 +61,9 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 42.761,
-    "cpu_seconds": 132.996,
-    "tests": 423.0
+    "wall_seconds": 36.416,
+    "cpu_seconds": 105.42,
+    "tests": 358.0
   },
   "selection": [
     {
@@ -94,5 +94,5 @@
   ],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/Y11/verify-20261123T052436849328Z-7886ab27.json"
+  "local_evidence_ref": ".factory/evidence/Y11/verify-20261126T133248904838Z-6ce96abf.json"
 }

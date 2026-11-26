@@ -82,5 +82,15 @@ M7のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.
 - **Temporal**（[ADR-0068](docs/dev/adr/0068-temporal-orchestration.md)）：パイプラインの定義・実行。台帳が予算・承認の正本。学習は自動retryしない。同値検査（J04）の後にDVCを退役。
 - **Optuna**（[ADR-0069](docs/dev/adr/0069-optuna-tuning.md)）：範囲内の点の選択。`TUNABLES`の内側・devだけ・試行上限は不変。探索のdev値は楽観的と表示。対象はanomalyとforecastだけ。
 - **dependency group `tabular`**（XGBoost・LightGBM）と**モデル族ごとの推論backend**（[ADR-0070](docs/dev/adr/0070-tabular-models-and-serving-backends.md)）：native形式でpickleなし。M5の候補は`legacy`で不変。候補はfraudとforecastのboosterだけ。非同期推論はjob方式。
-- **管理コンソール**（[ADR-0071](docs/dev/adr/0071-management-console.md)、閲覧の認証は[ADR-0072](docs/dev/adr/0072-console-open-read.md)で改めた。M8）：`console/`のTypeScriptと、FastAPIのbackend。loopback・生データを表示しない・agentは読取り専用。**閲覧はログインなしで全画面が見える**（既定。`--require-login`で従来のログイン必須）。**書込みは従来どおりactor tokenのログイン・CSRF・Origin・人の役割を要する**（エージェントの自己承認は拒否）。M8のtaskの状態の正本は`tasks/<ID>.yaml`（[m8.md](docs/dev/plan/m8.md)）。
+- **管理コンソール**（[ADR-0071](docs/dev/adr/0071-management-console.md)、閲覧の認証は[ADR-0072](docs/dev/adr/0072-console-open-read.md)、**ログインの廃止は[ADR-0073](docs/dev/adr/0073-console-usability.md)で改めた**。M8・M9）：`console/`のTypeScriptと、FastAPIのbackend。loopback・生データを表示しない。**閲覧はログインなしで全画面が見える**。**ログインは無い**（ログイン画面・session・`--require-login`・actor tokenは廃止。M8時点の「書込みはactor tokenのログインを要する」は成り立たない）。**停止・解除・job/workflowの取消・reviewの保留/却下は、認証なしで、起動時に解決した人の主体（`--as`、または登録済みの人のactorが1人だけならそれ。解決できなければ閲覧のみで起動し、操作は理由つきで拒否）として実行する**。成否はその主体の役割（承認policy）で決まり、Host・Origin・CSRF・loopback・監査（`via=console_open`）は維持する。**限界（ADR-0073 D-3、依頼者が受容）：同じMacの任意のローカルprocess（agentのcurlを含む）が、解決済みの主体として操作できる。コンソールは呼び出し元を認証しないので、エージェントの自己承認を技術的には防げない**（hookは補助）。**permitの発行・失効はコンソールに無い**（CLI `factory permit issue|revoke`、審査画面は`factory permit serve`の:8200。コンソールのpermitは閲覧のみ）。M8・M9のtaskの状態の正本は`tasks/<ID>.yaml`（[m8.md](docs/dev/plan/m8.md)、[m9.md](docs/dev/plan/m9.md)）。
 - M7でも、評価基準・承認policy・予算上限・M5の証拠と契約v1を変えず、M7では受入評価を実行しない。M5の候補はコード固定のため、受入の再実行には再固定か復元が要る（人の決定）。予算の改定などは人の決定（ADR-0067）。
+
+## 8. M9（管理コンソールの使いやすさ）：（[ADR-0073](docs/dev/adr/0073-console-usability.md)、[m9.md](docs/dev/plan/m9.md)、[結果](docs/dev/report/m9-results.md)）
+
+M9のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`（H11、Y12〜Y20、Y22、Y23、K07、T09。Y21は取り下げ・欠番）。この文書は状態を主張しない。実装した範囲・しなかった範囲・限界は[m9-results.md](docs/dev/report/m9-results.md)。
+
+- **表示**：Project・Modelの選択（URLの問い合わせだけに保存。サーバにもlocalStorageにも保存しない）、説明チップと用語集、手書きSVGの図（表に切替え可。測っていない値を0として描かない。devの値は「楽観的」と表示）、数値は小数4桁以上を第3位に四捨五入（`<0.001`。正確な値はtitle・`data-raw`）、日時は`yyyy-mm-dd hh:mm:ss (tz)`、ライトの配色、詳細画面とResourceLink、Getting Started（ナビの先頭、13画面）。**表示だけを変え、比較・閾値・保存は元の値。**
+- **変えないもの**：評価基準・承認policy・予算上限・契約v1・M5の証拠。M9でも受入評価は実行しない。台帳に`project`の実体を作らない。
+- **ブラウザ保存の例外は1つだけ**：`console/src/gettingStarted/firstVisit.ts`が、初回案内の帯を閉じた印として定数`"1"`を`localStorage`に置く（tokenや値は置かない。ADR-0073 決定8。ガードの例外もそのファイルだけ）。
+- **開発の注意**：Claude Codeのhook（`console_write_attempt`）は補助で、迂回できる。`/api/operations`を引用しネットワーク語を含むBashコマンドは誤検知で拒否されるので、Edit・Writeツールを使う。`console-check`は並列のvitest負荷が高いと時間の試験が不安定になりうる。T09（全件回帰）は静かな機械で単独で実行する（1800秒の期限は負荷時に足りないおそれがある。期限は保護pathで、延長は人の決定）。
+- **人の決定が要るもの**：用語集の日本語の確認、設計05〜11を出典とする用語集項目の節への付け替え（現状は見出しのみ）、T09の期限、commit（作業ツリーは未コミット）。

@@ -2,6 +2,8 @@
 
 M8（[m8.md](../plan/m8.md)、[ADR-0072](../adr/0072-console-open-read.md)）の結果の記録。**測ったものだけを測定値と書く。** 状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`で、この文書はそれを写す。作業木の変更は未コミット（evidenceの`git_dirty`は`true`）。
 
+> **2026-11-26の注記（M9）：** この表のコンソール系task（Y01〜Y11など）の検査数と所要秒は、M9のログイン廃止に伴う試験の書き直しの後、`factory task sweep`で再検証した**後の値**である（`tasks/evidence/<ID>.json`が正本）。Y08〜Y11の検査数と所要秒は完了時（2026-11-23）の値と異なる。完了時の値は残していない（evidenceは再検証のたびに上書きされる）。
+
 ## 結論
 
 | 問い | 結果 |
@@ -17,10 +19,10 @@ M8（[m8.md](../plan/m8.md)、[ADR-0072](../adr/0072-console-open-read.md)）の
 | task | 内容 | 状態 | 証拠（`tasks/evidence/<ID>.json`） | 主な実行 |
 |---|---|---|---|---|
 | H10 | M8の土台（milestone M8・planの検査・v1ガードの更新） | done | pass、H10-S1 4/4、H10-S2 182/182 | pytest（`tests/unit/test_h10_m8_foundation.py` ほか） |
-| Y08 | backend：読取りをセッションなしで許す（書込みは従来どおり） | done | pass、S1 13/13、S2 55/55、S3 68/68。`make verify TASK=Y08` 終了コード0 | pytest |
-| Y09 | frontend：ログインなしで開いて全画面が見える（操作の時だけログイン） | done | pass、S1 12/12、S2 20/20、S3 8/8。`make verify TASK=Y09` 終了コード0（`factory console-check` ok） | pytest、`factory console-check` |
-| Y10 | 実ブラウザ検査・security検査（認証なし閲覧） | done | pass、S1 10/10、S2 20/20。`make verify TASK=Y10` 終了コード0（`factory console-check` ok、`factory console-e2e` ok） | pytest、`factory console-check`、`factory console-e2e` |
-| Y11 | actor未登録でも閲覧の起動ができる（K06で見つかった漏れ） | done | pass、S1 12/12、S2 62/62。`make verify TASK=Y11` 終了コード0。独立レビュー（Sonnet・敵対的）で重大・中の指摘なし | pytest（`tests/integration/test_y11_open_start.py`、`tests/unit/test_y11_open_start.py` ほか） |
+| Y08 | backend：読取りをセッションなしで許す（書込みは従来どおり） | done | pass、S1 13/13、S2 34/34、S3 47/47。`make verify TASK=Y08` 終了コード0 | pytest |
+| Y09 | frontend：ログインなしで開いて全画面が見える（操作の時だけログイン） | done | pass、S1 11/11、S2 19/19、S3 8/8。`make verify TASK=Y09` 終了コード0（`factory console-check` ok） | pytest、`factory console-check` |
+| Y10 | 実ブラウザ検査・security検査（認証なし閲覧） | done | pass、S1 9/9、S2 18/18。`make verify TASK=Y10` 終了コード0（`factory console-check` ok、`factory console-e2e` ok） | pytest、`factory console-check`、`factory console-e2e` |
+| Y11 | actor未登録でも閲覧の起動ができる（K06で見つかった漏れ） | done | pass、S1 14/14、S2 48/48。`make verify TASK=Y11` 終了コード0。独立レビュー（Sonnet・敵対的）で重大・中の指摘なし | pytest（`tests/integration/test_y11_open_start.py`、`tests/unit/test_y11_open_start.py` ほか） |
 | K06 | 文書の整備（ADR・設計・利用者向け手順・README・結果の記録） | done | pass、K06-S1 97/97。`make verify TASK=K06` 終了コード0。`tests/unit/test_k06_m8_docs.py`（文書と実装・証拠の一致を検査。状態を断定しない書き方を要求） | この文書、ADR、設計、利用者向け手順、引継ぎ |
 | T08 | M8の全件回帰 | done | pass。2回目：終了コード0、pytest 1035.1秒、`factory check` 143.2秒。S1 2568/2568、S2 1542/1542、S3 87/87、S4 66/66。1回目は終了コード2（文書の整合性の3件。直して再実行） | `tasks/evidence/T08.json`、`make verify TASK=T08` |
 
@@ -29,14 +31,14 @@ M8（[m8.md](../plan/m8.md)、[ADR-0072](../adr/0072-console-open-read.md)）の
 | 項目 | 値 | 出所 |
 |---|---|---|
 | H10-S2の検査数 | 182/182 | `tasks/evidence/H10.json` |
-| Y08の検査数 | S1 13/13、S2 55/55、S3 68/68 | `tasks/evidence/Y08.json`、`make verify TASK=Y08` の終了コード0 |
-| Y09の検査数 | S1 12/12、S2 20/20、S3 8/8。vitest 497 passed・37 skipped（2026-11-23に手元で再実行。evidenceにはvitestの件数がない） | `tasks/evidence/Y09.json`、`make verify TASK=Y09` の終了コード0 |
-| Y10の検査数 | S1 10/10、S2 20/20 | `tasks/evidence/Y10.json` |
-| Y11の検査数 | S1 12/12、S2 62/62 | `tasks/evidence/Y11.json`、`make verify TASK=Y11` の終了コード0 |
+| Y08の検査数 | S1 13/13、S2 34/34、S3 47/47 | `tasks/evidence/Y08.json`、`make verify TASK=Y08` の終了コード0 |
+| Y09の検査数 | S1 11/11、S2 19/19、S3 8/8。vitest 497 passed・37 skipped（2026-11-23に手元で再実行。evidenceにはvitestの件数がない） | `tasks/evidence/Y09.json`、`make verify TASK=Y09` の終了コード0 |
+| Y10の検査数 | S1 9/9、S2 18/18 | `tasks/evidence/Y10.json` |
+| Y11の検査数 | S1 14/14、S2 48/48 | `tasks/evidence/Y11.json`、`make verify TASK=Y11` の終了コード0 |
 | Y10の`console-e2e` | PASS。14 spec（agent 2、attack 3、flow 2、open 3、require-login 1、scan 3）がすべて ok。chromium r1254、Playwright 1.65.0、Node 22.14.0、macOS arm64、headless | `tasks/evidence/Y10.json` の `factory console-e2e`（log `.factory/evidence/Y10/logs/` の2番目のlog） |
 | Y10の`console-check` | exit 0（build・check:api・dist ほか） | `tasks/evidence/Y10.json` の `factory console-check`（log の `console-check: PASS`） |
 | 読取りの許可リスト | GET routeは24本。許可リストの試験で固定 | `tests/integration/test_y08_console_open_read.py::test_the_get_routes_are_the_reviewed_allowlist` |
-| verifyの実時間（evidenceの`wall_seconds`） | H10 5.7 s、Y08 33.9 s、Y09 128.7 s、Y10 117.3 s、Y11 42.8 s。機械の負荷によって変わる目安 | 各 `tasks/evidence/<ID>.json` の `resources` |
+| verifyの実時間（evidenceの`wall_seconds`） | H10 5.7 s、Y08 19.3 s、Y09 354.0 s、Y10 174.4 s、Y11 36.4 s。機械の負荷によって変わる目安 | 各 `tasks/evidence/<ID>.json` の `resources` |
 | 匿名の応答（K06の確認） | `GET /api/me` 200（`authenticated: false`、`read_only: true`、`actor_id: "(anonymous)"`）。`GET /api/health` 200。`GET /api/csrf` 401。匿名の書込み 401 | K06の作業中に、fixtureのprojectで`create_app`を直接呼んで確かめた（repoの記録・テストには入っていない） |
 | `console/dist`が無いときの`/`（K06の確認） | 404（`not_found`）。`--require-login`では401（`not_authenticated`） | 同上。M7の記録（401）は閲覧に認証が要った時点のもの |
 

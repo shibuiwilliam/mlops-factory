@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H11",
+  "kind": "verify",
+  "task_spec_digest": "sha256:2b2ce00af3673ad122afdd8513eb9845a8231903d681929808c4d02289e3d7ac",
+  "source_digest": "sha256:0b599b165a6ecbeca6ec7f30cc2ce1361e5d650b95e65f2322c4d12a62716626",
+  "code_digest": "sha256:45e99f6b71d7ddaeb38f9d7b48bee35a3e11774ffef9fa25aeefe5910ded5294",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
+  "git_dirty": true,
+  "started_at": "2026-11-26T15:17:26.520518Z",
+  "ended_at": "2026-11-26T15:17:32.123559Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_h11_m9_foundation.py",
+        "tests/unit/test_m9_plan.py",
+        "tests/unit/test_docs.py",
+        "tests/unit/test_h10_m8_foundation.py",
+        "tests/integration/test_c03_v1_still_verifies.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpr1bln76r/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 5.172,
+      "log_ref": ".factory/evidence/H11/logs/20261126T151726520518-01bf152c-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H11-S1",
+      "status": "pass",
+      "tests_matched": 4,
+      "tests_passed": 4,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H11-S2",
+      "status": "pass",
+      "tests_matched": 191,
+      "tests_passed": 191,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K06": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 5.379,
+    "cpu_seconds": 10.866,
+    "tests": 216.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_h11_m9_foundation.py",
+        "tests/unit/test_m9_plan.py",
+        "tests/unit/test_docs.py",
+        "tests/unit/test_h10_m8_foundation.py",
+        "tests/integration/test_c03_v1_still_verifies.py"
+      ],
+      "run": [
+        "tests/unit/test_h11_m9_foundation.py",
+        "tests/unit/test_m9_plan.py",
+        "tests/unit/test_docs.py",
+        "tests/unit/test_h10_m8_foundation.py",
+        "tests/integration/test_c03_v1_still_verifies.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H11/verify-20261126T151732123559Z-57d0cf67.json"
+}

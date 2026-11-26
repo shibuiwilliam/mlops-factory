@@ -79,7 +79,7 @@ describe("KillSwitchBanner states", () => {
 
   it.each([
     [503, "unavailable"],
-    [401, "unauthenticated"],
+    [500, "server"],
     [408, "timeout"],
     [403, "forbidden"],
   ])("HTTP %i with no earlier answer: UNKNOWN and the failure is named", async (status, kind) => {
@@ -90,7 +90,8 @@ describe("KillSwitchBanner states", () => {
     expect(banner().textContent).toContain("Kill switch: unknown");
     expect(banner().textContent).not.toContain("clear");
     expect(banner().getAttribute("data-kill-switch")).toBe("unread");
-    expect(banner().textContent).toContain(status === 401 ? "(sign in)" : "(it could not be read)");
+    expect(banner().textContent).toContain("(it could not be read)");
+    expect(banner().textContent).not.toMatch(/sign in/i);
   });
 
   it("no answer at all: UNKNOWN and unreachable", async () => {
@@ -142,7 +143,7 @@ describe("KillSwitchBanner is live", () => {
       expect(banner().getAttribute("data-stale")).toBe("true");
     });
     expect(banner().querySelector("strong")?.textContent).toMatch(
-      /^Kill switch: clear as of \d{2}:\d{2}:\d{2} UTC \(STALE, refresh failed\)\.$/,
+      /^Kill switch: clear as of \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \(UTC\) \(STALE, refresh failed\)\.$/,
     );
     expect(banner().textContent).toContain("unavailable");
     failing = false;
@@ -161,7 +162,7 @@ describe("KillSwitchBanner is live", () => {
       expect(banner().getAttribute("data-stale")).toBe("true");
     });
     expect(banner().querySelector("strong")?.textContent).toMatch(
-      /^Kill switch: clear as of \d{2}:\d{2}:\d{2} UTC \(STALE, refreshing\)\.$/,
+      /^Kill switch: clear as of \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \(UTC\) \(STALE, refreshing\)\.$/,
     );
     expect(n).toBeGreaterThan(1);
   });

@@ -3,14 +3,9 @@ import { describe, expect, it } from "vitest";
 import { useState } from "react";
 import type { ActionResult } from "../api/operations";
 import { ActionPanel } from "../components/ActionPanel";
-import { createApiClient, json, renderApp, renderUi, scriptedFetch, AGENT, ANONYMOUS, ME, type Call } from "../testing";
+import { createApiClient, json, pressAction, renderApp, renderUi, scriptedFetch, settle, ME, ME_AUTO, NO_ACTOR, type Call } from "../testing";
 import { killSwitch, readRoutes, rowsPage, type Routes } from "../testFixtures";
 
-const TOKEN = "fct_operator-token-0123456789abcdef";
-const DIGEST_C = `sha256:${"c1".repeat(32)}`;
-const DIGEST_R = `sha256:${"e2".repeat(32)}`;
-const DIGEST_P = `sha256:${"d3".repeat(32)}`;
-const PERMIT = "permit-0123456789abcdef";
 const JOB = "job-0123456789abcdef";
 const WORKFLOW = "pipeline-anomaly-0123456789-0123456789-012345678";
 const ITEM = `ri-${"0".repeat(24)}`;
@@ -21,35 +16,22 @@ const action = (over: Record<string, unknown> = {}) => ({
   at: "2026-11-21T09:00:00Z",
   target: null,
   result: null,
-  permit_id: null,
-  permit_digest: null,
-  expires_at: null,
-  candidate: null,
-  evaluation_report: null,
   jobs_handled: null,
   ...over,
 });
-const packet = (over: Record<string, unknown> = {}) => ({
-  review: DIGEST_P,
-  candidate: DIGEST_C,
-  evaluation_report: DIGEST_R,
-  case: "anomaly",
-  verdict: "pass",
-  current_release: null,
-  issuable: true,
-  problem_count: 0,
-  problems: null,
-  settings_set: true,
-  default_expiry_hours: 24,
-  max_expiry_hours: 72,
-  at: "2026-11-21T09:00:00Z",
-  ...over,
-});
 
-function open(over: Routes = {}, who?: typeof AGENT | typeof ANONYMOUS) {
+function open(over: Routes = {}, who: object = ME) {
   const { fetch, calls } = scriptedFetch(readRoutes(over, who));
   const rendered = renderApp(createApiClient(fetch), "/operations");
   return { calls, ...rendered };
+}
+/** The panel of an operation, once the console has said who the operations run as (before that they are locked). */
+async function panelOf(name: string): Promise<HTMLElement> {
+  await waitFor(() => {
+    expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("open");
+  });
+  const heading = await screen.findByRole("heading", { name });
+  return heading.closest("section") as HTMLElement;
 }
 const typeIn = (scope: HTMLElement, label: RegExp | string, value: string) => {
   fireEvent.change(within(scope).getByLabelText(label), { target: { value } });
@@ -60,37 +42,43 @@ const press = (scope: HTMLElement, name: RegExp | string) => {
 const posts = (calls: Call[]) => calls.filter((c) => c.method === "POST");
 const bodyOf = (call: Call | undefined) => JSON.parse(call?.body ?? "{}") as Record<string, unknown>;
 
-function confirmAndRun(scope: HTMLElement, label: string) {
+async function confirmAndRun(scope: HTMLElement, label: string) {
   press(scope, "Review and confirm");
-  typeIn(scope, /Your actor token/, TOKEN);
-  press(scope, label);
+  await pressAction(scope, label);
 }
 
 describe("Operations", () => {
-  it("is a screen of the console with a panel for every operation", async () => {
+  it("is a screen of the console with a panel for every operation, and no permit control", async () => {
     open();
     await screen.findByRole("heading", { name: "Operations" });
-    for (const name of ["Stop", "Cancel a job", "Cancel a workflow", "Issue a permit", "Revoke a permit", "Hold or reject an item"]) {
+    for (const name of ["Stop", "Cancel a job", "Cancel a workflow", "Hold or reject an item"]) {
       expect(await screen.findByRole("heading", { name })).toBeTruthy();
     }
     expect(screen.queryByRole("heading", { name: "Resume" })).toBeNull(); // the switch is clear
     expect(await screen.findByRole("table", { name: "Permits" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Operations" })).toBeTruthy();
+    for (const name of [/Issue a permit/, /Revoke a permit/, /Read the review packet/, /Issue the permit/, /Revoke the permit/]) {
+      expect(screen.queryByRole("heading", { name })).toBeNull();
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
   });
 
   it("sends nothing on its own: opening the screen only reads", async () => {
     const { calls } = open();
-    await screen.findByRole("heading", { name: "Stop" });
+    await panelOf("Stop");
     expect(posts(calls)).toHaveLength(0);
   });
 
-  it("a read-only role (the agent) is offered no operation and sends nothing", async () => {
-    const { calls } = open({}, AGENT);
-    await screen.findByText(/role is read-only in the console/);
-    expect(screen.getByText(/The agent role is read-only/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Review and confirm" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Stop" })).toBeNull();
-    expect(posts(calls)).toHaveLength(0);
+  it("enables every operation when the console can operate: nothing is locked and no token is asked for", async () => {
+    open();
+    for (const name of ["Stop", "Cancel a job", "Cancel a workflow", "Hold or reject an item"]) {
+      const panel = await panelOf(name);
+      expect(panel.getAttribute("data-locked")).toBeNull();
+      expect(panel.querySelector("[data-locked-reason]")).toBeNull();
+      expect(panel.querySelectorAll("input:disabled, select:disabled")).toHaveLength(0);
+    }
+    expect(document.querySelector("input[type='password']")).toBeNull();
+    expect(screen.queryByLabelText(/token/i)).toBeNull();
   });
 
   it("offers Resume (not Stop) while the kill switch is set, and says it is set", async () => {
@@ -106,10 +94,90 @@ describe("Operations", () => {
     expect(screen.getByText(/state is unknown/)).toBeTruthy();
     expect(screen.queryByText("The kill switch is clear.")).toBeNull();
   });
+
+  it("says in the screen's own words that operations are open, never that they are safe or secured", async () => {
+    open();
+    await panelOf("Stop");
+    const text = document.body.textContent;
+    expect(text).toContain("Operations are open");
+    expect(text).not.toMatch(/\b(safe|safely|secure|secured|protected|authenticated|trusted)\b/i);
+    expect(text).not.toMatch(/sign in|signed in|log in|login|actor token/i);
+  });
+});
+
+describe("Operations: nobody could be resolved (read-only)", () => {
+  it("shows every control disabled with the console's reason and the commands that fix it, and sends nothing", async () => {
+    const { calls } = open({}, NO_ACTOR);
+    await waitFor(() => {
+      expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("disabled");
+    });
+    const stop = (await screen.findByRole("heading", { name: "Stop" })).closest("section") as HTMLElement;
+    for (const name of ["Stop", "Cancel a job", "Cancel a workflow", "Hold or reject an item"]) {
+      const panel = (await screen.findByRole("heading", { name })).closest("section") as HTMLElement;
+      expect(panel.getAttribute("data-locked")).toBe("true");
+      const reason = panel.querySelector("[data-locked-reason]");
+      expect(reason?.textContent).toContain("no actor is registered");
+      expect(reason?.textContent).toContain("factory permit actor-add");
+      expect(reason?.textContent).toContain("factory console serve --as <actor-id>");
+      expect(within(panel).getByRole<HTMLButtonElement>("button", { name: "Review and confirm" }).disabled).toBe(true);
+      expect(panel.querySelectorAll("input:not(:disabled), select:not(:disabled)")).toHaveLength(0);
+    }
+    fireEvent.click(within(stop).getByRole("button", { name: "Review and confirm" }));
+    expect(stop.getAttribute("data-phase")).toBe("edit");
+    expect(posts(calls)).toHaveLength(0);
+    // and once, for the whole screen, so the reason is not only inside a disabled panel
+    expect(document.querySelector("[data-read-only='true']")?.textContent).toContain("Operations are disabled");
+    // the screen's own introduction must not say the operations are open when the console resolved nobody
+    // (Y23 found "Operations are open: anyone who can reach this port can run them" above disabled controls)
+    expect(document.body.textContent).not.toContain("Operations are open");
+    expect(document.body.textContent).not.toContain("anyone who can reach this port can run them");
+    expect(document.body.textContent).toContain("it has no operating actor, so every control is disabled");
+  });
+
+  it.each([
+    ["no_human_actor", /agent or service actors/],
+    ["several_human_actors", /several human actors/],
+    ["subject_changed", /no longer registered/],
+    ["registry_unavailable", /registry could not be read/],
+  ] as const)("says why for %s", async (reason, words) => {
+    open({}, { ...NO_ACTOR, reason });
+    await waitFor(() => {
+      expect(document.querySelector("[data-read-only='true']")?.textContent).toMatch(words);
+    });
+  });
+
+  it("is locked while who operations run as is not yet known, and when it cannot be read", async () => {
+    open({ "GET /api/me": () => json(503, { error: "registry_unavailable", reasons: ["down"] }) });
+    const stop = (await screen.findByRole("heading", { name: "Stop" })).closest("section") as HTMLElement;
+    await waitFor(() => {
+      expect(stop.querySelector("[data-locked-reason]")?.textContent).toContain("could not be read");
+    });
+    expect(within(stop).getByRole<HTMLButtonElement>("button", { name: "Review and confirm" }).disabled).toBe(true);
+    expect(screen.getAllByRole("alert").some((a) => a.getAttribute("data-kind") === "unavailable")).toBe(true);
+  });
+
+  it("an actor that goes away while a confirmation is open locks the panel and sends nothing", async () => {
+    let gone = false;
+    const { calls, queryClient } = open({ "GET /api/me": () => json(200, gone ? { ...NO_ACTOR, reason: "subject_changed" } : ME) });
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "maintenance window");
+    press(stop, "Review and confirm");
+    expect(stop.getAttribute("data-phase")).toBe("confirm");
+    gone = true;
+    await queryClient.invalidateQueries({ queryKey: ["me"] }); // the poll of the application, asked now
+    await waitFor(() => {
+      expect(stop.getAttribute("data-locked")).toBe("true");
+    });
+    expect(stop.getAttribute("data-phase")).toBe("edit");
+    expect(within(stop).queryByRole("button", { name: "Stop everything" })).toBeNull();
+    expect(within(stop).getByRole<HTMLButtonElement>("button", { name: "Review and confirm" }).disabled).toBe(true);
+    expect(stop.querySelector("[data-locked-reason]")?.textContent).toContain("no longer registered");
+    expect(posts(calls)).toHaveLength(0);
+  });
 });
 
 describe("Operations: stop", () => {
-  it("confirms, asks for the token, posts it once, shows the result and reads the switch again", async () => {
+  it("confirms, posts once with the CSRF header and no token, shows the result and reads the switch again", async () => {
     let switchReads = 0;
     const { calls } = open({
       "GET /api/kill-switch": () => {
@@ -118,48 +186,103 @@ describe("Operations: stop", () => {
       },
       "POST /api/operations/kill-switch/stop": () => json(200, action({ target: "kill-switch", result: "set", jobs_handled: 3 })),
     });
-    const stop = await screen.findByRole("heading", { name: "Stop" }).then((h) => h.closest("section") as HTMLElement);
+    const stop = await panelOf("Stop");
     typeIn(stop, "Reason", "disk almost full");
     press(stop, "Review and confirm");
     expect(within(stop).getByText(/Sets the kill switch now/)).toBeTruthy();
     expect(within(stop).getByText("disk almost full")).toBeTruthy();
+    expect(within(stop).getByText(/It runs as alice \(reviewer\)/)).toBeTruthy();
+    await settle();
     expect(posts(calls)).toHaveLength(0); // the impact is shown; nothing is sent yet
-    typeIn(stop, /Your actor token/, TOKEN);
     const before = switchReads;
-    press(stop, "Stop everything");
+    await pressAction(stop, "Stop everything");
     await within(stop).findByText("Done.");
     const sent = posts(calls);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.url).toBe("/api/operations/kill-switch/stop");
     expect(sent[0]?.headers["X-CSRF-Token"]).toBe("c".repeat(43));
+    expect(sent[0]?.credentials).toBe("same-origin");
     const body = bodyOf(sent[0]);
-    expect(body).toMatchObject({ token: TOKEN, reason: "disk almost full" });
+    expect(Object.keys(body).sort()).toEqual(["reason", "request_id"]);
+    expect(body.reason).toBe("disk almost full");
     expect(String(body.request_id)).toMatch(/^stop-[0-9a-f-]+$/);
     expect(within(stop).getByText("3")).toBeTruthy(); // jobs handled
     await waitFor(() => {
       expect(switchReads).toBeGreaterThan(before); // what changed is read again
     });
-    expect(document.body.textContent).not.toContain(TOKEN);
-    expect(Array.from(document.querySelectorAll("input")).every((i) => !i.value.includes(TOKEN))).toBe(true);
+    expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
   });
 
-  it("a reason that is too short or token-shaped cannot be confirmed", async () => {
+  it("is not sent without the confirmation: 'Review and confirm' only opens it, and Back sends nothing", async () => {
+    const { calls } = open({ "POST /api/operations/kill-switch/stop": () => json(200, action()) });
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "maintenance window");
+    expect(within(stop).queryByRole("button", { name: "Stop everything" })).toBeNull(); // no way to act yet
+    press(stop, "Review and confirm");
+    expect(stop.getAttribute("data-phase")).toBe("confirm");
+    await settle();
+    expect(posts(calls)).toHaveLength(0);
+    press(stop, "Back");
+    expect(stop.getAttribute("data-phase")).toBe("edit");
+    expect(within(stop).getByLabelText<HTMLInputElement>("Reason").value).toBe("maintenance window");
+    await settle();
+    expect(posts(calls)).toHaveLength(0);
+  });
+
+  it("states what will happen and who it runs as before it is sent, and says it is audited", async () => {
     open();
-    const stop = await screen.findByRole("heading", { name: "Stop" }).then((h) => h.closest("section") as HTMLElement);
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "maintenance window");
+    press(stop, "Review and confirm");
+    const impact = stop.querySelector("[data-impact]") as HTMLElement;
+    expect(impact.textContent).toContain("Every active job is stopped");
+    expect(impact.textContent).toContain("maintenance window");
+    expect(stop.querySelector("[data-runs-as]")?.textContent).toContain("It runs as alice (reviewer)");
+    expect(stop.querySelector("[data-runs-as]")?.textContent).toContain("audit log");
+  });
+
+  it("a double press sends one call while it is in flight", async () => {
+    let release: (() => void) | null = null;
+    const { calls } = open({
+      "POST /api/operations/kill-switch/stop": () =>
+        new Promise<Response>((resolve) => {
+          release = () => {
+            resolve(json(200, action({ target: "kill-switch", result: "set" })));
+          };
+        }),
+    });
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "maintenance window");
+    press(stop, "Review and confirm");
+    const go = await within(stop).findByRole<HTMLButtonElement>("button", { name: "Stop everything" });
+    fireEvent.click(go);
+    fireEvent.click(go);
+    await waitFor(() => {
+      expect(posts(calls)).toHaveLength(1);
+    });
+    expect(within(stop).getByRole<HTMLButtonElement>("button", { name: "Working…" }).disabled).toBe(true);
+    (release as (() => void) | null)?.();
+    await within(stop).findByText("Done.");
+    expect(posts(calls)).toHaveLength(1);
+  });
+
+  it("a reason that is too short or secret-shaped cannot be confirmed", async () => {
+    open();
+    const stop = await panelOf("Stop");
     const next = within(stop).getByRole<HTMLButtonElement>("button", { name: "Review and confirm" });
     typeIn(stop, "Reason", "ab");
     expect(next.disabled).toBe(true);
     typeIn(stop, "Reason", "see fct_AbCdEfGhIjKlMnOpQrStUvWxYz012345");
     expect(next.disabled).toBe(true);
-    expect(within(stop).getByText(/looks like a token/)).toBeTruthy();
+    expect(within(stop).getByText(/looks like a secret/)).toBeTruthy();
     typeIn(stop, "Reason", "maintenance window");
     expect(next.disabled).toBe(false);
   });
 
-  it("shows a policy refusal, a wrong token and an audit failure as what they are", async () => {
+  it("shows a policy refusal, the lack of an operating actor and an audit failure as what they are", async () => {
     const answers = [
       [403, "policy_denied", "role business_owner may not stop: it is not allowed"],
-      [403, "reauthentication_failed", "the token is not the signed-in actor's registered token"],
+      [403, "no_operating_subject", "the console resolved no operating actor"],
       [503, "audit_failed", "the operation was carried out, but the console's audit row could not be written"],
     ] as const;
     let n = 0;
@@ -169,12 +292,11 @@ describe("Operations: stop", () => {
         return json(status, { error: code, reasons: [reason] });
       },
     });
-    const stop = await screen.findByRole("heading", { name: "Stop" }).then((h) => h.closest("section") as HTMLElement);
+    const stop = await panelOf("Stop");
     typeIn(stop, "Reason", "maintenance window");
     press(stop, "Review and confirm");
     for (const [status, code, reason] of answers) {
-      typeIn(stop, /Your actor token/, TOKEN);
-      press(stop, "Stop everything");
+      await pressAction(stop, "Stop everything");
       await waitFor(() => {
         expect(within(stop).getByRole("alert").textContent).toContain(code);
       });
@@ -185,25 +307,179 @@ describe("Operations: stop", () => {
     }
   });
 
-  it("a 401 of an operation asks the session check again (the viewer is anonymous: the operations are locked)", async () => {
-    let meCalls = 0;
-    open({
-      "GET /api/me": () => {
-        meCalls += 1;
-        return json(200, meCalls === 1 ? ME : ANONYMOUS);
-      },
-      "POST /api/operations/kill-switch/stop": () => json(401, { error: "not_authenticated", reasons: ["sign in first (no live session)"] }),
+  it("a failure is named, nothing is retried for the person, and the retry keeps the request id", async () => {
+    let n = 0;
+    const { calls } = open({
+      "POST /api/operations/kill-switch/stop": () =>
+        ++n === 1 ? json(503, { error: "audit_failed", reasons: ["the audit row could not be written"] }) : json(200, action({ outcome: "replayed", result: "set" })),
     });
-    const stop = await screen.findByRole("heading", { name: "Stop" }).then((h) => h.closest("section") as HTMLElement);
+    const stop = await panelOf("Stop");
     typeIn(stop, "Reason", "maintenance window");
-    confirmAndRun(stop, "Stop everything");
-    await screen.findByRole("button", { name: "Sign in" });
-    expect(meCalls).toBeGreaterThan(1);
-    // the session is gone: the same panel is locked, with the reason, and nothing more can be sent
-    await waitFor(() => {
-      expect(within(stop).getByRole("button", { name: "Review and confirm" }).hasAttribute("disabled")).toBe(true);
+    press(stop, "Review and confirm");
+    await pressAction(stop, "Stop everything");
+    await within(stop).findByRole("alert");
+    expect(stop.querySelector("[data-retry-note]")?.textContent).toContain("Nothing is retried for you");
+    expect(posts(calls)).toHaveLength(1);
+    await pressAction(stop, "Stop everything");
+    await within(stop).findByText(/already carried out/);
+    expect(bodyOf(posts(calls)[0]).request_id).toBe(bodyOf(posts(calls)[1]).request_id);
+  });
+
+  it("changing a detail after a failure makes a different request (a new id)", async () => {
+    let n = 0;
+    const { calls } = open({
+      "POST /api/operations/kill-switch/stop": () => (++n === 1 ? json(503, { error: "audit_failed", reasons: [] }) : json(200, action({ result: "set" }))),
     });
-    expect(stop.getAttribute("data-locked")).toBe("true");
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "maintenance window");
+    press(stop, "Review and confirm");
+    await pressAction(stop, "Stop everything");
+    await within(stop).findByRole("alert");
+    press(stop, "Back");
+    typeIn(stop, "Reason", "a different reason");
+    press(stop, "Review and confirm");
+    await pressAction(stop, "Stop everything");
+    await within(stop).findByText("Done.");
+    expect(bodyOf(posts(calls)[0]).request_id).not.toBe(bodyOf(posts(calls)[1]).request_id);
+  });
+
+  it("a wrong CSRF value is fetched again once and the same request is sent again", async () => {
+    let csrfCalls = 0;
+    const { calls } = open({
+      "GET /api/csrf": () => {
+        csrfCalls += 1;
+        return json(200, { csrf: String(csrfCalls).repeat(43), header: "X-CSRF-Token" });
+      },
+      "POST /api/operations/kill-switch/stop": (call) =>
+        call.headers["X-CSRF-Token"] === "2".repeat(43)
+          ? json(200, action({ target: "kill-switch", result: "set" }))
+          : json(403, { error: "csrf_invalid", reasons: ["a missing or wrong CSRF value"] }),
+    });
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "maintenance window");
+    await confirmAndRun(stop, "Stop everything");
+    await within(stop).findByText("Done.");
+    expect(csrfCalls).toBe(2);
+    const sent = posts(calls);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]?.body).toBe(sent[1]?.body);
+  });
+});
+
+describe("Operations: the outcome of the last operation outlives its panel", () => {
+  const STOP = "POST /api/operations/kill-switch/stop";
+  const RESUME = "POST /api/operations/kill-switch/resume";
+  const lastOperation = () => document.querySelector<HTMLElement>("[data-last-operation]");
+
+  /** A console whose kill switch really changes when an operation is carried out (a stateful mock). */
+  function stateful(over: Routes = {}) {
+    let state: "clear" | "set" = "clear";
+    const handlers: Routes = {
+      "GET /api/kill-switch": () => json(200, killSwitch(state)),
+      [STOP]: () => {
+        state = "set";
+        return json(200, action({ target: "kill-switch", result: "set", jobs_handled: 3 }));
+      },
+      [RESUME]: () => {
+        state = "clear";
+        return json(200, action({ operation: "resume", target: "kill-switch", result: "clear" }));
+      },
+      ...over,
+    };
+    return open(handlers);
+  }
+
+  it("a successful Stop leaves its result on screen after the screen offers Resume instead", async () => {
+    stateful();
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "disk almost full");
+    await confirmAndRun(stop, "Stop everything");
+    // the switch is now set: the Stop panel (with its own summary) is gone and Resume took its place ...
+    await screen.findByRole("heading", { name: "Resume" });
+    expect(screen.queryByRole("heading", { name: "Stop" })).toBeNull();
+    // ... and what the Stop did is still there, whole
+    const last = lastOperation();
+    expect(last).not.toBeNull();
+    expect(last?.getAttribute("data-last-operation")).toBe("done");
+    expect(within(last as HTMLElement).getByRole("heading", { name: "Last operation: Stop" })).toBeTruthy();
+    expect(last?.textContent).toContain("Done.");
+    expect(last?.textContent).toContain("Active jobs handled");
+    expect(last?.textContent).toContain("3");
+    expect(last?.textContent).toContain("kill-switch");
+    expect(last?.textContent).toContain("Recorded in the audit log");
+    expect(last?.textContent).toContain("2026-11-21 09:00:00"); // the time, formatted, not the raw text
+    expect(last?.textContent).not.toContain("2026-11-21T09:00:00Z");
+  });
+
+  it("an 'already done' answer is kept in its own words", async () => {
+    stateful({
+      [STOP]: () => json(200, action({ outcome: "already_done", target: "kill-switch", result: "set" })),
+    });
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "disk almost full");
+    await confirmAndRun(stop, "Stop everything");
+    await waitFor(() => {
+      expect(lastOperation()?.textContent).toContain("Already in that state: nothing was changed.");
+    });
+  });
+
+  it("a Stop that timed out but was applied shows the failure and says the state may have changed", async () => {
+    let applied = false;
+    stateful({
+      "GET /api/kill-switch": () => json(200, killSwitch(applied ? "set" : "clear")),
+      [STOP]: () => {
+        applied = true; // the console carried it out ...
+        throw new TypeError("Failed to fetch"); // ... and the answer never arrived
+      },
+    });
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "disk almost full");
+    await confirmAndRun(stop, "Stop everything");
+    await screen.findByRole("heading", { name: "Resume" }); // the screen read the switch again and it is set
+    const last = lastOperation();
+    expect(last?.getAttribute("data-last-operation")).toBe("failed");
+    expect(last?.querySelector("[role='alert'][data-kind='network']")).not.toBeNull();
+    const note = last?.querySelector("[data-may-have-applied]");
+    expect(note?.textContent).toContain("may nevertheless have been carried out");
+    expect(note?.textContent).toContain("The state may have changed");
+  });
+
+  it("a refusal that cannot have been applied (a policy denial) does not say the state may have changed", async () => {
+    stateful({ [STOP]: () => json(403, { error: "policy_denied", reasons: ["role x may not stop"] }) });
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "disk almost full");
+    await confirmAndRun(stop, "Stop everything");
+    await waitFor(() => {
+      expect(lastOperation()?.getAttribute("data-last-operation")).toBe("failed");
+    });
+    expect(lastOperation()?.querySelector("[data-may-have-applied]")).toBeNull();
+    expect(lastOperation()?.textContent).toContain("policy_denied");
+  });
+
+  it("stays until the person dismisses it, and the next operation replaces it", async () => {
+    stateful();
+    const stop = await panelOf("Stop");
+    typeIn(stop, "Reason", "disk almost full");
+    await confirmAndRun(stop, "Stop everything");
+    const resume = await panelOf("Resume");
+    expect(lastOperation()?.textContent).toContain("Last operation: Stop");
+    await settle();
+    expect(lastOperation()).not.toBeNull(); // nothing removes it by itself
+    typeIn(resume, "Reason", "the disk was cleaned");
+    await confirmAndRun(resume, "Resume");
+    await screen.findByRole("heading", { name: "Stop" });
+    await waitFor(() => {
+      expect(lastOperation()?.textContent).toContain("Last operation: Resume");
+    });
+    expect(document.querySelectorAll("[data-last-operation]")).toHaveLength(1);
+    fireEvent.click(within(lastOperation() as HTMLElement).getByRole("button", { name: "Dismiss" }));
+    expect(lastOperation()).toBeNull();
+  });
+
+  it("is not shown before any operation was sent", async () => {
+    stateful();
+    await panelOf("Stop");
+    expect(lastOperation()).toBeNull();
   });
 });
 
@@ -213,13 +489,20 @@ describe("Operations: resume", () => {
       "GET /api/kill-switch": () => json(200, killSwitch("set")),
       "POST /api/operations/kill-switch/resume": () => json(200, action({ operation: "resume", target: "kill-switch", result: "clear" })),
     });
-    const resume = await screen.findByRole("heading", { name: "Resume" }).then((h) => h.closest("section") as HTMLElement);
+    const resume = await panelOf("Resume");
     typeIn(resume, "Reason", "the disk was cleaned");
-    confirmAndRun(resume, "Resume");
+    await confirmAndRun(resume, "Resume");
     await within(resume).findByText("Done.");
     expect(posts(calls)[0]?.url).toBe("/api/operations/kill-switch/resume");
-    expect(bodyOf(posts(calls)[0])).toMatchObject({ reason: "the disk was cleaned", token: TOKEN });
+    expect(bodyOf(posts(calls)[0])).toMatchObject({ reason: "the disk was cleaned" });
     expect(within(resume).getByText("clear")).toBeTruthy();
+  });
+
+  it("is enabled for the actor the console chose itself, and the bar says so", async () => {
+    open({ "GET /api/kill-switch": () => json(200, killSwitch("set")) }, ME_AUTO);
+    const resume = await panelOf("Resume");
+    expect(resume.getAttribute("data-locked")).toBeNull();
+    expect(screen.getByTestId("operations-bar").textContent).toContain("chose this actor itself");
   });
 });
 
@@ -230,22 +513,22 @@ describe("Operations: cancel", () => {
       "POST /api/operations/jobs/cancel": () =>
         missing ? json(404, { error: "unknown_job", reasons: ["no job has this id"] }) : json(200, action({ operation: "cancel_job", target: JOB, result: "cancelled" })),
     });
-    const cancel = await screen.findByRole("heading", { name: "Cancel a job" }).then((h) => h.closest("section") as HTMLElement);
+    const cancel = await panelOf("Cancel a job");
     expect(within(cancel).getByRole<HTMLButtonElement>("button", { name: "Review and confirm" }).disabled).toBe(true);
     typeIn(cancel, "Job id", "job-123");
     expect(within(cancel).getByText(/Job id: not in the expected form/)).toBeTruthy();
     typeIn(cancel, "Job id", JOB);
     typeIn(cancel, "Reason", "no longer needed");
-    confirmAndRun(cancel, "Cancel the job");
+    await confirmAndRun(cancel, "Cancel the job");
     await within(cancel).findByText("Done.");
-    expect(bodyOf(posts(calls)[0])).toMatchObject({ job_id: JOB, reason: "no longer needed", token: TOKEN });
+    expect(bodyOf(posts(calls)[0])).toMatchObject({ job_id: JOB, reason: "no longer needed" });
     expect(within(cancel).getByText("cancelled")).toBeTruthy();
     // a second one, for a job that is not there
     missing = true;
     fireEvent.click(within(cancel).getByRole("button", { name: "Start another" }));
     typeIn(cancel, "Job id", "job-ffffffffffffffff");
     typeIn(cancel, "Reason", "a stale job id");
-    confirmAndRun(cancel, "Cancel the job");
+    await confirmAndRun(cancel, "Cancel the job");
     const alert = await within(cancel).findByRole("alert");
     expect(alert.textContent).toContain("unknown_job");
     expect(alert.textContent).toContain("HTTP 404");
@@ -258,172 +541,53 @@ describe("Operations: cancel", () => {
     ];
     let n = 0;
     open({ "POST /api/operations/workflows/cancel": () => (answers[n++] ?? answers[1] ?? (() => json(500, {})))() });
-    const wf = await screen.findByRole("heading", { name: "Cancel a workflow" }).then((h) => h.closest("section") as HTMLElement);
+    const wf = await panelOf("Cancel a workflow");
     typeIn(wf, "Workflow id", WORKFLOW);
     typeIn(wf, "Reason", "the stage is stuck");
     press(wf, "Review and confirm");
-    typeIn(wf, /Your actor token/, TOKEN);
-    press(wf, "Cancel the workflow");
+    await pressAction(wf, "Cancel the workflow");
     const alert = await within(wf).findByRole("alert");
     expect(alert.textContent).toContain("HTTP 503");
     expect(alert.textContent).toContain("temporal_unavailable");
-    typeIn(wf, /Your actor token/, TOKEN);
-    press(wf, "Cancel the workflow");
+    await pressAction(wf, "Cancel the workflow");
     await within(wf).findByText("Already in that state: nothing was changed.");
     expect(within(wf).getByText("already finished")).toBeTruthy();
   });
 });
 
-describe("Operations: permits", () => {
-  const issued = action({
-    operation: "permit_issue",
-    target: PERMIT,
-    permit_id: PERMIT,
-    permit_digest: DIGEST_P,
-    candidate: DIGEST_C,
-    evaluation_report: DIGEST_R,
-    expires_at: "2026-11-22T09:00:00Z",
+describe("Operations: permits are view-only", () => {
+  it("has no control to issue, preview or revoke a permit, and says where that is done", async () => {
+    const { calls } = open();
+    await panelOf("Stop");
+    const group = document.querySelector("[data-group='permits']") as HTMLElement;
+    // nothing to type into, and no button but the pager's (Previous, Next, page size)
+    expect(group.querySelectorAll("input, textarea")).toHaveLength(0);
+    const names = Array.from(group.querySelectorAll("button:not([data-info-chip])")).map((b) => b.textContent);
+    for (const name of names) expect(name).toMatch(/previous|next|first|last|page|rows|refresh|try again/i);
+    const note = group.querySelector("[data-permit-note]") as HTMLElement;
+    expect(note.textContent).toContain("view-only");
+    expect(note.textContent).toContain("factory permit");
+    expect(note.textContent).toContain(":8200");
+    expect(posts(calls)).toHaveLength(0);
   });
 
-  async function fill() {
-    const issue = await screen.findByRole("heading", { name: "Issue a permit" }).then((h) => h.closest("section") as HTMLElement);
-    typeIn(issue, "Candidate digest", DIGEST_C);
-    typeIn(issue, "Evaluation report digest", DIGEST_R);
-    return issue;
-  }
-
-  it("reads the review packet first, shows what the permit is bound to, then issues with both digests", async () => {
-    const { calls } = open({
-      "POST /api/operations/permits/preview": () => json(200, packet()),
-      "POST /api/operations/permits/issue": () => json(200, issued),
-    });
-    const issue = await fill();
-    expect(within(issue).getByRole<HTMLButtonElement>("button", { name: "Review and confirm" }).disabled).toBe(true);
-    press(issue, "Read the review packet");
-    await within(issue).findByText("This packet can be approved.");
-    expect(within(issue).getByText(DIGEST_P)).toBeTruthy();
-    // the preview decides nothing: no token is sent with it
-    const preview = bodyOf(posts(calls)[0]);
-    expect(posts(calls)[0]?.url).toBe("/api/operations/permits/preview");
-    expect(String(preview.request_id)).toMatch(/^permit-preview-/);
-    expect({ ...preview, request_id: "-" }).toEqual({ request_id: "-", candidate: DIGEST_C, evaluation_report: DIGEST_R });
-    press(issue, "Review and confirm");
-    const impact = within(issue).getByText(/Issues a release permit/).closest("div") as HTMLElement;
-    expect(impact.textContent).toContain(DIGEST_C);
-    expect(impact.textContent).toContain(DIGEST_R);
-    expect(impact.textContent).toContain("no release (the first release)");
-    expect(impact.textContent).toContain("24 hours");
-    expect(posts(calls)).toHaveLength(1);
-    typeIn(issue, /Your actor token/, TOKEN);
-    press(issue, "Issue the permit");
-    await within(issue).findByText("Done.");
-    const body = bodyOf(posts(calls)[1]);
-    expect(posts(calls)[1]?.url).toBe("/api/operations/permits/issue");
-    expect(body).toMatchObject({
-      token: TOKEN,
-      candidate: DIGEST_C,
-      evaluation_report: DIGEST_R,
-      case: "anomaly",
-      review: DIGEST_P,
-      expected_current_release: null,
-      expiry_hours: null,
-    });
-    expect(within(issue).getAllByText(PERMIT).length).toBeGreaterThan(0);
-    expect(within(issue).getAllByText(DIGEST_R).length).toBeGreaterThan(0);
-    expect(within(issue).getAllByText(DIGEST_C).length).toBeGreaterThan(0);
+  it("still lists the permits (the screen reads them)", async () => {
+    const { calls } = open();
+    expect(await screen.findByRole("table", { name: "Permits" })).toBeTruthy();
+    expect(calls.some((c) => c.url.startsWith("/api/releases/permits"))).toBe(true);
   });
 
-  it("an expiry typed by the person is sent as a number, and a bad one is refused in the browser", async () => {
-    const { calls } = open({
-      "POST /api/operations/permits/preview": () => json(200, packet({ current_release: `rel-${"1".repeat(64)}` })),
-      "POST /api/operations/permits/issue": () => json(200, issued),
-    });
-    const issue = await fill();
-    typeIn(issue, "Expiry (hours)", "500");
-    expect(within(issue).getByText(/at most 168 hours/)).toBeTruthy();
-    typeIn(issue, "Expiry (hours)", "0");
-    expect(within(issue).getByText(/above 0/)).toBeTruthy();
-    typeIn(issue, "Expiry (hours)", "6");
-    press(issue, "Read the review packet");
-    await within(issue).findByText("This packet can be approved.");
-    press(issue, "Review and confirm");
-    expect(within(issue).getByText(/6 hours/)).toBeTruthy();
-    expect(within(issue).getByText(new RegExp(`rel-${"1".repeat(64)}`))).toBeTruthy();
-    typeIn(issue, /Your actor token/, TOKEN);
-    press(issue, "Issue the permit");
-    await within(issue).findByText("Done.");
-    expect(bodyOf(posts(calls)[1])).toMatchObject({ expiry_hours: 6, expected_current_release: `rel-${"1".repeat(64)}` });
-  });
-
-  it("an inconclusive or blocked packet is shown with its problems and cannot be confirmed", async () => {
-    const hostile = "<img src=x onerror=alert(1)> blocked by unknown contract values";
-    const { calls } = open({
-      "POST /api/operations/permits/preview": () =>
-        json(200, packet({ verdict: "inconclusive", issuable: false, problem_count: 1, problems: { error: "review_blocked", reasons: [hostile] } })),
-    });
-    const issue = await fill();
-    press(issue, "Read the review packet");
-    await within(issue).findByText(/A permit cannot be issued for this packet/);
-    expect(within(issue).getByText("inconclusive")).toBeTruthy();
-    expect(within(issue).getByText(hostile)).toBeTruthy(); // text, not markup
-    expect(issue.querySelector("img")).toBeNull();
-    expect(within(issue).getByRole<HTMLButtonElement>("button", { name: "Review and confirm" }).disabled).toBe(true);
-    expect(posts(calls)).toHaveLength(1); // only the read
-  });
-
-  it("without the standing release settings the packet cannot be approved here", async () => {
-    open({ "POST /api/operations/permits/preview": () => json(200, packet({ settings_set: false, default_expiry_hours: null, max_expiry_hours: null })) });
-    const issue = await fill();
-    press(issue, "Read the review packet");
-    await within(issue).findByText(/standing release settings are not set/);
-    expect(within(issue).getByRole<HTMLButtonElement>("button", { name: "Review and confirm" }).disabled).toBe(true);
-  });
-
-  it("the desk's refusal of an issue is shown with its reasons (nothing is shown as issued)", async () => {
-    open({
-      "POST /api/operations/permits/preview": () => json(200, packet()),
-      "POST /api/operations/permits/issue": () =>
-        json(422, { error: "permit_refused", reasons: ["evaluation verdict is inconclusive, not pass", "the evidence changed since it was reviewed"] }),
-    });
-    const issue = await fill();
-    press(issue, "Read the review packet");
-    await within(issue).findByText("This packet can be approved.");
-    press(issue, "Review and confirm");
-    typeIn(issue, /Your actor token/, TOKEN);
-    press(issue, "Issue the permit");
-    const alert = await within(issue).findByRole("alert");
-    expect(alert.textContent).toContain("permit_refused");
-    expect(alert.textContent).toContain("evaluation verdict is inconclusive, not pass");
-    expect(within(issue).queryByText("Done.")).toBeNull();
-  });
-
-  it("revokes a permit by id and says it is final", async () => {
-    const { calls } = open({
-      "POST /api/operations/permits/revoke": () => json(200, action({ operation: "permit_revoke", target: PERMIT, permit_id: PERMIT, result: "revoked" })),
-    });
-    const revoke = await screen.findByRole("heading", { name: "Revoke a permit" }).then((h) => h.closest("section") as HTMLElement);
-    typeIn(revoke, "Permit id", PERMIT);
-    typeIn(revoke, "Reason", "candidate withdrawn");
-    press(revoke, "Review and confirm");
-    expect(within(revoke).getByText(/This cannot be undone/)).toBeTruthy();
-    typeIn(revoke, /Your actor token/, TOKEN);
-    press(revoke, "Revoke the permit");
-    await within(revoke).findByText("Done.");
-    expect(bodyOf(posts(calls)[0])).toMatchObject({ permit_id: PERMIT, reason: "candidate withdrawn", token: TOKEN });
-    expect(within(revoke).getByText("revoked")).toBeTruthy();
-  });
-
-  it("the permit list is unreadable (not empty) when the API cannot read it, and a 503 is named", async () => {
+  it("the permit list is unreadable (not empty) when the API cannot read it, and the operations are still there", async () => {
     open({ "GET /api/releases/permits": () => json(200, rowsPage(null)) });
     await screen.findByText("Unreadable: Permits");
     expect(screen.queryByRole("table", { name: "Permits" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Issue a permit" })).toBeTruthy(); // the operations are still there
+    expect(screen.getByRole("heading", { name: "Stop" })).toBeTruthy();
   });
 
   it("names a 503 of the permit list and keeps the operations", async () => {
     open({ "GET /api/releases/permits": () => json(503, { error: "dashboard_unavailable", reasons: [] }) });
     await screen.findByText(/dashboard_unavailable/);
-    expect(screen.getByRole("heading", { name: "Revoke a permit" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Cancel a job" })).toBeTruthy();
   });
 });
 
@@ -432,19 +596,18 @@ describe("Operations: review queue", () => {
     const { calls } = open({
       "POST /api/operations/review/decide": () => json(200, action({ operation: "review_decide", target: ITEM, result: "held" })),
     });
-    const review = await screen.findByRole("heading", { name: "Hold or reject an item" }).then((h) => h.closest("section") as HTMLElement);
+    const review = await panelOf("Hold or reject an item");
     expect(review.textContent).toContain("labelling, correcting and second reviews stay there");
     typeIn(review, "Item id", ITEM);
     typeIn(review, "Revision you saw", "2");
     fireEvent.change(within(review).getByLabelText("Reason code"), { target: { value: "unsure" } });
     press(review, "Review and confirm");
     expect(within(review).getByText(/The item stays in the queue/)).toBeTruthy();
-    typeIn(review, /Your actor token/, TOKEN);
-    press(review, "Record the decision");
+    expect(posts(calls)).toHaveLength(0);
+    await pressAction(review, "Record the decision");
     await within(review).findByText("Done.");
     expect(String(bodyOf(posts(calls)[0]).request_id)).toMatch(/^review-/);
     expect({ ...bodyOf(posts(calls)[0]), request_id: "-" }).toEqual({
-      token: TOKEN,
       request_id: "-",
       item_id: ITEM,
       expected_revision: 2,
@@ -456,7 +619,7 @@ describe("Operations: review queue", () => {
 
   it("a reason code that does not fit the decision cannot be confirmed", async () => {
     open();
-    const review = await screen.findByRole("heading", { name: "Hold or reject an item" }).then((h) => h.closest("section") as HTMLElement);
+    const review = await panelOf("Hold or reject an item");
     typeIn(review, "Item id", ITEM);
     typeIn(review, "Revision you saw", "0");
     fireEvent.change(within(review).getByLabelText("Reason code"), { target: { value: "duplicate" } });
@@ -471,12 +634,11 @@ describe("Operations: review queue", () => {
       "POST /api/operations/review/decide": () =>
         json(409, { error: "not_presented", reasons: ["open the item before deciding on it"] }),
     });
-    const review = await screen.findByRole("heading", { name: "Hold or reject an item" }).then((h) => h.closest("section") as HTMLElement);
+    const review = await panelOf("Hold or reject an item");
     typeIn(review, "Item id", ITEM);
     typeIn(review, "Revision you saw", "0");
     press(review, "Review and confirm");
-    typeIn(review, /Your actor token/, TOKEN);
-    press(review, "Record the decision");
+    await pressAction(review, "Record the decision");
     const alert = await within(review).findByRole("alert");
     expect(alert.textContent).toContain("not_presented");
     expect(alert.textContent).toContain("open the item before deciding on it");
@@ -491,50 +653,34 @@ describe("Operations: a confirmation belongs to one operation", () => {
       "POST /api/operations/kill-switch/resume": () => json(200, action({ operation: "resume", result: "clear" })),
       "POST /api/operations/kill-switch/stop": () => json(200, action({ result: "set" })),
     });
-    const stop = await screen.findByRole("heading", { name: "Stop" }).then((h) => h.closest("section") as HTMLElement);
+    const stop = await panelOf("Stop");
     typeIn(stop, "Reason", "disk almost full");
     press(stop, "Review and confirm");
-    typeIn(stop, /Your actor token/, TOKEN);
     expect(stop.getAttribute("data-phase")).toBe("confirm");
     // something else sets the switch; the screen reads it again
     state = "set";
     await queryClient.invalidateQueries({ queryKey: ["read"] });
     const resume = await screen.findByRole("heading", { name: "Resume" }).then((h) => h.closest("section") as HTMLElement);
     expect(screen.queryByRole("heading", { name: "Stop" })).toBeNull();
-    // the Resume panel is a new one: details, not a confirmation; no token; nothing it could send
+    // the Resume panel is a new one: details, not a confirmation; nothing it could send
     expect(resume.getAttribute("data-phase")).toBe("edit");
-    expect(within(resume).queryByLabelText(/Your actor token/)).toBeNull();
     expect(within(resume).queryByRole("button", { name: "Resume" })).toBeNull();
     expect(within(resume).getByLabelText<HTMLInputElement>("Reason").value).toBe("");
     expect(posts(calls)).toHaveLength(0);
-    expect(document.body.textContent).not.toContain(TOKEN);
     // and back: a Resume confirmation does not turn into a Stop either
     typeIn(resume, "Reason", "the disk was cleaned");
     press(resume, "Review and confirm");
-    typeIn(resume, /Your actor token/, TOKEN);
     state = "clear";
     await queryClient.invalidateQueries({ queryKey: ["read"] });
     const again = await screen.findByRole("heading", { name: "Stop" }).then((h) => h.closest("section") as HTMLElement);
     expect(again.getAttribute("data-phase")).toBe("edit");
-    expect(within(again).queryByLabelText(/Your actor token/)).toBeNull();
+    expect(within(again).queryByRole("button", { name: "Stop everything" })).toBeNull();
     expect(posts(calls)).toHaveLength(0);
   });
 
-  it("an ActionPanel whose id changes starts again (phase, token, request id)", () => {
+  it("an ActionPanel whose id changes starts again (phase, request id)", () => {
     const seen: string[] = [];
-    const result: ActionResult = {
-      operation: "stop",
-      outcome: "done",
-      at: "2026-11-21T09:00:00Z",
-      target: null,
-      result: null,
-      permit_id: null,
-      permit_digest: null,
-      expires_at: null,
-      candidate: null,
-      evaluation_report: null,
-      jobs_handled: null,
-    };
+    const result: ActionResult = { operation: "stop", outcome: "done", at: "2026-11-21T09:00:00Z", target: null, result: null, jobs_handled: null };
     function Host() {
       const [id, setId] = useState("one");
       return (
@@ -550,13 +696,14 @@ describe("Operations: a confirmation belongs to one operation", () => {
           <ActionPanel
             id={id}
             title={`Panel ${id}`}
+            term="operation.stop"
             tag="probe"
             intro="x"
-            fields={[{ name: "why", label: "Why", kind: "text", optional: true }]}
+            fields={[{ name: "why", label: "Why", term: "field.reason_text", kind: "text", optional: true }]}
             impact={() => <p>impact</p>}
             actionLabel="Go"
-            execute={(_v, _p, token, requestId) => {
-              seen.push(`${id}:${token}:${requestId}`);
+            execute={(_v, requestId) => {
+              seen.push(`${id}:${requestId}`);
               return Promise.resolve(result);
             }}
           />
@@ -565,9 +712,10 @@ describe("Operations: a confirmation belongs to one operation", () => {
     }
     renderUi(<Host />);
     fireEvent.click(screen.getByRole("button", { name: "Review and confirm" }));
-    fireEvent.change(screen.getByLabelText(/Your actor token/), { target: { value: TOKEN } });
+    expect(screen.getByRole("group", { name: "Panel one: confirm" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "switch" }));
-    expect(screen.queryByLabelText(/Your actor token/)).toBeNull();
+    expect(screen.queryByRole("group", { name: /confirm$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Go|ready in a moment/ })).toBeNull();
     expect(screen.getByRole("heading", { name: "Panel two" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Review and confirm" })).toBeTruthy();
     expect(seen).toEqual([]);
@@ -588,12 +736,11 @@ describe("Operations: refusals that change what must be done next", () => {
         return json(409, { error: code, reasons: [reason] });
       },
     });
-    const stop = await screen.findByRole("heading", { name: "Stop" }).then((h) => h.closest("section") as HTMLElement);
+    const stop = await panelOf("Stop");
     typeIn(stop, "Reason", "maintenance window");
     press(stop, "Review and confirm");
     for (const [code, reason, hint] of answers) {
-      typeIn(stop, /Your actor token/, TOKEN);
-      press(stop, "Stop everything");
+      await pressAction(stop, "Stop everything");
       await waitFor(() => {
         expect(within(stop).getByRole("alert").textContent).toContain(code);
       });
@@ -605,88 +752,19 @@ describe("Operations: refusals that change what must be done next", () => {
     }
   });
 
-  it("after 'the evidence changed' the packet is dropped: it must be read again, with a new request id", async () => {
-    const reviews = [DIGEST_P, `sha256:${"f4".repeat(32)}`];
-    let previews = 0;
-    let issues = 0;
-    const { calls } = open({
-      "POST /api/operations/permits/preview": () => json(200, packet({ review: reviews[Math.min(previews++, 1)] })),
-      "POST /api/operations/permits/issue": () => {
-        issues += 1;
-        return issues === 1
-          ? json(422, { error: "permit_refused", reasons: ["the evidence changed since it was reviewed (review digest differs); review again"] })
-          : json(200, action({ operation: "permit_issue", target: PERMIT, permit_id: PERMIT, permit_digest: DIGEST_P, candidate: DIGEST_C, evaluation_report: DIGEST_R }));
-      },
-    });
-    const issue = await screen.findByRole("heading", { name: "Issue a permit" }).then((h) => h.closest("section") as HTMLElement);
-    typeIn(issue, "Candidate digest", DIGEST_C);
-    typeIn(issue, "Evaluation report digest", DIGEST_R);
-    press(issue, "Read the review packet");
-    await within(issue).findByText("This packet can be approved.");
-    press(issue, "Review and confirm");
-    typeIn(issue, /Your actor token/, TOKEN);
-    press(issue, "Issue the permit");
-    await within(issue).findByText(/What you read is out of date/);
-    expect(issue.getAttribute("data-phase")).toBe("edit");
-    expect(within(issue).getByRole("alert").textContent).toContain("review digest differs");
-    expect(within(issue).queryByText("This packet can be approved.")).toBeNull(); // the stale packet is gone
-    expect(within(issue).getByRole<HTMLButtonElement>("button", { name: "Review and confirm" }).disabled).toBe(true);
-    const first = bodyOf(posts(calls)[1]);
-    // read again, confirm again: the new review digest and a new request id are what is sent
-    press(issue, "Read the review packet");
-    await within(issue).findByText("This packet can be approved.");
-    press(issue, "Review and confirm");
-    typeIn(issue, /Your actor token/, TOKEN);
-    press(issue, "Issue the permit");
-    await within(issue).findByText("Done.");
-    const second = bodyOf(posts(calls)[3]);
-    expect(first.review).toBe(DIGEST_P);
-    expect(second.review).toBe(reviews[1]);
-    expect(second.request_id).not.toBe(first.request_id);
-  });
-
-  it("a transient failure keeps the packet and the request id (the retry is the same request)", async () => {
-    let issues = 0;
-    const { calls } = open({
-      "POST /api/operations/permits/preview": () => json(200, packet()),
-      "POST /api/operations/permits/issue": () => {
-        issues += 1;
-        return issues === 1
-          ? json(503, { error: "permits_unavailable", reasons: ["the permit desk cannot be opened"] })
-          : json(200, action({ operation: "permit_issue", outcome: "replayed", target: PERMIT, permit_id: PERMIT, permit_digest: DIGEST_P, candidate: DIGEST_C, evaluation_report: DIGEST_R }));
-      },
-    });
-    const issue = await screen.findByRole("heading", { name: "Issue a permit" }).then((h) => h.closest("section") as HTMLElement);
-    typeIn(issue, "Candidate digest", DIGEST_C);
-    typeIn(issue, "Evaluation report digest", DIGEST_R);
-    press(issue, "Read the review packet");
-    await within(issue).findByText("This packet can be approved.");
-    press(issue, "Review and confirm");
-    typeIn(issue, /Your actor token/, TOKEN);
-    press(issue, "Issue the permit");
-    await within(issue).findByRole("alert");
-    expect(issue.getAttribute("data-phase")).toBe("confirm");
-    typeIn(issue, /Your actor token/, TOKEN);
-    press(issue, "Issue the permit");
-    await within(issue).findByText(/already carried out/);
-    expect(bodyOf(posts(calls)[1]).request_id).toBe(bodyOf(posts(calls)[2]).request_id);
-  });
-
-  it("the token is not left in the mutation cache after a submit (what is and is not guaranteed is in the code)", async () => {
+  it("nothing a refused or successful operation leaves in the query cache holds a credential (there is none to hold)", async () => {
     const { queryClient } = open({
       "POST /api/operations/kill-switch/stop": () => json(200, action({ target: "kill-switch", result: "set" })),
     });
-    const stop = await screen.findByRole("heading", { name: "Stop" }).then((h) => h.closest("section") as HTMLElement);
+    const stop = await panelOf("Stop");
     typeIn(stop, "Reason", "maintenance window");
-    press(stop, "Review and confirm");
-    typeIn(stop, /Your actor token/, TOKEN);
-    press(stop, "Stop everything");
+    await confirmAndRun(stop, "Stop everything");
     await within(stop).findByText("Done.");
     const cached = queryClient.getMutationCache().getAll();
     expect(cached.length).toBeGreaterThan(0);
     for (const mutation of cached) {
-      expect(JSON.stringify(mutation.state.variables ?? null)).not.toContain(TOKEN);
-      expect(JSON.stringify(mutation.state.data ?? null)).not.toContain(TOKEN);
+      expect(Object.keys(mutation.state.variables as object).sort()).toEqual(["rid", "v"]);
+      expect(JSON.stringify(mutation.state.variables ?? null)).not.toMatch(/token|password|secret/i);
     }
   });
 });

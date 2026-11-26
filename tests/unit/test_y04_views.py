@@ -130,9 +130,29 @@ FORBIDDEN: list[tuple[str, str]] = [
 ]
 
 
+# Y16 (ADR-0073 decision 3): the charts are hand-written inline SVG, drawn in ONE file. `<svg` stays forbidden
+# in every other file; the other "media or embedding element" names stay forbidden here too.
+SVG_FILES = {"charts/ChartFrame.tsx"}
+
+
+# Y19 (ADR-0073 decision 8): the one file that may use `localStorage`, for the constant "1" of a closed
+# first-visit banner (no token, no API value). `sessionStorage` and `indexedDB` stay forbidden there too.
+STORAGE_FILES = {"gettingStarted/firstVisit.ts"}
+
+
+def _pattern_for(why: str, pattern: str, name: str) -> str:
+    if why == "media or embedding element" and name in SVG_FILES:
+        return pattern.replace("|svg|", "|")
+    if why == "storage" and name in STORAGE_FILES:
+        return r"\b(?:sessionStorage|indexedDB)\b"
+    return pattern
+
+
 def scan_text(text: str, name: str) -> list[str]:
     clean = strip_comments(text)
-    problems = [f"{name}: {why}" for why, pattern in FORBIDDEN if re.search(pattern, clean)]
+    problems = [
+        f"{name}: {why}" for why, pattern in FORBIDDEN if re.search(_pattern_for(why, pattern, name), clean)
+    ]
     # `style=`/`href=` are blocked outright; a class name may interpolate only the typed `state` of a measure
     for match in re.finditer(r"className=\{`([^`]*)`\}", clean):
         for expr in re.findall(r"\$\{([^}]*)\}", match.group(1)):
@@ -162,9 +182,10 @@ def test_the_application_sources_use_no_unsafe_pattern() -> None:
     problems: list[str] = []
     for path in files:
         problems += scan_text(path.read_text(encoding="utf-8"), path.relative_to(SRC).as_posix())
-    # the Y03 login form is the only form; the only `fetch(` is the typed client's
+    # there is no form at all (the login form went with the login: ADR-0073); the only `fetch(` is the
+    # typed client's
     forms = [p.name for p in files if re.search(r"<form\b", strip_comments(p.read_text(encoding="utf-8")))]
-    assert forms == ["LoginView.tsx"], forms
+    assert forms == [], forms
     fetchers = [
         p.relative_to(SRC).as_posix()
         for p in files
@@ -365,6 +386,8 @@ def test_the_state_and_value_of_a_measure_are_read_only_by_the_guarding_helpers(
         "api/queries.ts",
         "api/polling.tsx",  # the state of a TanStack query, not of a Measure
         "queryClient.ts",
+        "components/ViewBoundary.tsx",  # React's own component state, not of a Measure
+        "charts/adapters.ts",  # reads `measure.state` once (stateOf); the value via measuredNumber (Y16)
     }
     bad: list[str] = []
     for path in app_files():
@@ -464,9 +487,15 @@ def test_vitest_runs_every_view_test_and_none_is_skipped_except_the_recorded_ans
     for _path, view in view_routes():
         assert f"views/{view}.test.tsx" in files, f"{view}'s tests did not run"
     skipped = [t for t in vitest if t["status"] != "passed"]
-    # `live.test.tsx` (Y04) and `openReadLive.test.tsx` (Y09) run only on the real backend's answers (their
-    # integration tests); nothing else may skip
-    assert {t["file"] for t in skipped} <= {"live.test.tsx", "openReadLive.test.tsx"}, skipped[:5]
+    # `live.test.tsx` (Y04), `openReadLive.test.tsx` (Y09), `operationsLive.test.tsx` (Y22) and
+    # `projectSelectorLive.test.tsx` (Y15) run only on the real backend's answers (their integration tests);
+    # nothing else may skip
+    assert {t["file"] for t in skipped} <= {
+        "live.test.tsx",
+        "openReadLive.test.tsx",
+        "operationsLive.test.tsx",
+        "projectSelectorLive.test.tsx",
+    }, skipped[:5]
 
 
 def test_y04_s2_hostile_strings_are_rendered_as_text_on_every_view(vitest: list[dict[str, Any]]) -> None:
@@ -475,7 +504,7 @@ def test_y04_s2_hostile_strings_are_rendered_as_text_on_every_view(vitest: list[
     )
     assert len(hits) == 8, "one test per view (overview, cases, models, candidate, release, inference, ...)"
     passed(vitest, "xss.test.tsx", "the kill switch banner shows a hostile actor name as text")
-    passed(vitest, "xss.test.tsx", "the sign-in error shows a hostile reason as text")
+    passed(vitest, "xss.test.tsx", "the failure to read who operations run as shows a hostile reason as text")
     passed(vitest, "xss.test.tsx", "each hostile literal appears as text where it was put")
     passed(vitest, "components/MeasureValue.test.tsx", "a string value is text")
     passed(vitest, "components/RowsTable.test.tsx", "dimension names and values are text")
@@ -533,14 +562,18 @@ def test_y04_s3_lists_are_paged_and_never_ask_for_more_than_100(vitest: list[dic
 def test_y04_s3_failures_are_explicit_for_every_status_and_never_a_stale_success(
     vitest: list[dict[str, Any]],
 ) -> None:
-    for status in ("401", "403", "408", "422", "503", "500"):
+    for status in ("403", "408", "422", "503", "500"):
         passed(vitest, "components/ErrorPanel.test.tsx", f"HTTP {status} is shown as")
     passed(vitest, "components/ErrorPanel.test.tsx", "no answer at all is shown as unreachable")
-    passed(vitest, "components/ErrorPanel.test.tsx", "a 401 offers to sign in again")
+    passed(vitest, "components/ErrorPanel.test.tsx", "never offers a sign-in")
     passed(vitest, "views/Candidates.test.tsx", "is named", at_least=4)
     passed(vitest, "views/Inference.test.tsx", "is named", at_least=5)
     passed(vitest, "views/Overview.test.tsx", "names the failure when the overview cannot be read")
-    passed(vitest, "views/Ledger.test.tsx", "a 401 while polling sends the user to sign in again")
+    passed(
+        vitest,
+        "views/Ledger.test.tsx",
+        "a 401 while polling is shown as an answer the screen does not understand",
+    )
     passed(vitest, "views/Releases.test.tsx", "a failed refresh marks the shown permits STALE")
     passed(vitest, "views/Monitoring.test.tsx", "each section fails on its own")
     passed(vitest, "components/FreshnessBar.test.tsx", "marks the answer STALE")
@@ -582,12 +615,25 @@ def test_y04_polling_uses_the_query_interval_and_pauses_in_a_hidden_tab(
 # ----------------------------------------------------------------------------- review follow-ups
 
 
-def test_y04_followup_a_session_never_shows_the_previous_actors_answers(vitest: list[dict[str, Any]]) -> None:
-    passed(vitest, "session.test.tsx", "alice's rows never appear")
-    passed(vitest, "session.test.tsx", "a 401 on any read drops the cached answers")
-    passed(vitest, "session.test.tsx", "login success drops every cached read answer")
+def test_y04_followup_there_is_no_session_whose_answers_could_be_shown_to_the_next(
+    vitest: list[dict[str, Any]],
+) -> None:
+    """The console has no login (ADR-0073), so there is no actor whose rows a session change could leak. What
+    replaced that follow-up: no failure empties or switches the cache, and a 401 is not a sign-in prompt."""
+    passed(
+        vitest,
+        "views/Ledger.test.tsx",
+        "a 401 while polling is shown as an answer the screen does not understand",
+    )
+    passed(
+        vitest,
+        "routes.test.tsx",
+        "shows the screen and the kill switch when who operations run as cannot be read",
+        at_least=2,
+    )
     text = strip_comments((SRC / "queryClient.ts").read_text(encoding="utf-8"))
-    assert "removeQueries" in text and "cancelQueries" in text
+    assert "removeQueries" not in text and "cancelQueries" not in text and "unauthenticated" not in text
+    assert not (SRC / "session.test.tsx").exists() and not (SRC / "views" / "LoginView.tsx").exists()
 
 
 def test_y04_followup_the_kill_switch_banner_never_claims_a_state_it_cannot_vouch_for(
@@ -606,8 +652,8 @@ def test_y04_followup_the_kill_switch_banner_never_claims_a_state_it_cannot_vouc
     )
     passed(vitest, "components/KillSwitchBanner.test.tsx", "a SET switch is shown as SET when another field")
     passed(vitest, "components/KillSwitchBanner.test.tsx", "a clear switch is shown as clear with a visible")
-    passed(vitest, "App.test.tsx", "is shown, read on its own, when the session check fails", at_least=2)
-    passed(vitest, "App.test.tsx", "says unknown (sign in)")
+    passed(vitest, "App.test.tsx", "is shown, read on its own, whatever GET /api/me says")
+    passed(vitest, "App.test.tsx", "says unknown when the kill switch call itself fails")
 
 
 def test_y04_followup_blank_strings_never_render_as_empty_cells(vitest: list[dict[str, Any]]) -> None:

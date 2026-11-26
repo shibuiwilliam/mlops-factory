@@ -1,36 +1,33 @@
-"""The console's FastAPI app: session login, identity, CSRF value and the OpenAPI document (Y01).
+"""The console's FastAPI app: identity of the operations, the CSRF value and the OpenAPI document (Y01; Y20).
 
 Endpoints (the domain read APIs are `routes/read.py`, included by default; the write operations
 come in Y06 through the `routers=` hook):
 
-| route | auth | answer |
-|---|---|---|
-| `GET`/`HEAD /api/health` | none | `{"service", "status", "schema_version"}`; no path, version or secret |
-| `POST /api/session` | Origin; `{token}` | 200 `MeResponse` + cookie; 401 `invalid_credentials`; 429 |
-| `DELETE /api/session` | session + CSRF | 200; the session ends and the cookie is cleared |
-| `GET /api/me` | none (a session if any) | actor id, role, `read_only`, `authenticated` (false: the viewer) |
-| `GET /api/csrf` | session | the CSRF value of this session, to send as `X-CSRF-Token` (401 for the viewer) |
-| `GET /api/openapi.json` | none | the OpenAPI document (identical to `factory console openapi`) |
+| route | answer |
+|---|---|
+| `GET`/`HEAD /api/health` | `{"service", "status", "schema_version"}`; no path, version or secret |
+| `GET /api/me` | `can_operate`, the operating subject's actor id and role, or why it cannot, and what to do |
+| `GET /api/csrf` | this start's CSRF value (also a SameSite=Strict cookie): send it as `X-CSRF-Token` |
+| `GET /api/openapi.json` | the OpenAPI document (identical to `factory console openapi`) |
 
-Reading is open by default (ADR-0072): a GET under `/api` needs no session (HEAD is answered by `/api/health`
-only; any other HEAD is the route table's 405, with or without a session), and a write still needs the
-session, Origin, a human role and the CSRF value. `create_app(require_login=True)` (`--require-login`) refuses
-everything under `/api` without a session but `/api/health` and the login (`security.ConsoleGuard`).
-Other paths are the frontend: `static_dir` (default `<root>/console/dist` when that directory exists) is
-mounted last, GET only, by `SafeStaticFiles` (no dotfile, no `.map` file, no symlink).
+There is no login (ADR-0073 decision 9): no `/api/session`, no cookie but the CSRF one, no token. Reading is
+open (ADR-0072). A write needs Host, Origin, the CSRF value (cookie + header) and an operating subject the
+console resolved at start (`--as <actor-id>`, or the one registered human actor); without one the console is
+read-only and every write is a coded 403 (`security.ConsoleGuard`). Other paths are the frontend: `static_dir`
+(default `<root>/console/dist` when that directory exists) is mounted last, GET only, by `SafeStaticFiles`
+(no dotfile, no `.map` file, no symlink).
 
 The app is built by `create_app(root)`: it checks the project root, the control ledger (opens,
-migrates, the approval audit's hash chain verifies) and the actor registry before it serves anything;
-a failure is a `ConsoleStartupError` with a reason code. A registry that does not exist, or has no actor,
-starts the console for viewing only (nobody can sign in; the login is the 401 of any wrong token, and the
-registry is read again on every use, so an actor registered later signs in without a restart); a registry
-that exists must be a readable regular file of mode 0600 and a known shape, else it is refused. With
-`require_login` at least one actor is needed (`no_actors`). The audit trail is the approval audit of the
-control ledger (`approval/audit.py`).
+migrates, the approval audit's hash chain verifies) and the actor registry, and resolves the
+operating subject,
+before it serves anything; a failure is a `ConsoleStartupError` with a reason code. A registry that does not
+exist, or has no actor, starts the console read-only; a registry that exists must be a readable regular file
+of mode 0600 and a known shape, else it is refused. `--as` that names an unregistered, agent or service actor
+is refused (`subject_unknown`, `subject_not_human`). The audit trail is the approval audit of the control
+ledger (`approval/audit.py`).
 
-The token is read once, from the login body, and is never echoed, logged or audited; request
-validation errors carry field names and rules, never the input. No telemetry, no CORS, no
-OpenAPI/Swagger UI route of FastAPI's own.
+No token is read, echoed, logged or audited; request validation errors carry field names and rules, never the
+input. No telemetry, no CORS, no OpenAPI/Swagger UI route of FastAPI's own.
 """
 
 from __future__ import annotations
@@ -46,44 +43,39 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, FastAPI, Request, Response
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.telemetry import TelemetryConfig
-from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.requests import cookie_parser
 
 from mlops_factory.approval.audit import AuditTrail
-from mlops_factory.approval.tokens import registry_path
 from mlops_factory.control.db import MigrationError, connect, migrate
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 from .auth import (
-    AUDIT_FAILURES_PER_WINDOW,
-    AUDIT_LOGINS_PER_WINDOW,
+    REMEDIES,
     ConsoleAudit,
     ConsoleRuntime,
     RegistryProblem,
     RegistryUnavailable,
-    Session,
+    Subject,
+    SubjectError,
     read_actor_registry,
+    resolve_subject,
 )
 from .routes import default_routers
 from .schemas import (
-    SESSION_WRITES,
     CsrfResponse,
     ErrorResponse,
     HealthResponse,
-    LoginRequest,
     MeResponse,
     RequestModel,
-    StatusResponse,
     app_model_problems,
     router_problems,
 )
-from .security import ConsoleError, ConsoleGuard, current_session, current_viewer
+from .security import ConsoleError, ConsoleGuard
 
 LOG = logging.getLogger("mlops_factory.console")
 
@@ -98,8 +90,7 @@ _NO_TELEMETRY: TelemetryConfig = {
     "auto_configure": False,
 }
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
-    401: {"model": ErrorResponse, "description": "no live session"},
-    403: {"model": ErrorResponse, "description": "refused (origin, CSRF or read-only role)"},
+    403: {"model": ErrorResponse, "description": "refused (host, origin, CSRF or no operating subject)"},
     422: {"model": ErrorResponse, "description": "invalid request (field names only, never the input)"},
 }
 
@@ -116,20 +107,24 @@ class ConsoleStartupError(Exception):
 class Preflight:
     paths: FactoryPaths
     actors: int
+    subject: Subject | None
+    subject_reason: str | None
 
 
 def preflight(
     root: Path | None,
     now: Callable[[], datetime] | None = None,
     clock: Callable[[], float] | None = None,
-    require_login: bool = False,
+    operate_as: str | None = None,
 ) -> tuple[Preflight, ConsoleAudit]:
-    """Check the project root, ledger and actor registry; returns what was found and an audit writer.
+    """Check the project root, ledger and actor registry and resolve the operating subject; returns what was
+    found and an audit writer.
 
     Nothing is created: a missing ledger means the factory is not set up, and that is reported, not repaired
-    here. A missing actor registry, or one with no actor, is allowed (ADR-0072: a fresh environment can be
-    viewed; nobody can sign in until `factory permit actor-add`) unless `require_login`. A registry that
-    exists but is suspect (corrupt, loose, not a file, unreadable) is always refused.
+    here. A missing actor registry, or one with no actor, is allowed (a fresh environment can be viewed; no
+    operation is possible until `factory permit actor-add`). A registry that exists but is suspect (corrupt,
+    loose, not a file, unreadable) is always refused, and so is an `operate_as` that names an actor that
+    cannot operate (ADR-0073 decision 9).
     """
     try:
         project = find_project_root(root, use_env=root is None)
@@ -140,13 +135,10 @@ def preflight(
         actors = read_actor_registry(paths)  # a missing registry has no actor; a suspect one raises
     except RegistryProblem as exc:
         raise ConsoleStartupError(exc.code, exc.message) from exc
-    if not actors and require_login:
-        raise ConsoleStartupError(
-            "no_actors",
-            "the actor registry has no actor; register one first (`factory permit actor-add`)"
-            if registry_path(paths).exists()
-            else "no actor registry; register an actor first (`factory permit actor-add`)",
-        )
+    try:
+        subject, subject_reason = resolve_subject(actors, operate_as)
+    except SubjectError as exc:
+        raise ConsoleStartupError(exc.code, exc.message) from exc
     if not paths.control_db.is_file():
         raise ConsoleStartupError("ledger_missing", "no control ledger; run `make setup` first")
     try:
@@ -174,7 +166,7 @@ def preflight(
             "ledger_audit_broken",
             f"the approval audit does not verify: {problems[0]} ({len(problems)} problem(s))",
         )
-    return Preflight(paths, len(actors)), ConsoleAudit(
+    return Preflight(paths, len(actors), subject, subject_reason), ConsoleAudit(
         conn, now or (lambda: datetime.now(UTC)), clock or time.monotonic
     )
 
@@ -309,93 +301,54 @@ def _assemble(
             service="mlops-factory-console", status="ok", schema_version="factory.console.health/v1"
         )
 
-    def _me(sess: Session) -> MeResponse:
+    @api.get("/me", response_model=MeResponse, responses=ERROR_RESPONSES)
+    async def me() -> MeResponse:
+        try:
+            subject, why = runtime.operating()
+        except RegistryUnavailable:
+            subject, why = None, "registry_unavailable"
+        if subject is None:
+            return MeResponse(
+                can_operate=False,
+                actor_id=None,
+                role=None,
+                read_only=True,
+                reason=why,  # type: ignore[arg-type]
+                auto_selected=False,
+                remedies=list(REMEDIES.get(why or "", ())),  # type: ignore[arg-type]
+            )
         return MeResponse(
-            actor_id=sess.actor_id,
-            role=None if sess.anonymous else sess.role,  # the viewer has no role to show
-            read_only=sess.read_only,
-            expires_in_s=0 if sess.anonymous else runtime.sessions.expires_in(sess),
-            authenticated=not sess.anonymous,
+            can_operate=True,
+            actor_id=subject.actor_id,
+            role=subject.role,
+            read_only=False,
+            reason=None,
+            remedies=[],
+            auto_selected=subject.auto_selected,
         )
 
-    @api.post("/session", response_model=MeResponse, responses=ERROR_RESPONSES)
-    async def login(body: LoginRequest, request: Request, response: Response) -> MeResponse:
-        audit = runtime.audit
-        if audit is None:
-            raise ConsoleError(503, "audit_unavailable", ["the audit trail is not available"])
-        token = body.token.get_secret_value()
-        try:
-            who = await run_in_threadpool(runtime.identify, token)
-        except RegistryUnavailable:
-            raise ConsoleError(503, "registry_unavailable", ["the actor registry cannot be read"]) from None
-        if who is None:
-            # only a FAILED verification is slowed (never a correct token), and its audit is budgeted
-            delay = runtime.throttle.record_failure()
-            await run_in_threadpool(
-                _best_effort_audit,
-                audit,
-                "console_login",
-                "deny",
-                {"reason": "invalid_credentials"},
-                bucket=("login_failure", AUDIT_FAILURES_PER_WINDOW),
-            )
-            await runtime.throttle.wait(delay)
-            raise ConsoleError(401, "invalid_credentials", ["the token is not a registered actor's"])
-        actor_id, role, token_sha = who
-        await run_in_threadpool(
-            _best_effort_audit,
-            audit,
-            "console_login",
-            "allow",
-            {},
-            actor_id=actor_id,
-            role=role,
-            bucket=(f"login:{actor_id}", AUDIT_LOGINS_PER_WINDOW),
-        )
-        # a new id on every login (an old cookie is ended, so a planted id is never adopted)
-        runtime.sessions.destroy(_cookie_sid(request, runtime.cookie_name))
-        sid, sess = runtime.sessions.create(actor_id, role, token_sha)
+    @api.get("/csrf", response_model=CsrfResponse, responses=ERROR_RESPONSES)
+    async def csrf(response: Response) -> CsrfResponse:
+        # the cookie half of the double submit: SameSite=Strict, host-only, not readable by script (the page
+        # gets the value from this answer's body and sends it as the header)
         response.set_cookie(
-            runtime.cookie_name,
-            sid,
-            max_age=int(runtime.sessions.ttl_s),
+            runtime.csrf_cookie_name,
+            runtime.csrf,
             path="/",
             httponly=True,
             samesite="strict",
             secure=False,  # http on loopback; a Secure cookie is not sent by every browser to http://127.0.0.1
         )
-        return _me(sess)
-
-    @api.delete("/session", response_model=StatusResponse, responses=ERROR_RESPONSES)
-    def logout(
-        request: Request, response: Response, sess: Session = Depends(current_session)
-    ) -> StatusResponse:
-        runtime.sessions.destroy(_cookie_sid(request, runtime.cookie_name))
-        if runtime.audit is not None:
-            _best_effort_audit(
-                runtime.audit, "console_logout", "recorded", {}, actor_id=sess.actor_id, role=sess.role
-            )
-        response.delete_cookie(runtime.cookie_name, path="/", httponly=True, samesite="strict")
-        return StatusResponse(status="ok")
-
-    @api.get("/me", response_model=MeResponse, responses=ERROR_RESPONSES)
-    async def me(sess: Session = Depends(current_viewer)) -> MeResponse:
-        return _me(sess)
-
-    @api.get("/csrf", response_model=CsrfResponse, responses=ERROR_RESPONSES)
-    async def csrf(sess: Session = Depends(current_session)) -> CsrfResponse:
-        return CsrfResponse(csrf=sess.csrf, header="X-CSRF-Token")
+        return CsrfResponse(csrf=runtime.csrf, header="X-CSRF-Token")
 
     # the only hidden route: it serves the description of the checked routes, not data
     hidden = APIRouter(prefix="/api")
 
     @hidden.get("/openapi.json", include_in_schema=False)
-    async def openapi_json(_sess: Session = Depends(current_viewer)) -> Response:
+    async def openapi_json() -> Response:
         return Response(dump_openapi(app.openapi()), media_type="application/json")
 
-    problems = router_problems(api, exempt_writes=SESSION_WRITES) + [
-        p for r in routers for p in router_problems(r)
-    ]
+    problems = router_problems(api) + [p for r in routers for p in router_problems(r)]
     if problems:
         raise TypeError("unsafe console routes: " + "; ".join(problems))
     app.include_router(api)
@@ -413,37 +366,6 @@ def _assemble(
 
     app.add_middleware(ConsoleGuard, runtime=runtime)
     return app
-
-
-def _cookie_sid(request: Request, name: str) -> str | None:
-    header = request.headers.get("cookie")
-    if header is None:
-        return None
-    try:
-        return cookie_parser(header).get(name)
-    except Exception:  # noqa: BLE001 - a malformed cookie header is no session
-        return None
-
-
-def _best_effort_audit(
-    audit: ConsoleAudit,
-    kind: str,
-    outcome: str,
-    detail: dict[str, Any],
-    *,
-    actor_id: str | None = None,
-    role: Any = None,
-    bucket: tuple[str, int] | None = None,
-) -> None:
-    try:
-        if bucket is None:
-            audit.record(kind, outcome, actor_id=actor_id, actor_role=role, detail=detail)
-        else:  # login rows are budgeted per window (a summary row counts the rest)
-            audit.record_limited(
-                bucket[0], bucket[1], kind, outcome, actor_id=actor_id, actor_role=role, detail=detail
-            )
-    except Exception:  # noqa: BLE001 - a refusal is still a refusal when the audit is down
-        LOG.error("console audit failed for %s", kind)
 
 
 DEFAULT_STATIC_RELATIVE = ("console", "dist")  # the bundle Y03 builds
@@ -465,22 +387,24 @@ def create_app(
     default_static: bool = True,
     clock: Callable[[], float] | None = None,
     now: Callable[[], datetime] | None = None,
-    require_login: bool = False,
+    operate_as: str | None = None,
 ) -> FastAPI:
     """The console app for the project at `root` (None: the project root of the environment or cwd).
 
-    Reading needs no session by default (ADR-0072); `require_login=True` restores the default deny of
-    ADR-0071 (a read is a 401 without a session). Writes need a session either way.
+    Reading is open (ADR-0072) and so are the operations, as the subject resolved here (ADR-0073):
+    `operate_as`
+    (`--as`), else the one registered human actor, else the console is read-only.
 
     `port` is the port the app is bound to: the Host header must name it. The read routers
     (`routes.default_routers()`) are included unless `default_routes` is false; `routers` are added
     to them under the same guard and checks (Y06's operations). `static_dir` is the built frontend;
     when it is not given, `<root>/console/dist` is served if that directory exists (and
     `default_static` is true). `clock` (monotonic seconds) and `now` (UTC) exist for tests. Raises
-    `ConsoleStartupError` when the project, ledger or actor registry fail their checks.
+    `ConsoleStartupError` when the project, ledger or actor registry fail their checks or `operate_as`
+    cannot operate.
     """
     clock = clock or time.monotonic
-    checked, audit = preflight(root, now, clock, require_login)
+    checked, audit = preflight(root, now, clock, operate_as)
     if static_dir is None and default_static:
         static_dir = default_static_dir(checked.paths.root)
     runtime = ConsoleRuntime(
@@ -489,8 +413,9 @@ def create_app(
         clock=clock,
         port=port,
         public_static=static_dir is not None,
-        require_login=require_login,
         actors_at_start=checked.actors,
+        subject=checked.subject,
+        subject_reason=checked.subject_reason,
     )
     return _assemble(runtime, [*(default_routers() if default_routes else []), *routers], static_dir)
 

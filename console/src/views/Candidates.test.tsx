@@ -151,17 +151,17 @@ describe("Candidates", () => {
     });
   });
 
-  it("the details button opens the candidate page for the digest", async () => {
+  it("the digest is a link that opens the candidate page", async () => {
     open();
     await screen.findByRole("table", { name: "Candidates" });
-    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    fireEvent.click(document.querySelector("table.rows a[data-resource-kind='candidate']") as HTMLElement);
     await screen.findByRole("heading", { name: "Candidate" });
     await screen.findByText(/verified: the stored bytes match the digest/);
   });
 
   it.each([
     [503, "unavailable"],
-    [401, "unauthenticated"],
+    [500, "server"],
     [403, "forbidden"],
     [408, "timeout"],
   ])("HTTP %i is named (%s) and no list is shown", async (status, kind) => {

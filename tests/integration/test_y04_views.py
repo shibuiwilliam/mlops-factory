@@ -11,8 +11,7 @@ report, an A/B plan, a Model Card, raw-data files on disk). Here:
 * every API route the views call (parsed from `console/src/api/client.ts`) exists in the OpenAPI document
   the backend publishes, with a 200 JSON response, the real answer of that route validates against its
   response schema, and the views call exactly the read routes the backend has;
-* without a session each of those routes answers 200 as the open, read-only viewer (ADR-0072), and 401
-  when the app is built with `require_login=True`;
+* with no login (ADR-0073) each of those routes answers 200 to any client, with the same shape and no cookie;
 * the views are run (Vitest, jsdom) on the REAL answers of every route, recorded from the app: the
   runtime guards accept them, every measure states its state (an unmeasured one shows a reason and no
   value or 0), no canary string appears on any screen, and a dishonest answer (a measured value with no
@@ -67,8 +66,8 @@ BASE = _y02.BASE
 ORIGIN = _y02.ORIGIN
 CANARIES: dict[str, str] = _y02.CANARIES
 
-# the read routes the backend has (everything under /api that is not the session)
-SESSION_PATHS = {"/api/health", "/api/me", "/api/csrf", "/api/session"}
+# the read routes the backend has (everything under /api that is not the console's own: identity and CSRF)
+SESSION_PATHS = {"/api/health", "/api/me", "/api/csrf"}
 LIST_QUERY = {"limit": 50, "offset": 0}  # the first page, as the views ask for it
 # hosts that may appear as inert text in the React bundles (see test_y03_web_build)
 INERT_HOSTS = {"www.w3.org", "react.dev", "reactrouter.com", "localhost"}
@@ -119,16 +118,11 @@ def app(built: tuple[Path, CheckReport], world: Any) -> Iterator[Any]:
     application.state.console.close()
 
 
-def signed_in(application: Any, token: str) -> TestClient:
-    client = TestClient(application, base_url=BASE, raise_server_exceptions=False)
-    response = client.post("/api/session", json={"token": token}, headers=ORIGIN)
-    assert response.status_code == 200, response.text
-    return client
-
-
 @pytest.fixture(scope="module")
-def human(app: Any, world: Any) -> Iterator[TestClient]:
-    with signed_in(app, world.tokens["human"]) as client:
+def human(app: Any) -> Iterator[TestClient]:
+    """A client of the console. There is no login (ADR-0073): the name is kept for the tests that compare it
+    with a second, fresh client to show that what a read returns does not depend on who asks."""
+    with TestClient(app, base_url=BASE, raise_server_exceptions=False) as client:
         yield client
 
 
@@ -152,8 +146,16 @@ def takes_page(op: dict[str, Any]) -> bool:
     return any(p["name"] == "limit" for p in op.get("parameters", []))
 
 
-def concrete(path: str, world: Any) -> str:
-    return path.replace("{digest}", world.candidates[0])
+def sample(client: TestClient, world: Any, path: str) -> tuple[str, int]:
+    """The concrete path of a route and the status a GET of it must answer.
+
+    The Y18 detail routes are addressed by an id: Y02's helper gives a real id where the Y02 world has one
+    (200) and an id of the right shape that names nothing for a pipeline workflow and an improvement request
+    (404: this world has none; those two are probed with real ids by the Y18 tests). The Y04 views call only
+    the routes without an id and the candidate's."""
+    if "{digest}" in path:  # as before Y18: the first candidate (the recorded key names the same one)
+        return path.replace("{digest}", world.candidates[0]), 200
+    return _y02.by_id_sample(client, world, path)
 
 
 def test_console_check_passes_on_the_views(built: tuple[Path, CheckReport]) -> None:
@@ -220,7 +222,7 @@ def test_every_route_the_views_call_exists_with_a_matching_response_shape(
     documented = openapi_get_paths(app)
     # the frontend calls only documented GET routes ...
     assert called <= set(documented), sorted(called - set(documented))
-    # ... and every read route of the backend (everything but the session routes) is called by a view
+    # ... and every read route of the backend (everything but identity and CSRF) is called by a view
     read_routes = {p for p in documented if p not in SESSION_PATHS}
     assert called - SESSION_PATHS == read_routes, {
         "never called": sorted(read_routes - called),
@@ -232,8 +234,11 @@ def test_every_route_the_views_call_exists_with_a_matching_response_shape(
         ok = op["responses"].get("200")
         assert ok is not None, path
         schema = ok["content"]["application/json"]["schema"]
-        response = human.get(concrete(path, world), params=LIST_QUERY if takes_page(op) else None)
-        assert response.status_code == 200, (path, response.status_code, response.text[:200])
+        url, expected = sample(human, world, path)
+        response = human.get(url, params=LIST_QUERY if takes_page(op) else None)
+        assert response.status_code == expected, (path, response.status_code, response.text[:200])
+        if expected != 200:
+            continue  # an id that names nothing in this world: the shape was accepted, nothing was found
         assert response.headers["content-type"].startswith("application/json"), path
         # the real answer validates against the schema the typed client was generated from
         jsonschema.Draft202012Validator({"components": doc["components"], **schema}).validate(response.json())
@@ -242,19 +247,22 @@ def test_every_route_the_views_call_exists_with_a_matching_response_shape(
     assert snapshot == doc, "console/openapi.json is not the backend's OpenAPI document (run gen:api)"
 
 
-def test_every_route_the_views_call_answers_as_the_open_viewer_without_a_session(
+def test_every_route_the_views_call_answers_any_client_with_no_login(
     app: Any, human: TestClient, world: Any
 ) -> None:
-    """ADR-0072: a read needs no session. The viewer gets the same shape as a signed-in actor, no raw data."""
+    """A read needs no login and sets no cookie (ADR-0072, ADR-0073); no raw data is in the answer."""
     doc = app.openapi()
     documented = openapi_get_paths(app)
     with TestClient(app, base_url=BASE, raise_server_exceptions=False) as anonymous:
         variants: list[dict[str, str]] = [{}, dict(ORIGIN)]
         for path in sorted(frontend_paths() - SESSION_PATHS):
+            url, expected = sample(human, world, path)
             for headers in variants:
                 params = LIST_QUERY if takes_page(documented[path]) else None
-                response = anonymous.get(concrete(path, world), headers=headers, params=params)
-                assert response.status_code == 200, (path, response.status_code)
+                response = anonymous.get(url, headers=headers, params=params)
+                assert response.status_code == expected, (path, response.status_code)
+                if expected != 200:
+                    continue
                 assert response.headers["cache-control"] == "no-store", path
                 assert "set-cookie" not in response.headers, path
                 body = response.text
@@ -263,34 +271,24 @@ def test_every_route_the_views_call_answers_as_the_open_viewer_without_a_session
                 jsonschema.Draft202012Validator({"components": doc["components"], **schema}).validate(
                     response.json()
                 )
-            same = human.get(concrete(path, world), params=params)
-            assert set(same.json()) == set(response.json()), path  # the same fields as a signed-in actor's
-        # the session routes: the viewer is told apart, a session-only route is a 401
+            if expected != 200:
+                continue
+            same = human.get(url, params=params)
+            assert set(same.json()) == set(response.json()), path  # the same fields for every client
+        # no session: `/api/me` says who operations run as (or why nobody); `/api/csrf` answers anyone
         me = anonymous.get("/api/me").json()
-        assert me["authenticated"] is False and me["role"] is None and me["read_only"] is True
-        assert anonymous.get("/api/csrf").status_code == 401
-
-
-def test_every_route_the_views_call_answers_401_without_a_session_when_a_login_is_required(
-    built: tuple[Path, CheckReport], world: Any
-) -> None:
-    """`--require-login` keeps the default deny of ADR-0071: the same routes are 401 without a session."""
-    copy, report = built
-    assert report.ok
-    strict = create_app(world.paths.root, port=PORT, static_dir=copy / "dist", require_login=True)
-    try:
-        with TestClient(strict, base_url=BASE, raise_server_exceptions=False) as anonymous:
-            variants: list[dict[str, str]] = [{}, dict(ORIGIN)]
-            for path in sorted(frontend_paths() - SESSION_PATHS):
-                for headers in variants:
-                    response = anonymous.get(concrete(path, world), headers=headers)
-                    assert response.status_code == 401, (path, response.status_code)
-                    assert response.json()["error"] == "not_authenticated", path
-                    assert response.headers["cache-control"] == "no-store", path
-                    body = response.text
-                    assert not any(c in body for c in CANARIES.values()), path
-    finally:
-        strict.state.console.close()
+        assert "authenticated" not in me and set(me) >= {
+            "can_operate",
+            "actor_id",
+            "role",
+            "read_only",
+            "reason",
+        }
+        assert me["read_only"] is not me["can_operate"]
+        csrf = anonymous.get("/api/csrf")
+        assert csrf.status_code == 200 and csrf.json()["header"] == "X-CSRF-Token"
+        assert "httponly" in csrf.headers["set-cookie"].lower()
+        assert anonymous.get("/api/session").status_code == 404
 
 
 # ----------------------------------------------------------------------------- the views on real answers
@@ -336,8 +334,11 @@ def record(human: TestClient, world: Any, application: Any) -> dict[str, Any]:
     me = human.get("/api/me")
     routes["GET /api/me"] = {"status": me.status_code, "body": me.json()}
     for path in sorted(frontend_paths() - SESSION_PATHS):
-        answer = human.get(concrete(path, world), params=LIST_QUERY if takes_page(documented[path]) else None)
-        assert answer.status_code == 200, (path, answer.status_code)
+        url, expected = sample(human, world, path)
+        answer = human.get(url, params=LIST_QUERY if takes_page(documented[path]) else None)
+        assert answer.status_code == expected, (path, answer.status_code)
+        if expected != 200:
+            continue  # nothing to record: the views of Y04 do not call a route whose id names nothing here
         key = f"GET {path}".replace("{digest}", world.candidates[0])
         routes[key] = {"status": answer.status_code, "body": answer.json()}
     # the second page of every paginated list the views page through (as the pager asks for it)

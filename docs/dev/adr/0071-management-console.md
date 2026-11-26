@@ -1,8 +1,10 @@
 # ADR-0071: 管理コンソール（TypeScript）とそのbackend（FastAPI）
 
-- 状態：実装済み（一部）（2026-11-22）。H09・Y01–Y07はdone。**T07（全件回帰）は2026-11-23に通過した（終了コード0、1036秒）。状態の正本は`tasks/T07.yaml`、結果は`tasks/evidence/T07.json`**。実ブラウザ検査は、人が取得したchromiumで実行した（headless）。**閲覧の認証は2026-11-23に[ADR-0072](0072-console-open-read.md)で改めた**（決定3の注記。書込みは従来どおり）
+- 状態：実装済み（一部）（2026-11-22）。H09・Y01–Y07はdone。**T07（全件回帰）は2026-11-23に通過した（終了コード0、1036秒）。状態の正本は`tasks/T07.yaml`、結果は`tasks/evidence/T07.json`**。実ブラウザ検査は、人が取得したchromiumで実行した（headless）。**閲覧の認証は2026-11-23に[ADR-0072](0072-console-open-read.md)で改めた**（決定3の注記）。**書込みのログインは2026-11-23に[ADR-0073](0073-console-usability.md)で廃止した**（決定1・2。実装は2026-11-24）
 - 関連：[ADR-0067](0067-m7-plan.md)、ADR-0005（操作policy）、ADR-0054（人手レビュー）、ADR-0057（dashboard）、[10-security](../../design/10-security.md)、[14-threat-model](../../design/14-threat-model.md)
 - 仕様：[17-management-console](../../design/17-management-console.md)
+
+> **注記（2026-11-23、[ADR-0073](0073-console-usability.md)で改めた）：** この文書の決定3（書込みはactor tokenでのログイン、session cookie）は、ADR-0073 決定1・2で**廃止された**。結果節の「操作のたびにactor tokenを確認画面で再入力する」も同じく廃止された。ログインは無く、書込みは認証なしで、起動時に解決した主体の役割で行う（実装は2026-11-24、Y20・Y22）。決定5の「permit発行」の操作は、コンソールから外した（ADR-0073 決定4。発行はCLIと:8200で行う）。本文は2026-11-22時点の決定の記録として残す。
 
 ## 背景
 
@@ -14,6 +16,7 @@
 2. **frontendの技術。** TypeScript（strict）・React・Vite・TanStack Query・React Router。検査はVitest・ESLint・`tsc`、実ブラウザ検査はPlaywright。版はZ01で確認してから、`package-lock.json`で固定する。OpenAPIから**型付きclientを生成**し（`openapi-typescript`等）、生成物のdrift検査を持つ。buildした静的ファイルはFastAPIが配信する（外部CDN・外部font・解析なし）。
 3. **認証と権限。** 書込みは、既存のactor token（`approval/tokens.py`、役割つき）でログインして行う（閲覧の扱いは下の注記）。tokenはブラウザへ保存せず、ログインの時に一度だけ送り、HttpOnly・SameSite=Strictの短命なsession cookieに替える。書込みはOrigin検査とCSRF tokenを要し、CORSは許可しない。CSPは`default-src 'self'`。agentのtokenは**読取り専用**で、自己承認できない。loopbackは認証の代替ではない。
    - **注記（2026-11-23）：閲覧の認証は[ADR-0072](0072-console-open-read.md)で改めた。** 閲覧（`GET`・`HEAD`の`/api/*`とUI）は認証なしが既定で、`--require-login`で従来のdefault denyに戻せる。書込みは、この決定3の規則のまま（actor tokenでのログイン、CSRF、Origin、人の役割）。上の本文は2026-11-22時点の決定の記録として残す。
+   - **注記（2026-11-23、[ADR-0073](0073-console-usability.md) 決定1・2）：書込みのログインは廃止された。** `--require-login`も廃止された。上の「actor tokenでのログイン」「session cookie」は現在は使われない。CSRF・Origin・Host・人の役割の検査は残る。
 4. **読取りが中心。** 表示するもの：モデル・候補・registry version・Model Card・説明の要約、release（Blue/Green・A/B・permit）、推論の集計（件数・遅延・エラー）、drift・feedback・review queue、台帳のjob・予算・kill switch、pipelineのworkflow（stageの状態・cache hit・所要時間・RSS）、Optunaのstudy、実験loop・開発loopの進行、非同期job・バッチjob。dashboard（O01）のread modelを**再利用**し、集計の実装を二重にしない。値には状態（測定済み／未測定とその理由／拒否）と出所を付ける。
 5. **操作は既存のmoduleを呼ぶ。** kill switchの停止・解除（reason必須）、workflowの取消、permitの発行・失効、review queueの訂正・保留・承認（**2026-11-22時点の実装は、reviewの保留と却下だけ。ラベルの訂正・付与は従来のreview画面（:8200）**）。判定は`policy.decide`が再認証し、コンソールは判定を再実装しない。全操作を、主体・役割・時刻・理由・対象のdigestとともに監査logへ残す。permit発行は既存のreview画面（:8200）と同じ規則（評価報告と候補の両方のdigestを参照、`inconclusive`では発行できない）で、**新しい承認経路ではなく、同じ経路の別の入口**である。
 6. **生データを表示しない。** 生のSMS・画像・顧客履歴・評価ラベル・秘密・tokenを、API・画面・ログ・エラーのどこにも出さない。応答はPydanticのresponse model（未知の項目を拒否）だけで、そのような項目を**型として持てない**。画面の文字列は常にエスケープし、本文・画像を表示する部品を作らない。全エンドポイント・全画面を走査する検査を持つ（Y02-S2・Y07-S2）。
@@ -45,6 +48,8 @@
 `native`では同一OSユーザーのagentがsession・tokenのファイルを読める可能性があり、論理分離に留まる（10-security）。監査logはapplication上のappend-onlyで、外部のWORMではない。単一利用者・loopbackのみで、リモート接続・複数利用者は範囲外。
 
 ## 結果（2026-11-22）
+
+> **注記（ADR-0073、2026-11-24）：** この節の「認証」「操作のたびのtoken再入力」「`--require-login`」に関する記述は、ADR-0073で廃止された。記録としてそのまま残す。現在の状態は[ADR-0073の結果](0073-console-usability.md)にある。
 
 ### task の状態
 
@@ -95,3 +100,4 @@
 - 2026-11-20：提案。
 - 2026-11-22：結果を記録（K05）。H09・Y01–Y07はdone、当時T07は未実施（2026-11-23に通過）。
 - 2026-11-23：決定3の閲覧の認証を[ADR-0072](0072-console-open-read.md)で改めた（書込みは従来どおり）。
+- 2026-11-23：決定3の書込みのログインを[ADR-0073](0073-console-usability.md)で廃止した（決定1・2）。実装は2026-11-24（Y20・Y22）。

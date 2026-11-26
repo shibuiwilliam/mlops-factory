@@ -1,0 +1,374 @@
+{
+  "state.measured": {
+    "term": "measured",
+    "meaning": "値が、名前を付けた出所から実際に計算された状態。測った0は、0として示される。",
+    "reading": "値と単位、標本数（n）が付く。simulatedやestimatedの印があれば、それも読む。",
+    "caution": "measuredは、値が正しいことや、良いことを意味しない。計算できた、という記述。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "値には状態（測定済み／未測定とその理由／拒否）と出所を付ける"
+    }
+  },
+  "state.not_measured": {
+    "term": "not measured",
+    "meaning": "値が測られていない状態。理由（reason）が付く。0や空としては示されない。",
+    "reading": "理由の語（not arrived・immature・unknownなど）を読む。",
+    "caution": "測っていないことは、問題が無いことではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "未測定を0や空で表示しない"
+    }
+  },
+  "state.refused": {
+    "term": "refused",
+    "meaning": "保存されたものが、digestと一致しない、または読めないために、値を受け付けなかった状態。",
+    "reading": "理由は、integrity mismatchかunreadable。",
+    "caution": "内容は表示しない。0や空ではない。検証できなかった、という意味。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "section.errors": {
+    "term": "errors",
+    "meaning": "推論のエラー・timeout・拒否の件数。運用上のエラー。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "運用上のエラーの件数で、モデルの品質ではない。品質は quality の区分で、混ぜない。routerの行とworkerの行は、数える対象が違う。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "section.latency": {
+    "term": "latency",
+    "meaning": "推論の遅延の分位数。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "遅延は、workerでは status が ok のattemptだけ、routerでは記録された全requestから数える。失敗したrequestの遅さは、worker側の値に現れない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "section.records": {
+    "term": "records",
+    "meaning": "推論イベントの記録とexportの状況。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "記録の件数とexportの位置で、推論が正しかったことは示さない。exportの遅れは、障害の判定ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "section.releases": {
+    "term": "releases",
+    "meaning": "release記録（どの候補をどのrouteで配備したか）。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "記録された配備の事実で、いま動いていることの確認ではない。最新かどうかは current とroute世代で見る。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "section.labels": {
+    "term": "labels",
+    "meaning": "ラベルの到着と、cohortの成熟の状況。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "届いていないラベルは陰性ではない。件数は、品質の判定ではなく、判定に使えるかどうかの材料。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "section.quality": {
+    "term": "quality",
+    "meaning": "成熟したcohortでの、主指標の値。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "成熟したcohortだけから、候補ごとに1つずつ計算する。cohortが無いときは値が出ない。モデルをまたいで平均しない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "section.drift": {
+    "term": "drift",
+    "meaning": "driftの報告の判定と、信号ごとの判定。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "driftの判定は診断の起点で、再学習や昇格の決定ではない。窓の件数が足りないときは、inconclusive。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "section.experiments": {
+    "term": "experiments",
+    "meaning": "A/B実験の割付・露出・outcome・解析。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "模擬の実験（simulated）は、実際の効果の判断にならない。割付・露出・outcomeは別々に数える。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "section.review": {
+    "term": "review",
+    "meaning": "人手レビューのqueueの件数と待ち時間。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "件数と待ち時間だけで、itemの入力・ラベル・コメントは出ない。待ち時間は、待っているものの下限を含む。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "section.operations": {
+    "term": "operations",
+    "meaning": "運用loopの観測・incident・改善案件。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "運用loopの観測・incident・改善案件の件数。incidentが開いていることは、原因の断定ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "section.queues": {
+    "term": "queues",
+    "meaning": "台帳のjobの、operationごとの集計と待ち時間。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "jobの集計で、入力や結果は含まない。待ち時間は、まだ待っているjobの下限を含む。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "section.budget": {
+    "term": "budget",
+    "meaning": "予算の枠・保留・使用・残りと、Claudeの費用の推定。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "枠・保留・使用・残り。Claudeの費用は推定で、請求額ではない。枠の値は、この画面から変えられない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "section.requests": {
+    "term": "requests",
+    "meaning": "推論requestの予約の集計（コンソールが台帳から直接数える）。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "予約の件数で、推論が成功した数ではない。in_flightには、止まったまま残っているものが入ることがある。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "section.processes": {
+    "term": "processes",
+    "meaning": "台帳が実行中と記録しているprocess。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "台帳が実行中と記録しているprocess。生存の確認はしていないので、止まっていても残ることがある。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "section.jobs": {
+    "term": "jobs",
+    "meaning": "台帳のjobの集計。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "台帳のjobの数。入力や結果は含まない。状態は台帳の最後の記録。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "section.routes": {
+    "term": "routes",
+    "meaning": "ケースごとのroute（slotとroute世代）。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "route（slotとroute世代）の記録。Blue-Greenの配置の状態で、A/Bの割付とは別。表示は記録で、routerへの問合せではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "section.permits": {
+    "term": "permits",
+    "meaning": "permitの一覧と状態。",
+    "reading": "行の見出しの「区分 · 種類」の、区分。",
+    "caution": "permitの状態の閲覧。発行・失効はこのコンソールでは行えない（CLIと:8200）。状態が決められないものは unknown で、有効とは扱わない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "family.operational": {
+    "term": "operational",
+    "meaning": "運用（エラー・遅延・記録）の値。",
+    "reading": "行の見出しの「区分 · 種類」の、種類。",
+    "caution": "種類は分類で、重要度ではない。運用と品質を1つの警報にまとめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "family.release": {
+    "term": "release",
+    "meaning": "配備（release・route・permit）の値。",
+    "reading": "行の見出しの「区分 · 種類」の、種類。",
+    "caution": "種類は分類で、重要度ではない。運用と品質を1つの警報にまとめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "family.quality": {
+    "term": "quality",
+    "meaning": "モデルの品質（ラベル・成熟cohort・drift）の値。",
+    "reading": "行の見出しの「区分 · 種類」の、種類。",
+    "caution": "種類は分類で、重要度ではない。運用と品質を1つの警報にまとめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "family.experiment": {
+    "term": "experiment",
+    "meaning": "A/B実験の値。",
+    "reading": "行の見出しの「区分 · 種類」の、種類。",
+    "caution": "種類は分類で、重要度ではない。運用と品質を1つの警報にまとめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "family.human": {
+    "term": "human",
+    "meaning": "人手レビューの値。",
+    "reading": "行の見出しの「区分 · 種類」の、種類。",
+    "caution": "種類は分類で、重要度ではない。運用と品質を1つの警報にまとめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "family.budget": {
+    "term": "budget",
+    "meaning": "予算の値。",
+    "reading": "行の見出しの「区分 · 種類」の、種類。",
+    "caution": "種類は分類で、重要度ではない。運用と品質を1つの警報にまとめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "family.ledger": {
+    "term": "ledger",
+    "meaning": "台帳のjobとprocessの値。",
+    "reading": "行の見出しの「区分 · 種類」の、種類。",
+    "caution": "種類は分類で、重要度ではない。運用と品質を1つの警報にまとめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "reason.not_measured": {
+    "term": "not measured",
+    "meaning": "出所はあるが、測るものがまだ無い（requestが無い、報告が無い、jobが無い、など）。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：待つ以外に、この値に定義された手順は無い。出所の記録が増えると、測れるようになる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "reason.not_arrived": {
+    "term": "not arrived",
+    "meaning": "予測はあるが、そのラベルがまだ届いていない。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：ラベルが届くのを待つ。届かない間は、品質を判定しない。この値に定義された別の手順は無い。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "reason.immature": {
+    "term": "immature",
+    "meaning": "ラベルの期限（遅延）がまだ来ていないcohort。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：ラベルの期限（遅延）が過ぎるのを待つ。それまで、品質やconcept driftの判定に使わない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "reason.insufficient": {
+    "term": "insufficient",
+    "meaning": "期限は来たが、ラベルのcoverageが方針に足りない。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：ラベルのcoverageが方針に届くのを待つ。方針そのものの変更は、人の決定。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "reason.unknown": {
+    "term": "unknown",
+    "meaning": "不明と記録されている（費用が不明、定義できない指標、決定が無い、など）。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：不明の原因は、この値からは分からない。決定や記録が出るのを待ち、必要なら人が確かめる。定義された手順は無い。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "reason.unavailable": {
+    "term": "unavailable",
+    "meaning": "出所が無いか、読めない（古い台帳に無いtable、無いfileなど）。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：出所のtableやfileが読めるようになるのを待つ。読み直しても同じなら、記録か読取りの不具合を人が調べる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "reason.not_recorded": {
+    "term": "not recorded",
+    "meaning": "その記録が、この値を持たない（releaseが記録されていない、など）。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：記録が増えるのを待つ。この値に定義された手順は無い。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "reason.not_applicable": {
+    "term": "not applicable",
+    "meaning": "この種類の記録には、この値が当てはまらない（cache hitの所要時間など）。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：対処は要らない。その記録の種類には、この値が当てはまらない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義"
+    }
+  },
+  "reason.integrity_mismatch": {
+    "term": "integrity mismatch",
+    "meaning": "保存されたbyteが、記録されたdigestと一致しない。refusedの理由。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：保存物と記録のdigestが違う。値は使わない。原因（破損か改ざんか）は、この表示からは分からず、人が調べる。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "reason.unreadable": {
+    "term": "unreadable",
+    "meaning": "文書が読めない、または解釈できない。refusedの理由。",
+    "reading": "値の代わりに、この理由が出る。",
+    "caution": "0や正常の意味ではない。次の手：文書が読めない。値は使わない。人が文書を調べる。定義された自動の手順は無い。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  }
+}

@@ -18,15 +18,16 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from mlops_factory.contracts.base import CASES
 from mlops_factory.paths import FactoryPaths
 
 from .build import Sources, marker, measured_value, missing_value, refused_measure, utcnow
-from .dashboard import ReadModels
+from .dashboard import ReadModels, StoreUnreadable
 from .ledger import open_reader
 from .models import Measure
+from .scope import scope_of, select, sql_where
 from .wf_common import (
     as_int,
     as_time,
@@ -59,6 +60,7 @@ DB_NAME = "jobs.sqlite"
 UNREADABLE = "the table or the ledger cannot be read"
 ASYNC_JOB_RX = re.compile(r"ij-[0-9]{10}-[0-9]{10}-[0-9]{9}")
 BATCH_KEY_RX = re.compile(r"bj-([0-9a-f]{64})")
+BATCH_REF_RX = re.compile(r"bj-[0-9a-f]{16}")
 RELEASE_RX = re.compile(r"rel-[0-9a-f]{64}")
 DIGEST_RX = re.compile(r"sha256:[0-9a-f]{64}")
 _CASES = frozenset(CASES)
@@ -124,6 +126,7 @@ def _refused_job(job_id: str, sid: str, src: Sources) -> AsyncJobItem:
 def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
     paths = rm.paths
     src = Sources()
+    sel = select(rm, q)
     db = _store_path(paths)
     sid = src.book.file(
         f".factory/{JOBS_DIR}/{DB_NAME}",
@@ -140,6 +143,8 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
     bad = 0
     why: Any = "unavailable"
     note: str | None = UNREADABLE
+    unattributed = False  # a job with no candidate yet is kept under a model (it has no model to name)
+    cut = "the list is longer than what was read: only the newest documents were read"
     if db is None:
         pass
     elif not db.exists():
@@ -148,14 +153,11 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
         with open_sqlite_ro(db) as conn:
             ok = conn is not None and has_table(conn, "inference_jobs")
             if conn is not None and ok:
-                where: list[str] = []
-                args: list[Any] = []
+                where, args = sql_where(sel, "case_id", "candidate", nullable=True)
+                count_where_terms, count_args = list(where), list(args)  # the selection, before the status
                 if q.status is not None:
                     where.append("state = ?")
                     args.append(q.status)
-                if q.case is not None:
-                    where.append("case_id = ?")
-                    args.append(q.case)
                 clause = (" WHERE " + " AND ".join(where)) if where else ""
                 total_rows = query(conn, f"SELECT COUNT(*) FROM inference_jobs{clause}", args)  # noqa: S608
                 rows = query(
@@ -164,13 +166,20 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
                     " ORDER BY created_epoch DESC, job_id LIMIT ? OFFSET ?",
                     [*args, q.limit, q.offset],
                 )
-                # the counts cover the selected case (all statuses: a status filter would zero the others)
-                count_where = " WHERE case_id = ?" if q.case is not None else ""
+                # the counts cover the selection (all statuses: a status filter would zero the others)
+                count_where = (" WHERE " + " AND ".join(count_where_terms)) if count_where_terms else ""
                 by_state = query(
                     conn,
                     f"SELECT state, COUNT(*) AS n FROM inference_jobs{count_where} GROUP BY state",  # noqa: S608
-                    [q.case] if q.case is not None else [],
+                    count_args,
                 )
+                if sel.digests is not None:  # jobs with no candidate yet: queued, running, failed, cancelled
+                    none_yet = query(
+                        conn,
+                        "SELECT COUNT(*) FROM inference_jobs WHERE case_id = ? AND candidate IS NULL",
+                        [sel.project],
+                    )
+                    unattributed = bool(none_yet and int(none_yet[0][0]) > 0)
                 if total_rows is not None and rows is not None and by_state is not None:
                     store = "present"
                     items = []
@@ -184,7 +193,10 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
                     counts = [
                         StatusCount(
                             status=s,  # type: ignore[arg-type]
-                            count=measured_value("job_count", seen.get(s, 0), "count", [sid], src),
+                            # the model's digests may be incomplete: no number rather than a wrong one
+                            count=missing_value("job_count", "unavailable", "count", [sid], src, note=cut)
+                            if not sel.complete
+                            else measured_value("job_count", seen.get(s, 0), "count", [sid], src),
                         )
                         for s in _STATUSES
                     ]
@@ -193,9 +205,12 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
                     )
     if store != "present":
         total = missing_value("total", why, "count", [sid], src, note=note)
+    elif not sel.complete:  # the model's candidates may be incomplete: no number rather than a wrong one
+        total = missing_value("total", "unavailable", "count", [sid], src, note=cut)
     return AsyncJobsResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        scope=scope_of(sel, ["model"] if unattributed else ()),
         total=total,
         offset=q.offset,
         limit=q.limit,
@@ -204,6 +219,37 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
         status_counts=counts,
         items=items,
     )
+
+
+def async_job(rm: ReadModels, job_id: str, src: Sources) -> AsyncJobItem | None:
+    """One asynchronous job by its id (`ij-...`), read from the job store like the list does. None when the
+    store does not exist (the job API was not used here) or holds no such job (the caller says 404). A store
+    that exists and cannot be read (not SQLite, locked, no jobs table, a symlink on the way) raises
+    `StoreUnreadable`: an id is never called unknown because its store could not be read. A row that cannot
+    be built is listed as an unreadable job (`integrity` `unreadable`), never as a missing one."""
+    if ASYNC_JOB_RX.fullmatch(job_id) is None:
+        return None
+    db = _store_path(rm.paths)
+    if db is None:
+        raise StoreUnreadable("the job store is reached through a symlink")
+    if not db.exists():
+        return None
+    sid = src.book.file(
+        f".factory/{JOBS_DIR}/{DB_NAME}", None, present=True, kind="document", note="asynchronous job store"
+    )
+    src.use([sid])
+    with open_sqlite_ro(db) as conn:
+        if conn is None or not has_table(conn, "inference_jobs"):
+            raise StoreUnreadable("the job store cannot be read")
+        rows = query(conn, f"SELECT {JOB_COLUMNS} FROM inference_jobs WHERE job_id = ?", [job_id])  # noqa: S608
+        if rows is None:
+            raise StoreUnreadable("the job store cannot be read")
+        if not rows:
+            return None
+        try:
+            return _job_item(rows[0], sid, src)
+        except Exception:  # noqa: BLE001 - one unreadable row is shown as such
+            return _refused_job(job_id, sid, src)
 
 
 # ----------------------------------------------------------------------------- batch jobs
@@ -267,22 +313,109 @@ def _refused_batch(job_key: str, sid: str, src: Sources) -> BatchJobItem:
     )
 
 
+def batch_job(rm: ReadModels, ref: str, src: Sources) -> BatchJobItem | None:
+    """One batch job by the reference the console shows (`bj-` and the first 16 hex of its key); None when no
+    job, or more than one, has that reference (an ambiguous reference names no job). A ledger or a batch table
+    that cannot be read raises `StoreUnreadable` (never "no such job")."""
+    if re.fullmatch(r"bj-[0-9a-f]{16}", ref) is None:
+        return None
+    sid = src.book.rows("batch_jobs", {})
+    src.use([sid])
+    with open_reader(rm.paths) as led:
+        if not (led.has("batch_jobs") and led.has("batch_chunks")):
+            raise StoreUnreadable("the batch job tables cannot be read")
+        rows = led.query(
+            f"SELECT {BATCH_COLUMNS} FROM batch_jobs b WHERE b.job_key LIKE ? LIMIT 2",  # noqa: S608
+            [f"bj-{ref[3:]}%"],
+        )
+    if rows is None:
+        raise StoreUnreadable("the batch job tables cannot be read")
+    if len(rows) != 1:
+        return None
+    try:
+        return _batch_item(rows[0], sid, src)
+    except Exception:  # noqa: BLE001 - one unreadable row is shown as such
+        return _refused_batch(str(rows[0]["job_key"]), sid, src)
+
+
+JOB_REF_COLUMNS = (
+    "release_id",
+    "candidate",
+)  # the columns a job can be looked up by (fixed names, never input)
+
+
+class JobRefs(NamedTuple):
+    """The jobs that name a release or a candidate, newest first. A list is None when its store could not be
+    read (never `[]`: nothing is known); `[]` is a store that was read and names none (or does not exist)."""
+
+    async_ids: list[str] | None
+    batch_refs: list[str] | None
+    more: bool
+
+
+def job_refs(rm: ReadModels, column: str, value: str, limit: int) -> JobRefs:
+    """The asynchronous jobs and the batch jobs that name `value` in `column` (the release or the
+    candidate they ran on), newest first. A job store that does not exist names nothing; one that
+    exists and cannot be read is None in the answer."""
+    if column not in JOB_REF_COLUMNS:
+        raise ValueError("a job is looked up by its release or its candidate only")
+    async_ids: list[str] | None = []
+    batch_refs: list[str] | None = []
+    db = _store_path(rm.paths)
+    if db is None:
+        async_ids = None
+    elif db.exists():
+        with open_sqlite_ro(db) as conn:
+            rows = (
+                query(
+                    conn,
+                    f"SELECT job_id FROM inference_jobs WHERE {column} = ?"  # noqa: S608 - `column` is checked above
+                    " ORDER BY created_epoch DESC, job_id LIMIT ?",
+                    [value, limit + 1],
+                )
+                if conn is not None and has_table(conn, "inference_jobs")
+                else None
+            )
+        async_ids = (
+            None
+            if rows is None
+            else [str(r["job_id"]) for r in rows if ASYNC_JOB_RX.fullmatch(str(r["job_id"]))]
+        )
+    with open_reader(rm.paths) as led:
+        rows = (
+            led.query(
+                f"SELECT job_key FROM batch_jobs WHERE {column} = ?"  # noqa: S608 - `column` is checked above
+                " ORDER BY created_at DESC, job_key LIMIT ?",
+                [value, limit + 1],
+            )
+            if led.has("batch_jobs")
+            else None
+        )
+    if rows is not None:
+        batch_refs = [r for r in (_batch_ref(str(x["job_key"])) for x in rows) if BATCH_REF_RX.fullmatch(r)]
+    else:
+        batch_refs = None
+    more = len(async_ids or []) > limit or len(batch_refs or []) > limit
+    return JobRefs(
+        None if async_ids is None else async_ids[:limit],
+        None if batch_refs is None else batch_refs[:limit],
+        more,
+    )
+
+
 def batch_jobs(rm: ReadModels, q: BatchJobQuery) -> BatchJobsResponse:
     src = Sources()
-    sid = src.book.rows("batch_jobs", {"state": q.status, "case": q.case})
+    sel = select(rm, q)
+    sid = src.book.rows("batch_jobs", {"state": q.status, "case": sel.project})
     src.use([sid])
     items: list[BatchJobItem] | None = None
     bad = 0
     with open_reader(rm.paths) as led:
         usable = led.has("batch_jobs") and led.has("batch_chunks")
-        where: list[str] = []
-        args: list[Any] = []
+        where, args = sql_where(sel, "b.case_id", "b.candidate")
         if q.status is not None:
             where.append("b.state = ?")
             args.append(q.status)
-        if q.case is not None:
-            where.append("b.case_id = ?")
-            args.append(q.case)
         clause = (" WHERE " + " AND ".join(where)) if where else ""
         n = led.count(f"SELECT COUNT(*) FROM batch_jobs b{clause}", args) if usable else None  # noqa: S608
         rows = (
@@ -307,9 +440,19 @@ def batch_jobs(rm: ReadModels, q: BatchJobQuery) -> BatchJobsResponse:
         if rows is None or n is None
         else measured_value("total", n, "count", [sid], src, n=n)
     )
+    if not sel.complete and rows is not None and n is not None:  # no number rather than a wrong one
+        total = missing_value(
+            "total",
+            "unavailable",
+            "count",
+            [sid],
+            src,
+            note="the list is longer than what was read: only the newest documents were read",
+        )
     return BatchJobsResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        scope=scope_of(sel),
         total=total,
         offset=q.offset,
         limit=q.limit,
@@ -318,4 +461,4 @@ def batch_jobs(rm: ReadModels, q: BatchJobQuery) -> BatchJobsResponse:
     )
 
 
-__all__ = ["async_jobs", "batch_jobs"]
+__all__ = ["async_job", "async_jobs", "batch_job", "batch_jobs", "job_refs"]

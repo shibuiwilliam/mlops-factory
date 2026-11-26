@@ -28,6 +28,7 @@ from .build import Sources, marker, measured_value, missing_value, refused_measu
 from .dashboard import ReadModels
 from .ledger import LedgerReader, open_reader
 from .models import Measure
+from .scope import scope_of, select
 from .wf_common import (
     SQLITE_MAGIC,
     as_int,
@@ -392,11 +393,12 @@ def searches(rm: ReadModels, q: SearchQuery) -> SearchesResponse:
     src = Sources()
     table_sid = src.book.rows("events", {"entity": EXPERIMENT})
     src.use([table_sid])
+    sel = select(rm, q)
     where = [f"e.entity = '{EXPERIMENT}'", "e.kind = 'created'", _TUNED]
     args: list[Any] = []
-    if q.case is not None:
+    if sel.project is not None:
         where.append("CASE WHEN json_valid(e.detail_json) THEN json_extract(e.detail_json, '$.case') END = ?")
-        args.append(q.case)
+        args.append(sel.project)
     if q.loop is not None:
         where.append("e.entity_id = ?")
         args.append(q.loop)
@@ -432,6 +434,7 @@ def searches(rm: ReadModels, q: SearchQuery) -> SearchesResponse:
     return SearchesResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        scope=scope_of(sel, model_attributed=False),  # a search names its case, not a model
         total=total,
         offset=q.offset,
         limit=q.limit,
@@ -577,6 +580,7 @@ def loops(rm: ReadModels, q: LoopQuery) -> LoopsResponse:
     src = Sources()
     table_sid = src.book.rows("events", {"entity": "loops"})
     src.use([table_sid])
+    sel = select(rm, q)
     entities = [EXPERIMENT, DEV]
     if q.kind == "experiment":
         entities = [EXPERIMENT]
@@ -585,12 +589,12 @@ def loops(rm: ReadModels, q: LoopQuery) -> LoopsResponse:
     marks = ",".join("?" for _ in entities)
     where = [f"e.entity IN ({marks})", "e.kind = 'created'"]
     args: list[Any] = [*entities]
-    if q.case is not None:
+    if sel.project is not None:  # a development loop names no case: it is not part of a project's view
         where.append(
             "e.entity = 'experiment_loop' AND CASE WHEN json_valid(e.detail_json) THEN "
             "json_extract(e.detail_json, '$.case') END = ?"
         )
-        args.append(q.case)
+        args.append(sel.project)
     clause = " AND ".join(where)
     items: list[LoopItem] | None = None
     bad = 0
@@ -627,6 +631,7 @@ def loops(rm: ReadModels, q: LoopQuery) -> LoopsResponse:
     return LoopsResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        scope=scope_of(sel, model_attributed=False),  # a loop names its case, not a model
         total=total,
         offset=q.offset,
         limit=q.limit,

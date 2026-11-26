@@ -233,7 +233,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 | `serving: refused to start: port 8105 on 127.0.0.1 is already in use` | 75 | `serve` の port が使用中。`--port` を変えます。終了コード 75 は `waiting_human` と同じ値なので、文言で区別してください |
 | `serving: ... warm-up` が失敗する | 70 | 候補の warm-up が完了しませんでした。候補と台帳を確認し、`serve` を起動し直します |
 | `serving: ... record store` が開けない | 74 | 予測の記録先（`.factory/control.sqlite`）を開けません。予測は記録されないため応答しません。台帳を確認します（[control-ledger](../runbooks/control-ledger.md)） |
-| `console refused: reason=no_actors` | 4 | `--require-login` で起動し、actor が 1 件も登録されていません。閲覧だけなら `--require-login` を外して起動すれば、actor が無くても開けます（Y11）。操作するには `uv run factory permit actor-add --actor-id <id> --role <role>` を対話端末で実行します |
+| `console refused: reason=subject_unknown`（または `subject_not_human`） | 4 | `--as` で指定した actor が登録されていない、または agent・service の actor を指しています。人の actor を登録し（`uv run factory permit actor-add --actor-id <id> --role <role>`、対話端末）、その id を `--as` で指定します。actor が 1 件も無いだけなら、コンソールは閲覧のみで起動します（操作は無効で、理由が出ます） |
 | `console refused: reason=ledger_missing` | 4 | 台帳がありません。`make setup` を実行します |
 | `console refused: reason=port_busy: 127.0.0.1:8300 is already in use` | 5 | 管理コンソールの port が使用中。`--port 8310` などで起動します |
 | `console refused: reason=bind_failed` | 6 | port 使用中以外の理由で bind できません。アドレスと port を確認します |
@@ -248,8 +248,8 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 | `make demo` が終了 77 で止まる | 77 | kill switch が有効です。原因を確かめ、`uv run factory resume --reason "<理由>"` で解除します |
 | `release deploy` が `the first release is served by the supervisor` | 64 | 最初の release は `make demo` で行います。`release deploy` は 2 回目以降に使います |
 | `POST /v1/jobs` が `401 unauthorized` | 401 | 非同期 job には Bearer の actor token が要ります（`permit actor-add` で人が作る） |
-| `http://127.0.0.1:8300/` が `{"error":"not_found"}`（画面が出ない） | HTTP 404 | コンソールの画面（`console/dist`）が未ビルドです。`make console-build` で作ります。閲覧はログイン不要です。[管理コンソールの手順書](console.md)を見てください |
-| `http://127.0.0.1:8300/` や `/api/...` が `{"error":"not_authenticated"}` | HTTP 401 | `--require-login` で起動しています。閲覧にもログインが要ります。既定の起動（ログイン不要の閲覧）に戻すには、`--require-login` を外して起動し直します（[手順書の 3.1](console.md#31---require-login閲覧にもログインを要する)） |
+| `http://127.0.0.1:8300/` が `{"error":"not_found"}`（画面が出ない） | HTTP 404 | コンソールの画面（`console/dist`）が未ビルドです。`make console-build` で作ります。コンソールにログインはありません。[管理コンソールの手順書](console.md)を見てください |
+| 画面の上に「Read-only」と出て、操作ボタンが無効 | — | 操作の主体が決まらないまま起動しています（人の actor が無い、または複数ある）。`uv run factory permit actor-add --actor-id <id> --role <role>` で人の actor を登録し、`uv run factory console serve --as <id>` で起動し直します（[手順書の 2.1](console.md#21-操作の主体起動時に決まる)） |
 | `permit actor-add` が `needs an interactive terminal` | 64 | token は対話端末でだけ作れます。自分の端末で実行します |
 | `permit issue` が `set FACTORY_OPERATOR_TOKEN or run in a terminal` | 64 | 操作者の token を入力できる端末で実行します。token は隠し入力で入ります |
 | `tune report --reproduce` が `not_reproducible` | 2 | 完了した探索の試行が 1 件もありません（すべて失敗した場合を含む）。成功とは扱いません |

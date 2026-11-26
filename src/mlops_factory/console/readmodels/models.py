@@ -130,6 +130,42 @@ JobState = Literal["planned", "reserved", "running", "succeeded", "failed", "can
 BackendKind = Literal["legacy", "sklearn", "xgboost", "lightgbm", "onnxruntime", "torch", "numpy"]
 ExplanationStatus = Literal["faithful", "inconclusive", "unfaithful"]
 
+# -- the project filter (Y14, ADR-0073 decision 2): a project is a case, a model is a model of that case
+ModelId = Literal[vocab.ALL_MODELS]  # type: ignore[valid-type]
+ScopeApplied = Literal["none", "filtered", "partial", "global"]
+# what a `partial` answer left unfiltered: a section of the response, the rows of a dashboard section that
+# name no case, or `model` (the rows cannot be attributed to a model, only to the project)
+ScopeSection = Literal[
+    # the dashboard's sections (a test compares them with `Section`)
+    "errors",
+    "latency",
+    "records",
+    "releases",
+    "labels",
+    "quality",
+    "drift",
+    "experiments",
+    "review",
+    "operations",
+    "queues",
+    "budget",
+    "requests",
+    "processes",
+    "jobs",
+    "routes",
+    "permits",
+    # a part of a response, and the model
+    "model",
+    "contracts",
+    "baseline_model",
+    "aggregates",
+    "temporal",
+    # the candidate documents the filter rests on: the scan was cut (rows of the model may be missing, no
+    # count is measured), or a document names no case or model and so cannot be attributed
+    "candidate_scan",
+    "unattributed_candidates",
+]
+
 
 class Measure(ConsoleResponse):
     """One shown value: its state, the reason when it is not measured, and where it comes from."""
@@ -197,10 +233,49 @@ class LedgerInfo(ConsoleResponse):
     profile: ProfileName | None = None
 
 
-class Header(ConsoleResponse):
+class Scope(ConsoleResponse):
+    """What the `project` and `model` of the request did to this answer (never silent).
+
+    * `none`: no project was asked for; nothing was filtered;
+    * `filtered`: every list and section of the answer holds only what belongs to the project (and the
+      model, when one was asked for);
+    * `partial`: the rest is filtered, but the sections in `unfiltered_sections` cannot be attributed to a
+      project (or `model` to a model) and are shown as they are;
+    * `global`: the answer is about the whole factory (the kill switch, the budget, the Temporal server ...)
+      and nothing was filtered, whatever was asked: `project` and `model` only echo the request.
+    """
+
+    project: CaseName | None = None
+    model: ModelId | None = None
+    applied: ScopeApplied
+    unfiltered_sections: list[ScopeSection] = []
+
+    @model_validator(mode="after")
+    def _says_what_it_did(self) -> Scope:
+        if self.model is not None:
+            if self.project is None:
+                raise ValueError("a model is a model of a project")
+            if self.model not in vocab.CASE_MODELS[self.project]:
+                raise ValueError("the model is not a model of the project")
+        if self.applied == "none" and (self.project is not None or self.model is not None):
+            raise ValueError("nothing was filtered, so no project is named")
+        if self.applied in ("filtered", "partial") and self.project is None:
+            raise ValueError("a filtered answer names its project")
+        if (self.applied == "partial") != bool(self.unfiltered_sections):
+            raise ValueError("a partial answer lists what it left unfiltered, and only a partial one does")
+        return self
+
+
+class BareHeader(ConsoleResponse):
     schema_version: Literal["factory.console.read/v1"] = SCHEMA_VERSION  # type: ignore[assignment]
     generated_at: dt.datetime
     sources: list[SourceItem]
+
+
+class Header(BareHeader):
+    """The header of an answer that carries a `scope`: every list and aggregate of the read API."""
+
+    scope: Scope
 
 
 class DashboardHeader(Header):
@@ -240,7 +315,42 @@ class Scanned(ConsoleResponse):
 # ----------------------------------------------------------------------------- queries
 
 
-class PageQuery(RequestModel):
+class ScopeQuery(RequestModel):
+    """`project` (a case) and `model` (a model of that case): a closed vocabulary, else 422. A model needs its
+    project. A query that has the older `case` filter too must not name another case."""
+
+    project: CaseName | None = None
+    model: ModelId | None = None
+
+    @model_validator(mode="after")
+    def _is_closed(self) -> ScopeQuery:
+        case = getattr(self, "case", None)
+        if self.project is not None and case is not None and case != self.project:
+            raise ValueError("project and case name different cases")
+        chosen = self.project or case
+        if self.model is not None:
+            if chosen is None:
+                raise ValueError("model needs project")
+            if self.model not in vocab.CASE_MODELS[chosen]:
+                raise ValueError("model is not a model of the project")
+        return self
+
+    def selected_project(self) -> str | None:
+        """The case the answer is limited to: `project`, or the older `case` filter."""
+        return self.project or getattr(self, "case", None)  # type: ignore[no-any-return]
+
+
+class ScopeOnlyQuery(ScopeQuery):
+    """The query of the routes that have no list (the cases, the overview, the budget, the kill switch): the
+    project and the model, and nothing else: an unknown parameter is refused (422) as on the lists, so a
+    misspelled `projet` is never a silent "all projects". `limit` and `offset` are accepted and ignored (their
+    answer is not a list), for a client that pages every route alike; they are held to the lists' bounds."""
+
+    limit: int | None = Field(None, ge=1, le=MAX_PAGE_SIZE, description="accepted and ignored: not a list")
+    offset: int | None = Field(None, ge=0, le=MAX_OFFSET, description="accepted and ignored: not a list")
+
+
+class PageQuery(ScopeQuery):
     """`limit` is at most `MAX_PAGE_SIZE`: a larger one is refused (422), never silently clamped."""
 
     limit: int = Field(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
@@ -318,8 +428,17 @@ class CandidatesResponse(Header, Paged, Scanned):
     items: list[CandidateItem]
 
 
-class CandidateResponse(Header):
+class CandidateResponse(BareHeader):
+    """One candidate by its digest, and what names it (Y18): the release records that serve it and the permits
+    issued for it, as the lists of the Release screen show them (rows of the same sources), NEWEST first and
+    at most 20 each (`..._more` says older ones were left out). A list that could not be read is `null`,
+    never an empty list: nothing is known about it."""
+
     item: CandidateItem
+    releases: list[Row] | None
+    releases_more: bool
+    permits: list[Row] | None
+    permits_more: bool
 
 
 class ReleasesResponse(DashboardHeader, Paged):

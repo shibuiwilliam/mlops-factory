@@ -1,0 +1,69 @@
+# Task K07 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K07
+title: M9の文書の整備（ADR・設計・利用者向け手順・README・結果の記録）
+milestone: M9
+depends_on:
+- Y17
+- Y19
+- Y23
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/dev/adr/0072-console-open-read.md
+- docs/dev/adr/0071-management-console.md
+- docs/design/17-management-console.md
+- docs/design/10-security.md
+- docs/design/14-*.md
+- docs/user/guides/console.md
+- docs/user/runbooks/**
+- docs/user/guides/getting-started.md
+- docs/user/guides/advanced.md
+- README.md
+- console/README.md
+- DEVELOPMENT.md
+- docs/dev/report/m9-results.md
+- docs/dev/handoff/**
+- tests/unit/test_k07_m9_docs.py
+- tests/unit/test_k06_m8_docs.py
+- docs/dev/handoff/**
+- tests/unit/test_k05_m7_docs.py
+- docs/design/14-threat-model.md
+- tests/unit/test_y13_glossary_sources.py
+- console/src/glossary/**
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- ADR-0073の結果節、ADR-0072・0071への注記、設計17・10・14（脅威モデル：認証なしの書込み）、利用者向けの手順、README・DEVELOPMENT、M9の結果の報告（m9-results.md）、引継ぎ
+- 用語集と設計文書の照合
+acceptance_scenarios:
+- id: K07-S1
+  description: 文書が実装と一致する。ログイン・--require-login・permitのコンソール操作を書いた古い記述が残らない（廃止したと明記した箇所を除く）。未実施を実施済みと書かない
+  checks:
+  - tests/unit/test_k07_m9_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k07_m9_docs.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/K07.json
+notes:
+- 確認状況（◎○△）は実際に実行した範囲だけ書く
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- ログインの廃止に伴い、tests/unit/test_k06_m8_docs.py（M8の文書の整合）を新しい契約に直し、K06を再検証する
+- 設計17の§4（認証・権限・操作）はログイン廃止（ADR-0073 決定9）に合わせて書き直す。Y13の用語集のうち、設計17 §4を出典にしているentry（operations.json・concept.operations_bar・concept.operating_actor・field.operations_state・screen.operations）の出典を新しい節に付け替え、Y13の試験を再実行する（tests/unit/test_y13_glossary_sources.py
+  の stale 一覧が手がかり）
+- console/README.mdのY22の未完了の記述（Y22実装後は古い）を直す。tests/unit/test_k05_m7_docs.py・test_k06_m8_docs.py は旧文書を固定しているので新契約に直す

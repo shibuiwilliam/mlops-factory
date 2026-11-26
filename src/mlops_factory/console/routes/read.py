@@ -7,29 +7,48 @@
 | `/api/candidates`, `/api/candidates/{digest}` | digest, case, registry version, card, explanation, backend |
 | `/api/releases` | release records, the route of each case (current and retained slot), active operations |
 | `/api/releases/operations`, `/permits`, `/experiments` | deploy/rollback operations, permits, A/B plans |
+| `/api/cases/{case}`, `/api/releases/{release}`, `/api/permits/{permit}` | one case, release, permit (Y18) |
+| `/api/pipelines/{workflow}`, `/api/experiments/{request}`, `/api/jobs/{job}` | one workflow, request, job |
 | `/api/inference` | request, error and latency aggregates |
 | `/api/drift`, `/api/feedback`, `/api/review-queue` | the dashboard's drift, label/quality and review rows |
 | `/api/ledger/jobs`, `/api/ledger/budget`, `/api/kill-switch` | jobs, budget, the stop flag (read now) |
 
-Reading needs no session (ADR-0072): every route takes `Viewer` (the live session if the cookie has one, else
-the anonymous read-only viewer), and the answer is the same for both. With `--require-login` the guard
-refuses a request without a session before it gets here.
+Reading is open (ADR-0072; there is no login, ADR-0073): anyone who reaches the console gets the same answers.
+
+Every route but the by-id and health routes takes the optional `project` (a case) and `model` (a model of
+that case): a closed vocabulary, else 422; `model` needs `project`. The answer carries a `scope` that says
+what that did: `none` (no project), `filtered`, `partial` (with the sections left unfiltered) or `global`
+(about the whole factory: `/api/overview`, `/api/ledger/budget`, `/api/kill-switch`). The decision for every
+route, and why, is in `readmodels/scope.py`; a test lists every route against it.
 
 Lists take `limit` (at most 100, else 422) and `offset`; unknown query parameters are refused.
+
+The detail routes (a candidate's and the six of Y18) are addressed by an id and are class `by_id`: they take
+no `project`, carry no `scope`, and answer 422 for an id of the wrong shape, 404 for an id that names nothing,
+and 503 when the store they read cannot be read at all.
 """
 
 from __future__ import annotations
 
+import re
 import threading
+from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 
 from mlops_factory.paths import FactoryPaths
 
-from ..auth import Session
-from ..readmodels import api
-from ..readmodels.dashboard import DashboardUnavailable, ReadModels
+from ..readmodels import api, details
+from ..readmodels.dashboard import DashboardUnavailable, ReadModels, StoreUnreadable
+from ..readmodels.detail_models import (
+    CaseDetailResponse,
+    ExperimentDetailResponse,
+    JobDetailResponse,
+    PermitDetailResponse,
+    ReleaseDetailResponse,
+    WorkflowDetailResponse,
+)
 from ..readmodels.models import (
     BudgetResponse,
     CandidateResponse,
@@ -44,13 +63,14 @@ from ..readmodels.models import (
     PageQuery,
     ReleasesResponse,
     RowsResponse,
+    ScopeOnlyQuery,
 )
 from ..schemas import ErrorResponse
-from ..security import ConsoleError, current_viewer
+from ..security import ConsoleError
 
 _LOCK = threading.Lock()
+_SINGLE = ("project", "model", "case")  # named by this code: safe to echo
 READ_ERRORS: dict[int | str, dict[str, Any]] = {
-    401: {"model": ErrorResponse, "description": "no live session"},
     404: {"model": ErrorResponse, "description": "no such resource"},
     422: {"model": ErrorResponse, "description": "invalid query (field names only)"},
     503: {"model": ErrorResponse, "description": "the read model could not be built"},
@@ -59,6 +79,9 @@ READ_ERRORS: dict[int | str, dict[str, Any]] = {
 
 def read_models(request: Request) -> ReadModels:
     """The read models of this app (created once, on first use, from the runtime's project paths)."""
+    for key in _SINGLE:  # a repeated parameter would be "the last one wins": refused, as an unknown one is
+        if len(request.query_params.getlist(key)) > 1:
+            raise ConsoleError(422, "invalid_request", [f"query.{key}: repeated"])
     state = request.app.state
     with _LOCK:
         rm = getattr(state, "read_models", None)
@@ -72,7 +95,6 @@ def read_models(request: Request) -> ReadModels:
 
 
 Models = Annotated[ReadModels, Depends(read_models)]
-Viewer = Annotated[Session, Depends(current_viewer)]  # the session, or the anonymous viewer (ADR-0072)
 
 
 def _guard(fn: Any, *args: Any) -> Any:
@@ -84,74 +106,155 @@ def _guard(fn: Any, *args: Any) -> Any:
         ) from None
 
 
+def _by_id[T](what: str, shape: str, text: str, build: Callable[[], T | None]) -> T:
+    """The answer of a detail route: 422 when `text` is not the shape of an id (no read is made), 404 when it
+    names nothing, 503 when what it reads cannot be read at all. No message carries the id back."""
+    if re.fullmatch(shape, text) is None:
+        raise ConsoleError(422, f"invalid_{what}", [f"the path is not a {what} id"])
+    try:
+        found = build()
+    except StoreUnreadable:
+        raise ConsoleError(503, f"{what}_unavailable", [f"the {what} could not be read"]) from None
+    except DashboardUnavailable:
+        raise ConsoleError(
+            503, "dashboard_unavailable", ["the dashboard read model could not be built"]
+        ) from None
+    except ConsoleError:
+        raise
+    except Exception:  # noqa: BLE001 - the cause is never put in an answer
+        raise ConsoleError(503, f"{what}_unavailable", [f"the {what} could not be read"]) from None
+    if found is None:
+        raise ConsoleError(404, "not_found", [f"no such {what}"])
+    return found
+
+
+def no_query(request: Request) -> None:
+    """A route addressed by an id accepts no query parameter at all (not `project`, `model` or `case`, not a
+    page): the id is everything it is asked, so a parameter that would have filtered it is refused, never
+    ignored."""
+    names = sorted(set(request.query_params.keys()))
+    if names:
+        shown = [f"query.{n}: not accepted" for n in names[:5] if re.fullmatch(r"[A-Za-z_]{1,24}", n)]
+        raise ConsoleError(422, "invalid_request", shown or ["query: a parameter is not accepted"])
+
+
+NoQuery = Depends(no_query)
+
+
 def build_read_router() -> APIRouter:
     router = APIRouter(prefix="/api", responses=READ_ERRORS)
 
     @router.get("/overview", response_model=OverviewResponse)
-    def overview(rm: Models, _s: Viewer) -> OverviewResponse:
-        return _guard(api.overview, rm)  # type: ignore[no-any-return]
+    def overview(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> OverviewResponse:
+        return _guard(api.overview, rm, q)  # type: ignore[no-any-return]
 
     @router.get("/cases", response_model=CasesResponse)
-    def cases(rm: Models, _s: Viewer) -> CasesResponse:
-        return _guard(api.cases, rm)  # type: ignore[no-any-return]
+    def cases(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> CasesResponse:
+        return _guard(api.cases, rm, q)  # type: ignore[no-any-return]
 
     @router.get("/candidates", response_model=CandidatesResponse)
-    def candidates(rm: Models, _s: Viewer, q: Annotated[CaseFilterQuery, Query()]) -> CandidatesResponse:
+    def candidates(rm: Models, q: Annotated[CaseFilterQuery, Query()]) -> CandidatesResponse:
         return api.candidates(rm, q)
 
-    @router.get("/candidates/{digest}", response_model=CandidateResponse)
-    def candidate(digest: str, rm: Models, _s: Viewer) -> CandidateResponse:
-        import re
-
+    @router.get("/candidates/{digest}", response_model=CandidateResponse, dependencies=[NoQuery])
+    def candidate(digest: str, rm: Models) -> CandidateResponse:
         if re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is None:
             raise ConsoleError(422, "invalid_digest", ["the path is not a sha256 digest"])
-        found = api.candidate(rm, digest)
+        try:
+            found = api.candidate(rm, digest)
+        except (StoreUnreadable, DashboardUnavailable):
+            raise ConsoleError(503, "candidate_unavailable", ["the candidate could not be read"]) from None
         if found is None:
             raise ConsoleError(404, "not_found", ["no such candidate"])
         return found
 
     @router.get("/releases", response_model=ReleasesResponse)
-    def releases(rm: Models, _s: Viewer, q: Annotated[PageQuery, Query()]) -> ReleasesResponse:
+    def releases(rm: Models, q: Annotated[PageQuery, Query()]) -> ReleasesResponse:
         return _guard(api.releases, rm, q)  # type: ignore[no-any-return]
 
     @router.get("/releases/operations", response_model=RowsResponse)
-    def operations(rm: Models, _s: Viewer, q: Annotated[PageQuery, Query()]) -> RowsResponse:
+    def operations(rm: Models, q: Annotated[PageQuery, Query()]) -> RowsResponse:
         return api.operations(rm, q)
 
     @router.get("/releases/permits", response_model=RowsResponse)
-    def permits(rm: Models, _s: Viewer, q: Annotated[PageQuery, Query()]) -> RowsResponse:
+    def permits(rm: Models, q: Annotated[PageQuery, Query()]) -> RowsResponse:
         return api.permits(rm, q)
 
     @router.get("/releases/experiments", response_model=RowsResponse)
-    def experiments(rm: Models, _s: Viewer, q: Annotated[PageQuery, Query()]) -> RowsResponse:
+    def experiments(rm: Models, q: Annotated[PageQuery, Query()]) -> RowsResponse:
         return api.experiments(rm, q)
 
+    # -- the detail routes (Y18): by id, after the literal `/releases/...` routes, which they must not shadow
+    @router.get("/cases/{case}", response_model=CaseDetailResponse, dependencies=[NoQuery])
+    def case_detail(case: str, rm: Models) -> CaseDetailResponse:
+        return _by_id(
+            "case",
+            r"[a-z]{1,32}",  # a name has this shape; one that is not a case is not found (404), like every id
+            case,
+            lambda: details.case_detail(rm, case),
+        )
+
+    @router.get("/releases/{release}", response_model=ReleaseDetailResponse, dependencies=[NoQuery])
+    def release_detail(release: str, rm: Models) -> ReleaseDetailResponse:
+        return _by_id("release", r"rel-[0-9a-f]{64}", release, lambda: details.release_detail(rm, release))
+
+    @router.get("/permits/{permit}", response_model=PermitDetailResponse, dependencies=[NoQuery])
+    def permit_detail(permit: str, rm: Models) -> PermitDetailResponse:
+        return _by_id("permit", r"permit-[0-9a-f]{16}", permit, lambda: details.permit_detail(rm, permit))
+
+    @router.get("/pipelines/{workflow}", response_model=WorkflowDetailResponse, dependencies=[NoQuery])
+    def workflow_detail(workflow: str, rm: Models) -> WorkflowDetailResponse:
+        return _by_id(
+            "workflow",
+            details.WORKFLOW_ID_RX.pattern,
+            workflow,
+            lambda: details.workflow_detail(rm, workflow),
+        )
+
+    @router.get("/experiments/{request}", response_model=ExperimentDetailResponse, dependencies=[NoQuery])
+    def experiment_detail(request: str, rm: Models) -> ExperimentDetailResponse:
+        return _by_id(
+            "request",
+            r"[a-z0-9]+(?:-[a-z0-9]+){0,7}",
+            request,
+            lambda: details.experiment_detail(rm, request),
+        )
+
+    @router.get("/jobs/{job}", response_model=JobDetailResponse, dependencies=[NoQuery])
+    def job_detail(job: str, rm: Models) -> JobDetailResponse:
+        return _by_id(
+            "job",
+            r"job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}",
+            job,
+            lambda: details.job_detail(rm, job),
+        )
+
     @router.get("/inference", response_model=DashboardRowsResponse)
-    def inference(rm: Models, _s: Viewer, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
+    def inference(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
         return _guard(api.inference, rm, q)  # type: ignore[no-any-return]
 
     @router.get("/drift", response_model=DashboardRowsResponse)
-    def drift(rm: Models, _s: Viewer, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
+    def drift(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
         return _guard(api.drift, rm, q)  # type: ignore[no-any-return]
 
     @router.get("/feedback", response_model=DashboardRowsResponse)
-    def feedback(rm: Models, _s: Viewer, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
+    def feedback(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
         return _guard(api.feedback, rm, q)  # type: ignore[no-any-return]
 
     @router.get("/review-queue", response_model=DashboardRowsResponse)
-    def review_queue(rm: Models, _s: Viewer, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
+    def review_queue(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
         return _guard(api.review_queue, rm, q)  # type: ignore[no-any-return]
 
     @router.get("/ledger/jobs", response_model=JobsResponse)
-    def ledger_jobs(rm: Models, _s: Viewer, q: Annotated[JobQuery, Query()]) -> JobsResponse:
+    def ledger_jobs(rm: Models, q: Annotated[JobQuery, Query()]) -> JobsResponse:
         return _guard(api.jobs, rm, q)  # type: ignore[no-any-return]
 
     @router.get("/ledger/budget", response_model=BudgetResponse)
-    def ledger_budget(rm: Models, _s: Viewer) -> BudgetResponse:
-        return _guard(api.budget, rm)  # type: ignore[no-any-return]
+    def ledger_budget(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> BudgetResponse:
+        return _guard(api.budget, rm, q)  # type: ignore[no-any-return]
 
     @router.get("/kill-switch", response_model=KillSwitchResponse)
-    def kill_switch(rm: Models, _s: Viewer) -> KillSwitchResponse:
-        return _guard(api.kill_switch, rm)  # type: ignore[no-any-return]
+    def kill_switch(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> KillSwitchResponse:
+        return _guard(api.kill_switch, rm, q)  # type: ignore[no-any-return]
 
     return router

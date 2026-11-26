@@ -6,8 +6,8 @@ What is measured (real processes, on this machine, under a private tmp project; 
 * `temporal_server`   the supervised `temporal server start-dev` (idle, and its peak while a pipeline runs);
 * `pipeline_worker`   the Temporal worker (`factory temporal worker --detach`'s process), idle and its peak
                       together with the stage process it starts (a real `fixture` pipeline run: five stages);
-* `console`           `factory console serve` on a fixture project, idle and after a signed-in session has
-                      read the main read endpoints 30 times;
+* `console`           `factory console serve` on a fixture project, idle and after a page (no login: reading
+                      is open, ADR-0073) has read the main read endpoints 30 times;
 * `serving_worker`    `mlops_factory.serving.worker` for a frozen candidate, idle and after 40 predictions
                       (the V04 job path uses this same worker with `--jobs on`: that flag is NOT measured, see
                       `not_measured_items`);
@@ -329,10 +329,9 @@ def build_record(base: Path, profile_name: str, tmp_path_factory: pytest.TempPat
             run_doc = json.loads(run.stdout)
             assert run_doc["state"] == "succeeded" and run_doc["training_runs"] == 1
 
-            human = project.tokens["human"]
             origin = f"http://127.0.0.1:{port}"
             conn = _Http(port)
-            status, hdrs, _ = conn.call("POST", "/api/session", {"Origin": origin}, {"token": human})
+            status, hdrs, _ = conn.call("GET", "/api/csrf", {}, None)  # a page's first request (no login)
             assert status == 200
             auth = {"Cookie": hdrs["set-cookie"].split(";", 1)[0], "Origin": origin}
             for _ in range(30):
@@ -374,7 +373,8 @@ def build_record(base: Path, profile_name: str, tmp_path_factory: pytest.TempPat
             "temporal_server": "RssSampler over the server process tree (idle: max of 12 samples over 3 s; "
             "peak: during a pipeline run and the other load)",
             "pipeline_worker": "RssSampler over the worker and its descendants (the stage process included)",
-            "console": "RssSampler over the console process; load: a signed-in session, 120 reads",
+            "console": "RssSampler over the console process; load: a page of the open console (no login), "
+            "120 reads",
             "serving_worker": "RssSampler over the serving worker; load: 40 predictions after 5 warm-ups",
         }
         for name in COMPONENTS:

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { Measure } from "../api/client";
+import { InfoChip } from "./InfoChip";
 import { MeasureValue } from "./MeasureValue";
 import { measuredNumber } from "./measure";
 import { MAX_OFFSET, PAGE_SIZES, type PageState } from "./usePage";
@@ -75,6 +76,7 @@ export function Pager({
           ))}
         </select>
       </label>
+      <InfoChip term="control.paging" />
     </nav>
   );
 }

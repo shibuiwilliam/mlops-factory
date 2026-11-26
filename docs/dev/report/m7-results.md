@@ -2,6 +2,8 @@
 
 M7（[ADR-0067](../adr/0067-m7-plan.md)）の結果の記録。**測ったものだけを測定値と書く。** 状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`で、この文書はそれを写す。Gitには何もコミットされていない（作業木の変更のまま。evidenceの`git_dirty`はすべて`true`）。
 
+> **2026-11-26の注記（M9）：** この表のコンソール系task（Y01〜Y11など）の検査数と所要秒は、M9のログイン廃止に伴う試験の書き直しの後、`factory task sweep`で再検証した**後の値**である（`tasks/evidence/<ID>.json`が正本）。Y01〜Y07の検査数は完了時（2026-11-22）の値と異なる。完了時の値は残していない（evidenceは再検証のたびに上書きされる）。
+
 ## 結論
 
 | 問い | 結果 |
@@ -37,13 +39,13 @@ M7（[ADR-0067](../adr/0067-m7-plan.md)）の結果の記録。**測ったもの
 | N01 | Optunaの探索基盤 | done | pass、S1 188/188、S2 188/188、S3 45/45、S4 45/45 | pytest |
 | N02 | 実験loopへのOptuna統合 | done | pass、S1 28/28、S2 24/24、S3 24/24 | pytest |
 | N03 | 探索の証拠・再現・過学習の限界 | done | pass、S1 25/25、S2 19/19、S3 25/25 | pytest |
-| Y01 | コンソールのbackend基盤（認証・Origin/CSRF・OpenAPI） | done | pass、S1 108/108、S2 108/108、S3 106/106、S4 106/106 | pytest |
+| Y01 | コンソールのbackend基盤（認証・Origin/CSRF・OpenAPI） | done | pass、S1 82/82、S2 82/82、S3 125/125、S4 125/125 | pytest |
 | Y02 | コンソールの読取りAPI | done | pass、S1 19/19、S2 19/19、S3 54/54 | pytest |
-| Y03 | TypeScript frontendの基盤 | done | pass、S1 108/108、S2 29/29、S3 108/108。`console-check` exit 0 | pytest、`factory console-check` |
+| Y03 | TypeScript frontendの基盤 | done | pass、S1 109/109、S2 29/29、S3 109/109。`console-check` exit 0 | pytest、`factory console-check` |
 | Y04 | コンソールの画面（モデル〜台帳） | done | pass、S1 8/8、S2 58/58、S3 58/58。`console-check` exit 0 | pytest、`factory console-check` |
 | Y05 | コンソールの画面（pipeline・探索・job） | done | pass、S1〜S3 各26/26。`console-check` exit 0 | pytest、`factory console-check` |
-| Y06 | コンソールの操作と監査 | done | pass、S1 31/31、S2 31/31、S3 42/42。`console-check` exit 0 | pytest、`factory console-check` |
-| Y07 | 実ブラウザ検査・security検査・手順書 | done | pass、S1 21/21、S2 25/25（evidenceに記録されたシナリオはS1・S2）。`console-check` exit 0、`console-e2e` exit 0 | pytest、`factory console-check`、`factory console-e2e` |
+| Y06 | コンソールの操作と監査 | done | pass、S1 27/27、S2 27/27、S3 35/35。`console-check` exit 0 | pytest、`factory console-check` |
+| Y07 | 実ブラウザ検査・security検査・手順書 | done | pass、S1 21/21、S2 24/24（evidenceに記録されたシナリオはS1・S2）。`console-check` exit 0、`console-e2e` exit 0 | pytest、`factory console-check`、`factory console-e2e` |
 | Q05 | 故障注入・資源の実測・再現 | done | pass、S1 13/13、S2 6/6 | pytest（`tests/scenarios/test_q05_m7_failures.py`、`tests/integration/test_q05_m7_resources.py`） |
 | K05 | M7の文書の整備 | done（この文書の初版の時点ではtodo） | [K05](../../../tasks/evidence/K05.json) | この文書、ADR、利用者向け手順、引継ぎ |
 | T07 | M7の全件回帰 | done（2026-11-23の2回目で通過。1回目は失敗） | [T07](../../../tasks/evidence/T07.json) | 2回目：終了コード0、1036秒。1回目：終了コード2（pytest 3940 passed・1 failed）。詳細は4章 |

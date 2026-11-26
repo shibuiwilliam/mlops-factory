@@ -148,8 +148,15 @@ const header = {
   generated_at: str,
   sources: arr(isSource),
 } as const;
+const isScope = obj<S["Scope"]>({
+  project: opt(lit(...cases)),
+  model: opt(code<NonNullable<S["Scope"]["model"]>>()),
+  applied: lit("none", "filtered", "partial", "global"),
+  unfiltered_sections: arr(code<NonNullable<S["Scope"]["unfiltered_sections"]>[number]>()),
+});
+const scoped = { ...header, scope: isScope } as const; // every answer but a candidate's own (by id)
 const dashboard = {
-  ...header,
+  ...scoped,
   as_of: str,
   ledger: isLedger,
   replay_project: bool,
@@ -207,12 +214,19 @@ export const isCandidateItem = obj<S["CandidateItem"]>({
   source_ids: arr(str),
 });
 export const isCandidates = obj<S["CandidatesResponse"]>({
-  ...header,
+  ...scoped,
   ...paged,
   ...scanned,
   items: arr(isCandidateItem),
 });
-export const isCandidate = obj<S["CandidateResponse"]>({ ...header, item: isCandidateItem });
+export const isCandidate = obj<S["CandidateResponse"]>({
+  ...header,
+  item: isCandidateItem,
+  releases: nullable(rows),
+  releases_more: bool,
+  permits: nullable(rows),
+  permits_more: bool,
+});
 
 export const isReleases = obj<S["ReleasesResponse"]>({
   ...dashboard,
@@ -223,7 +237,7 @@ export const isReleases = obj<S["ReleasesResponse"]>({
   operations_active_total: isMeasure,
 });
 export const isRowsPage = obj<S["RowsResponse"]>({
-  ...header,
+  ...scoped,
   ...paged,
   refused: isMeasure,
   items: nullable(rows),
@@ -238,7 +252,7 @@ export const isJobs = obj<S["JobsResponse"]>({
 });
 export const isBudget = obj<S["BudgetResponse"]>({ ...dashboard, items: rows });
 export const isKillSwitch = obj<S["KillSwitchResponse"]>({
-  ...header,
+  ...scoped,
   kill_switch: isMeasure,
   set_by: isMeasure,
   since: isMeasure,
@@ -323,7 +337,7 @@ const isTemporal = obj<S["TemporalInfo"]>({
   ui_url: opt(str),
 });
 export const isPipelines = obj<S["PipelinesResponse"]>({
-  ...header,
+  ...scoped,
   ...paged,
   refused: isMeasure,
   temporal: isTemporal,
@@ -391,7 +405,7 @@ const isSearch = obj<S["SearchItem"]>({
   trials_truncated: bool,
 });
 export const isSearches = obj<S["SearchesResponse"]>({
-  ...header,
+  ...scoped,
   ...paged,
   refused: isMeasure,
   optimism_notice: str as Guard<S["SearchesResponse"]["optimism_notice"]>,
@@ -418,7 +432,7 @@ const isLoop = obj<S["LoopItem"]>({
   trials: isMeasure,
   updated_at: opt(str),
 });
-export const isLoops = obj<S["LoopsResponse"]>({ ...header, ...paged, refused: isMeasure, items: nullable(arr(isLoop)) });
+export const isLoops = obj<S["LoopsResponse"]>({ ...scoped, ...paged, refused: isMeasure, items: nullable(arr(isLoop)) });
 
 const jobStatus = lit("queued", "running", "succeeded", "failed", "cancelled", "expired", "deleted");
 const isAsyncJob = obj<S["AsyncJobItem"]>({
@@ -445,7 +459,7 @@ const isAsyncJob = obj<S["AsyncJobItem"]>({
 });
 const isStatusCount = obj<S["StatusCount"]>({ count: isMeasure, status: jobStatus });
 export const isAsyncJobs = obj<S["AsyncJobsResponse"]>({
-  ...header,
+  ...scoped,
   ...paged,
   refused: isMeasure,
   store: lit("present", "absent", "unreadable"),
@@ -472,8 +486,87 @@ const isBatchJob = obj<S["BatchJobItem"]>({
   updated_at: opt(str),
 });
 export const isBatchJobs = obj<S["BatchJobsResponse"]>({
-  ...header,
+  ...scoped,
   ...paged,
   refused: isMeasure,
   items: nullable(arr(isBatchJob)),
+});
+
+// ----------------------------------------------------------------------------- the detail screens (Y18)
+
+/** An id of a detail answer: checked to be a non-blank string (the screens check its shape before they link it). */
+const isTemporalUi = isTemporal;
+
+export const isCaseDetail = obj<S["CaseDetailResponse"]>({
+  ...header,
+  item: isCaseItem,
+  routes: rows,
+  releases: rows,
+  releases_more: bool,
+  candidates: nullable(arr(isCandidateItem)),
+  candidates_more: bool,
+  workflows: nullable(arr(isWorkflow)),
+  workflows_more: bool,
+  loops: nullable(arr(isLoop)),
+  loops_more: bool,
+});
+
+export const isReleaseDetail = obj<S["ReleaseDetailResponse"]>({
+  ...header,
+  release: word,
+  entry: nullable(isRow),
+  case: nullable(caseName),
+  candidate: nullable(str),
+  permit: nullable(str),
+  slot: lit("current", "retained", "not_routed", "unknown"),
+  operations: nullable(rows),
+  operations_more: bool,
+  routes: rows,
+  permit_entry: nullable(isRow),
+  permit_read: lit("found", "not_named", "absent", "unreadable"),
+  async_jobs: nullable(arr(str)),
+  batch_jobs: nullable(arr(str)),
+  jobs_more: bool,
+});
+
+export const isPermitDetail = obj<S["PermitDetailResponse"]>({
+  ...header,
+  permit: word,
+  entry: isRow,
+  operations: nullable(rows),
+  operations_more: bool,
+  releases: nullable(rows),
+  releases_more: bool,
+  candidate: nullable(str),
+  case: nullable(caseName),
+});
+
+export const isWorkflowDetail = obj<S["WorkflowDetailResponse"]>({
+  ...header,
+  item: isWorkflow,
+  temporal: isTemporalUi,
+  stage_jobs: nullable(arr(str)),
+  experiment_loops: nullable(arr(str)),
+});
+
+export const isExperimentDetail = obj<S["ExperimentDetailResponse"]>({
+  ...header,
+  case: nullable(caseName),
+  request_state: nullable(code<NonNullable<S["ExperimentDetailResponse"]["request_state"]>>()),
+  created_at: nullable(str),
+  updated_at: nullable(str),
+  loops: arr(isLoop),
+  searches: arr(isSearch),
+  budget: nullable(rows),
+  workflows: nullable(arr(str)),
+  optimism_notice: str as Guard<S["ExperimentDetailResponse"]["optimism_notice"]>,
+});
+
+export const isJobDetail = obj<S["JobDetailResponse"]>({
+  ...header,
+  kind: lit("ledger", "async", "batch"),
+  ledger_job: nullable(isRow),
+  async_job: nullable(isAsyncJob),
+  batch_job: nullable(isBatchJob),
+  workflows: nullable(arr(str)),
 });

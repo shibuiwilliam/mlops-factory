@@ -6,17 +6,16 @@ a pipeline workflow, a parameter search, canary strings and hostile strings wher
 frontend built fresh from `console/`, and `factory console serve` as a separate process on a free loopback
 port serving that bundle. Chromium drives the specs of `console/e2e/`:
 
-* `flow`: the console opens anonymous and read-only (ADR-0072: no sign-in wall), a wrong token (a fixed
-  sentence, nothing stored), sign in from the notice (HttpOnly SameSite=Strict cookie, nothing in storage),
-  overview, models and a candidate, release, pipelines (a cache hit is not a training), stop and resume of
-  the
-  kill switch with a hostile reason that must stay text, sign out back to the anonymous view (the ended
-  session
-  is dead on the server);
-* `agent`: the read-only role is offered no operation and the server refuses its writes; a browser with no
-  session is refused every write whatever token the body carries.
+* `flow`: the console opens with no sign-in (ADR-0073: there is none) and says in a bar that its operations
+  are open and who they run as; a body field or an Authorization header carrying a token is no way in (the
+  closed request model answers 422 and nothing changes); overview, models, release, pipelines (a cache hit is
+  not a training), stop and resume of the kill switch, each after a confirmation step, with a hostile reason
+  that must stay text;
+* `agent`: a console that resolved nobody (started with no `--as`: read-only) is offered no operation and
+  the server refuses its writes; a token is not a credential on either console.
 
-The anonymous view of every screen is the subject of Y10 (`test_y10_console_open_read.py`).
+Every screen of both consoles is the subject of Y10 (`test_y10_console_open_read.py`) and of Y23
+(`test_y23_console_m9_e2e.py` for what M9 added).
 
 What a real browser adds over the jsdom tests of the views (Y04, Y05): the cookie flags as the browser keeps
 them, the response headers it receives, the CSP it enforces, real `fetch` and navigation, focus and layout
@@ -83,6 +82,7 @@ def toolchain_or_fail() -> e2e.Toolchain:
 class Flow:
     project: e2e.FixtureProject
     console: e2e.ConsoleProcess
+    read_only: e2e.ConsoleProcess  # the same project, started with no `--as`: it resolves nobody
     run: e2e.PlaywrightRun
     toolchain: e2e.Toolchain
 
@@ -95,12 +95,14 @@ def flow(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Flow]:
     work = tmp_path_factory.mktemp("y07-e2e")
     project: e2e.FixtureProject | None = None
     console: e2e.ConsoleProcess | None = None
+    read_only: e2e.ConsoleProcess | None = None
     try:
         stack = e2e.prepare_stack(
             CONSOLE, work, base_env=dict(os.environ), template=shared_template(tmp_path_factory)
         )
         assert not isinstance(stack, e2e.Refusal), stack.text()
         project, console = stack
+        read_only = e2e.start_console(project, work, operate_as=None, name="console-read-only")
         run = e2e.run_playwright(
             CONSOLE,
             base_url=console.base_url,
@@ -109,9 +111,12 @@ def flow(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Flow]:
             specs=("flow.spec.ts", "agent.spec.ts"),
             timeout_s=300,
             secrets=project.secrets(),
+            read_only_base_url=read_only.base_url,
         )
-        yield Flow(project, console, run, tool)
+        yield Flow(project, console, read_only, run, tool)
     finally:
+        if read_only is not None:
+            read_only.stop()
         if console is not None:
             console.stop()
         if project is not None:
@@ -127,12 +132,12 @@ def test_the_main_flow_passes_in_a_real_chromium(flow: Flow, record_property: An
     assert run.problems(("flow.spec.ts", "agent.spec.ts")) == [], run.output[-3000:]
     titles = {r.title for r in run.results}
     assert any(
-        t.startswith("anonymous, sign in, overview, models, release, pipelines, stop and resume")
+        t.startswith("overview, models, release, pipelines, stop and resume with a confirmation each")
         for t in titles
-    )
-    assert any("wrong token is refused" in t for t in titles)
-    assert any("agent role reads everything" in t for t in titles)
-    assert any("no session is refused every write" in t for t in titles)
+    ), titles
+    assert any(t.startswith("a request that carries a secret in its body is no way in") for t in titles)
+    assert any(t.startswith("a console that resolved nobody reads everything") for t in titles)
+    assert any(t.startswith("a token is not a credential here") for t in titles)
     # the engine is the real chromium of Playwright's browser cache, not a DOM emulation
     assert {r.project for r in run.results} == {"chromium"}
     assert flow.toolchain.chromium == e2e._browser_revisions(CONSOLE)["chromium"]
@@ -151,15 +156,14 @@ def test_stop_and_resume_reached_the_ledger_and_the_audit_chain_still_verifies(f
         assert trail.verify() == []
         rows = [r for r in trail.entries(kind=act.AUDIT_KIND) if r.outcome in ("allow", "done", "recorded")]
         kinds = [(r.actor_id, r.detail.get("operation")) for r in rows]
-        # the anonymous viewer is never an actor: the refused writes of the browser with no session (the
-        # agent
-        # spec, the replay of an ended session in the flow) are not recorded as anyone's
-        assert all(e.actor_id != "(anonymous)" for e in trail.entries())
+        # a reader and a refused request are never an actor: no row names anyone but the console's subject
+        assert all(e.actor_id in ("operator", None) for e in trail.entries(kind=act.AUDIT_KIND))
     finally:
         conn.close()
     assert ("operator", "stop") in kinds and ("operator", "resume") in kinds, kinds
     for row in rows:
         assert row.actor_role == "model_operator"
+        assert row.detail["via"] == "console_open", "the row does not say how the write came"
     db = sqlite3.connect(paths.control_db)
     try:
         flag = db.execute("SELECT value, set_by FROM flags WHERE name = 'stop'").fetchone()
@@ -176,8 +180,9 @@ def test_the_console_process_output_holds_no_token_and_no_canary(flow: Flow) -> 
     assert flow.run.problems(("flow.spec.ts",)) == []
     log = flow.console.raw_output()
     assert "console listening on http://127.0.0.1:" in log
-    assert e2e.scan_texts({"console.log": log}, flow.project.secrets()) == []
-    assert "Traceback" not in log
+    texts = {"console.log": log, "console-read-only.log": flow.read_only.raw_output()}
+    assert e2e.scan_texts(texts, flow.project.secrets()) == []
+    assert "Traceback" not in log and "Traceback" not in texts["console-read-only.log"]
     # every request of the run came from the browser to the loopback console and nothing else was served
     assert re.findall(r"HTTP/1\.1\" 5\d\d", log) == []
 
@@ -195,14 +200,16 @@ def test_the_playwright_report_is_the_evidence_not_the_exit_code_alone(flow: Flo
 
 
 def test_a_failing_spec_is_reported_as_a_failure(flow: Flow, tmp_path: Path) -> None:
-    """Wrong tokens (the browser cannot sign in): the run must come back failed, not as a pass."""
+    """The specs run against a console that is not there: the run must come back failed, not as a pass."""
+    nowhere = f"http://{e2e.LOOPBACK}:{e2e.free_port()}"
     run = e2e.run_playwright(
         CONSOLE,
-        base_url=flow.console.base_url,
-        tokens={"human": "fct_not-a-token-0123456789abcdef", "agent": "fct_not-a-token-0123456789abcdef"},
+        base_url=nowhere,
+        tokens={},
         out_dir=tmp_path / "bad",
         specs=("agent.spec.ts",),
         timeout_s=200,
+        read_only_base_url=nowhere,
     )
     assert run.returncode != 0
     problems = run.problems(("agent.spec.ts",))
@@ -327,40 +334,49 @@ def test_what_the_browser_saw_on_the_wire_and_in_its_console_holds_no_secret(flo
     """Every answer of the console the flow's browser received (status, headers, cookies, body) and
     every console
     message, scanned as the DOM is: canaries, tokens, shapes of a leak, in any of their encoded forms."""
-    assert flow.run.problems(("flow.spec.ts", "agent.spec.ts")) == []
+    both = ("flow.spec.ts", "agent.spec.ts")
+    assert flow.run.problems(both) == []
     records = e2e.read_network(flow.run.out_dir)
     assert {k.removeprefix("net/").removesuffix(".json") for k in records} == {
-        "flow-wrong-token",
+        "flow-token-field",
         "flow-main",
-        "agent",
-        "agent-anonymous",
+        "agent-read-only",
+        "agent-token",
     }
-    assert (
-        e2e.network_problems(
-            flow.run.out_dir, minimum_files=4, labels=e2e.net_labels(("flow.spec.ts", "agent.spec.ts"))
-        )
-        == []
-    )
+    assert e2e.network_problems(flow.run.out_dir, minimum_files=4, labels=e2e.net_labels(both)) == []
     parsed = {k: json.loads(v) for k, v in records.items()}
     paths = {r["url"].split("?")[0] for rec in parsed.values() for r in rec["responses"]}
     assert {"/api/me", "/api/overview", "/api/candidates", "/api/releases", "/api/pipelines"} <= paths
     assert "/api/operations/kill-switch/stop" in paths and "/api/operations/kill-switch/resume" in paths
-    # the first answer to the browser that opened the console is the anonymous viewer's (no sign-in wall),
-    # and the
-    # same browser is a signed-in operator only after it typed the token
-    me = [
-        json.loads(r["body"])
-        for r in parsed["net/flow-main.json"]["responses"]
-        if r["url"] in ("/api/me", "/api/session") and r["status"] == 200 and r["method"] in ("GET", "POST")
-    ]  # (the sign-in answers with the profile too)
-    assert me[0]["authenticated"] is False and me[0]["actor_id"] == "(anonymous)" and me[0]["role"] is None
-    assert any(m["authenticated"] is True and m["actor_id"] == "operator" for m in me)
-    # and the sign-out put the viewer back to anonymous: the last profile the browser was told is anonymous
-    assert me[-1]["authenticated"] is False
+    # there is no session route: nothing the browser asked or was answered is one
+    assert not [p for p in paths if "session" in p or "login" in p or "logout" in p], paths
+
+    def profiles(label: str) -> list[dict[str, Any]]:
+        return [
+            json.loads(r["body"])
+            for r in parsed[f"net/{label}.json"]["responses"]
+            if r["url"] == "/api/me" and r["status"] == 200
+        ]
+
+    # the operating console tells the browser who its operations run as, every time it is asked
+    operating = profiles("flow-main")
+    assert operating and all(m["can_operate"] is True and m["actor_id"] == "operator" for m in operating)
+    assert all("token" not in m and "authenticated" not in m for m in operating)
+    # the console that resolved nobody says why and offers nothing
+    read_only = profiles("agent-read-only")
+    assert read_only and all(
+        m["can_operate"] is False and m["reason"] == "several_human_actors" for m in read_only
+    )
+    assert all(m["actor_id"] is None and m["role"] is None for m in read_only)
     for rec in parsed.values():
         for r in rec["responses"]:
+            if "x-e2e-unread" in r["headers"]:  # (the page closed while its headers were being read)
+                continue
             assert "access-control-allow-origin" not in r["headers"], r["url"]
             assert "default-src 'self'" in r["headers"].get("content-security-policy", ""), r["url"]
+            # the one cookie of the console is the CSRF value (no session cookie exists)
+            cookies = [c for c in r["headers"].get("set-cookie", "").split("\n") if c]
+            assert all(c.startswith("fct_csrf_") for c in cookies), (r["url"], cookies)
     assert e2e.scan_texts(records, flow.project.secrets()) == []
 
 

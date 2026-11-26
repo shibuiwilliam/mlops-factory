@@ -1,6 +1,10 @@
+import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Measure, Row, SourceItem } from "../api/client";
+import type { TermId } from "../glossary";
 import { ErrorPanel } from "./ErrorPanel";
+import { Heading } from "./Heading";
+import { InfoChip } from "./InfoChip";
 import { FreshnessBar, type Stamped } from "./FreshnessBar";
 import { MeasureValue } from "./MeasureValue";
 import { Pager } from "./Pager";
@@ -29,23 +33,31 @@ export interface PageLike extends Stamped {
 export function PagedRowsPanel<T extends PageLike>({
   id,
   title,
+  term,
   query,
   page,
   note,
   showFreshness = true,
+  chart,
 }: {
   id: string;
   title: string;
+  /** The glossary entry of what the list is (the chip next to its heading). */
+  term: TermId;
   query: UseQueryResult<T>;
   page: PageState;
   note?: string;
   /** false when the screen already shows the freshness of this same query above */
   showFreshness?: boolean;
+  /** A chart of the rows of THIS page, drawn from the answer the list shows, inside the panel: under its freshness (and STALE) marker. */
+  chart?: (data: T) => ReactNode;
 }) {
   const data = query.data;
   return (
     <section aria-labelledby={`${id}-title`} className="panel" data-panel={id}>
-      <h3 id={`${id}-title`}>{title}</h3>
+      <Heading level={3} id={`${id}-title`} term={term}>
+        {title}
+      </Heading>
       {note === undefined ? null : <p className="hint">{note}</p>}
       {page.invalid === null ? null : (
         <p className="notice notice-warn" role="note" data-invalid-page="true">
@@ -69,12 +81,14 @@ export function PagedRowsPanel<T extends PageLike>({
               className={(measuredNumber(data.refused) ?? 0) > 0 ? "notice notice-warn" : undefined}
               data-refused-count="true"
             >
-              Refused rows on this page: <MeasureValue measure={data.refused} />
+              Refused rows on this page:
+              <InfoChip term="metric.refused" /> <MeasureValue measure={data.refused} />
               {(measuredNumber(data.refused) ?? 0) > 0
                 ? " (stored rows that cannot be verified or read; they are listed as refused rows)"
                 : null}
             </p>
           )}
+          {chart === undefined || data.items === null ? null : chart(data)}
           {data.items === null ? (
             <UnreadablePanel what={title} reason={data.total} />
           ) : data.items.length === 0 ? (

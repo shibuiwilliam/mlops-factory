@@ -1,0 +1,71 @@
+# Task T09 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: T09
+title: M9の全件回帰検査
+milestone: M9
+depends_on:
+- H11
+- Y12
+- Y13
+- Y14
+- Y15
+- Y16
+- Y17
+- Y18
+- Y19
+- Y20
+- Y22
+- Y23
+- K07
+status: done
+kind: regression
+owner_role: agent
+allowed_paths: []
+inputs:
+- docs/dev/adr/0033-task-scoped-verification.md
+- docs/dev/adr/0073-console-usability.md
+- docs/dev/plan/m9.md
+- docs/dev/runbooks/parallel-development.md
+outputs:
+- オフラインの全件検査と静的検査の証拠（tasks/evidence/T09.json）
+acceptance_scenarios:
+- id: T09-S1
+  description: 単体・性質検査がすべて通る
+  checks:
+  - tests/unit/
+  - tests/property/
+- id: T09-S2
+  description: 統合検査がすべて通る
+  checks:
+  - tests/integration/
+- id: T09-S3
+  description: 故障注入シナリオがすべて通る
+  checks:
+  - tests/scenarios/
+- id: T09-S4
+  description: security検査がすべて通る
+  checks:
+  - tests/security/
+verify_commands:
+- name: pytest (offline, all tiers)
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests
+- name: factory check (format, lint, types, schema drift)
+  kind: factory
+  args:
+  - check
+  - --workers
+  - '8'
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/T09.json
+notes:
+- 編集が止まった状態で、負荷の低いときに単独で実行する（ADR-0064。T07の所要はmemoryの通り）
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient } from "./client";
 import { ApiError } from "./errors";
-import { ANONYMOUS, CSRF, HEALTH, ME, json, scriptedFetch } from "../testing";
+import { CSRF, HEALTH, ME, ME_AUTO, NO_ACTOR, json, scriptedFetch } from "../testing";
 
 async function failure(promise: Promise<unknown>): Promise<ApiError> {
   try {
@@ -13,52 +13,89 @@ async function failure(promise: Promise<unknown>): Promise<ApiError> {
   throw new Error("the call was expected to fail");
 }
 
-describe("login", () => {
-  it("posts the token once as JSON, same-origin, without a CSRF header", async () => {
-    const { fetch, calls } = scriptedFetch({ "POST /api/session": () => json(200, ME) });
-    const me = await createApiClient(fetch).login("tok-123");
-    expect(me.actor_id).toBe("alice");
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.body).toBe(JSON.stringify({ token: "tok-123" }));
+describe("the client has no login", () => {
+  it("offers no sign-in, no sign-out and no permit operation", () => {
+    const api = createApiClient(scriptedFetch({}).fetch) as unknown as Record<string, unknown>;
+    for (const name of ["login", "logout", "previewPermit", "issuePermit", "revokePermit"]) {
+      expect(api[name], name).toBeUndefined();
+    }
+  });
+
+  it("sends nothing to a session route, ever", async () => {
+    const { fetch, calls } = scriptedFetch({ "GET /api/me": () => json(200, ME) });
+    await createApiClient(fetch).me();
+    expect(calls.map((c) => c.url).join(" ")).not.toContain("/api/session");
+  });
+});
+
+describe("who the operations run as (GET /api/me)", () => {
+  it("reads an operating actor", async () => {
+    const { fetch, calls } = scriptedFetch({ "GET /api/me": () => json(200, ME) });
+    const me = await createApiClient(fetch).me();
+    expect(me).toMatchObject({ can_operate: true, actor_id: "alice", role: "reviewer", reason: null, remedies: [] });
     expect(calls[0]?.credentials).toBe("same-origin");
-    expect(calls[0]?.headers["Content-Type"]).toBe("application/json");
-    expect(Object.keys(calls[0]?.headers ?? {}).map((k) => k.toLowerCase())).not.toContain("x-csrf-token");
+    expect(calls[0]?.headers["X-CSRF-Token"]).toBeUndefined();
   });
 
-  it("never puts the token in the URL or in a later call", async () => {
-    const { fetch, calls } = scriptedFetch({
-      "POST /api/session": () => json(200, ME),
-      "GET /api/me": () => json(200, ME),
-    });
-    const api = createApiClient(fetch);
-    await api.login("tok-secret");
-    await api.me();
-    expect(calls.map((c) => c.url).join(" ")).not.toContain("tok-secret");
-    expect(JSON.stringify(calls[1])).not.toContain("tok-secret");
+  it("reads an actor the console chose itself", async () => {
+    const { fetch } = scriptedFetch({ "GET /api/me": () => json(200, ME_AUTO) });
+    expect((await createApiClient(fetch).me()).auto_selected).toBe(true);
   });
 
-  it("maps a refused token to an unauthenticated error with the console's code", async () => {
-    const { fetch } = scriptedFetch({
-      "POST /api/session": () =>
-        json(401, { error: "invalid_credentials", reasons: ["the token is not a registered actor's"] }),
-    });
-    const error = await failure(createApiClient(fetch).login("bad"));
-    expect(error.kind).toBe("unauthenticated");
-    expect(error.status).toBe(401);
-    expect(error.code).toBe("invalid_credentials");
+  it("reads a console that resolved nobody: the reason and the commands that fix it", async () => {
+    const { fetch } = scriptedFetch({ "GET /api/me": () => json(200, NO_ACTOR) });
+    const me = await createApiClient(fetch).me();
+    expect(me).toMatchObject({ can_operate: false, read_only: true, actor_id: null, role: null, reason: "no_actor_registered" });
+    expect(me.remedies).toContain("factory permit actor-add");
+  });
+
+  const contradictory: [string, object][] = [
+    ["can operate without a role", { ...ME, role: null }],
+    ["can operate and is read-only", { ...ME, read_only: true }],
+    ["can operate and gives a reason", { ...ME, reason: "no_human_actor" }],
+    ["cannot operate and names an actor", { ...NO_ACTOR, actor_id: "alice" }],
+    ["cannot operate and is not read-only", { ...NO_ACTOR, read_only: false }],
+    ["cannot operate and gives no reason", { ...NO_ACTOR, reason: null }],
+    ["gives a reason this client does not know", { ...NO_ACTOR, reason: "because" }],
+    ["still has the pre-M9 fields only", { actor_id: "alice", role: "reviewer", read_only: false, expires_in_s: 900, authenticated: true }],
+  ];
+  it.each(contradictory)("refuses an answer that %s (it would show controls the console refuses)", async (_name, body) => {
+    const { fetch } = scriptedFetch({ "GET /api/me": () => json(200, body) });
+    const error = await failure(createApiClient(fetch).me());
+    expect(error.kind).toBe("unexpected");
+    expect(error.code).toBe("bad_response_shape");
   });
 });
 
 describe("CSRF", () => {
-  it("fetches the CSRF value once and sends it on an unsafe call", async () => {
+  const JOB = { request_id: "job-0123456789abcdef", reason: "maintenance window", job_id: "job-0123456789abcdef" };
+  const done = () =>
+    json(200, { operation: "cancel_job", outcome: "done", at: "2026-11-23T09:00:00Z", target: null, result: null, jobs_handled: null });
+
+  it("fetches the CSRF value once and sends it, with the cookie, on a write", async () => {
     const { fetch, calls } = scriptedFetch({
       "GET /api/csrf": () => json(200, CSRF),
-      "DELETE /api/session": () => json(200, { status: "ok" }),
+      "POST /api/operations/jobs/cancel": done,
     });
-    await createApiClient(fetch).logout();
-    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET /api/csrf", "DELETE /api/session"]);
+    const api = createApiClient(fetch);
+    await api.cancelJob(JOB);
+    await api.cancelJob(JOB);
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "GET /api/csrf",
+      "POST /api/operations/jobs/cancel",
+      "POST /api/operations/jobs/cancel",
+    ]);
     expect(calls[1]?.headers["X-CSRF-Token"]).toBe(CSRF.csrf);
     expect(calls[1]?.credentials).toBe("same-origin");
+  });
+
+  it("sends nothing but the documented fields in a write body: no credential", async () => {
+    const { fetch, calls } = scriptedFetch({
+      "GET /api/csrf": () => json(200, CSRF),
+      "POST /api/operations/jobs/cancel": done,
+    });
+    await createApiClient(fetch).cancelJob(JOB);
+    expect(JSON.parse(calls[1]?.body ?? "{}")).toEqual(JOB);
   });
 
   it("sends no CSRF header on a safe call", async () => {
@@ -68,83 +105,69 @@ describe("CSRF", () => {
     expect(calls[0]?.headers["X-CSRF-Token"]).toBeUndefined();
   });
 
-  it("forgets the CSRF value after a refusal, so the next call asks again", async () => {
+  it("fetches the value again after csrf_invalid and sends the write once more with the same request id", async () => {
     let csrfCalls = 0;
-    const { fetch } = scriptedFetch({
-      "GET /api/csrf": () => {
-        csrfCalls += 1;
-        return json(200, CSRF);
-      },
-      "DELETE /api/session": () => json(403, { error: "csrf_invalid", reasons: ["wrong CSRF token"] }),
-    });
-    const api = createApiClient(fetch);
-    const error = await failure(api.logout());
-    expect(error.kind).toBe("forbidden");
-    expect(error.code).toBe("csrf_invalid");
-    await failure(api.logout());
-    expect(csrfCalls).toBe(2);
-  });
-});
-
-describe("an answer of login that is not a sign-in", () => {
-  it("is refused when the console answers with the anonymous viewer", async () => {
-    const { fetch } = scriptedFetch({ "POST /api/session": () => json(200, ANONYMOUS) });
-    const error = await failure(createApiClient(fetch).login("tok"));
-    expect(error.kind).toBe("unexpected");
-    expect(error.code).toBe("bad_response_shape");
-  });
-});
-
-describe("the CSRF value belongs to one session", () => {
-  const JOB = { token: "tok", request_id: "job-0123456789abcdef", reason: "maintenance window", job_id: "job-0123456789abcdef" };
-  const done = () =>
-    json(200, {
-      operation: "cancel_job", outcome: "done", at: "2026-11-23T09:00:00Z", target: null, result: null, permit_id: null,
-      permit_digest: null, expires_at: null, candidate: null, evaluation_report: null, jobs_handled: null,
-    });
-  function scripted() {
-    let csrfCalls = 0;
-    const script = scriptedFetch({
+    let writes = 0;
+    const { fetch, calls } = scriptedFetch({
       "GET /api/csrf": () => {
         csrfCalls += 1;
         return json(200, { csrf: String(csrfCalls).repeat(43), header: "X-CSRF-Token" });
       },
-      "POST /api/operations/jobs/cancel": done,
-      "POST /api/session": () => json(200, ME),
-      "DELETE /api/session": () => json(200, { status: "ok" }),
+      "POST /api/operations/jobs/cancel": (call) => {
+        writes += 1;
+        return call.headers["X-CSRF-Token"] === "2".repeat(43)
+          ? done()
+          : json(403, { error: "csrf_invalid", reasons: ["a missing or wrong CSRF value"] });
+      },
     });
-    return { ...script, csrfCalls: () => csrfCalls };
-  }
-
-  it("is not reused after sign out: the next write asks for a new one", async () => {
-    const { fetch, calls, csrfCalls } = scripted();
-    const api = createApiClient(fetch);
-    await api.cancelJob(JOB);
-    expect(csrfCalls()).toBe(1);
-    await api.logout();
-    expect(csrfCalls()).toBe(1); // sign out used the held value
-    await api.cancelJob(JOB);
-    expect(csrfCalls()).toBe(2);
-    const writes = calls.filter((c) => c.url === "/api/operations/jobs/cancel");
-    expect(writes[0]?.headers["X-CSRF-Token"]).toBe("1".repeat(43));
-    expect(writes[1]?.headers["X-CSRF-Token"]).toBe("2".repeat(43));
+    const result = await createApiClient(fetch).cancelJob(JOB);
+    expect(result.outcome).toBe("done");
+    expect(csrfCalls).toBe(2);
+    expect(writes).toBe(2);
+    const bodies = calls.filter((c) => c.method === "POST").map((c) => c.body);
+    expect(bodies[0]).toBe(bodies[1]); // the same request id and content: a replay can never act twice
   });
 
-  it("is not reused after a sign-in as another session: the first write asks for a new one", async () => {
-    const { fetch, calls, csrfCalls } = scripted();
-    const api = createApiClient(fetch);
-    await api.cancelJob(JOB);
-    await api.login("another-token");
-    await api.cancelJob(JOB);
-    expect(csrfCalls()).toBe(2);
-    const writes = calls.filter((c) => c.url === "/api/operations/jobs/cancel");
-    expect(writes[1]?.headers["X-CSRF-Token"]).toBe("2".repeat(43));
+  it("retries a csrf_invalid once, not forever: the second refusal is shown", async () => {
+    let writes = 0;
+    const { fetch } = scriptedFetch({
+      "GET /api/csrf": () => json(200, CSRF),
+      "POST /api/operations/jobs/cancel": () => {
+        writes += 1;
+        return json(403, { error: "csrf_invalid", reasons: ["a missing or wrong CSRF value"] });
+      },
+    });
+    const error = await failure(createApiClient(fetch).cancelJob(JOB));
+    expect(error.kind).toBe("forbidden");
+    expect(error.code).toBe("csrf_invalid");
+    expect(writes).toBe(2);
+  });
+
+  it("does not retry any other refusal (a 403 of the policy, a 409, a 503)", async () => {
+    for (const [status, code] of [
+      [403, "policy_denied"],
+      [403, "no_operating_subject"],
+      [409, "idempotency_conflict"],
+      [503, "audit_unavailable"],
+    ] as const) {
+      let writes = 0;
+      const { fetch } = scriptedFetch({
+        "GET /api/csrf": () => json(200, CSRF),
+        "POST /api/operations/jobs/cancel": () => {
+          writes += 1;
+          return json(status, { error: code, reasons: ["why"] });
+        },
+      });
+      const error = await failure(createApiClient(fetch).cancelJob(JOB));
+      expect(error.status).toBe(status);
+      expect(error.code).toBe(code);
+      expect(writes, code).toBe(1);
+    }
   });
 });
 
 describe("error states are explicit", () => {
   const cases: [number, string][] = [
-    [401, "unauthenticated"],
     [403, "forbidden"],
     [408, "timeout"],
     [429, "rate_limited"],
@@ -157,6 +180,13 @@ describe("error states are explicit", () => {
     expect(error.kind).toBe(kind);
     expect(error.status).toBe(status);
     expect(error.reasons).toEqual(["why"]);
+  });
+
+  it("has no kind for a missing login: a 401 is an answer this client does not understand", async () => {
+    const { fetch } = scriptedFetch({ "GET /api/me": () => json(401, { error: "unauthenticated", reasons: [] }) });
+    const error = await failure(createApiClient(fetch).me());
+    expect(error.kind).toBe("unexpected");
+    expect(error.status).toBe(401);
   });
 
   it("a connection failure is a network error, not a success", async () => {

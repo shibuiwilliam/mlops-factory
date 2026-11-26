@@ -7,9 +7,18 @@ import { FreshnessBar } from "../components/FreshnessBar";
 import { MeasureValue } from "../components/MeasureValue";
 import { Pager } from "../components/Pager";
 import { SourcesPanel } from "../components/SourcesPanel";
-import { StatusBadge, timeText } from "../components/StatusBadge";
+import { StatusBadge } from "../components/StatusBadge";
+import { Time } from "../format";
 import { UnreadablePanel } from "../components/UnreadablePanel";
-import { useFilter, usePageState } from "../components/usePage";
+import { usePageState } from "../components/usePage";
+import { Heading } from "../components/Heading";
+import { useCaseFilter } from "../scope/useScope";
+import { InfoChip, LegendScope } from "../components/InfoChip";
+import { Col } from "../components/Col";
+import { Fact } from "../components/Fact";
+import { ResourceLink } from "../links/ResourceLink";
+import { measuredNumber } from "../components/measure";
+import { StageFlowOf } from "../charts/placed/Stages";
 
 const STAGE_NOTE: Record<StageItem["status"], string> = {
   pending: "not started",
@@ -21,59 +30,97 @@ const STAGE_NOTE: Record<StageItem["status"], string> = {
   unknown: "status not recognised (not shown as a failure)",
 };
 
-function StageTable({ workflow }: { workflow: WorkflowItem }) {
+/** The ledger jobs a workflow's stages ran that the screen KNOWS exist: a stage that has a measured wall time read its job's record. */
+function jobsKnownFromStages(workflow: WorkflowItem): ReadonlySet<string> {
+  const known = new Set<string>();
+  for (const stage of workflow.stages) {
+    if (stage.job_id !== null && stage.job_id !== undefined && measuredNumber(stage.wall_seconds) !== null) known.add(stage.job_id);
+  }
+  return known;
+}
+
+function StageTable({ workflow, knownJobs }: { workflow: WorkflowItem; knownJobs: ReadonlySet<string> }) {
   return (
-    <table className="rows" data-workflow={workflow.workflow_id}>
-      <caption>Stages of {workflow.workflow_id}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Stage</th>
-          <th scope="col">Status</th>
-          <th scope="col">Trained</th>
-          <th scope="col">Cache key</th>
-          <th scope="col">Time</th>
-          <th scope="col">Peak memory</th>
-          <th scope="col">Reason</th>
-        </tr>
-      </thead>
-      <tbody>
-        {workflow.stages.map((stage) => (
-          <tr key={stage.stage} data-stage={stage.stage} data-stage-status={stage.status}>
-            <th scope="row">{stage.stage}</th>
-            <td>
-              <StatusBadge status={stage.status} /> <span className="hint">{STAGE_NOTE[stage.status]}</span>
-            </td>
-            <td>{stage.trained ? "yes: a new training ran" : "no"}</td>
-            <td>
-              {stage.cache_key_digest === null || stage.cache_key_digest === undefined ? (
-                <span className="none">not recorded</span>
-              ) : (
-                <DigestText digest={stage.cache_key_digest} />
-              )}
-            </td>
-            <td>
-              <MeasureValue measure={stage.wall_seconds} />
-            </td>
-            <td>
-              <MeasureValue measure={stage.peak_rss_mib} />
-            </td>
-            <td>
-              {stage.reason === null || stage.reason === undefined ? "none" : stage.reason.replaceAll("_", " ")}
-              {stage.quarantined ? <span className="flag flag-refused"> outputs quarantined</span> : null}
-              {stage.job_id === null || stage.job_id === undefined ? null : <span className="hint"> job {stage.job_id}</span>}
-            </td>
+    <LegendScope>
+      <table className="rows" data-workflow={workflow.workflow_id}>
+        <caption>Stages of {workflow.workflow_id}</caption>
+        <thead>
+          <tr>
+            <Col term="field.stage">Stage</Col>
+            <Col term="field.status">Status</Col>
+            <Col term="field.trained">Trained</Col>
+            <Col term="field.cache_key">Cache key</Col>
+            <Col term="metric.wall_seconds">Time</Col>
+            <Col term="metric.peak_rss_mib">Peak memory</Col>
+            <Col term="field.reason">Reason</Col>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {workflow.stages.map((stage) => (
+            <tr key={stage.stage} data-stage={stage.stage} data-stage-status={stage.status}>
+              <th scope="row">{stage.stage}</th>
+              <td>
+                <StatusBadge status={stage.status} /> <span className="hint">{STAGE_NOTE[stage.status]}</span>
+              </td>
+              <td>{stage.trained ? "yes: a new training ran" : "no"}</td>
+              <td>
+                {stage.cache_key_digest === null || stage.cache_key_digest === undefined ? (
+                  <span className="none">not recorded</span>
+                ) : (
+                  <DigestText digest={stage.cache_key_digest} />
+                )}
+              </td>
+              <td>
+                <MeasureValue measure={stage.wall_seconds} />
+              </td>
+              <td>
+                <MeasureValue measure={stage.peak_rss_mib} />
+              </td>
+              <td>
+                {stage.reason === null || stage.reason === undefined ? "none" : stage.reason.replaceAll("_", " ")}
+                {stage.quarantined ? <span className="flag flag-refused"> outputs quarantined</span> : null}
+                {stage.job_id === null || stage.job_id === undefined ? null : (
+                  <span className="hint">
+                    {" "}
+                    job{" "}
+                    <ResourceLink
+                      kind="job"
+                      id={stage.job_id}
+                      unreadable={knownJobs.has(stage.job_id) ? undefined : "this job's record was not read, so its page is not known to exist"}
+                    />
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </LegendScope>
   );
 }
 
-function Workflow({ workflow }: { workflow: WorkflowItem }) {
+/**
+ * One workflow: its facts and its stages. In the list its id is a link to the workflow's own screen (`self` false); on
+ * that screen it is the page itself. `knownJobs` are the ledger jobs of its stages that are known to exist (a link to a
+ * job that may not exist would be a dead link, so the others are text with the reason).
+ */
+export function WorkflowCard({
+  workflow,
+  self = false,
+  knownJobs,
+}: {
+  workflow: WorkflowItem;
+  self?: boolean;
+  knownJobs?: ReadonlySet<string>;
+}) {
+  const jobs = knownJobs ?? jobsKnownFromStages(workflow);
+  const name = self ? <code>{workflow.workflow_id}</code> : <ResourceLink kind="workflow" id={workflow.workflow_id} />;
   if (workflow.integrity === "unreadable") {
     return (
       <article className="panel" data-workflow-card={workflow.workflow_id} data-integrity="unreadable">
-        <h4>{workflow.workflow_id}</h4>
+        <Heading level={4} term="concept.workflow">
+          {self ? workflow.workflow_id : name}
+        </Heading>
         <p className="notice notice-unreadable" role="note">
           Unreadable: the recorded facts of this workflow cannot be read, so nothing is shown for it.
         </p>
@@ -82,52 +129,57 @@ function Workflow({ workflow }: { workflow: WorkflowItem }) {
   }
   return (
     <article className="panel" data-workflow-card={workflow.workflow_id} data-workflow-status={workflow.status}>
-      <h4>
-        <code>{workflow.workflow_id}</code> <StatusBadge status={workflow.status} />
-      </h4>
+      <Heading level={4} term="concept.workflow">
+        {name} <StatusBadge status={workflow.status} />
+      </Heading>
       <dl className="facts">
-        <dt>Status basis</dt>
-        <dd>
+        <Fact label="Status basis" term="field.status_basis">
           {workflow.status === "running"
             ? "ledger: a stage job is active (liveness not checked: a dead worker would still show running)"
             : "last state the ledger recorded"}
-        </dd>
-        <dt>Case</dt>
-        <dd>{workflow.case ?? "not recorded"}</dd>
-        <dt>Reason</dt>
-        <dd>{workflow.reason === null || workflow.reason === undefined ? "none" : workflow.reason.replaceAll("_", " ")}</dd>
-        <dt>Attempt</dt>
-        <dd>{workflow.attempt === null || workflow.attempt === undefined ? "not recorded" : String(workflow.attempt)}</dd>
-        <dt>Started</dt>
-        <dd>{timeText(workflow.started_at)}</dd>
-        <dt>Ended</dt>
-        <dd>{timeText(workflow.ended_at)}</dd>
-        <dt>Request</dt>
-        <dd>
+        </Fact>
+        <Fact label="Case" term="field.case">
+          {workflow.case === null || workflow.case === undefined ? "not recorded" : <ResourceLink kind="case" id={workflow.case} />}
+        </Fact>
+        <Fact label="Reason" term="field.reason">
+          {workflow.reason === null || workflow.reason === undefined ? "none" : workflow.reason.replaceAll("_", " ")}
+        </Fact>
+        <Fact label="Attempt" term="metric.attempt">
+          {workflow.attempt === null || workflow.attempt === undefined ? "not recorded" : String(workflow.attempt)}
+        </Fact>
+        <Fact label="Started" term="dimension.started_at">
+          <Time value={workflow.started_at} />
+        </Fact>
+        <Fact label="Ended" term="dimension.ended_at">
+          <Time value={workflow.ended_at} />
+        </Fact>
+        <Fact label="Request" term="field.request_digest">
           {workflow.request_digest === null || workflow.request_digest === undefined ? (
             <span className="none">not recorded</span>
           ) : (
             <DigestText digest={workflow.request_digest} />
           )}
-        </dd>
-        <dt>New trainings</dt>
-        <dd data-training-runs="true">
-          <MeasureValue measure={workflow.training_runs} />
-        </dd>
-        <dt>Cache hits</dt>
-        <dd data-cache-hits="true">
-          <MeasureValue measure={workflow.cache_hits} />
-        </dd>
-        <dt>Temporal UI</dt>
-        <dd>
+        </Fact>
+        <Fact label="New trainings" term="metric.training_runs">
+          <span data-training-runs="true">
+            <MeasureValue measure={workflow.training_runs} />
+          </span>
+        </Fact>
+        <Fact label="Cache hits" term="metric.cache_hits">
+          <span data-cache-hits="true">
+            <MeasureValue measure={workflow.cache_hits} />
+          </span>
+        </Fact>
+        <Fact label="Temporal UI" term="field.temporal_ui">
           {workflow.temporal_ui === null || workflow.temporal_ui === undefined ? (
             <span className="none">not available (see the Temporal server note above)</span>
           ) : (
             <code data-temporal-ui="true">{workflow.temporal_ui}</code>
           )}
-        </dd>
+        </Fact>
       </dl>
-      <StageTable workflow={workflow} />
+      <StageFlowOf workflow={workflow} />
+      <StageTable workflow={workflow} knownJobs={jobs} />
     </article>
   );
 }
@@ -136,9 +188,12 @@ function TemporalPanel({ data }: { data: PipelinesAnswer }) {
   const t = data.temporal;
   return (
     <section aria-labelledby="pipelines-temporal" className="panel" data-panel="temporal">
-      <h3 id="pipelines-temporal">Temporal server</h3>
+      <Heading level={3} id="pipelines-temporal" term="concept.temporal_server">
+        Temporal server
+      </Heading>
       <p data-temporal-server={t.server}>
-        Server: <StatusBadge status={t.server} />
+        Server:
+        <InfoChip term="concept.temporal_server" /> <StatusBadge status={t.server} />
         {t.note === null || t.note === undefined ? null : <span className="hint"> {t.note}</span>}
       </p>
       {t.ui_url === null || t.ui_url === undefined ? null : (
@@ -156,48 +211,66 @@ function TemporalPanel({ data }: { data: PipelinesAnswer }) {
   );
 }
 
+/** The runner record names a workflow that may be on another page of the list: it is a link only when the list holds it. */
+function knownWorkflow(data: PipelinesAnswer, id: string): string | undefined {
+  const listed = data.items?.some((w) => w.workflow_id === id && w.integrity === "ok") === true;
+  return listed ? undefined : "this workflow is not on this page of the list, so its page is not known to exist";
+}
+
 function RunnerRecords({ data }: { data: PipelinesAnswer }) {
   if (data.last_runs.length === 0) return null;
   return (
     <section aria-labelledby="pipelines-last" className="panel" data-panel="last-runs">
-      <h3 id="pipelines-last">Latest run of each case</h3>
-      <table className="rows">
-        <caption>Latest pipeline run record of each case</caption>
-        <thead>
-          <tr>
-            <th scope="col">Case</th>
-            <th scope="col">Workflow</th>
-            <th scope="col">Status</th>
-            <th scope="col">Exit code</th>
-            <th scope="col">New trainings</th>
-            <th scope="col">Time</th>
-            <th scope="col">Stages that ran</th>
-            <th scope="col">Cache hits</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.last_runs.map((r) => (
-            <tr key={r.case} data-integrity={r.integrity}>
-              <th scope="row">{r.case}</th>
-              <td>{r.workflow_id === null || r.workflow_id === undefined ? "not recorded" : <code>{r.workflow_id}</code>}</td>
-              <td>
-                <StatusBadge status={r.integrity === "unreadable" ? "unreadable" : r.status} />
-              </td>
-              <td>
-                <MeasureValue measure={r.exit_code} />
-              </td>
-              <td>
-                <MeasureValue measure={r.training_runs} />
-              </td>
-              <td>
-                <MeasureValue measure={r.wall_seconds} />
-              </td>
-              <td>{r.ran_stages.length === 0 ? "none" : r.ran_stages.join(", ")}</td>
-              <td>{r.cache_hit_stages.length === 0 ? "none" : r.cache_hit_stages.join(", ")}</td>
+      <Heading level={3} id="pipelines-last" term="concept.latest_runs">
+        Latest run of each case
+      </Heading>
+      <LegendScope>
+        <table className="rows">
+          <caption>Latest pipeline run record of each case</caption>
+          <thead>
+            <tr>
+              <Col term="field.case">Case</Col>
+              <Col term="concept.workflow">Workflow</Col>
+              <Col term="field.status">Status</Col>
+              <Col term="metric.exit_code">Exit code</Col>
+              <Col term="metric.training_runs">New trainings</Col>
+              <Col term="metric.wall_seconds">Time</Col>
+              <Col term="field.stages_ran">Stages that ran</Col>
+              <Col term="metric.cache_hits">Cache hits</Col>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.last_runs.map((r) => (
+              <tr key={r.case} data-integrity={r.integrity}>
+                <th scope="row">
+                  <ResourceLink kind="case" id={r.case} />
+                </th>
+                <td>
+                  {r.workflow_id === null || r.workflow_id === undefined ? (
+                    "not recorded"
+                  ) : (
+                    <ResourceLink kind="workflow" id={r.workflow_id} unreadable={knownWorkflow(data, r.workflow_id)} />
+                  )}
+                </td>
+                <td>
+                  <StatusBadge status={r.integrity === "unreadable" ? "unreadable" : r.status} />
+                </td>
+                <td>
+                  <MeasureValue measure={r.exit_code} />
+                </td>
+                <td>
+                  <MeasureValue measure={r.training_runs} />
+                </td>
+                <td>
+                  <MeasureValue measure={r.wall_seconds} />
+                </td>
+                <td>{r.ran_stages.length === 0 ? "none" : r.ran_stages.join(", ")}</td>
+                <td>{r.cache_hit_stages.length === 0 ? "none" : r.cache_hit_stages.join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </LegendScope>
     </section>
   );
 }
@@ -205,12 +278,14 @@ function RunnerRecords({ data }: { data: PipelinesAnswer }) {
 /** Pipelines: the Temporal server, the workflows (state, stages, cache hits, time, memory) and the latest runs. */
 export function Pipelines() {
   const page = usePageState();
-  const [caseFilter, setCaseFilter] = useFilter("case", CASE_NAMES);
-  const query = usePipelines({ limit: page.limit, offset: page.offset, case: caseFilter });
+  const { value: caseFilter, set: setCaseFilter, locked: caseLocked, forQuery: caseForQuery } = useCaseFilter();
+  const query = usePipelines({ limit: page.limit, offset: page.offset, case: caseForQuery });
   const data = query.data;
   return (
     <section aria-labelledby="pipelines-title">
-      <h2 id="pipelines-title">Pipelines</h2>
+      <Heading level={2} id="pipelines-title" term="screen.pipelines">
+        Pipelines
+      </Heading>
       <p className="hint">
         A cache hit reused an earlier result: it is not a new training and it spent no time or memory.
       </p>
@@ -218,6 +293,7 @@ export function Pipelines() {
         Case{" "}
         <select
           value={caseFilter ?? ""}
+          disabled={caseLocked}
           onChange={(event) => {
             setCaseFilter(CASE_NAMES.find((c) => c === event.target.value));
           }}
@@ -230,6 +306,7 @@ export function Pipelines() {
           ))}
         </select>
       </label>
+      <InfoChip term="control.case_filter" />
       {page.invalid === null ? null : (
         <p className="notice notice-warn" role="note" data-invalid-page="true">
           {page.invalid}
@@ -249,10 +326,13 @@ export function Pipelines() {
           <FreshnessBar query={query} data={data} />
           <TemporalPanel data={data} />
           <p data-refused-count="true">
-            Workflows that could not be read: <MeasureValue measure={data.refused} />
+            Workflows that could not be read:
+            <InfoChip term="metric.refused" /> <MeasureValue measure={data.refused} />
           </p>
           <section aria-labelledby="pipelines-workflows" className="panel" data-panel="workflows">
-            <h3 id="pipelines-workflows">Workflows</h3>
+            <Heading level={3} id="pipelines-workflows" term="concept.workflow">
+              Workflows
+            </Heading>
             {data.items === null ? (
               <UnreadablePanel what="Workflows" reason={data.total} />
             ) : data.items.length === 0 ? (
@@ -260,7 +340,7 @@ export function Pipelines() {
                 No workflow has been recorded.
               </p>
             ) : (
-              data.items.map((workflow) => <Workflow key={workflow.workflow_id} workflow={workflow} />)
+              data.items.map((workflow) => <WorkflowCard key={workflow.workflow_id} workflow={workflow} />)
             )}
             <Pager
               title="Workflows"

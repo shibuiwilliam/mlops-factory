@@ -1,33 +1,31 @@
-"""Y10-S2: the console's open read (ADR-0072), attacked over real HTTP, with no browser.
+"""Y10-S2: the console's open read (ADR-0072; no login since ADR-0073), attacked over real HTTP, no browser.
 
-Reading is open: `GET`/`HEAD` of `/api/*` and the static UI need no session, so anyone who can reach the
-console reads what it shows. This module attacks exactly that, against the real console process
-(`factory console serve`) built by `console.e2echeck.prepare_stack` over the fixture project with CANARY
-strings (fake raw SMS text, image bytes, customer history, evaluation labels, a secret, job payloads, a
-kill-switch reason) and HOSTILE markup planted where such data could live, and, over the same project, a
-second process started with `--require-login`.
+Reading is open: `GET`/`HEAD` of `/api/*` and the static UI need nothing (no session, no token: there is no
+login), so anyone who can reach the console reads what it shows. This module attacks exactly that, against the
+real console process (`factory console serve --as operator`) built by `console.e2echeck.prepare_stack` over
+the fixture project with CANARY strings (fake raw SMS text, image bytes, customer history, evaluation
+labels, a
+secret, job payloads, a kill-switch reason) and HOSTILE markup planted where such data could live.
 
-What is checked, as a viewer with no session (the "stranger"):
+What is checked, as a stranger (no cookie, no header):
 
 * NOTHING MORE, NOTHING SECRET. Every GET route of the served OpenAPI document, with valid and invalid
-  queries and paths, is answered as the signed-in human's session answers the same request (same
-  status), has the same body as the agent's view, apart from its timestamps (reading shows nothing the
-  agent's token did not), sets no cookie, carries the security headers and no `Access-Control-*`, and
-  holds no canary, actor token, hostile markup, project path or traceback.
-* NOTHING CHANGES. Every write route refuses the stranger (401 `not_authenticated`; 403 before that for
-  no or a foreign Origin, a cross-site fetch, a rebound Host), whatever the body or the headers carry (a
-  valid actor token in the body, `Authorization: Bearer`, a forged cookie, a made-up CSRF value). The
-  agent and the service, with a real session, a right Origin and CSRF value, are refused 403. Nothing is
-  recorded as an actor named "(anonymous)", and the ledger and the audit chain do not move.
+  queries and paths, is answered as a page that holds the CSRF cookie (and a request that carries an actor
+  token, which is data) is answered: same status, same body apart from its timestamps, no cookie (the CSRF
+  value's own route sets its one cookie), the security headers and no `Access-Control-*`, and no canary,
+  actor token, hostile markup, project path or traceback.
+* NOTHING CHANGES. Every write route refuses the stranger (403 `csrf_invalid`; 403 before that for no or a
+  foreign Origin, a cross-site fetch, a rebound Host), whatever the body or the headers carry (a valid actor
+  token in the body, `Authorization: Bearer`, a forged cookie, a made-up CSRF value, a made-up CSRF value
+  in the header AND the cookie). Nothing is recorded as an actor named "(anonymous)" and the ledger and the
+  audit chain do not move (the console's own `console_refused` rows aside).
 * DNS REBINDING. A request whose Host is not the console's own loopback name and port is 403 `bad_host`
   for every route, reads included (reading being open, this is the check that keeps a rebound page out),
   also over a raw socket: duplicate Host headers, an absolute request target, a missing Host, forwarded-
   host headers.
 * NORMALISATION. Encoded dot segments, double slashes, encoded slashes, backslashes, `;` parameters, NUL
   bytes and traversal toward the project's raw data never produce a leak or a 5xx.
-* `--require-login`: every read but the health check is 401, a sign-in opens reads for that session
-  only, ending the session closes them again, and the Host and write checks are the same.
-* The console processes' logs hold no secret and no server error.
+* The console process's log holds no secret and no server error.
 
 Limits, stated: loopback HTTP on one OS; the fixture is synthetic; the scan looks for the strings that
 were planted and for shapes (tokens, paths, markup), not for every conceivable leak. What a browser does
@@ -66,7 +64,6 @@ LOOPBACK = "127.0.0.1"
 EVIL_ORIGIN = "http://evil.test"
 WRONG_TOKEN = "fct_wrong-token-0123456789abcdefghijkl"
 REQUEST_MARKUP = "<script>window.__xss_request=1</script>"
-PREVIEW = "/api/operations/permits/preview"
 STOP = "/api/operations/kill-switch/stop"
 
 
@@ -76,8 +73,7 @@ STOP = "/api/operations/kill-switch/stop"
 @dataclass
 class Stack:
     project: e2e.FixtureProject
-    console: e2e.ConsoleProcess  # reading is open
-    strict: e2e.ConsoleProcess  # `--require-login`
+    console: e2e.ConsoleProcess  # reading is open; operations run as `e2e.OPERATOR`
     work: Path
 
     @property
@@ -107,7 +103,6 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
     work = tmp_path_factory.mktemp("y10-sec")
     project: e2e.FixtureProject | None = None
     console: e2e.ConsoleProcess | None = None
-    strict: e2e.ConsoleProcess | None = None
     try:
         built = e2e.prepare_stack(
             CONSOLE,
@@ -118,12 +113,10 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
         )
         assert not isinstance(built, e2e.Refusal), f"Y10 needs the built bundle, not a skip: {built.text()}"
         project, console = built
-        strict = e2e.start_console(project, work, require_login=True, name="y10-strict")
-        yield Stack(project, console, strict, work)
+        yield Stack(project, console, work)
     finally:
-        for proc in (strict, console):
-            if proc is not None:
-                proc.stop()
+        if console is not None:
+            console.stop()
         if project is not None:
             project.close()
 
@@ -208,17 +201,18 @@ def error_of(text: str) -> str | None:
     return match.group(1) if match else None
 
 
-class Session:
-    """A signed-in client of one console: its cookie and CSRF value."""
+class Page:
+    """A page of the console: it fetched the CSRF value (the cookie is kept), as the frontend does. There is
+    no login (ADR-0073); `who` only names a registered token that the scans look for."""
 
-    def __init__(self, project: e2e.FixtureProject, port: int, who: str) -> None:
+    def __init__(self, project: e2e.FixtureProject, port: int, who: str = "human") -> None:
         self.port, self.who = port, who
-        self.token = project.tokens[who]
+        self.token = project.tokens[who]  # never sent anywhere: the console takes none
         self.origin = f"http://{LOOPBACK}:{port}"
-        r = raw(port, "POST", "/api/session", headers={"Origin": self.origin}, body={"token": self.token})
-        assert r.status == 200, (who, r.status, r.text)
+        r = raw(port, "GET", "/api/csrf")
+        assert r.status == 200, (r.status, r.text)
         self.cookie = r.cookies[0].split(";", 1)[0]
-        self.csrf = raw(port, "GET", "/api/csrf", headers={"Cookie": self.cookie}).json()["csrf"]
+        self.csrf = r.json()["csrf"]
 
     def get(self, path: str, **kw: Any) -> Resp:
         return raw(self.port, "GET", path, headers={"Cookie": self.cookie, **kw.pop("headers", {})}, **kw)
@@ -231,18 +225,8 @@ class Session:
 
 
 @pytest.fixture(scope="module")
-def human(stack: Stack) -> Session:
-    return Session(stack.project, stack.port, "human")
-
-
-@pytest.fixture(scope="module")
-def agent(stack: Stack) -> Session:
-    return Session(stack.project, stack.port, "agent")
-
-
-@pytest.fixture(scope="module")
-def service(stack: Stack) -> Session:
-    return Session(stack.project, stack.port, "service")
+def human(stack: Stack) -> Page:
+    return Page(stack.project, stack.port, "human")
 
 
 # ----------------------------------------------------------------------------- what was served, what
@@ -250,7 +234,7 @@ def service(stack: Stack) -> Session:
 
 
 def served_doc(stack: Stack) -> dict[str, Any]:
-    """The OpenAPI document as a viewer with no session gets it (the document is itself a read)."""
+    """The OpenAPI document as a stranger gets it (the document is itself a read)."""
     resp = raw(stack.port, "GET", "/api/openapi.json")
     assert resp.status == 200, resp.status
     return dict(resp.json())
@@ -259,13 +243,56 @@ def served_doc(stack: Stack) -> dict[str, Any]:
 def get_routes(stack: Stack) -> list[str]:
     paths = [p for p, methods in served_doc(stack)["paths"].items() if "get" in methods]
     assert len(paths) >= 20, f"only {len(paths)} read routes are served"
-    assert {p for p in paths if "{" in p} == {"/api/candidates/{digest}"}, (
+    assert {p for p in paths if "{" in p} == {"/api/candidates/{digest}", *DETAIL_ROUTES}, (
         "a templated read route this module has no probe for"
     )
     return sorted(paths)
 
 
+# the detail routes (Y18): one resource by its id, the `by_id` class of the route table
+DETAIL_ROUTES = (
+    "/api/cases/{case}",
+    "/api/releases/{release}",
+    "/api/permits/{permit}",
+    "/api/pipelines/{workflow}",
+    "/api/experiments/{request}",
+    "/api/jobs/{job}",
+)
+
+
+def detail_ids(stack: Stack) -> dict[str, tuple[str, str, str]]:
+    """For each detail route: (an id that exists, a right-shaped id that names nothing, a wrong-shaped id)."""
+    conn = sqlite3.connect(stack.project.paths.control_db)
+    try:
+        job = conn.execute("SELECT job_id FROM jobs ORDER BY created_at LIMIT 1").fetchone()[0]
+    finally:
+        conn.close()
+    return {
+        "/api/cases/{case}": ("anomaly", "nowhere", "Nowhere"),
+        "/api/releases/{release}": (stack.project.release_id, "rel-" + "0" * 64, "rel-1"),
+        "/api/permits/{permit}": (stack.project.permits["fresh"], "permit-" + "0" * 16, "permit-xyz"),
+        "/api/pipelines/{workflow}": (
+            "pipeline-anomaly-0000000007-0000000007-000000007",
+            "pipeline-anomaly-0000000099-0000000099-000000099",
+            "pipeline-nowhere-1",
+        ),
+        "/api/experiments/{request}": ("req-y07-forecast", "req-nobody", "Not%20A%20Request"),
+        "/api/jobs/{job}": (job, "job-" + "0" * 16, "job-xyz"),
+    }
+
+
 def concrete(stack: Stack, path: str) -> list[str]:
+    if "{" in path and path != "/api/candidates/{digest}":
+        assert path in DETAIL_ROUTES, f"{path}: a templated read route this module has no probe for"
+        real, unknown, wrong = detail_ids(stack)[path]
+        head = path.split("{")[0]
+        return [
+            head + real,
+            head + unknown,
+            head + wrong,
+            head + "%3Cscript%3Ewindow.__xss_request%3D1%3C%2Fscript%3E",
+            head + "a" * 300,
+        ]
     if path != "/api/candidates/{digest}":
         return [path]
     return [
@@ -350,11 +377,15 @@ def assert_nothing_moved(stack: Stack, state: list[Any], audit: list[tuple[str, 
     rows, problems = audit_rows(stack)
     assert problems == [], problems
     assert rows[: len(audit)] == audit, "an audit row was changed or removed"
-    assert rows[len(audit) :] == [], f"a refused or read-only request left audit rows: {rows[len(audit) :]}"
-    assert all(actor != "(anonymous)" for _, _, actor in rows), (
-        "the anonymous viewer was recorded as an actor"
-    )
-    assert "(anonymous)" not in ledger_actors(stack), "the anonymous viewer was recorded as an actor"
+    assert {(k, o) for k, o, _ in rows[len(audit) :]} <= {
+        (
+            "console_refused",
+            "deny",
+        ),  # the console's own rate-limited row of a write refused on its CSRF value
+        ("console_audit_summary", "recorded"),
+    }, f"a refused or read-only request left audit rows: {rows[len(audit) :]}"
+    assert all(actor != "(anonymous)" for _, _, actor in rows), "a reader was recorded as an actor"
+    assert "(anonymous)" not in ledger_actors(stack), "a reader was recorded as an actor"
 
 
 def check_response(stack: Stack, where: str, resp: Resp, found: list[str]) -> None:
@@ -371,51 +402,34 @@ def check_response(stack: Stack, where: str, resp: Resp, found: list[str]) -> No
         assert set(resp.json()) == {"error", "reasons"}, (where, sorted(resp.json()))
 
 
-def ops_body(stack: Stack, op: str, token: str) -> dict[str, Any]:
-    """A well-formed request of each operation, with the given actor token (an attacker may hold a real
-    token)."""
-    p = stack.project
-    digest, report = p.candidates[0], p.reports[0]
+def ops_body(stack: Stack, op: str, token: str | None = None) -> dict[str, Any]:
+    """A well-formed request of each operation. The console takes no token: when one is given (an attacker may
+    hold a real one) it is put in the body as an extra field, which the console refuses as unknown."""
     shapes: dict[str, dict[str, Any]] = {
-        "stop": {"token": token, "request_id": "y10-stop-0001", "reason": "maintenance window"},
-        "resume": {"token": token, "request_id": "y10-resume-0001", "reason": "maintenance is over"},
+        "stop": {"request_id": "y10-stop-0001", "reason": "maintenance window"},
+        "resume": {"request_id": "y10-resume-0001", "reason": "maintenance is over"},
         "cancel_job": {
-            "token": token,
             "request_id": "y10-cjob-0001",
             "reason": "no longer needed",
             "job_id": "job-0123456789abcdef",
         },
         "cancel_workflow": {
-            "token": token,
             "request_id": "y10-cwf-0001",
             "reason": "the stage is stuck",
             "workflow_id": "pipeline-anomaly-0000000001-0000000001-000000001",
         },
-        "permit_preview": {"request_id": "y10-pprev-0001", "candidate": digest, "evaluation_report": report},
-        "permit_issue": {
-            "token": token,
-            "request_id": "y10-pissue-0001",
-            "candidate": digest,
-            "evaluation_report": report,
-            "case": e2e.CASE,
-            "review": digest,
-        },
-        "permit_revoke": {
-            "token": token,
-            "request_id": "y10-prevoke-0001",
-            "reason": "candidate withdrawn",
-            "permit_id": "permit-0123456789abcdef",
-        },
         "review_decide": {
-            "token": token,
             "request_id": "y10-review-0001",
-            "item_id": "item-0123456789abcdef",
+            "item_id": "ri-0123456789abcdef01234567",
             "expected_revision": 0,
             "action": "hold",
             "reason": "unsure",
         },
     }
-    return shapes[op]
+    body = dict(shapes[op])
+    if token is not None:
+        body["token"] = token
+    return body
 
 
 OPS: dict[str, str] = {
@@ -423,9 +437,6 @@ OPS: dict[str, str] = {
     "/api/operations/kill-switch/resume": "resume",
     "/api/operations/jobs/cancel": "cancel_job",
     "/api/operations/workflows/cancel": "cancel_workflow",
-    "/api/operations/permits/preview": "permit_preview",
-    "/api/operations/permits/issue": "permit_issue",
-    "/api/operations/permits/revoke": "permit_revoke",
     "/api/operations/review/decide": "review_decide",
 }
 
@@ -437,89 +448,80 @@ def test_the_write_routes_served_are_exactly_the_ones_probed(stack: Stack) -> No
         for m in methods
         if m not in ("get", "head")
     }
-    assert served == {("post", "/api/session"), ("delete", "/api/session"), *(("post", p) for p in OPS)}, (
-        "a write route this module has no probe for"
+    assert served == {("post", p) for p in OPS}, (
+        "a write route this module has no probe for (or a login/permit one)"
     )
 
 
 # ----------------------------------------------------------------------------- the open read
 
 
-def test_every_read_route_answers_a_viewer_with_no_session_and_holds_nothing_secret(
-    stack: Stack, human: Session, agent: Session
+def test_every_read_route_answers_a_stranger_like_a_page_and_holds_nothing_secret(
+    stack: Stack, human: Page
 ) -> None:
     found: list[str] = []
     n = compared = 0
     state, audit = ledger_state(stack), audit_rows(stack)[0]
+    token_headers = {"Authorization": f"Bearer {human.token}", "X-Actor-Token": human.token}
     for route in get_routes(stack):
         for path in concrete(stack, route):
             for query in QUERIES:
                 qs = "&".join(f"{k}={v}" for k, v in query.items())
                 full = path + (f"?{qs}" if qs else "")
                 anon = raw(stack.port, "GET", full)
-                check_response(stack, f"anonymous GET {route} {query}", anon, found)
-                assert anon.cookies == [], f"a read set a cookie: {route}"
-                if (
-                    route == "/api/csrf"
-                ):  # the one read that is a session's own: the CSRF value of that session
-                    assert anon.status == 401, (route, anon.status)
-                    n += 1
-                    continue
-                # reading is open and shows no more and no less than a session does
+                check_response(stack, f"stranger GET {route} {query}", anon, found)
+                # a read starts nothing; the CSRF value's own route is the one that sets (its) cookie
+                assert (anon.cookies != []) == (route == "/api/csrf"), f"cookie on a read: {route}"
+                # reading is open and shows no more and no less to a page, or to a request with a token
                 assert anon.status == human.get(full).status, (route, query, anon.status)
-                if anon.status == 200 and route != "/api/me":
-                    # ... and nothing the agent's token (the least-privileged session) did not show: the same
-                    # body (values and rows, not only types), apart from the moment of the read
-                    assert stable(anon.json()) == stable(agent.get(full).json()), (route, query)
+                if anon.status == 200:
                     assert stable(anon.json()) == stable(human.get(full).json()), (route, query)
+                    with_token = raw(stack.port, "GET", full, headers=token_headers)
+                    assert stable(with_token.json()) == stable(anon.json()), (route, query)
+                    assert human.token not in with_token.everything()
                     compared += 1
                 n += 1
     assert n >= 150, f"only {n} reads were made"
-    assert compared >= 80, f"only {compared} bodies were compared with a session's"
+    assert compared >= 80, f"only {compared} bodies were compared"
     assert found == [], found[:10]
     assert_nothing_moved(stack, state, audit)
 
 
-def test_the_viewer_with_no_session_is_anonymous_read_only_and_not_a_session(
-    stack: Stack, human: Session
+def test_me_says_who_the_operations_run_as_whatever_credential_a_read_carries(
+    stack: Stack, human: Page
 ) -> None:
     port = stack.port
     me = raw(port, "GET", "/api/me")
     assert me.status == 200 and me.cookies == []
     body = me.json()
-    assert (body["authenticated"], body["role"], body["read_only"], body["actor_id"]) == (
-        False,
-        None,
+    assert (body["can_operate"], body["actor_id"], body["role"], body["read_only"]) == (
         True,
-        "(anonymous)",
+        e2e.OPERATOR,
+        "model_operator",
+        False,
     )
-    signed = human.get("/api/me").json()
-    assert (
-        signed["authenticated"] is True and signed["role"] is not None and signed["actor_id"] != "(anonymous)"
-    )
-    # nothing that belongs to a session is available to the viewer
-    assert raw(port, "GET", "/api/csrf").status == 401
-    for headers in (
-        None,
-        {"Cookie": f"fct_console_{port}=forged"},
-        {"Authorization": f"Bearer {human.token}"},
-    ):
-        resp = raw(port, "GET", "/api/csrf", headers=headers)
-        assert resp.status == 401 and resp.json()["error"] == "not_authenticated"
-    assert raw(port, "DELETE", "/api/session", headers={"Origin": f"http://{LOOPBACK}:{port}"}).status == 401
-    # whatever credential-shaped thing a read carries, it is the anonymous viewer that is answered
+    assert (body["reason"], body["remedies"], body["auto_selected"]) == (None, [], False)  # `--as operator`
+    assert set(body) == {
+        "can_operate",
+        "actor_id",
+        "role",
+        "read_only",
+        "reason",
+        "remedies",
+        "auto_selected",
+    }
+    # no credential changes who that is: it is the subject the console started with, for every reader
     token = human.token
     # (a token in a URL is logged with the request line, as the markup this test sends is: so the query
-    # form is tried
-    # with the token of a throwaway actor, not with a project token the log scan must find nowhere)
+    # form is tried with the token of a throwaway actor, not with a project token the log scan must find
+    # nowhere)
     from mlops_factory.approval.tokens import register_actor
     from mlops_factory.contracts.base import Role
 
     query_token = register_actor(stack.project.paths, "y10-query", Role.reviewer)
     for headers, query in (
         ({"Cookie": f"fct_console_{port}=forged"}, ""),
-        ({"Cookie": f"fct_console_{port}="}, ""),
-        ({"Cookie": "fct_console_other=" + human.cookie.split("=", 1)[1]}, ""),
+        ({"Cookie": f"fct_csrf_{port}=forged"}, ""),
         ({"Authorization": f"Bearer {token}"}, ""),
         ({"Authorization": f"Basic {token}"}, ""),
         ({"X-Actor-Token": token}, ""),
@@ -527,27 +529,75 @@ def test_the_viewer_with_no_session_is_anonymous_read_only_and_not_a_session(
         ({}, f"?token={query_token}"),
     ):
         resp = raw(port, "GET", f"/api/me{query}", headers=headers)
-        assert resp.status == 200 and resp.json()["authenticated"] is False, (headers, query)
+        assert resp.status == 200 and resp.json() == body, (headers, query)
         assert token not in resp.everything() and query_token not in resp.everything() and resp.cookies == []
-    # a read does not leave the viewer in the audit chain or the ledger
+    # the removed login: nothing answers it
+    assert raw(port, "GET", "/api/session").status in (404, 405)
+    # a read does not leave a reader in the audit chain or the ledger
     assert "(anonymous)" not in ledger_actors(stack)
     assert all(actor != "(anonymous)" for _, _, actor in audit_rows(stack)[0])
+
+
+def test_every_detail_route_answers_by_shape_and_by_existence_and_echoes_nothing(
+    stack: Stack, human: Page
+) -> None:
+    """Y18: a real id answers 200, a right-shaped id that names nothing 404, a wrong-shaped one (also markup
+    and 300 characters) 422, never echoed, with the same answer to a page and to a stranger, no scope in a
+    detail answer, a rebound Host refused (reading included) and no CORS header on any of them."""
+    found: list[str] = []
+    for route in DETAIL_ROUTES:
+        real, unknown, wrong, markup, long = concrete(stack, route)
+        for path, status in (
+            (real, 200),
+            (unknown, 404),
+            (wrong, 422),
+        ):
+            anon = raw(stack.port, "GET", path)
+            check_response(stack, f"GET {route}", anon, found)
+            assert anon.status == status, (route, path, anon.status)
+            assert anon.status == human.get(path).status
+        assert "scope" not in raw(stack.port, "GET", real).json(), route
+        for query in (
+            "project=anomaly",
+            "model=iforest",
+            "case=anomaly",
+            "zzz=1",
+        ):  # nothing but the id is accepted
+            stray = raw(stack.port, "GET", f"{real}?{query}")
+            assert stray.status == 422 and stray.json()["error"] == "invalid_request", (route, query)
+            check_response(stack, f"GET {route}?{query}", stray, found)
+        for bad in (wrong, markup, long):
+            refused = raw(stack.port, "GET", bad)
+            assert refused.status in (404, 422), (route, refused.status)
+            tail = bad.rsplit("/", 1)[1]
+            assert tail not in refused.text or len(tail) < 5, (route, "the id was echoed")
+            assert "script" not in refused.text.lower()
+            check_response(stack, f"GET {route} {bad[:30]}", refused, found)
+        rebound = raw(stack.port, "GET", real, host="evil.test")
+        assert (rebound.status, rebound.json()["error"]) == (403, "bad_host"), route
+        foreign = raw(stack.port, "GET", real, headers={"Origin": EVIL_ORIGIN})
+        assert not [h for h in foreign.headers if h.startswith("access-control-")], route
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
+            written = anonymous_write(stack, method, real, {})
+            assert written.status in (403, 404, 405), (method, route, written.status)
+            check_response(stack, f"stranger {method} {route}", written, found)
+    assert found == [], found[:10]
 
 
 def test_a_foreign_origin_gets_no_cors_header_on_any_read_and_a_preflight_is_refused(stack: Stack) -> None:
     """The browser keeps another origin from READING a console answer only because no `Access-Control-*`
     header
     comes back. Open reads make that the one thing between a hostile page and the data."""
-    writes = [*OPS, "/api/session"]
-    for path in (*get_routes(stack)[:12], "/", "/index.html", *writes):
+    for path in (*get_routes(stack)[:12], "/", "/index.html", *OPS, "/api/session"):
         for origin in (EVIL_ORIGIN, "null", f"http://{LOOPBACK}:{stack.port}"):
-            read = raw(stack.port, "GET", path.replace("{digest}", "x"), headers={"Origin": origin})
+            path = concrete(stack, path)[0] if "{" in path else path
+            read = raw(stack.port, "GET", path, headers={"Origin": origin})
             assert read.status < 500
             assert not [h for h in read.headers if h.startswith("access-control-")], (path, origin)
             preflight = raw(
                 stack.port,
                 "OPTIONS",
-                path.replace("{digest}", "x"),
+                path,
                 headers={
                     "Origin": origin,
                     "Access-Control-Request-Method": "POST",
@@ -562,11 +612,17 @@ def test_a_foreign_origin_gets_no_cors_header_on_any_read_and_a_preflight_is_ref
 
 
 ANON_CASES: tuple[tuple[str, dict[str, Any], int, str], ...] = (
-    ("no session, own Origin, a valid actor token in the body", {}, 401, "not_authenticated"),
-    ("a forged session cookie", {"cookie": "forged"}, 401, "not_authenticated"),
-    ("a bearer token and no session", {"bearer": True}, 401, "not_authenticated"),
-    ("an X-Actor-Token header and no session", {"actor_header": True}, 401, "not_authenticated"),
-    ("a made-up CSRF value and no session", {"csrf": "x" * 43}, 401, "not_authenticated"),
+    ("own Origin, a valid actor token in the body, no CSRF value", {}, 403, "csrf_invalid"),
+    ("a forged cookie of this console's name", {"cookie": "forged"}, 403, "csrf_invalid"),
+    ("a bearer token and no CSRF value", {"bearer": True}, 403, "csrf_invalid"),
+    ("an X-Actor-Token header and no CSRF value", {"actor_header": True}, 403, "csrf_invalid"),
+    ("a made-up CSRF header and no cookie", {"csrf": "x" * 43}, 403, "csrf_invalid"),
+    (
+        "a made-up CSRF value in the header AND the cookie (double submit of a value this start never made)",
+        {"csrf": "x" * 43, "cookie": "x" * 43},
+        403,
+        "csrf_invalid",
+    ),
     ("no Origin", {"origin": None}, 403, "origin_required"),
     ("a foreign Origin", {"origin": EVIL_ORIGIN}, 403, "cross_origin"),
     ("Origin: null", {"origin": "null"}, 403, "cross_origin"),
@@ -582,7 +638,8 @@ def anonymous_write(stack: Stack, method: str, path: str, body: Any, **kw: Any) 
     if origin is not None:
         headers["Origin"] = origin
     if "cookie" in kw:
-        headers["Cookie"] = f"fct_console_{stack.port}={kw['cookie']}"
+        name = f"fct_csrf_{stack.port}" if "csrf" in kw else f"fct_console_{stack.port}"
+        headers["Cookie"] = f"{name}={kw['cookie']}"
     if kw.get("bearer"):
         headers["Authorization"] = f"Bearer {stack.project.tokens['human']}"
     if kw.get("actor_header"):
@@ -594,83 +651,58 @@ def anonymous_write(stack: Stack, method: str, path: str, body: Any, **kw: Any) 
     return raw(stack.port, method, path, headers=headers, body=body)
 
 
-def test_every_write_route_refuses_a_viewer_with_no_session_whatever_it_carries(stack: Stack) -> None:
+def test_every_write_route_refuses_a_stranger_whatever_it_carries(stack: Stack) -> None:
     state, audit = ledger_state(stack), audit_rows(stack)[0]
     found: list[str] = []
     for path, op in OPS.items():
-        # the body carries a real, valid actor token: a token in a body is not a session
+        # the body carries a real, valid actor token: a token in a body is nothing, and no CSRF value is no
+        # write
         body = ops_body(stack, op, stack.project.tokens["human"])
         for name, kw, status, code in ANON_CASES:
             resp = anonymous_write(stack, "POST", path, body, **kw)
             assert (resp.status, resp.json()["error"]) == (status, code), (path, name, resp.status, resp.text)
-            check_response(stack, f"anonymous POST {path} {name}", resp, found)
-        # ending a session needs one
-        resp = anonymous_write(stack, "DELETE", "/api/session", None)
-        assert (resp.status, resp.json()["error"]) == (401, "not_authenticated")
-        resp = anonymous_write(stack, "DELETE", "/api/session", None, origin=None)
-        assert (resp.status, resp.json()["error"]) == (403, "origin_required")
-        # the other unsafe methods and an unsafe method on a read route: never a success
+            check_response(stack, f"stranger POST {path} {name}", resp, found)
+        # the other unsafe methods: never a success
         for method in ("PUT", "PATCH", "DELETE"):
             resp = anonymous_write(stack, method, path, body)
-            assert resp.status in (401, 403, 404, 405), (method, path, resp.status)
+            assert resp.status in (403, 404, 405), (method, path, resp.status)
         # the same body from a rebound Host is refused on the Host first
         resp = raw(stack.port, "POST", path, host="evil.test", headers={"Origin": EVIL_ORIGIN}, body=body)
         assert (resp.status, resp.json()["error"]) == (403, "bad_host")
+    # the removed login and logout: with a correct Origin and no CSRF value a refusal, never a session
+    for method in ("POST", "DELETE"):
+        resp = anonymous_write(stack, method, "/api/session", {"token": stack.project.tokens["human"]})
+        assert (
+            resp.status == 403
+            and resp.cookies == []
+            and stack.project.tokens["human"] not in resp.everything()
+        )
     for route in get_routes(stack)[:8]:
         for method in ("POST", "PUT", "PATCH", "DELETE"):
-            resp = anonymous_write(stack, method, route.replace("{digest}", "x"), {})
-            assert resp.status in (401, 403, 404, 405), (method, route, resp.status)
-            check_response(stack, f"anonymous {method} {route}", resp, found)
+            resp = anonymous_write(stack, method, concrete(stack, route)[0] if "{" in route else route, {})
+            assert resp.status in (403, 404, 405), (method, route, resp.status)
+            check_response(stack, f"stranger {method} {route}", resp, found)
     assert found == [], found[:10]
-    # none of that was recorded as anything, and nothing moved
+    # none of that was recorded as an actor, and nothing moved
     assert_nothing_moved(stack, state, audit)
 
 
-def test_a_wrong_token_login_sets_no_cookie_and_never_returns_the_token(stack: Stack) -> None:
-    port = stack.port
-    own = f"http://{LOOPBACK}:{port}"
-    for headers, code in (
-        ({}, "origin_required"),
-        ({"Origin": EVIL_ORIGIN}, "cross_origin"),
-        ({"Origin": "null"}, "cross_origin"),
-    ):
-        resp = raw(
-            port, "POST", "/api/session", headers=headers, body={"token": stack.project.tokens["human"]}
-        )
-        assert resp.status == 403 and resp.json()["error"] == code and resp.cookies == []
-        assert stack.project.tokens["human"] not in resp.everything()
-    for body in ({"token": WRONG_TOKEN}, {"token": "x"}, {}):
-        resp = raw(port, "POST", "/api/session", headers={"Origin": own}, body=body)
-        assert resp.status in (401, 422) and resp.cookies == []
-        assert WRONG_TOKEN not in resp.everything()
-
-
-def test_the_agent_and_the_service_are_refused_every_write_with_everything_else_right(
-    stack: Stack, human: Session, agent: Session, service: Session
+def test_a_page_with_the_csrf_value_reaches_only_the_operations_not_a_login(
+    stack: Stack, human: Page
 ) -> None:
+    """The positive twin: with Origin, cookie and header right, a write reaches the operations (here the
+    desk and the job lookup refuse it, which changes nothing), and the removed routes are still nothing."""
     state, audit = ledger_state(stack), audit_rows(stack)[0]
-    for who in (agent, service):
-        # a session, its own Origin and CSRF value, reading as they always did...
-        assert who.get("/api/overview").status == 200
-        assert who.get("/api/me").json()["read_only"] is True
-        for path, op in OPS.items():
-            # ...a request that is right in every other way, with their own token, the human's, or none
-            for body in (ops_body(stack, op, who.token), ops_body(stack, op, human.token), {}):
-                resp = who.write("POST", path, body)
-                assert (resp.status, resp.json()["error"]) == (403, "read_only_role"), (
-                    who.who,
-                    path,
-                    resp.text,
-                )
-                assert e2e.scan_texts({path: resp.everything()}, stack.forbidden()) == []
-            # the role is refused before the CSRF value is looked at
-            resp = who.write("POST", path, ops_body(stack, op, who.token), csrf=None)
-            assert (resp.status, resp.json()["error"]) == (403, "read_only_role")
-    rows, problems = audit_rows(stack)
-    assert problems == []
+    resp = human.write("POST", "/api/operations/jobs/cancel", ops_body(stack, "cancel_job"))
+    assert (resp.status, resp.json()["error"]) == (404, "unknown_job")
+    for path in ("/api/session", "/api/operations/permits/issue", "/api/operations/permits/preview"):
+        for method in ("POST", "DELETE"):
+            assert human.write(method, path, {}).status in (404, 405), (method, path)
     assert ledger_state(stack) == state
-    assert rows[: len(audit)] == audit
-    assert {(k, o) for k, o, _ in rows[len(audit) :]} <= {("console_refused", "deny")}
+    rows = audit_rows(stack)[0][len(audit) :]
+    # the refused cancel is an attempt: its intent (written before it acted) and its outcome (the refusal)
+    assert [(k, o) for k, o, _ in rows] == [("console_intent", "recorded"), ("console_action", "deny")]
+    assert {actor for _, _, actor in rows} == {e2e.OPERATOR}
 
 
 # ----------------------------------------------------------------------------- DNS rebinding
@@ -699,7 +731,7 @@ def bad_hosts(port: int) -> list[str]:
 
 
 def test_a_rebound_host_is_refused_for_every_route_and_method_reading_included(
-    stack: Stack, human: Session
+    stack: Stack, human: Page
 ) -> None:
     state, audit = ledger_state(stack), audit_rows(stack)[0]
     routes = [
@@ -726,7 +758,7 @@ def test_a_rebound_host_is_refused_for_every_route_and_method_reading_included(
     assert_nothing_moved(stack, state, audit)
 
 
-def test_the_host_is_read_exactly_over_a_raw_socket(stack: Stack, human: Session) -> None:
+def test_the_host_is_read_exactly_over_a_raw_socket(stack: Stack, human: Page) -> None:
     port = stack.port
     own = f"{LOOPBACK}:{port}"
     plain = rawsock(port, request_bytes("GET /api/overview HTTP/1.1", [("Host", own)]))
@@ -829,99 +861,13 @@ def test_path_tricks_do_not_leak_and_never_reach_more_than_the_plain_route(stack
     assert raw(port, "GET", "/api/overview?x=%00").status in (200, 400, 404, 422)
 
 
-# ----------------------------------------------------------------------------- --require-login
-
-
-def test_with_require_login_every_read_but_health_is_refused_and_a_session_opens_them(
-    stack: Stack, human: Session
-) -> None:
-    sp = stack.strict.port
-    own = f"http://{LOOPBACK}:{sp}"
-    found: list[str] = []
-    doc = Session(stack.project, sp, "human")  # the OpenAPI document itself needs a session here
-    paths = [p for p, m in doc.get("/api/openapi.json").json()["paths"].items() if "get" in m]
-    assert sorted(paths) == get_routes(stack), "the two processes serve different routes"
-    assert doc.get("/api/openapi.json").status == 200
-    for route in paths:
-        if route == "/api/health":  # the health check is the one open read of this console
-            continue
-        for path in concrete(stack, route):
-            for headers in (
-                None,
-                {"Cookie": f"fct_console_{sp}=forged"},
-                {"Authorization": f"Bearer {stack.project.tokens['human']}"},
-                {"Origin": EVIL_ORIGIN},
-            ):
-                resp = raw(sp, "GET", path, headers=headers)
-                assert (resp.status, resp.json()["error"]) == (401, "not_authenticated"), (
-                    path,
-                    headers,
-                    resp.status,
-                )
-                check_response(stack, f"require-login GET {path}", resp, found)
-                assert resp.cookies == []
-    for path in ("/api/me", "/api/openapi.json", "/api/csrf"):
-        assert raw(sp, "GET", path).status == 401, path
-    assert raw(sp, "HEAD", "/api/overview").status in (401, 403)
-    assert raw(sp, "GET", "/api/health").status == 200 and raw(sp, "HEAD", "/api/health").status == 200
-    # the page itself is served (it has to show the sign-in view); it holds no data
-    page = raw(sp, "GET", "/")
-    assert page.status == 200 and "<!doctype html>" in page.text.lower()
-    found += e2e.scan_texts({"/": page.everything()}, stack.forbidden())
-    # a session opens reads for that session only
-    assert doc.get("/api/overview").status == 200
-    assert doc.get("/api/me").json()["authenticated"] is True
-    assert raw(sp, "GET", "/api/overview").status == 401
-    for route in ("/api/overview", "/api/candidates", "/api/ledger/jobs", "/api/kill-switch"):
-        mine, open_console = doc.get(route), human.get(route)
-        assert mine.status == open_console.status == 200, route
-        assert stable(mine.json()) == stable(open_console.json()), route
-    assert (
-        doc.write("DELETE", "/api/session").status == 200
-    )  # (Session.write sends this console's own Origin)
-    assert raw(sp, "GET", "/api/overview", headers={"Cookie": doc.cookie}).status == 401, (
-        "an ended session still reads"
-    )
-    # the writes and the Host check are the same as in the open console
-    for path, op in OPS.items():
-        body = ops_body(stack, op, stack.project.tokens["human"])
-        for headers, status, code in (
-            ({"Origin": own}, 401, "not_authenticated"),
-            ({}, 403, "origin_required"),
-            ({"Origin": EVIL_ORIGIN}, 403, "cross_origin"),
-        ):
-            resp = raw(sp, "POST", path, headers=headers, body=body)
-            assert (resp.status, resp.json()["error"]) == (status, code), (path, headers)
-    for host in ("evil.test", f"evil.test:{sp}", LOOPBACK, f"localhost:{sp + 1}"):
-        for path in ("/api/health", "/api/overview", "/"):
-            assert raw(sp, "GET", path, host=host).status == 403, (host, path)
-    agent_here = Session(stack.project, sp, "agent")
-    assert agent_here.get("/api/overview").status == 200
-    resp = agent_here.write("POST", STOP, ops_body(stack, "stop", agent_here.token))
-    assert (resp.status, resp.json()["error"]) == (403, "read_only_role")
-    assert found == [], found[:10]
-
-
-def test_the_default_console_and_the_require_login_console_differ_only_in_reading(stack: Stack) -> None:
-    """The two processes serve the same project and bundle: what `--require-login` changes is who may
-    read."""
-    assert "reading is open without a login" in stack.console.raw_output()
-    assert "login required for reading too" in stack.strict.raw_output()
-    assert raw(stack.port, "GET", "/api/overview").status == 200
-    assert raw(stack.strict.port, "GET", "/api/overview").status == 401
-    open_index = raw(stack.port, "GET", "/").text
-    strict_index = raw(stack.strict.port, "GET", "/").text
-    assert open_index == strict_index, "the two consoles do not serve the same bundle"
-
-
 # ----------------------------------------------------------------------------- the logs, and the scan
 # itself
 
 
 def drive_reads(stack: Stack, port: int, cookie: str | None) -> int:
-    """Every read route of the served document, with every query and path of this module, as a viewer with
-    no
-    session (`cookie` None) or with that session; the number of requests made."""
+    """Every read route of the served document, with every query and path of this module, as a stranger
+    (`cookie` None) or as a page that holds the CSRF cookie; the number of requests made."""
     n = 0
     for route in get_routes(stack):
         for path in concrete(stack, route):
@@ -933,39 +879,26 @@ def drive_reads(stack: Stack, port: int, cookie: str | None) -> int:
     return n
 
 
-def test_the_console_processes_log_no_secret_and_no_server_error(stack: Stack) -> None:
-    """The traffic is made HERE (every read route as a viewer with no session and as a session, and
-    refused writes), not left to other tests: under `-n` they may have run on another worker, whose
-    console is another process with another log. A log line written while serving a read (a warning
-    that quotes data) is found."""
+def test_the_console_process_logs_no_secret_and_no_server_error(stack: Stack) -> None:
+    """The traffic is made HERE (every read route as a stranger and as a page, and refused writes), not left
+    to other tests: under `-n` they may have run on another worker, whose console is another process with
+    another log. A log line written while serving a read (a warning that quotes data) is found."""
     own = f"http://{LOOPBACK}:{stack.port}"
     total = 0
-    for port, cookie in (
-        (stack.port, None),
-        (stack.strict.port, None),
-        (stack.port, Session(stack.project, stack.port, "agent").cookie),
-        (stack.strict.port, Session(stack.project, stack.strict.port, "human").cookie),
-    ):
-        total += drive_reads(stack, port, cookie)
+    for cookie in (None, Page(stack.project, stack.port).cookie):
+        total += drive_reads(stack, stack.port, cookie)
     for path, op in OPS.items():
         body = ops_body(stack, op, stack.project.tokens["human"])
         raw(stack.port, "POST", path, headers={"Origin": own}, body=body)
-        raw(
-            stack.strict.port,
-            "POST",
-            path,
-            headers={"Origin": f"http://{LOOPBACK}:{stack.strict.port}"},
-            body=body,
-        )
-    assert total >= 600, f"only {total} reads were made"
-    for proc in (stack.console, stack.strict):
-        log = proc.raw_output()
-        assert "console listening on http://127.0.0.1:" in log
-        assert e2e.scan_texts({"console.log": log}, stack.forbidden(log=True)) == []
-        assert re.findall(r"HTTP/1\.1\" 5\d\d", log) == [], "a server error in the console's log"
-        assert "Traceback" not in log
-        # the log holds the requests this test made: it is the log of this process, read after the traffic
-        assert log.count("GET /api/") >= total // 4, "the traffic of this test is not in the log it scans"
+    assert total >= 300, f"only {total} reads were made"
+    log = stack.console.raw_output()
+    assert "console listening on http://127.0.0.1:" in log
+    assert f"operations run as {e2e.OPERATOR} (model_operator)" in log and "no login" in log
+    assert e2e.scan_texts({"console.log": log}, stack.forbidden(log=True)) == []
+    assert re.findall(r"HTTP/1\.1\" 5\d\d", log) == [], "a server error in the console's log"
+    assert "Traceback" not in log
+    # the log holds the requests this test made: it is the log of this process, read after the traffic
+    assert log.count("GET /api/") >= total // 2, "the traffic of this test is not in the log it scans"
 
 
 def test_the_scan_can_fail(stack: Stack) -> None:
@@ -1001,6 +934,8 @@ def test_the_tables_of_the_check_are_the_specs_the_console_ships() -> None:
     for name in on_disk:
         text = _spec_text(name)
         labels = set(re.findall(r'\.save\("([^"]+)"\)', text))
+        if name == "m9.spec.ts":  # (it saves through `finish(seen, "<label>")`; the theme one conditionally)
+            labels = set(re.findall(r'"(m9-[a-z]+)"', text))
         for template in re.findall(r"\.save\(`([^`]+)`\)", text):
             assert template == "scan-${role}", template  # the only template: expanded over the roles below
             labels |= {f"scan-{role}" for role in e2e.SCAN_ROLES}
@@ -1013,14 +948,22 @@ def test_the_tables_of_the_check_are_the_specs_the_console_ships() -> None:
         == len({x for v in saved.values() for x in v})
     )
     scan = _spec_text("scan.spec.ts")
-    assert tuple(re.findall(r'\["(\w+)", (?:null|TOKEN_\w+)\]', scan)) == e2e.SCAN_ROLES
+    assert tuple(re.findall(r'everyScreen\(page, "(\w+)", seen\)', scan)) == e2e.SCAN_ROLES
     dumped = {
-        name: set(re.findall(r'dumpPage\(page, "(\w+)"', _spec_text(name)))
-        for name in ("scan.spec.ts", "open.spec.ts", "flow.spec.ts", "agent.spec.ts", "attack.spec.ts")
+        name: set(re.findall(r'dumpPage\(page, "(\w+)"', _spec_text(name))) for name in sorted(e2e.SPECS)
     }
     assert dumped["scan.spec.ts"] == {"scan"} and dumped["open.spec.ts"] == {"open"}
-    assert dumped["flow.spec.ts"] == dumped["agent.spec.ts"] == dumped["attack.spec.ts"] == set()
-    assert set(e2e.DUMP_SPECS) == {"scan", "open"}
+    assert dumped["m9.spec.ts"] == {"m9"}
+    assert not {d for n in ("flow", "agent", "attack", "m9-self") for d in dumped[f"{n}.spec.ts"]}, (
+        "a spec that is not listed in DUMP_SPECS dumps pages"
+    )
+    assert set(e2e.DUMP_SPECS) == {"scan", "open", "m9"}
+    # the screens m9.spec.ts dumps under a Project are the ones the check requires of it
+    m9 = _spec_text("m9.spec.ts")
+    [listed] = re.findall(r"const PROJECT_ROUTES = \[([^\]]*)\];", m9)
+    assert tuple(re.findall(r'"([^"]+)"', listed)) == e2e.M9_PROJECT_ROUTES
+    # and the points of the request it saves a network record for are the ones the check requires
+    assert set(re.findall(r'"(m9-[a-z]+)"', m9)) - {"m9-self"} == {f"m9-{p}" for p in e2e.M9_POINTS}
 
 
 def _write_dumps(out: Path, specs: tuple[str, ...] = e2e.SPECS) -> dict[tuple[str, str], list[Path]]:
@@ -1053,18 +996,19 @@ def test_a_complete_set_of_dumps_and_records_is_clean_and_every_missing_part_is_
     tmp_path: Path,
 ) -> None:
     need = e2e.required_dumps(CONSOLE)
-    assert set(need) == {("scan", r) for r in e2e.SCAN_ROLES} | {("open", "anonymous")}
-    assert {SIGN_IN for (_, r), n in need.items() if r == "anonymous" for SIGN_IN in n.routes} >= {
-        e2e.SIGN_IN_PANEL,
-        e2e.NOT_FOUND_ROUTE,
-        "/",
-        "/operations",
+    assert set(need) == {("scan", r) for r in e2e.SCAN_ROLES} | {("open", r) for r in e2e.SCAN_ROLES} | {
+        ("m9", "operator")
     }
-    assert e2e.LOCKED_OPERATIONS in need[("open", "anonymous")].routes
-    assert e2e.SIGN_IN_PANEL not in need[("scan", "human")].routes
-    assert (
-        len(need[("scan", "agent")].routes) == len(e2e.nav_routes(CONSOLE)) + 1
-    )  # the views and the unknown route
+    # the operating console's operations screen in its confirmation step, the read-only console's disabled one
+    views = {*e2e.nav_routes(CONSOLE), e2e.NOT_FOUND_ROUTE}
+    assert need[("open", "operator")].routes == views | {e2e.CONFIRMATION_STEP}
+    assert need[("open", "read_only")].routes == {e2e.LOCKED_OPERATIONS}
+    assert need[("open", "read_only")].candidates == 0  # (that console is only looked at there)
+    assert need[("scan", "operator")].routes == need[("scan", "read_only")].routes == views
+    assert "/getting-started" in views and "/" in views and "/operations" in views
+    # M9: every view of the navigation and the screens under a Project, no candidate pages
+    assert need[("m9", "operator")].routes == {*e2e.nav_routes(CONSOLE), *e2e.M9_PROJECT_ROUTES}
+    assert need[("m9", "operator")].candidates == 0
     out = tmp_path / "clean"
     written = _write_dumps(out)
     assert e2e.dump_problems(out, required=need) == []
@@ -1075,64 +1019,74 @@ def test_a_complete_set_of_dumps_and_records_is_clean_and_every_missing_part_is_
         edit(files)
         return list(e2e.dump_problems(copy, required=need))
 
-    # a role is gone (the agent removed from scan.spec.ts)
-    def drop_agent(files: dict[tuple[str, str], list[Path]]) -> None:
-        for f in files[("scan", "agent")]:
+    # a role is gone (the read-only console removed from scan.spec.ts)
+    def drop_read_only(files: dict[tuple[str, str], list[Path]]) -> None:
+        for f in files[("scan", "read_only")]:
             f.unlink()
 
-    problems = broken("no-agent", drop_agent)
-    assert any("agent in the scan spec" in p for p in problems) and len(problems) > 12, problems
+    problems = broken("no-read-only", drop_read_only)
+    assert any("read_only in the scan spec" in p for p in problems) and len(problems) > 12, problems
 
     # one screen is gone for one role
     def drop_cases(files: dict[tuple[str, str], list[Path]]) -> None:
-        [f] = [f for f in files[("scan", "human")] if json.loads(f.read_text())["route"] == "/cases"]
+        [f] = [f for f in files[("scan", "operator")] if json.loads(f.read_text())["route"] == "/cases"]
         f.unlink()
 
-    assert broken("no-cases", drop_cases) == ["no dump of /cases for human in the scan spec"]
+    assert broken("no-cases", drop_cases) == ["no dump of /cases for operator in the scan spec"]
 
-    # the sign-in panel of the anonymous viewer, or the locked operations screen, is gone
-    def drop_panel(files: dict[tuple[str, str], list[Path]]) -> None:
+    # a screen of the M9 spec is gone (Getting Started, or one under a Project)
+    def drop_m9(files: dict[tuple[str, str], list[Path]]) -> None:
+        gone = [
+            f
+            for f in files[("m9", "operator")]
+            if json.loads(f.read_text())["route"] in ("/getting-started", "/models?project=fraud")
+        ]
+        assert len(gone) == 2
+        for f in gone:
+            f.unlink()
+
+    assert sorted(broken("no-m9", drop_m9)) == [
+        "no dump of /getting-started for operator in the m9 spec",
+        "no dump of /models?project=fraud for operator in the m9 spec",
+    ]
+
+    # the confirmation step of the operating console, or the read-only console's operations screen, is gone
+    def drop_steps(files: dict[tuple[str, str], list[Path]]) -> None:
         def route_of(f: Path) -> str:
             return str(json.loads(f.read_text())["route"])
 
         gone = [
-            *(
-                f
-                for key in (("scan", "anonymous"), ("open", "anonymous"))
-                for f in files[key]
-                if route_of(f) == e2e.SIGN_IN_PANEL
-            ),
-            *(f for f in files[("open", "anonymous")] if route_of(f) == e2e.LOCKED_OPERATIONS),
+            *(f for f in files[("open", "operator")] if route_of(f) == e2e.CONFIRMATION_STEP),
+            *(f for f in files[("open", "read_only")] if route_of(f) == e2e.LOCKED_OPERATIONS),
         ]
-        assert len(gone) == 3
+        assert len(gone) == 2
         for f in gone:
             f.unlink()
 
-    assert len(broken("no-panel", drop_panel)) == 3
+    assert len(broken("no-steps", drop_steps)) == 2
 
     # fewer candidate pages than required
     def drop_candidate(files: dict[tuple[str, str], list[Path]]) -> None:
         [f] = [
             f
-            for f in files[("open", "anonymous")]
+            for f in files[("open", "operator")]
             if json.loads(f.read_text())["route"].endswith("0" * 63 + "2")
         ]
         f.unlink()
 
     assert any(
-        "2 candidate pages for anonymous in the open spec" in p
-        for p in broken("no-candidate", drop_candidate)
+        "2 candidate pages for operator in the open spec" in p for p in broken("no-candidate", drop_candidate)
     )
 
     # an empty page was scanned; a role nobody lists wrote a dump; a finding of the spec still shows
     def tamper(files: dict[tuple[str, str], list[Path]]) -> None:
-        files[("scan", "human")][0].write_text(
-            json.dumps({"role": "human", "route": "/", "text": "", "html": ""})
+        files[("scan", "operator")][0].write_text(
+            json.dumps({"role": "operator", "route": "/", "text": "", "html": ""})
         )
-        extra = files[("scan", "agent")][0].parent / "scan-999-service.json"
+        extra = files[("scan", "read_only")][0].parent / "scan-999-service.json"
         extra.write_text(json.dumps({"role": "service", "route": "/", "text": "x", "html": "x"}))
-        files[("open", "anonymous")][1].write_text(
-            json.dumps({"role": "anonymous", "route": "/x", "text": "x", "html": "x", "xss_executed": True})
+        files[("open", "operator")][1].write_text(
+            json.dumps({"role": "operator", "route": "/x", "text": "x", "html": "x", "xss_executed": True})
         )
 
     problems = broken("tamper", tamper)
@@ -1147,19 +1101,20 @@ def test_the_network_records_are_required_by_name_and_count(tmp_path: Path) -> N
     labels = e2e.net_labels()
     assert len(labels) == e2e.NET_RECORDS == len(set(labels))
     assert e2e.net_labels(("flow.spec.ts", "agent.spec.ts")) == (
-        "flow-wrong-token",
+        "flow-token-field",
         "flow-main",
-        "agent",
-        "agent-anonymous",
+        "agent-read-only",
+        "agent-token",
     )
+    assert e2e.net_labels(("m9.spec.ts", "m9-self.spec.ts")) == tuple(f"m9-{p}" for p in e2e.M9_POINTS)
     out = tmp_path / "ok"
     _write_net(out, labels)
     assert e2e.network_problems(out, e2e.NET_RECORDS, labels) == []
     # a record is missing
     missing = tmp_path / "missing"
-    _write_net(missing, tuple(x for x in labels if x != "scan-agent"))
+    _write_net(missing, tuple(x for x in labels if x != "scan-read_only"))
     problems = e2e.network_problems(missing, e2e.NET_RECORDS, labels)
-    assert "the network record scan-agent is missing" in problems and len(problems) == 2, problems
+    assert "the network record scan-read_only is missing" in problems and len(problems) == 2, problems
     # one that no spec is listed to write (a spec added without being listed)
     extra = tmp_path / "extra"
     _write_net(extra, (*labels, "scan-service"))
@@ -1169,10 +1124,10 @@ def test_the_network_records_are_required_by_name_and_count(tmp_path: Path) -> N
     # a record with no answer in it, or that is not JSON
     empty = tmp_path / "empty"
     _write_net(empty, labels)
-    (empty / "net" / "open-anonymous.json").write_text(json.dumps({"label": "x", "responses": []}), "utf-8")
+    (empty / "net" / "open-operating.json").write_text(json.dumps({"label": "x", "responses": []}), "utf-8")
     (empty / "net" / "attack.json").write_text("not json", "utf-8")
     problems = e2e.network_problems(empty, e2e.NET_RECORDS, labels)
-    assert "open-anonymous.json holds no response" in problems and "attack.json is not JSON" in problems
+    assert "open-operating.json holds no response" in problems and "attack.json is not JSON" in problems
     # the old, count-only form still catches a short directory
     assert e2e.network_problems(tmp_path / "none", 1)
 

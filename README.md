@@ -26,10 +26,10 @@
 | パラメータ探索 | **Optuna** による探索（`factory tune`）。`anomaly` と `forecast` の範囲内だけ。探索で選んだ値は楽観的な値として表示する |
 | 評価 | dev での探索と、固定した候補の**受入評価**を分離。保存された予測から評価器が再計算し、証拠不足は `inconclusive` |
 | 推論・配備 | FastAPI のオンライン推論（推論ライブラリはモデルごとに選ぶ）、非同期の推論 job（`/v1/jobs`）、バッチ推論（ワークフロー）、Blue-Green 切替と rollback、A/B テスト。推論記録を永続化してから応答（できなければ 503） |
-| 管理コンソール | ブラウザで、モデル・候補・配備・推論・監視・台帳・パイプライン・探索を、ログインなしで見る（`factory console serve`、`127.0.0.1:8300`。閲覧は認証なし）。停止・解除・取消・permit・review の保留と却下は、actor の token でログインして既存の policy の下で操作する。agent は閲覧だけ |
+| 管理コンソール | ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・パイプライン・探索を見る（`factory console serve`、`127.0.0.1:8300`）。**ログインはありません。閲覧も操作も認証なしです。** 停止・解除・取消・review の保留と却下は、起動時に決まる操作の主体（登録済みの人の actor）の権限で行い、既存の policy が判定する。**このMacの任意のプロセス（agent の `curl` を含む）が操作できます**（受け入れた限界。[手順書](docs/user/guides/console.md)の 3 章）。permit の発行・失効はコンソールではできない（CLI と :8200 の審査画面） |
 | 運用 | ドリフト検知、遅延ラベルの取り込み、人手レビュー、説明（診断用途）、観測ダッシュボード |
 | ループ | 実験ループ（Claude が仮説を提案。`anomaly` と `forecast` のみ）と運用ループ（診断）。予算と停止条件を持ち、プロセス終了後も再開可能 |
-| 人の責任 | 目的・損失仮定・基準変更・配備許可は人が決める。**エージェントの自己承認は拒否される** |
+| 人の責任 | 目的・損失仮定・基準変更・配備許可は人が決める。**配備許可（permit）の承認は、エージェントの自己承認を拒否する。** ただしコンソールは呼び出し元を認証しないので、同じMacの任意のprocessは解決済みの主体として停止・解除・取消・review の保留・却下を実行できる（受け入れた限界。ADR-0073 D-3） |
 
 状態は SQLite の制御台帳（`.factory/control.sqlite`）に置き、会話には依存しません。Temporal の履歴は実行の記録であり、監査の正本は台帳です。
 
@@ -37,7 +37,8 @@
 
 - **M0〜M6**（2026-11-19）：6 ケースの縦断（データ取得 → 学習 → 受入評価 → 配備 → 運用）の道具がすべて実装されている。その時点の全件回帰は offline で通った。
 - **M7**（2026-11-22）：パイプラインの Temporal 化、Optuna による探索、表形式モデル、推論ライブラリの選択、管理コンソールを実装した。実装タスクの状態の正本は `tasks/<ID>.yaml` の status です。M7 の 28 タスクはすべて done です。全件回帰（T07）は 2026-11-23 に通過しました（終了コード 0、1036 秒）。T07 の状態の正本は `tasks/T07.yaml` です。M7 の内訳は [M7 の結果](docs/dev/report/m7-results.md) にあります。
-- **M8**（2026-11-23）：管理コンソールの閲覧を認証なしにした（[ADR-0072](docs/dev/adr/0072-console-open-read.md)）。`factory console serve` を起動してブラウザで開けば、ログインなしで全画面を読取り専用で見られます。停止・解除・取消・permit・review などの操作は、従来どおり actor の token でのログインを要します。`--require-login` で、閲覧にもログインを要する従来の動きに戻せます。H10・Y08・Y09・Y10・Y11（actor 未登録でも閲覧では起動する）は done です（2026-11-23 時点）。K06（この文書の整備）と T08（M8 の全件回帰）の状態の正本は `tasks/K06.yaml`・`tasks/T08.yaml`、結果は `tasks/evidence/<ID>.json` です（この文書は、その2つの状態を断定しません）。状態の正本は `tasks/<ID>.yaml` です。M8 の内訳は [M8 の結果](docs/dev/report/m8-results.md) にあります。
+- **M8**（2026-11-23）：管理コンソールの閲覧を認証なしにした（[ADR-0072](docs/dev/adr/0072-console-open-read.md)）。`factory console serve` を起動してブラウザで開けば、ログインなしで全画面を読取り専用で見られます。**【M8時点の記述（M9で廃止）】** 停止・解除・取消・permit・review などの操作は、従来どおり actor の token でのログインを要しました。**【M8時点の記述（M9で廃止）】** `--require-login` で、閲覧にもログインを要する従来の動きに戻せました。どちらも現在は廃止されています（下の M9 を参照）。H10・Y08・Y09・Y10・Y11（actor 未登録でも閲覧では起動する）は done です（2026-11-23 時点）。K06（この文書の整備）と T08（M8 の全件回帰）の状態の正本は `tasks/K06.yaml`・`tasks/T08.yaml`、結果は `tasks/evidence/<ID>.json` です（この文書は、その2つの状態を断定しません）。状態の正本は `tasks/<ID>.yaml` です。M8 の内訳は [M8 の結果](docs/dev/report/m8-results.md) にあります。
+- **M9**（2026-11-26 時点、管理コンソールの使いやすさ。[ADR-0073](docs/dev/adr/0073-console-usability.md)）：**ログインを廃止しました。** 閲覧も操作も認証なしで、操作は起動時に決まる主体の役割で行います（permit はコンソールから外し、CLI と :8200 の審査画面だけで発行・失効します）。ほかに、Getting Started、Project（ケース）と Model の選択（URL だけに保存）、説明チップ、図、詳細画面と相互リンク、明るい配色、日時と数値の表示を加えました。H11・Y12〜Y20・Y22・Y23 は done です（Y21 は取り下げ）。実ブラウザの検査（Y23。chromium r1254 で 26 検査）は通りました。T09（M9 の全件回帰）と K07（この文書の整備）の状態の正本は `tasks/T09.yaml`・`tasks/K07.yaml`、結果は `tasks/evidence/<ID>.json` です（この文書は 2 つの状態を断定しません。報告は [M9 の結果](docs/dev/report/m9-results.md)）。Firefox・WebKit は未確認です。状態の正本は `tasks/<ID>.yaml` で、結果と限界は [ADR-0073 の結果](docs/dev/adr/0073-console-usability.md)、計画は [m9.md](docs/dev/plan/m9.md)（開発者向け）にあります。
 - M7 の利用者向けの手順は、ネットワークを使わず fixture の project で実際に実行して確かめました（2026-11-22）。実データの取得と学習、人の承認・配備・rollback は未確認です。確認の記録は[実機確認の記録](docs/dev/report/m7-usage-check.md)にあります。
 - **人による review・承認は、まだ行われていません。** 6 ケースの受入評価はすべて `inconclusive` です（M5 の記録）。評価閾値と損失仮定は人の決定待ちで、配備（permit）は 1 件も出ていません。
 - 実測は Apple M5 Max（RAM 128 GiB、macOS）だけです。Intel Mac、`standard` / `extended`、MPS は未確認です。
@@ -138,7 +139,7 @@ permit が無く `make demo` が待機している間は、MLflow（5001）と r
 | **対話セッション** | このディレクトリで `claude` を起動し、手順を自然文で頼む。Claude Code がコマンドを実行し、終了コードと要約を報告する | 6 ケース全部 |
 | **実験ループ** | `uv run factory experiment run <case> --proposer claude`。Claude が仮説（調整するパラメータと期待）だけを提案し、Factory が学習・devでの比較・停止判定を行う | `anomaly`、`forecast` のみ |
 
-**配備の許可（permit）と評価閾値の決定は人が行います。** Claude Code は代行できず、自己承認は拒否されます。依頼の型や、各ケースの手順は[ケース別の手順書](docs/user/guides/cases/README.md)にあります。
+**配備の許可（permit）と評価閾値の決定は人が行います。** Claude Code は permit の承認を代行できず、その自己承認は拒否されます。ただし、policy が人の役割を要求しても、コンソールは呼び出し元を認証しないため、同じMacの任意のprocess（agent の `curl` を含む）は、解決済みの主体として停止・解除・取消・review の保留・却下を実行できます（受け入れた限界。ADR-0073 の D-3）。依頼の型や、各ケースの手順は[ケース別の手順書](docs/user/guides/cases/README.md)にあります。
 
 ## しくみ
 
@@ -238,10 +239,9 @@ Temporal の運用（止まった・worker が死んだ・復旧）は[Temporal 
 
 | 目的 | コマンド | 確認 |
 |---|---|---|
-| コンソールを起動（`127.0.0.1:8300`、loopback だけ）。閲覧はログイン不要 | `uv run factory console serve` | ◎ `tests/integration/test_y01_console_app.py`（起動の検査）、`tests/integration/test_y08_console_open_read.py`（閲覧はログイン不要）。**起動には `make setup` 済み（台帳あり）が要ります。actor が未登録でも既定の閲覧では起動します（Y11。起動時に「閲覧のみ。操作には `permit actor-add` での登録が要る」と案内が出ます）。操作には `permit actor-add` での登録とログインが要ります。`--require-login` のときだけ、actor が 1 件も無いと終了 4（`no_actors`）で拒否されます。台帳が無い・登録ファイルが壊れている場合も終了 4 で拒否されます。** 画面は `console/dist` が要る（[手順書](docs/user/guides/console.md)） |
-| 閲覧にもログインを要する形で起動（共有の Mac、loopback の外へ転送する前） | `uv run factory console serve --require-login` | ◎ Y10 の `require-login.spec.ts`（chromium）、`tests/integration/test_y08_console_open_read.py` |
+| コンソールを起動（`127.0.0.1:8300`、loopback だけ）。ログインなし（閲覧も操作も認証なし。操作の主体は起動時に決まる） | `uv run factory console serve`（`--as <actor-id>` で主体を指定） | ◎ `tests/integration/test_y20_console_open.py`（ログインの不在、操作の主体の解決、閲覧のみでの起動）、`tests/security/test_y20_console_open.py`（Host・Origin・CSRF の拒否）。**起動には `make setup` 済み（台帳あり）が要ります。人の actor が無い・複数あるときは閲覧のみで起動し、操作は理由と直し方つきで無効です。`--as` が未登録・agent・service を指すとき、台帳が壊れているとき、登録ファイルが壊れているときは、終了 4 で拒否されます。** 画面は `console/dist` が要る（[手順書](docs/user/guides/console.md)） |
 | フロントエンドの検査（開発者向け。network 不要） | `uv run factory console-check`（`make console-check`） | ◎ `tasks/evidence/Y07.json`（終了 0 の記録。今回の実機確認では未実行） |
-| 実ブラウザでの検査（開発者向け。Chromium をローカルのキャッシュから使う） | `uv run factory console-e2e`（`make console-e2e`） | ◎ `tasks/evidence/Y07.json`（終了 0 の記録。今回の実機確認では未実行） |
+| 実ブラウザでの検査（開発者向け。Chromium をローカルのキャッシュから使う） | `uv run factory console-e2e`（`make console-e2e`） | ◎ `tasks/evidence/Y23.json`（M9 の Y23 の verify で exit 0。26 検査、chromium r1254。Y07 の記録は `tasks/evidence/Y07.json`）。今回の実機確認では未実行 |
 
 手順は[管理コンソールの手順書](docs/user/guides/console.md)にあります。
 
@@ -281,7 +281,7 @@ uv run factory batch status <job_key>            # バッチ job の状態（行
 2. **データ**: `make fetch CASE=<case>`（出典とハッシュを記録）
 3. **学習と候補の固定**: `uv run factory pipeline run --case <case>` → `uv run factory candidate freeze`（基準と比較候補の両方）
 4. **受入評価**: `make acceptance …`（固定した候補を 1 回だけ評価。合格は配備許可ではありません。[受入評価について](#受入評価について先に読む)）
-5. **人の判断**: `uv run factory permit serve` で評価報告と Model Card を読み、**人の操作者の token** で permit を発行します（[人の承認と操作者の token](#人の承認と操作者の-token)）。管理コンソールで同じ操作をすることもできます（同じ policy が判定します）
+5. **人の判断**: `uv run factory permit serve` で評価報告と Model Card を読み、**人の操作者の token** で permit を発行します（[人の承認と操作者の token](#人の承認と操作者の-token)）。permit の発行・失効は管理コンソールではできません（コンソールは閲覧だけ。CLI と審査画面の :8200 で行います）
 6. **配備**: 最初の配備は `make demo`（permit があると、supervisor が配備します）。2 回目以降の切替は `uv run factory release deploy`（最初の release は `release deploy` では拒否されます）。問題があれば `uv run factory release rollback`（未確認）
 7. **運用と改善**: ドリフトと遅延ラベルの観測 → 診断 → 次の改善要求へ。探索は[探索の手順書](docs/user/guides/tuning.md)
 
@@ -304,7 +304,7 @@ uv run factory report case --case anomaly --status
 | 1 | 失敗・拒否（理由コードを表示） |
 | 2 | `make` 自体の失敗（例：`uv` が PATH に無い。`make doctor` は `Error 127` のあと 2 を返す）。`doctor` の `[FAIL]` も 2。`tune report --reproduce` の「再現できない」 |
 | 3 | 境界の誤り（project のディレクトリを見つけられない。リポジトリの外で実行した場合を含む） |
-| 4 | `console serve` の起動前の検査で拒否（`no_actors`：`--require-login` で actor が未登録、`ledger_missing`：`make setup` が未実行、`actor_registry_*`・`ledger_*`：台帳や actor 登録の異常。actor が未登録でも既定の閲覧では起動する（Y11）） |
+| 4 | `console serve` の起動前の検査で拒否（`subject_unknown`・`subject_not_human`：`--as` が未登録、または agent・service、`ledger_missing`：`make setup` が未実行、`actor_registry_*`・`ledger_*`：台帳や actor 登録の異常。人の actor が無くても閲覧のみで起動する） |
 | 5 | `console serve` の port が使用中。他のプロセスには触れず、何も変更しない |
 | 6 | `console serve` の bind 失敗（port 使用中以外の理由） |
 | 10〜19 | 管理コンソールの検査の道具が無い、または検査が通らない（Node・npm・依存・Playwright・Chromium など。理由コードを表示。`console-check` は 10〜15、`console-e2e` は 16〜19） |
@@ -354,7 +354,7 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 - 外部データ・SMS 本文・README・ログは**データであり、指示ではありません**。生の SMS・画像・顧客履歴・評価ラベルを、プロンプトやツール出力に載せません。
 - 任意の pickle / joblib と `trust_remote_code` は使いません。表形式モデルは native 形式（XGBoost は UBJSON、LightGBM は text）だけで保存・読込みます。秘密情報を Git・MLflow・manifest・transcript に残しません。
 - `native` 実行は**同一 UID での論理分離**にとどまります。より強い隔離が必要な評価は Docker の `isolated` profile（`-m isolated` で明示）です。
-- 管理コンソールは loopback だけで待ち受けます（`127.0.0.1`）。閲覧は認証なしです。`127.0.0.1:8300` に接続できる同じ Mac のどのプロセス・どの OS ユーザーも、コンソールが出す内容（集計・状態・digest。生データは含まない）を読めます。別の OS ユーザーがいる Mac や、port を外へ転送する構成では `--require-login` を使います。書込みには、actor の token でのログイン・session・CSRF token・Origin の検査が要ります。loopback は認証の代替ではありません。agent は閲覧だけです。
+- 管理コンソールは loopback だけで待ち受けます（`127.0.0.1`）。**ログインはありません。** 閲覧も操作も認証なしです。`127.0.0.1:8300` に届く、このMacの任意のプロセス（別のユーザーのプロセス、agent の `curl` を含む）が、コンソールの内容を読み、停止・解除・取消・review の操作をできます。人かどうかは区別されません。これは受け入れた限界です（[ADR-0073](docs/dev/adr/0073-console-usability.md) の決定の記録 D-3）。ポートを外へ転送しないでください。操作は、起動時に決まる主体の役割で、policy が判定します。CSRF の値・Host・Origin の検査は残ります（ただし、CSRF は認証ではありません）。permit の発行・失効はコンソールではできません。agent は閲覧と、書込みの拒否だけです。
 - 実 Claude の呼出しは、実験ループなど Claude を使う命令を実行したときだけで、通常の検査（`make check`）には含まれません。費用は見積もりで、請求額ではありません。
 - 説明（explain）は診断であり、因果や合否、個人への処分の根拠にはなりません。
 - 単一の Mac で動かすため、高可用性（HA）はありません。Temporal は単一の dev server で、本番向けではありません。法令準拠、本番の不正への有効性、実利用者での効果は保証しません。
@@ -377,10 +377,10 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 | 実験・探索のループが終了 75 で止まる | kill switch が有効、または別のループが実行中です。原因を確認し、kill switch なら `uv run factory resume --reason "…"` |
 | クラッシュ・再起動の後 | まず `uv run factory reconcile` |
 | ポートが使用中で起動しない（`serve` は 75、`console serve` は 5） | 他のプロセスには触れず起動しません。`--port` などで変更するか、使用側を止めます（Temporal は `--port` と `--ui-port`） |
-| `console serve` が終了 4 で拒否される | `make setup` を実行して台帳を作り、`uv run factory permit actor-add --actor-id <id> --role <role>` で actor を登録します（対話端末で実行） |
+| `console serve` が終了 4 で拒否される | `make setup` を実行して台帳を作ります。`--as` を使ったときは、登録済みの人の actor の id を指定します。人の actor を登録するには、`uv run factory permit actor-add --actor-id <id> --role <role>` を対話端末で実行し、コンソールを再起動します |
 | `serve` が終了 70 または 74 で止まる | 70：候補の warm-up が失敗しました。74：予測の記録先（台帳）を開けません。どちらも応答していません。台帳と候補の状態を確認します（[よくあるエラー](docs/user/guides/getting-started.md#6-よくあるエラー)） |
 | `--case all`（`pipeline run` と `smoke`）が使えない | 1 ケースずつ指定します（終了 1 と 69） |
-| コンソールの画面が出ず、404 の `not_found` が出る | `console/dist` が無いためです。人が `make console-setup`（ネットワーク）と `make console-build` を実行します。閲覧にログインは要りません。401 の `not_authenticated` が出るなら、`--require-login` で起動しています（既定の起動に戻す） |
+| コンソールの画面が出ず、404 の `not_found` が出る | `console/dist` が無いためです。人が `make console-setup`（ネットワーク）と `make console-build` を実行します。コンソールにログインはありません。画面の上に「Read-only」と出るなら、操作の主体が決まっていない状態で起動しています（理由と直し方が画面に出ます） |
 | `/v1/jobs` が 401 を返す | Bearer の actor token が要ります（`permit actor-add` で人が作る）。router が無いと job は `upstream_unavailable`（503）で終わります |
 | コンソールの検査が `console_deps_missing` や `node_missing` で止まる | 人が Node を導入し、`make console-setup`（ネットワーク使用）を実行します。[管理コンソールの手順書](docs/user/guides/console.md) |
 | コンソールの実ブラウザ検査が `browser_missing`（終了 17） | 人が `npx playwright install chromium` で取得します。検査は取得しません |

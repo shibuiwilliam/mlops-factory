@@ -1,0 +1,71 @@
+# Task Y23 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y23
+title: 実ブラウザ検査・security検査（M9）
+milestone: M9
+depends_on:
+- Y12
+- Y13
+- Y14
+- Y15
+- Y16
+- Y17
+- Y18
+- Y19
+- Y20
+- Y22
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/e2e/**
+- tests/security/test_y23_console_m9.py
+- tests/integration/test_y23_console_m9_e2e.py
+- src/mlops_factory/console/e2echeck.py
+- tests/integration/test_y07_console_e2e.py
+- tests/integration/test_y10_console_open_read.py
+- tests/security/test_y07_console_security.py
+- tests/security/test_y10_console_open_read.py
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- 実ブラウザ（headless chromium）でProject選択・チップ・図・整形・明るい配色・リンク遷移・Getting Startedを確かめるe2e
+- securityの検査：認証なしの書込みへの攻撃（不正Host・cross-origin・CSRFなし）、ログインとpermit書込みの経路が無いこと、生データの走査
+acceptance_scenarios:
+- id: Y23-S1
+  description: 実ブラウザで9点のうち表示の8点が動き、コンソールのエラー・外部originへの要求・黒背景が無い
+  checks:
+  - tests/integration/test_y23_console_m9_e2e.py
+- id: Y23-S2
+  description: 認証なしの書込みは、不正Host・cross-origin・CSRFなしを拒否し、通る書込みは監査にvia=console_openが残る。ログインとpermitの書込みの経路が無い。生データ・秘密・tokenが応答にも画面にも無い
+  checks:
+  - tests/security/test_y23_console_m9.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_y23_console_m9_e2e.py
+  - tests/security/test_y23_console_m9.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+- name: factory console-e2e
+  kind: factory
+  args:
+  - console-e2e
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y23.json
+notes:
+- 実行した範囲だけ「確認した」と書く（Firefox・WebKitは未確認）
+- 実ブラウザは人が取得したchromium（Y07・Y10と同じ）
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない

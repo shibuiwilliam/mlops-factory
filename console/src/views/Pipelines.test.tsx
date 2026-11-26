@@ -133,8 +133,11 @@ describe("Pipelines", () => {
     const main = screen.getByLabelText("View");
     expect(main.querySelector("[data-temporal-ui]")?.textContent).toBe(url);
     expect(main.querySelector("[data-temporal-ui-base]")?.textContent).toBe("http://127.0.0.1:17234");
-    expect(within(main).queryAllByRole("link")).toHaveLength(0);
-    expect(main.querySelector("a, iframe, [href], [src]")).toBeNull();
+    // the only links are the console's own (a workflow, a case, a job): none leads to the Temporal address, nothing is embedded
+    const links = within(main).queryAllByRole("link");
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.every((link) => link.hasAttribute("data-resource-kind") && !(link.getAttribute("href") ?? "").includes("127.0.0.1"))).toBe(true);
+    expect(main.querySelector("a[href^='http'], iframe, [src]")).toBeNull();
     expect(main.textContent).toContain("does not embed it and does not link to it");
   });
 
@@ -270,6 +273,8 @@ describe("Pipelines", () => {
     expect(main.querySelector("img")).toBeNull();
     expect(main.textContent).toContain(evil);
     expect(main.textContent).toContain("javascript:alert(1)");
-    expect(main.querySelector("a, [onerror]")).toBeNull();
+    expect(main.querySelector("a:not([data-resource-kind]), a[href*='javascript'], [onerror]")).toBeNull();
+    // the hostile job id has no shape of an id: it is text with the reason, not a link
+    expect(main.querySelector("[data-resource-kind='job'][data-resource-link='no']")?.textContent).toContain("javascript:alert(1)");
   });
 });

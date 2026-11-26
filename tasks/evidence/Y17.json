@@ -1,0 +1,103 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y17",
+  "kind": "verify",
+  "task_spec_digest": "sha256:b17f70dc0e421992e5eb2763342bf83036229dc853b4b75b9fa7dbd7d34fb71a",
+  "source_digest": "sha256:6f876b04de325e8a895e89ab877d77fcf506d6696a884b184a3764df346386f5",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
+  "git_dirty": true,
+  "started_at": "2026-11-26T15:04:40.836790Z",
+  "ended_at": "2026-11-26T15:07:12.456194Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y17_chart_placement.py",
+        "tests/integration/test_y17_chart_placement.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp755_0yy1/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 93.078,
+      "log_ref": ".factory/evidence/Y17/logs/20261126T150440836790-77d4632b-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 57.52,
+      "log_ref": ".factory/evidence/Y17/logs/20261126T150440836790-77d4632b-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y17-S1",
+      "status": "pass",
+      "tests_matched": 59,
+      "tests_passed": 59,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y17-S2",
+      "status": "pass",
+      "tests_matched": 12,
+      "tests_passed": 12,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y17-S3",
+      "status": "pass",
+      "tests_matched": 47,
+      "tests_passed": 47,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y13": "done",
+    "Y15": "done",
+    "Y16": "done",
+    "Y18": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 151.464,
+    "cpu_seconds": 428.299,
+    "tests": 59.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y17_chart_placement.py",
+        "tests/integration/test_y17_chart_placement.py"
+      ],
+      "run": [
+        "tests/unit/test_y17_chart_placement.py",
+        "tests/integration/test_y17_chart_placement.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y17/verify-20261126T150712456194Z-ba2b830f.json"
+}

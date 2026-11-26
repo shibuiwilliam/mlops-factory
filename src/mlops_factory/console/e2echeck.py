@@ -10,17 +10,16 @@ What it runs, with no network (every address is `127.0.0.1`):
 2. the frontend, built fresh (`npm run build`) into a temp directory, checked by `static.validate_dist`
    and copied to `<project>/console/dist`;
 3. the console as a separate process, started like a person does it, `factory console serve`, on a free
-   loopback port, serving that bundle over that project (`ConsoleProcess`);
-   and a second console process over the same project started with `--require-login`
-   (`start_console(..., require_login=True)`);
-4. the Playwright specs in `console/e2e/` in chromium against those processes (`run_playwright`):
-   `open` (ADR-0072: the console opens with no sign-in and every screen is shown read-only; an operation is
-   disabled with its reason), `flow` (the sign-in panel, a failed sign-in, sign in, overview, models,
-   release, pipelines, stop and resume, sign out back to the anonymous view), `agent` (the read-only role),
-   `attack` (a hostile page on another origin, CSRF and CORS, anonymous and signed in; DNS rebinding with a
-   name the browser resolves to loopback), `scan` (every screen's rendered DOM written to disk, anonymous,
-   human and agent), `require-login` (against the second process: reads answer 401 and the whole page is the
-   sign-in view);
+   loopback port, serving that bundle over that project (`ConsoleProcess`). There is no login (ADR-0073): it
+   is started with `--as operator` (the fixture has three human actors, so the console would otherwise be
+   read-only), and a second one with no `--as` (it resolves nobody, so it is read-only: `start_console`);
+4. the Playwright specs in `console/e2e/` in chromium against those two processes (`run_playwright`):
+   `open`, `flow`, `agent`, `attack`, `scan` (the screens with the bar that says the operations are open, the
+   operations with their confirmation step, the read-only console and its reason, a hostile page on another
+   origin, DNS rebinding with a name the browser resolves to loopback, every screen's rendered DOM written to
+   disk), `m9` (what M9 added, point by point: Project selection, chips, charts, number and time formats, the
+   light theme, resource links, Getting Started, one real write) and `m9-self` (those checks run on pages that
+   are broken on purpose, to show each can fail: Y23). There is no sign-in in any of them (Y22);
 5. a scan of everything the browser rendered and of the console processes' output for the canaries and
    the actor tokens (`scan_texts`).
 
@@ -42,8 +41,10 @@ The browser is NOT downloaded here: it is acquired by a human, with the network,
 exit with that remedy, never a skip. The browser cache is `PLAYWRIGHT_BROWSERS_PATH` when set, else
 Playwright's default cache for the platform. Nothing here installs, downloads or contacts a registry.
 
-The actor tokens are given to the specs by environment variables of that one child process, never by
-argument; Playwright runs with tracing, video and screenshots off, so a typed token is not recorded.
+The browser is given no token (there is no login): the specs get the two console addresses by environment
+variables of that one child process, never by argument. The actor tokens of the fixture stay on the Python
+side, where the scan looks for them in everything the browser rendered and every console process wrote.
+Playwright runs with tracing, video and screenshots off.
 """
 
 from __future__ import annotations
@@ -95,6 +96,7 @@ if TYPE_CHECKING:
 
 LOOPBACK = "127.0.0.1"
 CASE = "anomaly"
+OPERATOR = "operator"  # the fixture's human whose role the policy lets stop and cancel: the console's `--as`
 SPEC_DIR = "e2e"
 CONFIG_FILE = "playwright.config.ts"
 SPECS: tuple[str, ...] = (
@@ -103,7 +105,8 @@ SPECS: tuple[str, ...] = (
     "agent.spec.ts",
     "attack.spec.ts",
     "scan.spec.ts",
-    "require-login.spec.ts",
+    "m9.spec.ts",
+    "m9-self.spec.ts",
 )
 EXIT_CODES: dict[str, int] = {
     **WEBCHECK_EXIT_CODES,
@@ -152,33 +155,50 @@ XSS_FLAG = "__xss"
 KILL_REASON_SEEDED = "CANARY-KILL-REASON-77bb10"
 # a bare number where a holdout value could live (no prefix to search for: the digits are the canary)
 FLOAT_CANARY = "0.987654321"
+# A dev value of the planted search with a long decimal part: a screen must round it (to `0.612`) and keep the
+# exact value in `data-raw` and the title, never print it whole (ADR-0073 decision 4; `m9.spec.ts` checks it).
+LONG_DECIMAL_VALUE = 0.6123456
 # what no response, screen or log may contain, whatever the planted data: shapes, not planted strings
 GENERIC_FORBIDDEN: dict[str, str] = {
     "generic:canary": "CANARY-",
     "generic:home": "/Users/",
     "generic:traceback": "Traceback",
 }
-# Who the screens are rendered for (`scan.spec.ts`): no session (ADR-0072), the human, the agent
-SCAN_ROLES: tuple[str, ...] = ("anonymous", "human", "agent")
+# Which console the screens are rendered for (`scan.spec.ts`, `open.spec.ts`): the one that resolved an
+# operating actor (`--as operator`: the operations are open) and the one that resolved nobody (read-only).
+# There is no login, so there is no per-person view (ADR-0073).
+SCAN_ROLES: tuple[str, ...] = ("operator", "read_only")
 # the candidate pages (`/models/sha256:...`) each role's browser must have shown
 CANDIDATE_PAGES = 3
 # the specs that write page dumps (`dom/<spec>-<n>-<role>.json`) and the roles each renders
-DUMP_SPECS: dict[str, tuple[str, ...]] = {"scan": SCAN_ROLES, "open": ("anonymous",)}
-# the pages that are not navigation views: an unknown route, the sign-in panel the anonymous viewer
-# opens, and the operations screen shown locked (`open.spec.ts`)
+DUMP_SPECS: dict[str, tuple[str, ...]] = {"scan": SCAN_ROLES, "open": SCAN_ROLES, "m9": ("operator",)}
+# the pages that are not navigation views: an unknown route, the operations screen in its confirmation step
+# (the operating console) and the operations screen of the read-only console, shown disabled (`open.spec.ts`)
 NOT_FOUND_ROUTE = "/no-such-view"
-SIGN_IN_PANEL = "sign-in-panel"
-LOCKED_OPERATIONS = "/operations (locked)"
+CONFIRMATION_STEP = "operations-confirmation"
+LOCKED_OPERATIONS = "/operations (read-only)"
+# The points of the M9 request that `m9.spec.ts` checks in the browser, each of which saves one network
+# record (`m9-<point>`): the Project selection, the chips, the charts, the number and time formats, the light
+# theme, the resource links, Getting Started, and one real write (Y23).
+M9_POINTS: tuple[str, ...] = ("project", "chips", "charts", "format", "theme", "links", "start", "write")
+# The screens `m9.spec.ts` dumps under a Project (besides every view of the navigation); a test pins them.
+M9_PROJECT_ROUTES: tuple[str, ...] = (
+    "/models?project=anomaly",
+    "/models?project=fraud",
+    "/?project=fraud",
+    "/cases?project=anomaly&model=iforest",
+)
 # The network records (`net/<label>.json`) each spec writes with `seen.save(label)`. The check requires
 # exactly these (a missing one means a spec saw nothing, an extra one a spec nobody listed), and a test
 # pins this table to the `save(...)` calls in `console/e2e/*.spec.ts`.
 NET_LABELS: dict[str, tuple[str, ...]] = {
-    "open.spec.ts": ("open-anonymous", "open-operations", "open-sign-in"),
-    "flow.spec.ts": ("flow-wrong-token", "flow-main"),
-    "agent.spec.ts": ("agent", "agent-anonymous"),
-    "attack.spec.ts": ("attack", "attack-anonymous", "attack-rebind"),
+    "open.spec.ts": ("open-operating", "open-operations", "open-read-only"),
+    "flow.spec.ts": ("flow-token-field", "flow-main"),
+    "agent.spec.ts": ("agent-read-only", "agent-token"),
+    "attack.spec.ts": ("attack", "attack-no-cookie", "attack-rebind"),
     "scan.spec.ts": tuple(f"scan-{role}" for role in SCAN_ROLES),
-    "require-login.spec.ts": ("require-login",),
+    "m9.spec.ts": tuple(f"m9-{point}" for point in M9_POINTS),
+    "m9-self.spec.ts": (),  # (checks of the checks, on pages the test writes: no console network to record)
 }
 NET_RECORDS = sum(len(labels) for labels in NET_LABELS.values())
 # a Playwright annotation that turns a failing or skipped test into an "expected" one in the report
@@ -421,7 +441,7 @@ def _search_world(paths: FactoryPaths) -> None:
                 "holdout_float": float(FLOAT_CANARY),
             },
         )
-        for n, value in enumerate((0.61, 0.64)):
+        for n, value in enumerate((LONG_DECIMAL_VALUE, 0.64)):
             idx = n + 1
             view = store.append(
                 led,
@@ -741,7 +761,7 @@ class ConsoleProcess:
         extra_args: tuple[str, ...] = (),
     ) -> None:
         self.root, self.port, self.log = root, port, log
-        self.extra_args = extra_args  # options of `console serve` (`--require-login`)
+        self.extra_args = extra_args  # options of `console serve` (`--as <actor-id>`)
         self.secrets: Mapping[str, str] = secrets or {}
         self.proc: subprocess.Popen[bytes] | None = None
         self._log_file: Any = None
@@ -1056,24 +1076,29 @@ def playwright_env(
     base_env: Mapping[str, str],
     *,
     base_url: str,
-    tokens: Mapping[str, str],
     out_dir: Path,
-    login_url: str | None = None,
+    read_only_base_url: str | None = None,
 ) -> dict[str, str]:
+    """The environment of the Playwright process: the console addresses and the output directory. No token
+    goes in (there is no login); whatever an earlier run left in the caller's environment is removed."""
     env = offline_env(base_env, sys.executable)
-    env.pop("E2E_BASE_URL_REQUIRE_LOGIN", None)
-    if login_url is not None:  # the console started with `--require-login` (the `require-login` spec)
-        env["E2E_BASE_URL_REQUIRE_LOGIN"] = login_url
+    for gone in (
+        "E2E_BASE_URL_REQUIRE_LOGIN",
+        "E2E_TOKEN_HUMAN",
+        "E2E_TOKEN_AGENT",
+        "E2E_BASE_URL_READ_ONLY",
+    ):
+        env.pop(gone, None)  # (the flag and the tokens are gone: ADR-0073)
     env.update(
         {
             "E2E_BASE_URL": base_url,
             "E2E_OUT_DIR": str(out_dir),
-            "E2E_TOKEN_HUMAN": tokens["human"],
-            "E2E_TOKEN_AGENT": tokens["agent"],
             "PLAYWRIGHT_SKIP_BROWSER_GC": "1",
             "PWDEBUG": "0",
         }
     )
+    if read_only_base_url is not None:
+        env["E2E_BASE_URL_READ_ONLY"] = read_only_base_url
     for key in ("DEBUG", "PWTEST_DEBUG", "NODE_OPTIONS"):
         env.pop(key, None)
     return env
@@ -1089,16 +1114,16 @@ def run_playwright(
     base_env: Mapping[str, str] | None = None,
     timeout_s: float = 600.0,
     secrets: Mapping[str, str] | None = None,
-    login_url: str | None = None,
+    read_only_base_url: str | None = None,
 ) -> PlaywrightRun:
-    """Run the named specs of `console/e2e` in chromium against the console at `base_url`
-    (`login_url`: the console started with `--require-login`, for the spec that needs it).
+    """Run the named specs of `console/e2e` in chromium against the console at `base_url` (and, when given,
+    the read-only console at `read_only_base_url`, which the specs of the read-only start need).
 
     The run is guarded (`GROUP_GUARD`): if this process dies, node and the browser die with it. Its output is
     redacted with `secrets` (and always with the tokens given and the canaries) before anyone can print it."""
     base = dict(os.environ if base_env is None else base_env)
     out_dir.mkdir(parents=True, exist_ok=True)
-    env = playwright_env(base, base_url=base_url, tokens=tokens, out_dir=out_dir, login_url=login_url)
+    env = playwright_env(base, base_url=base_url, out_dir=out_dir, read_only_base_url=read_only_base_url)
     argv = [
         str(console_dir / "node_modules" / ".bin" / "playwright"),
         "test",
@@ -1182,19 +1207,26 @@ class DumpNeed:
 
 def required_dumps(console_dir: Path, specs: tuple[str, ...] = SPECS) -> dict[tuple[str, str], DumpNeed]:
     """Per (spec, role) the pages the browser must have rendered, for the specs that ran: every view of the
-    navigation, an unknown route and the candidate pages; for the anonymous viewer also the sign-in panel
-    (and the locked operations screen in `open`). Removing a role or a screen from a spec leaves a page
-    missing here."""
+    navigation, an unknown route and the candidate pages; in `open` the operating console's operations screen
+    in its confirmation step, and the read-only console's disabled operations screen (that console is only
+    looked at there: no candidate page). Removing a role or a screen from a spec leaves a page missing
+    here."""
     views = frozenset((*nav_routes(console_dir), NOT_FOUND_ROUTE))
     need: dict[tuple[str, str], DumpNeed] = {}
     for spec, roles in DUMP_SPECS.items():
         if f"{spec}.spec.ts" not in specs:
             continue
         for role in roles:
-            extra = {SIGN_IN_PANEL} if role == "anonymous" else set()
-            if spec == "open":
-                extra.add(LOCKED_OPERATIONS)
-            need[(spec, role)] = DumpNeed(views | extra)
+            if spec == "open" and role == "read_only":
+                need[(spec, role)] = DumpNeed(frozenset({LOCKED_OPERATIONS}), candidates=0)
+            elif spec == "open":
+                need[(spec, role)] = DumpNeed(views | {CONFIRMATION_STEP})
+            elif spec == "m9":  # every view and the screens under a Project; no candidate pages
+                need[(spec, role)] = DumpNeed(
+                    frozenset((*nav_routes(console_dir), *M9_PROJECT_ROUTES)), candidates=0
+                )
+            else:
+                need[(spec, role)] = DumpNeed(views)
     return need
 
 
@@ -1327,7 +1359,11 @@ def prepare_stack(
         last = ""
         for attempt in range(3):  # a free port can be taken between the choice and the bind
             console = ConsoleProcess(
-                project.root, free_port(), work / f"console-{attempt}.log", secrets=project.secrets()
+                project.root,
+                free_port(),
+                work / f"console-{attempt}.log",
+                secrets=project.secrets(),
+                extra_args=("--as", OPERATOR),
             )
             try:
                 console.start()
@@ -1352,11 +1388,12 @@ def prepare_stack(
 
 
 def start_console(
-    project: FixtureProject, work: Path, *, require_login: bool = False, name: str = "console"
+    project: FixtureProject, work: Path, *, operate_as: str | None = OPERATOR, name: str = "console"
 ) -> ConsoleProcess:
     """Another console process over the fixture project of `prepare_stack` (it serves the same bundle), on a
-    free port; `require_login` starts it with `--require-login` (reads need a session too). It is started and
-    answering; the caller stops it. A port taken between the choice and the bind is retried (3 times)."""
+    free port; `operate_as` is its `--as` (None: none given, so with several human actors it is read-only).
+    It is started and answering; the caller stops it. A port taken between the choice and the bind is retried
+    (3 times)."""
     last = ""
     for attempt in range(3):
         console = ConsoleProcess(
@@ -1364,7 +1401,7 @@ def start_console(
             free_port(),
             work / f"{name}-{attempt}.log",
             secrets=project.secrets(),
-            extra_args=("--require-login",) if require_login else (),
+            extra_args=("--as", operate_as) if operate_as is not None else (),
         )
         try:
             console.start()
@@ -1396,12 +1433,16 @@ def run_console_e2e(
             return report
         project, console = stack
         out_dir = work / "playwright"
-        strict: ConsoleProcess | None = None
+        read_only: ConsoleProcess | None = None
         try:
             try:
-                strict = start_console(project, work, require_login=True, name="console-require-login")
-            except Exception as exc:  # noqa: BLE001 - reported by its message, redacted
-                report.refusal = Refusal("server_failed", redact(str(exc), project.secrets())[:500])
+                # the second console, over the same project and bundle, with no `--as`: it resolves nobody
+                read_only = start_console(project, work, operate_as=None, name="console-read-only")
+            except Exception as exc:  # noqa: BLE001 - reported with its type, never its text
+                report.refusal = Refusal(
+                    "server_failed",
+                    redact(f"the read-only console did not start ({type(exc).__name__})", project.secrets()),
+                )
                 return report
             mark = time.monotonic()
             run = run_playwright(
@@ -1412,7 +1453,7 @@ def run_console_e2e(
                 base_env=base,
                 timeout_s=timeout_s,
                 secrets=project.secrets(),
-                login_url=strict.base_url,
+                read_only_base_url=read_only.base_url,
             )
             report.seconds["playwright"] = time.monotonic() - mark
             report.results = run.results
@@ -1424,14 +1465,14 @@ def run_console_e2e(
                 **read_dumps(out_dir),
                 **read_network(out_dir),
                 "console.log": console.raw_output(),
-                "console-require-login.log": strict.raw_output(),
+                "console-read-only.log": read_only.raw_output(),
             }
             report.problems += scan_texts(texts, forbidden)
             report.problems += dump_problems(out_dir, required=required_dumps(console_dir, SPECS))
             report.problems += network_problems(out_dir, minimum_files=NET_RECORDS, labels=net_labels(SPECS))
         finally:
-            if strict is not None:
-                strict.stop()
+            if read_only is not None:
+                read_only.stop()
             console.stop()
             project.close()
     return report
@@ -1501,10 +1542,7 @@ def console_e2e(
     for step, seconds in report.seconds.items():
         typer.echo(f"      {step:<10} {seconds:6.1f}s")
     if report.ok:
-        typer.echo(
-            "console-e2e: PASS (every spec ran in chromium and passed, anonymous and signed in; "
-            "the scan found nothing)"
-        )
+        typer.echo("console-e2e: PASS (every spec ran in chromium and passed; the scan found nothing)")
         raise typer.Exit(0)
     if report.refusal is not None:
         typer.echo(f"console-e2e: FAIL reason={report.refusal.reason}: {report.refusal.text()}", err=True)

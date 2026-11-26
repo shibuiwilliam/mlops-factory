@@ -1,0 +1,1505 @@
+{
+  "metric.average_precision": {
+    "term": "Average Precision",
+    "meaning": "適合率-再現率曲線の下の面積を、`average_precision_score`の定義で数えた指標。anomaly・fraud・nlpの主指標。",
+    "reading": "0から1で、大きいほど、陽性が上位に並んでいる。評価器が保存された予測から再計算した値だけが証拠になる。",
+    "caution": "台形積分のPR-AUCとは別の定義。dev値は探索の指標で、受入の結果ではない。点推定だけで昇格の根拠にしない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件",
+      "quote": "Average Precisionは`average_precision_score`の定義とし、台形積分のPR-AUCと混同しない"
+    }
+  },
+  "metric.recall_at_alert_rate": {
+    "term": "Recall at alert rate",
+    "meaning": "アラートを出す割合を固定したときの、陽性の再現率。anomalyの副指標。",
+    "reading": "アラート率の上限の下で、陽性をどれだけ拾えたか。",
+    "caution": "アラート率の値は契約で決まる。閾値は受入の時に動かさない。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "Average Precision、アラート率制約下の再現率"
+    }
+  },
+  "metric.recall_at_daily_review_cap": {
+    "term": "Recall at daily review cap",
+    "meaning": "日次のレビュー上限の中で、陽性をどれだけ拾えたか。fraudの副指標。",
+    "reading": "上限件数までのレビューで得られる再現率。",
+    "caution": "上限と、仮定した損失は契約に固定される。人工データでの値を、実際の金融不正の性能とは呼ばない。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "日次レビュー上限内のRecall"
+    }
+  },
+  "metric.mae": {
+    "term": "MAE",
+    "meaning": "平均絶対誤差。forecastの主指標。",
+    "reading": "小さいほど、予測が実測に近い。",
+    "caution": "単位は需要の件数。時間帯別の誤差も別に見る。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "MAE主、RMSE・時間帯別誤差副"
+    }
+  },
+  "metric.rmse": {
+    "term": "RMSE",
+    "meaning": "二乗平均平方根誤差。forecastの副指標。",
+    "reading": "大きな外れに敏感な誤差。MAEと並べて読む。",
+    "caution": "単位はMAEと同じ。主指標ではない。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "MAE主、RMSE・時間帯別誤差副"
+    }
+  },
+  "metric.recall_at_10": {
+    "term": "Recall@10",
+    "meaning": "上位10件の推薦に、正解の商品がどれだけ含まれるか。recommendationの主指標。",
+    "reading": "大きいほど、上位10件に正解が入っている。",
+    "caution": "購入済みの商品の再推薦を許す仕様での値。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "Recall@10、NDCG@10、catalog coverage"
+    }
+  },
+  "metric.ndcg_at_10": {
+    "term": "NDCG@10",
+    "meaning": "上位10件の順位を、位置に応じた重みで評価した指標。",
+    "reading": "大きいほど、正解が上位に並ぶ。",
+    "caution": "Recall@10と別の観点。同じ順位を示さない。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "Recall@10、NDCG@10、catalog coverage"
+    }
+  },
+  "metric.catalog_coverage": {
+    "term": "Catalog coverage",
+    "meaning": "推薦された商品が、カタログ全体のうちどれだけの種類にわたるか。",
+    "reading": "大きいほど、推薦が偏っていない。",
+    "caution": "精度の指標ではない。人気順だけの推薦では小さくなる。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "Recall@10、NDCG@10、catalog coverage"
+    }
+  },
+  "metric.macro_f1": {
+    "term": "macro-F1",
+    "meaning": "クラスごとのF1を平均した指標。visionの主指標。",
+    "reading": "大きいほど、全クラスで偏りなく当たっている。",
+    "caution": "accuracyとは別の観点。クラスごとの再現率も見る。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "macro-F1主、accuracy・クラス別Recall副"
+    }
+  },
+  "metric.accuracy": {
+    "term": "Accuracy",
+    "meaning": "全体のうち、正しく当てた割合。visionの副指標。",
+    "reading": "クラスの偏りがあると、見かけが高くなる。",
+    "caution": "主指標ではない。macro-F1と並べて読む。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "macro-F1主、accuracy・クラス別Recall副"
+    }
+  },
+  "metric.ham_false_positive_rate": {
+    "term": "Ham false positive rate",
+    "meaning": "正当なメッセージ（ham）を、誤ってspamと判定した割合。nlpの副指標。",
+    "reading": "小さいほど、誤検知が少ない。",
+    "caution": "spamのAverage Precisionと別の観点。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "F1・hamの誤検知率副"
+    }
+  },
+  "metric.attempts": {
+    "term": "attempts",
+    "meaning": "推論requestのattemptの数。1つのrequestを1回数える。",
+    "reading": "answered attemptsの数。エラーやtimeoutも含む。",
+    "caution": "件数は台帳の記録で、成功の数ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.inference_errors": {
+    "term": "inference_errors",
+    "meaning": "推論のエラー（timeoutを除く）の数。",
+    "reading": "attemptsに対する割合はerror_rateにある。",
+    "caution": "運用上のエラーで、モデルの品質ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.timeouts": {
+    "term": "timeouts",
+    "meaning": "timeoutの数（推論workerの504、または失敗の分類がtimeoutのjob）。",
+    "reading": "区分によって、数える対象が違う。",
+    "caution": "timeoutの原因は、この値からは分からない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.rejected": {
+    "term": "rejected",
+    "meaning": "入力が拒否された（4xx）requestの数。",
+    "reading": "入力の検査で拒否された件数。",
+    "caution": "利用側の入力の問題で、サービスの障害ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.error_rate": {
+    "term": "error_rate",
+    "meaning": "（エラー＋timeout）÷ attempts。",
+    "reading": "ratioで、0から1。分母（n）が付く。",
+    "caution": "nが小さいと、割合は不安定。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.attempts_without_router_record": {
+    "term": "attempts_without_router_record",
+    "meaning": "routerの記録が見つからない、liveのattemptの数。",
+    "reading": "routerの記録は24時間で消えるので、古いattemptで増える。",
+    "caution": "除外された数ではなく、liveのまま数えられている数。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.inference_latency_p50": {
+    "term": "inference_latency_p50",
+    "meaning": "推論の遅延の中央値（nearest-rank、ミリ秒）。status が ok のattemptだけから数える。",
+    "reading": "観測された値のどれか。nは、okのattemptの数。",
+    "caution": "エラー・timeout・拒否されたattemptは含まない。遅く失敗したものは、この値に現れない。運用の指標で、モデルの品質ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.inference_latency_p95": {
+    "term": "inference_latency_p95",
+    "meaning": "推論の遅延の95%点（nearest-rank、ミリ秒）。status が ok のattemptだけから数える。",
+    "reading": "n が20未満のときは、最大値。注記が付く。",
+    "caution": "エラー・timeout・拒否されたattemptは含まない。観測が少ないと、最大値になる。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.router_latency_p50": {
+    "term": "router_latency_p50",
+    "meaning": "routerが記録した全requestの遅延の中央値（ミリ秒）。",
+    "reading": "workerの遅延（okのattemptだけ）とは、数える対象が違う。routerの記録は、status を区別せず数える。",
+    "caution": "エラーやtimeoutを含むので、worker側の値と直接は比べられない。routerの記録は24時間で消える。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.router_latency_p95": {
+    "term": "router_latency_p95",
+    "meaning": "routerが記録した全requestの遅延の95%点（ミリ秒）。",
+    "reading": "nが少ないと、最大値。数える対象は、statusを区別しない。",
+    "caution": "エラーやtimeoutを含むので、worker側の値と直接は比べられない。routerの記録は24時間で消える。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.router_requests": {
+    "term": "router_requests",
+    "meaning": "routerが記録したrequestの数。",
+    "reading": "provenanceごとの行。",
+    "caution": "routerの記録は24時間で消える。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.http_5xx": {
+    "term": "http_5xx",
+    "meaning": "routerが返した5xxの数。",
+    "reading": "上流のエラーや、timeoutを含む。",
+    "caution": "原因は、この値からは分からない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.http_504": {
+    "term": "http_504",
+    "meaning": "routerまたは上流のtimeout（504）の数。",
+    "reading": "http_5xxの一部。",
+    "caution": "timeoutの原因は、この値からは分からない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.http_4xx": {
+    "term": "http_4xx",
+    "meaning": "routerが返した4xxの数。",
+    "reading": "入力の拒否など。",
+    "caution": "利用側の問題。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.http_5xx_rate": {
+    "term": "http_5xx_rate",
+    "meaning": "5xxの数 ÷ routerのrequest数。",
+    "reading": "ratioで、nが付く。",
+    "caution": "nが小さいと不安定。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.reservations": {
+    "term": "reservations",
+    "meaning": "requestの冪等キーごとの予約の数。",
+    "reading": "1つのkeyに1件。",
+    "caution": "予約があることは、推論が成功したことではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.in_flight": {
+    "term": "in_flight",
+    "meaning": "予約され、まだ完了していないrequestの数。",
+    "reading": "進行中のもの。",
+    "caution": "止まったまま残っているものも含むことがある。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.expired": {
+    "term": "expired",
+    "meaning": "期限が切れたrequestの予約の数。",
+    "reading": "期限切れは、台帳に残る。",
+    "caution": "期限切れは、失敗とは別の状態。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.events_recorded": {
+    "term": "events_recorded",
+    "meaning": "台帳に記録した推論イベントの数。",
+    "reading": "推論は、記録をdurable化してから応答する。",
+    "caution": "件数は記録で、入力や予測の内容を含まない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.export_high_water": {
+    "term": "export_high_water",
+    "meaning": "推論イベントをJSONLへexportした、最後の位置（seq）。",
+    "reading": "never exportedなら、まだexportしていない。",
+    "caution": "位置であって、件数ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.events_not_exported": {
+    "term": "events_not_exported",
+    "meaning": "まだexportされていない推論イベントの数。",
+    "reading": "0なら、すべてexport済み。",
+    "caution": "exportの遅れを示すだけで、障害の判定ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.events_in_export_files": {
+    "term": "events_in_export_files",
+    "meaning": "exportされたfileの中のイベントの数。",
+    "reading": "DuckDBで読んだ件数。",
+    "caution": "fileが無い・読めないときは、unavailable。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.route_generation": {
+    "term": "route_generation",
+    "meaning": "routeの世代。切り替えのたびに進む。",
+    "reading": "数字が大きいほど新しい。",
+    "caution": "世代は、切替の順序を示す。品質を示さない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "routerのroute世代をcompare-and-swapで切り替える"
+    }
+  },
+  "metric.evaluation_verdict": {
+    "term": "evaluation_verdict",
+    "meaning": "releaseの元になった評価報告の判定。pass・fail・inconclusive。",
+    "reading": "inconclusiveは、証拠不足。",
+    "caution": "判定は評価報告の記録で、この画面は評価しない。inconclusiveはpassではない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件",
+      "quote": "必須証拠欠損は`inconclusive`"
+    }
+  },
+  "metric.evaluation_isolation": {
+    "term": "evaluation_isolation",
+    "meaning": "評価を行った隔離の種類。native_logicalかisolated_vm。",
+    "reading": "native_logicalは、同じOSユーザーでの論理的な分離。",
+    "caution": "native_logicalは、悪意ある同一ユーザーからの秘匿や改ざんの防止ではない。",
+    "source": {
+      "doc": "docs/design/10-security.md",
+      "heading": "セキュリティと保証の限界",
+      "quote": "独立評価は手順・版・実行プロセスの分離であり"
+    }
+  },
+  "metric.candidate_model": {
+    "term": "candidate_model",
+    "meaning": "releaseの候補のモデル名。",
+    "reading": "候補文書から読んだ名前。",
+    "caution": "名前は識別で、性能ではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "metric.predictions": {
+    "term": "predictions",
+    "meaning": "ラベルの突合の対象になった予測の数。",
+    "reading": "labelledやlabels_not_arrivedと合わせて読む。",
+    "caution": "件数は予測の数で、品質ではない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.labelled": {
+    "term": "labelled",
+    "meaning": "ラベルが届いた予測の数。",
+    "reading": "predictionsに対する数。",
+    "caution": "届いたラベルだけを数える。届いていないものは陰性ではない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "ラベルの未到着は陰性ではない"
+    }
+  },
+  "metric.labels_not_arrived": {
+    "term": "labels_not_arrived",
+    "meaning": "ラベルがまだ届いていない予測の数。",
+    "reading": "ラベルの遅れの大きさを示す。",
+    "caution": "陰性として数えない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "ラベルの未到着は陰性ではない"
+    }
+  },
+  "metric.labels_unobserved": {
+    "term": "labels_unobserved",
+    "meaning": "ラベルが観測されない、と記録された予測の数。",
+    "reading": "届かないことが、記録で決まっているもの。",
+    "caution": "陰性とは別の状態。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.coverage_due": {
+    "term": "coverage_due",
+    "meaning": "期限が来たcohortのうち、ラベルが届いた割合。",
+    "reading": "coverageの方針を下回ると、そのcohortは品質に使われない。",
+    "caution": "期限が来ていなければ、immatureで、割合は出ない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "成熟watermarkとcoverageを満たしたcohortだけで品質評価する"
+    }
+  },
+  "metric.mature_cohorts": {
+    "term": "mature_cohorts",
+    "meaning": "ラベルが成熟したcohortの数。",
+    "reading": "成熟は、期限とcoverageの方針で決まる。",
+    "caution": "方針が未決のときは、unknownで、0ではない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.immature_cohorts": {
+    "term": "immature_cohorts",
+    "meaning": "ラベルがまだ成熟していないcohortの数。",
+    "reading": "ラベルの遅れの途中にあるもの。",
+    "caution": "概念driftの判定には使わない（inconclusive）。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号",
+      "quote": "ラベルが未成熟のcohortは概念ドリフトの判定に使わず"
+    }
+  },
+  "metric.insufficient_cohorts": {
+    "term": "insufficient_cohorts",
+    "meaning": "期限は来たが、ラベルのcoverageが足りないcohortの数。",
+    "reading": "品質の判定に使えないcohort。",
+    "caution": "足りないことは、品質が悪いことではない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.quality": {
+    "term": "quality",
+    "meaning": "成熟したcohortでの、主指標の値。",
+    "reading": "指標の名前は、ケースの主指標。nが付く。",
+    "caution": "成熟cohortが無いときは、値が出ない。候補ごとに1つずつ計算し、モデルをまたいで平均しない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.verdict": {
+    "term": "verdict",
+    "meaning": "driftの報告の総合判定。no_drift・drift・inconclusive。",
+    "reading": "窓の行数（n）が付く。",
+    "caution": "診断の起点で、再学習や昇格の判断ではない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "目的と位置付け",
+      "quote": "driftだけを理由に自動再学習・自動昇格しない"
+    }
+  },
+  "metric.reports": {
+    "term": "reports",
+    "meaning": "そのケースのdrift報告の数。",
+    "reading": "報告の保存数。",
+    "caution": "数は報告の件数で、driftの有無ではない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "方法（O02で実装・校正）"
+    }
+  },
+  "metric.quality_signal": {
+    "term": "quality_signal",
+    "meaning": "データ品質・schemaの信号。型・欠損・範囲・未知カテゴリ・件数を見る。",
+    "reading": "判定は、no_drift・drift・inconclusive。",
+    "caution": "品質障害は、ドリフトと別の警報。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "metric.input_signal": {
+    "term": "input_signal",
+    "meaning": "入力（共変量）の分布の信号。基準窓と現在窓の特徴量の分布を比べる。",
+    "reading": "PSI・KSなどの統計量で比べる。",
+    "caution": "driftは診断の起点で、原因ではない。季節基準と比べる。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "metric.prediction_signal": {
+    "term": "prediction_signal",
+    "meaning": "予測の分布の信号。スコアや予測値の分布を比べる。",
+    "reading": "予測が変わっても、入力が変わったとは限らない。",
+    "caution": "原因の断定ではない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "metric.label_prior_signal": {
+    "term": "label_prior_signal",
+    "meaning": "ラベルの事前分布（陽性の比率など）の変化の信号。",
+    "reading": "成熟したラベルだけで比べる。",
+    "caution": "ラベルが未成熟なら、inconclusive。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "metric.concept_signal": {
+    "term": "concept_signal",
+    "meaning": "概念の変化（性能の劣化）の信号。成熟cohortでの主指標と信頼区間を見る。",
+    "reading": "予測とラベルを突き合わせる。",
+    "caution": "ラベルが未成熟のcohortは使わない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "metric.operational_signal": {
+    "term": "operational_signal",
+    "meaning": "運用の信号。5xx・遅延・timeout・欠測を見る。",
+    "reading": "servingとbatchの記録から。",
+    "caution": "運用の問題で、モデルの品質ではない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "metric.assignments": {
+    "term": "assignments",
+    "meaning": "A/B実験で、subjectに群を割り付けた数。",
+    "reading": "割付の数。",
+    "caution": "露出（実際に見せた）とは別。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.predictions_assigned": {
+    "term": "predictions_assigned",
+    "meaning": "割付のあった予測の数。",
+    "reading": "割付と予測を結んだ数。",
+    "caution": "件数は記録。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.predictions_served": {
+    "term": "predictions_served",
+    "meaning": "実際に応答を返した予測の数。",
+    "reading": "fallbackを含む。",
+    "caution": "割付の群と一致するとは限らない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.fallbacks": {
+    "term": "fallbacks",
+    "meaning": "割り付けた群ではなく、別のreleaseで応答した数。",
+    "reading": "ITT（当初の割付）の解析では、割付の群のまま扱う。",
+    "caution": "fallbackの利用者を、都合よく除外しない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "fallback利用者を都合よく除外しない"
+    }
+  },
+  "metric.exposures_shown": {
+    "term": "exposures_shown",
+    "meaning": "結果が実際に利用者へ示されたと記録された数。",
+    "reading": "露出は割付と別に記録される。",
+    "caution": "推薦の表示などで、割付と食い違うことがある。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.exposures_not_shown": {
+    "term": "exposures_not_shown",
+    "meaning": "結果が示されなかった数。",
+    "reading": "示されなかった分は、露出に数えない。",
+    "caution": "示されなかった理由は、この値からは分からない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.outcomes": {
+    "term": "outcomes",
+    "meaning": "A/B実験で記録された結果（outcome）の数。",
+    "reading": "outcomeは割付と別に記録される。",
+    "caution": "未到着のoutcomeは、含まない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.analysis_verdict": {
+    "term": "analysis_verdict",
+    "meaning": "A/B実験の解析の判定。winner・no_detectable_difference・inconclusive・invalid・mechanism_checkedのどれか（abtest/report.pyの判定語）。",
+    "reading": "final か interim look かが注記に付く。主解析は当初の割付に従う。",
+    "caution": "日次のp値で勝者を決めない。模擬の結果は、実際の効果の判断にならない。invalidとinconclusiveは、効果の推定を出さない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "日次p値の覗き見で勝者を決めない"
+    }
+  },
+  "metric.audit_estimate": {
+    "term": "audit_estimate",
+    "meaning": "ランダム監査標本から推定した指標の値。",
+    "reading": "抽出確率で重みを付けた推定（Hajek）。",
+    "caution": "解決した標本が少ないと、inconclusive。推定で、全体の測定ではない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "母集団を代表するランダム監査標本"
+    }
+  },
+  "metric.items": {
+    "term": "items",
+    "meaning": "review itemの数。",
+    "reading": "待ち・解決済みの内訳が別にある。",
+    "caution": "itemの内容は表示しない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.waiting": {
+    "term": "waiting",
+    "meaning": "判断を待っているitemの数（状態が open・held・disputed のもの）。",
+    "reading": "itemsに対する数。",
+    "caution": "待ち時間の分位数は、waiting_ageにある。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.resolved": {
+    "term": "resolved",
+    "meaning": "状態が labelled か confirmed になったitemの数（ラベルが付き、判断が済んだもの）。",
+    "reading": "itemsに対する数。",
+    "caution": "hold（保留）は、itemを held のまま待ちに残すので、数えない。reject（却下）は、待ちにも解決済みにも数えない。判断の中身は表示しない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.waiting_age_p50": {
+    "term": "waiting_age_p50",
+    "meaning": "待っているitemの待ち時間の中央値（秒）。",
+    "reading": "待ち続けている時間の、現在までの分。",
+    "caution": "まだ待っているものは、下限の値。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.waiting_age_p95": {
+    "term": "waiting_age_p95",
+    "meaning": "待っているitemの待ち時間の95%点（秒）。",
+    "reading": "nが少ないと、最大値。",
+    "caution": "下限の値を含む。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.time_to_first_decision_p50": {
+    "term": "time_to_first_decision_p50",
+    "meaning": "最初の判断までの時間の中央値（秒）。",
+    "reading": "判断が出たitemだけが対象。",
+    "caution": "待っているitemを含まない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.time_to_first_decision_p95": {
+    "term": "time_to_first_decision_p95",
+    "meaning": "最初の判断までの時間の95%点（秒）。",
+    "reading": "nが少ないと、最大値。",
+    "caution": "待っているitemを含まない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.observations": {
+    "term": "observations",
+    "meaning": "運用loopが処理した観測の数。",
+    "reading": "運用loopの入力。",
+    "caution": "件数は処理した数で、問題の数ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.incidents": {
+    "term": "incidents",
+    "meaning": "運用loopが扱ったincidentの数。",
+    "reading": "同じincidentは重複して数えない。",
+    "caution": "incidentは診断の起点で、原因の断定ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.incidents_open": {
+    "term": "incidents_open",
+    "meaning": "まだ閉じていないincidentの数。",
+    "reading": "開いているものを示す。",
+    "caution": "開いていることは、対処が必要という判断ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.incident_open": {
+    "term": "incident_open",
+    "meaning": "そのincidentが開いているか。",
+    "reading": "運用loopの記録。",
+    "caution": "開いていることは、原因の断定ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.improvement_cases": {
+    "term": "improvement_cases",
+    "meaning": "運用loopが発行した改善案件の数。",
+    "reading": "改善案件は、成熟ラベルでの劣化か、人の判断を経て発行される。",
+    "caution": "driftの検知だけでは発行されない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "受入の観点",
+      "quote": "改善案件は成熟ラベルでの劣化か、人の判断を経てから発行される"
+    }
+  },
+  "metric.escalations": {
+    "term": "escalations",
+    "meaning": "人へ戻した件数。",
+    "reading": "運用loopが、人の判断に回したもの。",
+    "caution": "人が確定するまで、昇格は止まる。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.pending_effects": {
+    "term": "pending_effects",
+    "meaning": "実行した対処の、効果の確認待ちの数。",
+    "reading": "効果は後で確認する。",
+    "caution": "確認待ちは、効果の有無を示さない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.jobs": {
+    "term": "jobs",
+    "meaning": "台帳のjobの数。",
+    "reading": "operationごと・状態ごとの集計や、ケースごとの数。",
+    "caution": "jobの入力や結果は含まない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.running": {
+    "term": "running",
+    "meaning": "実行中と記録されたjobの数。",
+    "reading": "台帳上のrunning。",
+    "caution": "processが生きていることの確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.succeeded": {
+    "term": "succeeded",
+    "meaning": "成功と記録されたjobの数。",
+    "reading": "台帳上のsucceeded。",
+    "caution": "成功は、そのjobの終了の記録で、結果の品質ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.failed": {
+    "term": "failed",
+    "meaning": "失敗と記録されたjobの数。",
+    "reading": "台帳上のfailed。",
+    "caution": "原因は、failure_classなどで見る。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.lost": {
+    "term": "lost",
+    "meaning": "processが失われた、と記録されたjobの数。",
+    "reading": "再起動などで、実体が見つからなくなったもの。",
+    "caution": "lostの予算の保留は、人が解放するまで残ることがある。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止",
+      "quote": "`lost`になったjobの保留は`reserved`のまま残り"
+    }
+  },
+  "metric.oldest_waiting": {
+    "term": "oldest_waiting",
+    "meaning": "待っているjobの中で、最も長く待っているものの待ち時間（秒）。",
+    "reading": "plannedかreservedのまま、開始していないもの。",
+    "caution": "現在までの下限の値。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.queue_wait_p50": {
+    "term": "queue_wait_p50",
+    "meaning": "jobがrunningになるまでの待ち時間の中央値（秒）。",
+    "reading": "最初にrunningになるまで。",
+    "caution": "まだ待っているjobを含む場合は、下限。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.queue_wait_p95": {
+    "term": "queue_wait_p95",
+    "meaning": "jobがrunningになるまでの待ち時間の95%点（秒）。",
+    "reading": "nが少ないと、最大値。",
+    "caution": "まだ待っているjobを含む場合は、下限。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.limit": {
+    "term": "limit",
+    "meaning": "予算の枠の上限。",
+    "reading": "単位は、dimensionの欄。",
+    "caution": "上限は、この画面から変えられない。変更は人の決定。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.remaining": {
+    "term": "remaining",
+    "meaning": "予算の残り。limit − committed − held。",
+    "reading": "unknownなら、上限が決まっていない。",
+    "caution": "estimatedの印があるものは推定。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.committed": {
+    "term": "committed",
+    "meaning": "予算のうち、精算が済んだ使用量。",
+    "reading": "完了した予約の合計。",
+    "caution": "estimatedの印があるものは推定で、請求額ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.held": {
+    "term": "held",
+    "meaning": "予算のうち、予約されて保留になっている量。",
+    "reading": "まだ精算されていない。",
+    "caution": "lostのjobの保留は、解放されるまで残る。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.claude_cost_usd": {
+    "term": "claude_cost_usd",
+    "meaning": "Claudeの費用の推定（ドル）。精算済みの請求の合計。",
+    "reading": "estimatedの印が付く。",
+    "caution": "請求額ではなく、クライアント側の推定。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "`--max-budget-usd`はクライアントの推定値であり請求額の厳密上限ではない"
+    }
+  },
+  "metric.claude_cost_held_usd": {
+    "term": "claude_cost_held_usd",
+    "meaning": "Claudeの費用のうち、予約されて保留になっている推定額。",
+    "reading": "estimatedの印が付く。",
+    "caution": "請求額ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.kill_switch": {
+    "term": "kill_switch",
+    "meaning": "kill switchの状態。set（立っている）かclear（解除）。",
+    "reading": "読めないときはunknown。",
+    "caution": "clearは、停止の印が無いだけで、正常の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.set_by": {
+    "term": "set_by",
+    "meaning": "kill switchを立てた主体。",
+    "reading": "setのときだけ出る。",
+    "caution": "名前は記録で、実行時の本人確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.since": {
+    "term": "since",
+    "meaning": "kill switchが立った時刻。",
+    "reading": "setのときだけ出る。",
+    "caution": "ブラウザのtime zoneで表示する。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.last_changed_by": {
+    "term": "last_changed_by",
+    "meaning": "kill switchを最後に変えた主体。",
+    "reading": "last_changed_atと対で読む。",
+    "caution": "名前は記録。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.last_changed_at": {
+    "term": "last_changed_at",
+    "meaning": "kill switchを最後に変えた時刻。",
+    "reading": "last_changed_byと対で読む。",
+    "caution": "ブラウザのtime zoneで表示する。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.profile": {
+    "term": "profile",
+    "meaning": "資源の目安（lite・standard・extended）。RAM 8・16・32 GiB以上の機械向け。",
+    "reading": "profileで、学習・探索の上限や保存量の上限が決まる。",
+    "caution": "目標値は初期の設計値で、未実測のものを含む。",
+    "source": {
+      "doc": "docs/design/02-mac-runtime.md",
+      "heading": "MacBookの実行条件と資源方針",
+      "quote": "数値は未実測の初期設計値である"
+    }
+  },
+  "metric.running_total": {
+    "term": "running_total",
+    "meaning": "台帳が実行中と記録しているprocessの数。",
+    "reading": "processの一覧と合わせて読む。",
+    "caution": "生存の確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.requests": {
+    "term": "requests",
+    "meaning": "requestの数。ケースごとの集計。",
+    "reading": "予約の数と合わせて読む。",
+    "caution": "件数は記録。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.total": {
+    "term": "total",
+    "meaning": "一覧の全体の件数。",
+    "reading": "ページ送りの範囲と合わせて読む。",
+    "caution": "読めない一覧は、0ではなく、読めないと示される。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "metric.refused": {
+    "term": "refused",
+    "meaning": "検証できず、受け付けなかった行や文書の数。",
+    "reading": "0なら、すべて検証できた。",
+    "caution": "refusedは、0ではなく、検証できなかったこと。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "metric.scanned": {
+    "term": "scanned",
+    "meaning": "走査した候補のfileの数。",
+    "reading": "truncatedなら、全部は読んでいない。",
+    "caution": "件数や新しい候補が、不完全なことがある。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "metric.candidate_count": {
+    "term": "candidate_count",
+    "meaning": "そのケースの、固定された候補の数。",
+    "reading": "走査した範囲での数。",
+    "caution": "走査が途中で切れたときは、不完全。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "metric.current_candidate": {
+    "term": "current_candidate",
+    "meaning": "そのケースで、いまのreleaseに使われている候補のdigest。",
+    "reading": "release記録の最新から読む。",
+    "caution": "記録で、いま動いていることの確認ではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "metric.newest_candidate": {
+    "term": "newest_candidate",
+    "meaning": "そのケースで、最も新しく固定された候補のdigest。",
+    "reading": "current_candidateと違うことがある。",
+    "caution": "新しいことは、評価や配備が済んだことではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "metric.baseline_model": {
+    "term": "baseline_model",
+    "meaning": "ケースの基準モデルの名前。",
+    "reading": "比較の起点になるモデル。",
+    "caution": "基準が単純な規則のことがある。事前学習モデルが基準を上回るとは限らない。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "事前学習モデルが単純な基準モデルを上回ることを前提にしない"
+    }
+  },
+  "metric.comparison_model": {
+    "term": "comparison_model",
+    "meaning": "ケースの比較モデルの名前。",
+    "reading": "基準モデルと比べる対象。",
+    "caution": "名前は識別で、優劣ではない。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約"
+    }
+  },
+  "metric.contract_version": {
+    "term": "contract_version",
+    "meaning": "契約の版（例：factory.data/v1）。",
+    "reading": "契約ごとに版がある。",
+    "caution": "版は文書の版で、内容の良し悪しではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "metric.contract_digest": {
+    "term": "contract_digest",
+    "meaning": "契約文書のdigest。",
+    "reading": "同じ内容なら同じdigest。",
+    "caution": "読めない契約は、refusedになる。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "metric.inference_backend": {
+    "term": "inference_backend",
+    "meaning": "推論を行う実装（backend）。legacy・sklearn・xgboost・lightgbm・onnxruntime・torch・numpy。",
+    "reading": "candidate.v2は記録を持ち、ロード時に実際と照合する。",
+    "caution": "legacyは、backendの記録が無い候補（M5以前の固定）。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "1. 契約",
+      "quote": "`InferenceBackend`"
+    }
+  },
+  "metric.backend_format": {
+    "term": "backend_format",
+    "meaning": "モデルの保存形式。skops・ubjson・json・lightgbm_text・onnx・safetensors・npz・legacy。",
+    "reading": "pickleやjoblibは使わない。",
+    "caution": "形式が違っても、予測の一致は別に検査する。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "3. 表形式モデルのgroupと保存",
+      "quote": "pickle・joblibを書かず、読込も拒否する"
+    }
+  },
+  "metric.model_card": {
+    "term": "model_card",
+    "meaning": "Model Cardの文書のdigest。",
+    "reading": "用途・非適用範囲・限界・評価件数・復旧・責任者を記す。",
+    "caution": "pendingは、Model Cardが生成されていないこと。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "各モデルのModel Cardには用途、非適用範囲"
+    }
+  },
+  "metric.explanation_status": {
+    "term": "explanation_status",
+    "meaning": "候補に添付された説明報告の状態。faithful・inconclusive・unfaithful。",
+    "reading": "複数の報告がある場合は、最も悪い状態。",
+    "caution": "診断で、合否の基準ではない。因果の証明でもない。",
+    "source": {
+      "doc": "docs/design/13-explainability.md",
+      "heading": "忠実性と健全性の検査（説明を証拠として扱う条件）",
+      "quote": "通らない説明は`unfaithful`または`inconclusive`と表示する"
+    }
+  },
+  "metric.explanation_reports": {
+    "term": "explanation_reports",
+    "meaning": "候補に添付された説明報告の数。",
+    "reading": "0は、説明が未計算。",
+    "caution": "未計算のものは埋めない。",
+    "source": {
+      "doc": "docs/design/13-explainability.md",
+      "heading": "表示と利用",
+      "quote": "説明報告がなければ「未計算」と書き、埋めない"
+    }
+  },
+  "metric.registry_model": {
+    "term": "registry_model",
+    "meaning": "MLflow Registryのモデルの名前。",
+    "reading": "候補とRegistryを結ぶ。",
+    "caution": "Registryのaliasは、可変の参照。",
+    "source": {
+      "doc": "docs/design/03-stack.md",
+      "heading": "採用する構成",
+      "quote": "MLflow Registryのaliasは可変参照であり"
+    }
+  },
+  "metric.registry_version": {
+    "term": "registry_version",
+    "meaning": "MLflow Registryの数値のversion。",
+    "reading": "配備では数値のversionとartifactのdigestを固定する。",
+    "caution": "versionの大きさは、品質の順位ではない。",
+    "source": {
+      "doc": "docs/design/03-stack.md",
+      "heading": "採用する構成",
+      "quote": "配備時は数値versionとartifact digestを固定する"
+    }
+  },
+  "metric.attempt": {
+    "term": "attempt",
+    "meaning": "試行の回数。",
+    "reading": "再実行のたびに増える。",
+    "caution": "学習は自動でretryされない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "1. 役割の分担",
+      "quote": "学習・評価・配備のactivityは自動retryしない"
+    }
+  },
+  "metric.exit_code": {
+    "term": "exit_code",
+    "meaning": "processの終了コード。",
+    "reading": "0が正常終了。",
+    "caution": "終了コードは終了の記録で、結果の品質ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "metric.pid": {
+    "term": "pid",
+    "meaning": "processの番号。",
+    "reading": "台帳に記録された番号。",
+    "caution": "Macの再起動後は別のprocessのことがある。生存の確認は、開始時刻と合わせて行う。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "PID開始時刻を記録し"
+    }
+  },
+  "metric.wall_seconds": {
+    "term": "wall_seconds",
+    "meaning": "stageなどの所要時間（壁時計、秒）。",
+    "reading": "cache hitは、時間を使わないので、not applicable。",
+    "caution": "CPU時間とは別。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義"
+    }
+  },
+  "metric.peak_rss_mib": {
+    "term": "peak_rss_mib",
+    "meaning": "stageの最大のメモリ使用量（RSS、MiB）。",
+    "reading": "子processを含む、監督processの測定。",
+    "caution": "メモリ検査はポーリングなので、一瞬の超過は捉えられない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "メモリ検査はポーリングなので一瞬の上限超過"
+    }
+  },
+  "metric.training_runs": {
+    "term": "training_runs",
+    "meaning": "そのworkflowで、新しく行った学習の回数。",
+    "reading": "cache hitは、学習に数えない。",
+    "caution": "同時に学習は1件だけ。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義"
+    }
+  },
+  "metric.cache_hits": {
+    "term": "cache_hits",
+    "meaning": "そのworkflowで、cache hitしたstageの数。",
+    "reading": "以前の結果を再利用した数。",
+    "caution": "cache hitは、新しい学習ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義"
+    }
+  },
+  "metric.trial_count": {
+    "term": "trial_count",
+    "meaning": "探索のtrialの数。",
+    "reading": "表に載るtrialの数と同じかを見る。",
+    "caution": "trialは候補ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "metric.trials": {
+    "term": "trials",
+    "meaning": "実験loopのtrialの数。",
+    "reading": "開発loopでは、当てはまらないので、not measured。",
+    "caution": "当てはまらない列は、0ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.hypotheses": {
+    "term": "hypotheses",
+    "meaning": "実験loopが立てた仮説の数。",
+    "reading": "仮説は反証できる形で立てる。",
+    "caution": "開発loopには当てはまらない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.fixes": {
+    "term": "fixes",
+    "meaning": "開発loopでの修正の回数。最大3回。",
+    "reading": "実験loopには当てはまらない。",
+    "caution": "上限に達すると、停止する。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "DoD達成、最大3修正、同一失敗2回、時間/費用上限、仕様判断待ち"
+    }
+  },
+  "metric.stagnation": {
+    "term": "stagnation",
+    "meaning": "改善が無かった連続の回数。3回で停止する。",
+    "reading": "実験loopの停止の条件の1つ。",
+    "caution": "改善が無いことは、仮説が棄却されたこととは限らない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "改善停滞3回"
+    }
+  },
+  "metric.resumes": {
+    "term": "resumes",
+    "meaning": "loopが再開された回数。",
+    "reading": "プロセス終了後に再開できる。",
+    "caution": "再開の回数は、結果の良し悪しではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "metric.db_trials": {
+    "term": "db_trials",
+    "meaning": "studyのSQLiteの中にあるtrialの数。",
+    "reading": "台帳のtrialの数と、突き合わせて読む。",
+    "caution": "studyは作業用で、正本は台帳。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "metric.studies": {
+    "term": "studies",
+    "meaning": "studyのSQLiteの中にあるstudyの数。",
+    "reading": "通常は1。",
+    "caution": "読めないときは、refusedになる。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "metric.dev_objective_value": {
+    "term": "dev_objective_value",
+    "meaning": "trialのdev値（学習データ内の検証分割での主指標）。",
+    "reading": "選ばれたtrialの値は、楽観的になる。",
+    "caution": "受入の結果ではない。多数のtrialから選んだ値は、実際より良く見える。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）",
+      "quote": "多数のtrialから選んだdev値は楽観的"
+    }
+  },
+  "metric.best_dev_value": {
+    "term": "best_dev_value",
+    "meaning": "全trialの中で、最良のdev値。",
+    "reading": "楽観的な値として表示される。",
+    "caution": "成果として単独で報告しない。受入評価の結果で判断する。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）",
+      "quote": "dev値を成果として単独で報告しない"
+    }
+  },
+  "metric.search_count": {
+    "term": "search_count",
+    "meaning": "表示している探索の数。",
+    "reading": "読めない探索は、別の欄に数える。",
+    "caution": "探索の数で、成功の数ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "metric.record_count": {
+    "term": "record_count",
+    "meaning": "非同期jobの入力に含まれるrecordの数。",
+    "reading": "内容は表示しない。",
+    "caution": "入力の件数で、処理が済んだ件数ではない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "metric.result_bytes": {
+    "term": "result_bytes",
+    "meaning": "非同期jobの結果の大きさ（byte）。",
+    "reading": "結果があるときだけ。",
+    "caution": "内容は表示しない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "metric.job_count": {
+    "term": "job_count",
+    "meaning": "非同期jobの、状態ごとの件数。",
+    "reading": "絞り込みに関わらず、全体の件数。",
+    "caution": "件数は記録。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "metric.row_count": {
+    "term": "row_count",
+    "meaning": "バッチjobの入力の行数。",
+    "reading": "chunkに分けて処理される。",
+    "caution": "行の内容は表示しない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "5. バッチ・非同期の推論"
+    }
+  },
+  "metric.chunk_count": {
+    "term": "chunk_count",
+    "meaning": "バッチjobのchunkの数。",
+    "reading": "chunkごとにcheckpointを持つ。",
+    "caution": "数はchunkの数。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "5. バッチ・非同期の推論"
+    }
+  },
+  "metric.committed_chunk_count": {
+    "term": "committed_chunk_count",
+    "meaning": "確定したchunkの数。",
+    "reading": "再開は、確定した後から。",
+    "caution": "確定した数は、完了を示さない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "5. バッチ・非同期の推論"
+    }
+  },
+  "metric.failed_row_count": {
+    "term": "failed_row_count",
+    "meaning": "処理に失敗した行の数。",
+    "reading": "失敗した行とcoverageは明示される。",
+    "caution": "未記録なら、not recorded。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "5. バッチ・非同期の推論"
+    }
+  },
+  "metric.operations_active": {
+    "term": "operations_active",
+    "meaning": "終了していない（終了時刻の記録が無い）配備操作の数。",
+    "reading": "started・green_ready・checked・switching・routedなど、途中の段階のものをすべて数える。",
+    "caution": "台帳の記録。止まったまま終わりの記録が無い操作も、数に入る。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.plan_version": {
+    "term": "plan_version",
+    "meaning": "A/B実験の計画の版。",
+    "reading": "版が違うと別の計画。",
+    "caution": "版の数は、計画の良し悪しではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "metric.validity_s": {
+    "term": "validity_s",
+    "meaning": "permitの有効期間の長さ（秒）。",
+    "reading": "発行から期限まで。",
+    "caution": "期間の長さは、権限の強さではない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "metric.from_generation": {
+    "term": "from_generation",
+    "meaning": "deploy・rollbackのoperationが始まったときの、routerのroute世代（切替え前の世代）。",
+    "reading": "数が1つ増えるごとに、routeが1回切り替わったことを示す。operationがこの世代を名指していないときは、not recordedと理由が出る。",
+    "caution": "世代の番号は切替えの順序の記録で、releaseの良し悪しや配備の可否を示すものではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "routerのroute世代をcompare-and-swapで切り替える"
+    }
+  },
+  "metric.to_generation": {
+    "term": "to_generation",
+    "meaning": "deploy・rollbackのoperationが切り替えた先の、routerのroute世代（切替え後の世代）。",
+    "reading": "from_generationより大きければ、routeが切り替わったことを示す。完了していないoperationでは、not recordedと理由が出る。",
+    "caution": "世代の番号は切替えの順序の記録で、releaseの良し悪しや配備の可否を示すものではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "routerのroute世代をcompare-and-swapで切り替える"
+    }
+  }
+}

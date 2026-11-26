@@ -1,4 +1,4 @@
-"""`factory console serve|openapi` (Y01, ADR-0071; open reading: Y08, ADR-0072).
+"""`factory console serve|openapi` (Y01, ADR-0071; open reading: Y08, ADR-0072; no login: Y20, ADR-0073).
 
 `serve` runs the console on a loopback address only (default 127.0.0.1:8300; one process, no reload,
 no proxy headers, no `Server` header), separate from the inference APIs. Before it listens it
@@ -10,7 +10,7 @@ checks, in this order, and refuses with a reason code and a nonzero exit:
 | `bad_port` | 64 | the port is not in 1..65535 |
 | `no_project_root` | 3 | no MLOps Factory project root |
 | `actor_registry_*`, `ledger_*` (`app.preflight`) | 4 | registry corrupt, loose or unreadable; ledger fails |
-| `no_actors` | 4 | `--require-login` and no actor is registered (by default none is fine: viewing only) |
+| `subject_unknown`, `subject_not_human` | 4 | `--as` names an unregistered actor, or an agent or service |
 | `port_busy` | 5 | something already listens on (or has bound) the port |
 | `bind_failed` | 6 | the address cannot be bound for another reason |
 
@@ -19,11 +19,13 @@ a bind succeed next to a wildcard listener); the console never connects to the p
 byte to it and never signals the process that holds it. The socket that was bound is the one handed
 to uvicorn, so no other process can take the port between the check and the listen.
 
-By default reading needs no login (ADR-0072): `GET` of `/api/*` (HEAD: `/api/health` only) and the UI
-are served to anyone who reaches the loopback address; writes (kill switch, cancel, permit, review) still
-need the actor-token login, the CSRF value, Origin and a human role. `--require-login` restores the default
-deny (a read is a 401 without a session), for a shared Mac or before the port is forwarded anywhere.
-Either way the console binds loopback only and checks the Host header.
+There is no login (ADR-0073): reading and the operations (kill switch, cancel, review) are served to
+anyone who
+reaches the loopback address. The operations run as the *operating subject*: `--as <actor-id>` (a registered
+actor with a human role), or, without `--as`, the registered human actor if there is exactly one. With none,
+several or only agent/service actors the console starts READ-ONLY and says so; it never guesses. Release
+permits are not operated here (`factory permit`, the :8200 screen). The console binds loopback only and checks
+the Host header; forwarding the port elsewhere is the user's responsibility and is not supported.
 
 `serve` includes the read API (`routes.default_routers()`), the write operations (Y06,
 `routes.operation_routers()`) and serves `<root>/console/dist` (the
@@ -44,6 +46,7 @@ from typing import Annotated
 import typer
 
 from .app import DEFAULT_PORT, ConsoleStartupError, create_app, dump_openapi, openapi_document
+from .auth import REMEDIES
 from .routes import operation_routers
 
 EXIT_USAGE, EXIT_BOUNDARY, EXIT_STARTUP, EXIT_PORT_BUSY, EXIT_BIND = 64, 3, 4, 5, 6
@@ -99,22 +102,23 @@ def serve(
         str, typer.Option(help="loopback address only (127.0.0.1, localhost, ::1)")
     ] = "127.0.0.1",
     port: Annotated[int, typer.Option(help="TCP port of the console")] = DEFAULT_PORT,
-    require_login: Annotated[
-        bool,
+    operate_as: Annotated[
+        str | None,
         typer.Option(
-            "--require-login",
-            help="require a login for reading too (default: reading needs no login; writes always do)",
+            "--as",
+            help="operate as this registered actor (a human role). Default: the one registered human actor; "
+            "with none or several the console is read-only",
         ),
-    ] = False,
+    ] = None,
 ) -> None:
     """Run the console on a loopback address (never a non-loopback host).
 
-    Reading is open without a login unless --require-login is given; writes always need the login."""
+    Reading and the operations need no login; operations run as the operating subject (--as)."""
     import uvicorn
 
     check_address(host, port)
     try:
-        app = create_app(None, port=port, routers=operation_routers(), require_login=require_login)
+        app = create_app(None, port=port, routers=operation_routers(), operate_as=operate_as)
     except ConsoleStartupError as exc:
         raise _refuse(
             exc.code, exc.message, EXIT_BOUNDARY if exc.code == "no_project_root" else EXIT_STARTUP
@@ -134,20 +138,32 @@ def serve(
         server_header=False,
         log_level="info",
     )
-    mode = (
-        "login required for reading too"
-        if require_login
-        else "reading is open without a login; writes need the actor-token login"
-    )
+    runtime = app.state.console
+    subject = runtime.subject
+    if subject is not None:
+        mode = (
+            f"operations run as {subject.actor_id} ({subject.role.value}); "
+            "anyone who reaches this port can operate"
+        )
+    else:
+        mode = "READ-ONLY: no operating subject"
     typer.echo(
-        f"console listening on http://{LOOPBACK_HOSTS[host][1]}:{port} (loopback only; {mode})", err=True
+        f"console listening on http://{LOOPBACK_HOSTS[host][1]}:{port} (loopback only; no login; {mode})",
+        err=True,
     )
-    if (
-        getattr(app.state.console, "actors_at_start", None) == 0
-    ):  # (require_login never gets here without one)
+    if subject is not None and getattr(subject, "auto_selected", False):
         typer.echo(
-            "no actor is registered: viewing only; register one with `factory permit actor-add` "
-            "to sign in and operate",
+            "NOTE: the operating subject was AUTO-SELECTED, not named: "
+            f"{subject.actor_id} ({subject.role.value}), the one registered human actor. "
+            "Anyone who can edit the actor registry can change who that is; "
+            f"pin it with `factory console serve --as {subject.actor_id}`.",
+            err=True,
+        )
+    if subject is None:
+        why = runtime.subject_reason
+        typer.echo(
+            f"operations are refused ({why}): "
+            + "; ".join(f"run `{r}`" for r in REMEDIES.get(why or "", ())),
             err=True,
         )
     try:

@@ -1,0 +1,59 @@
+# Task Y19 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y19
+title: Getting Startedページ（コンソールの使い方）
+milestone: M9
+depends_on:
+- Y13
+- Y16
+- Y22
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/**
+- tests/unit/test_y19_getting_started.py
+- tests/integration/test_y19_getting_started.py
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- /getting-started（ナビの先頭）：できること・できないこと、3分の案内、画面の地図（図）、Project・チップ・数値と日時の読み方、操作のしかた（ログインは無い。操作できる主体の解決、permitはCLIか:8200）、用語集への入口
+- 初回の案内の帯
+acceptance_scenarios:
+- id: Y19-S1
+  description: ナビの先頭から開け、全節が表示される。リンクが切れていない
+  checks:
+  - tests/unit/test_y19_getting_started.py
+- id: Y19-S2
+  description: 書かれた操作（停止・解除・取消・review。permitはCLIか:8200）が実在する操作と一致する。実装していないことを「できる」と書かない
+  checks:
+  - tests/unit/test_y19_getting_started.py
+  - tests/integration/test_y19_getting_started.py
+- id: Y19-S3
+  description: 秘密・生データが無い。案内の帯の保存が使えなくても動く
+  checks:
+  - tests/unit/test_y19_getting_started.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y19_getting_started.py
+  - tests/integration/test_y19_getting_started.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y19.json
+notes:
+- 内容はアプリ内の静的なもの。利用者向けガイドとの照合はK07
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない

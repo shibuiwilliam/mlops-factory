@@ -1,0 +1,76 @@
+# Task Y22 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y22
+title: ログインの廃止と認証なしの操作（frontend）
+milestone: M9
+depends_on:
+- Y20
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/**
+- console/e2e/**
+- tests/unit/test_y22_console_open_ui.py
+- tests/integration/test_y22_console_open_ui.py
+- tests/unit/test_y09_open_read_ui.py
+- tests/integration/test_y09_open_read_ui.py
+- tests/unit/test_y04_views.py
+- tests/integration/test_y04_views.py
+- tests/unit/test_y05_workflow_views.py
+- tests/integration/test_y05_workflow_views.py
+- tests/unit/test_y03_web_scaffold.py
+- src/mlops_factory/console/e2echeck.py
+- tests/unit/test_y06_actions.py
+- tests/integration/test_y03_web_build.py
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- Sign in／Sign out／tokenの欄・LoginView・session状態の削除
+- /api/meが示す操作の可否（主体の名前、または操作できない理由）に応じた操作の部品。可能なら常に有効で、常時の警告帯と、操作前の確認（チップの説明つき）を出す。不可なら無効で理由と対処
+- permitは閲覧のみで、発行・失効はCLIか:8200と案内する
+acceptance_scenarios:
+- id: Y22-S1
+  description: ログインに関する画面・部品・文言が無い。tokenをブラウザに保存しない
+  checks:
+  - tests/unit/test_y22_console_open_ui.py
+- id: Y22-S2
+  description: 操作できる主体のとき、stop・resume・cancel・reviewが有効で、警告帯が常に見え、確認なしに実行されない。主体が無いときは無効で理由が出る
+  checks:
+  - tests/unit/test_y22_console_open_ui.py
+  - tests/integration/test_y22_console_open_ui.py
+- id: Y22-S3
+  description: permitに発行・失効の操作が無く、CLIか:8200の案内がある。操作を安全と読める文言が無い
+  checks:
+  - tests/unit/test_y22_console_open_ui.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y22_console_open_ui.py
+  - tests/integration/test_y22_console_open_ui.py
+  - tests/unit/test_y09_open_read_ui.py
+  - tests/integration/test_y09_open_read_ui.py
+  - tests/unit/test_y04_views.py
+  - tests/integration/test_y04_views.py
+  - tests/unit/test_y05_workflow_views.py
+  - tests/integration/test_y05_workflow_views.py
+  - tests/unit/test_y03_web_scaffold.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y22.json
+notes:
+- 警告帯は消せない。既存のActionPanel・Operations・Appの試験は新しい契約に直す。完了後に factory task sweep で該当task（Y09など）を再検証する
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない

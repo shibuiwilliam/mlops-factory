@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ME, createApiClient, json, renderApp, scriptedFetch } from "../testing";
+import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { budget, jobs, measured, notMeasured, readRoutes, refused, row } from "../testFixtures";
 
 function open(over = {}, path = "/ledger") {
@@ -122,18 +122,21 @@ describe("Ledger", () => {
     });
   });
 
-  it("a 401 while polling sends the user to sign in again", async () => {
-    let signedIn = true;
+  it("a 401 while polling is shown as an answer the screen does not understand: there is no sign-in to send the user to", async () => {
+    let refuse = false;
     const { fetch } = scriptedFetch(
       readRoutes({
-        "GET /api/me": () => (signedIn ? json(200, ME) : json(401, { error: "not_authenticated", reasons: [] })),
-        "GET /api/ledger/jobs": () => (signedIn ? json(200, jobs([row("row-0000000000f1")])) : json(401, { error: "not_authenticated", reasons: [] })),
+        "GET /api/ledger/jobs": () => (refuse ? json(401, { error: "not_authenticated", reasons: [] }) : json(200, jobs([row("row-0000000000f1")]))),
       }),
     );
     renderApp(createApiClient(fetch), "/ledger", { defaultMs: 30, killSwitchMs: 3_600_000 });
     await screen.findByRole("table", { name: "Jobs" });
-    signedIn = false;
-    await screen.findByLabelText("Actor token");
-    expect(screen.getByText("The session ended. Sign in again.")).toBeTruthy();
+    refuse = true;
+    await waitFor(() => {
+      expect(document.querySelector("[role='alert'][data-kind='unexpected']")).not.toBeNull();
+    });
+    expect(screen.queryByLabelText("Actor token")).toBeNull();
+    expect(screen.queryByRole("button", { name: /sign in/i })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Ledger" })).toBeTruthy(); // the screen stays
   });
 });

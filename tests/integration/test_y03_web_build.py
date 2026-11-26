@@ -6,7 +6,7 @@ built bundle) with no registry reachable, and passes only when every step ran an
 fails the check and the later steps are `not_run`: nothing is reported as passed that did not run.
 S3: the built `dist/` names no external origin and has no inline script or style; served by the Y01 app it
 carries the CSP and the other security headers on every file, the SPA does not shadow `/api` (default deny),
-and the login and CSRF contract the frontend relies on holds.
+and the identity and CSRF contract the frontend relies on holds (there is no login: ADR-0073).
 
 These tests need Node, npm and `console/node_modules` (`make console-setup`); without them they FAIL with
 that message (never skip). npm runs on copies of `console/` in a temp dir with an unreachable registry; the
@@ -385,13 +385,14 @@ def test_the_spa_does_not_shadow_api_and_unknown_paths_are_not_the_index(
 ) -> None:
     client, dist, _ = served
     index = (dist / "index.html").read_bytes()
-    # /api is the API, never the static index: the documented open read (/api/me, ADR-0072) answers as the
-    # anonymous viewer, every other path is a JSON 404 and no path under /api serves a static file
+    # /api is the API, never the static index: the documented open reads (/api/me, ADR-0072) answer, every
+    # other path is a JSON 404 and no path under /api serves a static file
     for path in SPA_API_PROBES:
         response = client.get(path)
         if path == "/api/me":
             assert response.status_code == 200, path
-            assert response.json()["authenticated"] is False and response.json()["role"] is None
+            me = response.json()
+            assert "authenticated" not in me and me["can_operate"] is True and me["actor_id"] == "alice"
         elif path == "/api/health/":
             assert response.status_code in (307, 404, 401)
         else:
@@ -400,30 +401,8 @@ def test_the_spa_does_not_shadow_api_and_unknown_paths_are_not_the_index(
         assert response.content != index
         assert_security_headers(response.headers)
         assert response.headers["cache-control"] == "no-store"
-    # a session is still needed for what belongs to a session
-    assert client.get("/api/csrf").status_code == 401
-
-
-def test_the_spa_does_not_shadow_api_when_a_login_is_required(
-    built: tuple[Path, CheckReport], tmp_path: Path
-) -> None:
-    """`--require-login` keeps the default deny of ADR-0071: every /api path is a 401 without a session."""
-    dist = dist_of(built)
-    root, _ = project(tmp_path)
-    app = create_app(root, static_dir=dist, default_routes=False, require_login=True)
-    index = (dist / "index.html").read_bytes()
-    with TestClient(app, base_url=BASE, raise_server_exceptions=False) as client:
-        for path in SPA_API_PROBES:
-            response = client.get(path)
-            if path == "/api/health/":
-                assert response.status_code in (307, 404, 401)
-            else:
-                assert response.status_code == 401, path
-                assert response.json()["error"] == "not_authenticated", path
-            assert response.content != index
-            assert_security_headers(response.headers)
-            assert response.headers["cache-control"] == "no-store"
-        assert client.get("/").status_code == 200  # the login view is part of the static files
+    # the CSRF value is the console's own and answers anyone: there is no session to need
+    assert client.get("/api/csrf").status_code == 200
 
 
 def test_the_spa_serves_static_files_and_404s_in_the_open_default(
@@ -454,7 +433,8 @@ def test_unsafe_requests_and_foreign_hosts_are_refused_for_static_paths_too(
 ) -> None:
     client, _, _ = served
     assert client.post("/").status_code == 403  # no Origin
-    assert client.post("/", headers={"Origin": BASE}).status_code == 401  # own Origin, no session
+    own = client.post("/", headers={"Origin": BASE})  # own Origin, no CSRF value (there is no session to ask)
+    assert own.status_code == 403 and own.json()["error"] == "csrf_invalid"
     assert client.post("/", headers={"Origin": "http://evil.example"}).status_code == 403
     assert client.get("/", headers={"Host": "evil.example"}).status_code == 403  # DNS rebinding
     assert client.get("/", headers={"Host": "127.0.0.1:9999"}).status_code == 403  # not the bound port
@@ -462,37 +442,44 @@ def test_unsafe_requests_and_foreign_hosts_are_refused_for_static_paths_too(
     assert_security_headers(client.get("/", headers={"Host": "evil.example"}).headers)
 
 
-def test_the_login_and_csrf_contract_the_frontend_uses(served: tuple[TestClient, Path, str]) -> None:
+def test_the_identity_and_csrf_contract_the_frontend_uses(served: tuple[TestClient, Path, str]) -> None:
     client, _, token = served
     own = {"Origin": BASE}
     assert client.get("/api/health").json()["status"] == "ok"
-    refused = client.post("/api/session", json={"token": "wrong"}, headers=own)
-    assert refused.status_code == 401 and refused.json()["error"] == "invalid_credentials"
-    ok = client.post("/api/session", json={"token": token}, headers=own)
-    assert ok.status_code == 200
-    assert set(ok.json()) == {"actor_id", "role", "read_only", "expires_in_s", "authenticated"}
-    assert ok.json()["authenticated"] is True
-    cookie = ok.headers["set-cookie"]
-    assert cookie.startswith("fct_console_8300="), "the cookie name the frontend README documents"
-    assert "httponly" in cookie.lower() and "samesite=strict" in cookie.lower()
-    assert token not in cookie and token not in ok.text
-    with TestClient(client.app, base_url=BASE, raise_server_exceptions=False) as viewer:
-        assert viewer.get("/api/me").json()["authenticated"] is False  # no cookie: the open, read-only viewer
+    # who operations run as: the one registered human actor, chosen by the console itself (no `--as`)
     me = client.get("/api/me")
-    assert me.status_code == 200 and me.json()["actor_id"] == "alice" and me.json()["authenticated"] is True
-    csrf = client.get("/api/csrf").json()
-    assert csrf["header"] == "X-CSRF-Token" and len(csrf["csrf"]) == 43
+    assert me.status_code == 200 and "set-cookie" not in me.headers
+    assert me.json() == {
+        "actor_id": "alice",
+        "role": "reviewer",
+        "read_only": False,
+        "can_operate": True,
+        "auto_selected": True,
+        "reason": None,
+        "remedies": [],
+    }
+    assert token not in me.text
+    # the CSRF value: one per start, also a cookie the script cannot read; there is no session cookie
+    csrf = client.get("/api/csrf")
+    assert csrf.json()["header"] == "X-CSRF-Token" and len(csrf.json()["csrf"]) == 43
+    cookie = csrf.headers["set-cookie"]
+    assert cookie.startswith("fct_csrf_8300="), "the cookie name the frontend README documents"
+    assert "httponly" in cookie.lower() and "samesite=strict" in cookie.lower()
+    assert "fct_console_" not in cookie and token not in cookie and token not in csrf.text
+    # no session route: a read finds none, a write is refused by the guard before any route is looked at
+    assert client.get("/api/session").status_code == 404
+    refused = client.post("/api/session", json={"token": token}, headers=own)
+    assert refused.status_code == 403 and refused.json()["error"] == "csrf_invalid"
     # an unsafe call without the header is refused with the code the frontend shows
-    no_header = client.delete("/api/session", headers=own)
+    no_header = client.post("/api/nothing", headers=own)
     assert no_header.status_code == 403 and no_header.json()["error"] == "csrf_invalid"
-    out = client.delete("/api/session", headers={**own, csrf["header"]: csrf["csrf"]})
-    assert out.status_code == 200
-    # signed out: not a 401 but the open, read-only viewer (ADR-0072); the CSRF value belongs to a session
-    after = client.get("/api/me")
-    assert after.status_code == 200 and after.json()["authenticated"] is False
-    assert after.json()["role"] is None and after.json()["read_only"] is True
-    assert client.get("/api/csrf").status_code == 401
-    # the static files stay public after sign out
+    # with the cookie (the client keeps it) and the header it passes the guard: this app has no such route
+    passed = client.post("/api/nothing", headers={**own, csrf.json()["header"]: csrf.json()["csrf"]})
+    assert passed.status_code in (404, 405), passed.status_code  # past the guard: no such write route
+    # a wrong value is refused the same way
+    wrong = client.post("/api/nothing", headers={**own, "X-CSRF-Token": "x" * 43})
+    assert wrong.status_code == 403 and wrong.json()["error"] == "csrf_invalid"
+    # the static files stay public
     assert client.get("/").status_code == 200
 
 

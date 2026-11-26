@@ -1,0 +1,88 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y14",
+  "kind": "verify",
+  "task_spec_digest": "sha256:c17ad4d537e0149de8e2a349846c81bc6f0b1d5cd51c7452b228361e4a69854d",
+  "source_digest": "sha256:84fee6483933b71a7c66f4eb5c707d3c029c41a115178c25cfe71b8b40ac6df0",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
+  "git_dirty": true,
+  "started_at": "2026-11-26T13:36:11.573281Z",
+  "ended_at": "2026-11-26T13:36:16.091655Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_y14_project_scope.py",
+        "tests/unit/test_y14_project_scope.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpof1uv7v9/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.204,
+      "log_ref": ".factory/evidence/Y14/logs/20261126T133611573281-669f8bed-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y14-S1",
+      "status": "pass",
+      "tests_matched": 405,
+      "tests_passed": 405,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y14-S2",
+      "status": "pass",
+      "tests_matched": 445,
+      "tests_passed": 445,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y14-S3",
+      "status": "pass",
+      "tests_matched": 40,
+      "tests_passed": 40,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H11": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 4.389,
+    "cpu_seconds": 11.498,
+    "tests": 445.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_y14_project_scope.py",
+        "tests/unit/test_y14_project_scope.py"
+      ],
+      "run": [
+        "tests/integration/test_y14_project_scope.py",
+        "tests/unit/test_y14_project_scope.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y14/verify-20261126T133616091655Z-af82fadd.json"
+}

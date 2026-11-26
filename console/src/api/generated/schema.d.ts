@@ -89,6 +89,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/cases/{case}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Case Detail */
+        readonly get: operations["case_detail_api_cases__case__get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/csrf": {
         readonly parameters: {
             readonly query?: never;
@@ -132,6 +149,23 @@ export interface paths {
         };
         /** Drift */
         readonly get: operations["drift_api_drift_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/experiments/{request}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Experiment Detail */
+        readonly get: operations["experiment_detail_api_experiments__request__get"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -184,6 +218,23 @@ export interface paths {
         };
         /** Inference */
         readonly get: operations["inference_api_inference_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/jobs/{job}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Job Detail */
+        readonly get: operations["job_detail_api_jobs__job__get"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -277,6 +328,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/permits/{permit}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Permit Detail */
+        readonly get: operations["permit_detail_api_permits__permit__get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/pipelines": {
         readonly parameters: {
             readonly query?: never;
@@ -294,6 +362,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/pipelines/{workflow}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Workflow Detail */
+        readonly get: operations["workflow_detail_api_pipelines__workflow__get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/releases": {
         readonly parameters: {
             readonly query?: never;
@@ -303,6 +388,23 @@ export interface paths {
         };
         /** Releases */
         readonly get: operations["releases_api_releases_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/releases/{release}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Release Detail */
+        readonly get: operations["release_detail_api_releases__release__get"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -374,24 +476,6 @@ export interface paths {
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
-        readonly options?: never;
-        readonly head?: never;
-        readonly patch?: never;
-        readonly trace?: never;
-    };
-    readonly "/api/session": {
-        readonly parameters: {
-            readonly query?: never;
-            readonly header?: never;
-            readonly path?: never;
-            readonly cookie?: never;
-        };
-        readonly get?: never;
-        readonly put?: never;
-        /** Login */
-        readonly post: operations["login_api_session_post"];
-        /** Logout */
-        readonly delete: operations["logout_api_session_delete"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -505,6 +589,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             /** Status Counts */
@@ -583,6 +668,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly total: components["schemas"]["Measure"];
@@ -612,6 +698,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
         };
@@ -646,7 +733,13 @@ export interface components {
             /** Source Ids */
             readonly source_ids: readonly string[];
         };
-        /** CandidateResponse */
+        /**
+         * CandidateResponse
+         * @description One candidate by its digest, and what names it (Y18): the release records that serve it and the permits
+         *     issued for it, as the lists of the Release screen show them (rows of the same sources), NEWEST first and
+         *     at most 20 each (`..._more` says older ones were left out). A list that could not be read is `null`,
+         *     never an empty list: nothing is known about it.
+         */
         readonly CandidateResponse: {
             /**
              * Generated At
@@ -654,6 +747,14 @@ export interface components {
              */
             readonly generated_at: string;
             readonly item: components["schemas"]["CandidateItem"];
+            /** Permits */
+            readonly permits: readonly components["schemas"]["Row"][] | null;
+            /** Permits More */
+            readonly permits_more: boolean;
+            /** Releases */
+            readonly releases: readonly components["schemas"]["Row"][] | null;
+            /** Releases More */
+            readonly releases_more: boolean;
             /**
              * Schema Version
              * @default factory.console.read/v1
@@ -689,6 +790,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly total: components["schemas"]["Measure"];
@@ -696,6 +798,48 @@ export interface components {
             readonly truncated: boolean;
             /** Truncation Note */
             readonly truncation_note?: string | null;
+        };
+        /**
+         * CaseDetailResponse
+         * @description One case: its contracts, baseline and comparison models, the current candidate and route generation
+         *     (the case item of the Cases screen), the route of the case, and the NEWEST release records, candidates,
+         *     pipeline workflows and experiment loops of the case, each newest first and at most `DETAIL_CAP` (the
+         *     newest release record is the current one, so it is always listed first; `..._more` says older ones were
+         *     left out). `candidates`, `workflows` and `loops` are null when their store could not be read.
+         */
+        readonly CaseDetailResponse: {
+            /** Candidates */
+            readonly candidates: readonly components["schemas"]["CandidateItem"][] | null;
+            /** Candidates More */
+            readonly candidates_more: boolean;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            readonly item: components["schemas"]["CaseItem"];
+            /** Loops */
+            readonly loops: readonly components["schemas"]["LoopItem"][] | null;
+            /** Loops More */
+            readonly loops_more: boolean;
+            /** Releases */
+            readonly releases: readonly components["schemas"]["Row"][];
+            /** Releases More */
+            readonly releases_more: boolean;
+            /** Routes */
+            readonly routes: readonly components["schemas"]["Row"][];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /** Workflows */
+            readonly workflows: readonly components["schemas"]["WorkflowItem"][] | null;
+            /** Workflows More */
+            readonly workflows_more: boolean;
         };
         /** CaseItem */
         readonly CaseItem: {
@@ -740,6 +884,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             /** Truncated */
@@ -759,7 +904,7 @@ export interface components {
         };
         /**
          * CsrfResponse
-         * @description The CSRF value bound to this session: send it back in `X-CSRF-Token` on every unsafe request.
+         * @description The CSRF value of this start (also set as a cookie): send it back in `X-CSRF-Token` on every write.
          */
         readonly CsrfResponse: {
             /** Csrf */
@@ -808,6 +953,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly total: components["schemas"]["Measure"];
@@ -849,6 +995,48 @@ export interface components {
             /** Reasons */
             readonly reasons: readonly string[];
         };
+        /**
+         * ExperimentDetailResponse
+         * @description One improvement request (addressed by its name): its state, its experiment loops (generations), the
+         *     parameter searches among them with their trials (dev values are optimistic), the budget of the request
+         *     scope, and the pipeline workflows its trials ran in (only those that exist in the ledger).
+         */
+        readonly ExperimentDetailResponse: {
+            /** Budget */
+            readonly budget: readonly components["schemas"]["Row"][] | null;
+            /** Case */
+            readonly case: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            /** Created At */
+            readonly created_at: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Loops */
+            readonly loops: readonly components["schemas"]["LoopItem"][];
+            /**
+             * Optimism Notice
+             * @constant
+             */
+            readonly optimism_notice: "The dev value of a trial a search selected from is optimistic: it is a search result, never an acceptance result.";
+            /** Request State */
+            readonly request_state: ("Contracted" | "Exploring" | "Frozen" | "Evaluating" | "Rejected" | "Inconclusive" | "WaitingHuman" | "Deploying" | "Operating" | "Restored" | "Stopped") | null;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /** Searches */
+            readonly searches: readonly components["schemas"]["SearchItem"][];
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /** Updated At */
+            readonly updated_at: string | null;
+            /** Workflows */
+            readonly workflows: readonly string[] | null;
+        };
         /** HealthResponse */
         readonly HealthResponse: {
             /**
@@ -866,6 +1054,36 @@ export interface components {
              * @constant
              */
             readonly status: "ok";
+        };
+        /**
+         * JobDetailResponse
+         * @description One job by its id: a ledger job (`job-...`: a stage, a training, a cancel), an asynchronous inference
+         *     job (`ij-...`) or a batch job (`bj-...`). Exactly one of the three items is set, the one `kind` names.
+         */
+        readonly JobDetailResponse: {
+            readonly async_job: components["schemas"]["AsyncJobItem"] | null;
+            readonly batch_job: components["schemas"]["BatchJobItem"] | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            readonly kind: "ledger" | "async" | "batch";
+            readonly ledger_job: components["schemas"]["Row"] | null;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /** Workflows */
+            readonly workflows: readonly string[] | null;
         };
         /**
          * JobsResponse
@@ -908,6 +1126,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly total: components["schemas"]["Measure"];
@@ -932,6 +1151,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             readonly set_by: components["schemas"]["Measure"];
             readonly since: components["schemas"]["Measure"];
             /** Sources */
@@ -952,17 +1172,6 @@ export interface components {
             readonly size_bytes?: number | null;
             /** Taken At */
             readonly taken_at?: string | null;
-        };
-        /**
-         * LoginRequest
-         * @description The actor token, sent once; the answer is an HttpOnly cookie. It is never echoed or stored.
-         */
-        readonly LoginRequest: {
-            /**
-             * Token
-             * Format: password
-             */
-            readonly token: string;
         };
         /**
          * LoopItem
@@ -1040,6 +1249,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly total: components["schemas"]["Measure"];
@@ -1081,20 +1291,31 @@ export interface components {
         };
         /**
          * MeResponse
-         * @description Who is asking. `authenticated` is false for the anonymous viewer (a request without a session,
-         *     ADR-0072): then `actor_id` is the fixed `(anonymous)`, `read_only` is true, `expires_in_s` is 0 and `role`
-         *     is null (the viewer has no role). Otherwise it is the session's actor;
-         *     `read_only` is true for every role that is not a human role.
+         * @description Who the console's operations run as (ADR-0073: there is no login, so nobody is "signed in").
+         *
+         *     `can_operate` is true when the console resolved an operating subject at start (`--as <actor-id>`, or
+         *     the one
+         *     registered human actor) and it is still registered as it was: then `actor_id` and `role` name it (an actor
+         *     id is not a secret) and `reason` is null. Otherwise the console is read-only: `actor_id` and `role` are
+         *     null, `reason` says why (a code) and `remedies` lists the commands that fix it. `read_only` is the
+         *     opposite of `can_operate`. `auto_selected` is true when the subject was chosen by the start (the one
+         *     registered human actor) and not named with `--as`: the registry can be edited by any process of the same
+         *     user, so the person is shown it and told how to pin it. It says nothing about who is asking: anyone who
+         *     reaches the console shares it.
          */
         readonly MeResponse: {
             /** Actor Id */
-            readonly actor_id: string;
-            /** Authenticated */
-            readonly authenticated: boolean;
-            /** Expires In S */
-            readonly expires_in_s: number;
+            readonly actor_id: string | null;
+            /** Auto Selected */
+            readonly auto_selected: boolean;
+            /** Can Operate */
+            readonly can_operate: boolean;
             /** Read Only */
             readonly read_only: boolean;
+            /** Reason */
+            readonly reason: ("no_actor_registered" | "no_human_actor" | "several_human_actors" | "subject_changed" | "registry_unavailable") | null;
+            /** Remedies */
+            readonly remedies: readonly ("factory permit actor-add" | "factory console serve --as <actor-id>" | "restart the console")[];
             readonly role: components["schemas"]["Role"] | null;
         };
         /**
@@ -1138,6 +1359,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
         };
@@ -1147,6 +1369,43 @@ export interface components {
             readonly path: string;
             /** Setting */
             readonly setting: number | boolean | string;
+        };
+        /**
+         * PermitDetailResponse
+         * @description One release permit: its row (status by the approval store's rules, `unknown` when it cannot be told),
+         *     the release operations that used it and the release records that name it (newest first, capped; null when
+         *     they could not be read). Read-only: a permit is issued
+         *     and revoked with the CLI or on the review screen, never here.
+         */
+        readonly PermitDetailResponse: {
+            /** Candidate */
+            readonly candidate: string | null;
+            /** Case */
+            readonly case: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly entry: components["schemas"]["Row"];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Operations */
+            readonly operations: readonly components["schemas"]["Row"][] | null;
+            /** Operations More */
+            readonly operations_more: boolean;
+            /** Permit */
+            readonly permit: string;
+            /** Releases */
+            readonly releases: readonly components["schemas"]["Row"][] | null;
+            /** Releases More */
+            readonly releases_more: boolean;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
         };
         /**
          * PipelinesResponse
@@ -1179,6 +1438,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly temporal: components["schemas"]["TemporalInfo"];
@@ -1198,6 +1458,65 @@ export interface components {
             readonly space_digest?: string | null;
             /** Trials Per Range */
             readonly trials_per_range?: number | null;
+        };
+        /**
+         * ReleaseDetailResponse
+         * @description One release id: its release record (when one was written: an operation can name a release that was
+         *     never recorded), the case, the candidate and the permit it names, whether the route serves it now
+         *     (`current`), keeps it for the unfinished keys (`retained`) or does not route it, the deploy and
+         *     rollback operations that name it (the NEWEST 50, newest first: a rollback is the newest), the
+         *     route of the case, and the inference jobs that ran on it (an id the job stores name is a release
+         *     the console can show, recorded or not). `slot` is `unknown` when the route document could not be
+         *     read or the case names none: that is not "the route does not name this release". `operations` and
+         *     the job lists are null when their store could not be read; `permit_read` says what became of the
+         *     permit lookup.
+         */
+        readonly ReleaseDetailResponse: {
+            /** Async Jobs */
+            readonly async_jobs: readonly string[] | null;
+            /** Batch Jobs */
+            readonly batch_jobs: readonly string[] | null;
+            /** Candidate */
+            readonly candidate: string | null;
+            /** Case */
+            readonly case: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly entry: components["schemas"]["Row"] | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Jobs More */
+            readonly jobs_more: boolean;
+            /** Operations */
+            readonly operations: readonly components["schemas"]["Row"][] | null;
+            /** Operations More */
+            readonly operations_more: boolean;
+            /** Permit */
+            readonly permit: string | null;
+            readonly permit_entry: components["schemas"]["Row"] | null;
+            /**
+             * Permit Read
+             * @enum {string}
+             */
+            readonly permit_read: "found" | "not_named" | "absent" | "unreadable";
+            /** Release */
+            readonly release: string;
+            /** Routes */
+            readonly routes: readonly components["schemas"]["Row"][];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /**
+             * Slot
+             * @enum {string}
+             */
+            readonly slot: "current" | "retained" | "not_routed" | "unknown";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
         };
         /**
          * ReleasesResponse
@@ -1242,6 +1561,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly total: components["schemas"]["Measure"];
@@ -1309,6 +1629,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly total: components["schemas"]["Measure"];
@@ -1347,6 +1668,34 @@ export interface components {
             readonly workflow_id?: string | null;
         };
         /**
+         * Scope
+         * @description What the `project` and `model` of the request did to this answer (never silent).
+         *
+         *     * `none`: no project was asked for; nothing was filtered;
+         *     * `filtered`: every list and section of the answer holds only what belongs to the project (and the
+         *       model, when one was asked for);
+         *     * `partial`: the rest is filtered, but the sections in `unfiltered_sections` cannot be attributed to a
+         *       project (or `model` to a model) and are shown as they are;
+         *     * `global`: the answer is about the whole factory (the kill switch, the budget, the Temporal server ...)
+         *       and nothing was filtered, whatever was asked: `project` and `model` only echo the request.
+         */
+        readonly Scope: {
+            /**
+             * Applied
+             * @enum {string}
+             */
+            readonly applied: "none" | "filtered" | "partial" | "global";
+            /** Model */
+            readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+            /** Project */
+            readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            /**
+             * Unfiltered Sections
+             * @default []
+             */
+            readonly unfiltered_sections: readonly ("errors" | "latency" | "records" | "releases" | "labels" | "quality" | "drift" | "experiments" | "review" | "operations" | "queues" | "budget" | "requests" | "processes" | "jobs" | "routes" | "permits" | "model" | "contracts" | "baseline_model" | "aggregates" | "temporal" | "candidate_scan" | "unattributed_candidates")[];
+        };
+        /**
          * SearchesResponse
          * @description Parameter searches (experiment loops with a search), newest first. `search_count` is how many
          *     there are; `optimism_notice` says what every dev value in the answer is.
@@ -1381,6 +1730,7 @@ export interface components {
              * @constant
              */
             readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
             readonly search_count: components["schemas"]["Measure"];
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
@@ -1526,14 +1876,6 @@ export interface components {
              */
             readonly status: "queued" | "running" | "succeeded" | "failed" | "cancelled" | "expired" | "deleted";
         };
-        /** StatusResponse */
-        readonly StatusResponse: {
-            /**
-             * Status
-             * @constant
-             */
-            readonly status: "ok";
-        };
         /**
          * StudyInfo
          * @description The study database (`.factory/tuning/<case>.db`), opened read-only after the same checks the
@@ -1594,6 +1936,33 @@ export interface components {
             readonly workflow_id?: string | null;
         };
         /**
+         * WorkflowDetailResponse
+         * @description One pipeline workflow (its latest run) with the Temporal server's state, the ledger jobs its stages ran
+         *     (only those that exist in the ledger) and the experiment loops whose search trials ran in it (the loop id
+         *     names its improvement request).
+         */
+        readonly WorkflowDetailResponse: {
+            /** Experiment Loops */
+            readonly experiment_loops: readonly string[] | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            readonly item: components["schemas"]["WorkflowItem"];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /** Stage Jobs */
+            readonly stage_jobs: readonly string[] | null;
+            readonly temporal: components["schemas"]["TemporalInfo"];
+        };
+        /**
          * WorkflowItem
          * @description A pipeline workflow (its latest run), from the ledger's mirror of its facts. `running` means the ledger
          *     records a stage job of its case as active: liveness is not checked (no heartbeat threshold is read), so a
@@ -1649,7 +2018,9 @@ export interface operations {
             readonly query?: {
                 readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled" | "expired" | "deleted") | null;
             };
             readonly header?: never;
@@ -1665,15 +2036,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["AsyncJobsResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -1710,7 +2072,9 @@ export interface operations {
             readonly query?: {
                 readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly status?: ("running" | "failed" | "completed" | "tolerance_exceeded" | "cancelled") | null;
             };
             readonly header?: never;
@@ -1726,15 +2090,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BatchJobsResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -1771,7 +2126,9 @@ export interface operations {
             readonly query?: {
                 readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -1786,15 +2143,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["CandidatesResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -1846,15 +2194,6 @@ export interface operations {
                     readonly "application/json": components["schemas"]["CandidateResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
             /** @description no such resource */
             readonly 404: {
                 headers: {
@@ -1886,7 +2225,14 @@ export interface operations {
     };
     readonly cases_api_cases_get: {
         readonly parameters: {
-            readonly query?: never;
+            readonly query?: {
+                /** @description accepted and ignored: not a list */
+                readonly limit?: number | null;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                /** @description accepted and ignored: not a list */
+                readonly offset?: number | null;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
             readonly header?: never;
             readonly path?: never;
             readonly cookie?: never;
@@ -1902,13 +2248,53 @@ export interface operations {
                     readonly "application/json": components["schemas"]["CasesResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
+            /** @description no such resource */
+            readonly 404: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly case_detail_api_cases__case__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly case: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CaseDetailResponse"];
                 };
             };
             /** @description no such resource */
@@ -1958,16 +2344,7 @@ export interface operations {
                     readonly "application/json": components["schemas"]["CsrfResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description refused (origin, CSRF or read-only role) */
+            /** @description refused (host, origin, CSRF or no operating subject) */
             readonly 403: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -1993,7 +2370,9 @@ export interface operations {
                 readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly kind?: ("experiment" | "development") | null;
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2008,15 +2387,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["LoopsResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -2052,7 +2422,9 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2069,13 +2441,53 @@ export interface operations {
                     readonly "application/json": components["schemas"]["DashboardRowsResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
+            /** @description no such resource */
+            readonly 404: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly experiment_detail_api_experiments__request__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly request: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ExperimentDetailResponse"];
                 };
             };
             /** @description no such resource */
@@ -2111,7 +2523,9 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2126,15 +2540,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DashboardRowsResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -2184,16 +2589,7 @@ export interface operations {
                     readonly "application/json": components["schemas"]["HealthResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description refused (origin, CSRF or read-only role) */
+            /** @description refused (host, origin, CSRF or no operating subject) */
             readonly 403: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -2231,16 +2627,7 @@ export interface operations {
                     readonly "application/json": components["schemas"]["HealthResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description refused (origin, CSRF or read-only role) */
+            /** @description refused (host, origin, CSRF or no operating subject) */
             readonly 403: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -2264,7 +2651,9 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2281,13 +2670,53 @@ export interface operations {
                     readonly "application/json": components["schemas"]["DashboardRowsResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
+            /** @description no such resource */
+            readonly 404: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly job_detail_api_jobs__job__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly job: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["JobDetailResponse"];
                 };
             };
             /** @description no such resource */
@@ -2321,7 +2750,14 @@ export interface operations {
     };
     readonly kill_switch_api_kill_switch_get: {
         readonly parameters: {
-            readonly query?: never;
+            readonly query?: {
+                /** @description accepted and ignored: not a list */
+                readonly limit?: number | null;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                /** @description accepted and ignored: not a list */
+                readonly offset?: number | null;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
             readonly header?: never;
             readonly path?: never;
             readonly cookie?: never;
@@ -2335,15 +2771,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["KillSwitchResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -2377,7 +2804,14 @@ export interface operations {
     };
     readonly ledger_budget_api_ledger_budget_get: {
         readonly parameters: {
-            readonly query?: never;
+            readonly query?: {
+                /** @description accepted and ignored: not a list */
+                readonly limit?: number | null;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                /** @description accepted and ignored: not a list */
+                readonly offset?: number | null;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
             readonly header?: never;
             readonly path?: never;
             readonly cookie?: never;
@@ -2391,15 +2825,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BudgetResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -2436,7 +2861,9 @@ export interface operations {
             readonly query?: {
                 readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly state?: ("planned" | "reserved" | "running" | "succeeded" | "failed" | "cancelled" | "lost") | null;
             };
             readonly header?: never;
@@ -2452,15 +2879,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["JobsResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -2510,16 +2928,7 @@ export interface operations {
                     readonly "application/json": components["schemas"]["MeResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description refused (origin, CSRF or read-only role) */
+            /** @description refused (host, origin, CSRF or no operating subject) */
             readonly 403: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -2541,7 +2950,14 @@ export interface operations {
     };
     readonly overview_api_overview_get: {
         readonly parameters: {
-            readonly query?: never;
+            readonly query?: {
+                /** @description accepted and ignored: not a list */
+                readonly limit?: number | null;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                /** @description accepted and ignored: not a list */
+                readonly offset?: number | null;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
             readonly header?: never;
             readonly path?: never;
             readonly cookie?: never;
@@ -2557,13 +2973,53 @@ export interface operations {
                     readonly "application/json": components["schemas"]["OverviewResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
+            /** @description no such resource */
+            readonly 404: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly permit_detail_api_permits__permit__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly permit: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PermitDetailResponse"];
                 };
             };
             /** @description no such resource */
@@ -2600,7 +3056,9 @@ export interface operations {
             readonly query?: {
                 readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly workflow?: string | null;
             };
             readonly header?: never;
@@ -2618,13 +3076,53 @@ export interface operations {
                     readonly "application/json": components["schemas"]["PipelinesResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
+            /** @description no such resource */
+            readonly 404: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly workflow_detail_api_pipelines__workflow__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly workflow: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["WorkflowDetailResponse"];
                 };
             };
             /** @description no such resource */
@@ -2660,7 +3158,9 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2677,13 +3177,53 @@ export interface operations {
                     readonly "application/json": components["schemas"]["ReleasesResponse"];
                 };
             };
-            /** @description no live session */
-            readonly 401: {
+            /** @description no such resource */
+            readonly 404: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly release_detail_api_releases__release__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly release: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReleaseDetailResponse"];
                 };
             };
             /** @description no such resource */
@@ -2719,7 +3259,9 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2734,15 +3276,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["RowsResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -2778,7 +3311,9 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2793,15 +3328,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["RowsResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -2837,7 +3363,9 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2852,15 +3380,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["RowsResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -2896,7 +3415,9 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2911,15 +3432,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DashboardRowsResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */
@@ -2951,111 +3463,15 @@ export interface operations {
             };
         };
     };
-    readonly login_api_session_post: {
-        readonly parameters: {
-            readonly query?: never;
-            readonly header?: never;
-            readonly path?: never;
-            readonly cookie?: never;
-        };
-        readonly requestBody: {
-            readonly content: {
-                readonly "application/json": components["schemas"]["LoginRequest"];
-            };
-        };
-        readonly responses: {
-            /** @description Successful Response */
-            readonly 200: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["MeResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description refused (origin, CSRF or read-only role) */
-            readonly 403: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description invalid request (field names only, never the input) */
-            readonly 422: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    readonly logout_api_session_delete: {
-        readonly parameters: {
-            readonly query?: never;
-            readonly header?: never;
-            readonly path?: never;
-            readonly cookie?: never;
-        };
-        readonly requestBody?: never;
-        readonly responses: {
-            /** @description Successful Response */
-            readonly 200: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["StatusResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description refused (origin, CSRF or read-only role) */
-            readonly 403: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description invalid request (field names only, never the input) */
-            readonly 422: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     readonly tuning_api_tuning_get: {
         readonly parameters: {
             readonly query?: {
                 readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
                 readonly limit?: number;
                 readonly loop?: string | null;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -3070,15 +3486,6 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["SearchesResponse"];
-                };
-            };
-            /** @description no live session */
-            readonly 401: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content: {
-                    readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description no such resource */

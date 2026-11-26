@@ -1173,7 +1173,7 @@ def test_the_documented_ports_exit_codes_and_node_range_are_the_codes() -> None:
 def test_the_console_screens_and_operations_in_the_guide_are_the_ones_in_the_code() -> None:
     guide = text(GUIDES[0])
     nav = re.findall(r'label: "([^"]+)"', text(ROOT / "console/src/nav.ts"))
-    assert len(nav) == 12
+    assert len(nav) == 13 and nav[0] == "Getting Started"  # M9 (Y19): Getting Started is the first entry
     for label in nav:
         assert label in guide, f"console.md does not name the screen {label!r}"
     actions = text(ROOT / "src/mlops_factory/console/actions.py")
@@ -1184,8 +1184,12 @@ def test_the_console_screens_and_operations_in_the_guide_are_the_ones_in_the_cod
     for path in (DESIGN["17-management-console"], ADRS["0071"], M7_PLAN):
         if "訂正・保留・承認" in text(path):  # the plan's words stay, with the implemented range beside them
             assert "保留と却下だけ" in text(path).replace("*", ""), rel(path)
-    assert "保留と却下だけ" in guide and "permit verify" in guide and "factory db verify` は別の連鎖" in guide
-    assert "もう一度入力" in guide
+    # M9 (ADR-0073): the guide says the review decision is hold or reject only, and where the audit is
+    # verified;
+    # the login and the token re-entry of M7 are gone (K07 checks the whole of it in test_k07_m9_docs.py)
+    assert "保留（hold）か却下（reject）だけ" in guide and "permit verify" in guide
+    assert "もう一度入力" not in guide and "再入力" not in guide
+    assert "ログインはありません" in guide
 
 
 def test_the_booster_freeze_and_the_stage_cache_limits_are_stated_while_the_code_has_them() -> None:

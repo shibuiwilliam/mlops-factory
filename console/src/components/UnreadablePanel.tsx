@@ -1,4 +1,5 @@
 import type { Measure } from "../api/client";
+import { InfoChip } from "./InfoChip";
 import { MeasureValue } from "./MeasureValue";
 
 /**
@@ -9,6 +10,7 @@ export function UnreadablePanel({ what, reason }: { what: string; reason: Measur
   return (
     <div className="notice notice-unreadable" role="note" data-unreadable="true">
       <strong>Unreadable: {what}</strong>
+      <InfoChip term="concept.unreadable" />
       <p>The list could not be read, so nothing is shown: this is not an empty list.</p>
       <p>
         Reason: <MeasureValue measure={reason} showMetric />

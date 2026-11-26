@@ -6,22 +6,33 @@ import { FreshnessBar } from "../components/FreshnessBar";
 import { PagedRowsPanel } from "../components/PagedRowsPanel";
 import { RowsTable } from "../components/RowsTable";
 import { useFilter, usePageState } from "../components/usePage";
+import { Heading } from "../components/Heading";
+import { useCaseFilter } from "../scope/useScope";
+import { InfoChip } from "../components/InfoChip";
+import { ScopeNote } from "../scope/ScopeNote";
+import { sentOf } from "../scope/sent";
+import { BudgetMeter } from "../charts/placed/Budget";
+import { JobStateBars } from "../charts/placed/JobStates";
 
 const JOB_STATES: readonly JobState[] = ["planned", "reserved", "running", "succeeded", "failed", "cancelled", "lost"];
 
 /** Ledger: jobs (id, operation, state: no payload) with queue aggregates, and the budget. */
 export function Ledger() {
   const page = usePageState();
-  const [caseFilter, setCaseFilter] = useFilter("case", CASE_NAMES);
+  const { value: caseFilter, set: setCaseFilter, locked: caseLocked, forQuery: caseForQuery } = useCaseFilter();
   const [stateFilter, setStateFilter] = useFilter("state", JOB_STATES);
-  const jobs = useLedgerJobs({ limit: page.limit, offset: page.offset, case: caseFilter, state: stateFilter });
+  const jobs = useLedgerJobs({ limit: page.limit, offset: page.offset, case: caseForQuery, state: stateFilter });
   const budget = useBudget();
   const bd = budget.data;
   return (
     <section aria-labelledby="ledger-title">
-      <h2 id="ledger-title">Ledger</h2>
+      <Heading level={2} id="ledger-title" term="screen.ledger">
+        Ledger
+      </Heading>
       <section aria-labelledby="ledger-budget" className="panel">
-        <h3 id="ledger-budget">Budget</h3>
+        <Heading level={3} id="ledger-budget" term="concept.budget">
+          Budget
+        </Heading>
         {budget.isPending ? <p role="status">Loading the budget…</p> : null}
         {budget.isError && bd === undefined ? (
           <ErrorPanel
@@ -41,6 +52,7 @@ export function Ledger() {
             ) : (
               <RowsTable caption="Budget holds and limits" rows={bd.items} />
             )}
+            <BudgetMeter rows={bd.items} where="ledger" />
           </>
         )}
       </section>
@@ -49,6 +61,7 @@ export function Ledger() {
           Case{" "}
           <select
             value={caseFilter ?? ""}
+          disabled={caseLocked}
             onChange={(event) => {
               setCaseFilter(CASE_NAMES.find((c) => c === event.target.value));
             }}
@@ -60,7 +73,8 @@ export function Ledger() {
               </option>
             ))}
           </select>
-        </label>{" "}
+        </label>
+        <InfoChip term="control.case_filter" />{" "}
         <label>
           State{" "}
           <select
@@ -77,10 +91,14 @@ export function Ledger() {
             ))}
           </select>
         </label>
+        <InfoChip term="control.state_filter" />
       </div>
       {jobs.data === undefined ? null : (
         <section aria-labelledby="ledger-aggregates" className="panel">
-          <h3 id="ledger-aggregates">Queue aggregates</h3>
+          <Heading level={3} id="ledger-aggregates" term="concept.queue_aggregates">
+            Queue aggregates
+          </Heading>
+          <ScopeNote scope={jobs.data.scope} sent={sentOf(jobs.data)} />
           {jobs.data.aggregates.length === 0 ? (
             <p className="none" data-empty="true">
               The dashboard returned no queue aggregate.
@@ -88,10 +106,12 @@ export function Ledger() {
           ) : (
             <RowsTable caption="Queue aggregates" rows={jobs.data.aggregates} />
           )}
+          <JobStateBars rows={jobs.data.aggregates} />
         </section>
       )}
       <PagedRowsPanel
         id="ledger-jobs"
+        term="concept.ledger_jobs"
         title="Jobs"
         query={jobs}
         page={page}

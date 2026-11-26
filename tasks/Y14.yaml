@@ -1,0 +1,65 @@
+# Task Y14 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y14
+title: Projectの絞り込み（backend：project・modelのquery、scope）
+milestone: M9
+depends_on:
+- H11
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/readmodels/**
+- src/mlops_factory/console/routes/read.py
+- src/mlops_factory/console/schemas.py
+- console/openapi.json
+- console/src/api/generated/**
+- tests/integration/test_y14_project_scope.py
+- tests/unit/test_y14_project_scope.py
+- tests/unit/test_y13_glossary_sources.py
+- tests/unit/test_y02_readmodels.py
+- tests/integration/test_y02_read_api.py
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- 読取りAPIのproject・model query（閉じた語彙。不正は422）
+- 応答のscope（project／global）。ケースに属さない情報は絞らず global と示す
+- OpenAPIの更新
+- src/mlops_factory/console/readmodels/vocab.py の VALUE_VOCAB["analysis_verdict"] を、abtest/report.py が実際に出す語（winner・no_detectable_difference・inconclusive・invalid・mechanism_checked）に直す（Y13のレビュー指摘。存在しない語
+  pass・fail・no_effect・no_winner を外す）
+acceptance_scenarios:
+- id: Y14-S1
+  description: project=anomalyで、models・releases・pipelines・experiments・推論・監視がそのケースだけになる。他のケースの行が混じらない。modelはそのケースのモデルだけ
+  checks:
+  - tests/integration/test_y14_project_scope.py
+- id: Y14-S2
+  description: '絞れない情報（kill switch・全体予算・Temporal）は絞られず scope: global。不正な値は422。projectが無い呼出しは従来と同じ応答'
+  checks:
+  - tests/integration/test_y14_project_scope.py
+  - tests/unit/test_y14_project_scope.py
+- id: Y14-S3
+  description: 応答modelに生データ・ラベル・秘密を増やさない
+  checks:
+  - tests/unit/test_y14_project_scope.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_y14_project_scope.py
+  - tests/unit/test_y14_project_scope.py
+budget:
+  max_minutes: 60
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y14.json
+notes:
+- 台帳にprojectの実体を作らない（ADR-0073 決定2）
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- vocab.py の修正後、Y13の試験（tests/unit/test_y13_glossary_sources.py の PHANTOM_VERDICTS など）が新しい語彙と矛盾しないか確認し、必要なら直す。完了後にY13・Y02を
+  factory task sweep で再検証する

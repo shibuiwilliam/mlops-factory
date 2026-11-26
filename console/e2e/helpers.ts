@@ -1,9 +1,11 @@
-import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { BASE_URL, OUT_DIR } from "./env";
+import { BASE_URL, BASE_URL_READ_ONLY, OUT_DIR, readOnlyUrl } from "./env";
 
 export const ORIGIN = new URL(BASE_URL).origin;
+/** The origin of the read-only console (empty string when the run has none). */
+export const READ_ONLY_ORIGIN = BASE_URL_READ_ONLY === "" ? "" : new URL(BASE_URL_READ_ONLY).origin;
 
 /** What a page did that a console under `default-src 'self'` must never do. */
 export interface Watch {
@@ -17,6 +19,8 @@ export interface Watch {
   readonly consoleErrors: string[];
   /** Every answer of the console this page received: status, headers, cookies and the body (not of /assets/). */
   readonly responses: { url: string; method: string; status: number; headers: Record<string, string>; body: string | null }[];
+  /** Wait until every answer seen so far has been read into `responses`. */
+  settled(): Promise<void>;
   /** Write what was seen to `net/<label>.json`, for the scan of the Python check (which reads it for secrets). */
   save(label: string): Promise<void>;
 }
@@ -32,6 +36,9 @@ export async function watch(page: Page, origin: string = ORIGIN): Promise<Watch>
     consoleMessages: [],
     consoleErrors: [],
     responses: [],
+    settled: async () => {
+      await Promise.all(pending);
+    },
     save: async (label: string) => {
       await Promise.all(pending);
       mkdirSync(path.join(OUT_DIR, "net"), { recursive: true });
@@ -70,11 +77,19 @@ export async function watch(page: Page, origin: string = ORIGIN): Promise<Watch>
             body = null; // a redirect, or a response the browser dropped: there is no body to read
           }
         }
+        let headers: Record<string, string>;
+        try {
+          headers = await response.allHeaders();
+        } catch {
+          // the page was closed while this answer was still being read (the last request of a finished test): the
+          // status and the address are known, the headers are not. It is recorded as that, never dropped silently.
+          headers = { "x-e2e-unread": "page closed before the headers were read" };
+        }
         seen.responses.push({
           url: url.pathname + url.search,
           method: response.request().method(),
           status: response.status(),
-          headers: await response.allHeaders(),
+          headers,
           body,
         });
       })(),
@@ -100,33 +115,47 @@ export async function cspReports(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? []);
 }
 
-/** Open the console with no sign-in (ADR-0072): the layout is shown, read-only, with the notice that says so. */
-export async function openAnonymous(page: Page, path = "/"): Promise<void> {
-  await page.goto(path);
-  await expect(page.getByTestId("anonymous-notice")).toBeVisible();
-}
-
-/** Press "Sign in" in the notice: the sign-in panel (a dialog) opens over the view, with the token field focused. */
-export async function openSignIn(page: Page): Promise<Locator> {
-  await page.getByTestId("anonymous-notice").getByRole("button", { name: "Sign in" }).click();
-  const dialog = page.getByRole("dialog", { name: "Sign in" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel("Actor token")).toBeFocused();
-  return dialog;
-}
-
 /**
- * Sign in as the actor whose token this is, the way a person does: open the console (anonymous), press "Sign in",
- * type the token in the panel. The token is typed once and never read back.
+ * A page of a fresh browser context on the READ-ONLY console (the one started with no `--as`, which resolved nobody).
+ * The context takes the same settings as the project's (`playwright.config.ts`). The caller closes the context.
  */
-export async function signIn(page: Page, token: string): Promise<void> {
-  await openAnonymous(page);
-  const dialog = await openSignIn(page);
-  await dialog.getByLabel("Actor token").fill(token);
-  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByTestId("anonymous-notice")).toHaveCount(0);
-  await expect(page.getByRole("dialog", { name: "Sign in" })).toHaveCount(0);
-  await expect(page.getByTestId("who")).not.toContainText("(anonymous)");
+export async function readOnlyPage(browser: Browser): Promise<{ page: Page; context: BrowserContext }> {
+  const context = await browser.newContext({ baseURL: readOnlyUrl(), serviceWorkers: "block", locale: "en-US" });
+  return { page: await context.newPage(), context };
+}
+
+/** The bar every page carries (`data-testid="operations-bar"`): it has no close button, so it is always there. */
+export const bar = (page: Page): Locator => page.getByTestId("operations-bar");
+
+/** Open the console: there is no sign-in, so the layout and the bar are there at once. */
+export async function openConsole(page: Page, path = "/"): Promise<void> {
+  await page.goto(path);
+  await expect(bar(page)).toBeVisible();
+}
+
+/** The console resolved an operating actor: the bar says so, in the console's own words. */
+export async function expectOpen(page: Page, actor = "operator"): Promise<void> {
+  await expect(bar(page)).toHaveAttribute("data-operations", "open");
+  await expect(bar(page)).toContainText(`Operations are open: they run as ${actor} (`);
+  await expect(bar(page)).toContainText("Anyone who can reach this port can operate.");
+}
+
+/** The console resolved nobody: the bar says read-only, why, and the commands that fix it. */
+export async function expectReadOnly(page: Page): Promise<void> {
+  await expect(bar(page)).toHaveAttribute("data-operations", "disabled");
+  await expect(bar(page)).toContainText("Read-only.");
+  await expect(bar(page)).toContainText("several human actors");
+  await expect(bar(page)).toContainText("factory console serve --as <actor-id>");
+  await expect(bar(page)).not.toContainText("Operations are open");
+}
+
+/** The words of a console with no login: none of them is on any page. */
+export async function expectNoLogin(page: Page): Promise<void> {
+  await expect(page.getByLabel(/token/i)).toHaveCount(0);
+  await expect(page.locator("input[type='password']")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /sign (in|out)/i })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "MLOps Factory console" })).toHaveCount(0);
 }
 
 /**
@@ -176,6 +205,7 @@ export async function go(page: Page, path: string, heading: string | RegExp): Pr
 }
 
 export const HEADINGS: Record<string, string> = {
+  "/getting-started": "Getting Started",
   "/": "Overview",
   "/cases": "Cases",
   "/models": "Models and candidates",
@@ -197,17 +227,18 @@ export function heading(route: string): string {
   return text;
 }
 
-export async function sessionCookie(context: BrowserContext) {
-  const cookies = (await context.cookies()).filter((c) => c.name.startsWith("fct_console_"));
+/** The CSRF cookie `GET /api/csrf` sets (`fct_csrf_<port>`): the only cookie of the console. */
+export async function csrfCookie(context: BrowserContext) {
+  const cookies = (await context.cookies()).filter((c) => c.name.startsWith("fct_csrf_"));
   expect(cookies).toHaveLength(1);
   const [cookie] = cookies;
-  if (cookie === undefined) throw new Error("no session cookie");
+  if (cookie === undefined) throw new Error("no CSRF cookie");
   return cookie;
 }
 
-/** The current answer of a read route, through the browser's own cookie (never through a token). */
+/** The current answer of a read route of the console the page is on (the page's base URL), as the browser asks it. */
 export async function getJson(page: Page, path: string): Promise<{ status: number; body: unknown }> {
-  const response = await page.request.get(`${ORIGIN}${path}`);
+  const response = await page.request.get(path);
   const text = await response.text();
   try {
     return { status: response.status(), body: JSON.parse(text) as unknown };

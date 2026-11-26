@@ -308,22 +308,21 @@ def live_app(world: World) -> Iterator[Any]:
     app.state.console.close()
 
 
-def signed_in(app: Any, token: str) -> TestClient:
-    client = TestClient(app, base_url=BASE, raise_server_exceptions=False)
-    r = client.post("/api/session", json={"token": token}, headers=ORIGIN)
-    assert r.status_code == 200, r.text
-    return client
+def open_client(app: Any, _who: str | None = None) -> TestClient:
+    """A client of the console: there is no login (ADR-0073), reading is open and the same for everybody.
+    (`_who` only keeps the two readers of these tests, "human" and "agent", apart in their messages.)"""
+    return TestClient(app, base_url=BASE, raise_server_exceptions=False)
 
 
 @pytest.fixture(scope="module")
 def human(app: Any, world: World) -> Iterator[TestClient]:
-    with signed_in(app, world.tokens["human"]) as c:
+    with open_client(app, "human") as c:
         yield c
 
 
 @pytest.fixture(scope="module")
 def agent(app: Any, world: World) -> Iterator[TestClient]:
-    with signed_in(app, world.tokens["agent"]) as c:
+    with open_client(app, "agent") as c:
         yield c
 
 
@@ -651,19 +650,52 @@ def test_pagination_caps_and_refusals_over_http(human: TestClient) -> None:
     assert human.get("/api/candidates/sha256:" + "0" * 64).status_code == 404
 
 
+def by_id_sample(client: TestClient, world: World, path: str) -> tuple[str, int]:
+    """The concrete path of a route and the status a GET of it must answer. A route of the `by_id` class
+    (`scope.ROUTE_CLASSES`) gets a real id where this world has one (a candidate, a case, a release, a
+    permit, a job: 200); this world has no pipeline workflow and no improvement request, so those get an id
+    of the right shape that names nothing (404: the shape was accepted and nothing was found)."""
+    from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
+
+    if "{" not in path:
+        return path, 200
+    assert ROUTE_CLASSES[path] == "by_id", f"{path}: a templated route that is not addressed by an id"
+    job = get(client, "/api/ledger/jobs", limit=1)["items"][0]["dimensions"]["job_id"]
+    real = {
+        "{digest}": world.release_candidate,
+        "{case}": "anomaly",
+        "{release}": world.release_id,
+        "{permit}": world.permits["fresh"],
+        "{job}": job,
+    }
+    unknown = {
+        "{workflow}": "pipeline-anomaly-0000000099-0000000099-000000099",
+        "{request}": "req-nobody",
+    }
+    for placeholder, value in real.items():
+        if placeholder in path:
+            return path.replace(placeholder, value), 200
+    for placeholder, value in unknown.items():
+        if placeholder in path:
+            return path.replace(placeholder, value), 404
+    raise AssertionError(f"{path}: no sample for this route")
+
+
 def test_the_read_api_is_get_only_and_the_ledger_is_unchanged(human: TestClient, world: World) -> None:
     before = hashlib.sha256(world.paths.control_db.read_bytes()).hexdigest()
     csrf = human.get("/api/csrf").json()["csrf"]
     doc = json.loads(human.get("/api/openapi.json").text)
+    assert "/api/session" not in doc["paths"]  # no login route
     for path, ops in doc["paths"].items():
-        if path in ("/api/session",):
-            continue
         assert set(ops) == ({"get", "head"} if path == "/api/health" else {"get"}), path
-        concrete = path.replace("{digest}", world.release_candidate)
+        concrete, expected = by_id_sample(human, world, path)
         for method in ("post", "put", "patch", "delete"):
             r = human.request(method.upper(), concrete, headers={**ORIGIN, "X-CSRF-Token": csrf})
-            assert r.status_code in (404, 405), (method, path, r.status_code)
-        assert human.get(concrete).status_code == 200, path
+            # this project has several humans, so the console has no operating subject: the write is refused
+            # for that before the route table is asked (with a subject it is the table's 404/405)
+            assert r.status_code in (403, 404, 405), (method, path, r.status_code)
+            assert r.status_code != 403 or r.json()["error"] == "no_operating_subject", (method, path)
+        assert human.get(concrete).status_code == expected, (path, concrete)
     assert hashlib.sha256(world.paths.control_db.read_bytes()).hexdigest() == before
 
 
@@ -672,7 +704,7 @@ def test_the_default_build_serves_the_same_rows(
 ) -> None:
     """No injection: the app builds the dashboard itself (`obs.dashboard.collect.build`); its rows equal an
     independent build of the project (the row ids are stable, the labels row's time is not compared)."""
-    with signed_in(live_app, world.tokens["agent"]) as client:
+    with open_client(live_app, "agent") as client:
         inference = all_pages(client, "/api/inference")
         budget = get(client, "/api/ledger/budget")["items"]
         queues = get(client, "/api/ledger/jobs", limit=1)["aggregates"]
@@ -757,7 +789,7 @@ def test_error_responses_never_echo_input_or_canaries(
             assert r.headers["content-type"].startswith("application/json")
             scan_text(r.text, world, "error")
             assert set(r.json()) == {"error", "reasons"}
-    # a stranger (no session) reads as the anonymous viewer (ADR-0072): the same answers, with no canary
+    # a stranger reads like everybody (there is no login, ADR-0073): the same answers, with no canary
     # and no data; an unknown path is the same 404 for everyone
     from fastapi.testclient import TestClient as TC
 
@@ -769,22 +801,12 @@ def test_error_responses_never_echo_input_or_canaries(
         r = stranger.get(f"/api/{CANARIES['sms']}")
         assert r.status_code == 404 and r.json()["error"] == "not_found"
         scan_text(r.text, world, "stranger")
-    # with `require_login` the refusal is the uniform 401, again with no canary and no data
-    strict = create_app(world.paths.root, port=PORT, require_login=True)
-    try:
-        with TC(strict, base_url=BASE, raise_server_exceptions=False) as stranger:
-            for path in ("/api/overview", "/api/candidates", f"/api/{CANARIES['sms']}", "/api/ledger/jobs"):
-                r = stranger.get(path)
-                assert r.status_code == 401 and r.json()["error"] == "not_authenticated"
-                scan_text(r.text, world, "stranger")
-    finally:
-        strict.state.console.close()
 
 
 def test_a_canary_planted_where_the_dashboard_labels_come_from_is_digested(world: World, app: Any) -> None:
     """The budget scope's `source` is free text in the ledger (a person typed it): the response carries
     its digest, never the words (the dashboard's `safe_text`, applied before the console's types)."""
-    with signed_in(app, world.tokens["agent"]) as agent_client:
+    with open_client(app, "agent") as agent_client:
         budget = get(agent_client, "/api/ledger/budget")
     row = next(r for r in budget["items"] if r["dimensions"].get("scope") == "session:claude")
     assert row["dimensions"]["limit_source"].startswith("text-sha256:")
@@ -866,18 +888,9 @@ def test_head_health_answers_like_get(live_app: Any) -> None:
         assert head.content == b"" or head.content == got.content  # a HEAD carries no body
         for name in ("content-security-policy", "cache-control", "x-content-type-options", "content-type"):
             assert head.headers[name] == got.headers[name], name
-        # reading needs no session (ADR-0072); a HEAD of a GET-only route is the same 405 as for a session
+        # reading needs no login (ADR-0072); a HEAD of a GET-only route is a 405
         assert anonymous.head("/api/overview").status_code == 405
         assert anonymous.get("/api/overview").status_code == 200
-    strict = create_app(live_app.state.console.paths.root, port=PORT, require_login=True)
-    try:
-        with TestClient(strict, base_url=BASE, raise_server_exceptions=False) as stranger:
-            assert stranger.head("/api/health").status_code == 200
-            assert (
-                stranger.head("/api/overview").status_code == 401
-            )  # --require-login: only /api/health is public
-    finally:
-        strict.state.console.close()
 
 
 def test_the_static_mount_serves_only_the_bundle(tmp_path: Path, world: World) -> None:
@@ -925,11 +938,10 @@ def test_the_static_mount_serves_only_the_bundle(tmp_path: Path, world: World) -
                 assert r.status_code in (400, 404), (path, r.status_code)
                 for needle in ("SECRET", "TOKEN=", "sources"):
                     assert needle not in r.text, (path, needle)
-            assert (
-                anonymous.get("/api/me").json()["authenticated"] is False
-            )  # reading the API needs no session
-            assert anonymous.get("/api/csrf").status_code == 401  # a CSRF value belongs to a session
-            assert anonymous.post("/index.html", headers=ORIGIN).status_code == 401  # a write never does
+            assert anonymous.get("/api/me").status_code == 200  # reading the API needs no login
+            assert anonymous.get("/api/csrf").status_code == 200  # the value is this start's, for any page
+            # a write never reaches a static file: without the CSRF value it is refused, with it it is a 405
+            assert anonymous.post("/index.html", headers=ORIGIN).status_code == 403
     finally:
         app.state.console.close()
 
@@ -952,7 +964,7 @@ def test_free_text_in_the_ledger_never_reaches_a_response(
     from mlops_factory.control.budget import Budget
     from mlops_factory.control.ledger import Ledger
 
-    paths, tokens, app = bare_app
+    paths, _tokens, app = bare_app
     marker_seen: dict[str, bool] = {}
     with Ledger(paths.control_db) as led:
         for i, text in enumerate(BAD.values()):
@@ -1042,7 +1054,7 @@ def test_free_text_in_the_ledger_never_reaches_a_response(
 
     paths_seen = 0
     for who in ("human", "agent"):
-        with signed_in(app, tokens[who]) as client:
+        with open_client(app, who) as client:
             for path in _enumerate(client):
                 for params in ({}, {"limit": 100}, {"limit": 1, "offset": 1}):
                     r = client.get(path, params=params)
@@ -1067,7 +1079,7 @@ def test_free_text_in_the_ledger_never_reaches_a_response(
         "/api/kill-switch",
     ):
         assert marker_seen[path], path
-    with signed_in(app, tokens["human"]) as client:
+    with open_client(app, "human") as client:
         jobs = get(client, "/api/ledger/jobs", limit=100)
         assert jobs["total"]["value"] == len(BAD) and jobs["refused"]["value"] == 0
         assert all(MARKER.fullmatch(r["dimensions"]["operation"]) for r in jobs["items"])
@@ -1085,8 +1097,8 @@ def test_free_text_in_the_ledger_never_reaches_a_response(
 def test_an_unreadable_list_is_not_an_empty_list_over_http(
     bare_app: tuple[FactoryPaths, dict[str, str], Any],
 ) -> None:
-    paths, tokens, app = bare_app
-    with signed_in(app, tokens["human"]) as client:
+    paths, _tokens, app = bare_app
+    with open_client(app, "human") as client:
         ok = get(client, "/api/releases/permits")
         assert ok["items"] == [] and ok["total"]["value"] == 0 and ok["total"]["state"] == "measured"
         raw_sql(paths, "DROP TABLE permit_uses")  # one table the permit list needs
@@ -1123,8 +1135,8 @@ def test_the_kill_switch_is_seen_by_the_very_next_request_over_http(
     from mlops_factory.control.budget import Budget
     from mlops_factory.control.ledger import Ledger
 
-    paths, tokens, app = bare_app
-    with signed_in(app, tokens["agent"]) as client:
+    paths, _tokens, app = bare_app
+    with open_client(app, "agent") as client:
         assert get(client, "/api/kill-switch")["kill_switch"]["value"] == "clear"
         assert (
             get(client, "/api/overview")["kill_switch"]["value"] == "clear"

@@ -1,0 +1,62 @@
+# Task Y13 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y13
+title: 説明チップと用語集（各操作・情報の意味）
+milestone: M9
+depends_on:
+- H11
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/**
+- docs/user/guides/console.md
+- tests/unit/test_y13_info_chips.py
+- tests/integration/test_y13_info_chips.py
+- tests/unit/test_y13_glossary_sources.py
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- glossary（意味・見方・注意・設計文書の節）
+- InfoChip（キーボード・スクリーンリーダ対応）
+- 操作のチップ（何が起きる・誰ができる・元に戻せるか・監査に何が残るか）
+- 全画面の見出し・項目名・状態・指標・操作への付与
+acceptance_scenarios:
+- id: Y13-S1
+  description: チップがEnterで開きEscで閉じ、aria-describedbyで読める。hoverだけに依存しない
+  checks:
+  - tests/unit/test_y13_info_chips.py
+- id: Y13-S2
+  description: 網羅：fixtureで描画した全画面の見出し・項目名・状態・操作が用語集に載る。載らなければ失敗する
+  checks:
+  - tests/unit/test_y13_info_chips.py
+  - tests/integration/test_y13_info_chips.py
+- id: Y13-S3
+  description: 用語集の各項目が設計文書の節を指し、その節が実在する。実装していない機能を「できる」と書かない（禁止語の検査）。説明は因果・合否・配備可否の根拠にしない
+  checks:
+  - tests/unit/test_y13_glossary_sources.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y13_info_chips.py
+  - tests/integration/test_y13_info_chips.py
+  - tests/unit/test_y13_glossary_sources.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y13.json
+notes:
+- 説明の言語は日本語を主とし、リソース名・列名は英語のまま（CLI・APIと一致させる）
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない

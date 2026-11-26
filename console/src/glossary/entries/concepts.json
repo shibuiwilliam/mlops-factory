@@ -1,0 +1,916 @@
+{
+  "concept.kill_switch": {
+    "term": "Kill switch",
+    "meaning": "新しい仕事の受付と実行を止めるための停止の印。立っている（set）間は、新しい仕事が拒否される。",
+    "reading": "上の帯は常に見える。setは強い色で、不明のときはclearと見せずunknownと出る。最後の答えが古いとSTALEと示される。",
+    "caution": "clearは、いまkill switchが立っていないという読取りで、システムが正常という意味ではない。立てる・解除する操作はOperationsにある。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "緊急停止"
+    }
+  },
+  "concept.kill_switch_read_now": {
+    "term": "Kill switch, read now",
+    "meaning": "kill switchの状態を、overviewとは別に今読み直した答え。誰がいつ立てたか、最後に誰がいつ変えたかを示す。",
+    "reading": "Overviewの要約と食い違うときは、こちらが新しい読取り。",
+    "caution": "立てた人や時刻が読めないときは、理由つきで省かれ、推測で補わない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "concept.operations_bar": {
+    "term": "Operations status bar",
+    "meaning": "全ページの上に常に出る帯。操作が開いているか、開いているなら誰として実行されるか、閉じているなら理由を示す。",
+    "reading": "「Operations are open」なら、このコンソールのportに届く誰でも、示された主体として操作できる。閉じるボタンは無い。",
+    "caution": "ログインは無い。操作の主体は、起動時に解決した登録済みの人のactor。帯は、操作が開いていることを知らせるもの。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "concept.operating_actor": {
+    "term": "Operating actor",
+    "meaning": "コンソールの操作が、誰の名前と役割で実行されるか。起動時に解決した、登録済みの人のactorを指す。",
+    "reading": "actorのidと役割が出る。解決できなければ読取り専用で、理由と直し方が出る。",
+    "caution": "同じMac上のprocessは、人かagentかをHTTPだけでは区別できない。agentのprocessがAPIを直接呼んでも、解決した人の名前で実行される。agentかserviceが主体に解決された場合は、操作が無効（読取り専用）になる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "concept.freshness": {
+    "term": "Freshness (as of · generated · fetched)",
+    "meaning": "表示中の答えがいつのものかを示す行。as ofは読取りモデル自身の時刻、generatedはコンソールが作った時刻、fetchedはこのブラウザが取得した時刻。",
+    "reading": "最後の更新に失敗すると、STALEと表示され、値が古い可能性が示される。ledger not presentや読めなかった項目も、ここに列挙される。",
+    "caution": "新しく見えても、元の記録が新しいとは限らない。as ofを見る。STALEの値を現在の値として扱わない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "値には状態（測定済み／未測定とその理由／拒否）と出所を付ける"
+    }
+  },
+  "concept.sources": {
+    "term": "Sources",
+    "meaning": "表示した値の出所の一覧。台帳のtable、event、保存された文書やfileを、digestや行数とともに示す。",
+    "reading": "Presentがnoなら、探したが見つからなかった出所。値は出所の内容から計算される。",
+    "caution": "出所が存在しても、値が現在の状態であることを示さない。生データの中身は載らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "5. 表示しないもの"
+    }
+  },
+  "concept.unreadable": {
+    "term": "Unreadable",
+    "meaning": "一覧や文書が読めなかったことを示す表示。空の一覧とは別の状態。",
+    "reading": "理由はAPIが返した状態から示される。読めないものは、中身を推測して表示しない。",
+    "caution": "unreadableを「何も記録されていない」と読まない。読み直しても同じなら、記録か読取りの不具合を調べる対象。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.refused_row": {
+    "term": "Refused row",
+    "meaning": "保存された行や文書が、digestと一致しない、または読めないために、値を受け付けなかった行。",
+    "reading": "行が強調して表示され、値の側にもrefusedが出る。件数は同じ画面の「Refused rows」に出る。",
+    "caution": "refusedの値は0や空ではなく、検証できなかったという意味。内容は表示しない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ",
+      "quote": "変更は新しい版として追加する"
+    }
+  },
+  "concept.last_operation": {
+    "term": "Last operation",
+    "meaning": "直前に実行した操作の結果。操作の部品が入れ替わっても残る。",
+    "reading": "done・already done・replayedのどれか、対象、件数、監査に記録した旨が出る。応答が無かった失敗は、実行された可能性があると明記される。",
+    "caution": "応答が無かった場合は、実行されたかどうかが分からない。もう一度送る前に、kill switchと台帳の現在の状態を読む。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "concept.cancel": {
+    "term": "Cancel",
+    "meaning": "jobやworkflowを取り消す操作のまとまり。対象は、台帳のjob 1件か、Temporalのpipeline workflow 1件。",
+    "reading": "それぞれの操作の名前の横のchipに、何が起きるか・誰が実行できるか・元に戻せるか・監査に何が残るかが書いてある。",
+    "caution": "取り消しは元に戻せない。学習が自動で再起動されることはない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "concept.case": {
+    "term": "Case",
+    "meaning": "Factoryが扱う6つの課題（anomaly・fraud・forecast・recommendation・vision・nlp）のひとつ。ケースごとに禁止特徴・分割・主指標が決まっている。",
+    "reading": "契約・基準モデル・候補・pipeline・releaseは、ケースごとにまとまる。",
+    "caution": "ケースを選ぶことは、そのデータの範囲を選ぶことで、他のケースの結果を引き継がない。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約"
+    }
+  },
+  "concept.candidate": {
+    "term": "Candidate",
+    "meaning": "学習の結果を、データ・分割・変換・モデル・環境のdigestとともに固定した束。評価報告と配備許可は、この候補のdigestを参照する。",
+    "reading": "digestで識別する。固定した後は変えず、変更は新しい版として追加する。",
+    "caution": "候補があることは、評価に通ったことも配備してよいことも意味しない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ",
+      "quote": "候補を先に固定し、評価報告は候補digestを参照し"
+    }
+  },
+  "concept.budget": {
+    "term": "Budget",
+    "meaning": "Claudeの費用（推定）や計算時間などの枠と、保留・使用・残り。枠を超える前に新しい実行を止める。",
+    "reading": "Claudeの費用は台帳の推定で、請求額ではない。estimatedの印が付く。",
+    "caution": "枠の値は、この画面では変えられない。上限の改定は人の決定。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "`--max-budget-usd`はクライアントの推定値であり請求額の厳密上限ではない"
+    }
+  },
+  "concept.running_processes": {
+    "term": "Running processes",
+    "meaning": "台帳が、いま動いていると記録しているprocess。jobのid、pid、開始の記録などを示す。",
+    "reading": "台帳上の記録に基づく数と一覧。",
+    "caution": "processが実際に生きていることの確認ではない。止まっていても台帳に残ることがある。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "concept.overview_state": {
+    "term": "State (profile, switch, running)",
+    "meaning": "profile、kill switch、動いているprocessの数、進行中のrelease操作の数をまとめた欄。",
+    "reading": "profile（lite・standard・extended）で、使える資源の目安が決まる。",
+    "caution": "数は台帳の読取りで、processの生存を確認していない。",
+    "source": {
+      "doc": "docs/design/02-mac-runtime.md",
+      "heading": "MacBookの実行条件と資源方針",
+      "quote": "CPUで完走する経路を必須にする"
+    }
+  },
+  "concept.release_operations_in_progress": {
+    "term": "Release operations in progress",
+    "meaning": "いま進行中の配備操作（deployとrollbackなど）。操作の段階（started・routed など）を示す。",
+    "reading": "操作は、Greenの起動・warm-up・互換性検査、shadowでの検証、routeの切替、記録の順に進む。A/Bはトラフィックの割付で、別の状態。",
+    "caution": "進行中の表示は台帳の記録で、完了を示す前の途中経過。止まったままの操作と区別がつかないことがある。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "concept.job_queue": {
+    "term": "Job queue",
+    "meaning": "台帳のjobを、operationごと・状態ごとに数えた集計。待ち時間の分位数も含む。",
+    "reading": "planned・reserved・running・succeeded・failed・cancelled・lostの件数が出る。",
+    "caution": "件数は集計で、個々のjobの入力や結果は表示しない。待っている時間は下限のことがある。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "concept.requests": {
+    "term": "Requests",
+    "meaning": "推論requestの予約を、ケースとprovenanceごとに数えた集計。進行中と期限切れを示す。",
+    "reading": "reservationはrequestの冪等キーごとに1件で、in flightはまだ完了していないもの。",
+    "caution": "件数は台帳の記録で、推論の内容は含まない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "推論前にrequestの冪等キー、入力digest、選択releaseと割付を予約し"
+    }
+  },
+  "concept.routes": {
+    "term": "Routes",
+    "meaning": "ケースごとの、routerがどのslot（Blue・Green）へ振り分けているかと、route世代。",
+    "reading": "route世代は切替のたびに進む。切替はcompare-and-swapで行われる。",
+    "caution": "Blue-Greenはslotの配置、A/Bはトラフィックの割付で、別の状態。表示は台帳とroute文書の読取り。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "routerのroute世代をcompare-and-swapで切り替える"
+    }
+  },
+  "concept.release_record": {
+    "term": "Release records",
+    "meaning": "配備の記録。どのケースで、どの候補を、どのpermitで、どのroute世代として配備したかを示す。",
+    "reading": "currentがyesの行が、そのケースで最新の記録。",
+    "caution": "記録があることは、現在その候補が動いていることの確認ではない。最新かどうかは、currentとroute世代で見る。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "concept.deploy_rollback": {
+    "term": "Deploy and rollback operations",
+    "meaning": "deploy・rollbackなどの配備操作の履歴。操作ごとに状態が進む。",
+    "reading": "状態にはcompleted・aborted・rolled_backなどがある。",
+    "caution": "この画面から操作は行えない。操作の結果は、記録の読取りとして表示される。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "concept.permit": {
+    "term": "Release permit",
+    "meaning": "候補と評価証拠のdigestに結び付いた、期限つきの配備許可。人が発行する。",
+    "reading": "状態は、active・used・expired・revoked・not yet valid、読めなければunknown。",
+    "caution": "このコンソールには、permitを発行・失効する操作はない。CLI（factory permit）と:8200の審査画面だけが行う。unknownは有効の意味ではない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "対象digest・期限付きの配備許可を発行する"
+    }
+  },
+  "concept.ab_experiment": {
+    "term": "A/B experiments",
+    "meaning": "オンラインのA/B実験の記録。割付・露出・fallback・outcomeの件数と、解析の判定を示す。",
+    "reading": "割付、実際の露出、fallbackは別々に記録される。主解析は当初の割付に従う。",
+    "caution": "模擬の実験はsimulatedとして区別され、実際の効果の判断には使わない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "主解析は当初割付に従うITTとし"
+    }
+  },
+  "concept.drift": {
+    "term": "Drift",
+    "meaning": "基準の窓と現在の窓で、データや予測の様子が変わったかを調べた結果。診断の起点であり、原因や対処の決定ではない。",
+    "reading": "判定は、no_drift・drift・inconclusive。最小件数に満たない窓は、inconclusive。",
+    "caution": "driftが出ても、再学習や昇格は始まらない。季節の変化、品質障害、ラベルの遅れなどを切り分けてから、人が判断する。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "目的と位置付け",
+      "quote": "driftだけを理由に自動再学習・自動昇格しない"
+    }
+  },
+  "concept.feedback": {
+    "term": "Feedback and label quality",
+    "meaning": "推論に遅れて届くラベルの件数と、成熟したcohortでの品質。届いていないラベルは陰性ではない。",
+    "reading": "labelledは届いた件数、not arrivedはまだ届いていない件数。coverageが足りないcohortは品質に使われない。",
+    "caution": "ラベルが未成熟のcohortは、品質の判定に使わない。ラベルの値そのものは表示しない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "ラベルの未到着は陰性ではない"
+    }
+  },
+  "concept.review_queue": {
+    "term": "Review queue",
+    "meaning": "人手レビューの待ち行列。不確実な標本と、ランダムな監査標本の件数・状態を示す。",
+    "reading": "待ち時間と、最初の判断までの時間の分位数が出る。",
+    "caution": "モデルの予測をそのまま正解ラベルにしない。item の入力・ラベル・コメントは表示しない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "モデル予測をそのまま正解ラベルにしない"
+    }
+  },
+  "concept.inference_aggregates": {
+    "term": "Counts, latency and errors",
+    "meaning": "推論のrequest数、エラー、timeout、遅延の集計。workerの記録とrouterの記録が別の行になる。",
+    "reading": "遅延はnearest-rankの分位数で、観測のどれかの値。件数が20未満のp95は最大値。",
+    "caution": "運用上のエラーと、モデルの品質は別の区分で、混ぜない。入力と予測は表示しない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "concept.queue_aggregates": {
+    "term": "Queue aggregates",
+    "meaning": "台帳のjobを、operationと状態ごとに集計した表。",
+    "reading": "各行のjobs・running・succeeded・failed・lost・timeoutsなどの件数が出る。",
+    "caution": "集計は、選んだケースやstateの絞り込みで変わる行と変わらない行がある。個々のjobの内容は出ない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "concept.ledger_jobs": {
+    "term": "Jobs",
+    "meaning": "台帳のjobの一覧。id、operation、状態だけを示し、入力と結果は表示しない。",
+    "reading": "新しい順。stateとCaseで絞れる。",
+    "caution": "jobの状態は台帳の最後の記録で、processの生存の確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "concept.latest_runs": {
+    "term": "Latest run of each case",
+    "meaning": "ケースごとの、最後のpipeline実行の記録。status、終了コード、新しい学習の回数、時間、実行したstage、cache hitのstageを示す。",
+    "reading": "Workflowの欄が、同じ実行のstage表に対応する。",
+    "caution": "最後の1件の記録であり、そのケースの現在の候補や品質を示さない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義"
+    }
+  },
+  "concept.workflow": {
+    "term": "Workflow",
+    "meaning": "Temporalのworkflowとして動く、1ケース分のpipeline実行。idは、ケース・入力・paramsのdigestから作る冪等キー。",
+    "reading": "同じidの再送は同じworkflowを返す。stageごとの状態、学習の回数、cache hitを示す。",
+    "caution": "状態は台帳の記録で、Temporalの履歴そのものではない。台帳が予算と承認の正本。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "1. 役割の分担",
+      "quote": "Temporal（workflow・activity）"
+    }
+  },
+  "concept.temporal_server": {
+    "term": "Temporal server",
+    "meaning": "pipelineを動かすTemporalのdev server（127.0.0.1のみ）。実行状態（running・stale・stopped・unknown・unreadable）を示す。",
+    "reading": "stoppedなら、workflowの履歴はlive ではない。UIのアドレスは文字として示すだけで、埋め込まない。",
+    "caution": "dev serverは開発用で、HA・耐障害性は無い。表示は記録された状態で、gRPCで確かめていない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "1. 役割の分担"
+    }
+  },
+  "concept.search": {
+    "term": "Parameter search (Optuna study)",
+    "meaning": "1つの実験loopで行ったOptunaの探索。範囲の内側の点を選ぶ作業で、評価基準や予算は変えない。",
+    "reading": "trialの表に、パラメータ、状態、dev値、採否が出る。",
+    "caution": "探索の値は楽観的で、受入評価ではない。trialは候補ではなく、探索の後に候補を1件固定する。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）",
+      "quote": "trialは候補ではない"
+    }
+  },
+  "concept.optimistic_dev_value": {
+    "term": "Optimistic dev value",
+    "meaning": "多数のtrialから最良を選んだdevの値は楽観的になる。選んだこと自体で、本来より良く見える。",
+    "reading": "この表示がある値は、探索の途中経過として読む。受入評価の結果とは別。",
+    "caution": "dev値を成果として単独で報告しない。探索でholdoutは使われていない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）",
+      "quote": "dev値を成果として単独で報告しない"
+    }
+  },
+  "concept.loop": {
+    "term": "Loop",
+    "meaning": "観測から次の行動を選び、結果を状態に戻し、停止する仕組み。実験loopと開発loopがここに出る。",
+    "reading": "停止の条件（試行の上限、改善停滞3回、予算など）に達するか、人へ戻す条件で止まる。",
+    "caution": "loopの状態は台帳の最後の記録で、実行中かどうかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "concept.async_job": {
+    "term": "Asynchronous inference jobs",
+    "meaning": "非同期推論のjob。受付後にworkflowが推論を行い、状態が記録される。冪等キーで二重の受付を避ける。",
+    "reading": "queued・running・succeeded・failed・cancelled・expired・deletedの状態がある。",
+    "caution": "recordsと結果の内容は表示しない。1つのjobは1つのreleaseで完結する。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ",
+      "quote": "1つのjobは1つのreleaseで完結"
+    }
+  },
+  "concept.batch_job": {
+    "term": "Batch jobs",
+    "meaning": "バッチ推論のjob。入力のsnapshotをchunkに分けて処理し、checkpointで再開できる。",
+    "reading": "行数、chunk数、確定したchunk数、失敗した行数が出る。",
+    "caution": "失敗した行とcoverageは明示される。行や予測の中身は表示しない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "5. バッチ・非同期の推論"
+    }
+  },
+  "concept.job": {
+    "term": "Job",
+    "meaning": "非同期やバッチの推論の1件の仕事。idで識別する。",
+    "reading": "idの下に、ケースと試行の回数が出る。",
+    "caution": "idは識別子で、推論の入力や出力は含まない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "concept.job_store": {
+    "term": "Job store",
+    "meaning": "非同期jobの保管庫。存在するか、無いか、読めないかを示す。",
+    "reading": "absentは、jobのAPIがこのプロジェクトで使われていないことを示し、空の一覧とは別。",
+    "caution": "保管庫が無いことは、問題があることを意味しない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "control.case_filter": {
+    "term": "Case filter",
+    "meaning": "一覧を、6つのケースの1つに絞る選択。",
+    "reading": "all casesなら絞らない。URLのqueryに反映されるので、共有や再読込で保たれる。",
+    "caution": "絞っても、絞れない情報（kill switchなど）は変わらない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "control.state_filter": {
+    "term": "State filter",
+    "meaning": "jobの一覧を、台帳の状態の1つに絞る選択。",
+    "reading": "planned・reserved・running・succeeded・failed・cancelled・lostから選ぶ。",
+    "caution": "状態は台帳の最後の記録。絞った結果が0件でも、他の状態には存在することがある。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "control.kind_filter": {
+    "term": "Kind filter",
+    "meaning": "loopの一覧を、実験loopか開発loopに絞る選択。",
+    "reading": "ケースの絞り込みと組み合わせると、実験loopだけが出る（開発loopはtaskに属し、ケースに属さない）。",
+    "caution": "kindは種類で、状態ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "control.status_filter": {
+    "term": "Status filter",
+    "meaning": "jobの一覧を、状態の1つに絞る選択。",
+    "reading": "状態ごとの件数の表示は、この絞り込みで変わらない。",
+    "caution": "絞った結果の0件は、そのjobが無いことの確認ではない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "control.paging": {
+    "term": "Paging",
+    "meaning": "一覧のページ送りと、1ページの行数の選択。表示範囲と全体の件数を示す。",
+    "reading": "1ページは最大100行。件数が読めない一覧は、0件ではなく読めないと示す。",
+    "caution": "ページを送る間に一覧が変わると、同じ行が重なったり抜けたりすることがある。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "control.project": {
+    "term": "Project",
+    "meaning": "表示を、6つのケース（anomaly・fraud・forecast・recommendation・vision・nlp）の1つに絞る選択。Projectはケースのことで、台帳に別の実体はない。",
+    "reading": "All projectsなら絞らない。選ぶとURLのqueryに入るので、再読込・戻る・アドレスの共有で同じ選択になる。選んだケースのModelが、次の選択に出る。",
+    "caution": "絞れない情報（kill switch、全体の予算など）は、Projectを選んでも変わらず、「全体の情報」と示される。選択はサーバーにもこのブラウザの保存領域にも残らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "control.model": {
+    "term": "Model",
+    "meaning": "選んだProjectのケースに属するモデルの1つに絞る選択。Projectを選んだときだけ現れる。",
+    "reading": "All models of (project)なら、そのケースのモデルすべて。URLのqueryに入る。候補（candidate）が名前を持つモデルだけが、このモデルで絞られる。",
+    "caution": "モデルを持たない行（モデルを特定できない項目）は絞れないので、そのProjectの行のまま残り、残ったことが示される。Projectを変えると、そのケースに属さないModelの選択は外れる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.scope_filtered": {
+    "term": "Filtered to (project)",
+    "meaning": "この項目の行や数が、選んだProject（とModel）に属するものだけになっていることを示す一行。",
+    "reading": "表示されたProject・Modelは、答えが実際に絞った値。他のケースの行は、読む段階で除かれている。",
+    "caution": "絞った結果の件数と合計は、絞った集合のもの。全体の件数ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.scope_partial": {
+    "term": "Filtered, with sections not filtered",
+    "meaning": "ほとんどはProject（とModel）で絞れたが、ケースやモデルを特定できず絞れなかった区分が残っていることを示す一行。",
+    "reading": "残った区分の名前が並ぶ。それぞれのチップで意味を読む。残った区分は、他のケースの値を含む可能性がある。",
+    "caution": "絞れなかった区分の値を、選んだProjectの値として読まない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.scope_global": {
+    "term": "Global: not filtered by Project",
+    "meaning": "この項目がシステム全体の情報で、Projectを選んでも絞られないことを示す。kill switch、全体の予算、Temporalの状態などが当たる。",
+    "reading": "Projectを選んでいても、表示は全体のまま。選んだProjectの値ではない。",
+    "caution": "全体の値を、選んだProjectの値として読まない。値が変わらないのは、絞る対象がないため。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.scope_unapplied": {
+    "term": "Selection not applied",
+    "meaning": "Projectを選んでいるのに、答えが「絞っていない」と言っていることを示す警告。",
+    "reading": "答えは全体のもの。選択が答えに届いていない可能性がある。",
+    "caution": "この表示を選択されたProjectの値として読まない。原因はここからは分からない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.scope_ignored": {
+    "term": "Ignored selection in the address",
+    "meaning": "アドレスのqueryにあるprojectやmodelが、使えない値だったので使わなかったことの説明。",
+    "reading": "何を使わなかったか、なぜかが書いてある。表示はAll projects（またはAll models）に戻っている。使えない値はサーバーに送られない。",
+    "caution": "アドレスは自動では書き換えない。選択を操作すると、使えない値は消える。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.scope_detail": {
+    "term": "Detail by id: not filtered by Project",
+    "meaning": "候補をidで開いた詳細画面は、Projectを選んでいても絞られないことを示す。",
+    "reading": "詳細は、idが指す1つの候補そのもの。上のProject選択は、一覧に戻ったときに使われる。",
+    "caution": "選んだProjectと違うケースの候補も、idで開けば表示される。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.unfiltered_model": {
+    "term": "model",
+    "meaning": "Modelの絞り込みで、行がモデルに結びつかず、絞れなかったことを示す語。",
+    "reading": "その行は選んだProjectの行として残っている。どのモデルのものかは、この行からは分からない。",
+    "caution": "選んだModelの値として読まない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.unfiltered_contracts": {
+    "term": "contracts",
+    "meaning": "ケースの契約（contract）の一覧。Modelを選んでも絞られず、そのケース全体の契約が出る。",
+    "reading": "契約はモデル単位ではなくケース単位の記述。",
+    "caution": "選んだModelだけの契約ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.unfiltered_baseline_model": {
+    "term": "baseline_model",
+    "meaning": "ケースの基準モデル。Modelを選んだとき、それが選んだモデルでなければ、そのまま残る。",
+    "reading": "比較の基準として常に示される。",
+    "caution": "選んだModelの値ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.unfiltered_aggregates": {
+    "term": "aggregates",
+    "meaning": "台帳のjobの待ち行列の集計。行がケースを持たないので、Projectを選んでも絞られない。",
+    "reading": "全ケースの合計の集計。",
+    "caution": "選んだProjectの集計として読まない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.unfiltered_temporal": {
+    "term": "temporal",
+    "meaning": "Temporalのサーバーの状態。サーバーは全ケースで1つなので、Projectを選んでも絞られない。",
+    "reading": "全体の情報。",
+    "caution": "選んだProjectのworkflowの状態ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.unfiltered_candidate_scan": {
+    "term": "candidate_scan",
+    "meaning": "候補ファイルの走査が上限で打ち切られたため、Modelでの絞り込みが不完全かもしれないことを示す語。",
+    "reading": "走査できた候補だけで絞っている。その集合から作れない合計は、測っていないと示される。",
+    "caution": "表示の候補が、そのモデルの候補のすべてとは限らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.unfiltered_unattributed_candidates": {
+    "term": "unattributed_candidates",
+    "meaning": "候補ファイルのうち、ケースを読み取れないもの。どのProjectのものか決められないので、除かずに残す。",
+    "reading": "一覧に残っていて、そのProjectのものとは限らない。",
+    "caution": "選んだProjectの候補として読まない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.scope_mismatch": {
+    "term": "Answer does not match your selection",
+    "meaning": "画面に送ったProject・Modelと、答えが「これで絞った」と言っているProject・Modelが食い違っていることを示す警告。",
+    "reading": "asked（送った選択）とanswered（答えが言う選択）が並ぶ。食い違う答えには「Filtered to」とは書かない。",
+    "caution": "食い違う答えの行や数を、選んだProjectの値として読まない。食い違いの理由はここからは分からない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.scope_whole_read": {
+    "term": "Whole read (not filtered)",
+    "meaning": "as of・ledger・読めなかった項目の行が、Projectで絞った結果ではなく、読取り全体について述べていることを示す。",
+    "reading": "Projectを選んでいても、これらは全体の読取りの状態。ledger: not presentや、読めなかった項目は、選んだProject以外にも当たる。",
+    "caution": "選んだProjectの状態として読まない。この行はProjectでは絞られない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.related_resources": {
+    "term": "Related resources",
+    "meaning": "この詳細に結び付くリソース（ケース・候補・release・permit・job・workflowなど）の一覧。各項目は、その詳細画面へのリンクになる。",
+    "reading": "リンクになるのは、idの形が合う値だけ。形が合わない値や、移動先が読めないと分かっている値は、リンクにせず理由を横に示す。",
+    "caution": "リンクの移動先は、idで開く詳細（Projectで絞られない）か、Projectを指定した一覧のどちらか。存在を前もって確かめてはおらず、無ければ「Not found」を示す。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.release_timeline": {
+    "term": "Operations that name this release",
+    "meaning": "このreleaseをfromまたはtoに名指すdeploy・rollbackのoperationを、開始の新しい順（最新50件まで）に並べた経過。多いときは古いものを省き、省いたと表示する。",
+    "reading": "各行のstateは、operationが通った最後の段階（started・green_ready … completed・aborted・rolled_back）を示す。",
+    "caution": "operationは、releaseが記録される前に中止されることがあり、その場合はrelease記録が無い。経過は台帳の記録で、配備の可否を示すものではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "routerのroute世代をcompare-and-swapで切り替える"
+    }
+  },
+  "concept.request_budget": {
+    "term": "Budget of this request",
+    "meaning": "改善request単位の予算scope（request:（id））の、次元ごとの上限・確定済み・保留中・残り。",
+    "reading": "値はdashboardの予算行の写しで、この画面で計算し直してはいない。上限が定められていない次元には行が無い。",
+    "caution": "費用の見積りは請求額ではない。scopeの名前は表に出さず、この画面のrequestがそれにあたる。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "CPU時間・wall time・外部LLM費用を区別する"
+    }
+  },
+  "concept.chart_budget_meter": {
+    "term": "Budget: committed and held against its limit",
+    "meaning": "予算（Claudeの費用の推定、trial数など）の、確定した使用量（committed）と、保留中の量（held）を、枠（limit）に対する割合のメーターで示した図。台帳の値だけを描く。",
+    "reading": "塗りが確定した使用量、破線の枠が保留中の量。台帳は新しい予約を、limit - committed - held が足りないときに断るので、状態（枠内・上限に近い・上限超過）はcommitted + heldで決める。式は図の下にも書く。枠が使い切られていても、保留が多ければ「枠内」とは読まない。値は表にも切り替えられる。",
+    "caution": "heldは予約済みでまだ確定していない量で、後で解放されて減ることがある。枠や測れていない値は塗らず、斜線とその理由を示す（0としては描かない）。Claudeの費用は推定で、請求額ではない。一度に描くのは先頭の一部で、残りは表（Ledger）にある。枠の値はこの画面では変えられない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "`--max-budget-usd`はクライアントの推定値であり請求額の厳密上限ではない"
+    }
+  },
+  "concept.chart_job_states": {
+    "term": "Jobs by state",
+    "meaning": "台帳のjobの総数と、状態（waiting・running・succeeded・failed・lost）ごとの件数を示した棒の図。集計の1行につき1つの図で、値はその行が持つ件数。",
+    "reading": "棒の長さは件数で、0から始まる。5つの状態は総数の内訳ではない。waitingは、ダッシュボードの時刻に未開始で未終了のjobで、他の状態はjobの記録された状態。cancelledのjobはどの棒にも入らないので、図の下に「棒に入らないjob」の数を書く。",
+    "caution": "件数の内訳であり、成否の評価や原因を示さない。その行に無い状態は0ではなく、斜線で示す。数が合わないときは、重なりがあるとだけ書き、差は求めない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "job・予算予約・イベント"
+    }
+  },
+  "concept.chart_cases_candidates": {
+    "term": "Candidates per case",
+    "meaning": "ケースごとの、固定された候補の数（candidate_count）を示した棒の図。",
+    "reading": "棒の長さは件数。数えられなかったケースは0ではなく、斜線で示す。走査が途中で切れたときは、不完全な数になる。",
+    "caution": "候補の数は、良いモデルがあるかどうかを示さない。精度や採否の比較ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "6ケースの契約・基準・現在の候補"
+    }
+  },
+  "concept.chart_stage_flow": {
+    "term": "Stages of a pipeline run",
+    "meaning": "pipelineのstage（validate・split・features・train・predict_dev）を実行の順に並べ、各stageの状態と所要時間を示した図。",
+    "reading": "状態は語と形で示す（ran・cache hit・failed・running・pending など）。cache hitは過去の結果の再利用で、新しい学習ではなく、時間も使っていない。所要時間は計測された秒数。",
+    "caution": "状態は台帳の記録で、Temporalの履歴そのものではない。runningはプロセスの生死を確かめていない。測れていない時間は0ではなく、斜線で示す。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義",
+      "quote": "stage（validate・split・features・train・predict_dev）"
+    }
+  },
+  "concept.chart_lineage": {
+    "term": "Lineage of a candidate",
+    "meaning": "ケース・モデル・候補と、その候補に結び付いたpermitとrelease記録のつながりを示した系統図。各ノードには、記録された状態の語を添える。",
+    "reading": "矢印は、台帳と候補の文書に記録された関係の向き。ノードの状態は、permitのstatus（active・used・expired・revokedなど）、release記録が現在のreleaseかどうか、候補の整合性。記録が無い状態は「記録なし」と書く。ノードは、開ける画面があるときだけリンクになる。同じ内容は下の一覧にもある。",
+    "caution": "読取りモデルが持つ範囲だけを描く。dataやsplit、評価の段階の記録はここに無く、描かない。release記録の状態は現在かどうかだけで、rollbackや失敗した操作は含まない。多いときは新しい一部だけを描き、そう書く。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "digest・registry version・Model Card・説明の要約・推論backend"
+    }
+  },
+  "concept.chart_route": {
+    "term": "Route: Blue and Green slots",
+    "meaning": "routerの現在のroute世代と、現在のreleaseと保持中のreleaseを、BlueとGreenのslotに置いて示した図。",
+    "reading": "slotは形で区別する（四角がBlue、丸がGreen）。slotの名前は、factoryの既定のport（Blue 8101、Green 8102）から読む。routeの重みは記録されておらず、「記録なし」と表示する。A/Bは別の要素で、この図に混ぜない。routeの文書が読めないケースには図を描かず、読めないと書く。",
+    "caution": "Blue-Greenはslotの配置方式、A/Bはトラフィック割付方式で、別の状態。portを既定から変えた構成ではslotの名前を判別できず、その図には置かない。同じportに2つのreleaseがあるときも、文書にslotの記録が無いので、先の1つだけを置き、他は置かないと書く。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "Blue-Greenはslotの配置方式、A/Bはトラフィック割付方式である"
+    }
+  },
+  "concept.chart_release_timeline": {
+    "term": "Operations that name this release",
+    "meaning": "このreleaseを名指すdeployやrollbackなどの操作を、台帳が返す順に並べた時系列。各操作の最後の状態と、開始の時刻を示す。",
+    "reading": "上が新しい操作。状態は台帳の語（completed・rolled_back など）。時刻が記録されていない操作は「時刻なし」と示す。",
+    "caution": "図には新しい方から一部だけを描く。それより古い操作は表を見る。操作の成否の評価ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "Blue/Green・A/B・permit・route世代"
+    }
+  },
+  "concept.chart_trial_trend": {
+    "term": "Dev value of the trials",
+    "meaning": "パラメータ探索のtrialごとのdev値を、trialの順に結んだ図。採用・保持されたtrialには印が付く。",
+    "reading": "dev値は探索で選んだ値で、楽観的。値が無いtrial（失敗など）は線が途切れ、斜線で示す。値を持つtrialが1件だけのときは、推移ではないので描かない。",
+    "caution": "受入評価の結果ではない。trial間の差は、乱数やデータ分割のゆらぎの範囲かもしれない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）",
+      "quote": "dev値を成果として単独で報告しない"
+    }
+  },
+  "concept.chart_loop_timeline": {
+    "term": "Loops of this request",
+    "meaning": "1つの改善要求のexperiment loopを古い順に並べ、各loopの最後に記録された状態と、その時刻を示した時系列。",
+    "reading": "loopは世代ごとに1つ。状態は台帳が最後に記録した語で、生死は確かめていない。停止理由があれば添える。",
+    "caution": "loopの途中の状態遷移は、この読取りモデルに無い。表にある値だけを描く。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "実験loop・開発loopの進行（仮説・trial・予算・停止理由）"
+    }
+  },
+  "concept.chart_drift_evidence": {
+    "term": "Window rows behind each drift signal",
+    "meaning": "driftの報告にある信号（品質・入力・予測・ラベル事前分布・概念・運用）ごとに、判定に使った窓の行数（n）を棒で示し、判定の語を名前に添えた図。",
+    "reading": "棒の長さはdriftの大きさではなく、その判定が何行に基づくか。判定の語（no_drift・drift・inconclusive など）は棒の名前に書く。窓の行数（n）を報告が記録しない信号（品質の信号）は、棒にせず、図の下に語だけを書く。このページの行だけを描く。",
+    "caution": "driftは診断の起点で、再学習や昇格を始めない。行数が少ない信号の判定は、弱い根拠として読む。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "concept.chart_loop_counters": {
+    "term": "Loop counters",
+    "meaning": "loopごとの回数を棒で示した図。experiment loopはtrial数、development loopは修正の回数。",
+    "reading": "棒の長さは、そのloopが記録した回数。その種類のloopに当てはまる回数だけを描く。当てはまらない回数は、表では未測定と書く。",
+    "caution": "回数の多さは成否を示さない。停止の理由は表を見る。一度に描くのは、このページの先頭の一部だけで、他のページは描かない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "実験loop・開発loopの進行（仮説・trial・予算・停止理由）"
+    }
+  },
+  "concept.chart_async_status": {
+    "term": "Inference jobs by status",
+    "meaning": "非同期の推論jobを、状態（queued・running・succeeded・failed・cancelled・expired・deleted）ごとの件数で示した棒の図。",
+    "reading": "件数はjob storeの集計で、ケースを選んだときはそのケースの件数。図の題にも、どのケースかを書く。storeが無い・読めないときは図を描かず、そう書く。",
+    "caution": "状態の内訳で、推論の品質は示さない。数えられなかった状態は0ではなく、斜線で示す。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "5. バッチ・非同期の推論",
+      "quote": "非同期推論（V04）は、routerを通して推論するactivity"
+    }
+  },
+  "concept.chart_inference_latency": {
+    "term": "Latency of answered requests",
+    "meaning": "推論の遅延のp50とp95（ミリ秒）を並べた棒の図。集計の行ごとに1つで、このページの行だけを描く。",
+    "reading": "遅延は、応答できた（status okの）要求だけの値。エラー・タイムアウト・拒否は、この図に含まれない。それらは表のerror_rateを見る。棒の名前にあるnは、その遅延の元になった応答の数。小さいほど良い。観測が20件未満のときのp95は最大値になる（nearest-rank）。",
+    "caution": "遅延は集計で、個々の要求は示さない。入力と予測は表示しない。ページが複数あるときは、他のページの行は描かない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "件数・遅延・エラーの集計"
+    }
+  },
+  "concept.start_scope": {
+    "term": "What the console can and cannot do",
+    "meaning": "このコンソールで行えること（状態の閲覧と、Operations画面の操作）と、行えないことの一覧。",
+    "reading": "行えることは、実在する操作の一覧から作っている。操作は、解決した操作主体のroleが許すものだけが成功し、許さないものはbackendが403で拒む。行えないことには、生データの表示、受入評価の実行、モデルの昇格・配備、permitの発行・失効、評価基準・承認policy・予算上限の変更が入る。",
+    "caution": "「行えない」ことの多くは、CLIや:8200の審査画面など別の入口がある。ここにあることは、その操作が許されるかどうかの判定ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "5. 表示しないもの",
+      "quote": "画像・顧客履歴・評価ラベル・秘密・tokenを、API・画面・ログ・エラーのどこにも出さない。"
+    }
+  },
+  "concept.start_walkthrough": {
+    "term": "3-minute walkthrough",
+    "meaning": "初めて開いた人が、3分ほどで画面を一巡する順序の例。各手順に、その画面へのリンクが付く。",
+    "reading": "番号の順に、Overviewで今の状態、Casesで契約と候補とProjectの選択、Modelsで固定した候補、Pipelinesなどで実行の進み方を見て、止める必要があるときだけOperationsを開く。",
+    "caution": "見る順序の例で、作業の手順や承認の順序ではない。どの画面も、好きな順に開いてよい。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "値には状態（測定済み／未測定とその理由／拒否）と出所を付ける。"
+    }
+  },
+  "concept.start_screen_map": {
+    "term": "Screen map",
+    "meaning": "コンソールの画面を一覧にした図。画面ごとの箱に、分類の語、画面の名前、何を見る画面かを書く。",
+    "reading": "箱の画面へは、図の下の一覧か、表に切り替えたときの名前から開く（図の箱そのものはリンクではない）。矢印は無く、箱の並びはナビと同じ順序。",
+    "caution": "画面の位置を示す図で、データの流れや処理の順序は表していない。画面の増減はナビに従う。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.info_chip": {
+    "term": "Info chip (ⓘ)",
+    "meaning": "見出し・項目名・状態・指標・操作の横にある、ⓘのボタン。押すと、その言葉の意味・見方・注意・出典が開く。",
+    "reading": "EnterかSpaceで開き、Escで閉じる。ポインタを載せるだけでは開かない。操作のチップには、何が起きるか・誰が実行できるか・元に戻せるか・監査に残るものが加わる。",
+    "caution": "説明は記述で、因果や合否や配備可否の根拠にならない。用語集に無い言葉のチップは、その旨を示す。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.start_formats": {
+    "term": "Reading numbers and times",
+    "meaning": "画面の数値と日時の表示の決まり。小数は第3位で丸め、0でない極小値は<0.001と示す。日時はyyyy-mm-dd hh:mm:ss (timezone)で示す。",
+    "reading": "丸めた数値は、ポインタを載せると元の値が出る。日時の表示はブラウザのタイムゾーンで、末尾の括弧にそのゾーンを示す。測っていない値は、0ではなく理由で示される。",
+    "caution": "表示だけを整える決まりで、比較や閾値や保存の値は元のまま。探索で選んだdev値は、丸めの有無によらず楽観的な値として扱う。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.start_operating": {
+    "term": "How to operate",
+    "meaning": "Operations画面の操作を、誰として行うかの案内。ログインは無く、起動時に解決した人の操作主体として実行される。どの操作が成功するかは、その主体のroleで決まる。",
+    "reading": "上の帯が、操作が開いているか・誰として動くか・動かないなら理由を示す。実行の前に確認の段があり、結果は直前の操作に残り、監査に記録される。roleが許さない操作は403で拒まれる。",
+    "caution": "呼び出す側の本人確認は無く、同じMac上のどのprocessも、このコンソールのportに届けば、解決した主体として操作を依頼できる。人かagentかをHTTPだけでは区別できない。起動後にその主体の登録が変わると、書込みは拒まれ、再起動が要る。permitの発行・失効は、このコンソールでは行えない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "6. 限界",
+      "quote": "単一利用者・loopbackのみ。"
+    }
+  },
+  "concept.glossary_lookup": {
+    "term": "Glossary lookup",
+    "meaning": "チップの説明（用語集）を、言葉や名前から探す入口。入力した文字を含む項目を、意味つきで並べる。",
+    "reading": "項目の名前（英語）・id・意味の日本語のどれにも一致する。数が多いときは先頭の一部だけを出し、件数を示す。",
+    "caution": "用語集は画面の読み方の記述で、判断の根拠ではない。項目の出典は、設計文書の節を指す。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "concept.start_banner": {
+    "term": "First-visit banner",
+    "meaning": "Getting Startedを案内する、帯。Getting Started以外のどのページでも、閉じるまで全ページの上に出る。閉じられる。",
+    "reading": "閉じた印は、このブラウザの保存領域に残る。保存領域が使えなければ、閉じたあとも、ページを読み込み直すたびにまた出る。",
+    "caution": "残るのは閉じた印だけで、画面の値・選択・操作は残らない。操作が開いていることを知らせる帯とは別物で、あちらは閉じられない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "control.glossary_search": {
+    "term": "Search the glossary",
+    "meaning": "用語集を探す文字の入力欄。",
+    "reading": "名前・id・意味に含まれる文字を入れる。大文字と小文字は区別しない。空にすると、項目の数だけを示す。",
+    "caution": "入力した文字は、この画面の中で使うだけで、どこにも送らず、保存もしない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  }
+}

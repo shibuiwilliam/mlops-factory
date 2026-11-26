@@ -1,4 +1,5 @@
-"""Y08-S1 / Y08-S3: reading the console needs no session, and shows what a signed-in actor sees, no more.
+"""Y08-S1 / Y08-S3 under the no-login contract (Y20): reading the console needs nothing, and every reader sees
+the same.
 
 The project is the one `factory console-e2e` builds (`console.e2echeck.build_fixture_project`): releases and
 permits, prediction records, jobs, a budget, pipeline and search events, the kill switch, with CANARY strings
@@ -7,15 +8,19 @@ outputs, the kill-switch reason) and HOSTILE markup planted where such data coul
 `create_app(routers=operation_routers())`, called over `TestClient` on the loopback Host.
 
 S1: every GET route of the app (found in the app object and in its OpenAPI document, plus the hidden
-`/api/openapi.json`) is 200 with no session, with the same body as for a human and for the agent, and not one
-canary, actor token, hostile markup or project path is in a body, a header or an error; a read leaves the
-approval audit and the ledger as they were.
-S3: the Host check still answers first (a rebinding Host is a 403 for every read), no `Access-Control-*`
-header exists, and an app built with `require_login=True` is the default deny again (every read but
-`/api/health` is a 401) while giving the same content after login.
+`/api/openapi.json`) is 200 with nothing (no login, no token, no cookie), with the same body for a
+stranger, for
+a page that holds the CSRF cookie and for a request that carries a registered actor token (the token is
+data, not
+a login), and not one canary, actor token, hostile markup or project path is in a body, a header or an
+error; a
+read leaves the approval audit and the ledger as they were.
+S3: the Host check still answers first (a rebinding Host is a 403 for every read) and no `Access-Control-*`
+header exists. `GET /api/me` says who the operations run as, or why nobody can operate.
 
-Also checked: a write over the real operation routes stays closed to the anonymous viewer (401, nothing
-changes in the ledger) and to the agent (403), and `GET /api/me` differs between the viewer and a session.
+Also checked: every write over the real operation routes stays closed to a request without the console's CSRF
+value, and (this project has several humans, so no operating subject) to a request that has it, and nothing
+changes in the ledger.
 """
 
 from __future__ import annotations
@@ -34,7 +39,6 @@ from fastapi.testclient import TestClient
 from mlops_factory.approval.audit import AuditTrail
 from mlops_factory.console import e2echeck as e2e
 from mlops_factory.console.app import create_app, dump_openapi, openapi_document
-from mlops_factory.console.auth import ANONYMOUS_ACTOR_ID
 from mlops_factory.console.readmodels.dashboard import ReadModels
 from mlops_factory.console.routes import operation_routers
 from mlops_factory.control.db import connect
@@ -74,40 +78,30 @@ def app(project: e2e.FixtureProject) -> Iterator[Any]:
     app.state.console.close()
 
 
-@pytest.fixture(scope="module")
-def strict_app(project: e2e.FixtureProject, app: Any) -> Iterator[Any]:
-    strict = _app(project, require_login=True)
-    strict.state.read_models = app.state.read_models  # the same documents as the open app
-    yield strict
-    strict.state.console.close()
-
-
 def client_of(app: Any) -> TestClient:
     return TestClient(app, base_url=BASE, raise_server_exceptions=False)
 
 
-def signed_in(app: Any, token: str) -> TestClient:
-    c = client_of(app)
-    r = c.post("/api/session", json={"token": token}, headers=ORIGIN)
-    assert r.status_code == 200, r.text
-    return c
+@pytest.fixture(scope="module")
+def operating(project: e2e.FixtureProject) -> Iterator[Any]:
+    """The same project, the console started `--as operator` (the fixture has three human actors)."""
+    app = _app(project, operate_as=e2e.OPERATOR)
+    yield app
+    app.state.console.close()
 
 
 @pytest.fixture(scope="module")
 def anonymous(app: Any) -> Iterator[TestClient]:
+    """A stranger: no cookie, no header."""
     with client_of(app) as c:
         yield c
 
 
 @pytest.fixture(scope="module")
-def human(app: Any, project: e2e.FixtureProject) -> Iterator[TestClient]:
-    with signed_in(app, project.tokens["human"]) as c:
-        yield c
-
-
-@pytest.fixture(scope="module")
-def agent(app: Any, project: e2e.FixtureProject) -> Iterator[TestClient]:
-    with signed_in(app, project.tokens["agent"]) as c:
+def page(app: Any) -> Iterator[TestClient]:
+    """A page of the console: it fetched the CSRF value, so its jar holds the cookie."""
+    with client_of(app) as c:
+        assert c.get("/api/csrf").status_code == 200
         yield c
 
 
@@ -137,13 +131,40 @@ def read_paths(app: Any, project: e2e.FixtureProject) -> list[str]:
     doc = app.openapi()
     in_doc = {p for p, ops in doc["paths"].items() if "get" in ops}
     assert in_doc | {"/api/openapi.json"} == set(in_app), "the app and its OpenAPI document disagree"
+    from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
+
     out: list[str] = []
     for path in in_app:
         if "{digest}" in path:
             out += [path.replace("{digest}", d) for d in project.candidates]
+        elif "{" in path:
+            # a route addressed by an id (the `by_id` class: Y18's six) with one real id of the fixture
+            assert ROUTE_CLASSES[path] == "by_id", f"{path}: a templated route that is not addressed by an id"
+            out.append(by_id_path(path, project))
         else:
             out.append(path)
     return out
+
+
+def by_id_path(path: str, project: e2e.FixtureProject) -> str:
+    """A route addressed by an id, with a real id of the fixture project (every one of them answers 200)."""
+    conn = sqlite3.connect(project.paths.control_db)
+    try:
+        job = conn.execute("SELECT job_id FROM jobs ORDER BY created_at LIMIT 1").fetchone()[0]
+    finally:
+        conn.close()
+    ids = {
+        "{case}": "anomaly",
+        "{release}": project.release_id,
+        "{permit}": project.permits["fresh"],
+        "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "{request}": "req-y07-forecast",
+        "{job}": job,
+    }
+    for placeholder, value in ids.items():
+        path = path.replace(placeholder, value)
+    assert "{" not in path, path
+    return path
 
 
 def write_routes(app: Any) -> list[tuple[str, str]]:
@@ -153,7 +174,24 @@ def write_routes(app: Any) -> list[tuple[str, str]]:
 QUERIES: list[dict[str, Any]] = [{}, {"limit": 100}, {"limit": 1, "offset": 1}, {"case": "anomaly"}]
 
 
+def is_by_id_path(path: str) -> bool:
+    """Whether a concrete path is a route of the `by_id` class (`ROUTE_CLASSES`): the template, any id."""
+    import re
+
+    from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
+
+    lists_under_releases = {"/api/releases/operations", "/api/releases/permits", "/api/releases/experiments"}
+    return path not in lists_under_releases and any(
+        kind == "by_id" and re.fullmatch(re.sub(r"\{[a-z]+\}", "[^/]+", template), path) is not None
+        for template, kind in ROUTE_CLASSES.items()
+    )
+
+
 def queries_for(path: str) -> list[dict[str, Any]]:
+    if is_by_id_path(path):
+        return [
+            {}
+        ]  # (a route addressed by an id accepts no query parameter: `test_a_route_addressed_by_an_id...`)
     return [q for q in QUERIES if not ("case" in q and "candidates" not in path and "jobs" not in path)]
 
 
@@ -192,41 +230,46 @@ def assert_clean(project: e2e.FixtureProject, where: str, r: Any) -> None:
 # ============================================================================== S1: open, the same, clean
 
 
-def test_every_read_route_is_200_without_a_session(
+def test_every_read_route_is_200_with_nothing(
     app: Any, project: e2e.FixtureProject, anonymous: TestClient
 ) -> None:
     paths = read_paths(app, project)
     assert len(paths) >= 20, paths  # the read API, the workflow views, me
     assert "/api/openapi.json" in paths and "/api/me" in paths and "/api/csrf" in paths
     for path in paths:
-        if path == "/api/csrf":
-            continue  # a CSRF value belongs to a session: the viewer has none (checked below)
         for q in queries_for(path):
             r = anonymous.get(path, params=q)
             assert r.status_code == 200, (path, q, r.status_code, r.text[:200])
-            assert "set-cookie" not in r.headers, path
-    assert not anonymous.cookies
-    r = anonymous.get("/api/csrf")
-    assert r.status_code == 401 and r.json()["error"] == "not_authenticated"
+            # a read never starts anything; the CSRF value's own route sets its cookie and nothing else does
+            assert ("set-cookie" in r.headers) == (path == "/api/csrf"), path
     assert anonymous.get("/api/health").status_code == 200
 
 
-@pytest.mark.parametrize("who", ["human", "agent"])
-def test_the_viewer_sees_what_a_signed_in_actor_sees(
+@pytest.mark.parametrize("who", ["page", "token"])
+def test_every_reader_sees_the_same(
     who: str,
     app: Any,
     project: e2e.FixtureProject,
     anonymous: TestClient,
-    human: TestClient,
-    agent: TestClient,
+    page: TestClient,
 ) -> None:
-    other = {"human": human, "agent": agent}[who]
+    """A page with the CSRF cookie, and a request that carries a registered actor token (the human's and the
+    agent's: the token is data, not a login), are answered as a stranger is, byte for byte."""
+    token_headers = {
+        "Authorization": f"Bearer {project.tokens['human']}",
+        "X-Actor-Token": project.tokens["agent"],
+    }
     seen = 0
     for path in read_paths(app, project):
-        if path in ("/api/me", "/api/csrf"):
-            continue  # who is asking, by design
+        if path == "/api/csrf":
+            continue  # (its answer is this start's value for everybody, checked below)
         for q in queries_for(path):
-            a, b = anonymous.get(path, params=q), other.get(path, params=q)
+            a = anonymous.get(path, params=q)
+            b = (
+                page.get(path, params=q)
+                if who == "page"
+                else anonymous.get(path, params=q, headers=token_headers)
+            )
             assert a.status_code == b.status_code == 200, (path, q, a.status_code, b.status_code)
             assert a.headers["content-type"] == b.headers["content-type"]
             if path == "/api/openapi.json":
@@ -235,6 +278,7 @@ def test_the_viewer_sees_what_a_signed_in_actor_sees(
                 assert normal(a.json()) == normal(b.json()), (who, path, q)
             seen += 1
     assert seen >= 40
+    assert anonymous.get("/api/csrf").json() == page.get("/api/csrf").json()  # one value per start
     # error answers are the same too: a 404, a 405 and a 422 say the same thing to everyone
     for method, path, params in (
         ("GET", "/api/nowhere", {}),
@@ -244,7 +288,7 @@ def test_the_viewer_sees_what_a_signed_in_actor_sees(
         ("HEAD", "/api/overview", {}),
         ("HEAD", "/api/health", {}),
     ):
-        a, b = anonymous.request(method, path, params=params), other.request(method, path, params=params)
+        a, b = anonymous.request(method, path, params=params), page.request(method, path, params=params)
         assert a.status_code == b.status_code, (method, path)
         assert a.content == b.content, (method, path)
 
@@ -291,29 +335,28 @@ def test_nothing_secret_is_in_any_anonymous_response(
     assert_clean(project, "me with a token header", r)  # a token in a header is not read and not echoed
 
 
-def test_the_viewer_is_told_apart_by_me(
-    anonymous: TestClient, human: TestClient, agent: TestClient, project: e2e.FixtureProject
+def test_me_says_who_the_operations_run_as_or_why_nobody_can_operate(
+    app: Any, operating: Any, anonymous: TestClient, project: e2e.FixtureProject
 ) -> None:
-    a, h, g = (c.get("/api/me").json() for c in (anonymous, human, agent))
-    assert a["authenticated"] is False and a["read_only"] is True and a["actor_id"] == "(anonymous)"
-    assert a["role"] is None  # no role is shown for a viewer
-    assert a["expires_in_s"] == 0
-    assert (
-        h["authenticated"] is True
-        and h["read_only"] is False
-        and h["actor_id"] != "(anonymous)"
-        and h["role"] is not None
-    )
-    assert (
-        g["authenticated"] is True
-        and g["read_only"] is True
-        and g["actor_id"] != "(anonymous)"
-        and g["role"] == "agent"
-    )
-    assert {h["actor_id"], g["actor_id"]} & {a["actor_id"]} == set()
-    assert h["role"] != g["role"]
-    for c in (anonymous, human, agent):
-        assert_clean(project, "me", c.get("/api/me"))
+    # three human actors are registered and no `--as` was given: the console reads and does not operate
+    me = anonymous.get("/api/me").json()
+    assert me == {
+        "can_operate": False,
+        "actor_id": None,
+        "role": None,
+        "read_only": True,
+        "reason": "several_human_actors",
+        "remedies": ["factory console serve --as <actor-id>"],
+        "auto_selected": False,
+    }
+    # started `--as operator`: the operations run as that actor, for every reader the same
+    with client_of(operating) as c:
+        me = c.get("/api/me").json()
+        assert me["can_operate"] is True and me["actor_id"] == e2e.OPERATOR and me["role"] == "model_operator"
+        assert me["read_only"] is False and me["reason"] is None and me["remedies"] == []
+        assert c.get("/api/me", headers={"Authorization": f"Bearer {project.tokens['agent']}"}).json() == me
+    for r in (anonymous.get("/api/me"),):
+        assert_clean(project, "me", r)
 
 
 def test_a_read_changes_neither_the_audit_nor_the_ledger(
@@ -338,7 +381,7 @@ def test_a_read_changes_neither_the_audit_nor_the_ledger(
         anonymous.head(path)
     after = state()
     assert after == before
-    assert ANONYMOUS_ACTOR_ID not in after[1] and "anonymous" not in after[1]
+    assert "(anonymous)" not in after[1] and "anonymous" not in after[1]  # a reader is never an actor
 
 
 # ============================================================================== the GET allowlist
@@ -354,20 +397,26 @@ REVIEWED_GET_ROUTES = frozenset(
         "/api/candidates",
         "/api/candidates/{digest}",
         "/api/cases",
+        "/api/cases/{case}",
         "/api/csrf",  # a real session's own CSRF value; a viewer gets 401
         "/api/development",
         "/api/drift",
+        "/api/experiments/{request}",
         "/api/feedback",
         "/api/health",
         "/api/inference",
+        "/api/jobs/{job}",
         "/api/kill-switch",
         "/api/ledger/budget",
         "/api/ledger/jobs",
         "/api/me",
         "/api/openapi.json",
         "/api/overview",
+        "/api/permits/{permit}",
         "/api/pipelines",
+        "/api/pipelines/{workflow}",
         "/api/releases",
+        "/api/releases/{release}",
         "/api/releases/experiments",
         "/api/releases/operations",
         "/api/releases/permits",
@@ -376,6 +425,22 @@ REVIEWED_GET_ROUTES = frozenset(
     }
 )
 HEAD_ROUTES = frozenset({"/api/health"})  # the only route that answers HEAD (the others are 405)
+
+
+def test_a_route_addressed_by_an_id_refuses_every_query_parameter(
+    app: Any, project: e2e.FixtureProject, anonymous: TestClient
+) -> None:
+    by_id = [p for p in read_paths(app, project) if is_by_id_path(p)]
+    assert len(by_id) >= 9, by_id  # a candidate each (three) and the six detail routes
+    for path in by_id:
+        assert anonymous.get(path).status_code == 200, path
+        for query in [*QUERIES[1:], {"project": "anomaly"}, {"model": "iforest"}, {"project": "bogus"}]:
+            r = anonymous.get(path, params=query)
+            assert r.status_code == 422 and r.json()["error"] == "invalid_request", (
+                path,
+                query,
+                r.status_code,
+            )
 
 
 def test_the_get_routes_are_the_reviewed_allowlist(app: Any) -> None:
@@ -418,7 +483,17 @@ def test_every_allowlisted_get_leaves_the_factory_directory_unchanged_and_starts
     import subprocess
 
     paths = read_paths(app, project)
-    assert {p.replace(c, "{digest}") for p in paths for c in project.candidates} >= REVIEWED_GET_ROUTES
+    folded = {p.replace(c, "{digest}") for p in paths for c in project.candidates}
+    from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
+
+    by_id = {
+        t: by_id_path(t, project)
+        for t, kind in ROUTE_CLASSES.items()
+        if kind == "by_id" and t != "/api/candidates/{digest}"
+    }
+    folded |= set(by_id)  # (each concrete id path above is the route it came from)
+    assert set(by_id.values()) <= set(paths)
+    assert folded >= REVIEWED_GET_ROUTES
     anonymous.get("/api/overview")  # warm: the read models build their caches on first use
     before_files = _file_digests(project.paths.factory)
     assert len(before_files) >= 5 and any(k.endswith("control.sqlite") for k in before_files)  # not vacuous
@@ -439,7 +514,7 @@ def test_every_allowlisted_get_leaves_the_factory_directory_unchanged_and_starts
     assert _file_digests(project.paths.factory) == before_files  # no file written, changed or removed
 
 
-# ============================================================================== S3: Host, CORS, require-login
+# ============================================================================== S3: Host, CORS
 
 
 def test_a_rebinding_host_is_refused_for_every_read(
@@ -457,72 +532,53 @@ def test_no_cors_header_anywhere_for_a_foreign_origin(
 ) -> None:
     foreign = {"Origin": "http://evil.example"}
     for path in read_paths(app, project):
-        if path == "/api/csrf":
-            continue  # no CSRF value for a viewer (401): the headers below are checked on that answer too
         r = anonymous.get(path, headers=foreign)
         assert r.status_code == 200, path
         assert not any(k.lower().startswith("access-control-") for k in r.headers), path
         assert "default-src 'self'" in r.headers["content-security-policy"]
-    r = anonymous.get("/api/csrf", headers=foreign)
-    assert r.status_code == 401 and not any(k.lower().startswith("access-control-") for k in r.headers)
     pre = anonymous.options("/api/overview", headers={**foreign, "Access-Control-Request-Method": "GET"})
     assert not any(k.lower().startswith("access-control-") for k in pre.headers)
-
-
-def test_require_login_is_the_default_deny_again_and_gives_the_same_content(
-    app: Any, strict_app: Any, project: e2e.FixtureProject, human: TestClient
-) -> None:
-    paths = read_paths(strict_app, project)
-    with client_of(strict_app) as stranger:
-        assert stranger.get("/api/health").status_code == 200
-        for path in [p for p in paths if p != "/api/health"] + ["/api/nowhere"]:
-            r = stranger.get(path)
-            assert r.status_code == 401 and r.json()["error"] == "not_authenticated", path
-            assert_clean(project, "strict stranger", r)
-        assert stranger.head("/api/overview").status_code == 401
-        assert stranger.get("/api/me", headers={"Host": "evil.example"}).status_code == 403  # Host first
-    with signed_in(strict_app, project.tokens["human"]) as logged:
-        for path in paths:
-            if path in ("/api/me", "/api/csrf"):
-                continue
-            r = logged.get(path)
-            assert r.status_code == 200, path
-            assert normal(r.json() if path != "/api/openapi.json" else {}) == normal(
-                human.get(path).json() if path != "/api/openapi.json" else {}
-            ), path
-        assert logged.get("/api/me").json()["authenticated"] is True
 
 
 # ============================================================================== writes stay closed
 
 
-def test_every_write_route_is_closed_to_the_viewer_and_the_agent(
-    app: Any, project: e2e.FixtureProject, anonymous: TestClient, agent: TestClient
+def test_every_write_route_is_closed_without_the_csrf_value_and_without_a_subject(
+    app: Any, project: e2e.FixtureProject, anonymous: TestClient, page: TestClient
 ) -> None:
     writes = write_routes(app)
-    assert len(writes) >= 6, writes  # the operations of Y06
+    assert len(writes) >= 5, writes  # the operations: stop, resume, cancel job and workflow, review
+    assert not [w for w in writes if "permit" in w[1] or "session" in w[1]], writes
     flag_before = normal(anonymous.get("/api/kill-switch").json())
     jobs_before = normal(anonymous.get("/api/ledger/jobs").json()["items"])
-    csrf = {**ORIGIN, "X-CSRF-Token": agent.get("/api/csrf").json()["csrf"]}
+    csrf = {**ORIGIN, "X-CSRF-Token": page.get("/api/csrf").json()["csrf"]}
     for method, path in writes:
         concrete = path.replace("{digest}", project.candidates[0]).replace("{id}", "x")
-        r = anonymous.request(method, concrete, headers=ORIGIN, json={})
-        assert r.status_code == 401 and r.json()["error"] == "not_authenticated", (method, path)
+        assert "{" not in concrete, path  # a write route with a template this test cannot fill
         r = anonymous.request(method, concrete, json={})  # no Origin: refused before anything else
         assert r.status_code == 403 and r.json()["error"] == "origin_required", (method, path)
-        r = anonymous.request(
-            method, concrete, headers={**ORIGIN, "X-CSRF-Token": csrf["X-CSRF-Token"]}, json={}
-        )
-        assert r.status_code == 401, (method, path)  # the agent's CSRF value is not a session either
-        r = agent.request(method, concrete, headers=csrf, json={})
-        assert r.status_code == 403 and r.json()["error"] == "read_only_role", (method, path)
+        r = anonymous.request(method, concrete, headers=ORIGIN, json={})  # no CSRF value
+        assert r.status_code == 403 and r.json()["error"] == "csrf_invalid", (method, path)
+        with client_of(
+            app
+        ) as fresh:  # (the shared stranger fetched the value earlier: its jar has the cookie)
+            r = fresh.request(method, concrete, headers=csrf, json={})  # the header without the cookie
+        assert r.status_code == 403 and r.json()["error"] == "csrf_invalid", (method, path)
+        # the whole of it, but the console has no operating subject (three humans, no --as): refused for that
+        r = page.request(method, concrete, headers=csrf, json={})
+        assert r.status_code == 403 and r.json()["error"] == "no_operating_subject", (method, path)
     assert normal(anonymous.get("/api/kill-switch").json()) == flag_before  # nothing changed
-    assert (
-        normal(anonymous.get("/api/ledger/jobs").json()["items"]) == jobs_before
-    )  # (the file grew: the agent's refusals are audited)
+    assert normal(anonymous.get("/api/ledger/jobs").json()["items"]) == jobs_before
     conn = connect(project.paths.control_db)
     try:
-        assert ANONYMOUS_ACTOR_ID not in [e.actor_id for e in AuditTrail(conn).entries()]
+        rows = AuditTrail(conn).entries()
+        # the refusals are rows of the console's own, naming no actor (nobody is signed in)
+        assert {e.kind for e in rows if e.kind.startswith("console_")} <= {
+            "console_refused",
+            "console_audit_summary",
+        }
+        assert all(e.actor_id is None for e in rows if e.kind.startswith("console_"))
+        assert AuditTrail(conn).verify() == []
     finally:
         conn.close()
 
@@ -542,14 +598,25 @@ def _diff(a: Any, b: Any, path: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
     return [] if a == b else [path]
 
 
-def test_the_openapi_document_differs_from_the_committed_one_only_in_me_response() -> None:
-    """The routes and schemas are the ones the generated client was made from, but `MeResponse` (which gained
-    `authenticated`). Once the committed document is regenerated (Y09) the difference is empty."""
-    committed = json.loads((REPO / "console" / "openapi.json").read_text(encoding="utf-8"))
+def test_the_openapi_document_has_the_new_me_response_and_no_login_route() -> None:
+    """The app's document: no `/api/session`, and `MeResponse` is the no-login shape. (The committed
+    `console/openapi.json` is regenerated from the app; `factory console-check` fails on any drift.)"""
     now = copy.deepcopy(openapi_document())
-    differing = _diff(committed, json.loads(dump_openapi(now)))
-    assert all(p[:3] == ("components", "schemas", "MeResponse") for p in differing), differing
+    assert "/api/session" not in now["paths"]
     me = now["components"]["schemas"]["MeResponse"]
-    assert me["properties"]["authenticated"]["type"] == "boolean"
-    assert "authenticated" in me["required"]
-    assert set(me["properties"]) == {"actor_id", "role", "read_only", "expires_in_s", "authenticated"}
+    assert set(me["properties"]) == {
+        "can_operate",
+        "actor_id",
+        "role",
+        "read_only",
+        "reason",
+        "remedies",
+        "auto_selected",
+    }
+    assert not {"authenticated", "expires_in_s"} & set(me["properties"])
+    committed = json.loads((REPO / "console" / "openapi.json").read_text(encoding="utf-8"))
+    assert "/api/session" not in committed["paths"]
+    assert committed["components"]["schemas"]["MeResponse"] == me
+    differing = _diff(committed, json.loads(dump_openapi(now)))
+    # (Y14 adds the project/model queries to this document in parallel: only the read routes may differ)
+    assert all(p[0] in ("paths", "components") for p in differing), differing

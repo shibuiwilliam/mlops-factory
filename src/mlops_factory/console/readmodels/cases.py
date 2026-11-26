@@ -10,6 +10,7 @@ A contract that does not parse is `refused` (unreadable), a case with no contrac
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from mlops_factory.contracts.base import CASES
 from mlops_factory.contracts.registry import DocumentError, load_document
@@ -25,7 +26,8 @@ from .build import (
     missing_value,
     refused_measure,
 )
-from .models import CaseItem, ContractEntry, Measure
+from .models import CaseItem, ContractEntry, Measure, Reason
+from .scope import NONE, Selector
 
 EXPERIMENT_DOCS = ("experiment.v2", "experiment")  # the newest version first
 
@@ -124,7 +126,38 @@ def _contract_name(stem: str) -> str:
     return stem if stem in known else "other"
 
 
-def case_items(paths: FactoryPaths, dash: Dashboard, result: cand.ScanResult, src: Sources) -> list[CaseItem]:
+def _not_this_model(paths: FactoryPaths, case: str, current: Any, sel: Selector) -> tuple[Reason, str] | None:
+    """Why the newest release record cannot be shown as the current candidate of the selected model, as
+    (reason, note), or None when it serves that model (or no model was asked for, or no release is recorded).
+
+    Only a verified candidate document of this case that names another model proves "serves another model"
+    (found by its digest, whatever the cut of the scan); a release that names no candidate, one that is not in
+    the store and one whose document cannot be verified are each said as such, never as "another model"."""
+    if sel.model is None or current is None:
+        return None
+    named = current.label("candidate")
+    if not named:
+        return "not_recorded", "the record names none"
+    rec = cand.find(paths, named)
+    if rec is None:
+        return "unavailable", "candidate not in the lineage store"
+    if rec.integrity != "verified" or rec.case != case or rec.model_id is None:
+        return "unavailable", "the document is listed by its digest only: no field of it is shown"
+    if rec.model_id != sel.model:
+        return "not_recorded", "the newest release serves another model of this case"
+    return None
+
+
+def case_items(
+    paths: FactoryPaths,
+    dash: Dashboard,
+    result: cand.ScanResult,
+    src: Sources,
+    sel: Selector = NONE,
+) -> list[CaseItem]:
+    """The case items; with a selection only the project's, and with a model only what belongs to that
+    model: its comparison model, its candidates (newest, counted), and the current candidate when the
+    newest release serves it (else the current candidate is `not_recorded` with the note that says why)."""
     dash_sid = dash_source(src)
     stores = [paths.lineage / "docs" / k for k in cand.KINDS]
     store_present = any(d.is_dir() for d in stores)
@@ -137,8 +170,12 @@ def case_items(paths: FactoryPaths, dash: Dashboard, result: cand.ScanResult, sr
     )
     items: list[CaseItem] = []
     for case in CASES:
+        if sel.project is not None and case != sel.project:
+            continue
         entries, docs = _entries(paths, case, src)
         baseline, comparisons = _models(paths, case, docs, entries, src)
+        if sel.model is not None:
+            comparisons = [c for c in comparisons if c.value == sel.model]
         current = next(
             (
                 r
@@ -147,7 +184,26 @@ def case_items(paths: FactoryPaths, dash: Dashboard, result: cand.ScanResult, sr
             ),
             None,
         )
-        if current is not None and current.label("candidate"):
+        unshown = _not_this_model(paths, case, current, sel)
+        if unshown is not None:
+            reason, note = unshown
+            current_candidate = missing_value(
+                "current_candidate",
+                reason,
+                "digest",
+                [dash_sid],
+                src,
+                note=note,
+            )
+            route_generation = missing_value(
+                "route_generation",
+                reason,
+                "generation",
+                [dash_sid],
+                src,
+                note=note,
+            )
+        elif current is not None and current.label("candidate"):
             digest = current.label("candidate") or ""
             current_candidate = measured_value(
                 "current_candidate",
@@ -170,8 +226,19 @@ def case_items(paths: FactoryPaths, dash: Dashboard, result: cand.ScanResult, sr
             route_generation = missing_value(
                 "route_generation", "not_recorded", "generation", [dash_sid], src, note="no release recorded"
             )
-        mine = [r for r in result.records if r.case == case]
-        if mine:
+        mine = [
+            r for r in result.records if r.case == case and (sel.model is None or r.model_id == sel.model)
+        ]
+        if sel.model is not None and result.truncated:  # the model's newest may be unread
+            newest_candidate = missing_value(
+                "newest_candidate",
+                "unavailable",
+                "digest",
+                [store_sid],
+                src,
+                note="the list is longer than what was read: only the newest documents were read",
+            )
+        elif mine:
             newest = mine[0]
             sid = src.book.file(newest.path, newest.digest, kind="document", note="newest candidate")
             newest_candidate = measured_value("newest_candidate", newest.digest, "digest", [sid], src)

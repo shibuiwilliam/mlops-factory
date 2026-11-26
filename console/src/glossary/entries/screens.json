@@ -1,0 +1,220 @@
+{
+  "screen.overview": {
+    "term": "Overview",
+    "meaning": "Factory全体の今の状態を一画面にまとめた画面。profile、予算の使用、kill switch、動いているprocess、jobとrequestの集計を見る。",
+    "reading": "各値には状態（measured・not measured・refused）と出所が付く。上のFreshness行は、答えがいつのものかを示す。",
+    "caution": "表示は台帳とdashboardの読取りの写しで、正本は台帳。読めない値は0ではなく理由つきで示される。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "screen.cases": {
+    "term": "Cases",
+    "meaning": "6つのケース（anomaly・fraud・forecast・recommendation・vision・nlp）ごとの契約、基準モデル、比較モデル、現在の候補を並べた画面。",
+    "reading": "ケースごとのカードに、契約の版とdigest、基準・比較モデル、候補の数、route世代が出る。",
+    "caution": "ここに出る候補は固定済みの候補で、評価の合否や配備の可否を示すものではない。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約",
+      "quote": "基準モデル → 比較モデル"
+    }
+  },
+  "screen.models": {
+    "term": "Models and candidates",
+    "meaning": "固定された候補（candidate）の一覧。digest、ケースとモデル、Registryの版、推論backend、Model Card、説明の状態、整合性を新しい順に見る。",
+    "reading": "digestを開くと1件の詳細（Candidate）に移る。Case選択で1つのケースだけに絞れる。",
+    "caution": "一覧は候補の記録を読んだものであり、受入評価の結果ではない。Model Cardや説明が無い候補は、無いと表示される。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "screen.candidate": {
+    "term": "Candidate",
+    "meaning": "固定された候補1件の詳細。digest、整合性、ケース、Registryの版、推論backend、Model Card、説明の状態を項目ごとに示す。",
+    "reading": "Integrityがverifiedなら、保存された文書の内容がdigestと一致している。",
+    "caution": "整合性の検査は保存物の一致の確認で、モデルの品質を示さない。digestの形でない識別子では要求を送らない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ",
+      "quote": "候補を先に固定し"
+    }
+  },
+  "screen.release": {
+    "term": "Release and deployment",
+    "meaning": "配備の状態の画面。ケースごとのroute（Blue/Greenのslotとroute世代）、進行中の操作、release記録、deployとrollbackの操作、permit、A/B実験を見る。",
+    "reading": "routeはどのslotがどのreleaseを受けているかと、その世代を示す。permitの状態にはunknownもあり、その場合は有効とは扱わない。",
+    "caution": "この画面は読取り専用で、deploy・rollbackやpermitの発行・失効の操作はない。Blue-GreenとA/Bは別の状態として表示される。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "Blue-Greenはslotの配置方式、A/Bはトラフィック割付方式である"
+    }
+  },
+  "screen.inference": {
+    "term": "Inference",
+    "meaning": "推論サービスのrequest数、エラー、遅延などの集計。台帳に記録された推論イベントから数える。",
+    "reading": "行ごとに区分（section）と区分の種類（family）、ケースやreleaseなどの次元、値が出る。エラーと品質は別の区分で、混ぜない。",
+    "caution": "集計だけで、入力も予測も表示しない。simulatedの行は再生や模擬の記録で、liveとは別の行になる。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "推論記録は運用APIへの短い同期書込みでdurable化してから成功応答する"
+    }
+  },
+  "screen.monitoring": {
+    "term": "Monitoring and review",
+    "meaning": "driftの検知結果、フィードバックとラベル品質、人手レビューのqueueの件数と状態を見る画面。",
+    "reading": "driftは診断の起点を示す信号で、品質・入力・予測・ラベル事前分布・概念・運用の6種類を区別する。",
+    "caution": "driftの表示だけで再学習や昇格は始まらない。入力・ラベル・コメントは表示しない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "目的と位置付け",
+      "quote": "driftだけを理由に自動再学習・自動昇格しない"
+    }
+  },
+  "screen.ledger": {
+    "term": "Ledger",
+    "meaning": "制御台帳のjob（id・operation・state）と、予算の枠・保留・使用、キューの集計を見る画面。",
+    "reading": "jobの状態はplanned→reserved→running→succeeded／failed／cancelled／lostの流れで記録される。",
+    "caution": "jobの入力や結果は表示しない。台帳のappend-onlyはアプリケーション上の性質で、外部の改ざん防止ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "`planned → reserved → running → succeeded/failed/cancelled/lost`をジョブ状態とし"
+    }
+  },
+  "screen.operations": {
+    "term": "Operations",
+    "meaning": "kill switchの停止と解除、jobとworkflowの取消、review itemの保留・却下を行う画面。permitは閲覧のみ。",
+    "reading": "どの操作も、影響の確認、実行する主体の表示、確認ボタンの順で進み、確認なしには送られない。結果はLast operationに残る。",
+    "caution": "操作は開いている。このMacからこのコンソールのportに届く誰でも、起動時に解決した主体として実行できる。契約・評価基準・承認policy・予算の上限は、ここでは変えられない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "screen.pipelines": {
+    "term": "Pipelines",
+    "meaning": "Temporal workflowごとのstageの状態、cache hit、所要時間、最大メモリと、ケースごとの最新の実行を見る画面。",
+    "reading": "stageはvalidate・split・features・train・predict_devの順。cache hitは以前の結果の再利用で、新しい学習ではない。",
+    "caution": "状態は台帳の記録に基づき、Temporalへの問合せではない。runningは台帳上のもので、processが生きていることの確認ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義",
+      "quote": "同じkeyならcache hitとして記録し、新しい学習として報告しない"
+    }
+  },
+  "screen.search": {
+    "term": "Parameter search",
+    "meaning": "Optunaによるパラメータ探索の記録。探索した範囲、trialごとのパラメータと値、最良の値、採用の連鎖、停止の理由を見る。",
+    "reading": "探索の値はdevの検証分割の主指標で、多数のtrialから選ばれたものとして楽観的に出る。",
+    "caution": "探索のdev値は楽観的で、受入評価の結果ではなく、成果として単独で扱わない。受入（holdout）の値はここに出ない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）",
+      "quote": "多数のtrialから選んだdev値は楽観的"
+    }
+  },
+  "screen.development": {
+    "term": "Development loops",
+    "meaning": "実験loopと開発loopの進行を見る画面。仮説、trial、試行、修正の回数と、停止の理由を示す。",
+    "reading": "実験loopは仮説とtrialを予算の範囲で回し、開発loopは実装・検査・修正を最大3回の修正まで回す。",
+    "caution": "loopの停止はこの画面では行わない（Operationsの操作も、loop自体ではなくjobやworkflowが対象）。当てはまらない列はnot measuredで、0ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "DoD達成、最大3修正、同一失敗2回、時間/費用上限、仕様判断待ち"
+    }
+  },
+  "screen.jobs": {
+    "term": "Inference jobs",
+    "meaning": "非同期の推論job（/v1/jobs）とバッチ推論jobの状態と件数を見る画面。",
+    "reading": "非同期jobは受付後にworkflowで推論され、状態（queued・running・succeeded など）が記録される。バッチは行数とchunk数が出る。",
+    "caution": "records・result・所有者・冪等キー本体は表示しない。jobの保管庫が無いことは、空の一覧と区別して示される。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "screen.case_detail": {
+    "term": "Case (detail)",
+    "meaning": "1つのケースの詳細画面。契約・基準モデル・比較モデル・現在の候補・route世代に加え、そのケースの新しい候補・release記録・pipeline workflow・実験loopを、それぞれの詳細へのリンクで並べる。",
+    "reading": "上のパンくず（Cases > ケース名）から一覧へ戻れる。各リストは新しい順で先頭の一部だけを示し、全部は、リストの下のリンク（Projectで絞った一覧）にある。",
+    "caution": "ケースの名前で開く詳細で、Projectの選択では絞られない。表示は記録の写しで、評価の合否や配備の可否を示すものではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "screen.release_detail": {
+    "term": "Release (detail)",
+    "meaning": "1つのreleaseの詳細画面。release記録（無いこともある）、そのケース・候補・permit、routeでの位置（current・retained）、このreleaseを名指すdeploy・rollbackのoperationを新しい順に（最新50件まで）示す。",
+    "reading": "Route slotは、routerが今このreleaseを配信しているか（current）、未完了のkeyのために保持しているか（retained）、読めたrouteが名指していないか（not routed）を示す。route文書が読めない場合や現在のrouteが無い場合は、名指していないとは言わず、unknownと示す。",
+    "caution": "operationだけが名指すreleaseには、release記録が無いことがある（無いと明記する）。表示は台帳とroute文書の読取りで、配備の可否の根拠にならない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "旧slotはin-flight処理をdrainして保持する"
+    }
+  },
+  "screen.permit_detail": {
+    "term": "Permit (detail)",
+    "meaning": "1つのrelease permit（配備許可）の閲覧画面。状態（active・used・expired・revoked・not_yet_valid・unknown）、ケースと候補、使ったoperation、名指すrelease記録を示す。",
+    "reading": "状態は承認storeの規則で決まる。時刻が読めない許可や、使用の記録を読み切れない許可は、validではなくunknownと示す。",
+    "caution": "ここでは閲覧だけで、permitの発行・失効の操作は無い。発行と失効はCLI（factory permit）と:8200の審査画面で、それぞれの認証のもとで行う。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "対象digest・期限付きの配備許可を発行する"
+    }
+  },
+  "screen.workflow_detail": {
+    "term": "Pipeline workflow (detail)",
+    "meaning": "1つのpipeline workflow（最新の実行）の詳細画面。Pipelines画面のカードと同じ項目（状態・stage・cache hit・所要時間・メモリ）に加え、stageが走らせたjobと、このworkflowでtrialを走らせた改善requestへのリンクを示す。",
+    "reading": "Temporal serverの状態は記録とprocessから読んだもので、workflowの履歴そのものは読まない。cache hitは新しい学習ではない。",
+    "caution": "状態は台帳の記録の写し。runningは、そのケースのstage jobが動いていると台帳が記録している、という意味で、実行が今も生きているかは確かめていない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義",
+      "quote": "同じkeyならcache hitとして記録し、新しい学習として報告しない"
+    }
+  },
+  "screen.experiment_detail": {
+    "term": "Improvement request (detail)",
+    "meaning": "1つの改善request（実験の単位）の詳細画面。そのrequestの実験loop（世代ごと）、パラメータ探索とtrial、予算、trialが走ったworkflowを示す。",
+    "reading": "loopのidはexploop-（request）-（世代）で、requestはその名前の部分。探索のdev値は多数のtrialから選んだ値で楽観的であり、受入の値ではない。",
+    "caution": "表示は台帳の記録の写し。探索の値を成果として読まない。受入（holdout）の値はここに出ない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "仮説 → 予算予約 → 学習 → dev評価 → 次仮説/候補固定"
+    }
+  },
+  "screen.job_detail": {
+    "term": "Job (detail)",
+    "meaning": "1つのjobの詳細画面。台帳のjob（stageや学習など）、非同期推論job、バッチ推論jobのどれかを、状態と件数だけで示し、関連するworkflowへのリンクを付ける。",
+    "reading": "idの形で種類が分かれる（job-… は台帳、ij-… は非同期、bj-… はバッチ）。",
+    "caution": "jobの入力・結果・所有者・冪等キーは表示しない。状態は記録の写しで、processが今も動いているかは確かめていない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "screen.getting_started": {
+    "term": "Getting Started",
+    "meaning": "コンソールの使い方の案内。何ができて何ができないか、3分の案内、画面の地図、Projectとチップと数値・日時の読み方、操作のしかた、用語集への入口をまとめた画面。",
+    "reading": "ナビの先頭にある。静的な説明で、台帳やdashboardの値は読まない。案内の帯が、閉じるまで、このページ以外の全ページの上に出る。",
+    "caution": "画面の読み方の説明で、評価の合否や配備の可否を示すものではない。このページの文章は、実装した範囲だけを書く。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  }
+}

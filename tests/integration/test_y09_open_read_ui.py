@@ -1,26 +1,26 @@
-"""Y09-S2 / Y09-S3: the built console opened without a token, against the real backend.
+"""Y09-S2 / Y09-S3: the built console with no login, against the real backend (ADR-0072, ADR-0073).
 
 The project is the one `factory console-e2e` builds (`console.e2echeck.build_fixture_project`: releases,
 permits, prediction records, jobs, a budget, pipeline and search events, the kill switch SET, canary strings
 and hostile markup planted where raw data could live). The app is the real
-`create_app(routers=operation_routers(), static_dir=<the built bundle>)` with reads open (the default,
-ADR-0072). Here:
+`create_app(routers=operation_routers(), static_dir=<the built bundle>, operate_as="operator")`: reads are
+open, and the operations run as the actor the console resolved at its start. Here:
 
 S3 (generated client, CSP, no outside origin):
 * `console-check` (type check, lint, Vitest, build, API drift, bundle scan) passes on a copy of `console/`
   with no registry reachable; the generated client and `console/openapi.json` equal the OpenAPI document the
-  backend publishes now; a spec changed in `MeResponse` makes the drift check fail (so it cannot pass
-  vacuously);
+  backend publishes now; a spec changed in `MeResponse` (the pre-M9 shape) makes the drift check fail (so it
+  cannot pass vacuously);
 * the served HTML carries the CSP and the other security headers, has no inline script or style, and names
-  only paths of its own origin; the bundle names no host but inert text and contains the open-read UI; the
-  CSP names no outside origin.
-S2 (the token):
-* without a token every read the frontend makes is a 200 and the answers pass the typed client's validation
-  (the Vitest file `openReadLive.test.tsx` is run on the REAL anonymous answers and asserted by name to
-  pass; a dishonest `/api/me` makes the same run fail);
-* a write the frontend could make stays closed to the anonymous viewer on the real operation routes (401,
-  nothing in the ledger), and signing in with a token still opens the same routes (the contract the UI
-  relies on: login, CSRF, an operation with the token again).
+  only paths of its own origin; the bundle names no host but inert text, contains the open-operations UI and
+  none of the login's words; the CSP names no outside origin.
+S2 (no login):
+* every read the frontend makes is a 200 with no cookie and no token, and the answers pass the typed client's
+  validation (the Vitest file `openReadLive.test.tsx` is run on the REAL answers and asserted by name to pass;
+  a `/api/me` of the wrong shape makes the same run fail);
+* a write the frontend could make is refused without the Origin and without the CSRF value (nothing in the
+  ledger moves), the removed routes (session, permits) are gone, and with the CSRF value the same route is
+  carried out as the resolved actor (the contract the UI relies on: the CSRF header, an operation, no token).
 
 These tests need Node, npm and `console/node_modules` (`make console-setup`); without them they FAIL with
 that message (never skip). npm runs on a copy of `console/` in a temp dir with an unreachable registry; the
@@ -121,16 +121,23 @@ def project(tmp_path_factory: pytest.TempPathFactory) -> Iterator[e2e.FixturePro
 def app(built: tuple[Path, CheckReport], project: e2e.FixtureProject) -> Iterator[Any]:
     copy, report = built
     assert report.ok, "the build did not pass; see test_console_check_passes_on_the_open_read_ui"
-    application = create_app(project.root, port=PORT, routers=operation_routers(), static_dir=copy / "dist")
+    application = create_app(
+        project.root,
+        port=PORT,
+        routers=operation_routers(),
+        static_dir=copy / "dist",
+        operate_as="operator",
+    )
     application.state.read_models = ReadModels(project.paths, ttl_s=1e9)
     yield application
     application.state.console.close()
 
 
 @pytest.fixture(scope="module")
-def anonymous(app: Any) -> Iterator[TestClient]:
-    with TestClient(app, base_url=BASE, raise_server_exceptions=False) as client:
-        yield client
+def client(app: Any) -> Iterator[TestClient]:
+    """A client with no credential of any kind: there is no login to give one."""
+    with TestClient(app, base_url=BASE, raise_server_exceptions=False) as c:
+        yield c
 
 
 # ----------------------------------------------------------------------------- S3: build, drift, CSP
@@ -154,9 +161,10 @@ def test_the_generated_client_and_the_snapshot_are_the_backends_openapi_document
         "console/openapi.json is not the backend's OpenAPI document (run `npm run gen:api`)"
     )
     me = doc["components"]["schemas"]["MeResponse"]
-    assert "authenticated" in me["required"] and {"type": "null"} in me["properties"]["role"]["anyOf"]
+    assert "authenticated" not in me["properties"] and "can_operate" in me["required"]
+    assert {"type": "null"} in me["properties"]["role"]["anyOf"]
     types = (CONSOLE / "src" / "api" / "generated" / "schema.d.ts").read_text(encoding="utf-8")
-    assert "authenticated: boolean;" in types
+    assert "can_operate: boolean;" in types and "authenticated: boolean;" not in types
 
 
 def test_the_drift_check_fails_when_the_spec_changes_and_passes_on_the_committed_one(tmp_path: Path) -> None:
@@ -178,11 +186,12 @@ def test_the_drift_check_fails_when_the_spec_changes_and_passes_on_the_committed
     same = check(copy / "openapi.json")
     assert same.returncode == 0, same.stdout + same.stderr
     doc = json.loads((copy / "openapi.json").read_text(encoding="utf-8"))
-    # the pre-Y09 contract: no `authenticated`, a role that is never null
+    # the pre-M9 contract: an `authenticated` flag and no `can_operate`
     me = doc["components"]["schemas"]["MeResponse"]
-    me["required"].remove("authenticated")
-    del me["properties"]["authenticated"]
-    me["properties"]["role"] = {"$ref": "#/components/schemas/Role"}
+    me["required"].remove("can_operate")
+    del me["properties"]["can_operate"]
+    me["properties"]["authenticated"] = {"type": "boolean", "title": "Authenticated"}
+    me["required"].append("authenticated")
     old = tmp_path / "old-openapi.json"
     old.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     changed = check(old)
@@ -192,11 +201,11 @@ def test_the_drift_check_fails_when_the_spec_changes_and_passes_on_the_committed
 
 
 def test_the_shell_is_served_with_the_csp_and_names_no_outside_origin(
-    anonymous: TestClient, built: tuple[Path, CheckReport]
+    client: TestClient, built: tuple[Path, CheckReport]
 ) -> None:
     dist = built[0] / "dist"
     for path in ("/", "/index.html"):
-        response = anonymous.get(path)  # no token, no session: the console opens
+        response = client.get(path)  # no token, no session: the console opens
         assert response.status_code == 200, path
         assert response.headers["content-type"].startswith("text/html")
         assert response.headers["content-security-policy"] == CSP
@@ -215,7 +224,7 @@ def test_the_shell_is_served_with_the_csp_and_names_no_outside_origin(
     assert "default-src 'self'" in CSP and "frame-ancestors 'none'" in CSP
     assert not re.search(r"https?:|wss?:|\*", CSP.replace("'self'", "")), CSP
     for ref in refs:
-        asset = anonymous.get(ref)
+        asset = client.get(ref)
         assert asset.status_code == 200, ref
         assert asset.headers["content-security-policy"] == CSP, ref
         if ref.endswith((".js", ".css")):
@@ -227,20 +236,40 @@ def test_the_shell_is_served_with_the_csp_and_names_no_outside_origin(
     assert validate_dist(dist) == []
 
 
-def test_the_bundle_has_the_open_read_ui_and_no_login_only_entry(built: tuple[Path, CheckReport]) -> None:
+def test_the_bundle_has_the_open_operations_ui_and_none_of_the_logins_words(
+    built: tuple[Path, CheckReport],
+) -> None:
     dist = built[0] / "dist"
     bundle = "".join(p.read_text(encoding="utf-8") for p in (dist / "assets").glob("*.js"))
     for marker in (
-        "viewing without signing in",
-        "Sign in to operate",
-        "Operations need you to sign in",
-        "anonymous-notice",
+        "Operations are open: they run as",
+        "Anyone who can reach this port can operate.",
+        "operations-bar",
+        "Review and confirm",
         "/api/me",
+        "/api/csrf",
     ):
         assert marker in bundle, marker
-    # the token is never put where script (or an address) could keep it
-    for forbidden in ("localStorage", "sessionStorage", "indexedDB", "document.cookie"):
+    for gone in (
+        "Sign in",
+        "Sign out",
+        "Actor token",
+        "anonymous-notice",
+        "sign-in-panel",
+        "/api/session",
+        "authenticated",
+        "/api/operations/permits",
+    ):
+        assert gone not in bundle, gone
+    # nothing is put where script (or an address) could keep it
+    for forbidden in ("sessionStorage", "indexedDB", "document.cookie"):
         assert forbidden not in bundle, forbidden
+    # Y19 (ADR-0073 decision 8): `localStorage` is used only by the first-visit banner, to read and write the
+    # constant mark under ONE key; no other use of it, and no other key
+    uses = re.findall(r"localStorage(?:\.(\w+))?", bundle)
+    assert set(uses) <= {"getItem", "setItem"}, set(uses)
+    assert bundle.count("localStorage") == len(uses) and len(uses) <= 4, len(uses)
+    assert "mlops-factory.getting-started.dismissed" in bundle
 
 
 # ----------------------------------------------------------------------------- S2: no token, real backend
@@ -255,30 +284,55 @@ def frontend_get_paths() -> list[str]:
     return paths
 
 
+def concrete_path(path: str, client: TestClient, project: e2e.FixtureProject) -> str:
+    """A route of the frontend's client with a real id of the fixture project in it. A templated route
+    must be of the `by_id` class (`scope.ROUTE_CLASSES`: a candidate's and the six detail routes of Y18)."""
+    from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
+
+    if "{" not in path:
+        return path
+    assert ROUTE_CLASSES[path] == "by_id", f"{path}: a templated route that is not addressed by an id"
+    job = client.get("/api/ledger/jobs", params={"limit": 1}).json()["items"][0]["dimensions"]["job_id"]
+    ids = {
+        "{digest}": project.candidates[0],
+        "{case}": "anomaly",
+        "{release}": project.release_id,
+        "{permit}": project.permits["fresh"],
+        "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "{request}": "req-y07-forecast",
+        "{job}": job,
+    }
+    for placeholder, value in ids.items():
+        path = path.replace(placeholder, value)
+    assert "{" not in path, path
+    return path
+
+
 def takes_page(app: Any, path: str) -> bool:
     op = app.openapi()["paths"][path]["get"]
     return any(p["name"] == "limit" for p in op.get("parameters", []))
 
 
-def test_every_read_the_frontend_makes_is_200_without_a_token_and_validates_in_the_typed_client(
+def test_every_read_the_frontend_makes_is_200_with_no_login_and_validates_in_the_typed_client(
     app: Any,
-    anonymous: TestClient,
+    client: TestClient,
     project: e2e.FixtureProject,
     tmp_path: Path,
 ) -> None:
     require_toolchain()
     recorded: dict[str, Any] = {}
     for path in frontend_get_paths():
-        concrete = path.replace("{digest}", project.candidates[0])
+        concrete = concrete_path(path, client, project)
         query = LIST_QUERY if takes_page(app, path) else None
         if path in {"/api/csrf"}:
             continue
-        answer = anonymous.get(concrete, params=query)
+        answer = client.get(concrete, params=query)
         assert answer.status_code == 200, (path, answer.status_code, answer.text[:200])
         assert "set-cookie" not in answer.headers, path
         recorded[f"GET {concrete}"] = {"status": 200, "body": answer.json()}
     me = recorded["GET /api/me"]["body"]
-    assert me["authenticated"] is False and me["role"] is None and me["read_only"] is True
+    assert me["can_operate"] is True and me["actor_id"] == "operator" and me["read_only"] is False
+    assert me["reason"] is None and "authenticated" not in me
     secrets = sorted({v for v in project.secrets().values() if len(v) >= 6})
     recording = {"routes": recorded, "canaries": secrets, "candidate": project.candidates[0]}
     # no raw value, secret or token is in what the frontend will be given (the Y08 scan covers every route)
@@ -296,10 +350,10 @@ def test_every_read_the_frontend_makes_is_200_without_a_token_and_validates_in_t
     ]
     assert failed == [], failed
     assert report["exit_code"] == 0
-    assert any("GET /api/me is the anonymous viewer" in n for n in names)
-    assert any("every read of the typed client validates the real anonymous answer" in n for n in names)
-    assert sum("is shown read-only with no login and no canary" in n for n in names) == 12
-    assert any("the operations are locked on the real answers" in n for n in names)
+    assert any("GET /api/me names the operating actor" in n for n in names)
+    assert any("every read of the typed client validates the real answer" in n for n in names)
+    assert sum("is shown with no login, the open-operations bar and no canary" in n for n in names) == 13
+    assert any("the operations are enabled on the real answers" in n for n in names)
 
 
 def run_open_read_live(tmp: Path, recording: dict[str, Any]) -> dict[str, Any]:
@@ -334,120 +388,99 @@ def run_open_read_live(tmp: Path, recording: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_a_dishonest_me_makes_the_real_answer_run_fail(
-    app: Any, anonymous: TestClient, project: e2e.FixtureProject, tmp_path: Path
+    app: Any, client: TestClient, project: e2e.FixtureProject, tmp_path: Path
 ) -> None:
-    """The live run is not vacuous: `/api/me` of the pre-Y09 shape (no `authenticated`) is not accepted."""
+    """The live run is not vacuous: a `/api/me` of the pre-M9 shape (no `can_operate`) is not accepted."""
     require_toolchain()
     recorded: dict[str, Any] = {}
     for path in frontend_get_paths():
         if path == "/api/csrf":
             continue
-        concrete = path.replace("{digest}", project.candidates[0])
-        answer = anonymous.get(concrete, params=LIST_QUERY if takes_page(app, path) else None)
+        concrete = concrete_path(path, client, project)
+        answer = client.get(concrete, params=LIST_QUERY if takes_page(app, path) else None)
         recorded[f"GET {concrete}"] = {"status": 200, "body": answer.json()}
-    old_me = {k: v for k, v in recorded["GET /api/me"]["body"].items() if k != "authenticated"}
+    old_me = {k: v for k, v in recorded["GET /api/me"]["body"].items() if k != "can_operate"}
     recorded["GET /api/me"] = {"status": 200, "body": old_me}
     report = run_open_read_live(
         tmp_path, {"routes": recorded, "canaries": [], "candidate": project.candidates[0]}
     )
     failed = [t["fullName"] for t in report["tests"] if t["status"] == "failed"]
     assert report["exit_code"] != 0
-    assert any("is the anonymous viewer" in n for n in failed), failed
+    assert any("names the operating actor" in n for n in failed), failed
 
 
-def test_the_writes_the_ui_could_make_stay_closed_without_a_token_and_open_with_one(
-    app: Any, anonymous: TestClient, project: e2e.FixtureProject
+def test_the_writes_the_ui_could_make_are_refused_without_the_csrf_value_and_carried_out_with_it(
+    app: Any, client: TestClient, project: e2e.FixtureProject
 ) -> None:
+    body = {"request_id": "r" * 8, "reason": "maintenance"}
+    review = {
+        "request_id": "r" * 8,
+        "item_id": "ri-" + "0" * 24,
+        "expected_revision": 0,
+        "action": "hold",
+        "reason": "unsure",
+    }
     unsafe = [
-        (
-            "post",
-            "/api/operations/kill-switch/stop",
-            {"token": "x", "request_id": "r" * 8, "reason": "maintenance"},
-        ),
-        (
-            "post",
-            "/api/operations/kill-switch/resume",
-            {"token": "x", "request_id": "r" * 8, "reason": "maintenance"},
-        ),
-        (
-            "post",
-            "/api/operations/jobs/cancel",
-            {"token": "x", "request_id": "r" * 8, "reason": "maintenance", "job_id": "job-0123456789abcdef"},
-        ),
-        (
-            "post",
-            "/api/operations/workflows/cancel",
-            {
-                "token": "x",
-                "request_id": "r" * 8,
-                "reason": "maintenance",
-                "workflow_id": "pipeline-anomaly-1-2-3",
-            },
-        ),
-        (
-            "post",
-            "/api/operations/permits/preview",
-            {
-                "request_id": "r" * 8,
-                "candidate": project.candidates[0],
-                "evaluation_report": project.reports[0],
-            },
-        ),
-        (
-            "post",
-            "/api/operations/permits/revoke",
-            {
-                "token": "x",
-                "request_id": "r" * 8,
-                "reason": "maintenance",
-                "permit_id": "permit-0123456789abcdef",
-            },
-        ),
-        ("delete", "/api/session", None),
+        ("/api/operations/kill-switch/stop", body),
+        ("/api/operations/kill-switch/resume", body),
+        ("/api/operations/jobs/cancel", {**body, "job_id": "job-0123456789abcdef"}),
+        ("/api/operations/workflows/cancel", {**body, "workflow_id": "pipeline-anomaly-1-2-3"}),
+        ("/api/operations/review/decide", review),
     ]
 
-    def audit_count() -> int:
+    def audit_rows() -> list[Any]:
         conn = connect(project.paths.control_db)
         try:
-            entries = AuditTrail(conn).entries()
-            assert "(anonymous)" not in [e.actor_id for e in entries]
-            return len(entries)
+            return list(AuditTrail(conn).entries())
         finally:
             conn.close()
 
-    audit_before = audit_count()
-    switch_before = anonymous.get("/api/kill-switch").json()["kill_switch"]
-    for method, path, body in unsafe:
-        refused = getattr(anonymous, method)(
-            path, **({"json": body} if body is not None else {})
-        )  # no Origin: refused before anything else
-        assert refused.status_code == 403 and refused.json()["error"] == "origin_required", path
-        response = getattr(anonymous, method)(
-            path, headers=ORIGIN, **({"json": body} if body is not None else {})
-        )
-        assert response.status_code == 401, (path, response.status_code, response.text[:200])
-        assert response.json()["error"] == "not_authenticated", path
-    assert audit_count() == audit_before  # a refused anonymous write leaves no trace in the approval audit
-    assert anonymous.get("/api/kill-switch").json()["kill_switch"] == switch_before
-    # the contract the UI's "Sign in" relies on: a login, the CSRF value, then the route is not a 401
-    with TestClient(app, base_url=BASE, raise_server_exceptions=False) as person:
-        me_before = person.get("/api/me").json()
-        assert me_before["authenticated"] is False
-        login = person.post("/api/session", json={"token": project.tokens["human"]}, headers=ORIGIN)
-        assert login.status_code == 200 and login.json()["authenticated"] is True
-        assert project.tokens["human"] not in login.text and "set-cookie" in login.headers
-        assert "httponly" in login.headers["set-cookie"].lower()
-        csrf = person.get("/api/csrf").json()
-        assert csrf["header"] == "X-CSRF-Token"
-        preview = person.post(
-            "/api/operations/permits/preview",
-            json=unsafe[4][2],
-            headers={**ORIGIN, csrf["header"]: csrf["csrf"]},
-        )
-        assert preview.status_code != 401, preview.text[
-            :200
-        ]  # signed in: the policy answers, not "sign in first"
-        out = person.delete("/api/session", headers={**ORIGIN, csrf["header"]: csrf["csrf"]})
-        assert out.status_code == 200
-        assert person.get("/api/me").json()["authenticated"] is False  # signed out: back to the open viewer
-        assert person.get("/api/overview").status_code == 200
+    # One client for every write of this test: the console's SQLite connections belong to the thread of the
+    # first client that writes. It holds no cookie until `/api/csrf` is asked, so the first refusals are cold.
+    audit_before = len(audit_rows())
+    switch_before = client.get("/api/kill-switch").json()["kill_switch"]
+    for path, payload in unsafe:
+        no_origin = client.post(path, json=payload)
+        assert no_origin.status_code == 403 and no_origin.json()["error"] == "origin_required", path
+        no_csrf = client.post(path, json=payload, headers=ORIGIN)
+        assert no_csrf.status_code == 403 and no_csrf.json()["error"] == "csrf_invalid", path
+        wrong = client.post(path, json=payload, headers={**ORIGIN, "X-CSRF-Token": "x" * 43})
+        assert wrong.status_code == 403 and wrong.json()["error"] == "csrf_invalid", path
+    # the routes the console no longer has: the session and the permit operations
+    csrf = client.get("/api/csrf").json()
+    assert csrf["header"] == "X-CSRF-Token"
+    both = {**ORIGIN, csrf["header"]: csrf["csrf"]}
+    for method, path in (
+        ("delete", "/api/session"),
+        ("post", "/api/session"),
+        ("post", "/api/operations/permits/preview"),
+        ("post", "/api/operations/permits/issue"),
+        ("post", "/api/operations/permits/revoke"),
+    ):
+        gone = getattr(client, method)(path, headers=both)
+        assert gone.status_code in (404, 405), (path, gone.status_code)
+    # a refused write is audited as a refusal (rate-limited, no actor to name); nothing was carried out
+    refusals = audit_rows()[audit_before:]
+    kinds = {(e.kind, e.outcome) for e in refusals}
+    # (the rate limit adds a summary row of what it did not write one by one)
+    assert ("console_refused", "deny") in kinds, kinds
+    assert kinds <= {("console_refused", "deny"), ("console_audit_summary", "recorded")}, kinds
+    assert client.get("/api/kill-switch").json()["kill_switch"] == switch_before
+    audit_before = len(audit_rows())
+    # the contract the UI relies on: the CSRF value (cookie and header), the operation, no token. The kill
+    # switch is SET in this project, so a stop is "already done" and changes nothing; the audit row names the
+    # actor.
+    me = client.get("/api/me").json()
+    assert me["can_operate"] is True and me["actor_id"] == "operator"
+    with_token = client.post(
+        "/api/operations/kill-switch/stop", json={**body, "token": "fct_x" * 8}, headers=both
+    )
+    assert with_token.status_code == 422, "the console must not accept a token field"
+    done = client.post("/api/operations/kill-switch/stop", json=body, headers=both)
+    assert done.status_code == 200, done.text
+    assert set(done.json()) == {"operation", "outcome", "at", "target", "result", "jobs_handled"}
+    assert done.json()["outcome"] in {"done", "already_done"}
+    assert client.get("/api/overview").status_code == 200
+    rows = audit_rows()[audit_before:]
+    actions = [e for e in rows if e.kind == "console_action"]
+    assert actions and all(e.actor_id == "operator" and e.detail["via"] == "console_open" for e in actions)

@@ -217,7 +217,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 - `--jobs on` を付けた serving worker を起動すること（記録 ○）。Temporal の dev server が動いていること。
 - 結果を得るには、**release 済みの router** が要ります。router が無いと、job は `failed`（`upstream_unavailable`、503）で終わります（○）。router は permit と受入評価の後の release で起動するため、M7 の記録では確認していません（△）。
-- actor token（`permit actor-add` で作る。[管理コンソール](console.md)の 3 章）。
+- actor token（`permit actor-add` で作る。非同期 job の Bearer に使う。[管理コンソール](console.md)は token を使わない）。
 
 | コマンド | 印 | 根拠・注意 |
 |---|---|---|
@@ -240,33 +240,39 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 ## 5. 管理コンソール
 
-**目的**：ブラウザで、モデル・候補・配備・推論・監視・台帳・pipeline・探索を見ます。既存の policy の下で、kill switch・job・permit・review を操作できます。**状態の正本は台帳と証拠で、コンソールは表示と操作の入口にすぎません。**
+**目的**：ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・pipeline・探索を見ます。停止・解除・取消・review の操作を、起動時に決まる操作の主体の権限で行えます。permit の発行・失効は、コンソールではなく CLI と審査画面（:8200）で行います。**状態の正本は台帳と証拠で、コンソールは表示と操作の入口にすぎません。**
+
+> [!CAUTION]
+> **ログインはありません。閲覧も操作も認証なしです。** `127.0.0.1:8300` に届く、このMacの任意のプロセス（agent の `curl` を含む）が操作できます。安全な仕組みではなく、受け入れた限界です（[管理コンソールの手順書](console.md) の 3 章（操作の限界）、[ADR-0073](../../dev/adr/0073-console-usability.md) の決定の記録 D-3）。ポートを外へ転送しないでください。
 
 **前提**：
 
 - Node 22.13 以上・25 未満（人が導入する）。`console/dist` のビルド（下の表）。
 - `make setup` が済んでいること（台帳 `.factory/control.sqlite` がある）。
-- 閲覧だけなら、actor の登録は**不要**です（既定は、ログインなしで全画面が読取り専用で見えます）。**操作する**ときだけ、人の actor の登録（`uv run factory permit actor-add --actor-id <id> --role <role>`。対話端末で実行）とログインが要ります。`--require-login` で起動する場合は、閲覧にも登録とログインが要ります。
+- 閲覧だけなら、actor の登録は**不要**です。**操作する**ときは、人の role の actor が 1 件あるか、`--as <actor-id>` で指定した actor が要ります（登録は `uv run factory permit actor-add --actor-id <id> --role <role>`。対話端末で実行）。登録は起動時に読まれるので、登録の後はコンソールを再起動します。
 
-`console serve` は、台帳が無い・actor の登録ファイルが壊れている（権限が 0600 でないなど）と起動せず、終了コードで止まります。actor が 1 人もいないだけなら、既定では起動し、起動時に「閲覧のみ。操作には登録が要る」と案内します（[管理コンソールの手順書](console.md) 2 章）。
+`console serve` は、台帳が無い・actor の登録ファイルが壊れている（権限が 0600 でないなど）・`--as` が未登録か agent・service を指すと起動せず、終了コードで止まります。人の actor が無い・複数あるだけなら閲覧のみで起動し、操作は理由と直し方つきで無効になります（[管理コンソールの手順書](console.md) 2 章）。
 
 | コマンド | 印 | 根拠・注意 |
 |---|---|---|
 | `make console-setup` | △ | 依存の取得（ネットワーク。`npm ci --ignore-scripts`）。人が行う |
-| `make console-build` | △ | `console/dist` を作る（Node が要る）。M7 の記録では未実行。dist が無いと画面は出ない（下の注意） |
-| `uv run factory console serve` | ◎ | `http://127.0.0.1:8300/` で起動する（loopback だけ）。台帳が無い・登録ファイルが壊れていると起動せず、終了 4 で止まる。actor が無いだけなら、既定の閲覧では起動する（`--require-login` のときだけ `no_actors`。コードの記述による△。2 章の表） |
+| `make console-build` | △ | `console/dist` を作る（Node が要る）。実行の記録は無い。dist が無いと画面は出ない（下の注意） |
+| `uv run factory console serve` | ◎ | `http://127.0.0.1:8300/` で起動する（loopback だけ）。台帳が無い・登録ファイルが壊れていると起動せず、終了 4 で止まる。人の actor が無い・複数あるときは閲覧のみで起動する（コードの記述による△。2 章の表） |
+| `uv run factory console serve --as <actor-id>` | △ | 操作の主体を固定する。未登録・agent・service の id は、起動を拒否する（終了 4）。実機の記録は無い（試験は `tests/integration/test_y20_console_open.py`） |
 | `uv run factory console serve --port 8310` | ○ | 別の port で起動する。同じ port が使用中なら、何も変えずに終了 5（`port_busy`）（記録 C19） |
-| `uv run factory permit actor-add --actor-id <actor-id> --role business_owner` | ○ | 非対話の実行は終了 64 で拒否（記録）。token は一度だけ表示され、対話端末でだけ作れる。同じ actor に既存の token があると、`create a new token for <id> (<role>)? an existing one stops working [y/N]` と確認される。yes にすると既存の token は使えなくなる（記録の表示文言。○） |
+| `uv run factory permit actor-add --actor-id <actor-id> --role business_owner` | ○ | 非対話の実行は終了 64 で拒否（記録）。token は一度だけ表示され、対話端末でだけ作れる。同じ actor に既存の token があると、`create a new token for <id> (<role>)? an existing one stops working [y/N]` と確認される。yes にすると既存の token は使えなくなる（記録の表示文言。○）。コンソールはこの token を使わない |
 
-**期待される結果**：ブラウザで開くと（ログインなしで）、概要の画面が読取り専用で出ます。操作するときだけ「Sign in」から actor の token でログインします（`--require-login` で起動した場合は、閲覧にもログインが要ります）。ログイン後の session は、操作がないまま 900 秒（15 分）、またはログインから 3600 秒（60 分）で失効します。先に来た方で切れます（○：ログインの応答の `expires_in_s` は 899）。
+**期待される結果**：ブラウザで開くと、ログインなしで Getting Started と概要の画面が出ます。画面の上の帯が、操作の主体を示します（「Operations are open: they run as …」、または「Read-only」と、理由と直し方）。
 
 **注意**：
 
-- `console/dist`（ビルド済みの画面）が無いと、`http://127.0.0.1:8300/` は HTML ではなく `{"error":"not_found","reasons":["no such resource"]}` の 404（JSON）を返し、画面は出ません（`--require-login` で起動した場合は 401）。先に `make console-build` で作ります（△：M7 の記録では未実行）。
-- 閲覧はログイン不要です。操作するときだけ「Sign in」から actor の token を貼り付けます。token はブラウザに保存されません。`--require-login` で起動した場合は、閲覧にもログインが要ります。
-- **agent と service の role は読取り専用**です。操作は、人の role（`business_owner`・`data_owner`・`model_operator`・`factory_admin`・`reviewer`・`evaluation_owner`）だけができます（○：agent の token で kill switch の停止を送ると 403 `read_only_role`）。
+- `console/dist`（ビルド済みの画面）が無いと、`http://127.0.0.1:8300/` は HTML ではなく `{"error":"not_found","reasons":["no such resource"]}` の 404（JSON）を返し、画面は出ません。先に `make console-build` で作ります（△：実行の記録は無い）。
+- **agent と service の role は主体になれません**（起動を拒否します）。ただし、agent の `curl` を含む任意のローカルプロセスは、解決済みの主体として操作できます（[管理コンソールの手順書](console.md) の 3 章）。
+- 履歴（M7 の記録。トークンでログインする時代の結果で、M9 で廃止したため現在の動作ではありません）：agent の token で kill switch の停止を送ると 403 `read_only_role` になった。
+- 操作の主体の役割：停止・解除・取消は `model_operator` または `factory_admin`、review の保留・却下は `reviewer`。役割の表（`contracts/policy/operations.yaml`）は変えていません。
+- **`--role business_owner` で登録した actor は、コンソールの主体として解決されますが、5 つの操作はすべて 403 になります**（`business_owner` は permit の審査の役割です）。コンソールで操作するには、`model_operator`・`factory_admin`（停止・解除・取消）または `reviewer`（review）の人の actor を登録してください。
 
-**画面**：概要、ケース、モデル／候補、release／配備、推論、非同期 job（Inference jobs）、監視・人（Monitoring and review）、台帳、pipeline、探索、開発、操作（Operations）の 12 画面です。操作は「操作」の画面だけにあります。
+**画面**：Getting Started、概要、ケース、モデル／候補、release／配備、推論、非同期 job（Inference jobs）、監視・人（Monitoring and review）、台帳、pipeline、探索、開発、操作（Operations）の 13 画面です。操作は「操作」の画面だけにあります。Project（ケース）と Model の選択は、画面の上部にあり、URL の問い合わせだけに保存されます。
 
 **表示する・表示しないもの**：
 
@@ -276,7 +282,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 | 未測定の値（理由つき）。未測定を 0 と表示しない | 秘密、token |
 | 探索の dev 値（「楽観的」と常に表示） | 受入データ（holdout） |
 
-**操作**：kill switch の停止と解除、job の取消、workflow の取消、permit の確認・発行・失効、review の保留・却下。操作のたびに、actor の token をもう一度入力します。違う token は `reauthentication_failed`（403）になります。
+**操作**：kill switch の停止と解除、job の取消、workflow の取消、review の保留・却下。操作の前に確認の段があり、確認の段の説明は操作ごとのチップで読めます。permit の発行・失効は、コンソールに無く、`uv run factory permit issue`・`uv run factory permit revoke`（CLI）と、`uv run factory permit serve` の審査画面（:8200）で行います。
 
 **もっと詳しく**：[管理コンソールの手順書](console.md)、[管理コンソールの設計](../../design/17-management-console.md)。
 
@@ -409,7 +415,8 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 | worker が無いのに学習を開始 | `uv run factory temporal run anomaly` | 1 | `[worker_not_running] no worker is running; factory temporal worker --detach`（◎） | `uv run factory temporal worker --detach`（§1.1） |
 | serve の port が使用中 | `uv run factory serve --candidate <digest> --port 8105` | 75 | `serving: refused to start: port 8105 on 127.0.0.1 is already in use` | 別の `--port`。75 は `waiting_human` と同じ値 |
 | console の port が使用中 | `uv run factory console serve`（2 つ目） | 5 | `console refused: reason=port_busy: 127.0.0.1:8300 is already in use; nothing was changed` | `--port 8310` |
-| console に actor が無い | `uv run factory console serve --require-login` | 4 | `no_actors`（actor の登録が無い）（△：コードの記述）。既定の閲覧モードでは起動し、起動時に「閲覧のみ」と案内する | 操作したいなら `uv run factory permit actor-add --actor-id <id> --role <role>`（対話端末で）。再起動は要らない |
+| console に人の actor が無い | `uv run factory console serve` | 0（閲覧のみで起動） | 起動の行に `READ-ONLY: no operating subject` と出る。操作の画面の部品は無効で、理由と直し方が出る | 操作したいなら `uv run factory permit actor-add --actor-id <id> --role <role>`（対話端末で）を実行し、`uv run factory console serve --as <id>` で起動し直す |
+| console の `--as` が未登録（または agent） | `uv run factory console serve --as <id>` | 4 | `subject_unknown`（または `subject_not_human`）。起動を拒否する | 登録済みの人の actor の id を指定する |
 | console の台帳が無い | `uv run factory console serve` | 4 | `ledger_missing`（台帳が無い）（△：コードの記述） | `make setup PROFILE=lite` を実行してから、もう一度 |
 | 取得していないデータ | `uv run factory pipeline run --case nlp` | 1 | `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist` | `make fetch CASE=nlp`（ネットワーク） |
 | `--case all` | `uv run factory pipeline run` に `--case all` を渡す | 1 | `pipeline request invalid: PipelineSpecError: case 'all' has no default params; give a params file` | 1 ケースずつ実行する（`--help` の `all` という表記は誤解を招く） |
@@ -423,7 +430,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 | 非対話で actor を作る | `uv run factory permit actor-add --actor-id <actor-id> --role business_owner`（パイプ経由など） | 64 | `actor-add shows a token once and needs an interactive terminal` | 自分の端末で実行する |
 | `/v1/jobs` に token が無い | `curl -X POST http://127.0.0.1:8101/v1/jobs` | 401 | `{"error":"unauthorized","detail":"a valid actor token is required (Authorization: Bearer ...)"}` | `Authorization: Bearer <actor token>` を付ける |
 | router が無いのに job の結果を得る | `curl http://127.0.0.1:8101/v1/jobs/<job_id>` | 200（状態は failed） | `failed`・`upstream_unavailable`・HTTP 503 | release 済みの router が要る（§4.2） |
-| console の画面が出ない | ブラウザで `http://127.0.0.1:8300/` | 404（`--require-login` では 401） | `{"error": "not_found", "reasons": ["no such resource"]}`（`console/dist` が無い） | `console/dist` を作る（`make console-build`、§5） |
+| console の画面が出ない | ブラウザで `http://127.0.0.1:8300/` | 404 | `{"error": "not_found", "reasons": ["no such resource"]}`（`console/dist` が無い） | `console/dist` を作る（`make console-build`、§5） |
 | 探索の再現が成り立たない | `uv run factory tune report --request <request-id> --reproduce` | 2 | `not_reproducible`、`no trial was told a value: there is nothing to reproduce from` | 完了した試行を 1 件以上作る。`--max-trials 1` では必ず 2（§2） |
 | 常駐の Temporal が残る | `uv run factory stop --reason "<理由>"` の後 | 0 | `temporal status` が running のまま | `uv run factory temporal worker --stop` と `uv run factory temporal stop`（§1.2） |
 

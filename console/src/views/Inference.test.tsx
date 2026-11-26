@@ -50,7 +50,7 @@ describe("Inference", () => {
 
   it.each([
     [503, "unavailable"],
-    [401, "unauthenticated"],
+    [500, "server"],
     [408, "timeout"],
     [403, "forbidden"],
     [422, "invalid"],

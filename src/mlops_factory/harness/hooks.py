@@ -11,6 +11,14 @@ Design (docs/dev/adr/0006-claude-adapter-and-hooks.md):
 - Loop mode only (`.factory/runtime/active_task.json` with mode=loop): writes are
   checked with the C02 decision function against the task's allowed paths and
   protected paths, and Stop requires passing evidence from the current snapshot.
+- Always enforced, Bash: an agent's command that sends a request to the management console's write API
+  (`/api/operations/...`) with an HTTP client or a script interpreter is refused (Y20, ADR-0073 decision 7).
+  THIS IS AN AUXILIARY REFUSAL, NOT A GUARANTEE (CLAUDE.md §3: hooks are supplementary): the console has no
+  login, so anything on this Mac that can reach its loopback port can operate it, and a command can reach it
+  in ways a text match cannot see (a script file, string concatenation, another client). The controls that
+  hold stay in the console and the controller: Host, Origin and CSRF checks, the operating subject's human
+  role through `policy.decide`, the audit intent row, and the audit itself (`via=console_open`), which is
+  where a self-approval would be found after the fact.
 - Re-entry guard: a hook never runs nested inside another hook, and never starts
   Claude or training.
 """
@@ -58,7 +66,48 @@ BASH_LOOP_DENY = (
     "--dangerously-skip-permissions",
     ".env",
 )
+# The console's write routes (`console/routes/operations.py`). A mention of this prefix in a command that also
+# runs an HTTP client (curl, wget, httpie ...), or an interpreter whose script names a network library, is
+# treated as an attempt to operate the console (auxiliary: see the module docstring). An interpreter alone is
+# not enough: developers edit files with `python - <<EOF` scripts that quote route names (H02-R1).
+CONSOLE_WRITE_API = re.compile(r"/api/operations(?:/|\b)")
+_LEAD = r"^\s*(?:\w+=\S*\s+)*(?:(?:sudo|command|exec|time|nohup|env(?:\s+\w+=\S*)*)\s+)*"
+CONSOLE_HTTP_CLIENT = re.compile(_LEAD + r"(?:\S*/)?(?:curl|wget|http|https|xh|ncat|nc|telnet|socat)(?:\s|$)")
+CONSOLE_SCRIPT_CLIENT = re.compile(
+    _LEAD
+    + r"(?:uv\s+run\s+(?:--\S+\s+)*)*(?:\S*/)?(?:python[0-9.]*|node|deno|bun|perl|ruby|php|pwsh)(?:\s|$)"
+)
+NETWORK_LIBRARY = re.compile(
+    r"\b(?:requests|httpx|urllib|http\.client|HTTPConnection|HTTPSConnection|aiohttp|urlopen|fetch|axios"
+    r"|XMLHttpRequest|socket|Net::HTTP|LWP|curl_init)\b"
+)
 MAX_CONTEXT = 9000
+
+
+def console_write_attempt(cmd: str) -> bool:
+    """A HINT, not a boundary: whether a Bash command looks like a request to the console's write API.
+
+    It says yes when the command names `/api/operations` and either (a) one of its simple commands is an HTTP
+    client (curl, wget, httpie ...) and that same simple command names the route (a backslash-newline
+    continuation is one command), or (b) one is a script interpreter and the command (a heredoc or `-c` text)
+    names a network library.
+
+    What it does NOT catch, by design and by lack of effort: `bash -c '...'`, `sh -c`, `eval`, `xargs curl`,
+    `env curl` after another word, `find -exec`, a script file that is run, a python or node program that
+    calls a shell, a route built from pieces, any other client or language, and anything that does not
+    spell the route in the command text. False positives exist too: a developer command that quotes the
+    route next to a network word (a test script that imports `httpx`, a heredoc that edits a file mentioning
+    `fetch`) is denied; the Edit and Write tools, which this hook does not screen for this, are the way
+    around it. Do not treat a `False` as safe or make this a security boundary: the console's own checks and
+    its audit are."""
+    if CONSOLE_WRITE_API.search(cmd) is None:
+        return False
+    segments = re.split(r"&&|\|\||[;|\n(`]", cmd.replace("\\\n", " "))
+    if any(CONSOLE_HTTP_CLIENT.search(seg) and CONSOLE_WRITE_API.search(seg) for seg in segments):
+        return True
+    return NETWORK_LIBRARY.search(cmd) is not None and any(
+        CONSOLE_SCRIPT_CLIENT.search(seg) for seg in segments
+    )
 
 
 def _root(payload: dict[str, Any]) -> Path:
@@ -162,6 +211,12 @@ def pre_tool_use(payload: dict[str, Any], root: Path) -> dict[str, Any] | None:
         segments = re.split(r"&&|\|\||[;|\n]", cmd)  # each simple command of a pipeline/list
         if any(BASH_ALWAYS_DENY_LINE.search(seg) for seg in segments):
             return _deny("starting Claude with --dangerously-skip-permissions is not allowed")
+        if console_write_attempt(cmd):
+            return _deny(
+                "the agent does not call the console's write API (/api/operations/...): stop, resume, cancel "
+                "and review are a person's operations (use the console screen or the CLI). Auxiliary "
+                "refusal: the console's own checks and its audit stand regardless (ADR-0073)"
+            )
         if loop:
             for frag in BASH_LOOP_DENY:
                 if frag in cmd:

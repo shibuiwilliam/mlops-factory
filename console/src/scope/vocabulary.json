@@ -1,0 +1,8 @@
+{
+  "anomaly": ["robust-distance", "iforest"],
+  "fraud": ["amount-rule", "logreg-weighted", "hgb-weighted", "xgboost", "lightgbm"],
+  "forecast": ["seasonal-naive", "hgb-lag", "xgboost", "lightgbm"],
+  "recommendation": ["popularity", "item-cosine", "svd-32"],
+  "vision": ["linear-pixels", "small-cnn", "mobilenetv3-transfer"],
+  "nlp": ["tfidf-logreg", "minilm-logreg"]
+}

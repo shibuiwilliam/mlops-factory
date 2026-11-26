@@ -2,13 +2,13 @@
   "schema_version": "factory.evidence/v1",
   "task": "Y03",
   "kind": "verify",
-  "task_spec_digest": "sha256:601833af723cc680853a51476095fa65d1bd9f4350b9dc2f523f208fbd044103",
-  "source_digest": "sha256:90eaa17b6cc98cac36adea7b9ba3367d15cc93a5e0695cffb17553ee8f45c175",
-  "code_digest": "sha256:c1096054288f871214fc36fe92aa6395e9bb983e8bf603ba4f2108af19489a13",
-  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "task_spec_digest": "sha256:489bc64f10d20351a6ee8d40c6c33418997bf516ef51618c72c1ed5b23f6fb1a",
+  "source_digest": "sha256:f1698b29afd4ea2c949d85ff5432feb40f65688c22e8e7429b6621dbed959886",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
   "git_dirty": true,
-  "started_at": "2026-11-20T22:12:47.797052Z",
-  "ended_at": "2026-11-20T22:13:18.859332Z",
+  "started_at": "2026-11-26T13:10:39.913133Z",
+  "ended_at": "2026-11-26T13:14:54.349782Z",
   "commands": [
     {
       "name": "pytest",
@@ -25,11 +25,11 @@
         "4",
         "tests/unit/test_y03_web_scaffold.py",
         "tests/integration/test_y03_web_build.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp12jcenol/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp2tukm36s/report-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 24.936,
-      "log_ref": ".factory/evidence/Y03/logs/20261120T221247797052-7d1e4b68-0-pytest.log"
+      "duration_seconds": 197.888,
+      "log_ref": ".factory/evidence/Y03/logs/20261126T131039913133-c67bf881-0-pytest.log"
     },
     {
       "name": "factory console-check",
@@ -40,16 +40,16 @@
         "console-check"
       ],
       "exit_code": 0,
-      "duration_seconds": 5.495,
-      "log_ref": ".factory/evidence/Y03/logs/20261120T221247797052-7d1e4b68-1-factory-console-check.log"
+      "duration_seconds": 55.552,
+      "log_ref": ".factory/evidence/Y03/logs/20261126T131039913133-c67bf881-1-factory-console-check.log"
     }
   ],
   "scenarios": [
     {
       "id": "Y03-S1",
       "status": "pass",
-      "tests_matched": 108,
-      "tests_passed": 108,
+      "tests_matched": 109,
+      "tests_passed": 109,
       "not_passed": [],
       "unmatched_checks": []
     },
@@ -64,8 +64,8 @@
     {
       "id": "Y03-S3",
       "status": "pass",
-      "tests_matched": 108,
-      "tests_passed": 108,
+      "tests_matched": 109,
+      "tests_passed": 109,
       "not_passed": [],
       "unmatched_checks": []
     }
@@ -76,9 +76,9 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 30.934,
-    "cpu_seconds": 135.733,
-    "tests": 137.0
+    "wall_seconds": 254.306,
+    "cpu_seconds": 1903.846,
+    "tests": 138.0
   },
   "selection": [
     {
@@ -97,5 +97,5 @@
   ],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/Y03/verify-20261120T221318859332Z-423c21f3.json"
+  "local_evidence_ref": ".factory/evidence/Y03/verify-20261126T131454349782Z-9db546d6.json"
 }

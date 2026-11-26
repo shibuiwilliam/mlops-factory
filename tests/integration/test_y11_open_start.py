@@ -1,21 +1,22 @@
-"""Y11-S1: a console with no actor registered starts, shows everything, and signs nobody in.
+"""Y11-S1 under the no-login contract (Y20, ADR-0073): a console with no actor registered starts, shows
+everything, and operates nothing.
 
 The project is the one `factory console-e2e` builds (`console.e2echeck.build_fixture_project`), with its actor
 registry then removed (no file) or replaced by a registry with no actor (an empty one). The server is a real
-`factory console serve` child process (uvicorn on a loopback port, the default mode), spoken to over HTTP:
+`factory console serve` child process (uvicorn on a loopback port), spoken to over HTTP:
 
-- it starts, and says on its start-up line that nobody can sign in yet and how to register an actor;
-- every GET route of its OpenAPI document (and the hidden document itself) is 200 with no session, and
-  `/api/me` is the anonymous viewer;
-- the login is the 401 `invalid_credentials` of any wrong token, even for a well-formed token that was
-  registered before the registry was emptied (the same body as on a console that has actors);
-- a write is 401 with an Origin and 403 without one, and nothing in the ledger changes;
-- an actor registered afterwards (`approval.tokens.register_actor`, what `factory permit actor-add` calls)
-  signs in WITHOUT a restart, `/api/me` is authenticated, and a human's operation (the kill switch stop and
-  resume of Y06) is carried out; a registry that is loosened or corrupted afterwards makes the login 503 and
-  every write fail closed while reads stay anonymous;
+- it starts, and says on its start-up line that it is READ-ONLY, that there is no login, and how to register
+  an actor (then restart: the operating subject is resolved once, at the start);
+- every GET route of its OpenAPI document (and the hidden document itself) is 200 with nothing, and `/api/me`
+  says nobody can operate and why;
+- a write is refused (Origin first, then the CSRF value, then `no_operating_subject`) and nothing in the
+  ledger changes; there is no login to try;
+- an actor registered afterwards (`approval.tokens.register_actor`, what `factory permit actor-add` calls) is
+  NOT used by the running console; a restart picks it up as the operating subject, and a human's operation
+  (the kill switch stop and resume of Y06) is carried out as that actor with `via=console_open` in the audit;
+  a registry that is loosened or corrupted afterwards makes every write fail closed while reads stay open;
 - a registry that exists but is corrupt or not 0600 still stops the server from starting (exit 4 with its
-  reason), and `--require-login` without an actor exits 4 with `no_actors`.
+  reason), and so does `--as` an unregistered, agent or service actor; `--require-login` does not exist.
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ from mlops_factory.contracts.base import Role
 from mlops_factory.paths import FactoryPaths
 
 EMPTY = json.dumps({"schema_version": "factory.approval.actors/v1", "actors": {}})
-VIEWING_ONLY = "no actor is registered: viewing only"
+READ_ONLY = "READ-ONLY"
 
 
 # ----------------------------------------------------------------------------- the project and the server
@@ -164,10 +165,32 @@ def read_paths(c: httpx.Client, world: e2e.FixtureProject) -> list[str]:
     doc = c.get("/api/openapi.json")
     assert doc.status_code == 200
     paths = sorted(p for p, ops in doc.json()["paths"].items() if "get" in ops)
+    from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
+
     out = ["/api/openapi.json"]
     for path in paths:
         if "{digest}" in path:
             out += [path.replace("{digest}", d) for d in world.candidates]
+        elif "{" in path:
+            # a route addressed by an id (`by_id`: Y18 six detail routes), with a real id of the fixture
+            assert ROUTE_CLASSES[path] == "by_id", f"{path}: a templated route that is not addressed by an id"
+            conn = sqlite3.connect(world.paths.control_db)
+            try:
+                job = conn.execute("SELECT job_id FROM jobs ORDER BY created_at LIMIT 1").fetchone()[0]
+            finally:
+                conn.close()
+            ids = {
+                "{case}": "anomaly",
+                "{release}": world.release_id,
+                "{permit}": world.permits["fresh"],
+                "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+                "{request}": "req-y07-forecast",
+                "{job}": job,
+            }
+            for placeholder, value in ids.items():
+                path = path.replace(placeholder, value)
+            assert "{" not in path, path
+            out.append(path)
         else:
             out.append(path)
     return out
@@ -196,123 +219,113 @@ def ledger_counts(paths: FactoryPaths) -> dict[str, int]:
 # ----------------------------------------------------------------------------- S1
 
 
+STOP = "/api/operations/kill-switch/stop"
+RESUME = "/api/operations/kill-switch/resume"
+
+
+def audit_rows(paths: FactoryPaths) -> list[tuple[str, str, str | None, str | None]]:
+    from mlops_factory.approval.audit import AuditTrail
+    from mlops_factory.control.db import connect
+
+    conn = connect(paths.control_db)
+    try:
+        return [(e.kind, e.outcome, e.actor_id, e.detail.get("via")) for e in AuditTrail(conn).entries()]
+    finally:
+        conn.close()
+
+
 @pytest.mark.parametrize("state", ["missing", "empty"])
-def test_a_console_without_actors_starts_shows_everything_and_signs_nobody_in(
+def test_a_console_without_actors_starts_shows_everything_and_operates_nothing(
     world: e2e.FixtureProject, state: str
 ) -> None:
-    base_token = world.tokens[
-        "human"
-    ]  # a real, well-formed token: it was registered, then the registry emptied
+    base_token = world.tokens["human"]  # a real, well-formed token: registered, then the registry emptied
     without_actors(world.paths, state)
     before = ledger_counts(world.paths)
+    rows_before = audit_rows(world.paths)
     with console(world.root) as run, run.client() as c:
-        # every read is open and 200 (/api/csrf belongs to a session: the viewer has none)
+        # every read is open and 200
         paths = read_paths(c, world)
         assert len(paths) >= 20, paths
-        seen = 0
         for path in paths:
-            if path == "/api/csrf":
-                continue
             r = c.get(path)
             assert r.status_code == 200, (path, r.status_code, r.text[:200])
-            assert "set-cookie" not in r.headers, path
-            seen += 1
-        assert seen >= 20
-        assert c.get("/api/csrf").status_code == 401
+            assert ("set-cookie" in r.headers) == (path == "/api/csrf"), path  # the CSRF value's own cookie
         me = c.get("/api/me").json()
-        assert me["authenticated"] is False and me["read_only"] is True and me["role"] is None
-        # the login: 401 `invalid_credentials` for a registered-before token and any wrong one, no cookie,
-        # and the answer a console with actors gives to a wrong token (checked below)
-        answers = []
-        for token in (base_token, "fct_" + "Z" * 43, "x"):
-            r = c.post("/api/session", json={"token": token}, headers={"Origin": run.base})
-            assert r.status_code == 401 and r.json()["error"] == "invalid_credentials", (token, r.text)
-            assert "set-cookie" not in r.headers
-            answers.append((r.status_code, r.json(), r.headers["content-type"], r.headers["cache-control"]))
-        assert len({json.dumps(a, sort_keys=True) for a in answers}) == 1
-        # writes: anonymous 401 with the Origin, the Origin check's 403 without it; nothing changes
-        stop = "/api/operations/kill-switch/stop"
-        body = {"token": base_token, "request_id": "y11-anon-0001", "reason": "nobody signed in"}
-        assert c.post(stop, json=body, headers={"Origin": run.base}).status_code == 401
-        assert c.post(stop, json=body).status_code == 403
-        assert c.post(stop, json=body, headers={"Origin": "http://evil.example"}).status_code == 403
-        assert c.delete("/api/session", headers={"Origin": run.base}).status_code == 401
+        assert me["can_operate"] is False and me["read_only"] is True and me["role"] is None
+        assert me["reason"] == "no_actor_registered" and me["remedies"] == ["factory permit actor-add"]
+        # writes: the Origin check, then the CSRF value, then the missing subject; nothing changes
+        body = {"request_id": "y11-nobody-0001", "reason": "nobody can operate"}
+        assert c.post(STOP, json=body).status_code == 403
+        assert c.post(STOP, json=body, headers={"Origin": "http://evil.example"}).status_code == 403
+        assert c.post(STOP, json=body, headers={"Origin": run.base}).json()["error"] == "csrf_invalid"
+        csrf = c.get("/api/csrf").json()["csrf"]
+        r = c.post(STOP, json=body, headers={"Origin": run.base, "X-CSRF-Token": csrf})
+        assert r.status_code == 403 and r.json()["error"] == "no_operating_subject"
+        assert any("factory permit actor-add" in x for x in r.json()["reasons"])
+        # there is no login, with a token that was registered before the registry was emptied or any other
+        for token in (base_token, "fct_" + "Z" * 43):
+            r = c.post(
+                "/api/session", json={"token": token}, headers={"Origin": run.base, "X-CSRF-Token": csrf}
+            )
+            assert r.status_code in (403, 404, 405) and "set-cookie" not in r.headers
+            assert token not in r.text
         assert flag_value(world.paths) in (None, "0")
-    assert VIEWING_ONLY in run.err and "factory permit actor-add" in run.err
-    assert "reading is open without a login" in run.err and "loopback only" in run.err
+    assert READ_ONLY in run.err and "factory permit actor-add" in run.err
+    assert "no login" in run.err and "loopback only" in run.err
     for secret in world.tokens.values():
         assert secret not in run.out and secret not in run.err
     after = ledger_counts(world.paths)
-    # the only rows added are audit rows of the failed logins (a console_login deny each), no operation
-    assert after["events"] == before["events"]
-    assert 1 <= after["audit"] - before["audit"] <= 3
-
-    # a console that HAS actors answers a wrong token with the same status and body (it cannot be told empty)
-    reg = registry_path(world.paths)
-    reg.unlink(missing_ok=True)
-    register_actor(world.paths, "someone", Role.reviewer)
-    with console(world.root) as populated, populated.client() as c2:
-        r = c2.post("/api/session", json={"token": "fct_" + "Z" * 43}, headers={"Origin": populated.base})
-    assert (r.status_code, r.json(), r.headers["content-type"], r.headers["cache-control"]) == (
-        answers[0][0],
-        answers[0][1],
-        answers[0][2],
-        answers[0][3],
-    )
-    assert VIEWING_ONLY not in populated.err and "actor-add" not in populated.err
+    assert after["events"] == before["events"]  # no operation
+    added = audit_rows(world.paths)[len(rows_before) :]
+    assert added and {(k, o, a) for k, o, a, _ in added} <= {
+        ("console_refused", "deny", None),
+        ("console_audit_summary", "recorded", None),
+    }, added
 
 
-def test_an_actor_registered_after_the_start_signs_in_and_operates_without_a_restart(
-    world: e2e.FixtureProject,
-) -> None:
+def test_an_actor_registered_after_the_start_is_used_only_after_a_restart(world: e2e.FixtureProject) -> None:
     without_actors(world.paths, "missing")
+    rows_before = audit_rows(world.paths)
     with console(world.root) as run, run.client() as c:
         origin = {"Origin": run.base}
-        assert c.get("/api/me").json()["authenticated"] is False
-        denied = c.post("/api/session", json={"token": "fct_" + "Q" * 43}, headers=origin)
-        assert denied.status_code == 401
+        assert c.get("/api/me").json()["can_operate"] is False
         # `factory permit actor-add` creates the registry (0600) while the console runs
         token = register_actor(world.paths, "late-admin", Role.factory_admin)
         assert registry_path(world.paths).stat().st_mode & 0o077 == 0
-        ok = c.post("/api/session", json={"token": token}, headers=origin)
-        assert ok.status_code == 200, ok.text
-        assert ok.json()["actor_id"] == "late-admin" and ok.json()["authenticated"] is True
-        assert ok.json()["read_only"] is False and "httponly" in ok.headers["set-cookie"].lower()
         me = c.get("/api/me").json()
-        assert me["authenticated"] is True and me["role"] == "factory_admin"
+        assert (
+            me["can_operate"] is False and me["reason"] == "no_actor_registered"
+        )  # resolved once, at the start
+        csrf = c.get("/api/csrf").json()["csrf"]
+        body = {"request_id": "y11-late-0001", "reason": "registered after the start"}
+        r = c.post(STOP, json=body, headers={**origin, "X-CSRF-Token": csrf})
+        assert r.status_code == 403 and r.json()["error"] == "no_operating_subject"
+        assert flag_value(world.paths) in (None, "0")
+    # a restart: the one human is the operating subject
+    with console(world.root) as again, again.client() as c:
+        origin = {"Origin": again.base}
+        me = c.get("/api/me").json()
+        assert (me["can_operate"], me["actor_id"], me["role"]) == (True, "late-admin", "factory_admin")
         csrf = c.get("/api/csrf").json()["csrf"]
         headers = {**origin, "X-CSRF-Token": csrf}
         # a human's operation (Y06) works as it did: the kill switch is set, then cleared
         stop = c.post(
-            "/api/operations/kill-switch/stop",
-            json={"token": token, "request_id": "y11-late-0001", "reason": "registered after the start"},
-            headers=headers,
+            STOP, json={"request_id": "y11-late-0002", "reason": "after the restart"}, headers=headers
         )
         assert stop.status_code == 200 and stop.json()["outcome"] == "done", stop.text
         assert flag_value(world.paths) == "1"
         resume = c.post(
-            "/api/operations/kill-switch/resume",
-            json={"token": token, "request_id": "y11-late-0002", "reason": "checked after the start"},
+            RESUME,
+            json={"request_id": "y11-late-0003", "reason": "checked after the restart"},
             headers=headers,
         )
         assert resume.status_code == 200 and resume.json()["outcome"] == "done", resume.text
         assert flag_value(world.paths) == "0"
-        # a wrong token is still refused, and an anonymous write still is
-        c2 = run.client()
-        try:
-            wrong = c2.post("/api/session", json={"token": "fct_" + "Q" * 43}, headers=origin)
-            assert wrong.status_code == 401 and wrong.json()["error"] == "invalid_credentials"
-            anon = c2.post(
-                "/api/operations/kill-switch/stop",
-                json={"token": token, "request_id": "y11-late-0003", "reason": "no session"},
-                headers=origin,
-            )
-            assert anon.status_code == 401
-        finally:
-            c2.close()
-        assert flag_value(world.paths) == "0"
-    assert VIEWING_ONLY in run.err
-    assert token not in run.err and token not in run.out
+    assert READ_ONLY in run.err and "operations run as late-admin (factory_admin)" in again.err
+    for text in (run.err, run.out, again.err, again.out):
+        assert token not in text
+    done = [r for r in audit_rows(world.paths)[len(rows_before) :] if r[0] == "console_action"]
+    assert [(o, a, via) for _, o, a, via in done] == [("allow", "late-admin", "console_open")] * 2
 
 
 @pytest.mark.parametrize("how", ["loose", "corrupt"])
@@ -320,28 +333,24 @@ def test_a_registry_that_goes_bad_while_the_console_runs_fails_closed_and_reads_
     world: e2e.FixtureProject, how: str
 ) -> None:
     without_actors(world.paths, "missing")
+    register_actor(world.paths, "late-admin", Role.factory_admin)  # the one human: the operating subject
     with console(world.root) as run, run.client() as c:
         origin = {"Origin": run.base}
-        token = register_actor(world.paths, "late-admin", Role.factory_admin)
-        assert c.post("/api/session", json={"token": token}, headers=origin).status_code == 200
+        assert c.get("/api/me").json()["actor_id"] == "late-admin"
         csrf = c.get("/api/csrf").json()["csrf"]
         reg = registry_path(world.paths)
         if how == "loose":
             os.chmod(reg, 0o644)
         else:
             reg.write_text("{ not json", encoding="utf-8")
-        body = {"token": token, "request_id": "y11-bad-0001", "reason": "registry went bad"}
-        w = c.post("/api/operations/kill-switch/stop", json=body, headers={**origin, "X-CSRF-Token": csrf})
+        body = {"request_id": "y11-bad-0001", "reason": "registry went bad"}
+        w = c.post(STOP, json=body, headers={**origin, "X-CSRF-Token": csrf})
         assert w.status_code == 503 and w.json()["error"] == "registry_unavailable", w.text
         assert flag_value(world.paths) in (None, "0")
-        with run.client() as fresh:
-            login = fresh.post("/api/session", json={"token": token}, headers=origin)
-            assert login.status_code == 503 and "set-cookie" not in login.headers
-            me = fresh.get("/api/me")
-            assert me.status_code == 200 and me.json()["authenticated"] is False
-            assert fresh.get("/api/overview").status_code == 200  # reads stay anonymous
-        # the same session cookie is not honoured either: it reads as the viewer
-        assert c.get("/api/me").json()["authenticated"] is False
+        me = c.get("/api/me")
+        assert me.status_code == 200 and me.json()["can_operate"] is False
+        assert me.json()["reason"] == "registry_unavailable"
+        assert c.get("/api/overview").status_code == 200  # reads stay open
 
 
 # ----------------------------------------------------------------------------- what still refuses to start
@@ -387,16 +396,31 @@ def test_a_registry_that_exists_but_is_suspect_still_stops_the_start(
     assert "console listening" not in res.stderr
 
 
-@pytest.mark.parametrize("state", ["missing", "empty"])
-def test_require_login_still_needs_an_actor(world: e2e.FixtureProject, state: str) -> None:
-    without_actors(world.paths, state)
-    res = run_serve(world.root, "--require-login")
+@pytest.mark.parametrize(
+    ("who", "code"),
+    [("claude", "subject_not_human"), ("svc", "subject_not_human"), ("nobody", "subject_unknown")],
+)
+def test_as_an_actor_that_cannot_operate_stops_the_start(
+    world: e2e.FixtureProject, who: str, code: str
+) -> None:
+    res = run_serve(world.root, "--as", who)
     assert res.returncode == 4, (res.stdout, res.stderr)
-    assert "reason=no_actors" in res.stderr and "console listening" not in res.stderr
-    # while the default starts (the same project, the same moment)
+    assert f"reason={code}" in res.stderr and "Traceback" not in res.stderr
+    assert "console listening" not in res.stderr
+    for secret in world.tokens.values():
+        assert secret not in res.stdout and secret not in res.stderr
+
+
+def test_require_login_is_not_an_option_any_more(world: e2e.FixtureProject) -> None:
+    res = run_serve(world.root, "--require-login")
+    assert res.returncode == 2 and "console listening" not in res.stderr  # a usage error
+    # while the project (three human actors, no `--as`) starts read-only, and `--as` chooses one
     with console(world.root) as run, run.client() as c:
-        assert c.get("/api/me").status_code == 200
-    assert VIEWING_ONLY in run.err
+        assert c.get("/api/me").json()["reason"] == "several_human_actors"
+    assert READ_ONLY in run.err and "--as <actor-id>" in run.err
+    with console(world.root, "--as", "operator") as chosen, chosen.client() as c:
+        assert c.get("/api/me").json()["actor_id"] == "operator"
+    assert "operations run as operator (model_operator)" in chosen.err
 
 
 def test_no_ledger_still_stops_the_start_without_actors(tmp_path: Path) -> None:

@@ -78,7 +78,7 @@ describe("read calls", () => {
 
   it("map the console's refusals to named kinds", async () => {
     for (const [status, kind] of [
-      [401, "unauthenticated"],
+      [401, "unexpected"], // there is no login: a 401 is not an answer this client knows
       [403, "forbidden"],
       [404, "not_found"],
       [408, "timeout"],

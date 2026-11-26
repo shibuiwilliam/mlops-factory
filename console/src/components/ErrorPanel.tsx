@@ -1,10 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { conflictHint, errorTitle, isApiError, type ErrorKind } from "../api/errors";
-import { ME_KEY } from "../queryClient";
 
 const HINT: Readonly<Record<ErrorKind, string>> = {
-  unauthenticated: "Your session has ended or is not valid. Sign in again; nothing below is current.",
-  forbidden: "The console refused this request (origin, CSRF or the role). Nothing was changed.",
+  forbidden: "The console refused this request (host, origin, CSRF value, no operating actor or the operation policy). Nothing was changed.",
   timeout: "The console did not answer in time (HTTP 408). What is shown, if anything, is not current.",
   invalid: "The request was not valid for the console (HTTP 422); for example a page size above 100.",
   unavailable: "The console cannot read what it needs right now (HTTP 503). Nothing here is a measurement.",
@@ -19,11 +16,10 @@ const HINT: Readonly<Record<ErrorKind, string>> = {
 
 /**
  * An explicit failure of a read: the kind (401, 403, 408, 422, 503, network ...), the status, the machine
- * code and the console's reasons as text. A 401 offers to sign in again. It is never replaced by an
+ * code and the console's reasons as text. It is never replaced by an
  * empty view or by the last success without a stale marker (see `FreshnessBar`).
  */
 export function ErrorPanel({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  const queryClient = useQueryClient();
   if (!isApiError(error)) {
     return (
       <div role="alert" className="notice notice-error" data-kind="unexpected">
@@ -51,16 +47,6 @@ export function ErrorPanel({ error, onRetry }: { error: unknown; onRetry?: () =>
             <li key={index}>{reason}</li>
           ))}
         </ul>
-      ) : null}
-      {error.kind === "unauthenticated" ? (
-        <button
-          type="button"
-          onClick={() => {
-            void queryClient.invalidateQueries({ queryKey: ME_KEY });
-          }}
-        >
-          Sign in again
-        </button>
       ) : null}
       {onRetry ? (
         <button type="button" onClick={onRetry}>

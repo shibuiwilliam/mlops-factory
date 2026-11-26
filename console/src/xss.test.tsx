@@ -74,8 +74,14 @@ function hostileRoutes(): Routes {
 function assertInert(path: string) {
   const w = window as unknown as { pwned?: number };
   expect(w.pwned, path).toBeUndefined();
-  for (const tag of ["img", "script", "svg", "iframe", "object", "embed", "form", "style", "link", "base"]) {
+  for (const tag of ["img", "script", "iframe", "object", "embed", "form", "style", "link", "base"]) {
     expect(document.body.querySelector(tag), `${path}: <${tag}>`).toBeNull();
+  }
+  // Y16/Y17: the one place an `<svg>` may be is the picture of a chart, drawn by the chart frame (the console's own
+  // component, from numbers and escaped text); an `<svg>` anywhere else would be markup that came from somewhere else
+  for (const svg of document.body.querySelectorAll("svg")) {
+    const own = svg.closest("figure.chart[data-chart]") !== null && svg.classList.contains("chart-svg");
+    expect(own, `${path}: an <svg> that is not the picture of a chart`).toBe(true);
   }
   for (const el of document.body.querySelectorAll("*")) {
     for (const attr of el.getAttributeNames()) {
@@ -85,9 +91,18 @@ function assertInert(path: string) {
     }
     const href = el.getAttribute("href");
     if (href !== null) {
-      // only the fixed navigation links of the layout exist; none comes from the API
-      expect(el.closest("nav"), `${path}: link outside the navigation`).not.toBeNull();
       expect(href.startsWith("javascript:")).toBe(false);
+      for (const hostile of [IMG, SCRIPT, JS, ATTR, SVG]) expect(href, `${path}: a hostile string in an address`).not.toContain(hostile);
+      if (el.closest("nav") === null) {
+        // a link outside the navigation is a resource link (Y18): an address of this console built from an id that has the shape
+        // of one (an id that has not is text); it is never an address the API wrote
+        expect(
+          el.hasAttribute("data-resource-kind") || el.hasAttribute("data-list-link") || el.classList.contains("chart-link"),
+          `${path}: a link that is not a resource link`,
+        ).toBe(true);
+        expect(href, `${path}: not an address of this console`).toMatch(/^\/[a-z]/);
+        expect(href.includes("//") || href.includes(":") && !href.startsWith("/models/sha256:"), `${path}: ${href}`).toBe(false);
+      }
     }
   }
 }
@@ -148,9 +163,9 @@ describe("every string the API sends is rendered as text", () => {
     assertInert("/models");
   });
 
-  it("the sign-in error shows a hostile reason as text", async () => {
-    const { fetch } = scriptedFetch({ "GET /api/me": () => json(503, { error: "x_y", reasons: [IMG, JS] }) });
-    renderApp(createApiClient(fetch), "/");
+  it("the failure to read who operations run as shows a hostile reason as text", async () => {
+    const { fetch } = scriptedFetch(readRoutes({ "GET /api/me": () => json(503, { error: "x_y", reasons: [IMG, JS] }) }));
+    renderApp(createApiClient(fetch), "/operations");
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(IMG);
     expect(alert.textContent).toContain(JS);

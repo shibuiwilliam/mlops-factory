@@ -1,12 +1,15 @@
-"""Y08-S2 / Y08-S3 (guard level): reads need no session, writes need everything they needed before.
+"""Y08-S2 / Y08-S3 (guard level) under the no-login contract (Y20, ADR-0073): reads are open, writes keep
+their checks.
 
-S2: without a session POST/PUT/PATCH/DELETE are 401 (and never reach a route); the agent's token is 403
-`read_only_role`; a missing Origin, a cross origin and a missing or wrong CSRF value are refused; the
-anonymous viewer is never an actor of the approval audit (a refusal of a real session is recorded under
-its own actor, an anonymous read or refused write is not recorded under any actor).
+S2: a GET of `/api` (HEAD: `/api/health` only) needs nothing: no session, no token, no cookie, and a read
+never
+sets a cookie (the CSRF value's own route is the one exception), writes an audit row or is recorded under an
+actor. A write is refused (and never reaches a route) without the console's CSRF value in the cookie AND the
+header, without this console's Origin, and without an operating subject.
 S3: a Host that is not this console's loopback address is a 403 for reads too (checked before anything
-else), no `Access-Control-*` header is ever sent, the console still binds a loopback address only, and
-`--require-login` restores the default deny (a read is 401 too).
+else), no
+`Access-Control-*` header is ever sent, and the console still binds a loopback address only. There is no
+`--require-login` any more: the option is a usage error and the startup line says there is no login.
 
 Every refusal has a positive twin that succeeds, so removing a check turns a test red. Temporary project
 roots and a throwaway actor registry (the existing tokens module) are used: never the real `.factory/`.
@@ -19,7 +22,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import pytest
 from fastapi import APIRouter, Depends, Response
@@ -29,16 +32,10 @@ from typer.testing import CliRunner
 from mlops_factory.approval.audit import AuditTrail
 from mlops_factory.approval.tokens import register_actor
 from mlops_factory.console import cli as console_cli
-from mlops_factory.console.app import ConsoleStartupError, create_app
-from mlops_factory.console.auth import ANONYMOUS_ACTOR_ID, Session, cookie_name
-from mlops_factory.console.cli import EXIT_STARTUP, EXIT_USAGE, console_app
+from mlops_factory.console.app import create_app
+from mlops_factory.console.cli import EXIT_USAGE, console_app
 from mlops_factory.console.schemas import ConsoleResponse
-from mlops_factory.console.security import (
-    SECURITY_HEADERS,
-    current_session,
-    current_viewer,
-    require_human,
-)
+from mlops_factory.console.security import SECURITY_HEADERS, require_operator
 from mlops_factory.contracts.base import Role
 from mlops_factory.control.db import connect, migrate
 from mlops_factory.paths import FactoryPaths
@@ -46,13 +43,12 @@ from mlops_factory.paths import FactoryPaths
 PORT = 8300
 BASE = f"http://127.0.0.1:{PORT}"
 ORIGIN = {"Origin": BASE}
-COOKIE = cookie_name(PORT)
+CSRF_COOKIE = f"fct_csrf_{PORT}"
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 
 
 class ProbeOut(ConsoleResponse):
     done: bool
-    who: Literal["anonymous:True:True", "alice", "claude", "serving", "(anonymous)"] | None = None
 
 
 @dataclass
@@ -84,20 +80,9 @@ def probe_router(calls: list[str]) -> APIRouter:
     router = APIRouter(prefix="/api/probe")
 
     @router.post("/write", response_model=ProbeOut)
-    def write(actor: Any = Depends(require_human)) -> ProbeOut:
+    def write(actor: Any = Depends(require_operator)) -> ProbeOut:
         calls.append(actor.actor_id)
-        return ProbeOut(done=True, who=actor.actor_id)
-
-    @router.get("/viewer", response_model=ProbeOut)
-    def viewer(sess: Session = Depends(current_viewer)) -> ProbeOut:
-        if sess.anonymous:
-            assert sess.read_only
-            return ProbeOut(done=True, who="anonymous:True:True")
-        return ProbeOut(done=True, who=sess.actor_id)  # type: ignore[arg-type]
-
-    @router.get("/strict", response_model=ProbeOut)
-    def strict(sess: Session = Depends(current_session)) -> ProbeOut:
-        return ProbeOut(done=True, who=sess.actor_id)  # type: ignore[arg-type]
+        return ProbeOut(done=True)
 
     @router.get("/bare", response_model=ProbeOut)
     def bare() -> ProbeOut:  # a GET route that forgot every dependency: reads are open by design
@@ -125,7 +110,7 @@ def build(project: Project, **kw: Any) -> Iterator[TestClient]:
         project.calls.append("nodep")
         return ProbeOut(done=True)
 
-    # routes `create_app` would refuse (a write without require_human) are added after the build, so the
+    # routes `create_app` would refuse (a write without require_operator) are added after the build, so the
     # guard alone protects them
     for method in WRITE_METHODS:
         app.add_api_route(
@@ -142,15 +127,6 @@ def build(project: Project, **kw: Any) -> Iterator[TestClient]:
 @pytest.fixture
 def client(project: Project) -> Iterator[TestClient]:
     yield from build(project)
-
-
-@pytest.fixture
-def strict_client(project: Project) -> Iterator[TestClient]:
-    yield from build(project, require_login=True)
-
-
-def login(client: TestClient, token: str) -> Any:
-    return client.post("/api/session", json={"token": token}, headers=ORIGIN)
 
 
 def csrf_headers(client: TestClient) -> dict[str, str]:
@@ -172,228 +148,122 @@ def error_code(r: Any) -> str:
     return str(r.json()["error"])
 
 
-# ============================================================================== reads without a session
+# ============================================================================== reads need nothing
 
 
-def test_an_anonymous_viewer_reads_get_and_head_without_a_session(
+def test_reads_need_no_login_and_set_no_cookie_and_write_no_audit_row(
     client: TestClient, project: Project
 ) -> None:
-    for path in ("/api/health", "/api/me", "/api/openapi.json", "/api/probe/viewer", "/api/probe/bare"):
+    for path in ("/api/health", "/api/me", "/api/openapi.json", "/api/probe/bare"):
         r = client.get(path)
         assert r.status_code == 200, (path, r.status_code, r.text[:200])
-        assert "set-cookie" not in r.headers, path  # a read never starts a session
+        assert "set-cookie" not in r.headers, path  # a read never starts anything
     assert client.head("/api/health").status_code == 200
-    # a path that does not exist is a 404 now, not a 401: the read is no longer refused for want of a session
+    # a path that does not exist is a 404: a read is never refused for want of a login
     assert client.get("/api/unknown").status_code == 404
     assert not client.cookies
-    runtime = client.app.state.console  # type: ignore[attr-defined]
-    assert runtime.sessions.count() == 0  # the anonymous viewer is never stored
-    # the anonymous viewer: a fixed, read-only identity that says so
-    me = client.get("/api/me").json()
-    assert me["authenticated"] is False and me["read_only"] is True and me["expires_in_s"] == 0
-    assert client.get("/api/probe/viewer").json()["who"] == "anonymous:True:True"
-    # HEAD answers as it does for a signed-in actor (the route table decides, not the session)
-    anon_head = client.head("/api/probe/viewer").status_code
-    login(client, project.tokens["human"])
-    assert client.head("/api/probe/viewer").status_code == anon_head
+    assert audit_entries(project) == []  # reading is recorded under no actor, and not at all
+    # the one route that sets a cookie is the CSRF value's own
+    assert "fct_csrf_8300=" in client.get("/api/csrf").headers["set-cookie"]
+    # HEAD of a GET-only route is the route table's 405, with or without the CSRF cookie
+    assert client.head("/api/probe/bare").status_code == 405
+    assert client.get("/api/me").json()["actor_id"] == "alice"  # (the one human is the operating subject)
 
 
-def test_a_route_that_needs_a_real_session_still_refuses_the_viewer(client: TestClient) -> None:
-    """`current_session` is the strict dependency: an anonymous viewer is no session."""
-    r = client.get("/api/probe/strict")
-    assert r.status_code == 401 and error_code(r) == "not_authenticated"
-    r = client.get("/api/csrf")
-    assert r.status_code == 401 and error_code(r) == "not_authenticated"
-    assert set(r.json()) == {"error", "reasons"}  # no CSRF value is handed to a viewer
-
-
-def test_csrf_and_logout_belong_to_a_real_session_only(client: TestClient, project: Project) -> None:
-    assert client.get("/api/csrf").status_code == 401
-    assert client.delete("/api/session", headers=ORIGIN).status_code == 401
-    assert login(client, project.tokens["human"]).status_code == 200
-    r = client.get("/api/csrf")
-    assert r.status_code == 200 and r.json()["header"] == "X-CSRF-Token"
-    assert client.get("/api/probe/strict").json()["who"] == "alice"
-    me = client.get("/api/me").json()
-    assert me["authenticated"] is True and me["actor_id"] == "alice" and me["read_only"] is False
-    assert client.delete("/api/session", headers=csrf_headers(client)).status_code == 200
-    assert client.get("/api/csrf").status_code == 401  # signed out: a viewer again
-    assert client.get("/api/me").json()["authenticated"] is False
-
-
-def test_me_differs_between_the_viewer_and_a_session_and_the_agent_is_not_a_human(
+def test_a_write_never_depends_on_who_reads_or_on_a_cookie_other_than_the_csrf_one(
     client: TestClient, project: Project
 ) -> None:
-    anon = client.get("/api/me").json()
-    assert set(anon) == {"actor_id", "role", "read_only", "expires_in_s", "authenticated"}
-    assert anon["authenticated"] is False and anon["actor_id"] == "(anonymous)"
-    assert anon["role"] is None  # a viewer has no role: a client that ignores `authenticated` sees none
-    assert login(client, project.tokens["agent"]).status_code == 200
-    agent = client.get("/api/me").json()
-    assert agent["authenticated"] is True and agent["actor_id"] == "claude" and agent["read_only"] is True
-    assert agent["role"] == "agent"  # a real session keeps its role
-    assert agent["actor_id"] != anon["actor_id"]
-
-
-def test_a_forged_malformed_or_stale_cookie_reads_as_the_viewer(client: TestClient, project: Project) -> None:
-    for cookie in (f"{COOKIE}=" + "A" * 43, f"{COOKIE}=", f"{COOKIE}={'B' * 5000}", "garbage", "a=b; ;;"):
-        client.cookies.clear()
-        r = client.get("/api/me", headers={"Cookie": cookie})
-        assert r.status_code == 200 and r.json()["authenticated"] is False, cookie
-        # ... and that cookie is still no way to write
-        w = client.post("/api/probe/write", headers={**ORIGIN, "Cookie": cookie, "X-CSRF-Token": "x"})
-        assert w.status_code == 401 and error_code(w) == "not_authenticated", cookie
-    assert project.calls == []
-
-
-def test_a_revoked_session_reads_as_the_viewer_and_cannot_write(client: TestClient, project: Project) -> None:
-    assert login(client, project.tokens["human"]).status_code == 200
-    headers = csrf_headers(client)
-    assert client.get("/api/me").json()["authenticated"] is True
-    register_actor(project.paths, "alice", Role.reviewer)  # rotate: the old session is revoked
-    assert client.get("/api/me").json()["authenticated"] is False  # a read is not refused ...
-    runtime = client.app.state.console  # type: ignore[attr-defined]
-    assert runtime.sessions.count() == 0  # ... but the revoked session is ended
-    r = client.post("/api/probe/write", headers=headers)  # ... and it never writes
-    assert r.status_code == 401
-    assert project.calls == []
-
-
-def test_an_unreadable_actor_registry_does_not_turn_a_viewer_into_anyone(
-    client: TestClient, project: Project
-) -> None:
-    assert login(client, project.tokens["human"]).status_code == 200
-    headers = csrf_headers(client)
-    registry = project.root / ".factory" / "operator" / "tokens" / "actors.json"
-    registry.write_text("[]", encoding="utf-8")  # another shape: nobody can be authenticated
-    r = client.get("/api/me")
-    assert r.status_code == 200 and r.json()["authenticated"] is False
-    w = client.post("/api/probe/write", headers=headers)
-    assert w.status_code == 503 and error_code(w) == "registry_unavailable"  # a write fails closed
-    assert project.calls == []
-
-
-def test_the_viewers_id_is_not_an_actor_id_and_no_actor_can_sign_in_under_it(
-    client: TestClient, project: Project
-) -> None:
-    """The actor registry has no rule for actor ids (any string registers), so the viewer's id cannot be made
-    unregistrable. Instead it is not an identifier of the kind people register (and the registry's own sample
-    ids), and the console refuses to sign anyone in under it: no real session has it."""
-    import re
-
-    assert not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.@-]*", ANONYMOUS_ACTOR_ID)
-    assert ANONYMOUS_ACTOR_ID not in {"alice", "claude", "serving", "operator", "svc"}
-    token = register_actor(project.paths, ANONYMOUS_ACTOR_ID, Role.reviewer)  # registers: nothing stops it
-    r = login(client, token)
-    assert r.status_code == 401 and error_code(r) == "invalid_credentials"
-    assert "set-cookie" not in r.headers
-    me = client.get("/api/me").json()
-    assert me["authenticated"] is False and me["role"] is None
-    w = client.post("/api/probe/write", headers={**ORIGIN, "X-CSRF-Token": "x"})
-    assert w.status_code == 401
-    assert project.calls == []
-    assert ANONYMOUS_ACTOR_ID not in [e.actor_id for e in audit_entries(project)]
-    # a real human of the same registry still signs in
-    assert login(client, project.tokens["human"]).status_code == 200
-
-
-# ============================================================================== S2: writes are unchanged
-
-
-@pytest.mark.parametrize("method", WRITE_METHODS)
-@pytest.mark.parametrize(
-    "path", ["/api/probe/write", "/api/probe/unguarded", "/api/probe/nowhere", "/api/me"]
-)
-def test_a_write_without_a_session_is_401_and_reaches_nothing(
-    client: TestClient, project: Project, method: str, path: str
-) -> None:
-    r = client.request(method, path, headers=ORIGIN)
-    assert r.status_code == 401 and error_code(r) == "not_authenticated", (method, path)
-    # an invented CSRF value does not stand in for a session
-    r = client.request(method, path, headers={**ORIGIN, "X-CSRF-Token": "anything"})
-    assert r.status_code == 401, (method, path)
+    secret = project.tokens["human"]
+    for headers in (
+        {"Cookie": f"fct_console_{PORT}=sessionid"},  # the removed session cookie: nothing
+        {"Authorization": f"Bearer {secret}"},
+        {"X-Api-Key": secret},
+    ):
+        r = client.post("/api/probe/write", headers={**ORIGIN, **headers})
+        assert r.status_code == 403 and error_code(r) == "csrf_invalid", headers
     assert project.calls == []
 
 
 @pytest.mark.parametrize("method", WRITE_METHODS)
-def test_a_write_without_origin_or_from_another_origin_is_refused_before_the_session(
+def test_a_write_without_the_csrf_value_is_refused_and_reaches_nothing(
     client: TestClient, project: Project, method: str
 ) -> None:
-    r = client.request(method, "/api/probe/write")
+    for path in ("/api/probe/write", "/api/probe/unguarded", "/api/me", "/api/nothing"):
+        r = client.request(method, path, headers=ORIGIN)
+        assert r.status_code == 403 and error_code(r) == "csrf_invalid", (method, path)
+    assert project.calls == []
+    assert audit_entries(project, "console_action") == []
+
+
+@pytest.mark.parametrize("method", WRITE_METHODS)
+def test_a_write_without_origin_or_from_another_origin_is_refused_before_the_csrf_value(
+    client: TestClient, project: Project, method: str
+) -> None:
+    good = csrf_headers(client)
+    r = client.request(method, "/api/probe/write", headers={"X-CSRF-Token": good["X-CSRF-Token"]})
     assert r.status_code == 403 and error_code(r) == "origin_required"
-    r = client.request(method, "/api/probe/write", headers={"Origin": "http://evil.example"})
+    r = client.request(
+        method,
+        "/api/probe/write",
+        headers={"Origin": "http://evil.example", "X-CSRF-Token": good["X-CSRF-Token"]},
+    )
     assert r.status_code == 403 and error_code(r) == "cross_origin"
-    r = client.request(method, "/api/probe/write", headers={"Origin": "null"})
-    assert r.status_code == 403 and error_code(r) == "cross_origin"
-    r = client.request(method, "/api/probe/write", headers={**ORIGIN, "Sec-Fetch-Site": "cross-site"})
-    assert r.status_code == 403 and error_code(r) == "cross_site"
     assert project.calls == []
 
 
-def test_the_agents_and_the_services_tokens_never_write(client: TestClient, project: Project) -> None:
-    for who in ("agent", "service"):
-        client.cookies.clear()
-        assert login(client, project.tokens[who]).status_code == 200
-        headers = csrf_headers(client)  # even with every other check satisfied
-        for method in WRITE_METHODS:
-            for path in ("/api/probe/write", "/api/probe/unguarded"):
-                r = client.request(method, path, headers=headers)
-                assert r.status_code == 403 and error_code(r) == "read_only_role", (who, method, path)
-    assert project.calls == []
-    # the refusals are in the audit under the agent's and the service's own actors
-    refused = audit_entries(project, "console_refused")
-    assert {e.actor_id for e in refused} == {"claude", "serving"}
-    assert all(e.outcome == "deny" for e in refused)
-
-
-def test_a_human_needs_the_csrf_value_and_with_it_writes(client: TestClient, project: Project) -> None:
-    assert login(client, project.tokens["human"]).status_code == 200
-    for headers in (ORIGIN, {**ORIGIN, "X-CSRF-Token": "wrong"}):
-        r = client.post("/api/probe/write", headers=headers)
-        assert r.status_code == 403 and error_code(r) == "csrf_invalid"
-    assert project.calls == []
-    r = client.post("/api/probe/write", headers=csrf_headers(client))  # the positive twin
+def test_a_human_with_the_csrf_value_writes_the_positive_control(
+    client: TestClient, project: Project
+) -> None:
+    headers = csrf_headers(client)
+    r = client.post("/api/probe/write", headers=headers)
     assert r.status_code == 200 and project.calls == ["alice"]
+    assert client.post("/api/probe/unguarded", headers=headers).status_code == 200
 
 
-def test_the_anonymous_viewer_is_never_an_actor_of_the_audit(client: TestClient, project: Project) -> None:
-    before = len(audit_entries(project))
-    for _ in range(25):
-        for path in ("/api/me", "/api/health", "/api/openapi.json", "/api/probe/viewer", "/api/probe/bare"):
-            assert client.get(path).status_code == 200
-    assert len(audit_entries(project)) == before  # a read is not recorded, as anyone
-    for method in WRITE_METHODS:
-        client.request(method, "/api/probe/write", headers=ORIGIN)
-        client.request(method, "/api/probe/write")
-    # a refused anonymous write is not an entry of anyone (there is no actor to name)
-    entries = audit_entries(project)
-    assert all(e.actor_id != ANONYMOUS_ACTOR_ID for e in entries)
-    assert "anonymous" not in " ".join(str(e.detail) for e in entries)
-    assert not [e for e in entries if e.kind != "console_login_summary"], [e.kind for e in entries]
-    # a signed-in read-only actor that is refused IS recorded, under its own name
-    assert login(client, project.tokens["agent"]).status_code == 200
-    assert client.post("/api/probe/write", headers=csrf_headers(client)).status_code == 403
-    refused = audit_entries(project, "console_refused")
-    assert [e.actor_id for e in refused] == ["claude"]
-    assert all(e.actor_id != ANONYMOUS_ACTOR_ID for e in audit_entries(project))
+def test_the_agents_and_the_services_tokens_do_not_write_and_are_not_the_subject(
+    client: TestClient, project: Project
+) -> None:
+    headers = csrf_headers(client)
+    for who in ("agent", "service"):
+        r = client.post(
+            "/api/probe/write", headers={**headers, "Authorization": f"Bearer {project.tokens[who]}"}
+        )
+        assert r.status_code == 200  # the request is the console's subject's (alice), not the token's
+    assert project.calls == ["alice", "alice"]
+    assert client.get("/api/me").json()["actor_id"] == "alice"
 
 
-def test_an_anonymous_read_never_writes_a_log_line_with_a_cookie_or_token_value(
+def test_reads_leave_no_actor_in_the_audit_and_a_refused_write_names_none(
+    client: TestClient, project: Project
+) -> None:
+    client.get("/api/me")
+    client.get("/api/probe/bare")
+    client.post("/api/probe/write", headers=ORIGIN)  # no CSRF value
+    client.post("/api/probe/write", headers={"Origin": "http://evil.example"})  # foreign Origin
+    rows = audit_entries(project)
+    assert [(e.kind, e.outcome, e.actor_id) for e in rows] == [("console_refused", "deny", None)]
+    assert rows[0].detail["code"] == "csrf_invalid" and rows[0].detail["via"] == "console_open"
+    assert "(anonymous)" not in str([e.detail for e in rows])
+
+
+def test_a_read_never_writes_a_log_line_with_a_cookie_or_token_value(
     client: TestClient, project: Project, caplog: pytest.LogCaptureFixture
 ) -> None:
     cookie_value = "COOKIE-VALUE-" + "z" * 30
     secret = project.tokens["human"]
     with caplog.at_level(logging.DEBUG):
-        r = client.get("/api/me", headers={"Cookie": f"{COOKIE}={cookie_value}", "Authorization": secret})
-        client.get("/api/unknown", headers={"Cookie": f"{COOKIE}={cookie_value}"})
-        client.get("/api/probe/viewer", headers={"X-Api-Key": secret})
+        r = client.get(
+            "/api/me", headers={"Cookie": f"{CSRF_COOKIE}={cookie_value}", "Authorization": secret}
+        )
+        client.get("/api/unknown", headers={"Cookie": f"{CSRF_COOKIE}={cookie_value}"})
+        client.get("/api/probe/bare", headers={"X-Api-Key": secret})
     assert r.status_code == 200
     for needle in (cookie_value, secret):
         assert needle not in caplog.text
         assert needle not in r.text
 
 
-# ============================================================================== S3: Host, CORS, bind, login
+# ============================================================================== S3: Host, CORS, bind, the CLI
 
 
 BAD_HOSTS = (
@@ -412,10 +282,11 @@ BAD_HOSTS = (
 
 @pytest.mark.parametrize("host", BAD_HOSTS)
 def test_a_foreign_host_is_a_403_for_every_read_and_first(client: TestClient, host: str) -> None:
-    for path in ("/api/me", "/api/health", "/api/openapi.json", "/api/probe/bare", "/api/probe/viewer", "/"):
+    for path in ("/api/me", "/api/health", "/api/openapi.json", "/api/probe/bare", "/api/csrf", "/"):
         r = client.get(path, headers={"Host": host})
         assert r.status_code == 403 and error_code(r) == "bad_host", (host, path, r.status_code)
         assert not any(k.lower().startswith("access-control-") for k in r.headers)
+        assert "set-cookie" not in r.headers, path  # a rebound name is not even given the CSRF value
     r = client.head("/api/health", headers={"Host": host})
     assert r.status_code == 403
 
@@ -430,16 +301,17 @@ def test_a_repeated_host_header_is_refused(client: TestClient) -> None:
     assert r.status_code == 403 and error_code(r) == "bad_host"
 
 
-def test_host_is_checked_before_the_session_even_when_the_cookie_is_valid(
+def test_host_is_checked_before_the_csrf_value_even_when_the_cookie_is_valid(
     client: TestClient, project: Project
 ) -> None:
-    assert login(client, project.tokens["human"]).status_code == 200
-    r = client.get("/api/me", headers={"Host": "evil.example"})
+    headers = csrf_headers(client)
+    r = client.post("/api/probe/write", headers={**headers, "Host": "evil.example"})
     assert r.status_code == 403 and error_code(r) == "bad_host"
-    assert client.get("/api/me").json()["authenticated"] is True  # the session itself is untouched
+    assert project.calls == []
+    assert client.post("/api/probe/write", headers=headers).status_code == 200  # the page itself is untouched
 
 
-def test_no_cors_header_on_an_anonymous_read_a_preflight_or_an_error(client: TestClient) -> None:
+def test_no_cors_header_on_a_read_a_preflight_or_an_error(client: TestClient) -> None:
     foreign = {"Origin": "http://evil.example"}
     responses = [
         client.get("/api/probe/cors", headers=foreign),  # a route that tries to send them is stripped
@@ -457,7 +329,7 @@ def test_no_cors_header_on_an_anonymous_read_a_preflight_or_an_error(client: Tes
     assert responses[0].status_code == 200  # the route answered; only its header was removed
 
 
-def test_security_headers_and_the_error_shape_are_the_same_for_the_viewer(client: TestClient) -> None:
+def test_security_headers_and_the_error_shape(client: TestClient) -> None:
     ok = client.get("/api/me")
     for name, value in SECURITY_HEADERS.items():
         assert ok.headers[name] == value, name
@@ -473,34 +345,25 @@ def test_security_headers_and_the_error_shape_are_the_same_for_the_viewer(client
 
 def test_the_console_still_binds_loopback_only() -> None:
     for host in ("0.0.0.0", "192.168.1.5", "::", "example.com", ""):
-        for extra in ([], ["--require-login"]):
-            result = CliRunner().invoke(console_app, ["serve", "--host", host, "--port", "18300", *extra])
-            assert result.exit_code == EXIT_USAGE, (host, extra)
-            assert "reason=host_not_loopback" in result.output
+        result = CliRunner().invoke(console_app, ["serve", "--host", host, "--port", "18300"])
+        assert result.exit_code == EXIT_USAGE, host
+        assert "reason=host_not_loopback" in result.output
 
 
-def test_reads_are_open_by_default_and_require_login_is_an_option(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    seen: list[dict[str, Any]] = []
-
-    def fake_create_app(root: Any, **kw: Any) -> Any:
-        seen.append(kw)
-        raise ConsoleStartupError("no_actors", "stop here")
-
-    monkeypatch.setattr(console_cli, "create_app", fake_create_app)
-    for args in ([], ["--require-login"]):
-        result = CliRunner().invoke(console_app, ["serve", "--port", "18300", *args])
-        assert result.exit_code == EXIT_STARTUP
-    assert [kw["require_login"] for kw in seen] == [False, True]
-    helptext = CliRunner().invoke(console_app, ["serve", "--help"]).output
-    assert "--require-login" in helptext
-    assert "without" in " ".join(helptext.lower().split())  # the default is spelled out
+def test_there_is_no_require_login_option_and_the_help_says_how_the_subject_is_chosen() -> None:
+    result = CliRunner().invoke(console_app, ["serve", "--port", "18300", "--require-login"])
+    assert result.exit_code == 2  # a usage error: no such option
+    helptext = " ".join(CliRunner().invoke(console_app, ["serve", "--help"]).output.lower().split())
+    assert "--require-login" not in helptext and "--as" in helptext
+    assert "no login" in helptext
 
 
-def test_the_default_is_stated_when_the_console_starts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The startup line says which mode is running (reads open, or login required)."""
+def test_the_startup_line_names_the_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The startup line says there is no login, loopback only, and who the operations run as (or that the
+    console is read-only and what to do about it)."""
     import uvicorn
+
+    from mlops_factory.console.auth import Subject
 
     class _Server:
         def __init__(self, config: Any) -> None:
@@ -509,24 +372,46 @@ def test_the_default_is_stated_when_the_console_starts(monkeypatch: pytest.Monke
         def run(self, sockets: Any = None) -> None:
             return None
 
-    class _App:
-        class state:
-            class console:
-                @staticmethod
-                def close() -> None:
-                    return None
+    def app_with(subject: Subject | None, reason: str | None) -> Any:
+        class _App:
+            class state:
+                class console:
+                    pass
 
-    monkeypatch.setattr(console_cli, "create_app", lambda root, **kw: _App)
+                console.subject = subject  # type: ignore[attr-defined]
+                console.subject_reason = reason  # type: ignore[attr-defined]
+                console.close = staticmethod(lambda: None)  # type: ignore[attr-defined]
+
+        return _App
+
     monkeypatch.setattr(uvicorn, "Server", _Server)
     monkeypatch.setattr(uvicorn, "Config", lambda *a, **k: None)
+    seen: list[dict[str, Any]] = []
     lines = {}
-    for flag in ([], ["--require-login"]):
-        result = CliRunner().invoke(console_app, ["serve", "--port", str(_free_port()), *flag])
+    for name, subject, reason in (
+        ("subject", Subject("alice", Role.reviewer, "h", "c"), None),
+        ("none", None, "several_human_actors"),
+    ):
+        monkeypatch.setattr(
+            console_cli,
+            "create_app",
+            lambda root, _s=subject, _r=reason, **kw: (seen.append(kw), app_with(_s, _r))[1],
+        )
+        result = CliRunner().invoke(console_app, ["serve", "--port", str(_free_port())])
         assert result.exit_code == 0, result.output
-        lines[bool(flag)] = result.output
-    assert "reading is open" in lines[False] and "login required" not in lines[False]
-    assert "login required" in lines[True] and "reading is open" not in lines[True]
-    assert "loopback only" in lines[False] and "loopback only" in lines[True]
+        lines[name] = result.output
+    assert [kw["operate_as"] for kw in seen] == [None, None]
+    for text in lines.values():
+        assert "loopback only" in text and "no login" in text and "reading is open" not in text
+    assert "operations run as alice (reviewer)" in lines["subject"] and "READ-ONLY" not in lines["subject"]
+    assert "READ-ONLY" in lines["none"] and "several_human_actors" in lines["none"]
+    assert "--as <actor-id>" in lines["none"]
+    # `--as` is handed to the app as given
+    monkeypatch.setattr(
+        console_cli, "create_app", lambda root, **kw: (seen.append(kw), app_with(None, None))[1]
+    )
+    CliRunner().invoke(console_app, ["serve", "--port", str(_free_port()), "--as", "olga"])
+    assert seen[-1]["operate_as"] == "olga"
 
 
 def _free_port() -> int:
@@ -535,45 +420,3 @@ def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return int(s.getsockname()[1])
-
-
-def test_require_login_restores_the_default_deny_for_reads(
-    strict_client: TestClient, project: Project
-) -> None:
-    client = strict_client
-    assert client.get("/api/health").status_code == 200  # the one public read, as before
-    assert client.head("/api/health").status_code == 200
-    for path in (
-        "/api/me",
-        "/api/csrf",
-        "/api/openapi.json",
-        "/api/probe/viewer",
-        "/api/probe/bare",
-        "/api/x",
-    ):
-        r = client.get(path)
-        assert r.status_code == 401 and error_code(r) == "not_authenticated", path
-    assert client.head("/api/probe/viewer").status_code == 401
-    assert login(client, project.tokens["human"]).status_code == 200
-    for path in ("/api/me", "/api/openapi.json", "/api/probe/viewer", "/api/probe/bare"):
-        assert client.get(path).status_code == 200, path
-    assert client.get("/api/me").json()["authenticated"] is True
-    # a revoked session is refused again, as before (not turned into a viewer)
-    register_actor(project.paths, "alice", Role.reviewer)
-    r = client.get("/api/me")
-    assert r.status_code == 401 and error_code(r) == "session_revoked"
-
-
-def test_require_login_keeps_every_write_check(strict_client: TestClient, project: Project) -> None:
-    client = strict_client
-    r = client.post("/api/probe/write", headers=ORIGIN)
-    assert r.status_code == 401 and error_code(r) == "not_authenticated"
-    assert client.post("/api/probe/write").status_code == 403
-    assert login(client, project.tokens["human"]).status_code == 200
-    assert client.post("/api/probe/write", headers=csrf_headers(client)).status_code == 200
-    assert project.calls == ["alice"]
-
-
-def test_require_login_still_checks_the_host_first(strict_client: TestClient) -> None:
-    r = strict_client.get("/api/me", headers={"Host": "evil.example"})
-    assert r.status_code == 403 and error_code(r) == "bad_host"

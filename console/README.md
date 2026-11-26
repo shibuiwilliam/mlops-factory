@@ -3,11 +3,15 @@
 The TypeScript frontend of the management console ([ADR-0071](../docs/dev/adr/0071-management-console.md),
 [design 17](../docs/design/17-management-console.md)). The FastAPI backend is `src/mlops_factory/console/`.
 
-The console shows every screen to anyone who reaches its loopback address, without a sign-in (M8, Y08–Y10,
-[ADR-0072](../docs/dev/adr/0072-console-open-read.md)). The screens are read-only until a person signs in with
-an actor token; the operation panels are disabled, with the reason, until then. `factory console serve
---require-login` restores the sign-in wall for reads too. The screens were built in Y04 (models to ledger) and
-Y05 (pipelines, searches, jobs).
+The console has no login (M9, [ADR-0073](../docs/dev/adr/0073-console-usability.md) decision 9; the reading is
+open since M8, [ADR-0072](../docs/dev/adr/0072-console-open-read.md)). Every screen is shown to anyone who reaches
+its loopback address, and stop, resume, cancel and the review decision are carried out without authentication, as
+the *operating subject* the console resolved at its start (`factory console serve --as <actor-id>`, or the one
+registered human actor; with none or several the console starts read-only and says why). This means any process on
+this Mac can operate: it is an accepted limit (ADR-0073, D-3), not a safe design. Release permits are not operated
+here (`factory permit` and the :8200 screen). The frontend has no token field and no sign-in screen; `GET /api/me`
+says whether the operations can run and as whom. The screens are in `src/` (Y04–Y05 and the M9 screens: Getting
+Started, the Project and Model selection, the charts, the detail pages and the glossary chips).
 
 | what | how |
 |---|---|
@@ -26,15 +30,15 @@ Y05 (pipelines, searches, jobs).
   which is the backend's OpenAPI document (`factory console openapi`). `npm run check:api` fails when either
   file differs from a fresh generation. Never edit them by hand; after a backend schema change run
   `npm run gen:api` and commit the result.
-- Reads need no session. `GET /api/me` answers the anonymous viewer (`authenticated: false`, `read_only: true`,
-  `actor_id: "(anonymous)"`), and the UI does not show a sign-in wall. Writes always need a sign-in, Origin, the
-  CSRF value and a human role; the operation panels are disabled, with the reason, for the viewer.
-- The actor token is sent once to `POST /api/session` and is not kept: no localStorage, sessionStorage or
-  cookie the script can read (the session cookie `fct_console_<port>` is HttpOnly). Unsafe calls send
-  `X-CSRF-Token` from `GET /api/csrf`. A failure is shown as what it is (401, 403, 408, 503, no answer). A
-  failed sign-in shows the fixed text "Could not sign in" and the HTTP status only, never the server's reasons.
+- Reads need nothing, and neither do the operations: there is no login, no session and no token (the console
+  accepts none). `GET /api/me` says who the operations run as (`can_operate`, `actor_id`, `role`) or why nobody
+  can (`reason`, `remedies`). A write needs the Origin, the CSRF value (a per-start random value sent in the
+  `X-CSRF-Token` header AND in the `fct_csrf_<port>` cookie that `GET /api/csrf` sets: a double submit) and an
+  operating subject; the subject's human role is checked by `policy.decide`. A failure is shown as what it is
+  (403 with its code, 408, 503, no answer). Anyone who can reach the port can operate (ADR-0073's limit: the
+  console cannot tell a person from an agent's `curl`; a hook refuses the agent's direct calls, as a hint only).
 - The output must work under `Content-Security-Policy: default-src 'self'`: no inline script or style, no
   external font, CDN or analytics. ESLint forbids `style=`, `dangerouslySetInnerHTML` and browser storage;
   `mlops_factory.console.static.validate_dist` scans the built files.
-- `e2e/` (real browser, Y07) is excluded from Vitest. `node_modules/`, `dist/`, `test-results/` and
+- `e2e/` (real browser: the Y07 specs, and the M9 specs of Y23 `m9.spec.ts`, `m9-self.spec.ts`; 26 checks in the Y23 verify, chromium r1254 only) is excluded from Vitest. `node_modules/`, `dist/`, `test-results/` and
   `playwright-report/` are never committed; the source snapshot excludes them with a recorded reason.

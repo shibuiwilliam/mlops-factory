@@ -1,17 +1,24 @@
-"""Y09-S1 / Y09-S2: the console frontend opens without a login (ADR-0072); an operation needs a sign-in.
+"""Y09-S1 / Y09-S2: the console frontend opens on every screen with no login (ADR-0072, ADR-0073
+decision 9).
 
-S1 (every screen without a token): the Vitest tests of `console/src/openRead.test.tsx` are run here and
-asserted BY NAME to have passed: every navigation entry (models, release, inference, monitoring, ledger,
-pipelines, search, development, async jobs, ...) renders for the anonymous viewer (`GET /api/me`:
-authenticated false, role null) with a read-only notice and no login wall and sends only GET; a console
-answering 401 (started with `--require-login`) and a failing session check keep their own, explicit views.
-S2 (operations, token): the same run shows every operation panel locked with the reason while anonymous, the
-sign-in as a panel the person opens, the token sent once and kept nowhere, and the same operation working as
-before after sign-in. Static checks back it: every `ActionPanel` of the Operations screen is given the lock,
-no other source file calls a write operation, and the browser never stores the token. The Vitest run is also
-repeated on a COPY whose source is broken in the two ways that matter (a login wall for the anonymous
-viewer; operations that stay open for them): the same tests must then FAIL, so the checks cannot pass
-vacuously.
+M9 (Y20, Y22) removed the login the Y09 tests were written around: there is no sign-in, no session
+and no anonymous viewer any more. What Y09 stands for is unchanged and is checked against the new
+contract: the console is open to read, and what it does with that is decided by `GET /api/me`
+(`can_operate`, or a reason).
+
+S1 (every screen at once): the Vitest tests of `console/src/openRead.test.tsx` are run here and
+asserted BY NAME to have passed: every navigation entry (models, release, inference, monitoring,
+ledger, pipelines, search, development, async jobs, ...) renders with no login wall, the bar that
+says the operations are open, and only reads; the same for a console that resolved nobody (read-
+only, with its reason); a failure to read who operations run as is that failure, not a wall. S2
+(operations): the same run shows every operation panel enabled for an operating actor and disabled,
+with the console's reason, for a console that resolved nobody; the confirmation step stands between
+a click and a request; the CSRF header goes with the request and no token anywhere. Static checks
+back it: every `ActionPanel` of the Operations screen is given the lock and the actor's name, no
+other source file calls a write operation, and the browser stores nothing. The Vitest run is also
+repeated on a COPY whose source is broken in the two ways that matter (a wall that waits for the
+identity check; operations that stay open for a console with no actor): the same tests must then
+FAIL, so the checks cannot pass vacuously.
 
 Without Node or `console/node_modules` these tests FAIL with that message (never skip).
 """
@@ -37,8 +44,9 @@ CONSOLE = ROOT / "console"
 SRC = CONSOLE / "src"
 GENERATED = SRC / "api" / "generated"
 SUPPORT = {"testing.tsx", "testFixtures.ts", "setup.ts"}
-# the screens of the console (nav.ts): all of them must be shown without a token
+# the screens of the console (nav.ts): all of them must be shown at once
 SCREENS = (
+    "Getting Started",
     "Overview",
     "Cases",
     "Models",
@@ -57,9 +65,6 @@ WRITE_METHODS = (
     "resumeKillSwitch",
     "cancelJob",
     "cancelWorkflow",
-    "previewPermit",
-    "issuePermit",
-    "revokePermit",
     "decideReview",
 )
 
@@ -82,6 +87,16 @@ def require_toolchain() -> None:
 def strip_comments(text: str) -> str:
     text = re.sub(r"/\*[\s\S]*?\*/", "", text)
     return re.sub(r"(?m)(?<![:\w])//[^\n]*", "", text)
+
+
+# Y19 (ADR-0073 decision 8): the ONE file allowed to touch `localStorage`. It keeps the constant "1" under
+# one key (the first-visit banner was closed): no token, no value of the API, no selection. The rest of the
+# storage ban stays: `sessionStorage`, `indexedDB` and cookies are forbidden there too, and every other file
+# may use none of them.
+STORAGE_EXCEPTION = "gettingStarted/firstVisit.ts"
+_COOKIE = r"document\s*\.\s*cookie"
+STORAGE_BAN = rf"\b(?:localStorage|sessionStorage|indexedDB)\b|{_COOKIE}"
+STORAGE_BAN_IN_EXCEPTION = rf"\b(?:sessionStorage|indexedDB)\b|{_COOKIE}"
 
 
 def app_files() -> list[Path]:
@@ -131,7 +146,6 @@ Y09_FILES = [
     "src/api/client.test.ts",
     "src/views/Operations.test.tsx",
     "src/App.test.tsx",
-    "src/session.test.tsx",
 ]
 
 
@@ -164,150 +178,131 @@ def passed(tests: list[dict[str, str]], file: str, title: str, *, at_least: int 
 # ----------------------------------------------------------------------------- S1
 
 
-def test_s1_every_screen_renders_for_the_anonymous_viewer_without_a_wall(
-    vitest: list[dict[str, str]],
-) -> None:
-    hits = passed(
-        vitest,
-        "openRead.test.tsx",
-        "renders for the anonymous viewer: no login wall, read-only notice, GET only",
-        at_least=len(SCREENS),
-    )
-    names = " | ".join(t["name"] for t in hits)
-    for screen in SCREENS:
-        assert f"{screen} (" in names, f"no anonymous-render test for the screen {screen!r}"
+def test_s1_every_screen_renders_at_once_with_no_wall(vitest: list[dict[str, str]]) -> None:
+    for title in (
+        "renders with no login wall, the open-operations bar, and only reads",
+        "renders for a console that resolved nobody: read-only bar with the reason, GET only",
+    ):
+        hits = passed(vitest, "openRead.test.tsx", title, at_least=len(SCREENS))
+        names = " | ".join(t["name"] for t in hits)
+        for screen in SCREENS:
+            assert f"{screen} (" in names, f"no render test for the screen {screen!r}: {title}"
     nav = (SRC / "nav.ts").read_text(encoding="utf-8")
     assert set(re.findall(r'label: "([^"]+)"', nav)) == set(SCREENS), (
         "nav.ts and this test disagree on the screens"
     )
 
 
-def test_s1_the_session_check_decides_between_the_wall_and_the_layout_as_specified(
+def test_s1_who_operations_run_as_decides_the_controls_and_never_a_wall(
     vitest: list[dict[str, str]],
 ) -> None:
     for title in (
-        "shows the viewer as anonymous and read-only on the overview (a null role is handled)",
-        "makes no write call and offers no sign-in form until Sign in is pressed",
-        "a console started with --require-login (reads answer 401) still asks for the sign-in",
-        "a failure of the session check is the failure, not a wall and not 'anonymous'",
+        "shows the operating actor and the role on the overview (a null actor is handled)",
+        "shows no actor and no role, and says disabled, when nobody was resolved",
+        "makes no write call, shows no sign-in form and no token field until an operation is confirmed",
+        "a 401 on the way in is no login wall: the screen is shown and nobody is asked for a token",
+        "a failure to read who operations run as is the failure, not a wall and not 'open'",
     ):
         passed(vitest, "openRead.test.tsx", title)
-    # the existing flows of a console that answers 401 are kept (and say so in their names)
-    passed(vitest, "App.test.tsx", "login flow (--require-login", at_least=1)
-    passed(vitest, "session.test.tsx", "one actor's answers are never shown to the next", at_least=1)
+    passed(vitest, "App.test.tsx", "the console opens with no login and no session", at_least=3)
 
 
-def test_s1_the_login_view_is_reached_only_by_a_401_of_the_session_check() -> None:
+def test_s1_the_layout_is_not_conditional_on_the_identity_check() -> None:
     app = source("App.tsx")
-    wall = list(re.finditer(r"<LoginView\b", app))
-    assert len(wall) == 1, "the full-page login is rendered in exactly one place"
-    gate = app.index('me.error.kind === "unauthenticated"')
-    layout = app.index("<Layout me={me.data} />")
-    # order: the 401 branch (error), then the layout for every answer the check gave, signed in or anonymous
-    assert gate < wall[0].start() < layout
-    assert "if (me.isError) {" in app[:gate]
-    # nothing but the 401 decides it: the layout is not conditional on `authenticated`
-    assert not re.search(r"\bauthenticated\b\s*\?", app[layout - 200 : layout + 60])
-    assert not re.search(r"me\.data\.authenticated|me\.data\?\.authenticated", app)
+    assert not (SRC / "views" / "LoginView.tsx").exists(), "the login view is back"
+    assert "LoginView" not in app and "authenticated" not in app
+    # nothing in the way: no early return waits for, or refuses on, the answer of `/api/me`
+    assert not re.search(r"if\s*\(\s*me\.(isPending|isError|isLoading)", app)
+    assert not re.search(r"return\s+<p role=\"status\">", app)
+    # the bar is rendered once, for every page, before the routes
+    assert len(re.findall(r"<OperationsBar\b", app)) == 1
+    assert app.index("<OperationsBar") < app.index("<Routes>")
+    assert "<OperationsBar me={me} />" in app
 
 
-def test_s1_the_generated_client_knows_the_anonymous_viewer() -> None:
+def test_s1_the_generated_client_knows_the_identity_answer() -> None:
     doc = json.loads((CONSOLE / "openapi.json").read_text(encoding="utf-8"))
     me = doc["components"]["schemas"]["MeResponse"]
-    assert "authenticated" in me["required"]
-    assert me["properties"]["authenticated"]["type"] == "boolean"
-    role = me["properties"]["role"]
-    assert {"type": "null"} in role["anyOf"], "role must be nullable (the anonymous viewer has none)"
+    assert "authenticated" not in me["properties"] and "authenticated" not in me["required"]
+    for field in ("can_operate", "actor_id", "role", "read_only", "reason", "remedies", "auto_selected"):
+        assert field in me["properties"], field
     types = (GENERATED / "schema.d.ts").read_text(encoding="utf-8")
     block = types[types.index("MeResponse: {") :]
     block = block[: block.index("};")]
-    assert "authenticated: boolean;" in block
-    assert re.search(r"role: components\[\"schemas\"\]\[\"Role\"\] \| null;", block), block
-    # the client guard accepts exactly the two shapes: an anonymous viewer has no role and is read-only
+    assert "can_operate: boolean;" in block and "authenticated" not in block
+    # the client guard accepts exactly the two shapes: an operating actor with a role and no reason, or a
+    # read-only console with no actor and a reason; a contradiction is refused
     client = source("api/client.ts")
-    assert 'value.role === null || typeof value.role === "string"' in client
-    assert 'typeof value.authenticated === "boolean"' in client
-    assert "value.role === null && value.read_only" in client
-    # a login that answers "anonymous" is not a sign-in
-    assert "!payload.authenticated" in client
+    assert 'typeof value.can_operate !== "boolean"' in client
+    assert "if (value.can_operate) {" in client and "REASONS.includes(value.reason)" in client
+    assert "!value.read_only" in client and "value.reason === null" in client
+    assert "value.actor_id === null" in client and "value.role === null" in client
+    for gone in ("login(", "logout(", "expires_in_s", "LoginRequest", "/api/session"):
+        assert gone not in client, gone
 
 
 # ----------------------------------------------------------------------------- S2
 
 
-def test_s2_every_operation_is_locked_for_the_anonymous_viewer_and_open_after_sign_in(
-    vitest: list[dict[str, str]],
-) -> None:
+def test_s2_every_operation_follows_what_the_console_says_it_can_do(vitest: list[dict[str, str]]) -> None:
     for title in (
-        "every operation panel is shown, disabled, with the reason; clicking sends nothing",
+        "with an operating actor every operation panel is enabled and states who it runs as",
+        "with nobody resolved every panel is shown, disabled, with the reason; clicking sends nothing",
         "locked fields cannot be filled in and the confirmation cannot be reached",
-        "after signing in the same panels are enabled and an operation works as before",
-        "when the session ends while a confirmation is open, the panel is locked again and nothing is sent",
-        "an agent is signed in and read-only: no anonymous notice, its own note, no operation (unchanged)",
+        "an operation works end to end with no login: CSRF header, confirmation, no token",
+        "when the actor goes away during a confirmation, the panel is locked again and nothing is sent",
+        "a locked panel that becomes enabled again starts from the edit step, not from the old confirmation",
+        "every disabled control of a locked panel is tied to the reason (aria-describedby)",
     ):
         passed(vitest, "openRead.test.tsx", title)
-    passed(vitest, "ActionPanel.test.tsx", "ActionPanel: locked (no session, ADR-0072)", at_least=2)
-    # the operation flows of Y06 (stop, cancel, permit, review; CSRF; token again) still pass unchanged
+    passed(
+        vitest,
+        "ActionPanel.test.tsx",
+        "ActionPanel: locked (the console resolved no operating actor",
+        at_least=3,
+    )
+    # the operation flows of Y06 (stop, cancel, review; CSRF; the confirmation) still pass, without a token
     for title in (
         "Operations: stop",
+        "Operations: nobody could be resolved (read-only)",
         "Operations: cancel",
-        "Operations: permits",
         "Operations: review queue",
     ):
         passed(vitest, "Operations.test.tsx", title)
 
 
-def test_s2_the_token_is_sent_once_and_kept_nowhere(vitest: list[dict[str, str]]) -> None:
-    passed(
-        vitest,
-        "openRead.test.tsx",
-        "the token is kept nowhere: no storage, no cookie, no URL, no page text, no query cache",
-    )
-    passed(
-        vitest, "openRead.test.tsx", "the token goes out once, is cleared, and the layout becomes the actor's"
-    )
-    passed(
-        vitest,
-        "openRead.test.tsx",
-        "a wrong token is shown as a fixed sentence and the status, never the console's reasons",
-    )
-    passed(
-        vitest, "openRead.test.tsx", "the token is not in the mutation cache after a refused sign-in either"
-    )
-    passed(vitest, "openRead.test.tsx", "says a fixed thing for it, not the console's words", at_least=3)
-    # statically: the token lives only in the sign-in form's and the confirmation's password fields
+def test_s2_nothing_is_kept_in_the_browser_and_no_token_is_sent(vitest: list[dict[str, str]]) -> None:
+    passed(vitest, "openRead.test.tsx", "keeps nothing of the operations in the browser's storage or cookies")
+    passed(vitest, "client.test.ts", "sends nothing but the documented fields in a write body: no credential")
     for path in app_files():
         text = strip_comments(path.read_text(encoding="utf-8"))
-        assert not re.search(r"\b(?:localStorage|sessionStorage|indexedDB)\b|document\s*\.\s*cookie", text), (
-            path
-        )
+        excepted = path.relative_to(SRC).as_posix() == STORAGE_EXCEPTION
+        ban = STORAGE_BAN_IN_EXCEPTION if excepted else STORAGE_BAN
+        assert not re.search(ban, text), path
         assert not re.search(r"\?[^\"'`]*token=|[?&]token\b", text), f"{path}: a token in a URL"
-    login = source("views/LoginView.tsx")
-    assert 'type="password"' in login and 'setToken("")' in login
-    assert "dropReadQueries(queryClient)" in login  # nothing read before is shown for the new session
-    # the token reaches the call through a ref, never as a mutation variable (the mutation cache keeps those)
-    assert "login.mutate();" in login and "tokenRef.current = value;" in login
-    assert not re.search(r"login\.mutate\(\s*\w", login) and not re.search(r"mutationFn:\s*\(\s*\w", login)
-    # a failed sign-in shows fixed text and the status, not what the server sent
-    assert "ErrorNotice" not in login and "error.reasons" not in login and "error.code" not in login
+        assert 'type="password"' not in text, f"{path}: a password field"
 
 
-def test_s2_the_operations_screen_gives_the_lock_to_every_action_panel() -> None:
+def test_s2_the_operations_screen_gives_the_lock_and_the_actor_to_every_action_panel() -> None:
     operations = source("views/Operations.tsx")
     panels = re.findall(r"<ActionPanel\b", operations)
     locks = re.findall(r"lockedReason=\{lockedReason\}", operations)
-    assert len(panels) >= 7 and len(locks) == len(panels), (len(panels), len(locks))
-    # the lock is set exactly when nobody is signed in; an agent still gets no panel at all
-    assert re.search(r"const anonymous = profile\?\.authenticated === false;", operations)
-    assert re.search(r"const lockedReason = anonymous \?", operations)
-    assert "profile?.read_only === true && !anonymous" in operations
-    assert "(anonymous || !profile.read_only)" in operations
+    names = re.findall(r"runsAs=\{runsAs\}", operations)
+    assert len(panels) == 5 and len(locks) == len(panels) == len(names), (len(panels), len(locks), len(names))
+    # the lock is set exactly when the console cannot operate (or has not said yet): never from a session
+    assert "profile.can_operate" in operations and "profile === undefined" in operations
+    assert not re.search(r"authenticated|anonymous", operations)
     panel = source("components/ActionPanel.tsx")
-    # every way forward checks the lock: typing, reading a packet, the confirmation and the send
-    assert panel.count("if (locked) return;") >= 3
-    assert 'if (locked || requestId === null || token === "" || acting.isPending) return;' in panel
-    assert "disabled={locked}" in panel and "locked || !valid || preparing.isPending" in panel
-    assert "const canConfirm = !locked &&" in panel
+    # every way forward checks the lock: typing, the confirmation and the send
+    assert panel.count("if (locked) return;") >= 2
+    assert (
+        "if (locked || !ready || requestId === null || acting.isPending || inFlight.current) return;" in panel
+    )
+    assert "disabled={locked}" in panel and "const canConfirm = !locked &&" in panel
+    # the one send is behind the confirmation: `submit` is reached only from the confirm button
+    assert panel.count("acting.mutate(") == 1
+    assert re.search(r"function submit\(\)[\s\S]*?acting\.mutate\(", panel)
+    assert panel.count("onClick={submit}") == 1
 
 
 def test_s2_only_the_operations_screen_calls_a_write_operation() -> None:
@@ -317,27 +312,20 @@ def test_s2_only_the_operations_screen_calls_a_write_operation() -> None:
         if any(re.search(rf"\.{m}\(", strip_comments(p.read_text(encoding="utf-8"))) for m in WRITE_METHODS)
     }
     assert callers == {"views/Operations.tsx"}, callers
-    # ... and there, only inside the callbacks an ActionPanel runs after its confirmation (`execute`, `run`)
+    # ... and there, only inside the callbacks an ActionPanel runs after its confirmation (`execute`)
     operations = source("views/Operations.tsx")
     for method in WRITE_METHODS:
         for hit in re.finditer(rf"api\.{method}\(", operations):
             head = operations[: hit.start()]
-            last = max(head.rfind("execute="), head.rfind("run:"))
-            assert last > head.rfind("<ActionPanel"), f"{method} is called outside an ActionPanel callback"
-    # the typed client reaches POST/DELETE only through `operate`, `login` and `logout`
+            assert head.rfind("execute=") > head.rfind("<ActionPanel"), (
+                f"{method} is called outside an ActionPanel callback"
+            )
+    # the typed client reaches POST only through `operate` (the CSRF header; one retry after csrf_invalid)
     client = source("api/client.ts")
-    assert len(re.findall(r'send\("post"', client)) == 2  # operate (CSRF) and the login
-    assert len(re.findall(r'send\("delete"', client)) == 1  # logout
-
-
-def test_s2_the_sign_in_is_a_panel_the_person_opens_not_a_page() -> None:
-    app = source("App.tsx")
-    assert 'role="dialog"' in app and 'aria-label="Sign in"' in app
-    assert "anonymous && signingIn" in app
-    assert 'data-testid="anonymous-notice"' in app
-    assert "Read-only" in app and "without signing in" in app
-    # the form is shared with the wall of a console that needs a login for reads
-    assert "export function LoginForm" in source("views/LoginView.tsx")
+    assert len(re.findall(r'send\("post"', client)) == 2  # the send and its one retry, both inside `operate`
+    assert 'send("delete"' not in client
+    operate = client[client.index("async function operate") : client.index("async function loadCsrf")]
+    assert len(re.findall(r'send\("post"', operate)) == 2
 
 
 # ----------------------------------------------------------------------------- the checks are not vacuous
@@ -349,23 +337,33 @@ def _copy_console(dest: Path) -> Path:
     return dest
 
 
+# a wall that waits for the identity check (the old pre-M9 shape, without a login but still a wall)
 WALL = (
-    "  return <Layout me={me.data} />;",
-    "  return me.data.authenticated ? <Layout me={me.data} /> : <LoginView />;",
+    "  const who = me.data;\n",
+    '  if (me.data === undefined) return <p role="status">Checking…</p>;\n  const who = me.data;\n',
 )
+# operations that stay open for a console with no actor
 STAY_OPEN = (
-    "const lockedReason = anonymous ?",
-    "const lockedReason = false ?",
+    "        : <DisabledReason me={profile} />;",
+    "        : undefined;",
 )
 
 
 @pytest.mark.parametrize(
     ("rel", "old_new", "must_fail"),
     [
-        ("App.tsx", WALL, "renders for the anonymous viewer"),
-        ("views/Operations.tsx", STAY_OPEN, "every operation panel is shown, disabled, with the reason"),
+        (
+            "App.tsx",
+            WALL,
+            "a failure to read who operations run as is the failure, not a wall and not 'open'",
+        ),
+        (
+            "views/Operations.tsx",
+            STAY_OPEN,
+            "with nobody resolved every panel is shown, disabled, with the reason",
+        ),
     ],
-    ids=["a-login-wall-for-the-anonymous-viewer", "operations-open-without-a-session"],
+    ids=["a-wall-that-waits-for-the-identity-check", "operations-open-without-an-actor"],
 )
 def test_the_vitest_checks_fail_on_a_source_broken_in_that_way(
     tmp_path: Path, rel: str, old_new: tuple[str, str], must_fail: str
@@ -384,14 +382,10 @@ def test_the_vitest_checks_fail_on_a_source_broken_in_that_way(
 
 
 def test_follow_ups_are_checked_by_running_tests(vitest: list[dict[str, str]]) -> None:
-    for title in (
-        "a panel locked in its confirmation step comes back as a fresh edit step after the next sign-in",
-        "a failed refresh of the session state keeps the layout and the half-typed panel",
-        "the first check failing (nothing known yet) is still the full-page failure",
-        "opening the sign-in panel moves focus to the token field; closing it returns focus to Sign in",
-        "every disabled control of a locked panel is tied to the reason (aria-describedby)",
-    ):
-        passed(vitest, "openRead.test.tsx", title)
-    passed(vitest, "client.test.ts", "is refused when the console answers with the anonymous viewer")
-    passed(vitest, "client.test.ts", "is not reused after sign out: the next write asks for a new one")
-    passed(vitest, "client.test.ts", "is not reused after a sign-in as another session")
+    passed(vitest, "App.test.tsx", "a failed refresh after an answer keeps what was known")
+    passed(vitest, "App.test.tsx", "follows the registry: when the console later refuses (subject_changed)")
+    passed(vitest, "client.test.ts", "(it would show controls the console refuses)", at_least=8)
+    passed(
+        vitest, "client.test.ts", "fetches the value again after csrf_invalid and sends the write once more"
+    )
+    passed(vitest, "client.test.ts", "retries a csrf_invalid once, not forever: the second refusal is shown")

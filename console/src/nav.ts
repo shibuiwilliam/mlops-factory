@@ -6,6 +6,7 @@ export interface NavItem {
 }
 
 export const NAV: readonly NavItem[] = [
+  { path: "/getting-started", label: "Getting Started", task: null },
   { path: "/", label: "Overview", task: null },
   { path: "/cases", label: "Cases", task: null },
   { path: "/models", label: "Models", task: null },

@@ -103,7 +103,13 @@ describe.skipIf(recorded === null)("the views on recorded answers of the real ba
     const digest = recorded?.candidate;
     if (digest === null || digest === undefined) throw new Error("no recorded candidate");
     await open(`/models/${digest}`, "Candidate");
-    await screen.findByText(/verified|refused/);
+    // the integrity line of the facts (not any text that says "verified": the lineage graph's description says it too)
+    const integrity = await waitFor(() => {
+      const el = document.querySelector("dl.facts [data-integrity]");
+      expect(el).not.toBeNull();
+      return el as Element;
+    });
+    expect(integrity.textContent).toMatch(/verified|refused/);
     expect(document.querySelector("dl.facts code[data-digest]")?.getAttribute("data-digest")).toBe(digest);
     expect(document.querySelector("[role='alert']")).toBeNull();
   });

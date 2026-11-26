@@ -1,136 +1,206 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createApiClient } from "./api/client";
 import { NAV } from "./nav";
-import { AGENT, CSRF, ME, json, renderApp, scriptedFetch, type Handler } from "./testing";
+import { ME, ME_AUTO, NO_ACTOR, json, renderApp, scriptedFetch } from "./testing";
 import { killSwitch, readRoutes } from "./testFixtures";
 
-const unauthenticated: Handler = () => json(401, { error: "not_authenticated", reasons: ["sign in first"] });
+const BAR = () => screen.getByTestId("operations-bar");
 
-function signIn(token: string) {
-  fireEvent.change(screen.getByLabelText("Actor token"), { target: { value: token } });
-  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-}
-
-// A console started with `--require-login` answers every read with 401: the full-page login is shown then.
-// The default (reads open, ADR-0072) is tested in openRead.test.tsx.
-describe("login flow (--require-login: the console answers 401 without a session)", () => {
-  it("shows the login view without a session, signs in and shows the actor", async () => {
-    let signedIn = false;
-    const { fetch, calls } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": (c) => (signedIn ? json(200, ME) : unauthenticated(c)),
-      "POST /api/session": () => {
-        signedIn = true;
-        return json(200, ME);
-      },
-    });
+describe("the console opens with no login and no session", () => {
+  it("shows the first screen at once: no sign-in view, no token field, no sign-in or sign-out button", async () => {
+    const { fetch, calls } = scriptedFetch(readRoutes());
     renderApp(createApiClient(fetch));
-    await screen.findByRole("heading", { name: "MLOps Factory console" });
-    signIn("tok-1");
-    expect((await screen.findByTestId("who")).textContent).toBe("alice · reviewer");
-    expect((await screen.findByTestId("actor")).textContent).toBe("alice");
-    expect(screen.getByTestId("access").textContent).toContain("can operate");
-    const login = calls.find((c) => c.method === "POST");
-    expect(login?.url).toBe("/api/session");
-    expect(login?.body).toBe(JSON.stringify({ token: "tok-1" }));
-    expect(login?.credentials).toBe("same-origin");
+    await screen.findByRole("heading", { name: "Overview" });
+    expect(screen.queryByLabelText(/token/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /sign (in|out)/i })).toBeNull();
+    expect(screen.queryByTestId("anonymous-notice")).toBeNull();
+    expect(document.querySelector("input[type='password']")).toBeNull();
+    // it never asked for a session and it only read
+    expect(calls.map((c) => c.url).join(" ")).not.toContain("/api/session");
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
   });
 
-  it("does not keep the token: field cleared, nothing in storage, cookies or the page", async () => {
-    let signedIn = false;
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": (c) => (signedIn ? json(200, ME) : unauthenticated(c)),
-      "POST /api/session": () => {
-        signedIn = true;
-        return json(200, ME);
-      },
-    });
+  it("names who the operations run as in the header and in the bar", async () => {
+    const { fetch } = scriptedFetch(readRoutes());
     renderApp(createApiClient(fetch));
-    await screen.findByLabelText("Actor token");
-    signIn("tok-very-secret");
-    expect(screen.getByLabelText<HTMLInputElement>("Actor token").value).toBe("");
-    await screen.findByTestId("who");
-    expect(window.localStorage.length).toBe(0);
-    expect(window.sessionStorage.length).toBe(0);
-    expect(document.cookie).not.toContain("tok-very-secret");
-    expect(document.body.textContent).not.toContain("tok-very-secret");
-    expect(document.body.querySelector("[value='tok-very-secret']")).toBeNull();
-    expect(window.location.href).not.toContain("tok-very-secret");
+    await waitFor(() => {
+      expect(screen.getByTestId("who").textContent).toBe("operations run as alice · reviewer");
+    });
+    expect(BAR().getAttribute("data-operations")).toBe("open");
   });
 
-  it("says why a wrong token was refused, and stays on the login view", async () => {
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": unauthenticated,
-      "POST /api/session": () =>
-        json(401, { error: "invalid_credentials", reasons: ["the token is not a registered actor's"] }),
-    });
+  it("shows read-only, with no actor, when the console resolved nobody", async () => {
+    const { fetch } = scriptedFetch(readRoutes({ "GET /api/me": () => json(200, NO_ACTOR) }));
     renderApp(createApiClient(fetch));
-    await screen.findByLabelText("Actor token");
-    signIn("wrong");
-    const alert = await screen.findByRole("alert");
-    // a fixed sentence for the kind of failure and the status; the console's own words are not echoed (Y09)
-    expect(alert.textContent).toContain("Could not sign in");
-    expect(alert.textContent).toContain("Check the token");
-    expect(alert.textContent).toContain("HTTP 401");
-    expect(alert.textContent).not.toContain("invalid_credentials");
-    expect(alert.textContent).not.toContain("registered actor");
-    expect(screen.getByLabelText("Actor token")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByTestId("who").textContent).toBe("read-only · no operating actor");
+    });
+    expect(BAR().getAttribute("data-operations")).toBe("disabled");
+  });
+});
+
+describe("the warning bar (operations are open)", () => {
+  it("says, on every page, who operations run as and that anyone who can reach the port can operate", async () => {
+    const { fetch } = scriptedFetch(readRoutes());
+    renderApp(createApiClient(fetch), "/ledger");
+    await waitFor(() => {
+      expect(BAR().textContent).toContain(
+        "Operations are open: they run as alice (reviewer). Anyone who can reach this port can operate.",
+      );
+    });
+    expect(screen.getByRole("heading", { name: "Ledger" })).toBeTruthy();
   });
 
-  it("an agent is shown as read-only", async () => {
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": () => json(200, AGENT),
+  it.each(NAV.map((n) => n.path))("is on the page %s too (it belongs to the layout, not to the Operations view)", async (path) => {
+    const { fetch } = scriptedFetch(readRoutes());
+    renderApp(createApiClient(fetch), path);
+    await waitFor(() => {
+      expect(BAR().textContent).toContain("Operations are open: they run as alice (reviewer).");
     });
+  });
+
+  it("cannot be dismissed: it has no button and no control of any kind", async () => {
+    const { fetch } = scriptedFetch(readRoutes());
     renderApp(createApiClient(fetch));
-    expect((await screen.findByTestId("who")).textContent).toBe("claude · agent · read-only");
-    expect(screen.getByTestId("access").textContent).toBe("read-only");
+    await waitFor(() => {
+      expect(BAR().getAttribute("data-operations")).toBe("open");
+    });
+    // the one button is the explanation chip (Y13): it explains the bar and neither closes nor hides it
+    expect(BAR().querySelectorAll("button:not([data-info-chip]), input, select, a, [role='button']")).toHaveLength(0);
+    expect(BAR().querySelectorAll("button")).toHaveLength(1);
+    expect(BAR().getAttribute("aria-hidden")).toBeNull();
+    expect(BAR().hasAttribute("hidden")).toBe(false);
+  });
+
+  it("says when the console chose the actor itself and how to pin it with --as", async () => {
+    const { fetch } = scriptedFetch(readRoutes({ "GET /api/me": () => json(200, ME_AUTO) }));
+    renderApp(createApiClient(fetch));
+    await waitFor(() => {
+      expect(BAR().textContent).toContain("chose this actor itself");
+    });
+    expect(BAR().textContent).toContain("factory console serve --as alice");
+  });
+
+  it("does not say the actor was chosen when --as named it", async () => {
+    const { fetch } = scriptedFetch(readRoutes());
+    renderApp(createApiClient(fetch));
+    await waitFor(() => {
+      expect(BAR().getAttribute("data-operations")).toBe("open");
+    });
+    expect(BAR().textContent).not.toContain("chose this actor itself");
+  });
+
+  it("when nobody was resolved it says read-only, the reason and the commands that fix it", async () => {
+    const { fetch } = scriptedFetch(readRoutes({ "GET /api/me": () => json(200, NO_ACTOR) }));
+    renderApp(createApiClient(fetch));
+    await waitFor(() => {
+      expect(BAR().getAttribute("data-operations")).toBe("disabled");
+    });
+    expect(BAR().textContent).toContain("Read-only");
+    expect(BAR().textContent).toContain("no actor is registered");
+    expect(BAR().textContent).toContain("factory permit actor-add");
+    expect(BAR().textContent).toContain("factory console serve --as <actor-id>");
+    expect(BAR().textContent).not.toContain("Operations are open");
+  });
+
+  it.each([
+    ["no_actor_registered", /no actor is registered/],
+    ["no_human_actor", /agent or service actors/],
+    ["several_human_actors", /several human actors/],
+    ["subject_changed", /no longer registered/],
+    ["registry_unavailable", /could not be read/],
+  ] as const)("says the reason %s in words", async (reason, words) => {
+    const { fetch } = scriptedFetch(readRoutes({ "GET /api/me": () => json(200, { ...NO_ACTOR, reason }) }));
+    renderApp(createApiClient(fetch));
+    await waitFor(() => {
+      expect(BAR().textContent).toMatch(words);
+    });
+  });
+
+  it("never calls the open operations safe or secured", async () => {
+    for (const me of [ME, ME_AUTO, NO_ACTOR]) {
+      const { fetch } = scriptedFetch(readRoutes({ "GET /api/me": () => json(200, me) }));
+      const { unmount } = renderApp(createApiClient(fetch));
+      await waitFor(() => {
+        expect(BAR().getAttribute("data-operations")).not.toBe("unknown");
+      });
+      expect(BAR().textContent).not.toMatch(/\b(safe|safely|secure|secured|protected|authenticated|trusted)\b/i);
+      unmount();
+    }
   });
 });
 
 describe("explicit error states", () => {
-  const cases: [number, string, string][] = [
-    [503, "unavailable", "The console is not ready"],
-    [408, "timeout", "The request timed out"],
-    [403, "forbidden", "Refused"],
-    [500, "server", "The console failed"],
+  const cases: [number, string][] = [
+    [503, "unavailable"],
+    [408, "timeout"],
+    [403, "forbidden"],
+    [500, "server"],
   ];
-  it.each(cases)("HTTP %i on the session check is shown as %s, not as signed out", async (status, kind, title) => {
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": () => json(status, { error: "some_code", reasons: ["a reason"] }),
-    });
+  it.each(cases)("HTTP %i on GET /api/me keeps every screen, says it does not know who operations run as, and disables them", async (status) => {
+    const { fetch } = scriptedFetch(readRoutes({ "GET /api/me": () => json(status, { error: "some_code", reasons: ["a reason"] }) }));
     renderApp(createApiClient(fetch));
-    const alert = await screen.findByRole("alert");
-    expect(alert.getAttribute("data-kind")).toBe(kind);
-    expect(alert.textContent).toContain(title);
-    expect(alert.textContent).toContain(`HTTP ${String(status)}`);
-    expect(screen.queryByLabelText("Actor token")).toBeNull();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    await screen.findByRole("heading", { name: "Overview" });
+    await waitFor(() => {
+      expect(BAR().textContent).toContain(`HTTP ${String(status)}`);
+    });
+    expect(BAR().getAttribute("data-operations")).toBe("unknown");
+    expect(BAR().textContent).toContain("operations are disabled");
+    expect(screen.getByRole("navigation", { name: "Views" })).toBeTruthy();
+    expect(screen.queryByText("Operations are open", { exact: false })).toBeNull();
   });
 
-  it("no answer at all is shown as unreachable", async () => {
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": () => {
-        throw new TypeError("Failed to fetch");
-      },
-    });
+  it("no answer at all is said, and the screen stays", async () => {
+    const { fetch } = scriptedFetch(
+      readRoutes({
+        "GET /api/me": () => {
+          throw new TypeError("Failed to fetch");
+        },
+      }),
+    );
     renderApp(createApiClient(fetch));
-    const alert = await screen.findByRole("alert");
-    expect(alert.getAttribute("data-kind")).toBe("network");
-    expect(alert.textContent).toContain("no answer");
+    await screen.findByRole("heading", { name: "Overview" });
+    await waitFor(() => {
+      expect(BAR().textContent).toContain("no answer");
+    });
   });
 
-  it("a failing overview is shown as that failure while the session is fine", async () => {
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": () => json(200, ME),
-      "GET /api/overview": () => json(503, { error: "dashboard_unavailable", reasons: ["down"] }),
+  it("a failed refresh after an answer keeps what was known and says it may be out of date", async () => {
+    let fail = false;
+    const { fetch } = scriptedFetch(
+      readRoutes({ "GET /api/me": () => (fail ? json(503, { error: "x_y", reasons: [] }) : json(200, ME)) }),
+    );
+    renderApp(createApiClient(fetch), "/", { defaultMs: 30, killSwitchMs: 3_600_000 });
+    await waitFor(() => {
+      expect(BAR().getAttribute("data-operations")).toBe("open");
     });
+    fail = true;
+    await screen.findByTestId("me-refresh-warning");
+    expect(BAR().textContent).toContain("Operations are open: they run as alice (reviewer)");
+    expect(BAR().textContent).toContain("may be out of date");
+  });
+
+  it("follows the registry: when the console later refuses (subject_changed) the bar and the controls follow", async () => {
+    let changed = false;
+    const { fetch } = scriptedFetch(
+      readRoutes({ "GET /api/me": () => json(200, changed ? { ...NO_ACTOR, reason: "subject_changed" } : ME) }),
+    );
+    renderApp(createApiClient(fetch), "/", { defaultMs: 30, killSwitchMs: 3_600_000 });
+    await waitFor(() => {
+      expect(BAR().getAttribute("data-operations")).toBe("open");
+    });
+    changed = true;
+    await waitFor(() => {
+      expect(BAR().getAttribute("data-operations")).toBe("disabled");
+    });
+    expect(BAR().textContent).toContain("no longer registered");
+  });
+
+  it("a failing overview is shown as that failure while who operations run as is known", async () => {
+    const { fetch } = scriptedFetch(
+      readRoutes({ "GET /api/overview": () => json(503, { error: "dashboard_unavailable", reasons: ["down"] }) }),
+    );
     renderApp(createApiClient(fetch));
     const alert = await screen.findByText(/dashboard_unavailable/);
     expect(alert.closest("[role=alert]")?.getAttribute("data-kind")).toBe("unavailable");
@@ -138,113 +208,59 @@ describe("explicit error states", () => {
   });
 
   it("escapes what the console says: markup in a reason is text", async () => {
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": () => json(503, { error: "x_y", reasons: ["<img src=x onerror=alert(1)>"] }),
-    });
+    const { fetch } = scriptedFetch(
+      readRoutes({ "GET /api/overview": () => json(503, { error: "x_y", reasons: ["<img src=x onerror=alert(1)>"] }) }),
+    );
     const { container } = renderApp(createApiClient(fetch));
-    const alert = await screen.findByRole("alert");
+    const alert = await screen.findByText(/<img src=x onerror=alert\(1\)>/);
     expect(alert.textContent).toContain("<img src=x onerror=alert(1)>");
     expect(container.querySelector("img")).toBeNull();
   });
 });
 
-describe("sign out (--require-login: a read without a session is a 401, so the login view follows)", () => {
-  it("sends the CSRF header, then shows the login view again", async () => {
-    let signedIn = true;
-    const { fetch, calls } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": (c) => (signedIn ? json(200, ME) : unauthenticated(c)),
-      "GET /api/csrf": () => json(200, CSRF),
-      "DELETE /api/session": () => {
-        signedIn = false;
-        return json(200, { status: "ok" });
-      },
-    });
-    renderApp(createApiClient(fetch));
-    await screen.findByTestId("who");
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    await screen.findByLabelText("Actor token");
-    const del = calls.find((c) => c.method === "DELETE");
-    expect(del?.headers["X-CSRF-Token"]).toBe(CSRF.csrf);
-  });
-
-  it("a 403 on sign out is shown, and the user stays signed in", async () => {
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": () => json(200, ME),
-      "GET /api/csrf": () => json(200, CSRF),
-      "DELETE /api/session": () => json(403, { error: "csrf_invalid", reasons: ["wrong"] }),
-    });
-    renderApp(createApiClient(fetch));
-    await screen.findByTestId("who");
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("csrf_invalid");
-    expect(screen.getByTestId("who")).toBeTruthy();
-  });
-});
-
 describe("navigation", () => {
   it("lists every view, each one a page of its own; an address that is no view says so and shows no data", async () => {
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": () => json(200, ME),
-    });
+    const { fetch } = scriptedFetch(readRoutes());
     renderApp(createApiClient(fetch), "/nowhere");
     const placeholder = await screen.findByTestId("placeholder");
     expect(placeholder.textContent).toContain("Not implemented yet");
     expect(placeholder.textContent).not.toContain("Y05");
-    const links = screen.getAllByRole("link").map((a) => a.textContent);
+    // the navigation lists every view (a link elsewhere, such as the first-visit banner's, is not an entry of it)
+    const links = within(screen.getByRole("navigation", { name: "Views" })).getAllByRole("link").map((a) => a.textContent);
     expect(links).toEqual(NAV.map((n) => n.label));
     // no navigation entry is still waiting for a task: every one has a view
     expect(NAV.filter((n) => n.task !== null)).toEqual([]);
   });
 });
 
-describe("the kill switch banner outside the layout", () => {
-  it.each([
-    ["503", () => json(503, { error: "registry_unavailable", reasons: ["down"] })],
-    [
-      "no answer",
-      () => {
-        throw new TypeError("Failed to fetch");
-      },
-    ],
-  ])("is shown, read on its own, when the session check fails (%s)", async (_name, failure) => {
-    const { fetch, calls } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": failure,
-      "GET /api/kill-switch": () => json(200, killSwitch("set")),
-    });
+describe("the kill switch banner", () => {
+  it("is shown, read on its own, whatever GET /api/me says", async () => {
+    const { fetch, calls } = scriptedFetch(
+      readRoutes({
+        "GET /api/me": () => json(503, { error: "registry_unavailable", reasons: ["down"] }),
+        "GET /api/kill-switch": () => json(200, killSwitch("set")),
+      }),
+    );
     renderApp(createApiClient(fetch));
-    await screen.findByText(/Unexpected|The console/);
     const banner = await screen.findByRole("status", { name: "Kill switch" });
     await waitFor(() => {
       expect(banner.getAttribute("data-kill-switch")).toBe("set");
     });
     expect(banner.textContent).toContain("Kill switch is SET");
     expect(calls.map((c) => c.url)).toContain("/api/kill-switch");
-    expect(screen.queryByRole("navigation", { name: "Views" })).toBeNull(); // the layout really is gone
+    expect(screen.getByRole("navigation", { name: "Views" })).toBeTruthy(); // the layout is there as well
   });
 
-  it("says unknown (sign in) when the kill switch call itself is a 401", async () => {
-    const { fetch } = scriptedFetch({
-      ...readRoutes(),
-      "GET /api/me": () => json(503, { error: "registry_unavailable", reasons: [] }),
-      "GET /api/kill-switch": unauthenticated,
-    });
+  it("says unknown when the kill switch call itself fails, and never offers a sign-in for it", async () => {
+    const { fetch } = scriptedFetch(
+      readRoutes({ "GET /api/kill-switch": () => json(401, { error: "not_authenticated", reasons: [] }) }),
+    );
     renderApp(createApiClient(fetch));
     const banner = await screen.findByRole("status", { name: "Kill switch" });
     await waitFor(() => {
-      expect(banner.textContent).toContain("Kill switch: unknown (sign in).");
+      expect(banner.textContent).toContain("Kill switch: unknown (it could not be read).");
     });
     expect(banner.textContent).not.toContain("clear");
-  });
-
-  it("is not on the login view (it needs no session)", async () => {
-    const { fetch } = scriptedFetch({ ...readRoutes(), "GET /api/me": unauthenticated });
-    renderApp(createApiClient(fetch));
-    await screen.findByLabelText("Actor token");
-    expect(screen.queryByRole("status", { name: "Kill switch" })).toBeNull();
+    expect(banner.textContent).not.toMatch(/sign in/i);
   });
 });

@@ -1,5 +1,7 @@
 /** Read queries of the screens (Y04): one hook per endpoint, polled, keyed by the page it asks for. */
 import type { UseQueryResult } from "@tanstack/react-query";
+import { stamp } from "../scope/sent";
+import { useScopeQuery } from "../scope/useScope";
 import { useApi } from "./context";
 import type {
   AsyncJobs,
@@ -25,23 +27,42 @@ import type {
   RowsPage,
   SearchQuery,
   Searches,
+  ScopeQuery,
 } from "./client";
 import type { ApiError } from "./errors";
 import { usePolled } from "./polling";
 
 type Q<T> = UseQueryResult<T, ApiError | Error>;
 
+/**
+ * The selection in the key of every scoped read (Y15): the Project and Model are part of what is asked, so switching
+ * them is another query and never shows the rows of the previous selection. The scope is read here, from the address,
+ * so a screen cannot forget it. The kill switch is the one read that does not carry it: it is one flag for the whole
+ * factory, shared by the banner on every page, and a change of selection must not make it "unknown" for a moment.
+ */
+/** Record on the answer what it was asked for (the selection), so a note can compare it with what the answer says it did. */
+async function sent<T extends object>(scope: ScopeQuery, request: Promise<T>): Promise<T> {
+  return stamp(await request, scope);
+}
+
+function scopeKey(scope: ScopeQuery): readonly string[] {
+  return [scope.project ?? "", scope.model ?? ""];
+}
+
 export function useOverview(): Q<Overview> {
   const api = useApi();
-  return usePolled(["overview"], () => api.overview());
+  const scope = useScopeQuery();
+  return usePolled(["overview", ...scopeKey(scope)], () => sent(scope, api.overview(scope)));
 }
 export function useCases(): Q<Cases> {
   const api = useApi();
-  return usePolled(["cases"], () => api.cases());
+  const scope = useScopeQuery();
+  return usePolled(["cases", ...scopeKey(scope)], () => sent(scope, api.cases(scope)));
 }
 export function useCandidates(q: CandidatesQuery): Q<Candidates> {
   const api = useApi();
-  return usePolled(["candidates", q.limit, q.offset, q.case ?? ""], () => api.candidates(q));
+  const scope = useScopeQuery();
+  return usePolled(["candidates", q.limit, q.offset, q.case ?? "", ...scopeKey(scope)], () => sent(scope, api.candidates({ ...q, ...scope })));
 }
 export function useCandidate(digest: string): Q<Candidate> {
   const api = useApi();
@@ -49,43 +70,53 @@ export function useCandidate(digest: string): Q<Candidate> {
 }
 export function useReleases(q: PageQuery): Q<Releases> {
   const api = useApi();
-  return usePolled(["releases", q.limit, q.offset], () => api.releases(q));
+  const scope = useScopeQuery();
+  return usePolled(["releases", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.releases({ ...q, ...scope })));
 }
 export function useOperations(q: PageQuery): Q<RowsPage> {
   const api = useApi();
-  return usePolled(["operations", q.limit, q.offset], () => api.operations(q));
+  const scope = useScopeQuery();
+  return usePolled(["operations", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.operations({ ...q, ...scope })));
 }
 export function usePermits(q: PageQuery): Q<RowsPage> {
   const api = useApi();
-  return usePolled(["permits", q.limit, q.offset], () => api.permits(q));
+  const scope = useScopeQuery();
+  return usePolled(["permits", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.permits({ ...q, ...scope })));
 }
 export function useExperiments(q: PageQuery): Q<RowsPage> {
   const api = useApi();
-  return usePolled(["experiments", q.limit, q.offset], () => api.experiments(q));
+  const scope = useScopeQuery();
+  return usePolled(["experiments", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.experiments({ ...q, ...scope })));
 }
 export function useInference(q: PageQuery): Q<DashboardRows> {
   const api = useApi();
-  return usePolled(["inference", q.limit, q.offset], () => api.inference(q));
+  const scope = useScopeQuery();
+  return usePolled(["inference", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.inference({ ...q, ...scope })));
 }
 export function useDrift(q: PageQuery): Q<DashboardRows> {
   const api = useApi();
-  return usePolled(["drift", q.limit, q.offset], () => api.drift(q));
+  const scope = useScopeQuery();
+  return usePolled(["drift", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.drift({ ...q, ...scope })));
 }
 export function useFeedback(q: PageQuery): Q<DashboardRows> {
   const api = useApi();
-  return usePolled(["feedback", q.limit, q.offset], () => api.feedback(q));
+  const scope = useScopeQuery();
+  return usePolled(["feedback", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.feedback({ ...q, ...scope })));
 }
 export function useReviewQueue(q: PageQuery): Q<DashboardRows> {
   const api = useApi();
-  return usePolled(["review-queue", q.limit, q.offset], () => api.reviewQueue(q));
+  const scope = useScopeQuery();
+  return usePolled(["review-queue", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.reviewQueue({ ...q, ...scope })));
 }
 export function useLedgerJobs(q: JobsQuery): Q<Jobs> {
   const api = useApi();
-  return usePolled(["ledger-jobs", q.limit, q.offset, q.case ?? "", q.state ?? ""], () => api.ledgerJobs(q));
+  const scope = useScopeQuery();
+  return usePolled(["ledger-jobs", q.limit, q.offset, q.case ?? "", q.state ?? "", ...scopeKey(scope)], () => sent(scope, api.ledgerJobs({ ...q, ...scope })));
 }
 export function useBudget(): Q<Budget> {
   const api = useApi();
-  return usePolled(["ledger-budget"], () => api.ledgerBudget());
+  const scope = useScopeQuery();
+  return usePolled(["ledger-budget", ...scopeKey(scope)], () => sent(scope, api.ledgerBudget(scope)));
 }
 /** The kill switch is read every 2 s, by one query shared by the banner and the overview. */
 export function useKillSwitch(): Q<KillSwitchRead> {
@@ -95,21 +126,26 @@ export function useKillSwitch(): Q<KillSwitchRead> {
 
 export function usePipelines(q: PipelinesQuery): Q<Pipelines> {
   const api = useApi();
-  return usePolled(["pipelines", q.limit, q.offset, q.case ?? ""], () => api.pipelines(q));
+  const scope = useScopeQuery();
+  return usePolled(["pipelines", q.limit, q.offset, q.case ?? "", ...scopeKey(scope)], () => sent(scope, api.pipelines({ ...q, ...scope })));
 }
 export function useSearches(q: SearchQuery): Q<Searches> {
   const api = useApi();
-  return usePolled(["tuning", q.limit, q.offset, q.case ?? ""], () => api.tuning(q));
+  const scope = useScopeQuery();
+  return usePolled(["tuning", q.limit, q.offset, q.case ?? "", ...scopeKey(scope)], () => sent(scope, api.tuning({ ...q, ...scope })));
 }
 export function useLoops(q: LoopsQuery): Q<Loops> {
   const api = useApi();
-  return usePolled(["development", q.limit, q.offset, q.case ?? "", q.kind ?? ""], () => api.development(q));
+  const scope = useScopeQuery();
+  return usePolled(["development", q.limit, q.offset, q.case ?? "", q.kind ?? "", ...scopeKey(scope)], () => sent(scope, api.development({ ...q, ...scope })));
 }
 export function useAsyncJobs(q: AsyncJobsQuery): Q<AsyncJobs> {
   const api = useApi();
-  return usePolled(["async-jobs", q.limit, q.offset, q.case ?? "", q.status ?? ""], () => api.asyncJobs(q));
+  const scope = useScopeQuery();
+  return usePolled(["async-jobs", q.limit, q.offset, q.case ?? "", q.status ?? "", ...scopeKey(scope)], () => sent(scope, api.asyncJobs({ ...q, ...scope })));
 }
 export function useBatchJobs(q: BatchJobsQuery): Q<BatchJobs> {
   const api = useApi();
-  return usePolled(["batch-jobs", q.limit, q.offset, q.case ?? "", q.status ?? ""], () => api.batchJobs(q));
+  const scope = useScopeQuery();
+  return usePolled(["batch-jobs", q.limit, q.offset, q.case ?? "", q.status ?? "", ...scopeKey(scope)], () => sent(scope, api.batchJobs({ ...q, ...scope })));
 }

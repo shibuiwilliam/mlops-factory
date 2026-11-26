@@ -1,0 +1,57 @@
+# Task Y15 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y15
+title: Project選択（frontend：画面上部のProject・Model選択）
+milestone: M9
+depends_on:
+- Y14
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/**
+- tests/unit/test_y15_project_selector.py
+- tests/integration/test_y15_project_selector.py
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- 画面上部のProject選択（All projects＋6ケース）と、ケース選択後のModel選択。選択はURLのqueryに持つ
+- 全画面が選択を読み、絞れない情報に「全体の情報」を示す
+acceptance_scenarios:
+- id: Y15-S1
+  description: 選択を変えるとURLと全画面が変わり、再読込・戻る・共有で保たれる
+  checks:
+  - tests/unit/test_y15_project_selector.py
+  - tests/integration/test_y15_project_selector.py
+- id: Y15-S2
+  description: 全体の情報の画面・項目に「Projectで絞られません」が出る
+  checks:
+  - tests/unit/test_y15_project_selector.py
+- id: Y15-S3
+  description: 不正なqueryは「All projects」に戻し、理由を示す（黙って変えない）。ブラウザ保存が使えなくても動く
+  checks:
+  - tests/unit/test_y15_project_selector.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y15_project_selector.py
+  - tests/integration/test_y15_project_selector.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y15.json
+notes:
+- サーバーに選択を保存しない
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない

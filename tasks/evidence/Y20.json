@@ -1,0 +1,91 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y20",
+  "kind": "verify",
+  "task_spec_digest": "sha256:ffcb896d103c64048dda1dbeb51526e23927e90bbe727772e2f0c25af89d80b6",
+  "source_digest": "sha256:71685306e46b3ba90b3e32e951dda16158786e435843e0a832ea4e348528045b",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
+  "git_dirty": true,
+  "started_at": "2026-11-26T15:07:12.985658Z",
+  "ended_at": "2026-11-26T15:07:26.248697Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_y20_console_open.py",
+        "tests/unit/test_y20_console_open.py",
+        "tests/security/test_y20_console_open.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmplkepmnfk/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 12.858,
+      "log_ref": ".factory/evidence/Y20/logs/20261126T150712985658-2aac8402-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y20-S1",
+      "status": "pass",
+      "tests_matched": 17,
+      "tests_passed": 17,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y20-S2",
+      "status": "pass",
+      "tests_matched": 46,
+      "tests_passed": 46,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y20-S3",
+      "status": "pass",
+      "tests_matched": 73,
+      "tests_passed": 73,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H11": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 13.136,
+    "cpu_seconds": 26.642,
+    "tests": 119.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_y20_console_open.py",
+        "tests/unit/test_y20_console_open.py",
+        "tests/security/test_y20_console_open.py"
+      ],
+      "run": [
+        "tests/integration/test_y20_console_open.py",
+        "tests/unit/test_y20_console_open.py",
+        "tests/security/test_y20_console_open.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y20/verify-20261126T150726248697Z-03fa55d6.json"
+}

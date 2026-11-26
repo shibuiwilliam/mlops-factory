@@ -83,7 +83,7 @@ class TaskSpec(FactoryModel):
     schema_version: Literal["factory.task/v1"]
     id: TaskId
     title: NonEmptyStr
-    milestone: Literal["M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"]
+    milestone: Literal["M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9"]
     depends_on: list[TaskId]
     status: TaskStatus
     kind: TaskKind = "feature"

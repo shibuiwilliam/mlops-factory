@@ -1,5 +1,5 @@
 /** Test helpers: a scripted fetch (no network) and a render of the app inside a memory router. */
-import { render } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { App } from "./App";
@@ -22,15 +22,27 @@ export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-export const ME = { actor_id: "alice", role: "reviewer", read_only: false, expires_in_s: 900, authenticated: true } as const;
-export const AGENT = { actor_id: "claude", role: "agent", read_only: true, expires_in_s: 900, authenticated: true } as const;
-/** What `GET /api/me` answers without a session (ADR-0072): the anonymous viewer, read-only, no role. */
-export const ANONYMOUS = {
-  actor_id: "(anonymous)",
+/** `GET /api/me` when the console resolved an operating actor with `--as alice` (ADR-0073). */
+export const ME = {
+  actor_id: "alice",
+  role: "reviewer",
+  read_only: false,
+  can_operate: true,
+  auto_selected: false,
+  reason: null,
+  remedies: [],
+} as const;
+/** The same, when the console chose the actor itself (the one registered human actor). */
+export const ME_AUTO = { ...ME, auto_selected: true } as const;
+/** `GET /api/me` when the console resolved nobody: read-only, with the reason and the commands that fix it. */
+export const NO_ACTOR = {
+  actor_id: null,
   role: null,
   read_only: true,
-  expires_in_s: 0,
-  authenticated: false,
+  can_operate: false,
+  auto_selected: false,
+  reason: "no_actor_registered",
+  remedies: ["factory permit actor-add", "factory console serve --as <actor-id>"],
 } as const;
 export const HEALTH = {
   service: "mlops-factory-console",
@@ -58,6 +70,24 @@ export function scriptedFetch(routes: Record<string, Handler>): { fetch: FetchLi
     return handler(call);
   };
   return { fetch: fetchLike, calls };
+}
+
+/**
+ * Let what is already scheduled run. A mutation starts its call in a microtask, so "nothing was sent" is only a fact
+ * after this: asserting it right after a click would pass for a button that does send.
+ */
+export async function settle(ms = 30): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+}
+
+/**
+ * Press the action button of a confirmation step. The button is disabled for a moment after the step opens
+ * (`CONFIRM_DELAY_MS`, so a double-click cannot pass through it): this waits until it is armed, then presses it.
+ */
+export async function pressAction(scope: HTMLElement, name: string): Promise<void> {
+  fireEvent.click(await within(scope).findByRole("button", { name }));
 }
 
 /** An hour: tests that do not test polling must never see a refresh happen by itself. */

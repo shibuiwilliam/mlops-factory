@@ -1,0 +1,71 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K07",
+  "kind": "verify",
+  "task_spec_digest": "sha256:489477032f8fc92b338f041dc8c0e3032ec016c51ad5b47e0423d5287b768f8e",
+  "source_digest": "sha256:a5930ec5c8215b76802634afc6b75ccdfc04e151b3e5d3871671ba02a8a0b6ef",
+  "code_digest": "sha256:4ec2808edcdc00cb4ad2610005564f0a68983d68e79f48c4a044c024be99ed55",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
+  "git_dirty": true,
+  "started_at": "2026-11-26T18:09:03.466989Z",
+  "ended_at": "2026-11-26T18:09:11.489250Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k07_m9_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp9l2hy_6o/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 7.49,
+      "log_ref": ".factory/evidence/K07/logs/20261126T180903466989-cc9614c8-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K07-S1",
+      "status": "pass",
+      "tests_matched": 243,
+      "tests_passed": 243,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y17": "done",
+    "Y19": "done",
+    "Y23": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 7.715,
+    "cpu_seconds": 10.132,
+    "tests": 243.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k07_m9_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_k07_m9_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K07/verify-20261126T180911489250Z-349c2864.json"
+}

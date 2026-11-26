@@ -185,11 +185,11 @@ def app_for(paths: FactoryPaths) -> Any:
     return create_app(paths.root, port=PORT)
 
 
-def signed_in(app: Any, token: str) -> TestClient:
-    client = TestClient(app, base_url=BASE, raise_server_exceptions=False)
-    r = client.post("/api/session", json={"token": token}, headers=ORIGIN)
-    assert r.status_code == 200, r.text
-    return client
+def opened(app: Any) -> TestClient:
+    """A client of the console. There is no login (ADR-0073): reads are open to whoever reaches the console,
+    so every client sees the same; the tests that used to sign in as a human or an agent keep their two
+    clients to show that nothing a read returns depends on who asks."""
+    return TestClient(app, base_url=BASE, raise_server_exceptions=False)
 
 
 def get(client: TestClient, path: str, **params: Any) -> dict[str, Any]:
@@ -215,7 +215,7 @@ def tree(root: Path) -> list[str]:
 def test_s1_a_running_pipeline_is_shown_and_follows_the_ledger(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     w = wid("fraud", 7)
     with Ledger(paths.control_db) as led:
         started(led, w, "fraud")
@@ -224,7 +224,7 @@ def test_s1_a_running_pipeline_is_shown_and_follows_the_ledger(
         features_job = stage_job(led, "fraud", "fraud:features:running")
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             before = get(client, "/api/pipelines", case="fraud")
             item = before["items"][0]
             assert item["workflow_id"] == w
@@ -270,7 +270,7 @@ def test_s1_a_running_pipeline_is_shown_and_follows_the_ledger(
 
 
 def test_s1_a_cache_hit_is_not_a_new_training(project: tuple[FactoryPaths, dict[str, str]]) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     w = wid("anomaly", 11)
     stages = ("validate", "split", "features", "train", "predict_dev")
     with Ledger(paths.control_db) as led:
@@ -281,7 +281,7 @@ def test_s1_a_cache_hit_is_not_a_new_training(project: tuple[FactoryPaths, dict[
         finished(led, w, "anomaly", "succeeded", "completed")
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             item = get(client, "/api/pipelines")["items"][0]
         assert item["status"] == "succeeded"
         assert item["training_runs"]["state"] == "measured" and item["training_runs"]["value"] == 0
@@ -298,7 +298,7 @@ def test_s1_a_cache_hit_is_not_a_new_training(project: tuple[FactoryPaths, dict[
 def test_s1_the_run_of_a_workflow_is_its_latest_and_a_stopped_run_stays_stopped(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     w = wid("nlp", 3)
     with Ledger(paths.control_db) as led:
         started(led, w, "nlp", "run-1")
@@ -308,7 +308,7 @@ def test_s1_the_run_of_a_workflow_is_its_latest_and_a_stopped_run_stays_stopped(
         stage_event(led, w, "nlp", "validate", "hit", run_id="run-2")
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             items = get(client, "/api/pipelines")["items"]
         assert len(items) == 1  # one workflow id, shown once
         # run 2 has no recorded end and no stage job is active: unfinished, not running and not stopped
@@ -318,7 +318,7 @@ def test_s1_the_run_of_a_workflow_is_its_latest_and_a_stopped_run_stays_stopped(
 
 
 def test_s1_lists_are_newest_first_filtered_and_bounded(project: tuple[FactoryPaths, dict[str, str]]) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     with Ledger(paths.control_db) as led:
         for n, case in enumerate(["anomaly", "fraud", "anomaly", "nlp"], start=1):
             w = wid(case, n)
@@ -326,7 +326,7 @@ def test_s1_lists_are_newest_first_filtered_and_bounded(project: tuple[FactoryPa
             finished(led, w, case, "failed", "stage_failed")
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["agent"]) as client:
+        with opened(app) as client:
             everything = get(client, "/api/pipelines")
             assert [i["workflow_id"] for i in everything["items"]] == [
                 wid("nlp", 4),
@@ -363,13 +363,13 @@ def test_s1_the_temporal_server_is_described_without_touching_it(
 ) -> None:
     from mlops_factory.orchestration import runtime
 
-    paths, tokens = project
+    paths, _tokens = project
     w = wid("anomaly", 5)
     with Ledger(paths.control_db) as led:
         started(led, w, "anomaly")
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             # no server record: stopped, no link, an explicit note
             body = get(client, "/api/pipelines")
             assert body["temporal"]["server"] == "stopped" and body["temporal"]["ui_url"] is None
@@ -439,7 +439,7 @@ def test_s1_the_temporal_server_is_described_without_touching_it(
 def test_s1_the_runner_record_of_a_case_is_listed_without_its_log(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     work = paths.work / "anomaly"
     work.mkdir(parents=True)
     record = {
@@ -465,7 +465,7 @@ def test_s1_the_runner_record_of_a_case_is_listed_without_its_log(
     )
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             body = get(client, "/api/pipelines")
         runs = {r["case"]: r for r in body["last_runs"]}
         assert set(runs) == {"anomaly", "fraud"}
@@ -528,13 +528,13 @@ def make_jobs(paths: FactoryPaths) -> dict[str, str]:
 def test_s1_asynchronous_jobs_show_state_and_counts_and_only_a_reference_of_the_key(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     ids = make_jobs(paths)
     db = paths.factory / "inference-jobs" / "jobs.sqlite"
     before_db, before_tree = sha(db), tree(paths.factory / "inference-jobs")
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             body = get(client, "/api/async-jobs", limit=100)
             assert (
                 body["store"] == "present" and body["total"]["value"] == 5 and body["refused"]["value"] == 0
@@ -617,7 +617,7 @@ def test_s1_a_guessable_client_key_is_not_in_any_response_nor_any_hash_of_it(
 
     from mlops_factory.serving.jobs import JobLimits, JobStore
 
-    paths, tokens = project
+    paths, _tokens = project
     key = "order-20261122-0007"
     store = JobStore.open(paths, limits=JobLimits(max_active_jobs=20, max_active_per_owner=20))
     keyed = store.create(owner="alice", case="fraud", records=[{"a": 1}], client_key=key).record.job_id
@@ -633,7 +633,7 @@ def test_s1_a_guessable_client_key_is_not_in_any_response_nor_any_hash_of_it(
     app = app_for(paths)
     try:
         for who in ("human", "agent"):
-            with signed_in(app, tokens[who]) as client:
+            with opened(app) as client:
                 body = get(client, "/api/async-jobs", limit=100)
                 by_id = {i["job_id"]: i for i in body["items"]}
                 assert by_id[keyed]["deduplicated_by_client"] is True
@@ -650,10 +650,10 @@ def test_s1_a_guessable_client_key_is_not_in_any_response_nor_any_hash_of_it(
 def test_s1_a_missing_job_store_is_absent_not_an_empty_list_and_is_not_created(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             body = get(client, "/api/async-jobs")
     finally:
         app.state.console.close()
@@ -667,13 +667,13 @@ def test_s1_a_missing_job_store_is_absent_not_an_empty_list_and_is_not_created(
 def test_s1_a_damaged_job_store_is_unreadable_and_a_symlinked_one_is_not_followed(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     store = paths.factory / "inference-jobs"
     store.mkdir(parents=True)
     (store / "jobs.sqlite").write_bytes(b"this is not a database " + CANARIES["payload"].encode())
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             damaged = get(client, "/api/async-jobs")
             assert damaged["store"] == "unreadable" and damaged["items"] is None
             assert damaged["total"]["state"] == "not_measured"
@@ -758,11 +758,11 @@ def make_batch(paths: FactoryPaths) -> None:
 def test_s1_batch_jobs_show_state_and_counts_without_rows_paths_or_errors(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     make_batch(paths)
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             body = get(client, "/api/batch-jobs")
             assert body["total"]["value"] == 3 and body["refused"]["value"] == 0
             by_case = {i["case"]: i for i in body["items"]}
@@ -932,13 +932,13 @@ def search_world(paths: FactoryPaths, *, hostile: bool = False) -> dict[str, Any
 def test_s1_a_search_shows_study_trials_best_adopted_and_the_stop_reason(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     world = search_world(paths)
     db = paths.factory / "tuning" / "forecast.db"
     before = sha(db)
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             body = get(client, "/api/tuning")
             only = get(client, "/api/tuning", loop=world["loop"])
             assert get(client, "/api/tuning", case="fraud")["items"] == []
@@ -993,7 +993,7 @@ def test_s1_a_refused_study_database_is_named_and_never_unpickled(
 ) -> None:
     import sqlite3
 
-    paths, tokens = project
+    paths, _tokens = project
     search_world(paths)
     db = paths.factory / "tuning" / "forecast.db"
     con = sqlite3.connect(db)
@@ -1006,7 +1006,7 @@ def test_s1_a_refused_study_database_is_named_and_never_unpickled(
     before = sha(db)
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             s = get(client, "/api/tuning")["items"][0]
     finally:
         app.state.console.close()
@@ -1017,7 +1017,7 @@ def test_s1_a_refused_study_database_is_named_and_never_unpickled(
     db.unlink()
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             missing = get(client, "/api/tuning")["items"][0]["study"]
     finally:
         app.state.console.close()
@@ -1029,7 +1029,7 @@ def test_s1_experiment_and_development_loops_show_state_counts_and_stop_reason(
 ) -> None:
     from mlops_factory.loops import store as dev_store
 
-    paths, tokens = project
+    paths, _tokens = project
     world = search_world(paths)
     with Ledger(paths.control_db) as led:
         view = dev_store.create(led, "Y05", actor="t", generation=1, detail={"baseline": "x"})
@@ -1053,7 +1053,7 @@ def test_s1_experiment_and_development_loops_show_state_counts_and_stop_reason(
         )
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["agent"]) as client:
+        with opened(app) as client:
             body = get(client, "/api/development")
             dev_only = get(client, "/api/development", kind="development")
             exp_only = get(client, "/api/development", kind="experiment", case="forecast")
@@ -1080,13 +1080,13 @@ def test_s1_a_case_filter_shows_experiment_loops_of_that_case_only(
 ) -> None:
     from mlops_factory.loops import store as dev_store
 
-    paths, tokens = project
+    paths, _tokens = project
     world = search_world(paths)
     with Ledger(paths.control_db) as led:
         dev_store.create(led, "Y05", actor="t", generation=1, detail={})
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             both = get(client, "/api/development")
             only = get(client, "/api/development", case="forecast")
     finally:
@@ -1127,13 +1127,13 @@ def many_trials(paths: FactoryPaths, values: list[float], nameless: frozenset[in
 def test_s1_the_best_trial_is_over_all_trials_not_the_first_hundred(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     values = [0.5 + i / 1000 for i in range(130)]  # rising: trial 129 is the last and highest ...
     values[120] = 0.99  # ... except trial 120, beyond the first 100 listed, which is the best of all
     many_trials(paths, values)
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             (s,) = get(client, "/api/tuning")["items"]
     finally:
         app.state.console.close()
@@ -1146,11 +1146,11 @@ def test_s1_the_best_trial_is_over_all_trials_not_the_first_hundred(
 def test_s1_a_trial_with_no_number_is_not_number_zero_and_is_never_named_best(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     many_trials(paths, [0.4, 0.9, 0.5], frozenset({1}))  # the best value belongs to a trial with no number
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             (s,) = get(client, "/api/tuning")["items"]
     finally:
         app.state.console.close()
@@ -1164,10 +1164,10 @@ def test_s1_a_trial_with_no_number_is_not_number_zero_and_is_never_named_best(
 
 
 def test_s1_a_missing_or_damaged_ledger_is_an_explicit_unavailable_state(tmp_path: Path) -> None:
-    paths, tokens = make_project(tmp_path / "proj")
+    paths, _tokens = make_project(tmp_path / "proj")
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             # the ledger is damaged while the console runs (the console refuses to start on a damaged one)
             for suffix in ("", "-wal", "-shm"):
                 paths.control_db.with_name(paths.control_db.name + suffix).unlink(missing_ok=True)
@@ -1188,10 +1188,10 @@ def test_s1_a_missing_or_damaged_ledger_is_an_explicit_unavailable_state(tmp_pat
 def test_s1_a_project_with_nothing_yet_shows_empty_measured_lists(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             for path in ("/api/pipelines", "/api/tuning", "/api/development", "/api/batch-jobs"):
                 body = get(client, path)
                 assert body["items"] == [] and body["total"]["state"] == "measured", path
@@ -1289,7 +1289,7 @@ def test_s3_payloads_exception_messages_and_logs_never_reach_a_response(
     app = app_for(paths)
     seen: dict[str, str] = {}
     try:
-        with signed_in(app, tokens[who]) as client:
+        with opened(app) as client:
             for path in ENDPOINTS:
                 for params in ({}, {"limit": 100}, {"limit": 1, "offset": 1}):
                     r = client.get(path, params=params)
@@ -1389,7 +1389,7 @@ def shown_state(paths: FactoryPaths) -> list[tuple[Any, ...]]:
 def test_agent_and_human_cannot_write_through_the_workflow_views_and_reads_change_nothing(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     hostile_project(paths)
     files = [
         paths.factory / "inference-jobs" / "jobs.sqlite",
@@ -1399,7 +1399,7 @@ def test_agent_and_human_cannot_write_through_the_workflow_views_and_reads_chang
     before = {f: sha(f) for f in files}
     shown = shown_state(paths)
     app = app_for(paths)
-    clients = {who: signed_in(app, tokens[who]) for who in ("human", "agent")}
+    clients = {who: opened(app) for who in ("human", "agent")}
     # reads: every endpoint, as both roles, and not a byte of any store changes
     ledger_before = sha(paths.control_db)
     layout = tree(paths.root)
@@ -1418,24 +1418,16 @@ def test_agent_and_human_cannot_write_through_the_workflow_views_and_reads_chang
                 for method in ("POST", "PUT", "PATCH", "DELETE"):
                     r = client.request(method, path, headers={**ORIGIN, "X-CSRF-Token": csrf})
                     assert r.status_code in (403, 404, 405), (who, method, path, r.status_code)
-        with TestClient(app, base_url=BASE, raise_server_exceptions=False) as anonymous:
+        with TestClient(app, base_url=BASE, raise_server_exceptions=False) as fresh:
             for path in ENDPOINTS:
-                # ADR-0072: a read needs no session; the viewer sees the same fields, and cannot write
-                r = anonymous.get(path)
+                # a read needs nothing (no login, no cookie), and every client sees the same fields
+                r = fresh.get(path)
                 assert r.status_code == 200, path
                 assert set(r.json()) == set(clients["human"].get(path).json()), path
                 for method in ("POST", "PUT", "PATCH", "DELETE"):
-                    w = anonymous.request(method, path, headers=ORIGIN)
-                    assert w.status_code == 401 and w.json()["error"] == "not_authenticated", (method, path)
-        # `require_login=True` is the default deny of ADR-0071 again
-        strict = create_app(paths.root, port=PORT, require_login=True)
-        try:
-            with TestClient(strict, base_url=BASE, raise_server_exceptions=False) as anonymous:
-                for path in ENDPOINTS:
-                    r = anonymous.get(path)
-                    assert r.status_code == 401 and r.json()["error"] == "not_authenticated", path
-        finally:
-            strict.state.console.close()
+                    # no CSRF value: refused by the guard before any route is looked at (403, never a write)
+                    w = fresh.request(method, path, headers=ORIGIN)
+                    assert w.status_code == 403 and w.json()["error"] == "csrf_invalid", (method, path)
     finally:
         for client in clients.values():
             client.close()
@@ -1447,7 +1439,7 @@ def test_agent_and_human_cannot_write_through_the_workflow_views_and_reads_chang
 def test_the_console_process_never_imports_a_booster_or_torch(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
-    paths, tokens = project
+    paths, _tokens = project
     world = hostile_project(paths)
     code = f"""
 import sys
@@ -1456,8 +1448,6 @@ from fastapi.testclient import TestClient
 from mlops_factory.console.app import create_app
 app = create_app(Path({str(paths.root)!r}), port={PORT})
 c = TestClient(app, base_url={BASE!r}, raise_server_exceptions=False)
-r = c.post('/api/session', json={{'token': {tokens["human"]!r}}}, headers={{'Origin': {BASE!r}}})
-assert r.status_code == 200
 for p in {list(ENDPOINTS)!r}:
     assert c.get(p).status_code == 200, p
 heavy = ('xgboost', 'lightgbm', 'torch', 'temporalio', 'optuna')
@@ -1556,7 +1546,7 @@ def test_s1_the_screens_render_the_real_answers_of_this_project(
     project: tuple[FactoryPaths, dict[str, str]], tmp_path: Path
 ) -> None:
     require_toolchain()
-    paths, tokens = project
+    paths, _tokens = project
     make_jobs(paths)
     make_batch(paths)
     search_world(paths)
@@ -1567,7 +1557,7 @@ def test_s1_the_screens_render_the_real_answers_of_this_project(
         stage_job(led, "fraud", "fraud:features:live")
     app = app_for(paths)
     try:
-        with signed_in(app, tokens["human"]) as client:
+        with opened(app) as client:
             routes: dict[str, Any] = {}
             for path in ENDPOINTS:
                 r = client.get(path, params={"limit": 50, "offset": 0})

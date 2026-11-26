@@ -553,7 +553,8 @@ def test_the_workflow_routes_are_get_only_have_no_path_parameter_and_refuse_unkn
         op = doc["paths"][path]["get"]
         names = {p["name"] for p in op["parameters"]}
         assert {"limit", "offset"} <= names and all(p["in"] == "query" for p in op["parameters"]), path
-        assert {"401", "422", "503"} <= set(op["responses"]), path
+        # no login (ADR-0073): a read is never a 401
+        assert {"422", "503"} <= set(op["responses"]) and "401" not in op["responses"], path
     limit = next(p for p in doc["paths"]["/api/pipelines"]["get"]["parameters"] if p["name"] == "limit")
     assert limit["schema"]["maximum"] == 100
     for query in (wm.PipelineQuery, wm.SearchQuery, wm.LoopQuery, wm.AsyncJobQuery, wm.BatchJobQuery):

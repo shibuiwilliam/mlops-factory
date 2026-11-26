@@ -143,6 +143,7 @@ OWN_PHRASES: tuple[str, ...] = (
     "the worst status among the attached reports; a diagnostic, not an acceptance criterion",
     "candidate.v1 records no backend: the per-case predictor it was frozen for loads it",
     "the dashboard has no row for this section",
+    "the dashboard has no row of this project for this section",
     "the operation names none",
     "the permit's times do not parse",
     "a retained release serves only the unfinished keys of its generation",
@@ -161,6 +162,7 @@ OWN_PHRASES: tuple[str, ...] = (
     "route document that does not parse",
     "dashboard read model (O01)",
     "newest candidate",
+    "the newest release serves another model of this case",
     "the stored permit has no readable time",
     "the permit named by an online experiment",
     # workflow views (Y05)
@@ -193,6 +195,20 @@ NOTE_TEMPLATES: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"the report names no [a-z_]+"), "the report names none"),
 )
+
+# -- the models of each case (Y14): the ids the case's experiment contracts name (`experiment` and
+# `experiment.v2`, baseline first). The vocabulary of the `model` query; a test compares it with the
+# contracts, with `cases.<case>.MODELS` and with the candidates' `model_id`.
+CASE_MODELS: dict[str, tuple[str, ...]] = {
+    "anomaly": ("robust-distance", "iforest"),
+    "fraud": ("amount-rule", "logreg-weighted", "hgb-weighted", "xgboost", "lightgbm"),
+    "forecast": ("seasonal-naive", "hgb-lag", "xgboost", "lightgbm"),
+    "recommendation": ("popularity", "item-cosine", "svd-32"),
+    "vision": ("linear-pixels", "small-cnn", "mobilenetv3-transfer"),
+    "nlp": ("tfidf-logreg", "minilm-logreg"),
+}
+ALL_MODELS: tuple[str, ...] = tuple(dict.fromkeys(m for models in CASE_MODELS.values() for m in models))
+assert tuple(CASE_MODELS) == tuple(CASES), "CASE_MODELS must list the factory's cases in order"
 
 # -- dimension vocabularies (the project's own enumerations)
 JOB_STATES = ("planned", "reserved", "running", "succeeded", "failed", "cancelled", "lost")
@@ -369,7 +385,10 @@ VALUE_VOCAB: dict[str, frozenset[str]] = {
         {"legacy", "skops", "ubjson", "json", "lightgbm_text", "onnx", "safetensors", "npz"}
     ),
     "explanation_status": frozenset({"faithful", "inconclusive", "unfaithful"}),
-    "analysis_verdict": frozenset({"pass", "fail", "inconclusive", "no_effect", "winner", "no_winner"}),
+    # the words the A/B analysis emits (`abtest.report.Verdict`; a test compares them)
+    "analysis_verdict": frozenset(
+        {"winner", "no_detectable_difference", "inconclusive", "invalid", "mechanism_checked"}
+    ),
     "verdict": frozenset(
         {"pass", "fail", "inconclusive", "drift", "no_drift", "ok", "failed", "quality_failure"}
     ),

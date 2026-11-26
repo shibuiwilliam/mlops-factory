@@ -301,6 +301,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -342,6 +345,7 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "store",
           "status_counts",
           "items"
@@ -562,6 +566,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -580,6 +587,7 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "items"
         ],
         "title": "BatchJobsResponse",
@@ -633,6 +641,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -644,6 +655,7 @@
         "required": [
           "generated_at",
           "sources",
+          "scope",
           "as_of",
           "ledger",
           "replay_project",
@@ -776,6 +788,7 @@
       },
       "CandidateResponse": {
         "additionalProperties": false,
+        "description": "One candidate by its digest, and what names it (Y18): the release records that serve it and the permits\nissued for it, as the lists of the Release screen show them (rows of the same sources), NEWEST first and\nat most 20 each (`..._more` says older ones were left out). A list that could not be read is `null`,\nnever an empty list: nothing is known about it.",
         "properties": {
           "generated_at": {
             "format": "date-time",
@@ -784,6 +797,42 @@
           },
           "item": {
             "$ref": "#/components/schemas/CandidateItem"
+          },
+          "permits": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Row"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permits"
+          },
+          "permits_more": {
+            "title": "Permits More",
+            "type": "boolean"
+          },
+          "releases": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Row"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releases"
+          },
+          "releases_more": {
+            "title": "Releases More",
+            "type": "boolean"
           },
           "schema_version": {
             "const": "factory.console.read/v1",
@@ -802,7 +851,11 @@
         "required": [
           "generated_at",
           "sources",
-          "item"
+          "item",
+          "releases",
+          "releases_more",
+          "permits",
+          "permits_more"
         ],
         "title": "CandidateResponse",
         "type": "object"
@@ -848,6 +901,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -865,7 +921,7 @@
           "truncation_note": {
             "anyOf": [
               {
-                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ dashboard\\ has\\ no\\ row\\ of\\ this\\ project\\ for\\ this\\ section|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|the\\ newest\\ release\\ serves\\ another\\ model\\ of\\ this\\ case|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -883,9 +939,125 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "items"
         ],
         "title": "CandidatesResponse",
+        "type": "object"
+      },
+      "CaseDetailResponse": {
+        "additionalProperties": false,
+        "description": "One case: its contracts, baseline and comparison models, the current candidate and route generation\n(the case item of the Cases screen), the route of the case, and the NEWEST release records, candidates,\npipeline workflows and experiment loops of the case, each newest first and at most `DETAIL_CAP` (the\nnewest release record is the current one, so it is always listed first; `..._more` says older ones were\nleft out). `candidates`, `workflows` and `loops` are null when their store could not be read.",
+        "properties": {
+          "candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CandidateItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidates"
+          },
+          "candidates_more": {
+            "title": "Candidates More",
+            "type": "boolean"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/CaseItem"
+          },
+          "loops": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LoopItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loops"
+          },
+          "loops_more": {
+            "title": "Loops More",
+            "type": "boolean"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "releases_more": {
+            "title": "Releases More",
+            "type": "boolean"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "factory.console.read/v1",
+            "default": "factory.console.read/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceItem"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "workflows": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkflowItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflows"
+          },
+          "workflows_more": {
+            "title": "Workflows More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "generated_at",
+          "sources",
+          "item",
+          "routes",
+          "releases",
+          "releases_more",
+          "candidates",
+          "candidates_more",
+          "workflows",
+          "workflows_more",
+          "loops",
+          "loops_more"
+        ],
+        "title": "CaseDetailResponse",
         "type": "object"
       },
       "CaseItem": {
@@ -997,6 +1169,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -1011,7 +1186,7 @@
           "truncation_note": {
             "anyOf": [
               {
-                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ dashboard\\ has\\ no\\ row\\ of\\ this\\ project\\ for\\ this\\ section|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|the\\ newest\\ release\\ serves\\ another\\ model\\ of\\ this\\ case|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -1026,6 +1201,7 @@
           "truncated",
           "generated_at",
           "sources",
+          "scope",
           "as_of",
           "ledger",
           "replay_project",
@@ -1069,7 +1245,7 @@
       },
       "CsrfResponse": {
         "additionalProperties": false,
-        "description": "The CSRF value bound to this session: send it back in `X-CSRF-Token` on every unsafe request.",
+        "description": "The CSRF value of this start (also set as a cookie): send it back in `X-CSRF-Token` on every write.",
         "properties": {
           "csrf": {
             "pattern": "^[A-Za-z0-9_-]{43}$",
@@ -1155,6 +1331,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -1172,6 +1351,7 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "as_of",
           "ledger",
           "replay_project",
@@ -1288,6 +1468,160 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "ExperimentDetailResponse": {
+        "additionalProperties": false,
+        "description": "One improvement request (addressed by its name): its state, its experiment loops (generations), the\nparameter searches among them with their trials (dev values are optimistic), the budget of the request\nscope, and the pipeline workflows its trials ran in (only those that exist in the ledger).",
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Row"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "case": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anomaly",
+                  "fraud",
+                  "forecast",
+                  "recommendation",
+                  "vision",
+                  "nlp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "loops": {
+            "items": {
+              "$ref": "#/components/schemas/LoopItem"
+            },
+            "title": "Loops",
+            "type": "array"
+          },
+          "optimism_notice": {
+            "const": "The dev value of a trial a search selected from is optimistic: it is a search result, never an acceptance result.",
+            "title": "Optimism Notice",
+            "type": "string"
+          },
+          "request_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Contracted",
+                  "Exploring",
+                  "Frozen",
+                  "Evaluating",
+                  "Rejected",
+                  "Inconclusive",
+                  "WaitingHuman",
+                  "Deploying",
+                  "Operating",
+                  "Restored",
+                  "Stopped"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request State"
+          },
+          "schema_version": {
+            "const": "factory.console.read/v1",
+            "default": "factory.console.read/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "searches": {
+            "items": {
+              "$ref": "#/components/schemas/SearchItem"
+            },
+            "title": "Searches",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceItem"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "workflows": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflows"
+          }
+        },
+        "required": [
+          "generated_at",
+          "sources",
+          "case",
+          "request_state",
+          "created_at",
+          "updated_at",
+          "loops",
+          "searches",
+          "budget",
+          "workflows",
+          "optimism_notice"
+        ],
+        "title": "ExperimentDetailResponse",
+        "type": "object"
+      },
       "HealthResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1313,6 +1647,95 @@
           "schema_version"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "JobDetailResponse": {
+        "additionalProperties": false,
+        "description": "One job by its id: a ledger job (`job-...`: a stage, a training, a cancel), an asynchronous inference\njob (`ij-...`) or a batch job (`bj-...`). Exactly one of the three items is set, the one `kind` names.",
+        "properties": {
+          "async_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AsyncJobItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "batch_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchJobItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ledger",
+              "async",
+              "batch"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ledger_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Row"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schema_version": {
+            "const": "factory.console.read/v1",
+            "default": "factory.console.read/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceItem"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "workflows": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflows"
+          }
+        },
+        "required": [
+          "generated_at",
+          "sources",
+          "kind",
+          "ledger_job",
+          "async_job",
+          "batch_job",
+          "workflows"
+        ],
+        "title": "JobDetailResponse",
         "type": "object"
       },
       "JobsResponse": {
@@ -1398,6 +1821,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -1416,6 +1842,7 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "as_of",
           "ledger",
           "replay_project",
@@ -1450,6 +1877,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "set_by": {
             "$ref": "#/components/schemas/Measure"
           },
@@ -1467,6 +1897,7 @@
         "required": [
           "generated_at",
           "sources",
+          "scope",
           "kill_switch",
           "set_by",
           "since",
@@ -1547,25 +1978,6 @@
           "present"
         ],
         "title": "LedgerInfo",
-        "type": "object"
-      },
-      "LoginRequest": {
-        "additionalProperties": false,
-        "description": "The actor token, sent once; the answer is an HttpOnly cookie. It is never echoed or stored.",
-        "properties": {
-          "token": {
-            "format": "password",
-            "maxLength": 512,
-            "minLength": 1,
-            "title": "Token",
-            "type": "string",
-            "writeOnly": true
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "LoginRequest",
         "type": "object"
       },
       "LoopItem": {
@@ -1814,6 +2226,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -1832,6 +2247,7 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "items"
         ],
         "title": "LoopsResponse",
@@ -1839,24 +2255,61 @@
       },
       "MeResponse": {
         "additionalProperties": false,
-        "description": "Who is asking. `authenticated` is false for the anonymous viewer (a request without a session,\nADR-0072): then `actor_id` is the fixed `(anonymous)`, `read_only` is true, `expires_in_s` is 0 and `role`\nis null (the viewer has no role). Otherwise it is the session's actor;\n`read_only` is true for every role that is not a human role.",
+        "description": "Who the console's operations run as (ADR-0073: there is no login, so nobody is \"signed in\").\n\n`can_operate` is true when the console resolved an operating subject at start (`--as <actor-id>`, or\nthe one\nregistered human actor) and it is still registered as it was: then `actor_id` and `role` name it (an actor\nid is not a secret) and `reason` is null. Otherwise the console is read-only: `actor_id` and `role` are\nnull, `reason` says why (a code) and `remedies` lists the commands that fix it. `read_only` is the\nopposite of `can_operate`. `auto_selected` is true when the subject was chosen by the start (the one\nregistered human actor) and not named with `--as`: the registry can be edited by any process of the same\nuser, so the person is shown it and told how to pin it. It says nothing about who is asking: anyone who\nreaches the console shares it.",
         "properties": {
           "actor_id": {
-            "maxLength": 128,
-            "title": "Actor Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
           },
-          "authenticated": {
-            "title": "Authenticated",
+          "auto_selected": {
+            "title": "Auto Selected",
             "type": "boolean"
           },
-          "expires_in_s": {
-            "title": "Expires In S",
-            "type": "integer"
+          "can_operate": {
+            "title": "Can Operate",
+            "type": "boolean"
           },
           "read_only": {
             "title": "Read Only",
             "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_actor_registered",
+                  "no_human_actor",
+                  "several_human_actors",
+                  "subject_changed",
+                  "registry_unavailable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "remedies": {
+            "items": {
+              "enum": [
+                "factory permit actor-add",
+                "factory console serve --as <actor-id>",
+                "restart the console"
+              ],
+              "type": "string"
+            },
+            "title": "Remedies",
+            "type": "array"
           },
           "role": {
             "anyOf": [
@@ -1870,11 +2323,13 @@
           }
         },
         "required": [
+          "can_operate",
           "actor_id",
           "role",
           "read_only",
-          "expires_in_s",
-          "authenticated"
+          "reason",
+          "remedies",
+          "auto_selected"
         ],
         "title": "MeResponse",
         "type": "object"
@@ -1908,7 +2363,7 @@
           "note": {
             "anyOf": [
               {
-                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ dashboard\\ has\\ no\\ row\\ of\\ this\\ project\\ for\\ this\\ section|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|the\\ newest\\ release\\ serves\\ another\\ model\\ of\\ this\\ case|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -2102,6 +2557,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -2113,6 +2571,7 @@
         "required": [
           "generated_at",
           "sources",
+          "scope",
           "as_of",
           "ledger",
           "replay_project",
@@ -2162,6 +2621,119 @@
           "setting"
         ],
         "title": "ParamItem",
+        "type": "object"
+      },
+      "PermitDetailResponse": {
+        "additionalProperties": false,
+        "description": "One release permit: its row (status by the approval store's rules, `unknown` when it cannot be told),\nthe release operations that used it and the release records that name it (newest first, capped; null when\nthey could not be read). Read-only: a permit is issued\nand revoked with the CLI or on the review screen, never here.",
+        "properties": {
+          "candidate": {
+            "anyOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate"
+          },
+          "case": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anomaly",
+                  "fraud",
+                  "forecast",
+                  "recommendation",
+                  "vision",
+                  "nlp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case"
+          },
+          "entry": {
+            "$ref": "#/components/schemas/Row"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "operations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Row"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operations"
+          },
+          "operations_more": {
+            "title": "Operations More",
+            "type": "boolean"
+          },
+          "permit": {
+            "pattern": "^permit-[0-9a-f]{16}$",
+            "title": "Permit",
+            "type": "string"
+          },
+          "releases": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Row"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releases"
+          },
+          "releases_more": {
+            "title": "Releases More",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "const": "factory.console.read/v1",
+            "default": "factory.console.read/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceItem"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "sources",
+          "permit",
+          "entry",
+          "operations",
+          "operations_more",
+          "releases",
+          "releases_more",
+          "candidate",
+          "case"
+        ],
+        "title": "PermitDetailResponse",
         "type": "object"
       },
       "PipelinesResponse": {
@@ -2220,6 +2792,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -2241,6 +2816,7 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "temporal",
           "items",
           "last_runs"
@@ -2301,6 +2877,197 @@
           "closed"
         ],
         "title": "RangeItem",
+        "type": "object"
+      },
+      "ReleaseDetailResponse": {
+        "additionalProperties": false,
+        "description": "One release id: its release record (when one was written: an operation can name a release that was\nnever recorded), the case, the candidate and the permit it names, whether the route serves it now\n(`current`), keeps it for the unfinished keys (`retained`) or does not route it, the deploy and\nrollback operations that name it (the NEWEST 50, newest first: a rollback is the newest), the\nroute of the case, and the inference jobs that ran on it (an id the job stores name is a release\nthe console can show, recorded or not). `slot` is `unknown` when the route document could not be\nread or the case names none: that is not \"the route does not name this release\". `operations` and\nthe job lists are null when their store could not be read; `permit_read` says what became of the\npermit lookup.",
+        "properties": {
+          "async_jobs": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^ij-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Async Jobs"
+          },
+          "batch_jobs": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^bj-[0-9a-f]{16}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Jobs"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate"
+          },
+          "case": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anomaly",
+                  "fraud",
+                  "forecast",
+                  "recommendation",
+                  "vision",
+                  "nlp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Row"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "jobs_more": {
+            "title": "Jobs More",
+            "type": "boolean"
+          },
+          "operations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Row"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operations"
+          },
+          "operations_more": {
+            "title": "Operations More",
+            "type": "boolean"
+          },
+          "permit": {
+            "anyOf": [
+              {
+                "pattern": "^permit-[0-9a-f]{16}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permit"
+          },
+          "permit_entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Row"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permit_read": {
+            "enum": [
+              "found",
+              "not_named",
+              "absent",
+              "unreadable"
+            ],
+            "title": "Permit Read",
+            "type": "string"
+          },
+          "release": {
+            "pattern": "^rel-[0-9a-f]{64}$",
+            "title": "Release",
+            "type": "string"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "factory.console.read/v1",
+            "default": "factory.console.read/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "slot": {
+            "enum": [
+              "current",
+              "retained",
+              "not_routed",
+              "unknown"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceItem"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "sources",
+          "release",
+          "entry",
+          "case",
+          "candidate",
+          "permit",
+          "slot",
+          "operations",
+          "operations_more",
+          "routes",
+          "permit_entry",
+          "permit_read",
+          "async_jobs",
+          "batch_jobs",
+          "jobs_more"
+        ],
+        "title": "ReleaseDetailResponse",
         "type": "object"
       },
       "ReleasesResponse": {
@@ -2393,6 +3160,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -2410,6 +3180,7 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "as_of",
           "ledger",
           "replay_project",
@@ -2644,6 +3415,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceItem"
@@ -2662,6 +3436,7 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "items"
         ],
         "title": "RowsResponse",
@@ -2791,6 +3566,110 @@
           "source_ids"
         ],
         "title": "RunnerRecordItem",
+        "type": "object"
+      },
+      "Scope": {
+        "additionalProperties": false,
+        "description": "What the `project` and `model` of the request did to this answer (never silent).\n\n* `none`: no project was asked for; nothing was filtered;\n* `filtered`: every list and section of the answer holds only what belongs to the project (and the\n  model, when one was asked for);\n* `partial`: the rest is filtered, but the sections in `unfiltered_sections` cannot be attributed to a\n  project (or `model` to a model) and are shown as they are;\n* `global`: the answer is about the whole factory (the kill switch, the budget, the Temporal server ...)\n  and nothing was filtered, whatever was asked: `project` and `model` only echo the request.",
+        "properties": {
+          "applied": {
+            "enum": [
+              "none",
+              "filtered",
+              "partial",
+              "global"
+            ],
+            "title": "Applied",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "enum": [
+                  "robust-distance",
+                  "iforest",
+                  "amount-rule",
+                  "logreg-weighted",
+                  "hgb-weighted",
+                  "xgboost",
+                  "lightgbm",
+                  "seasonal-naive",
+                  "hgb-lag",
+                  "popularity",
+                  "item-cosine",
+                  "svd-32",
+                  "linear-pixels",
+                  "small-cnn",
+                  "mobilenetv3-transfer",
+                  "tfidf-logreg",
+                  "minilm-logreg"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anomaly",
+                  "fraud",
+                  "forecast",
+                  "recommendation",
+                  "vision",
+                  "nlp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "unfiltered_sections": {
+            "default": [],
+            "items": {
+              "enum": [
+                "errors",
+                "latency",
+                "records",
+                "releases",
+                "labels",
+                "quality",
+                "drift",
+                "experiments",
+                "review",
+                "operations",
+                "queues",
+                "budget",
+                "requests",
+                "processes",
+                "jobs",
+                "routes",
+                "permits",
+                "model",
+                "contracts",
+                "baseline_model",
+                "aggregates",
+                "temporal",
+                "candidate_scan",
+                "unattributed_candidates"
+              ],
+              "type": "string"
+            },
+            "title": "Unfiltered Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "applied"
+        ],
+        "title": "Scope",
         "type": "object"
       },
       "SearchItem": {
@@ -3089,6 +3968,9 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
           "search_count": {
             "$ref": "#/components/schemas/Measure"
           },
@@ -3110,6 +3992,7 @@
           "limit",
           "generated_at",
           "sources",
+          "scope",
           "optimism_notice",
           "search_count",
           "items"
@@ -3153,7 +4036,7 @@
           "note": {
             "anyOf": [
               {
-                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ dashboard\\ has\\ no\\ row\\ of\\ this\\ project\\ for\\ this\\ section|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|the\\ newest\\ release\\ serves\\ another\\ model\\ of\\ this\\ case|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -3507,21 +4390,6 @@
         "title": "StatusCount",
         "type": "object"
       },
-      "StatusResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "status": {
-            "const": "ok",
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "StatusResponse",
-        "type": "object"
-      },
       "StudyInfo": {
         "additionalProperties": false,
         "description": "The study database (`.factory/tuning/<case>.db`), opened read-only after the same checks the\nsearch itself makes (an SQLite file, intact, an Optuna study, no binary value, no pickle header).",
@@ -3577,7 +4445,7 @@
           "note": {
             "anyOf": [
               {
-                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:still\\ live:\\ the\\ router\\ record\\ was\\ pruned\\ \\(24\\ h\\),\\ dropped,\\ or\\ the\\ worker\\ was\\ called\\ directly|the\\ worst\\ status\\ among\\ the\\ attached\\ reports;\\ a\\ diagnostic,\\ not\\ an\\ acceptance\\ criterion|router\\ records\\ \\(pruned\\ after\\ the\\ router's\\ recovery\\ window\\);\\ provenance\\ by\\ request\\ key|candidate\\.v1\\ records\\ no\\ backend:\\ the\\ per\\-case\\ predictor\\ it\\ was\\ frozen\\ for\\ loads\\ it|dev\\ value\\ of\\ a\\ search\\ trial:\\ optimistic\\ after\\ selection,\\ not\\ an\\ acceptance\\ result|joined\\ with\\ review_selections\\ and\\ review_decisions;\\ items\\ and\\ decisions\\ by\\ as_of|the\\ list\\ is\\ longer\\ than\\ what\\ was\\ read:\\ only\\ the\\ newest\\ documents\\ were\\ read|answered\\ attempts\\ \\(one\\ event\\ per\\ record;\\ record\\ 0\\ counts\\ the\\ attempt\\)|a\\ retained\\ release\\ serves\\ only\\ the\\ unfinished\\ keys\\ of\\ its\\ generation|includes\\ jobs\\ still\\ waiting:\\ the\\ time\\ waited\\ so\\ far\\ \\(a\\ lower\\ bound\\)|cohorts\\ mix\\ live\\ and\\ simulated\\ predictions:\\ not\\ measured\\ as\\ either|the\\ document\\ is\\ listed\\ by\\ its\\ digest\\ only:\\ no\\ field\\ of\\ it\\ is\\ shown|the\\ Temporal\\ server\\ is\\ not\\ running:\\ workflow\\ history\\ is\\ not\\ live|joined\\ with\\ ab_assignments\\ by\\ subject\\ \\(counts\\ only,\\ no\\ values\\)|nearest\\-rank\\ p95\\ is\\ the\\ maximum\\ \\(fewer\\ than\\ 20\\ observations\\)|the\\ job\\ store\\ does\\ not\\ exist:\\ the\\ job\\ API\\ was\\ not\\ used\\ here|inconclusive:\\ too\\ few\\ resolved\\ audit\\ items\\ or\\ low\\ response|the\\ dashboard\\ has\\ no\\ row\\ of\\ this\\ project\\ for\\ this\\ section|the\\ Temporal\\ server\\ record\\ names\\ no\\ loopback\\ UI\\ address|no\\ recorded\\ coverage\\ decision:\\ maturity\\ is\\ not\\ decided|some\\ charges\\ unknown:\\ the\\ known\\ part\\ is\\ a\\ lower\\ bound|provenance\\ per\\ request\\ key\\ \\(see\\ the\\ provenance\\ rule\\)|the\\ newest\\ release\\ serves\\ another\\ model\\ of\\ this\\ case|cache\\ hit:\\ reused\\ from\\ the\\ stage\\ cache,\\ nothing\\ ran|audit\\ frames;\\ estimate\\ by\\ F02\\ \\(labeling\\.estimates\\)|no\\ recorded\\ coverage\\ decision:\\ no\\ cohort\\ is\\ mature|random\\ audit,\\ inverse\\-probability\\ weighted\\ \\(Hajek\\)|a\\ settled\\ charge\\ reported\\ this\\ amount\\ as\\ unknown|candidate\\ documents\\ \\(candidate\\-v1,\\ candidate\\-v2\\)|the\\ Temporal\\ server\\ state\\ cannot\\ be\\ established|joined\\ with\\ ab_predictions\\ by\\ prediction\\ id|table\\ missing\\ in\\ this\\ ledger\\ \\(older\\ ledger\\)|explanation\\ reports\\ attached\\ to\\ candidates|pending:\\ no\\ explanation\\ report\\ is\\ attached|the\\ candidate\\ of\\ the\\ newest\\ release\\ record|the\\ dashboard\\ has\\ no\\ row\\ for\\ this\\ section|the\\ permit\\ named\\ by\\ an\\ online\\ experiment|the\\ switch\\ is\\ clear:\\ nobody\\ holds\\ it\\ set|experiment\\ contract\\ that\\ does\\ not\\ parse|first\\ transition\\ to\\ running\\ of\\ each\\ job|recorded\\ process\\ alive;\\ gRPC\\ not\\ probed|experiment\\ contract\\ \\(models\\ and\\ roles\\)|the\\ stored\\ permit\\ has\\ no\\ readable\\ time|the\\ table\\ or\\ the\\ ledger\\ cannot\\ be\\ read|contract\\ document\\ that\\ does\\ not\\ parse|settled\\ reservations\\ \\(W03\\);\\ each\\ once|evaluation\\ contract\\ \\(primary\\ metric\\)|joined\\ with\\ reservations\\ and\\ charges|pending:\\ no\\ Model\\ Card\\ was\\ generated|no\\ experiment\\ contract\\ of\\ this\\ case|candidate\\ not\\ in\\ the\\ lineage\\ store|no\\ cohort\\ is\\ due\\ yet\\ \\(label\\ delay\\)|route\\ document\\ that\\ does\\ not\\ parse|content\\ does\\ not\\ match\\ its\\ digest|no\\ estimated\\ Claude\\ cost\\ recorded|client\\-side\\ estimate,\\ not\\ a\\ bill|metric\\ undefined\\ on\\ these\\ labels|planned\\ or\\ reserved,\\ not\\ started|due\\ cohorts\\ lack\\ label\\ coverage|prediction\\ event\\ export\\ \\(JSONL\\)|the\\ permit's\\ times\\ do\\ not\\ parse|worker\\ 504\\ \\(inference\\ timeout\\)|due,\\ but\\ no\\ label\\ has\\ arrived|no\\ drift\\ report\\ for\\ this\\ case|one\\ stored\\ row\\ cannot\\ be\\ read|the\\ stop\\ flag\\ is\\ not\\ readable|evaluation\\ report\\ not\\ stored|no\\ registry\\ version\\ recorded|the\\ stop\\ flag\\ was\\ never\\ set|\\(errors\\+timeouts\\)/attempts|dashboard\\ read\\ model\\ \\(O01\\)|no\\ audit\\ item\\ resolved\\ yet|no\\ registry\\ entry\\ recorded|router\\ or\\ upstream\\ timeout|joined\\ by\\ the\\ request\\ key|stage\\ run\\ record\\ \\(runner\\)|candidate\\ manifest\\ \\(R02\\)|release\\ record\\ \\(S04/S05\\)|route\\ document\\ \\(S04/S05\\)|the\\ operation\\ names\\ none|assigned\\ arm\\ kept\\ \\(ITT\\)|evaluation\\ report\\ \\(G02\\)|the\\ run\\ has\\ not\\ started|asynchronous\\ job\\ store|mature\\ cohorts\\ counted|no\\ improvement\\ request|no\\ random\\ audit\\ sample|cohort\\ status\\ unknown|failure_class\\ timeout|no\\ exit\\ code\\ recorded|no\\ explanation\\ report|reserved,\\ not\\ settled|the\\ record\\ names\\ none|the\\ report\\ names\\ none|no\\ export\\ file\\ found|no\\ label\\ has\\ arrived|no\\ mature\\ cohort\\ yet|drift\\ reports\\ \\(O02\\)|no\\ candidate\\ frozen|no\\ open\\ reservation|no\\ outcome\\ recorded|no\\ process\\ recorded|no\\ release\\ recorded|4xx:\\ input\\ refused|drift\\ report\\ \\(O02\\)|no\\ candidate\\ named|no\\ candidate\\ store|no\\ operations\\ loop|no\\ route\\ published|contract\\ document|Model\\ Card\\ \\(R02\\)|due\\ cohorts\\ only|never\\ run\\ online|newest\\ candidate|no\\ ok\\ prediction|ledger\\ not\\ read|no\\ analysis\\ run|no\\ digest\\ named|no\\ observations|plan\\ unreadable|never\\ exported|no\\ job\\ waiting|no\\ review\\ item|no\\ running\\ job|section\\ failed|nearest\\-rank|trace\\ failed|unreadable|no\\ events|no\\ items|no\\ job|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -3741,6 +4609,77 @@
           "dev_value"
         ],
         "title": "TrialItem",
+        "type": "object"
+      },
+      "WorkflowDetailResponse": {
+        "additionalProperties": false,
+        "description": "One pipeline workflow (its latest run) with the Temporal server's state, the ledger jobs its stages ran\n(only those that exist in the ledger) and the experiment loops whose search trials ran in it (the loop id\nnames its improvement request).",
+        "properties": {
+          "experiment_loops": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 96,
+                  "pattern": "^exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Loops"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/WorkflowItem"
+          },
+          "schema_version": {
+            "const": "factory.console.read/v1",
+            "default": "factory.console.read/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceItem"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "stage_jobs": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^job-[0-9a-f]{16}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Jobs"
+          },
+          "temporal": {
+            "$ref": "#/components/schemas/TemporalInfo"
+          }
+        },
+        "required": [
+          "generated_at",
+          "sources",
+          "item",
+          "temporal",
+          "stage_jobs",
+          "experiment_loops"
+        ],
+        "title": "WorkflowDetailResponse",
         "type": "object"
       },
       "WorkflowItem": {
@@ -3926,6 +4865,65 @@
         "parameters": [
           {
             "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -4009,16 +5007,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -4057,6 +5045,65 @@
       "get": {
         "operationId": "batch_jobs_api_batch_jobs_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -4140,16 +5187,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -4188,6 +5225,65 @@
       "get": {
         "operationId": "candidates_api_candidates_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -4248,16 +5344,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -4317,16 +5403,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -4364,6 +5440,107 @@
     "/api/cases": {
       "get": {
         "operationId": "cases_api_cases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "description": "accepted and ignored: not a list",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "accepted and ignored: not a list",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "accepted and ignored: not a list",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "accepted and ignored: not a list",
+              "title": "Offset"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4374,16 +5551,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -4419,6 +5586,65 @@
         "summary": "Cases"
       }
     },
+    "/api/cases/{case}": {
+      "get": {
+        "operationId": "case_detail_api_cases__case__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case",
+            "required": true,
+            "schema": {
+              "title": "Case",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "no such resource"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid query (field names only)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "the read model could not be built"
+          }
+        },
+        "summary": "Case Detail"
+      }
+    },
     "/api/csrf": {
       "get": {
         "operationId": "csrf_api_csrf_get",
@@ -4433,16 +5659,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "403": {
             "content": {
               "application/json": {
@@ -4451,7 +5667,7 @@
                 }
               }
             },
-            "description": "refused (origin, CSRF or read-only role)"
+            "description": "refused (host, origin, CSRF or no operating subject)"
           },
           "422": {
             "content": {
@@ -4471,6 +5687,65 @@
       "get": {
         "operationId": "development_api_development_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -4551,16 +5826,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -4601,6 +5866,65 @@
         "parameters": [
           {
             "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -4634,16 +5958,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -4679,10 +5993,128 @@
         "summary": "Drift"
       }
     },
+    "/api/experiments/{request}": {
+      "get": {
+        "operationId": "experiment_detail_api_experiments__request__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request",
+            "required": true,
+            "schema": {
+              "title": "Request",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "no such resource"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid query (field names only)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "the read model could not be built"
+          }
+        },
+        "summary": "Experiment Detail"
+      }
+    },
     "/api/feedback": {
       "get": {
         "operationId": "feedback_api_feedback_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -4718,16 +6150,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -4777,16 +6199,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "403": {
             "content": {
               "application/json": {
@@ -4795,7 +6207,7 @@
                 }
               }
             },
-            "description": "refused (origin, CSRF or read-only role)"
+            "description": "refused (host, origin, CSRF or no operating subject)"
           },
           "422": {
             "content": {
@@ -4823,16 +6235,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "403": {
             "content": {
               "application/json": {
@@ -4841,7 +6243,7 @@
                 }
               }
             },
-            "description": "refused (origin, CSRF or read-only role)"
+            "description": "refused (host, origin, CSRF or no operating subject)"
           },
           "422": {
             "content": {
@@ -4861,6 +6263,65 @@
       "get": {
         "operationId": "inference_api_inference_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -4897,16 +6358,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -4941,9 +6392,169 @@
         "summary": "Inference"
       }
     },
+    "/api/jobs/{job}": {
+      "get": {
+        "operationId": "job_detail_api_jobs__job__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job",
+            "required": true,
+            "schema": {
+              "title": "Job",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "no such resource"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid query (field names only)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "the read model could not be built"
+          }
+        },
+        "summary": "Job Detail"
+      }
+    },
     "/api/kill-switch": {
       "get": {
         "operationId": "kill_switch_api_kill_switch_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "description": "accepted and ignored: not a list",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "accepted and ignored: not a list",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "accepted and ignored: not a list",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "accepted and ignored: not a list",
+              "title": "Offset"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4954,16 +6565,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -5002,6 +6603,107 @@
     "/api/ledger/budget": {
       "get": {
         "operationId": "ledger_budget_api_ledger_budget_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "description": "accepted and ignored: not a list",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "accepted and ignored: not a list",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "accepted and ignored: not a list",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "accepted and ignored: not a list",
+              "title": "Offset"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5012,16 +6714,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -5061,6 +6753,65 @@
       "get": {
         "operationId": "ledger_jobs_api_ledger_jobs_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -5146,16 +6897,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -5204,16 +6945,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "403": {
             "content": {
               "application/json": {
@@ -5222,7 +6953,7 @@
                 }
               }
             },
-            "description": "refused (origin, CSRF or read-only role)"
+            "description": "refused (host, origin, CSRF or no operating subject)"
           },
           "422": {
             "content": {
@@ -5241,6 +6972,107 @@
     "/api/overview": {
       "get": {
         "operationId": "overview_api_overview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "description": "accepted and ignored: not a list",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "accepted and ignored: not a list",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "accepted and ignored: not a list",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "accepted and ignored: not a list",
+              "title": "Offset"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5251,16 +7083,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -5296,10 +7118,128 @@
         "summary": "Overview"
       }
     },
+    "/api/permits/{permit}": {
+      "get": {
+        "operationId": "permit_detail_api_permits__permit__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "permit",
+            "required": true,
+            "schema": {
+              "title": "Permit",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermitDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "no such resource"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid query (field names only)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "the read model could not be built"
+          }
+        },
+        "summary": "Permit Detail"
+      }
+    },
     "/api/pipelines": {
       "get": {
         "operationId": "pipelines__api_pipelines_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -5378,16 +7318,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -5422,10 +7352,128 @@
         "summary": "Pipelines "
       }
     },
+    "/api/pipelines/{workflow}": {
+      "get": {
+        "operationId": "workflow_detail_api_pipelines__workflow__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "title": "Workflow",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "no such resource"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid query (field names only)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "the read model could not be built"
+          }
+        },
+        "summary": "Workflow Detail"
+      }
+    },
     "/api/releases": {
       "get": {
         "operationId": "releases_api_releases_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -5461,16 +7509,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -5512,6 +7550,65 @@
         "parameters": [
           {
             "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -5545,16 +7642,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -5596,6 +7683,65 @@
         "parameters": [
           {
             "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -5629,16 +7775,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -5680,6 +7816,65 @@
         "parameters": [
           {
             "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -5713,16 +7908,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {
@@ -5758,10 +7943,128 @@
         "summary": "Permits"
       }
     },
+    "/api/releases/{release}": {
+      "get": {
+        "operationId": "release_detail_api_releases__release__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release",
+            "required": true,
+            "schema": {
+              "title": "Release",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "no such resource"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid query (field names only)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "the read model could not be built"
+          }
+        },
+        "summary": "Release Detail"
+      }
+    },
     "/api/review-queue": {
       "get": {
         "operationId": "review_queue_api_review_queue_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -5798,16 +8101,6 @@
             },
             "description": "Successful Response"
           },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
           "404": {
             "content": {
               "application/json": {
@@ -5842,114 +8135,69 @@
         "summary": "Review Queue"
       }
     },
-    "/api/session": {
-      "delete": {
-        "operationId": "logout_api_session_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatusResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "refused (origin, CSRF or read-only role)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid request (field names only, never the input)"
-          }
-        },
-        "summary": "Logout"
-      },
-      "post": {
-        "operationId": "login_api_session_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MeResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "refused (origin, CSRF or read-only role)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid request (field names only, never the input)"
-          }
-        },
-        "summary": "Login"
-      }
-    },
     "/api/tuning": {
       "get": {
         "operationId": "tuning_api_tuning_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "anomaly",
+                    "fraud",
+                    "forecast",
+                    "recommendation",
+                    "vision",
+                    "nlp"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "robust-distance",
+                    "iforest",
+                    "amount-rule",
+                    "logreg-weighted",
+                    "hgb-weighted",
+                    "xgboost",
+                    "lightgbm",
+                    "seasonal-naive",
+                    "hgb-lag",
+                    "popularity",
+                    "item-cosine",
+                    "svd-32",
+                    "linear-pixels",
+                    "small-cnn",
+                    "mobilenetv3-transfer",
+                    "tfidf-logreg",
+                    "minilm-logreg"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -6027,16 +8275,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "no live session"
           },
           "404": {
             "content": {

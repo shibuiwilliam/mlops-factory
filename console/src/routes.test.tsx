@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createApiClient, json, renderApp, scriptedFetch } from "./testing";
 import { killSwitch, readRoutes } from "./testFixtures";
@@ -48,11 +48,18 @@ describe("the layout", () => {
     });
   });
 
-  it("is not shown before sign-in (the login view needs no session)", async () => {
-    const { fetch } = scriptedFetch(readRoutes({ "GET /api/me": () => json(401, { error: "not_authenticated", reasons: [] }) }));
+  it.each([
+    ["a 503", () => json(503, { error: "registry_unavailable", reasons: [] })],
+    ["a 401", () => json(401, { error: "not_authenticated", reasons: [] })],
+  ])("shows the screen and the kill switch when who operations run as cannot be read (%s)", async (_name, answer) => {
+    const { fetch } = scriptedFetch(readRoutes({ "GET /api/me": answer }));
     renderApp(createApiClient(fetch), "/");
-    await screen.findByLabelText("Actor token");
-    expect(screen.queryByRole("status", { name: "Kill switch" })).toBeNull();
+    await screen.findByRole("heading", { name: "Overview" });
+    expect(await screen.findByRole("status", { name: "Kill switch" })).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("unknown");
+    });
+    expect(screen.queryByLabelText("Actor token")).toBeNull();
   });
 
   it("has the landmarks: banner, navigation, main; the nav marks the current view", async () => {
@@ -70,7 +77,8 @@ describe("the layout", () => {
     const { fetch } = scriptedFetch(readRoutes());
     renderApp(createApiClient(fetch), `/models/sha256:${"a1b2c3d4".repeat(8)}`);
     await screen.findByRole("heading", { name: "Candidate" });
-    expect(screen.getByRole("link", { name: "Models" }).getAttribute("aria-current")).toBe("page");
+    const nav = within(screen.getByRole("navigation", { name: "Views" }));
+    expect(nav.getByRole("link", { name: "Models" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("moves the focus to the view after a navigation (a hash route does not reload)", async () => {

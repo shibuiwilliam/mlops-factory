@@ -1,0 +1,83 @@
+# Task Y20 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y20
+title: ログインの廃止と認証なしの操作（stop・resume・cancel・review。permitはコンソールから外す）
+milestone: M9
+depends_on:
+- H11
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/**
+- src/mlops_factory/approval/**
+- src/mlops_factory/labeling/desk.py
+- src/mlops_factory/harness/hooks.py
+- console/openapi.json
+- tests/unit/test_y01_console_security.py
+- tests/integration/test_y01_console_app.py
+- tests/integration/test_y02_read_api.py
+- tests/unit/test_y06_actions.py
+- tests/integration/test_y06_actions.py
+- tests/security/test_y07_console_security.py
+- tests/integration/test_y07_console_e2e.py
+- tests/unit/test_y08_console_open_read.py
+- tests/integration/test_y08_console_open_read.py
+- tests/unit/test_y11_open_start.py
+- tests/integration/test_y11_open_start.py
+- tests/security/test_y10_console_open_read.py
+- tests/integration/test_y10_console_open_read.py
+- tests/scenarios/test_q05_m7_failures.py
+- tests/integration/test_q05_m7_resources.py
+- console/e2e/**
+- console/README.md
+- tests/integration/test_y20_console_open.py
+- tests/unit/test_y20_console_open.py
+- tests/security/test_y20_console_open.py
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- ログインの廃止（POST・DELETE /api/session、session cookie、--require-login、/api/meの認証の項目、操作ごとのtoken再認証）
+- stop・resume・cancel_job・cancel_workflow・review_decideを、認証なしで、起動時に解決した主体（--as、または登録済みの人のactorがちょうど1人ならそれ）の操作としてpolicy.decideに通し、監査にvia=console_openを残す。主体が解決できなければ閲覧のみで起動し、操作は理由つきで拒否
+- permitのpreview・issue・revokeの操作を削除する（閲覧は残す。発行・失効はCLIと:8200）
+- agentの書込みAPIへの直接のPOSTを拒むhook（補助。保証ではない）
+acceptance_scenarios:
+- id: Y20-S1
+  description: ログインの経路が無い（session・--require-login・/api/meの認証の項目）。permitの書込みAPIも無い。permitの閲覧は従来どおり
+  checks:
+  - tests/integration/test_y20_console_open.py
+- id: Y20-S2
+  description: tokenなしの5操作が通り、役割の検査・冪等性・監査（意図行・結果行）が従来と同じ。主体が解決できないとき（0人・複数・agent／serviceだけ）は閲覧のみで起動し、操作は理由つきで拒否される。--asにagent／serviceや未登録を指すと起動を拒否する
+  checks:
+  - tests/integration/test_y20_console_open.py
+  - tests/unit/test_y20_console_open.py
+- id: Y20-S3
+  description: Host・Origin・CSRF（二重送信）の検査、CORSなし、loopbackのbind、監査の失敗でfail closed（stopはfail-open）を弱めない。不正Host・cross-origin・CSRFなしの書込みは拒否される。agentの書込みAPIへの直接のPOSTを拒むhookが働く（補助であり、controller側の検査を弱めない）
+  checks:
+  - tests/security/test_y20_console_open.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_y20_console_open.py
+  - tests/unit/test_y20_console_open.py
+  - tests/security/test_y20_console_open.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y20.json
+notes:
+- ADR-0073 決定9。承認policyの表・contracts/policy・保護pathの場所は変えない。承認policyの変更が要ると分かったら、止めて別のADRと新しい版にする（CLAUDE.md §2）
+- 同じMac上のprocessは人かagentかをHTTPだけでは区別できない（ADR-0073の限界）
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- ADR-0073 決定9・人の決定の記録（D-1(a)、D-2(b)、D-3）。承認policyの表・contracts/policy・保護pathの場所は変えない。承認policyの変更が要ると分かったら、止めて別のADRと新しい版にする（CLAUDE.md
+  §2）
+- ログイン・--require-login・permit操作を固定している既存の試験（Y01・Y06・Y07・Y08・Y09・Y10・Y11・Q05）を新しい契約に直す。完了後に factory task sweep で該当taskを再検証する
+- permitの発行・失効はコンソールから外す。CLIと:8200の認証は変えない（Y21は取り下げ）

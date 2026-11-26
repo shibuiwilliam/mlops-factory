@@ -2,13 +2,13 @@
   "schema_version": "factory.evidence/v1",
   "task": "Y05",
   "kind": "verify",
-  "task_spec_digest": "sha256:cf80ea88038901989a6c410790aa277e117d1fa58c2a7461b84f0eea8be0db5d",
-  "source_digest": "sha256:0bdd44a29797d07b47e541897eea17e6531f402449142146bee24446b9539068",
-  "code_digest": "sha256:c2687253b363cf36c518af2ec81c848df48a5d300d69a34ce99eade70ba84c4f",
-  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "task_spec_digest": "sha256:eb42e7a52ca3a0f9fa4a4baa34892dab91db7572f3cc49e93a53f3836704c30c",
+  "source_digest": "sha256:88ed318b386953bc2bbd248d068178cbad940a4b90c27892efc201ea55e2821a",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
   "git_dirty": true,
-  "started_at": "2026-11-22T06:52:24.131690Z",
-  "ended_at": "2026-11-22T06:52:53.069930Z",
+  "started_at": "2026-11-26T13:18:14.793923Z",
+  "ended_at": "2026-11-26T13:19:18.241897Z",
   "commands": [
     {
       "name": "pytest",
@@ -25,11 +25,11 @@
         "4",
         "tests/unit/test_y05_workflow_views.py",
         "tests/integration/test_y05_workflow_views.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpownbp607/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpahlh1st6/report-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 8.931,
-      "log_ref": ".factory/evidence/Y05/logs/20261122T065224131690-ee6e3aac-0-pytest.log"
+      "duration_seconds": 6.982,
+      "log_ref": ".factory/evidence/Y05/logs/20261126T131814793923-73835184-0-pytest.log"
     },
     {
       "name": "factory console-check",
@@ -40,8 +40,8 @@
         "console-check"
       ],
       "exit_code": 0,
-      "duration_seconds": 19.358,
-      "log_ref": ".factory/evidence/Y05/logs/20261122T065224131690-ee6e3aac-1-factory-console-check.log"
+      "duration_seconds": 55.765,
+      "log_ref": ".factory/evidence/Y05/logs/20261126T131814793923-73835184-1-factory-console-check.log"
     }
   ],
   "scenarios": [
@@ -78,8 +78,8 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 28.788,
-    "cpu_seconds": 112.927,
+    "wall_seconds": 63.313,
+    "cpu_seconds": 195.078,
     "tests": 52.0
   },
   "selection": [
@@ -99,5 +99,5 @@
   ],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/Y05/verify-20261122T065253069930Z-f67c17c4.json"
+  "local_evidence_ref": ".factory/evidence/Y05/verify-20261126T131918241897Z-250cdfee.json"
 }

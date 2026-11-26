@@ -2,13 +2,13 @@
   "schema_version": "factory.evidence/v1",
   "task": "Y07",
   "kind": "verify",
-  "task_spec_digest": "sha256:aa042358631b2f14ee5dd673e39018f038199dfe5d8a126f06f098fdc0dcdb06",
-  "source_digest": "sha256:1358db32537b027ca552a8da96ec0088a1a11b59b49025a4044f58215bbaaeef",
-  "code_digest": "sha256:50a31f3bbdf5e593ae1a20c48a352f06f9ac65f780a46c18ba52f16c8621ca30",
-  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "task_spec_digest": "sha256:b5bc37c2130edb8b2c7987a45385d53bf2404abab0ee73de42e475f2ef8b9b52",
+  "source_digest": "sha256:a3b10ae755ac5511fa633bbdbfbe2e6943338e5997d92cfd9a9b510a68b770eb",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
   "git_dirty": true,
-  "started_at": "2026-11-22T08:05:26.753078Z",
-  "ended_at": "2026-11-22T08:07:29.769755Z",
+  "started_at": "2026-11-26T13:20:29.828189Z",
+  "ended_at": "2026-11-26T13:23:01.976139Z",
   "commands": [
     {
       "name": "pytest",
@@ -25,11 +25,11 @@
         "4",
         "tests/security/test_y07_console_security.py",
         "tests/integration/test_y07_console_e2e.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp5mun3ca9/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpq8nq47cs/report-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 55.381,
-      "log_ref": ".factory/evidence/Y07/logs/20261122T080526753078-0a6d9817-0-pytest.log"
+      "duration_seconds": 34.447,
+      "log_ref": ".factory/evidence/Y07/logs/20261126T132029828189-11865508-0-pytest.log"
     },
     {
       "name": "factory console-check",
@@ -40,8 +40,8 @@
         "console-check"
       ],
       "exit_code": 0,
-      "duration_seconds": 33.015,
-      "log_ref": ".factory/evidence/Y07/logs/20261122T080526753078-0a6d9817-1-factory-console-check.log"
+      "duration_seconds": 56.224,
+      "log_ref": ".factory/evidence/Y07/logs/20261126T132029828189-11865508-1-factory-console-check.log"
     },
     {
       "name": "factory console-e2e",
@@ -52,8 +52,8 @@
         "console-e2e"
       ],
       "exit_code": 0,
-      "duration_seconds": 33.019,
-      "log_ref": ".factory/evidence/Y07/logs/20261122T080526753078-0a6d9817-2-factory-console-e2e.log"
+      "duration_seconds": 60.625,
+      "log_ref": ".factory/evidence/Y07/logs/20261126T132029828189-11865508-2-factory-console-e2e.log"
     }
   ],
   "scenarios": [
@@ -68,8 +68,8 @@
     {
       "id": "Y07-S2",
       "status": "pass",
-      "tests_matched": 25,
-      "tests_passed": 25,
+      "tests_matched": 24,
+      "tests_passed": 24,
       "not_passed": [],
       "unmatched_checks": []
     }
@@ -80,9 +80,9 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 122.842,
-    "cpu_seconds": 215.044,
-    "tests": 46.0
+    "wall_seconds": 152.018,
+    "cpu_seconds": 297.287,
+    "tests": 45.0
   },
   "selection": [
     {
@@ -101,5 +101,5 @@
   ],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/Y07/verify-20261122T080729769755Z-bd2685e8.json"
+  "local_evidence_ref": ".factory/evidence/Y07/verify-20261126T132301976139Z-68e844ee.json"
 }

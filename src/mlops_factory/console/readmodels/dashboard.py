@@ -34,6 +34,22 @@ class DashboardUnavailable(RuntimeError):
     """The dashboard could not be built at all (a missing dependency, an unreadable project)."""
 
 
+class StoreUnreadable(RuntimeError):
+    """A store a detail answer depends on cannot be read at all (a corrupt job store, a table the ledger
+    lacks, a dashboard that could not read its ledger): the route answers 503, never 404 and never
+    "none"."""
+
+
+def releases_readable(dash: Dashboard) -> bool:
+    """Whether the dashboard could read the release records: its ledger is there and intact and the
+    collector of the `releases` section did not fail. When it could not, "no row names this release"
+    is not a finding."""
+    snap = dash.snapshot
+    if not snap.get("present") or snap.get("problem"):
+        return False
+    return not any(str(p).startswith("section_failed: releases") for p in dash.problems)
+
+
 class DashboardCache:
     def __init__(
         self,

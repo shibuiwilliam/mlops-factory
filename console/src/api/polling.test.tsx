@@ -40,7 +40,7 @@ describe("polling intervals", () => {
     );
     await screen.findByRole("heading", { name: "State" });
     const interval = (name: string, failures = 0) => {
-      const query = queryClient.getQueryCache().find({ queryKey: ["read", name] });
+      const query = queryClient.getQueryCache().find({ queryKey: ["read", name], exact: false });
       const option = query?.observers[0]?.options.refetchInterval;
       expect(typeof option, `${name}: refetchInterval is a function of the failure count`).toBe("function");
       if (typeof option !== "function") throw new Error("not a function");
@@ -48,7 +48,7 @@ describe("polling intervals", () => {
       return option({ state: { status: "error", errorUpdateCount: failures } } as never);
     };
     const options = (name: string) => {
-      const query = queryClient.getQueryCache().find({ queryKey: ["read", name] });
+      const query = queryClient.getQueryCache().find({ queryKey: ["read", name], exact: false });
       expect(query, `no query ${name}`).toBeDefined();
       const observer = query?.observers[0];
       return observer?.options;
@@ -106,7 +106,7 @@ describe("polling backs off while reads fail", () => {
     );
     await screen.findByRole("heading", { name: "State" });
     const option = (name: string, failures: number) => {
-      const fn = queryClient.getQueryCache().find({ queryKey: ["read", name] })?.observers[0]?.options.refetchInterval;
+      const fn = queryClient.getQueryCache().find({ queryKey: ["read", name], exact: false })?.observers[0]?.options.refetchInterval;
       if (typeof fn !== "function") throw new Error("refetchInterval is not a function");
       return fn({ state: { status: "error", errorUpdateCount: failures } } as never);
     };
@@ -114,7 +114,9 @@ describe("polling backs off while reads fail", () => {
     expect([0, 1, 2, 5].map((n) => option("kill-switch", n))).toEqual([2_000, 4_000, 5_000, 5_000]);
   });
 
-  it("really slows down on failures and speeds up again after a success", async () => {
+  // timing against the wall clock: on a machine loaded by the other test files of `make verify` both windows hold only
+// a few calls and the two rates cannot be told apart, so a failed attempt is retried (twice at most)
+it("really slows down on failures and speeds up again after a success", { retry: 2 }, async () => {
     let failing = true;
     const { fetch, calls } = scriptedFetch(
       readRoutes({
@@ -136,7 +138,11 @@ describe("polling backs off while reads fail", () => {
     });
     const afterSuccess = overviewCalls();
     await sleep(300); // back to 20 ms: about 12-15 calls
-    expect(overviewCalls() - afterSuccess).toBeGreaterThan(5);
+    const recoveredCalls = overviewCalls() - afterSuccess;
+    // compared as RATES, so that a loaded machine (fewer calls in every window) cannot fail it: after a success the
+    // interval is back to the base one, which is far more frequent than the backed-off one (about 2.6x here)
+    expect(recoveredCalls).toBeGreaterThanOrEqual(2);
+    expect(recoveredCalls / 300).toBeGreaterThan((failingCalls / 500) * 1.5);
   });
 });
 

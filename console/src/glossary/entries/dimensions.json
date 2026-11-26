@@ -1,0 +1,670 @@
+{
+  "dimension.created_at": {
+    "term": "Created at",
+    "meaning": "そのjobや候補が作られた時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.updated_at": {
+    "term": "Updated at",
+    "meaning": "その記録が最後に更新された時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.heartbeat_at": {
+    "term": "Heartbeat at",
+    "meaning": "実行中のprocessが最後に生存を知らせた時刻（heartbeat）。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.started_at": {
+    "term": "Started at",
+    "meaning": "実行や操作が始まった時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.ended_at": {
+    "term": "Ended at",
+    "meaning": "実行や操作が終わった時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.stopped_at": {
+    "term": "Stopped at",
+    "meaning": "実行が止まった時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.registered_at": {
+    "term": "Registered at",
+    "meaning": "その項目が登録された時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "dimension.issued_at": {
+    "term": "Issued at",
+    "meaning": "permitが発行された時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.expires_at": {
+    "term": "Expires at",
+    "meaning": "permitの期限の時刻。期限を過ぎると、permitはexpiredになる。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.revoked_at": {
+    "term": "Revoked at",
+    "meaning": "permitが失効された時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.used_at": {
+    "term": "Used at",
+    "meaning": "permitが配備に使われた時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.written_at": {
+    "term": "Written at",
+    "meaning": "その行や文書が書かれた時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "dimension.recorded_at": {
+    "term": "Recorded at",
+    "meaning": "releaseなどが台帳に記録された時刻（recorded time）。出来事の時刻（event time）とは別に持つ。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.last_changed_at": {
+    "term": "Last changed at",
+    "meaning": "kill switchが最後に変えられた時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.watermark": {
+    "term": "Watermark",
+    "meaning": "ラベルの成熟を判定する時点（成熟watermark）。これより前のラベルを成熟として扱う。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.window_end": {
+    "term": "Window end",
+    "meaning": "driftを調べた窓の終わりの時刻。",
+    "reading": "yyyy-mm-dd hh:mm:ss (zone) の形で出る。値が無いときは、理由つきで示される。",
+    "caution": "ブラウザのtime zoneで表示する。記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "方法（O02で実装・校正）"
+    }
+  },
+  "dimension.case": {
+    "term": "case",
+    "meaning": "行が属するケース。",
+    "reading": "6つのケースのどれか。",
+    "caution": "ケースが違えば、データも指標も別。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約"
+    }
+  },
+  "dimension.candidate": {
+    "term": "candidate",
+    "meaning": "行が対象にする固定候補のdigest。",
+    "reading": "digestはcopyで全体が取れる。",
+    "caution": "digestが同じなら同じ候補。品質を示さない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "dimension.release_id": {
+    "term": "release_id",
+    "meaning": "配備したreleaseの識別子（rel- と64桁の16進数）。",
+    "reading": "release記録・routeと結び付く。",
+    "caution": "識別子で、releaseの内容ではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "dimension.from_release": {
+    "term": "from_release",
+    "meaning": "配備操作の、切替前のrelease。",
+    "reading": "to_releaseと対で、どこからどこへ切り替えたかが分かる。",
+    "caution": "操作の記録で、いまのrouteを示さない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.to_release": {
+    "term": "to_release",
+    "meaning": "配備操作の、切替後のrelease。",
+    "reading": "from_releaseと対で読む。",
+    "caution": "操作が完了したことは、状態の欄で確かめる。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.used_by_release": {
+    "term": "used_by_release",
+    "meaning": "そのpermitを使ったrelease。",
+    "reading": "used状態のpermitに出る。",
+    "caution": "permitが使われたことを示す記録。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.permit_id": {
+    "term": "permit_id",
+    "meaning": "permitの識別子（permit- と16桁の16進数）。",
+    "reading": "状態（active・used・expired・revoked）と対で読む。",
+    "caution": "識別子で、permitの権限を示さない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.permit_digest": {
+    "term": "permit_digest",
+    "meaning": "permit文書のdigest。",
+    "reading": "permitは候補と評価証拠のdigestに結び付く。",
+    "caution": "digestの一致は、内容の一致の確認。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "dimension.evaluation_report": {
+    "term": "evaluation_report",
+    "meaning": "評価報告のdigest。",
+    "reading": "候補のdigestを参照する評価報告を指す。",
+    "caution": "報告があることは、passの意味ではない。判定は別の欄にある。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ",
+      "quote": "評価報告は候補digestを参照し"
+    }
+  },
+  "dimension.plan_digest": {
+    "term": "plan_digest",
+    "meaning": "A/B実験の計画のdigest。",
+    "reading": "計画は開始前に固定される。",
+    "caution": "計画の内容は表示しない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "主指標、MDE、alpha、検出力、必要標本数、固定終了時点、ガードレール、ラベル成熟期間を開始前に定める"
+    }
+  },
+  "dimension.plan_version": {
+    "term": "plan_version",
+    "meaning": "A/B実験の計画の版。",
+    "reading": "新しい版は、別の行になる。",
+    "caution": "版の数字は、計画の良し悪しを示さない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.op_id": {
+    "term": "op_id",
+    "meaning": "配備操作の識別子（op- と32桁の16進数）。",
+    "reading": "1つの配備操作を指す。",
+    "caution": "識別子で、操作の結果ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.job_id": {
+    "term": "job_id",
+    "meaning": "台帳のjobの識別子。",
+    "reading": "jobの状態と対で読む。",
+    "caution": "識別子で、jobの内容ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.state": {
+    "term": "state",
+    "meaning": "jobの状態、配備操作の段階、要求の状態のいずれか。",
+    "reading": "語の横のchipで、その語の意味を読める。",
+    "caution": "同じ語が、対象によって違う意味を持つことがある。行の区分と合わせて読む。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.to_state": {
+    "term": "to_state",
+    "meaning": "状態の遷移の行き先。",
+    "reading": "遷移の回数を数える行で使う。",
+    "caution": "遷移があったことは、いまその状態にいることを示さない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.status": {
+    "term": "status",
+    "meaning": "permitの状態。active・used・expired・revoked・not yet valid・unknown。",
+    "reading": "unknownは、状態を決められなかった。",
+    "caution": "unknownを有効とは扱わない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.run_state": {
+    "term": "run_state",
+    "meaning": "A/B実験の実行の状態。started・stopped・superseded・not started。",
+    "reading": "stop_kindと対で読む。",
+    "caution": "実験の状態で、結果の判定ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.stop_kind": {
+    "term": "stop_kind",
+    "meaning": "A/B実験が止まった理由の種類。stopped・emergency・ended・start failed・revoked・inconsistent。",
+    "reading": "run_stateがstoppedのときに出る。",
+    "caution": "止まった種類で、結果の良し悪しではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.alias_state": {
+    "term": "alias_state",
+    "meaning": "配備の後に行う、MLflow aliasの更新の状態。none・pending・done・failed・skipped。",
+    "reading": "aliasの更新は追従処理で、配備そのものではない。",
+    "caution": "failedやskippedでも、routeの切替は完了していることがある。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "MLflow aliasの更新は追従処理にする"
+    }
+  },
+  "dimension.current": {
+    "term": "current",
+    "meaning": "そのrelease記録が、ケースの最新の記録か。",
+    "reading": "yesが最新。",
+    "caution": "最新の記録であることは、いま動いていることの確認ではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "dimension.kind": {
+    "term": "kind",
+    "meaning": "行の種類。配備ではdeploy・rollback・reconcile、review queueではuncertaintyかrandom_audit。",
+    "reading": "同じ名前でも、区分によって種類の集合が違う。",
+    "caution": "種類は分類で、状態ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.arm": {
+    "term": "arm",
+    "meaning": "A/B実験の群。controlかtreatment。",
+    "reading": "割付は、experiment id・salt・subject idの安定hashで決まる。",
+    "caution": "群は割付で、実際に露出した群とは別に記録される。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "`experiment_id + salt + subject_id`の安定hash"
+    }
+  },
+  "dimension.evidence": {
+    "term": "evidence",
+    "meaning": "A/B実験の証拠の種類。online・simulated・replay・offline。",
+    "reading": "simulatedやreplayは、模擬や履歴再生。",
+    "caution": "模擬の結果は、実際の効果の判断には使わない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "合成実験の結果は`simulated`"
+    }
+  },
+  "dimension.online": {
+    "term": "online",
+    "meaning": "A/B実験が、オンラインで動いたか。",
+    "reading": "yes・noのどちらか。",
+    "caution": "noは、実験が模擬や再生のためのものだったことを示す。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.experiment_id": {
+    "term": "experiment_id",
+    "meaning": "A/B実験の識別子。",
+    "reading": "識別子は、文字列の印として表示されることがある。",
+    "caution": "識別子で、実験の結果ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.provenance": {
+    "term": "provenance",
+    "meaning": "その行の記録の由来。live・simulated・mixed。",
+    "reading": "simulatedは、再生や模擬の印がある記録。liveとは別の行になる。",
+    "caution": "mixedは、liveとsimulatedが混ざるので、品質の値には使われない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "原データに到着時刻がない場合は再生上の仮定として記録し"
+    }
+  },
+  "dimension.layer": {
+    "term": "layer",
+    "meaning": "推論の記録の層。workerかrouter。",
+    "reading": "workerは推論を実行する側、routerは振り分ける側。",
+    "caution": "同じrequestでも、層によって数え方が違う。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.role": {
+    "term": "role",
+    "meaning": "release内のslotや、実験の群の役割。current・retained・control・treatment・baseline・comparison。",
+    "reading": "retainedは、旧slotとして保持しているもの。",
+    "caution": "役割は配置の名前で、品質の順位ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.operation": {
+    "term": "operation",
+    "meaning": "jobが行う操作。train・evaluate・predict・pipelineなど。",
+    "reading": "operation policyの語彙に従う。",
+    "caution": "操作の名前で、実行の結果ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.failure_class": {
+    "term": "failure_class",
+    "meaning": "失敗の分類。timeout・policy_denied・lost・nonzero_exitなど。",
+    "reading": "分類ごとに、次に調べる場所が違う。",
+    "caution": "分類は記録された区分で、原因の断定ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.cancel_requested": {
+    "term": "cancel_requested",
+    "meaning": "バッチjobに、取消が要求されたか。",
+    "reading": "yesなら、jobはまだ止まっていないことがある。",
+    "caution": "要求が出たことは、止まったことの確認ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "5. バッチ・非同期の推論"
+    }
+  },
+  "dimension.scope": {
+    "term": "scope",
+    "meaning": "予算の枠の範囲。claudeの費用、kill switch、Claudeのsession単位など。",
+    "reading": "枠ごとに、上限と使用が出る。",
+    "caution": "範囲が違う枠を足し合わせない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.dimension": {
+    "term": "dimension",
+    "meaning": "予算の枠の単位。llm_usd_estimated・cpu_hours・trials・minutes。",
+    "reading": "単位ごとに、limit・committed・held・remainingが出る。",
+    "caution": "llm_usd_estimatedは推定の費用で、請求額ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.limit_source": {
+    "term": "limit_source",
+    "meaning": "予算の上限の出所。",
+    "reading": "出所は文字列の印として表示される。",
+    "caution": "上限は、この画面からは変えられない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.config_status": {
+    "term": "config_status",
+    "meaning": "driftの閾値の設定の状態。default・calibrated・decided・pending。",
+    "reading": "calibratedは、ドリフトのない窓での誤警報率から校正したもの。",
+    "caution": "default・pendingの閾値は、校正前のもの。判定はそのつもりで読む。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "方法（O02で実装・校正）",
+      "quote": "校正後に閾値を変更するのは保護された変更"
+    }
+  },
+  "dimension.coverage_policy": {
+    "term": "coverage_policy",
+    "meaning": "ラベルの成熟を決める、coverageの方針の状態。undecided・decided・recorded・default。",
+    "reading": "決まっていないと、成熟したcohortは数えられない。",
+    "caution": "方針が未決のときは、品質は未判定で、0ではない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "成熟watermarkとcoverageを満たしたcohortだけで品質評価する"
+    }
+  },
+  "dimension.family": {
+    "term": "family",
+    "meaning": "行の種類のまとまり。operational・release・quality・experiment・human・budget・ledger。",
+    "reading": "品質と運用は別のfamily。",
+    "caution": "familyは分類で、重要度ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "dimension.name": {
+    "term": "name",
+    "meaning": "出所の絞り込み条件のひとつ。台帳のflagsの名前で、kill switchはstopという名前のflag。",
+    "reading": "出所の一覧の条件（where）に出る。",
+    "caution": "名前は識別で、値ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.target": {
+    "term": "target",
+    "meaning": "その行の対象（release、digest、または未帰属）。",
+    "reading": "unattributedは、対象に結び付けられなかった。",
+    "caution": "対象が無いことは、問題が無いことの確認ではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "dimension.failed": {
+    "term": "failed",
+    "meaning": "dashboardで、読めなかった区分の名前。",
+    "reading": "その区分の欄には、unavailableの値が理由つきで出る。",
+    "caution": "読めなかったことは、値が0であることではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "dimension.upstream": {
+    "term": "upstream",
+    "meaning": "routerが転送した先のアドレス（loopback）。",
+    "reading": "workerのslotに対応する。",
+    "caution": "アドレスは識別で、生存の確認ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "dimension.loop": {
+    "term": "loop",
+    "meaning": "運用loopの識別子。",
+    "reading": "識別子は、文字列の印として表示されることがある。",
+    "caution": "識別子で、loopの結果ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.incident": {
+    "term": "incident",
+    "meaning": "運用loopが扱ったincidentの識別子。",
+    "reading": "識別子は、文字列の印として表示される。",
+    "caution": "incidentが開いていることは、原因の断定ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.signal": {
+    "term": "signal",
+    "meaning": "incidentの元になった信号の種類。",
+    "reading": "品質・入力・予測・ラベル事前分布・概念・運用の区別がある。",
+    "caution": "信号は診断の起点で、原因の断定ではない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "dimension.effect": {
+    "term": "effect",
+    "meaning": "driftの報告に付く、診断の候補（effect）。",
+    "reading": "文字列の印として表示される。",
+    "caution": "候補で、結論ではない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "方法（O02で実装・校正）"
+    }
+  },
+  "dimension.stream": {
+    "term": "stream",
+    "meaning": "運用loopが見ている流れの名前。",
+    "reading": "文字列の印として表示される。",
+    "caution": "名前は識別。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.metric": {
+    "term": "metric",
+    "meaning": "監査やdriftの行が、どの指標を指すか。",
+    "reading": "文字列の印として表示される。",
+    "caution": "名前は識別で、値ではない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "dimension.approved_by": {
+    "term": "approved_by",
+    "meaning": "permitを承認した主体。",
+    "reading": "文字列の印として表示される。",
+    "caution": "承認者の名前は、permitの権限の根拠にならない。配備のときのpermitの検査は、候補・評価報告・配備対象のdigest、期待する現行release、期限、失効、使用済みかどうかを見る。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "dimension.set_by": {
+    "term": "set_by",
+    "meaning": "kill switchを立てた主体。",
+    "reading": "kill switchの行に出る。",
+    "caution": "名前は記録で、実行時の本人確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "dimension.last_changed_by": {
+    "term": "last_changed_by",
+    "meaning": "kill switchを最後に変えた主体。",
+    "reading": "last_changed_atと対で読む。",
+    "caution": "名前は記録で、実行時の本人確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  }
+}

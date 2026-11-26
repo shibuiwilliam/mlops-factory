@@ -106,5 +106,19 @@
 | Y11 | コンソール：actor未登録でも閲覧の起動ができる | [m8.md](m8.md) | done | Y08 | [Y11](../../../tasks/evidence/Y11.json) |
 | K06 | M8の文書の整備（ADR・設計・利用者向け手順・README・結果の記録） | [m8.md](m8.md) | done | Y08、Y09、Y10、Y11 | [K06](../../../tasks/evidence/K06.json) |
 | T08 | M8の全件回帰検査 | [m8.md](m8.md) | done | H10、Y08、Y09、Y10、K06、Y11 | [T08](../../../tasks/evidence/T08.json) |
+| H11 | M9の土台（milestone M9・planの検査・v1ガードの更新） | [m9.md](m9.md) | done | K06 | [H11](../../../tasks/evidence/H11.json) |
+| Y12 | 表示の整形とtheme（数値・日時・明るい配色） | [m9.md](m9.md) | done | H11 | [Y12](../../../tasks/evidence/Y12.json) |
+| Y13 | 説明チップと用語集 | [m9.md](m9.md) | done | H11 | [Y13](../../../tasks/evidence/Y13.json) |
+| Y14 | Projectの絞り込み（backend） | [m9.md](m9.md) | done | H11 | [Y14](../../../tasks/evidence/Y14.json) |
+| Y15 | Project選択（frontend） | [m9.md](m9.md) | done | Y14 | [Y15](../../../tasks/evidence/Y15.json) |
+| Y16 | グラフと図解の部品 | [m9.md](m9.md) | done | Y12 | [Y16](../../../tasks/evidence/Y16.json) |
+| Y17 | 各画面へのグラフ・図解の適用 | [m9.md](m9.md) | done | Y13、Y15、Y16、Y18 | [Y17](../../../tasks/evidence/Y17.json) |
+| Y18 | 詳細画面と相互リンク | [m9.md](m9.md) | done | Y14 | [Y18](../../../tasks/evidence/Y18.json) |
+| Y19 | Getting Startedページ | [m9.md](m9.md) | done | Y13、Y16、Y22 | [Y19](../../../tasks/evidence/Y19.json) |
+| Y20 | ログインの廃止と認証なしの操作（backend） | [m9.md](m9.md) | done | H11 | [Y20](../../../tasks/evidence/Y20.json) |
+| Y22 | ログインの廃止と認証なしの操作（frontend） | [m9.md](m9.md) | done | Y20 | [Y22](../../../tasks/evidence/Y22.json) |
+| Y23 | 実ブラウザ検査・security検査 | [m9.md](m9.md) | done | Y12、Y13、Y14、Y15、Y16、Y17、Y18、Y19、Y20、Y22 | [Y23](../../../tasks/evidence/Y23.json) |
+| K07 | M9の文書の整備 | [m9.md](m9.md) | done | Y17、Y19、Y23 | [K07](../../../tasks/evidence/K07.json) |
+| T09 | M9の全件回帰検査 | [m9.md](m9.md) | done | H11、Y12、Y13、Y14、Y15、Y16、Y17、Y18、Y19、Y20、Y22、Y23、K07 | [T09](../../../tasks/evidence/T09.json) |
 
-集計：done 102
+集計：done 116

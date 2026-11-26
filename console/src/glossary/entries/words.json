@@ -1,0 +1,1148 @@
+{
+  "word.planned": {
+    "term": "planned",
+    "meaning": "jobが計画された状態。まだ予算が予約されていない。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録された状態で、いま実際にその状態であることの確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "`planned → reserved → running → succeeded/failed/cancelled/lost`をジョブ状態とし"
+    }
+  },
+  "word.reserved": {
+    "term": "reserved",
+    "meaning": "jobの予算が予約された状態。まだ開始していない。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録された状態で、いま実際にその状態であることの確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.queued": {
+    "term": "queued",
+    "meaning": "非同期jobが受け付けられ、実行を待っている状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録された状態で、いま実際にその状態であることの確認ではない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "word.running": {
+    "term": "running",
+    "meaning": "実行中と台帳に記録されている状態（台帳のjob・非同期job・workflowなどで、対象に応じた意味）。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳上の記録。processが生きていることの確認ではなく、死んだworkerでもrunningのままのことがある。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.succeeded": {
+    "term": "succeeded",
+    "meaning": "正常に終わったと記録された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "終了の記録で、結果の品質や評価の合否ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.completed": {
+    "term": "completed",
+    "meaning": "最後まで処理が終わった状態（バッチjobやworkflow、配備操作）。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "処理が終わったことで、結果が良いことではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "word.failed": {
+    "term": "failed",
+    "meaning": "失敗と記録された状態（台帳のjob・非同期job・workflowなどで、対象に応じた意味）。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録された分類。原因は、理由やfailure classで見る。同じ語が対象ごとに違う失敗を指す。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.cancelled": {
+    "term": "cancelled",
+    "meaning": "取り消された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "取消の記録で、再開する操作はこのコンソールに無い。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.lost": {
+    "term": "lost",
+    "meaning": "processが失われ、終了の記録が得られなかったjob。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "予算の保留は、人が解放するまで残ることがある。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止",
+      "quote": "`lost`になったjobの保留は`reserved`のまま残り"
+    }
+  },
+  "word.expired": {
+    "term": "expired",
+    "meaning": "期限が切れた状態（非同期job、request、permit）。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "期限切れは、失敗とは別の状態。permitなら配備に使えない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "word.deleted": {
+    "term": "deleted",
+    "meaning": "所有者の操作などで、削除された非同期job。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "削除の後は、結果は残らない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "word.tolerance_exceeded": {
+    "term": "tolerance exceeded",
+    "meaning": "バッチjobで、失敗した行が許容を超えた状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "失敗した行とcoverageが明示される。出力の公開の可否は、検査済みのmanifestで決まる。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "5. バッチ・非同期の推論"
+    }
+  },
+  "word.stopped": {
+    "term": "stopped",
+    "meaning": "止まった状態（run・workflow・loop・Temporal server）。取消や停止の操作によることがある。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "止まった理由は、別の欄にある。Temporal serverがstoppedなら、workflowの履歴はliveではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "word.unfinished": {
+    "term": "unfinished",
+    "meaning": "workflowが、終わりの記録が無いまま止まっている状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "動いているのか、止まったのかは、台帳だけでは分からない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "word.pending": {
+    "term": "pending",
+    "meaning": "stageがまだ始まっていない状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "未開始。失敗ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義"
+    }
+  },
+  "word.ran": {
+    "term": "ran",
+    "meaning": "stageが新しく実行された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "実行されたことで、成功ではない。trainのstageなら新しい学習。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義"
+    }
+  },
+  "word.hit": {
+    "term": "hit",
+    "meaning": "cache hit。stage cacheの結果を再利用し、実行しなかった状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "新しい学習ではなく、時間もメモリも使わない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義",
+      "quote": "同じkeyならcache hitとして記録し、新しい学習として報告しない"
+    }
+  },
+  "word.unknown": {
+    "term": "unknown",
+    "meaning": "状態を決められない。認識できない語、読めない記録。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "失敗とは扱わない。有効や正常とも扱わない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "word.complete": {
+    "term": "complete",
+    "meaning": "trialが最後まで終わり、値が得られた状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "値は楽観的なdev値。受入の結果ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "word.pruned": {
+    "term": "pruned",
+    "meaning": "trialが途中で打ち切られた状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "prunerは無いので、通常は出ない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "word.not_recorded": {
+    "term": "not recorded",
+    "meaning": "状態の記録が無い。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "空の記録で、問題が無いことではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "word.stale": {
+    "term": "stale",
+    "meaning": "Temporal serverの記録が古く、いまの状態を確かめられない。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "動いているとも、止まっているとも言えない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "1. 役割の分担"
+    }
+  },
+  "word.present": {
+    "term": "present",
+    "meaning": "あるべき保管庫（study DB・job store）が存在する。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "存在することで、中身が正しいことではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "word.absent": {
+    "term": "absent",
+    "meaning": "保管庫が存在しない。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "jobのAPIがこのプロジェクトで使われていない、ということで、空の一覧とは別。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "word.missing": {
+    "term": "missing",
+    "meaning": "あるべきfileが無い。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録が無い。0件の意味ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "word.refused": {
+    "term": "refused",
+    "meaning": "読んではいけないものだった（pickleやbinaryを含むDB、symlinkなど）ので、読まなかった。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "内容は読んでいない。",
+    "source": {
+      "doc": "docs/design/10-security.md",
+      "heading": "セキュリティと保証の限界"
+    }
+  },
+  "word.too_large": {
+    "term": "too large",
+    "meaning": "上限より大きいので、走査しなかった。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "走査していないので、中身は分からない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "word.unreadable": {
+    "term": "unreadable",
+    "meaning": "記録や文書が読めない。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "読めないものは、中身を推測して示さない。空とは別。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "word.verified": {
+    "term": "verified",
+    "meaning": "保存された文書のbyteが、digestと一致している。",
+    "reading": "保存された文書の整合性の検査結果を示す語。",
+    "caution": "一致の確認で、品質の確認ではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "word.digest_mismatch": {
+    "term": "digest mismatch",
+    "meaning": "保存された文書のbyteが、digestと一致しない。",
+    "reading": "保存された文書の整合性の検査結果を示す語。",
+    "caution": "refusedになり、内容は表示しない。改ざんか破損かは、この表からは分からない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "word.observing": {
+    "term": "observing",
+    "meaning": "実験loopの作業の段階のひとつ（observing・proposing・checking・running・comparingの順）。最初の段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.proposing": {
+    "term": "proposing",
+    "meaning": "実験loopの作業の段階のひとつ。仮説や探索の範囲の提案に関わる段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.checking": {
+    "term": "checking",
+    "meaning": "実験loopの作業の段階のひとつ。提案を検査する段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.comparing": {
+    "term": "comparing",
+    "meaning": "実験loopの作業の段階のひとつ。trialの結果を、現在のincumbentと比べる段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.frozen": {
+    "term": "frozen",
+    "meaning": "実験loopが、候補を1件固定して終わった状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "固定は、評価や配備の判断ではない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "word.kept": {
+    "term": "kept",
+    "meaning": "改善を採用せず、現在のincumbentのまま残した状態（実験loopの終わり、またはtrialの判断）。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "採用しなかった、という記録。仮説が誤りだったという意味ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "word.halted": {
+    "term": "halted",
+    "meaning": "実験loopが、停止の条件に達して終わった状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "理由は、Stopped becauseの欄。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.selected": {
+    "term": "selected",
+    "meaning": "開発loopが、taskを選んだ段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.implementing": {
+    "term": "implementing",
+    "meaning": "開発loopが、実装している段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.fast_checks": {
+    "term": "fast checks",
+    "meaning": "開発loopが、fast検査を実行している段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.scenarios": {
+    "term": "scenarios",
+    "meaning": "開発loopが、対象シナリオを実行している段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.diff_checks": {
+    "term": "diff checks",
+    "meaning": "開発loopが、差分の検査を実行している段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.fixing": {
+    "term": "fixing",
+    "meaning": "開発loopが、検査の失敗を修正している段階。最大3回の修正まで。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "台帳の最後の記録。いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.waiting_human": {
+    "term": "waiting human",
+    "meaning": "人の判断を待っている状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "待機は成功ではない。人が確定するまで進まない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "仕様判断待ち"
+    }
+  },
+  "word.done": {
+    "term": "done",
+    "meaning": "開発loopが、完了の条件を満たして終わった状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "完了の記録で、製品の評価ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.abandoned": {
+    "term": "abandoned",
+    "meaning": "loopや試行が、放棄された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "放棄の理由は、別の欄にある。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.started": {
+    "term": "started",
+    "meaning": "配備操作が始まった段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録された状態で、いま実際にその状態であることの確認ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.green_ready": {
+    "term": "green ready",
+    "meaning": "Greenのslotが起動し、warm-upが済んだ段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録された状態で、いま実際にその状態であることの確認ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.checked": {
+    "term": "checked",
+    "meaning": "Greenの互換性検査が済んだ段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "検査が済んだことで、配備してよいという判断ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.shadowed": {
+    "term": "shadowed",
+    "meaning": "shadowで検証した段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録された状態で、いま実際にその状態であることの確認ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.admitted": {
+    "term": "admitted",
+    "meaning": "配備の許可（permit）が、操作に結び付いた段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "permitの発行は人が行う。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.switching": {
+    "term": "switching",
+    "meaning": "routeを切り替えている段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "切替はcompare-and-swapで、途中で止まることがある。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.routed": {
+    "term": "routed",
+    "meaning": "route世代が切り替わった段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録された状態で、いま実際にその状態であることの確認ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.recorded": {
+    "term": "recorded",
+    "meaning": "release記録が台帳に書かれた段階。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "記録された状態で、いま実際にその状態であることの確認ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.aborted": {
+    "term": "aborted",
+    "meaning": "配備操作が中断された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "旧slotが保持されているかは、routeで確かめる。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.rolled_back": {
+    "term": "rolled back",
+    "meaning": "releaseが、復旧先に戻された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "重みだけでなく、前処理・閾値・schema・routeを含むrelease束が戻る。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "復旧は重みだけでなく前処理・閾値・schema・routeを含むrelease束を戻す"
+    }
+  },
+  "word.Contracted": {
+    "term": "Contracted",
+    "meaning": "改善要求の契約が確定した状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.Exploring": {
+    "term": "Exploring",
+    "meaning": "実験loopが、仮説とtrialを回している状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.Evaluating": {
+    "term": "Evaluating",
+    "meaning": "固定した候補の受入評価を行っている状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.Rejected": {
+    "term": "Rejected",
+    "meaning": "候補が採用されなかった状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.Inconclusive": {
+    "term": "Inconclusive",
+    "meaning": "証拠が足りず、判断できない状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.WaitingHuman": {
+    "term": "WaitingHuman",
+    "meaning": "人の判断を待っている状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.Deploying": {
+    "term": "Deploying",
+    "meaning": "配備の操作を行っている状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.Operating": {
+    "term": "Operating",
+    "meaning": "配備した候補が、運用されている状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.Restored": {
+    "term": "Restored",
+    "meaning": "復旧先のreleaseに戻された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.Stopped": {
+    "term": "Stopped",
+    "meaning": "改善要求が、停止された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.Frozen": {
+    "term": "Frozen",
+    "meaning": "候補が固定された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "要求の状態で、ジョブの状態とは別。この状態であることは、評価の合否や配備可否の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "word.active": {
+    "term": "active",
+    "meaning": "permitが有効な状態。期限内で、まだ使われていない。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "有効でも、配備は候補・期待する現行版・契約の一致で拒否されることがある。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "word.used": {
+    "term": "used",
+    "meaning": "permitが、配備に使われた状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "使われたpermitは、もう一度使えない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "word.revoked": {
+    "term": "revoked",
+    "meaning": "permitが失効された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "失効の操作は、CLIと:8200の画面だけが行う。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "word.not_yet_valid": {
+    "term": "not yet valid",
+    "meaning": "permitの有効期間が、まだ始まっていない状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "期間が始まるまで、配備には使えない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "word.set": {
+    "term": "set",
+    "meaning": "kill switchが立っている状態。",
+    "reading": "kill switchの状態を示す語（kill_switch の値）。",
+    "caution": "新しい仕事が拒否される。解除の操作はOperationsにある。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.clear": {
+    "term": "clear",
+    "meaning": "kill switchが立っていない状態。",
+    "reading": "kill switchの状態を示す語（kill_switch の値）。",
+    "caution": "停止の印が無いだけで、正常の意味ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "word.pass": {
+    "term": "pass",
+    "meaning": "評価や検査の判定がpass。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "判定は評価報告の記録。passの語は、配備してよいという判断ではない。配備には別にpermitが要る。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.fail": {
+    "term": "fail",
+    "meaning": "評価や検査の判定がfail。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "判定は評価報告の記録。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.inconclusive": {
+    "term": "inconclusive",
+    "meaning": "証拠が足りず、判定できない。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "passではない。標本不足・必須証拠の欠損などで起きる。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件",
+      "quote": "必須証拠欠損は`inconclusive`"
+    }
+  },
+  "word.native_logical": {
+    "term": "native logical",
+    "meaning": "評価の隔離が、同じOSユーザーでの論理的な分離であること。",
+    "reading": "評価の隔離の種類を示す語（evaluation_isolation の値）。",
+    "caution": "悪意ある同一ユーザーからの秘匿や改ざんの防止ではない。",
+    "source": {
+      "doc": "docs/design/10-security.md",
+      "heading": "セキュリティと保証の限界",
+      "quote": "`native` profileでは同一OSユーザーが動かすため"
+    }
+  },
+  "word.isolated_vm": {
+    "term": "isolated vm",
+    "meaning": "評価の隔離が、Linux VMと制限された実行主体で行われたこと。",
+    "reading": "評価の隔離の種類を示す語（evaluation_isolation の値）。",
+    "caution": "host管理者は、最終的な信頼境界の外にある。",
+    "source": {
+      "doc": "docs/design/10-security.md",
+      "heading": "セキュリティと保証の限界"
+    }
+  },
+  "word.faithful": {
+    "term": "faithful",
+    "meaning": "説明が、忠実性の検査を通った状態。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "診断として検査を通ったという意味で、因果の証明でも合否の根拠でもない。",
+    "source": {
+      "doc": "docs/design/13-explainability.md",
+      "heading": "忠実性と健全性の検査（説明を証拠として扱う条件）"
+    }
+  },
+  "word.unfaithful": {
+    "term": "unfaithful",
+    "meaning": "説明が、削除検査などに通らなかった状態。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "その説明を、候補の振る舞いの根拠にしない。",
+    "source": {
+      "doc": "docs/design/13-explainability.md",
+      "heading": "忠実性と健全性の検査（説明を証拠として扱う条件）"
+    }
+  },
+  "word.no_drift": {
+    "term": "no drift",
+    "meaning": "driftが検出されなかった判定。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "窓の件数や閾値の校正の範囲での判定。問題が無いという意味ではない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "方法（O02で実装・校正）"
+    }
+  },
+  "word.drift": {
+    "term": "drift",
+    "meaning": "基準の窓と現在の窓の違いが、閾値を超えた判定。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "診断の起点で、原因や対処の決定ではない。再学習や昇格は始まらない。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "方法（O02で実装・校正）"
+    }
+  },
+  "word.ok": {
+    "term": "ok",
+    "meaning": "報告の判定がok。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "その信号について、異常が検出されなかった。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "方法（O02で実装・校正）"
+    }
+  },
+  "word.quality_failure": {
+    "term": "quality failure",
+    "meaning": "データ品質の障害として判定された。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "driftとは別の警報。データの隔離などの対処は、人や運用loopが判断する。",
+    "source": {
+      "doc": "docs/design/12-drift-detection.md",
+      "heading": "区別する信号"
+    }
+  },
+  "word.winner": {
+    "term": "winner",
+    "meaning": "A/B実験の解析で、効果の差が有意（p < alpha）で、勝った群（winner_arm）が決まった判定。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "模擬の実験なら、実際の効果の判断にならない。多数の指標や途中の覗き見で得た勝者は、この判定ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.no_detectable_difference": {
+    "term": "no detectable difference",
+    "meaning": "A/B実験の解析で、理由（検査の失敗や証拠不足）が無く、p >= alpha の判定。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "差が無いことの証明ではない。計画は、最小検出差（MDE）に対する検出力だけで設計されている。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.invalid": {
+    "term": "invalid",
+    "meaning": "A/B実験の解析で、整合性の検査（sample ratio mismatch、outcomeの重複、露出の欠落、割付の不一致など）に失敗した判定。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "効果の推定は出さない。データの記録の問題で、効果の有無を示さない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.mechanism_checked": {
+    "term": "mechanism checked",
+    "meaning": "仕組みの検査と過去データでの比較（backtest）で行う計画（forecast）で、仕組みの検査が通った判定。",
+    "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
+    "caution": "因果の推定ではない。モデルは、backtestで比べる。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "word.lite": {
+    "term": "lite",
+    "meaning": "RAM 8 GiB以上の機械向けのprofile。",
+    "reading": "資源のprofileの名前（profile の値）。",
+    "caution": "目標値は未実測の初期設計値。",
+    "source": {
+      "doc": "docs/design/02-mac-runtime.md",
+      "heading": "MacBookの実行条件と資源方針",
+      "quote": "数値は未実測の初期設計値である"
+    }
+  },
+  "word.standard": {
+    "term": "standard",
+    "meaning": "RAM 16 GiB以上の機械向けのprofile。",
+    "reading": "資源のprofileの名前（profile の値）。",
+    "caution": "目標値は未実測の初期設計値。",
+    "source": {
+      "doc": "docs/design/02-mac-runtime.md",
+      "heading": "MacBookの実行条件と資源方針"
+    }
+  },
+  "word.extended": {
+    "term": "extended",
+    "meaning": "RAM 32 GiB以上の機械向けのprofile。",
+    "reading": "資源のprofileの名前（profile の値）。",
+    "caution": "目標値は未実測の初期設計値。",
+    "source": {
+      "doc": "docs/design/02-mac-runtime.md",
+      "heading": "MacBookの実行条件と資源方針"
+    }
+  },
+  "word.legacy": {
+    "term": "legacy",
+    "meaning": "推論backendや保存形式の記録が無い候補（M5以前に固定）。",
+    "reading": "推論を行う実装（backend）の名前（inference_backend の値）。",
+    "caution": "v1の候補は、legacyの経路で、予測digestが変わらないまま動く。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "1. 契約",
+      "quote": "`legacy` backend"
+    }
+  },
+  "word.sklearn": {
+    "term": "sklearn",
+    "meaning": "scikit-learnのnative推論。",
+    "reading": "推論を行う実装（backend）の名前（inference_backend の値）。",
+    "caution": "表形式モデルの既定。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "2. モデル族ごとの選定"
+    }
+  },
+  "word.xgboost": {
+    "term": "xgboost",
+    "meaning": "XGBoostのnative推論。",
+    "reading": "推論を行う実装（backend）の名前（inference_backend の値）。",
+    "caution": "native形式の保存だけ。pickleは使わない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "3. 表形式モデルのgroupと保存"
+    }
+  },
+  "word.lightgbm": {
+    "term": "lightgbm",
+    "meaning": "LightGBMのnative推論。",
+    "reading": "推論を行う実装（backend）の名前（inference_backend の値）。",
+    "caution": "native形式の保存だけ。pickleは使わない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "3. 表形式モデルのgroupと保存"
+    }
+  },
+  "word.onnxruntime": {
+    "term": "onnxruntime",
+    "meaning": "ONNX Runtimeによる推論。",
+    "reading": "推論を行う実装（backend）の名前（inference_backend の値）。",
+    "caution": "任意で、既定にしていない。変換前後の一致の検査が要る。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "2. モデル族ごとの選定"
+    }
+  },
+  "word.torch": {
+    "term": "torch",
+    "meaning": "PyTorchによる推論。",
+    "reading": "推論を行う実装（backend）の名前（inference_backend の値）。",
+    "caution": "MPSで失敗した試行を、CPUで黙って続けない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "2. モデル族ごとの選定"
+    }
+  },
+  "word.numpy": {
+    "term": "numpy",
+    "meaning": "数値配列による推論。",
+    "reading": "推論を行う実装（backend）の名前（inference_backend の値）。",
+    "caution": "recommendationなど、pickle無効の数値配列で保存するモデル。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "2. モデル族ごとの選定"
+    }
+  },
+  "word.skops": {
+    "term": "skops",
+    "meaning": "scikit-learnのskops形式の保存。",
+    "reading": "モデルの保存形式の名前（backend_format の値）。",
+    "caution": "型のallowlistとhashは、実行コードへの対策の全体にはならない。",
+    "source": {
+      "doc": "docs/design/10-security.md",
+      "heading": "セキュリティと保証の限界"
+    }
+  },
+  "word.ubjson": {
+    "term": "ubjson",
+    "meaning": "XGBoostのUBJSON形式の保存。",
+    "reading": "モデルの保存形式の名前（backend_format の値）。",
+    "caution": "native形式。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "3. 表形式モデルのgroupと保存"
+    }
+  },
+  "word.json": {
+    "term": "json",
+    "meaning": "JSON形式の保存。",
+    "reading": "モデルの保存形式の名前（backend_format の値）。",
+    "caution": "native形式。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "3. 表形式モデルのgroupと保存"
+    }
+  },
+  "word.lightgbm_text": {
+    "term": "lightgbm text",
+    "meaning": "LightGBMのtext形式の保存。",
+    "reading": "モデルの保存形式の名前（backend_format の値）。",
+    "caution": "native形式。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "3. 表形式モデルのgroupと保存"
+    }
+  },
+  "word.onnx": {
+    "term": "onnx",
+    "meaning": "ONNX形式の保存。",
+    "reading": "モデルの保存形式の名前（backend_format の値）。",
+    "caution": "custom op・外部data・pickleを拒否する。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "2. モデル族ごとの選定"
+    }
+  },
+  "word.safetensors": {
+    "term": "safetensors",
+    "meaning": "safetensors形式の重みの保存。",
+    "reading": "モデルの保存形式の名前（backend_format の値）。",
+    "caution": "PyTorchの重みの形式。",
+    "source": {
+      "doc": "docs/design/10-security.md",
+      "heading": "セキュリティと保証の限界"
+    }
+  },
+  "word.npz": {
+    "term": "npz",
+    "meaning": "numpyのnpz形式の保存。",
+    "reading": "モデルの保存形式の名前（backend_format の値）。",
+    "caution": "pickleを無効にした数値配列。",
+    "source": {
+      "doc": "docs/design/10-security.md",
+      "heading": "セキュリティと保証の限界"
+    }
+  },
+  "word.simulated": {
+    "term": "simulated",
+    "meaning": "再生や模擬の印がある記録・値。",
+    "reading": "liveの記録とは別の行になる。",
+    "caution": "模擬の結果は、実際の効果や実業務での有効性の証明ではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "合成実験の結果は`simulated`"
+    }
+  },
+  "word.estimated": {
+    "term": "estimated",
+    "meaning": "推定の値。請求額などの確定値ではない。",
+    "reading": "Claudeの費用などに付く。",
+    "caution": "クライアント側の推定。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "`--max-budget-usd`はクライアントの推定値であり請求額の厳密上限ではない"
+    }
+  },
+  "word.live": {
+    "term": "live",
+    "meaning": "再生や模擬の印（simulated）が無い記録。",
+    "reading": "provenanceの値。liveの行は、simulatedの行とは別に数える。",
+    "caution": "simulatedの印が無い、という区分。実業務での有効性を示さない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "原データに到着時刻がない場合は再生上の仮定として記録し"
+    }
+  },
+  "word.mixed": {
+    "term": "mixed",
+    "meaning": "liveとsimulatedの予測が混ざったcohort。",
+    "reading": "provenanceの値。",
+    "caution": "どちらとも測れないので、品質の値には使われない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "word.current": {
+    "term": "current",
+    "meaning": "routeが今このreleaseを配信している状態（route slotの値）、または現行のrelease記録。",
+    "reading": "状態を示す語。route文書の記録として読む。",
+    "caution": "今の配信の記録で、releaseの良し悪しや配備の可否を示すものではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "旧slotはin-flight処理をdrainして保持する"
+    }
+  },
+  "word.retained": {
+    "term": "retained",
+    "meaning": "未完了のkeyのために、旧slotとして保持されているreleaseの状態（route slotの値）。",
+    "reading": "状態を示す語。Blue/Greenで、切替え後も旧slotを残す側を指す。",
+    "caution": "保持の記録で、そのreleaseを再び配信することを意味しない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "旧slotはin-flight処理をdrainして保持する"
+    }
+  },
+  "word.not_routed": {
+    "term": "not routed",
+    "meaning": "route文書を読めて、そのrouteがこのreleaseをcurrentにもretainedにも名指していない状態（route slotの値）。",
+    "reading": "状態を示す語。route文書は読めており、そこにこのreleaseのidが無いことを示す。読めないときはunknownになる。",
+    "caution": "routeに載っていない、という記録。そのreleaseが存在しないことを意味しない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "旧slotはin-flight処理をdrainして保持する"
+    }
+  }
+}

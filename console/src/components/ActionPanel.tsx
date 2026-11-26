@@ -1,14 +1,22 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type ReactNode } from "react";
-import { isApiError } from "../api/errors";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { OUTCOME_TEXT, newRequestId, type ActionResult } from "../api/operations";
-import { ME_KEY, READ_KEY } from "../queryClient";
+import { isApiError } from "../api/errors";
+import { READ_KEY } from "../queryClient";
+import { Time } from "../format";
+import type { TermId } from "../glossary";
 import { ErrorNotice } from "./ErrorNotice";
+import { Fact } from "./Fact";
+import { AutoResourceLink } from "../links/ResourceLink";
+import { Heading } from "./Heading";
+import { InfoChip } from "./InfoChip";
 
 /** One input of an operation: what the person types or picks. Every value is a short plain string. */
 export interface FieldSpec {
   readonly name: string;
   readonly label: string;
+  /** The glossary entry of what the field is (shown as a chip next to its label). */
+  readonly term: TermId;
   readonly kind: "text" | "number" | "select";
   /** The options of a `select` (their text is the value). */
   readonly options?: readonly string[];
@@ -23,33 +31,56 @@ export interface FieldSpec {
 
 export type Values = Readonly<Record<string, string>>;
 
-/** A step that reads, and changes nothing, before the confirmation (the review packet of a permit). */
-export interface Prepare<P> {
-  readonly label: string;
-  readonly run: (values: Values, requestId: string) => Promise<P>;
-  readonly show: (prepared: P) => ReactNode;
-  /** false: the prepared answer says the operation cannot be done; the confirmation is not offered. */
-  readonly ready: (prepared: P) => boolean;
-}
+/**
+ * How long the confirm button of the confirmation step stays disabled after the step opens. The step mounts a danger
+ * button where "Review and confirm" was, so a fast second click of a double-click would land on it; for this long it
+ * is disabled, with the words saying so (not only a click that is swallowed).
+ */
+export const CONFIRM_DELAY_MS = 600;
 
-export interface ActionPanelProps<P> {
+/** What an operation ended as, handed to the screen so it can keep it when the panel itself is replaced. */
+export type OperationOutcome =
+  | { readonly title: string; readonly result: ActionResult }
+  | { readonly title: string; readonly error: unknown };
+
+export interface ActionPanelProps {
   readonly id: string;
   readonly title: string;
+  /** The glossary entry of the operation: what happens, who can run it, whether it can be undone, what is audited. */
+  readonly term: TermId;
   readonly intro: ReactNode;
   readonly fields: readonly FieldSpec[];
-  readonly prepare?: Prepare<P>;
   /** What will happen, in facts, shown on the confirmation (the impact). */
-  readonly impact: (values: Values, prepared: P | null) => ReactNode;
+  readonly impact: (values: Values) => ReactNode;
   readonly actionLabel: string;
-  /** `tag` of the request id (`stop`, `permit`, ...). */
+  /** `tag` of the request id (`stop`, `job`, ...). */
   readonly tag: string;
-  readonly execute: (values: Values, prepared: P | null, token: string, requestId: string) => Promise<ActionResult>;
+  /** Sends the operation. The panel calls it only after the confirmation, once per press of the confirm button. */
+  readonly execute: (values: Values, requestId: string) => Promise<ActionResult>;
   /**
-   * Why the operation cannot be done now (the viewer is not signed in, ADR-0072). When set, the panel is shown with
-   * the reason and everything in it disabled: nothing can be typed, no packet read, no confirmation reached and no
-   * request sent. It is not an authorization (the console's policy decides every operation again on the server).
+   * Who the operation will run as (`GET /api/me`: "alice (reviewer)"), stated on the confirmation. There is no
+   * login, so this is the one place the person is told whose name the audit row will carry.
    */
-  readonly lockedReason?: string | undefined;
+  readonly runsAs?: string | undefined;
+  /**
+   * Why the operation cannot be done now (the console resolved no operating actor, ADR-0073, or it could not be
+   * asked). When set, the panel is shown with the reason and everything in it disabled: nothing can be typed, no
+   * confirmation reached and no request sent. It is not an authorization (the console's policy decides every
+   * operation again on the server).
+   */
+  readonly lockedReason?: ReactNode | undefined;
+  /**
+   * Called when a sent operation ends, with its answer or its failure. The panel can be replaced while it runs (the
+   * screen offers Resume where it offered Stop when the switch changes), taking its own summary with it: the screen
+   * keeps the outcome through this (see `LastOperation`).
+   */
+  readonly onOutcome?: ((outcome: OperationOutcome) => void) | undefined;
+}
+
+/** A failure after which the operation may nevertheless have been carried out (no answer, a timeout, a server error). */
+export function maybeApplied(error: unknown): boolean {
+  if (!isApiError(error)) return true;
+  return ["network", "timeout", "server", "unavailable"].includes(error.kind);
 }
 
 function fieldProblem(spec: FieldSpec, value: string, values: Values): string | null {
@@ -64,200 +95,154 @@ function emptyValues(fields: readonly FieldSpec[]): Values {
   return Object.fromEntries(fields.map((f) => [f.name, f.kind === "select" ? (f.options?.[0] ?? "") : ""]));
 }
 
-function ResultSummary({ result }: { result: ActionResult }) {
+export function ResultSummary({ result }: { result: ActionResult }) {
   return (
     <div role="status" className="notice notice-info" data-outcome={result.outcome}>
       <strong>{OUTCOME_TEXT[result.outcome]}.</strong>
       <dl className="facts">
+        <Fact label="At" term="field.at">
+          <Time value={result.at} />
+        </Fact>
         {result.target === null ? null : (
-          <>
-            <dt>Target</dt>
-            <dd>{result.target}</dd>
-          </>
+          <Fact label="Target" term="field.target">
+            <AutoResourceLink id={result.target} />
+          </Fact>
         )}
         {result.result === null ? null : (
-          <>
-            <dt>Result</dt>
-            <dd>{result.result.replaceAll("_", " ")}</dd>
-          </>
-        )}
-        {result.permit_id === null ? null : (
-          <>
-            <dt>Permit</dt>
-            <dd>{result.permit_id}</dd>
-          </>
-        )}
-        {result.permit_digest === null ? null : (
-          <>
-            <dt>Permit digest</dt>
-            <dd>{result.permit_digest}</dd>
-          </>
-        )}
-        {result.candidate === null ? null : (
-          <>
-            <dt>Candidate</dt>
-            <dd>{result.candidate}</dd>
-          </>
-        )}
-        {result.evaluation_report === null ? null : (
-          <>
-            <dt>Evaluation report</dt>
-            <dd>{result.evaluation_report}</dd>
-          </>
-        )}
-        {result.expires_at === null ? null : (
-          <>
-            <dt>Expires</dt>
-            <dd>{result.expires_at}</dd>
-          </>
+          <Fact label="Result" term="field.result">
+            {result.result.replaceAll("_", " ")}
+          </Fact>
         )}
         {result.jobs_handled === null ? null : (
-          <>
-            <dt>Active jobs handled</dt>
-            <dd>{result.jobs_handled}</dd>
-          </>
+          <Fact label="Active jobs handled" term="field.jobs_handled">
+            {result.jobs_handled}
+          </Fact>
         )}
       </dl>
-      <p className="hint">Recorded in the audit log with your actor id and role, the time, the target and the reason.</p>
+      <p className="hint">Recorded in the audit log as an open-console operation, with the operating actor's id and role, the time, the target and the reason.</p>
     </div>
   );
 }
 
 /**
- * Confirm-then-act. Nothing is sent until the person has seen what will happen and typed their actor token
- * again (the policy re-authenticates every operation):
+ * Confirm-then-act. Nothing is sent until the person has seen what will happen and pressed the confirm button:
  *
  * 1. edit: the fields (each checked in the browser before anything is sent; the console checks again);
- * 2. optionally `prepare`: a read of what the operation would be bound to (never a change);
- * 3. confirm: the impact in facts, the token field (a password field; cleared the moment it is submitted and
- *    kept nowhere), and one button. It is disabled while the call is in flight, and a failed call is retried
- *    with the SAME request id, so a double press or a retry can never act twice;
- * 4. the answer: done / already done / replayed, or the failure named with the console's reasons as text.
+ * 2. confirm: the impact in facts, who it runs as, and one button. The button is disabled while the call is in
+ *    flight, and a failed call is retried with the SAME request id, so a double press or a retry can never act
+ *    twice. "Review and confirm" opens this step and sends nothing;
+ * 3. the answer: done / already done / replayed, or the failure named with the console's reasons as text.
  *
- * The panel has no `<form>` (the login is the only form of the console) and never shows a message, an image or a label.
+ * There is no credential to type (ADR-0073 decision 9: the console runs the operation as the actor it resolved at
+ * its start), so the confirmation is the only step between a click and the effect. The panel has no `<form>` and
+ * never shows a message, an image or a label.
  */
-export function ActionPanel<P>(props: ActionPanelProps<P>) {
+export function ActionPanel(props: ActionPanelProps) {
   // keyed by the operation: when `id` changes (the screen offers Resume where it offered Stop) the whole panel
-  // is a new one, so a confirmation, a typed token or a request id can never carry over to another operation
-  return <ActionPanelInner<P> key={props.id} {...props} />;
+  // is a new one, so a confirmation or a request id can never carry over to another operation
+  return <ActionPanelInner key={props.id} {...props} />;
 }
 
-function ActionPanelInner<P>(props: ActionPanelProps<P>) {
-  const { id, title, intro, fields, prepare, impact, actionLabel, tag, execute, lockedReason } = props;
+function ActionPanelInner(props: ActionPanelProps) {
+  const { id, title, term, intro, fields, impact, actionLabel, tag, execute, runsAs, lockedReason, onOutcome } = props;
   const locked = lockedReason !== undefined;
   const queryClient = useQueryClient();
   const [values, setValues] = useState<Values>(() => emptyValues(fields));
   const [phase, setPhase] = useState<"edit" | "confirm">("edit");
-  const [prepared, setPrepared] = useState<P | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
-  const [token, setToken] = useState("");
-  // The token is handed to the call through this ref and not as a mutation variable: TanStack Query keeps the
-  // variables of a mutation (`mutation.variables`, the mutation cache) until it is reset. What this does NOT
-  // guarantee: a JavaScript string cannot be wiped, so the value stays in memory until it is collected, and
-  // while the request is in flight it is in the request body (visible to the browser's developer tools).
-  const tokenRef = useRef("");
-  const [stale, setStale] = useState<string | null>(null);
+  // the confirm button is disabled until this is true (CONFIRM_DELAY_MS after the step opened)
+  const [ready, setReady] = useState(false);
+  const confirmStep = useRef<HTMLDivElement>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const focusReview = useRef(false);
 
   const problems = Object.fromEntries(fields.map((f) => [f.name, fieldProblem(f, values[f.name] ?? "", values)]));
   const valid = fields.every((f) => problems[f.name] === null);
 
-  const afterFailure = (error: unknown) => {
-    // a 401 means the session ended: ask the session check again so the sign-in view appears
-    if (isApiError(error) && error.kind === "unauthenticated") void queryClient.invalidateQueries({ queryKey: ME_KEY });
-  };
-  const preparing = useMutation({
-    mutationFn: ({ v, rid }: { v: Values; rid: string }) => (prepare === undefined ? Promise.reject(new Error("no prepare step")) : prepare.run(v, rid)),
-    onSuccess: (answer) => {
-      setPrepared(answer);
-    },
-    onError: afterFailure,
-  });
+  // set at once by the press (the mutation's own `isPending` lags a render behind), cleared when the call ends: two
+  // presses in the same instant are one call
+  const inFlight = useRef(false);
   const acting = useMutation({
-    mutationFn: ({ v, p, rid }: { v: Values; p: P | null; rid: string }) => {
-      const t = tokenRef.current;
-      tokenRef.current = ""; // taken once; nothing in the mutation's variables or state holds it
-      return execute(v, p, t, rid);
-    },
-    onSuccess: () => {
+    mutationFn: ({ v, rid }: { v: Values; rid: string }) => execute(v, rid),
+    onSuccess: (result) => {
+      // told first: the read below can replace this panel (the screen then offers the opposite operation)
+      onOutcome?.({ title, result });
       // what the person changed is read again at once
       void queryClient.invalidateQueries({ queryKey: READ_KEY });
     },
     onError: (error) => {
-      afterFailure(error);
-      // The console refused because what was read is no longer what the operation would act on (409 or 422:
-      // "the evidence changed since it was reviewed", a stale revision ...). The packet and the request id
-      // of that attempt are dropped, so the person reads the packet again and confirms a new request; a
-      // transient failure (503, no answer) keeps both and the retry stays the same request.
-      if (prepare !== undefined && isApiError(error) && (error.status === 409 || error.status === 422)) {
-        setPrepared(null);
-        setRequestId(null);
-        setPhase("edit");
-        setStale("The console refused this request. What you read is out of date: read it again before confirming.");
-      }
+      onOutcome?.({ title, error });
+      // a call with no answer may have been applied: what the screen shows is read again
+      if (maybeApplied(error)) void queryClient.invalidateQueries({ queryKey: READ_KEY });
+    },
+    onSettled: () => {
+      inFlight.current = false;
     },
   });
 
   function edit(name: string, value: string) {
     if (locked) return;
     setValues((previous) => ({ ...previous, [name]: value }));
-    // a changed input is a different request: its answers and its id are dropped
-    setPrepared(null);
+    // a changed input is a different request: its answer and its id are dropped
     setRequestId(null);
-    setStale(null);
-    preparing.reset();
     acting.reset();
   }
 
   function reset() {
     setValues(emptyValues(fields));
     setPhase("edit");
-    setPrepared(null);
     setRequestId(null);
-    setToken("");
-    tokenRef.current = "";
-    setStale(null);
-    preparing.reset();
     acting.reset();
   }
 
   function goConfirm() {
     if (locked) return;
-    setStale(null);
     acting.reset();
     setRequestId((current) => current ?? newRequestId(tag));
+    setReady(false);
     setPhase("confirm");
   }
 
-  function preview() {
-    if (locked) return;
-    // a read of its own: it has its own id and does not fix the id of the operation
-    preparing.mutate({ v: values, rid: newRequestId(`${tag}-preview`) });
-  }
-
   function submit() {
-    if (locked || requestId === null || token === "" || acting.isPending) return;
-    tokenRef.current = token;
-    setToken(""); // not kept in the field after the call
-    acting.mutate({ v: values, p: prepared, rid: requestId });
+    if (locked || !ready || requestId === null || acting.isPending || inFlight.current) return;
+    inFlight.current = true;
+    acting.mutate({ v: values, rid: requestId });
   }
 
-  // a session that ends while a confirmation is open locks the panel: back to the edit view, the typed token dropped
+  // an operating actor that goes away while a confirmation is open locks the panel: back to the edit view
   // (state adjusted while rendering, the pattern React documents for "a prop changed")
   const [wasLocked, setWasLocked] = useState(locked);
   if (locked !== wasLocked) {
     setWasLocked(locked);
-    if (locked) {
-      setPhase("edit");
-      setToken("");
-    }
+    if (locked) setPhase("edit");
   }
   const shownPhase = locked ? "edit" : phase;
+  // arm the confirm button a moment after the step opens (a double-click must not pass through it)
+  useEffect(() => {
+    if (shownPhase !== "confirm" || ready) return;
+    const timer = setTimeout(() => {
+      setReady(true);
+    }, CONFIRM_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [shownPhase, ready]);
+  // keyboard focus follows the step: into the confirmation when it opens, back to "Review and confirm" after Back
+  useEffect(() => {
+    if (shownPhase === "confirm") confirmStep.current?.focus();
+    else if (focusReview.current) {
+      focusReview.current = false;
+      reviewButton.current?.focus();
+    }
+  }, [shownPhase]);
   const result = locked ? undefined : acting.data;
-  const canConfirm = !locked && valid && (prepare === undefined || (prepared !== null && prepare.ready(prepared)));
+  const canConfirm = !locked && valid;
 
   return (
     <section aria-labelledby={`${id}-title`} className="panel action-panel" data-panel={id} data-phase={shownPhase} {...(locked ? { "data-locked": "true" } : {})}>
-      <h3 id={`${id}-title`}>{title}</h3>
+      <Heading level={3} id={`${id}-title`} term={term}>
+        {title}
+      </Heading>
       <div className="hint">{intro}</div>
       {locked ? (
         <p id={`${id}-locked`} className="notice notice-info" role="note" data-locked-reason="true">
@@ -273,12 +258,6 @@ function ActionPanelInner<P>(props: ActionPanelProps<P>) {
         </>
       ) : shownPhase === "edit" ? (
         <div role="group" aria-label={`${title}: details`}>
-          {stale === null ? null : (
-            <p className="notice notice-warn" role="note" data-stale-packet="true">
-              {stale}
-            </p>
-          )}
-          {acting.isError && stale !== null ? <ErrorNotice error={acting.error} /> : null}
           {fields.map((f) => {
             const fieldId = `${id}-${f.name}`;
             const value = values[f.name] ?? "";
@@ -286,7 +265,10 @@ function ActionPanelInner<P>(props: ActionPanelProps<P>) {
             const showProblem = problem !== null && value !== "";
             return (
               <div key={f.name} className="field">
-                <label htmlFor={fieldId}>{f.label}</label>
+                <span className="label-row">
+                  <label htmlFor={fieldId}>{f.label}</label>
+                  <InfoChip term={f.term} />
+                </span>
                 {f.kind === "select" ? (
                   <select
                     id={fieldId}
@@ -326,22 +308,9 @@ function ActionPanelInner<P>(props: ActionPanelProps<P>) {
               </div>
             );
           })}
-          {prepare === undefined ? null : (
-            <>
-              <button
-                type="button"
-                onClick={preview}
-                disabled={locked || !valid || preparing.isPending}
-                {...(locked ? { "aria-describedby": `${id}-locked` } : {})}
-              >
-                {preparing.isPending ? "Reading…" : prepare.label}
-              </button>
-              {preparing.isError ? <ErrorNotice error={preparing.error} /> : null}
-              {prepared === null ? null : <div className="prepared">{prepare.show(prepared)}</div>}
-            </>
-          )}
           <button
             type="button"
+            ref={reviewButton}
             onClick={goConfirm}
             disabled={!canConfirm}
             {...(locked ? { "aria-describedby": `${id}-locked` } : {})}
@@ -350,49 +319,40 @@ function ActionPanelInner<P>(props: ActionPanelProps<P>) {
           </button>
         </div>
       ) : (
-        <div role="group" aria-label={`${title}: confirm`} className="confirm">
+        <div role="group" aria-label={`${title}: confirm`} className="confirm" ref={confirmStep} tabIndex={-1}>
           <div className="impact" data-impact="true">
-            {impact(values, prepared)}
+            {impact(values)}
           </div>
-          <p className="hint">
-            This is recorded in the audit log: your actor id and role, the time, the target and your reason. Do not paste
-            message text, labels or tokens into a reason.
+          <p className="hint" data-operation-chip="true">
+            What this operation does, who can run it, whether it can be undone and what is audited:
+            <InfoChip term={term} />
           </p>
-          <label htmlFor={`${id}-token`}>Your actor token (asked again for every operation)</label>
-          <input
-            id={`${id}-token`}
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={token}
-            onChange={(event) => {
-              setToken(event.target.value);
-            }}
-          />
+          <p className="hint" data-runs-as="true">
+            {runsAs === undefined ? "It runs as the console's operating actor." : `It runs as ${runsAs}.`} Nothing is sent
+            until you press &quot;{actionLabel}&quot;. It is recorded in the audit log: the actor's id and role, the time,
+            the target and your reason. Do not paste message text, labels or secrets into a reason.
+          </p>
           <div className="buttons">
             <button
               type="button"
               onClick={() => {
+                focusReview.current = true;
                 setPhase("edit");
-                setToken("");
-                tokenRef.current = "";
                 acting.reset();
               }}
               disabled={acting.isPending}
             >
               Back
             </button>
-            <button type="button" className="danger" onClick={submit} disabled={token === "" || acting.isPending}>
-              {acting.isPending ? "Working…" : actionLabel}
+            <button type="button" className="danger" onClick={submit} disabled={acting.isPending || !ready}>
+              {acting.isPending ? "Working…" : ready ? actionLabel : "Confirm (ready in a moment)"}
             </button>
           </div>
-          {acting.isError ? (
-            <ErrorNotice error={acting.error} />
-          ) : null}
+          {acting.isError ? <ErrorNotice error={acting.error} /> : null}
           {acting.isError ? (
             <p className="hint" data-retry-note="true">
-              Nothing is retried for you. Type the token again to try again: the same request id is used, so it cannot
-              act twice.
+              Nothing is retried for you. Press &quot;{actionLabel}&quot; again to try again: the same request id is used, so
+              it cannot act twice.
             </p>
           ) : null}
         </div>

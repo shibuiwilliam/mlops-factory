@@ -1,8 +1,7 @@
 /** Failure of a console API call, named so that a screen can say what happened (never a silent success). */
 
 export type ErrorKind =
-  | "unauthenticated" // 401: no live session (or it was revoked)
-  | "forbidden" // 403: origin, CSRF or a read-only role
+  | "forbidden" // 403: origin, CSRF, no operating subject or the policy
   | "timeout" // 408: the request body did not arrive in time
   | "rate_limited" // 429
   | "too_large" // 413
@@ -17,7 +16,7 @@ export type ErrorKind =
 export class ApiError extends Error {
   readonly kind: ErrorKind;
   readonly status: number | null;
-  /** The machine code the console sent (`csrf_invalid`, `invalid_credentials` ...) or a local one. */
+  /** The machine code the console sent (`csrf_invalid`, `no_operating_subject` ...) or a local one. */
   readonly code: string;
   /** Reasons the console produced; they never contain an input value (Y01). Shown as text only. */
   readonly reasons: readonly string[];
@@ -38,8 +37,6 @@ export function isApiError(value: unknown): value is ApiError {
 
 export function kindOfStatus(status: number): ErrorKind {
   switch (status) {
-    case 401:
-      return "unauthenticated";
     case 403:
       return "forbidden";
     case 404:
@@ -62,7 +59,6 @@ export function kindOfStatus(status: number): ErrorKind {
 }
 
 const TITLES: Record<ErrorKind, string> = {
-  unauthenticated: "Not signed in",
   forbidden: "Refused",
   timeout: "The request timed out",
   rate_limited: "Too many attempts",

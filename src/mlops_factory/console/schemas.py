@@ -24,7 +24,7 @@ exist. The check looks at the name and at the type, because a name alone is easy
 Every refusal is a `TypeError` raised when the class is defined, so the class is not registered.
 `all_response_models()` lists every model defined so far; `router_problems(router)` checks the routes
 a router declares (documented, under `/api/`, a ConsoleResponse model, no hidden or mounted route, and
-a `require_human` dependency on every write) and `app_model_problems(app)` checks the OpenAPI document
+a `require_operator` dependency on every write) and `app_model_problems(app)` checks the OpenAPI document
 an application publishes. `create_app` refuses to build an app with a problem in either. The login
 request carries the actor token and is therefore a request model, not a response model: it is the
 only schema allowed to name `token` (`REQUEST_MODELS`).
@@ -43,7 +43,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Annotated, Any, Literal, Union, get_args, get_origin
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.fields import FieldInfo
 
 from mlops_factory.contracts.base import Role
@@ -355,14 +355,8 @@ class RequestModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class LoginRequest(RequestModel):
-    """The actor token, sent once; the answer is an HttpOnly cookie. It is never echoed or stored."""
-
-    token: Annotated[SecretStr, Field(min_length=1, max_length=512)]
-
-
-# the only schemas allowed to name a secret (they are requests)
-REQUEST_MODELS: tuple[type[BaseModel], ...] = (LoginRequest,)
+# the only schemas allowed to name a secret (none: the console takes no token)
+REQUEST_MODELS: tuple[type[BaseModel], ...] = ()
 
 
 # ----------------------------------------------------------------------------- responses
@@ -386,28 +380,43 @@ class HealthResponse(ConsoleResponse):
     schema_version: Literal["factory.console.health/v1"]
 
 
-class MeResponse(ConsoleResponse):
-    """Who is asking. `authenticated` is false for the anonymous viewer (a request without a session,
-    ADR-0072): then `actor_id` is the fixed `(anonymous)`, `read_only` is true, `expires_in_s` is 0 and `role`
-    is null (the viewer has no role). Otherwise it is the session's actor;
-    `read_only` is true for every role that is not a human role."""
+CannotOperate = Literal[
+    "no_actor_registered",
+    "no_human_actor",
+    "several_human_actors",
+    "subject_changed",
+    "registry_unavailable",
+]
+Remedy = Literal["factory permit actor-add", "factory console serve --as <actor-id>", "restart the console"]
 
-    actor_id: ActorId
+
+class MeResponse(ConsoleResponse):
+    """Who the console's operations run as (ADR-0073: there is no login, so nobody is "signed in").
+
+    `can_operate` is true when the console resolved an operating subject at start (`--as <actor-id>`, or
+    the one
+    registered human actor) and it is still registered as it was: then `actor_id` and `role` name it (an actor
+    id is not a secret) and `reason` is null. Otherwise the console is read-only: `actor_id` and `role` are
+    null, `reason` says why (a code) and `remedies` lists the commands that fix it. `read_only` is the
+    opposite of `can_operate`. `auto_selected` is true when the subject was chosen by the start (the one
+    registered human actor) and not named with `--as`: the registry can be edited by any process of the same
+    user, so the person is shown it and told how to pin it. It says nothing about who is asking: anyone who
+    reaches the console shares it."""
+
+    can_operate: bool
+    actor_id: ActorId | None
     role: Role | None
     read_only: bool
-    expires_in_s: int
-    authenticated: bool
+    reason: CannotOperate | None
+    remedies: list[Remedy]
+    auto_selected: bool
 
 
 class CsrfResponse(ConsoleResponse):
-    """The CSRF value bound to this session: send it back in `X-CSRF-Token` on every unsafe request."""
+    """The CSRF value of this start (also set as a cookie): send it back in `X-CSRF-Token` on every write."""
 
     csrf: CsrfValue
     header: Literal["X-CSRF-Token"]
-
-
-class StatusResponse(ConsoleResponse):
-    status: Literal["ok"]
 
 
 def _depends_on(dependant: Any, target: Any) -> bool:
@@ -415,8 +424,6 @@ def _depends_on(dependant: Any, target: Any) -> bool:
 
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-# the two writes a read-only role may make or that need no session: login and logout of the session
-SESSION_WRITES = frozenset({("POST", "/api/session"), ("DELETE", "/api/session")})
 
 
 def router_problems(
@@ -430,12 +437,12 @@ def router_problems(
     * a documented API route (no hidden route, no mounted sub-application) under `/api/`, so the
       guard's default deny and the schema checks cover it;
     * answered with a ConsoleResponse (or a list of them);
-    * for every method other than GET/HEAD/OPTIONS, dependent on `require_human` (`exempt_writes`
-      names the console's own session login/logout).
+    * for every method other than GET/HEAD/OPTIONS, dependent on `require_operator` (`exempt_writes`
+      names a write that needs none: there is none today).
     """
     from fastapi.routing import APIRoute
 
-    from .security import require_human
+    from .security import require_operator
 
     problems: list[str] = []
     for route in router.routes:
@@ -456,10 +463,10 @@ def router_problems(
         unsafe = sorted((route.methods or set()) - _SAFE_METHODS)
         if (
             unsafe
-            and not _depends_on(route.dependant, require_human)
+            and not _depends_on(route.dependant, require_operator)
             and not all((m, path) in exempt_writes for m in unsafe)
         ):
-            problems.append(f"{path}: a write route ({unsafe[0]}) must depend on require_human")
+            problems.append(f"{path}: a write route ({unsafe[0]}) must depend on require_operator")
         rm = route.response_model
         if rm is None:
             problems.append(f"{path}: a documented route has no response model")
@@ -528,15 +535,12 @@ __all__ = [
     "FREE_STRING_FIELDS",
     "REQUEST_MODELS",
     "REVIEWED_CODE_FIELDS",
-    "SESSION_WRITES",
     "ConsoleResponse",
     "CsrfResponse",
     "ErrorResponse",
     "HealthResponse",
-    "LoginRequest",
     "MeResponse",
     "RequestModel",
-    "StatusResponse",
     "all_response_models",
     "app_model_problems",
     "forbidden_field_reason",

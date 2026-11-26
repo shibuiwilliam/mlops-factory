@@ -1,0 +1,462 @@
+import type { TermId } from "../glossary";
+import { ChartFrame, DataTable } from "./ChartFrame";
+import { CHART_WIDTH, FONT, FONT_SMALL, axisOf, extentOf, fitLabel, linear, squeeze, textWidth, type Axis } from "./geometry";
+import { isGap, plot, type Direction, type Plotted, type Datum } from "./types";
+import { GapText, HatchBox, IntervalCell, Tip, Txt, ValueCell, shown } from "./ui";
+import { formatNumber } from "../format";
+
+export type BarRole = "candidate" | "baseline" | "other";
+
+export interface BarItem {
+  /** stable key of the item (also the key of its numbers in the picture and in the table) */
+  readonly id: string;
+  readonly label: string;
+  readonly datum: Datum;
+  /** candidate: a solid bar; baseline: an outlined bar; the role is also a word in the table */
+  readonly role?: BarRole | undefined;
+}
+
+export interface BarCompareProps {
+  title: string;
+  term: TermId;
+  level?: 2 | 3 | 4;
+  items: readonly BarItem[];
+  /** which way a better value lies (null: no direction applies, for example a count) */
+  direction: Direction | null;
+  /** the name of what the bars measure: it heads the value column of the table and is printed under the axis */
+  axisName: string;
+  /** the unit of every value (they share one); missing: none */
+  unit?: string | undefined;
+  reference?: { readonly label: string; readonly amount: number } | undefined;
+  orientation?: "horizontal" | "vertical";
+  /** the values are dev values of a search's best trial: marked optimistic (ADR-0069) */
+  optimistic?: boolean;
+  emptyText?: string;
+  /** the values cannot be drawn together (for example different units): the chart says why and draws nothing */
+  notDrawn?: string | undefined;
+}
+
+const BAR_CLASS: Readonly<Record<BarRole, string>> = {
+  candidate: "chart-bar chart-bar-candidate",
+  baseline: "chart-bar chart-bar-baseline",
+  other: "chart-bar chart-bar-other",
+};
+const ROLE_WORD: Readonly<Record<BarRole, string>> = { candidate: "candidate", baseline: "baseline", other: "other" };
+
+const ROW_H = 40;
+const TOP = 26;
+const LABEL_W = 108;
+const PLOT_X0 = 118;
+const MIN_VALUE_W = 116;
+const MAX_VALUE_W = 190;
+const BAR_T = 16;
+const GAP_W = 26;
+/** A vertical chart wider than this many bars falls back to the horizontal one: its words would run into each other. */
+export const MAX_VERTICAL = 6;
+const V_PLOT_X0 = 46;
+const V_PLOT_X1 = CHART_WIDTH - 8;
+const V_PLOT_H = 170;
+
+function roleOf(item: BarItem): BarRole {
+  return item.role ?? "other";
+}
+
+interface Row {
+  readonly item: BarItem;
+  readonly plotted: Plotted;
+}
+
+/** The numbers the axis must hold: 0 (a bar starts at 0), every value, every drawn whisker and the reference. */
+function axisFor(rows: readonly Row[], reference: number | undefined): Axis | null {
+  const numbers: number[] = [0];
+  let any = false;
+  for (const { plotted } of rows) {
+    if (plotted.kind !== "point") continue;
+    any = true;
+    numbers.push(plotted.amount);
+    if (plotted.interval !== null) numbers.push(plotted.interval.low, plotted.interval.high);
+  }
+  if (!any) return null; // nothing measured: no axis is drawn (a scale would be invented)
+  if (reference !== undefined && Number.isFinite(reference)) numbers.push(reference);
+  const extent = extentOf(numbers) ?? [0, 1];
+  return axisOf(extent[0], extent[1], 4);
+}
+
+/** The text of the interval line (`95% CI a to b`), with the exact numbers' display. */
+function ciText(plotted: Extract<Plotted, { kind: "point" }>): string | null {
+  return plotted.interval === null ? null : `95% CI ${shown(plotted.interval.low)} to ${shown(plotted.interval.high)}`;
+}
+
+/**
+ * Bars for a set of labelled values, with optional 95% confidence whiskers and an optional reference line (a
+ * baseline). A bar starts at 0. A value that was not measured or was refused is NOT a bar and not a zero: it is a
+ * hatched marker with its words and its reason (and a measured 0 is a real zero, with a tick at the axis). When
+ * nothing is measured no axis is drawn at all. An interval that does not hold its value is not drawn, and the chart
+ * says so. The direction of "better" is in words above the picture, and a selected dev value is marked optimistic.
+ */
+export function BarCompare(props: BarCompareProps) {
+  const rows: Row[] = props.items.map((item) => ({ item, plotted: plot(item.datum) }));
+  const vertical = props.orientation === "vertical" && rows.length <= MAX_VERTICAL;
+  const refAmount = props.reference !== undefined && Number.isFinite(props.reference.amount) ? props.reference.amount : undefined;
+  const axis = axisFor(rows, refAmount);
+  const gaps = rows.filter((row) => isGap(row.plotted));
+  const invalid = rows.filter((row) => row.plotted.kind === "point" && row.plotted.intervalInvalid);
+  const measuredCount = rows.length - gaps.length;
+  const fellBack = props.orientation === "vertical" && !vertical;
+  const unitWords = props.unit === undefined || props.unit === "" ? "" : `, in ${props.unit}`;
+
+  // the horizontal layout: the value column is as wide as its widest text (up to a limit, then the text is squeezed)
+  let needed = 0;
+  for (const { plotted } of rows) {
+    if (plotted.kind !== "point") continue;
+    needed = Math.max(needed, textWidth(shown(plotted.amount), FONT, true));
+    const ci = ciText(plotted);
+    needed = Math.max(needed, ci === null ? (plotted.intervalInvalid ? textWidth("interval not valid", FONT_SMALL) : 0) : textWidth(ci, FONT_SMALL));
+  }
+  const valueW = Math.min(MAX_VALUE_W, Math.max(MIN_VALUE_W, Math.ceil(needed) + 4));
+  const plotX1 = CHART_WIDTH - valueW - 8;
+
+  const desc = [
+    `${vertical ? "Vertical" : "Horizontal"} bar chart of ${props.axisName}${unitWords}: ${rows.length} ${rows.length === 1 ? "item" : "items"}, ${measuredCount} measured.`,
+    axis !== null ? `The axis runs from ${axis.labels[0] ?? ""} to ${axis.labels[axis.labels.length - 1] ?? ""}.` : "No axis is drawn: nothing is measured.",
+    gaps.length > 0 ? `${gaps.length} not drawn as a bar because it has no value (not measured, refused or not numeric).` : "",
+    invalid.length > 0 ? `${invalid.length} 95% ${invalid.length === 1 ? "interval is" : "intervals are"} not drawn because ${invalid.length === 1 ? "it does" : "they do"} not contain the value.` : "",
+    refAmount !== undefined && props.reference !== undefined && axis !== null ? `Reference line: ${props.reference.label} at ${formatNumber(refAmount)}.` : "",
+    fellBack ? "Drawn horizontally because there are too many bars to stand side by side." : "",
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
+
+  const rolesUsed = new Set(rows.map((row) => roleOf(row.item)));
+  const showRoles = props.items.some((item) => item.role !== undefined);
+
+  const height = vertical ? TOP + V_PLOT_H + 62 : TOP + rows.length * ROW_H + (axis === null ? 6 : 42);
+  const valueHeader = `Value (${props.axisName}${props.unit === undefined || props.unit === "" ? "" : `, ${props.unit}`})`;
+
+  const table = (
+    <DataTable
+      caption={`${props.title}: the values of the bars`}
+      columns={["Item", ...(showRoles ? ["Role"] : []), valueHeader, "95% CI low", "95% CI high"]}
+      rows={[
+        ...rows.map(({ item, plotted }) => ({
+          key: item.id,
+          cells: [
+            item.label,
+            ...(showRoles ? [<td key="role">{ROLE_WORD[roleOf(item)]}</td>] : []),
+            <ValueCell key="v" plotted={plotted} cellKey={item.id} />,
+            <IntervalCell key="lo" plotted={plotted} which="low" cellKey={item.id} />,
+            <IntervalCell key="hi" plotted={plotted} which="high" cellKey={item.id} />,
+          ],
+        })),
+        ...(props.reference !== undefined && refAmount !== undefined
+          ? [
+              {
+                key: "reference",
+                cells: [
+                  `${props.reference.label} (reference line)`,
+                  ...(showRoles ? [<td key="role">reference</td>] : []),
+                  <ValueCell key="v" plotted={{ kind: "point", amount: refAmount, interval: null, intervalInvalid: false }} cellKey="reference" />,
+                  <td key="lo" className="none">
+                    not applicable
+                  </td>,
+                  <td key="hi" className="none">
+                    not applicable
+                  </td>,
+                ],
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
+
+  const notes = (
+    <>
+      <p className="hint chart-key" data-chart-key="true">
+        {[
+          "Bar: the value, from 0",
+          rolesUsed.has("candidate") && showRoles ? "solid bar: candidate" : "",
+          rolesUsed.has("baseline") ? "outlined dashed bar: baseline" : "",
+          rolesUsed.has("other") && showRoles ? "grey bar: other" : "",
+          rows.some((row) => row.plotted.kind === "point" && row.plotted.interval !== null) ? "whisker: 95% interval" : "",
+          invalid.length > 0 ? "no whisker where the interval is not valid (listed below)" : "",
+          refAmount !== undefined && axis !== null ? "dashed line: reference" : "",
+          gaps.length > 0 ? "hatched marker: no value" : "",
+        ]
+          .filter((part) => part !== "")
+          .join("; ")}
+        .
+      </p>
+      {axis === null ? (
+        <p className="hint" data-chart-allgaps="true">
+          Nothing to draw as bars: no value is measured, so no axis is drawn.
+        </p>
+      ) : null}
+      {gaps.length > 0 ? (
+        <ul className="plain chart-gaps" data-chart-gaps="true">
+          {gaps.map(({ item, plotted }) => (
+            <li key={item.id}>
+              {item.label}: {isGap(plotted) ? `${plotted.word}, ${plotted.reason}` : ""} (drawn as a hatched marker, never as 0)
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {invalid.length > 0 ? (
+        <ul className="plain chart-gaps" data-chart-invalid="true">
+          {invalid.map(({ item }) => (
+            <li key={item.id}>{item.label}: the 95% interval does not contain the value, so it is not drawn</li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+
+  return (
+    <ChartFrame
+      kind="bar-compare"
+      title={props.title}
+      term={props.term}
+      desc={desc}
+      direction={props.direction}
+      optimistic={props.optimistic}
+      empty={rows.length === 0}
+      emptyText={props.emptyText}
+      notDrawn={props.notDrawn}
+      height={height}
+      table={table}
+      notes={notes}
+      {...(props.level === undefined ? {} : { level: props.level })}
+    >
+      {vertical ? (
+        <VerticalBars rows={rows} axis={axis} reference={props.reference} refAmount={refAmount} />
+      ) : (
+        <HorizontalBars rows={rows} axis={axis} reference={props.reference} refAmount={refAmount} valueW={valueW} plotX1={plotX1} axisName={props.axisName} unit={props.unit} />
+      )}
+    </ChartFrame>
+  );
+}
+
+interface BarsProps {
+  rows: readonly Row[];
+  axis: Axis | null;
+  reference: BarCompareProps["reference"];
+  refAmount: number | undefined;
+}
+
+function HorizontalBars({ rows, axis, reference, refAmount, valueW, plotX1, axisName, unit }: BarsProps & { valueW: number; plotX1: number; axisName: string; unit: string | undefined }) {
+  const valueX = plotX1 + 8;
+  const x = axis === null ? null : linear([axis.lo, axis.hi], [PLOT_X0, plotX1]);
+  const zero = x === null ? PLOT_X0 : x(0);
+  const bottom = TOP + rows.length * ROW_H;
+  const name = `${axisName}${unit === undefined || unit === "" ? "" : ` (${unit})`}`;
+  const fittedName = fitLabel(name, plotX1 - PLOT_X0, FONT_SMALL);
+  return (
+    <g data-orientation="horizontal">
+      {axis !== null && x !== null
+        ? axis.ticks.map((tick, i) => (
+            <g key={tick}>
+              <line className="chart-grid" x1={x(tick)} y1={TOP} x2={x(tick)} y2={bottom} />
+              <Txt className="chart-axis-text" x={x(tick)} y={bottom + 14} textAnchor="middle" data-tick={tick}>
+                {axis.labels[i]}
+              </Txt>
+            </g>
+          ))
+        : null}
+      {axis !== null ? (
+        <>
+          <line className="chart-zero" x1={zero} y1={TOP} x2={zero} y2={bottom} />
+          <Txt className="chart-axis-name" x={(PLOT_X0 + plotX1) / 2} y={bottom + 30} textAnchor="middle" data-axis-name="true">
+            {fittedName.truncated ? <Tip>{name}</Tip> : null}
+            {fittedName.text}
+          </Txt>
+        </>
+      ) : null}
+      {reference !== undefined && refAmount !== undefined && x !== null ? (
+        <g data-reference="true">
+          <Tip>{`${reference.label}: ${formatNumber(refAmount)}`}</Tip>
+          <line className="chart-reference" x1={x(refAmount)} y1={TOP - 4} x2={x(refAmount)} y2={bottom} data-x={x(refAmount)} />
+          <Txt className="chart-axis-text" x={x(refAmount)} y={TOP - 8} textAnchor="middle">
+            {fitLabel(reference.label, 120, FONT_SMALL).truncated ? <Tip>{reference.label}</Tip> : null}
+            {fitLabel(reference.label, 120, FONT_SMALL).text}
+          </Txt>
+        </g>
+      ) : null}
+      {rows.map(({ item, plotted }, index) => {
+        const cy = TOP + index * ROW_H + ROW_H / 2;
+        const label = fitLabel(item.label, LABEL_W, FONT);
+        return (
+          <g key={item.id} data-bar-row={item.id}>
+            <Txt className="chart-label" x={2} y={cy + 4} data-label-id={item.id}>
+              {label.truncated ? <Tip>{item.label}</Tip> : null}
+              {label.text}
+            </Txt>
+            {plotted.kind === "point" && x !== null ? (
+              <>
+                <rect
+                  className={BAR_CLASS[roleOf(item)]}
+                  x={Math.min(zero, x(plotted.amount))}
+                  y={cy - BAR_T / 2}
+                  width={Math.abs(x(plotted.amount) - zero)}
+                  height={BAR_T}
+                  data-bar={item.id}
+                >
+                  <Tip>{`${item.label}: ${shown(plotted.amount)}`}</Tip>
+                </rect>
+                <line className="chart-tick" x1={x(plotted.amount)} y1={cy - BAR_T / 2 - 2} x2={x(plotted.amount)} y2={cy + BAR_T / 2 + 2} />
+                {plotted.interval === null ? null : (
+                  <g className="chart-whisker" data-whisker={item.id}>
+                    <line x1={x(plotted.interval.low)} y1={cy} x2={x(plotted.interval.high)} y2={cy} data-whisker-line={item.id} />
+                    <line x1={x(plotted.interval.low)} y1={cy - 5} x2={x(plotted.interval.low)} y2={cy + 5} />
+                    <line x1={x(plotted.interval.high)} y1={cy - 5} x2={x(plotted.interval.high)} y2={cy + 5} />
+                  </g>
+                )}
+                <Txt
+                  className="chart-value"
+                  x={valueX}
+                  y={cy - (plotted.interval === null && !plotted.intervalInvalid ? -4 : 2)}
+                  data-chart-value={item.id}
+                  {...squeeze(shown(plotted.amount), FONT, true, valueW)}
+                >
+                  {shown(plotted.amount)}
+                </Txt>
+                {plotted.interval === null ? (
+                  plotted.intervalInvalid ? (
+                    <Txt className="chart-gap-text" x={valueX} y={cy + 13} data-interval-invalid={item.id}>
+                      <Tip>{`${item.label}: the 95% interval does not contain the value, so it is not drawn`}</Tip>
+                      interval not valid
+                    </Txt>
+                  ) : null
+                ) : (
+                  <Txt className="chart-value-small" x={valueX} y={cy + 13} {...squeeze(ciText(plotted) ?? "", FONT_SMALL, false, valueW)}>
+                    95% CI <tspan data-chart-value={`${item.id}:low`}>{shown(plotted.interval.low)}</tspan> to{" "}
+                    <tspan data-chart-value={`${item.id}:high`}>{shown(plotted.interval.high)}</tspan>
+                  </Txt>
+                )}
+              </>
+            ) : plotted.kind === "gap" ? (
+              <>
+                <HatchBox
+                  x={Math.max(PLOT_X0, Math.min(zero, plotX1 - GAP_W))}
+                  y={cy - BAR_T / 2}
+                  width={GAP_W}
+                  height={BAR_T}
+                  label={`${item.label}: ${plotted.word}, ${plotted.reason}`}
+                />
+                <Txt className="chart-gap-word" x={valueX} y={cy - 1} data-gap-word={item.id}>
+                  {plotted.word}
+                </Txt>
+                <GapText text={plotted.reason} x={valueX} y={cy + 12} maxWidth={valueW} />
+              </>
+            ) : null}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Does the value fit its band in bold? (If not it is printed small.) */
+function fitsBold(amount: number, band: number): boolean {
+  return textWidth(shown(amount), FONT, true) <= band - 2;
+}
+
+function VerticalBars({ rows, axis, reference, refAmount }: BarsProps) {
+  const y = axis === null ? null : linear([axis.lo, axis.hi], [TOP + V_PLOT_H, TOP]);
+  const zero = y === null ? TOP + V_PLOT_H : y(0);
+  const band = (V_PLOT_X1 - V_PLOT_X0) / Math.max(1, rows.length);
+  const barW = Math.min(36, band * 0.55);
+  const labelY = TOP + V_PLOT_H + 14;
+  return (
+    <g data-orientation="vertical">
+      {axis !== null && y !== null
+        ? axis.ticks.map((tick, i) => (
+            <g key={tick}>
+              <line className="chart-grid" x1={V_PLOT_X0} y1={y(tick)} x2={V_PLOT_X1} y2={y(tick)} />
+              <Txt className="chart-axis-text" x={V_PLOT_X0 - 4} y={y(tick) + 4} textAnchor="end" data-tick={tick}>
+                {axis.labels[i]}
+              </Txt>
+            </g>
+          ))
+        : null}
+      {axis !== null ? <line className="chart-zero" x1={V_PLOT_X0} y1={zero} x2={V_PLOT_X1} y2={zero} /> : null}
+      {reference !== undefined && refAmount !== undefined && y !== null ? (
+        <g data-reference="true">
+          <Tip>{`${reference.label}: ${formatNumber(refAmount)}`}</Tip>
+          <line className="chart-reference" x1={V_PLOT_X0} y1={y(refAmount)} x2={V_PLOT_X1} y2={y(refAmount)} data-y={y(refAmount)} />
+          <Txt className="chart-axis-text" x={V_PLOT_X1} y={y(refAmount) - 3} textAnchor="end">
+            {fitLabel(reference.label, 150, FONT_SMALL).truncated ? <Tip>{reference.label}</Tip> : null}
+            {fitLabel(reference.label, 150, FONT_SMALL).text}
+          </Txt>
+        </g>
+      ) : null}
+      {rows.map(({ item, plotted }, index) => {
+        const centre = V_PLOT_X0 + index * band + band / 2;
+        const label = fitLabel(item.label, band - 4, FONT_SMALL);
+        return (
+          <g key={item.id} data-bar-row={item.id}>
+            <Txt className="chart-label-small" x={centre} y={labelY} textAnchor="middle" data-label-id={item.id}>
+              {label.truncated ? <Tip>{item.label}</Tip> : null}
+              {label.text}
+            </Txt>
+            {plotted.kind === "point" && y !== null ? (
+              <>
+                <rect
+                  className={BAR_CLASS[roleOf(item)]}
+                  x={centre - barW / 2}
+                  y={Math.min(zero, y(plotted.amount))}
+                  width={barW}
+                  height={Math.abs(y(plotted.amount) - zero)}
+                  data-bar={item.id}
+                >
+                  <Tip>{`${item.label}: ${shown(plotted.amount)}`}</Tip>
+                </rect>
+                <line className="chart-tick" x1={centre - barW / 2 - 2} y1={y(plotted.amount)} x2={centre + barW / 2 + 2} y2={y(plotted.amount)} />
+                {plotted.interval === null ? null : (
+                  <g className="chart-whisker" data-whisker={item.id}>
+                    <line x1={centre} y1={y(plotted.interval.low)} x2={centre} y2={y(plotted.interval.high)} data-whisker-line={item.id} />
+                    <line x1={centre - 5} y1={y(plotted.interval.low)} x2={centre + 5} y2={y(plotted.interval.low)} />
+                    <line x1={centre - 5} y1={y(plotted.interval.high)} x2={centre + 5} y2={y(plotted.interval.high)} />
+                  </g>
+                )}
+                {/* a value that does not fit its band in bold is printed small, and squeezed when even that does not fit */}
+                <Txt
+                  className={fitsBold(plotted.amount, band) ? "chart-value" : "chart-value-small"}
+                  x={centre}
+                  y={labelY + 15}
+                  textAnchor="middle"
+                  data-chart-value={item.id}
+                  {...squeeze(shown(plotted.amount), fitsBold(plotted.amount, band) ? FONT : FONT_SMALL, fitsBold(plotted.amount, band), band - 2)}
+                >
+                  {shown(plotted.amount)}
+                </Txt>
+                {plotted.intervalInvalid ? (
+                  <Txt className="chart-gap-text chart-gap-word-small" x={centre} y={labelY + 28} textAnchor="middle" data-interval-invalid={item.id} {...squeeze("CI invalid", FONT_SMALL, true, band - 2)}>
+                    <Tip>{`${item.label}: the 95% interval does not contain the value, so it is not drawn`}</Tip>
+                    CI invalid
+                  </Txt>
+                ) : null}
+              </>
+            ) : plotted.kind === "gap" ? (
+              <>
+                <HatchBox
+                  x={centre - GAP_W / 2}
+                  y={Math.max(TOP, zero - GAP_W)}
+                  width={GAP_W}
+                  height={GAP_W}
+                  label={`${item.label}: ${plotted.word}, ${plotted.reason}`}
+                />
+                <Txt className="chart-gap-word chart-gap-word-small" x={centre} y={labelY + 14} textAnchor="middle" data-gap-word={item.id}>
+                  {plotted.word.split(" ").map((word, line, all) => (
+                    <tspan key={word} x={centre} dy={line === 0 ? 0 : 12}>
+                      {line < all.length - 1 ? `${word} ` : word}
+                    </tspan>
+                  ))}
+                </Txt>
+              </>
+            ) : null}
+          </g>
+        );
+      })}
+    </g>
+  );
+}

@@ -18,7 +18,7 @@ X23 server stopped (before the start, and killed -9 during a stage) / X24 worker
 X25 worker AND the stage's child killed -9 / X26 the response after a finished activity is lost (stage and
 ledger mirror) / X27 the same workflow id sent twice (same content, different content) / X28 the Temporal
 database or the Optuna study database corrupted or missing / X29 raw data or a huge payload handed to a
-workflow / X30 the console given a bad token, CSRF/Origin violations and script text.
+workflow / X30 the console given CSRF/Origin violations, a body that names a token and script text.
 
 Process hygiene (a Temporal dev server leaked once from a test): every process the tests start lives under
 the test's own tmp dir (its command line or working directory names it); a WATCHDOG process (own session)
@@ -1422,17 +1422,13 @@ class ConsoleStack:
     def origin(self) -> str:
         return f"http://127.0.0.1:{self.port}"
 
-    def login(self, token: str) -> tuple[dict[str, str], str]:
-        """(headers carrying the session cookie, the session's CSRF value)."""
-        status, hdrs, text = self.call(
-            "POST", "/api/session", headers={"Origin": self.origin}, body={"token": token}
-        )
+    def page(self) -> tuple[dict[str, str], str]:
+        """(headers carrying the CSRF cookie, the CSRF value): what the frontend does first. There is no login
+        (ADR-0073): the value is this console start's, for whoever asks."""
+        status, hdrs, text = self.call("GET", "/api/csrf")
         assert status == 200, text
         cookie = hdrs["set-cookie"].split(";", 1)[0]
-        auth = {"Cookie": cookie, "Origin": self.origin}
-        status, _, text = self.call("GET", "/api/csrf", headers=auth)
-        assert status == 200
-        return auth, json.loads(text)["csrf"]
+        return {"Cookie": cookie, "Origin": self.origin}, json.loads(text)["csrf"]
 
     def state(self) -> dict[str, Any]:
         conn = sqlite3.connect(f"file:{self.project.paths.control_db}?mode=ro", uri=True)
@@ -1460,7 +1456,13 @@ def console_stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ConsoleS
     try:
         project = e2e.build_fixture_project(base / "world", template=template)
         port = e2e.free_port()
-        proc = e2e.ConsoleProcess(project.root, port, base / "console.log", secrets=project.secrets())
+        proc = e2e.ConsoleProcess(
+            project.root,
+            port,
+            base / "console.log",
+            secrets=project.secrets(),
+            extra_args=("--as", e2e.OPERATOR),  # the fixture has three human actors: say who operates
+        )
         proc.start()
         yield ConsoleStack(project, proc, port)
     finally:
@@ -1474,24 +1476,24 @@ def console_stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ConsoleS
 def test_x30_console_refuses_bad_tokens_csrf_origin_and_oversized_writes_and_keeps_scripts_as_text(
     console_stack: ConsoleStack,
 ) -> None:
-    """X30 (a real console process): a wrong token, a missing or foreign Origin, a cross-site request, a
-    rebinding Host, a missing or wrong CSRF value, an anonymous request, a read-only role, a token that is
-    not the session's own and an oversized body each REFUSE the write (the kill switch, jobs and permits are
-    unchanged, no token or canary in a response or the log). A script in a text field is data: it is
-    stored byte for byte, every response stays `application/json` under `nosniff` and a CSP without
-    `unsafe-inline`, and nothing reflects it as markup (the browser side is Y07's). `resume` clears the switch
-    again."""
+    """X30 (a real console process, no login: ADR-0073; the node id keeps its old name, which the scenario
+    catalog pins). A missing or foreign Origin, a cross-site request, a rebinding Host, a missing or wrong
+    CSRF value (the header alone, the cookie alone, a forged pair), a body that names a token or an actor (a
+    "bad token" is one the console never reads) and an oversized body each REFUSE the write (the kill switch,
+    jobs and permits are unchanged, no token or canary in a response or the log). A script in a text field is
+    data: it is stored byte for byte, every response stays `application/json` under `nosniff` and a CSP
+    without `unsafe-inline`, and nothing reflects it as markup (the browser side is Y07's). `resume` clears
+    the switch again."""
     from mlops_factory.console.security import CSP
 
     c = console_stack
     tokens = c.project.tokens
     human, agent = tokens["human"], tokens["agent"]
-    auth, csrf = c.login(human)
+    auth, csrf = c.page()
     op = "/api/operations/kill-switch/stop"
 
     def body(**over: Any) -> dict[str, Any]:
         return {
-            "token": human,
             "request_id": f"q05-{os.urandom(6).hex()}",
             "reason": "maintenance window",
             **over,
@@ -1501,12 +1503,13 @@ def test_x30_console_refuses_bad_tokens_csrf_origin_and_oversized_writes_and_kee
     assert dict(before["flags"]).get(STOP_FLAG) != "1"
     write = {**auth, "X-CSRF-Token": csrf}
 
-    # --- a wrong token never signs in and sets no cookie
+    # --- there is no login: nothing sets a session cookie, whatever token is offered
     status, hdrs, text = c.call(
         "POST", "/api/session", headers={"Origin": c.origin}, body={"token": "wrong-token"}
     )
-    assert status == 401 and "set-cookie" not in hdrs and "wrong-token" not in text
+    assert status in (403, 404, 405) and "set-cookie" not in hdrs and "wrong-token" not in text
     # --- every guard, one write each
+    csrf_cookie = auth["Cookie"].split("=", 1)[0]
     refusals: list[tuple[str, int, str, dict[str, Any]]] = [
         ("no_origin", 403, "origin_required", dict(headers={"Cookie": auth["Cookie"], "X-CSRF-Token": csrf})),
         ("foreign_origin", 403, "cross_origin", dict(headers={**write, "Origin": "http://evil.example"})),
@@ -1514,7 +1517,25 @@ def test_x30_console_refuses_bad_tokens_csrf_origin_and_oversized_writes_and_kee
         ("rebinding_host", 403, "bad_host", dict(headers=write, host="evil.example")),
         ("no_csrf", 403, "csrf_invalid", dict(headers=auth)),
         ("wrong_csrf", 403, "csrf_invalid", dict(headers={**auth, "X-CSRF-Token": "0" * len(csrf)})),
-        ("anonymous", 401, "not_authenticated", dict(headers={"Origin": c.origin})),
+        (
+            "header_without_cookie",
+            403,
+            "csrf_invalid",
+            dict(headers={"Origin": c.origin, "X-CSRF-Token": csrf}),
+        ),
+        (
+            "forged_pair",
+            403,
+            "csrf_invalid",
+            dict(
+                headers={
+                    "Cookie": f"{csrf_cookie}={'0' * len(csrf)}",
+                    "Origin": c.origin,
+                    "X-CSRF-Token": "0" * len(csrf),
+                }
+            ),
+        ),
+        ("no_cookie_no_header", 403, "csrf_invalid", dict(headers={"Origin": c.origin})),
     ]
     for name, want_status, want_code, kw in refusals:
         status, hdrs, text = c.call("POST", op, body=body(), **kw)
@@ -1522,17 +1543,41 @@ def test_x30_console_refuses_bad_tokens_csrf_origin_and_oversized_writes_and_kee
         assert json.loads(text)["error"] == want_code, (name, text)
         assert human not in text and hdrs["content-security-policy"] == CSP, name
         assert c.state() == before, name  # nothing changed
-    # --- a token that is not the signed-in actor's, and an oversized body
-    status, _, text = c.call("POST", op, headers=write, body=body(token=agent))
-    assert status == 403 and agent not in text and c.state() == before  # (not 401: the session is valid)
+    # --- a token (or an actor) in the body is not accepted, and an oversized body
+    for extra in ({"token": agent}, {"token": human}, {"actor_id": "claude"}):
+        status, _, text = c.call("POST", op, headers=write, body=body(**extra))
+        assert status == 422 and agent not in text and human not in text and c.state() == before, extra
     status, _, text = c.call("POST", op, headers=write, body=body(reason="x" * 20_000))
     assert status == 413 and json.loads(text)["error"] == "payload_too_large" and c.state() == before
-    # --- a read-only role cannot write whatever it sends
-    agent_auth, agent_csrf = c.login(agent)
+    # --- the agent's token is no way in: it is only data (the subject is the operator the console started as)
     status, _, text = c.call(
-        "POST", op, headers={**agent_auth, "X-CSRF-Token": agent_csrf}, body=body(token=agent)
+        "POST",
+        op,
+        headers={**write, "Authorization": f"Bearer {agent}"},
+        body=body(reason="bearer is ignored"),
     )
-    assert status == 403 and json.loads(text)["error"] == "read_only_role" and c.state() == before
+    assert status == 200 and agent not in text
+    audit_actor = sqlite3.connect(f"file:{c.project.paths.control_db}?mode=ro", uri=True)
+    try:
+        last = audit_actor.execute(
+            "SELECT actor_id, actor_role FROM approval_audit WHERE kind='console_action' ORDER BY seq DESC"
+        ).fetchone()
+    finally:
+        audit_actor.close()
+    assert tuple(last) == ("operator", "model_operator")  # never the agent
+    # the bearer request above really stopped (as the operator): clear the switch (the real CLI) so that the
+    # script-text step below sets it again with its own reason
+    out = subprocess.run(
+        [sys.executable, "-m", "mlops_factory.cli.main", "resume", "--reason", "q05 reset"],
+        cwd=c.project.root,
+        env={**os.environ, "FACTORY_PROJECT_ROOT": str(c.project.root)},
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert dict(c.state()["flags"]).get(STOP_FLAG) != "1"
 
     # --- script text is data
     script = "<script>window.q05=1</script><img src=x onerror=alert(1)>"

@@ -30,6 +30,7 @@ from .build import Sources, marker, measured_value, missing_value, refused_measu
 from .dashboard import ReadModels
 from .ledger import LedgerReader, open_reader
 from .models import Measure
+from .scope import scope_of, select
 from .wf_common import (
     as_int,
     as_number,
@@ -374,14 +375,15 @@ def pipelines(rm: ReadModels, q: PipelineQuery) -> PipelinesResponse:
     temporal, ui_base = temporal_info(paths)
     table_sid = src.book.rows("events", {"entity": "pipeline_workflow"})
     src.use([table_sid])
+    sel = select(rm, q)
     where = ["entity = ?"]
     args: list[Any] = [ENTITY]
     if q.workflow is not None:
         where.append("entity_id = ?")
         args.append(q.workflow)
-    elif q.case is not None:
+    if sel.project is not None:  # a workflow id names its case; one named by `workflow` must be the project's
         where.append("entity_id LIKE ?")
-        args.append(f"pipeline-{q.case}-%")
+        args.append(f"pipeline-{sel.project}-%")
     clause = " AND ".join(where)
     items: list[WorkflowItem] | None = None
     total: Measure
@@ -432,10 +434,16 @@ def pipelines(rm: ReadModels, q: PipelineQuery) -> PipelinesResponse:
             if heads is None or n is None
             else measured_value("total", n, "count", [table_sid], src, n=n)
         )
-    records = [r for c in CASES if (r := _runner_record(paths, c, src)) is not None]
+    records = [
+        r
+        for c in CASES
+        if (sel.project is None or c == sel.project) and (r := _runner_record(paths, c, src)) is not None
+    ]
     return PipelinesResponse(
         generated_at=utcnow(),
         sources=src.items(),
+        # one Temporal server serves every case: its state is shown as it is; a pipeline trains every model
+        scope=scope_of(sel, ["temporal"], model_attributed=False),
         total=total,
         offset=q.offset,
         limit=q.limit,

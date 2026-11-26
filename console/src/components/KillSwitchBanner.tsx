@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { isApiError } from "../api/errors";
 import { usePollingConfig } from "../api/polling";
 import { useKillSwitch } from "../api/queries";
+import { formatDateTime } from "../format";
 import { ErrorPanel } from "./ErrorPanel";
+import { KillSwitchScope } from "../scope/NotProjectScoped";
+import { InfoChip } from "./InfoChip";
 import { MeasureValue } from "./MeasureValue";
 import { measuredWord } from "./measure";
 
 function clock(ms: number): string {
-  return `${new Date(ms).toISOString().slice(11, 19)} UTC`;
+  return formatDateTime(ms / 1000);
 }
 
 /** The current time, refreshed on a short period (null until the first tick). */
@@ -68,61 +71,65 @@ export function KillSwitchBanner() {
   const stale = read !== undefined && (failed || age > 2 * killSwitchMs || (resumed && query.isFetching));
   const why = failed ? "refresh failed" : query.isFetching ? "refreshing" : "no newer answer";
   const name = state === "set" ? "Kill switch is SET" : `Kill switch: ${state === "clear" ? "clear" : "state UNKNOWN"}`;
-  const unauthenticated = isApiError(query.error) && query.error.kind === "unauthenticated";
   const classes = stale ? `killswitch killswitch-${state} killswitch-stale` : `killswitch killswitch-${state}`;
+  // the chip is beside the live region, not in it: a change of the switch is announced without the button's name
   return (
-    <section
-      className={classes}
-      aria-label="Kill switch"
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      data-kill-switch={read === undefined ? "unread" : state}
-      data-stale={stale ? "true" : "false"}
-    >
-      {read === undefined ? (
-        query.isError ? (
+    <div className="killswitch-row">
+      <section
+        className={classes}
+        aria-label="Kill switch"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-kill-switch={read === undefined ? "unread" : state}
+        data-stale={stale ? "true" : "false"}
+      >
+        {read === undefined ? (
+          query.isError ? (
+            <>
+              <strong>Kill switch: unknown (it could not be read).</strong>
+              <ErrorPanel
+                error={query.error}
+                onRetry={() => {
+                  void query.refetch();
+                }}
+              />
+            </>
+          ) : (
+            <strong>Kill switch: unknown (reading…).</strong>
+          )
+        ) : (
           <>
             <strong>
-              {unauthenticated ? "Kill switch: unknown (sign in)." : "Kill switch: unknown (it could not be read)."}
-            </strong>
-            <ErrorPanel
-              error={query.error}
-              onRetry={() => {
-                void query.refetch();
-              }}
-            />
+              {name}
+              {stale ? ` as of ${clock(query.dataUpdatedAt)} (STALE, ${why})` : ""}.
+            </strong>{" "}
+            <MeasureValue measure={read.kill_switch} chips={false} />
+            {state === "set" && read.full !== null ? (
+              <>
+                {" "}
+                set by <MeasureValue measure={read.full.set_by} chips={false} /> since <MeasureValue measure={read.full.since} chips={false} />
+              </>
+            ) : null}
+            {read.full === null ? (
+              <span className="notice notice-warn" data-details-unreadable="true">
+                {" "}
+                Details unreadable: the answer has fields this screen cannot validate, so only the state is shown.
+              </span>
+            ) : null}
+            {failed ? (
+              <span className="notice notice-stale">
+                {" "}
+                The last refresh failed ({isApiError(query.error) ? query.error.kind : "failure"}).
+              </span>
+            ) : null}
           </>
-        ) : (
-          <strong>Kill switch: unknown (reading…).</strong>
-        )
-      ) : (
-        <>
-          <strong>
-            {name}
-            {stale ? ` as of ${clock(query.dataUpdatedAt)} (STALE, ${why})` : ""}.
-          </strong>{" "}
-          <MeasureValue measure={read.kill_switch} />
-          {state === "set" && read.full !== null ? (
-            <>
-              {" "}
-              set by <MeasureValue measure={read.full.set_by} /> since <MeasureValue measure={read.full.since} />
-            </>
-          ) : null}
-          {read.full === null ? (
-            <span className="notice notice-warn" data-details-unreadable="true">
-              {" "}
-              Details unreadable: the answer has fields this screen cannot validate, so only the state is shown.
-            </span>
-          ) : null}
-          {failed ? (
-            <span className="notice notice-stale">
-              {" "}
-              The last refresh failed ({isApiError(query.error) ? query.error.kind : "failure"}).
-            </span>
-          ) : null}
-        </>
-      )}
-    </section>
+        )}
+      </section>
+      <span className="killswitch-chip">
+        <InfoChip term="concept.kill_switch" />
+      </span>
+      <KillSwitchScope />
+    </div>
   );
 }

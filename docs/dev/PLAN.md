@@ -19,6 +19,7 @@
 | M6: 整理 | 開発用と利用用の資料・入口・コードの境界を分ける | K01–K04、T06 | [m6.md](plan/m6.md) |
 | M7: 基盤の刷新（状態は`tasks/<ID>.yaml`が正本） | パイプラインをTemporalで、探索をOptunaで実行し、表形式モデル（XGBoost・LightGBM）とモデル別の推論backendを持ち、ブラウザの管理コンソールで管理する | Z01、H09、C03、M01–M03、V01–V04、J01–J05、N01–N03、Y01–Y07、Q05、K05、T07 | [m7.md](plan/m7.md) |
 | M8: 管理コンソールの閲覧を認証なしにする（状態は`tasks/<ID>.yaml`が正本） | `GET`・`HEAD`はセッションなしで応答し、ブラウザで開けば全般が見える。書込みは従来どおり認証を要する（ADR-0072） | H10、Y08–Y11、K06、T08 | [m8.md](plan/m8.md) |
+| M9: 管理コンソールの使いやすさの改善（計画。状態は`tasks/<ID>.yaml`が正本） | 説明チップ・Project選択・グラフと図解・数値と日時の整形・明るい配色・相互リンク・Getting Started・ログインの廃止と認証なしの操作（stop・resume・cancel・review。permitはコンソールから外す）（ADR-0073） | H11、Y12–Y20、Y22–Y23、K07、T09 | [m9.md](plan/m9.md) |
 
 M2以降の各マイルストーンは、最後に全件の回帰task（`T0n`）を単独で実行してから完了とする。feature taskの検証は関係するテストだけで行い、回帰taskを待たない（ADR-0033）。順序の正本は各タスクの依存IDとする。日数の断定はせず、M2時点の実測から残工数を見積もる。通常の検査や学習のたびにClaudeを呼ぶ構成にはしない。LLMなしのdeterministic経路と、LLMによる変更提案経路を分けて比較する。
 
@@ -31,7 +32,7 @@ B01 → B02 → C01 → C02 ─┬→ H02
 D02+W02+H01 → P01 ; B02+W01+D02 → R01 ; R01+P01+C01 → R02
 M2: U01 → G01 → G02 → G03 ; U01 → S01 → S02 → S03 → S04 → S05 ; S04 → H04 → H05
 M3: G04、U02–U06（並列、ADR-0034） → U07 → T03
-M4: S06 → S09 ← S08、F01 → F02、O02 → O03、L01 → L02 → L03、O01 → H07 → T04（ADR-0048） ; M5: H08、Q01 → Q02 → Q03 → Q04 → T05（ADR-0059） ; M6: K01 → K02 → K03 → K04 → T06（ADR-0066） ; M7: Z01 → {H09、C03} → {J01–J05、N01–N03、M01–M03、V01–V04、Y01–Y07} → Q05 → T07（ADR-0067） ; M8: H10 → Y08 → {Y09 → Y10、Y11} → K06 → T08（ADR-0072）
+M4: S06 → S09 ← S08、F01 → F02、O02 → O03、L01 → L02 → L03、O01 → H07 → T04（ADR-0048） ; M5: H08、Q01 → Q02 → Q03 → Q04 → T05（ADR-0059） ; M6: K01 → K02 → K03 → K04 → T06（ADR-0066） ; M7: Z01 → {H09、C03} → {J01–J05、N01–N03、M01–M03、V01–V04、Y01–Y07} → Q05 → T07（ADR-0067） ; M8: H10 → Y08 → {Y09 → Y10、Y11} → K06 → T08（ADR-0072） ; M9: H11 → {Y12 → Y16、Y13、Y14 → {Y15、Y18}、Y20 → Y22} → Y17・Y19 → Y23 → K07 → T09（ADR-0073）
 追加：H06（並列開発、ADR-0014）、O02–O03（ドリフト検知、ADR-0018）、E01 → E02/E03 → E04（説明可能性、ADR-0042）
 ```
 
@@ -44,7 +45,7 @@ H04が完成するまではClaude Codeを対話的に使ってbootstrapし、同
 | [design-decisions.md](plan/design-decisions.md) | ストレージと状態の所有者、インターフェース、データの時間と分割、資源と評価の段階 |
 | [layout.md](plan/layout.md) | ディレクトリ構成 |
 | [task-contract.md](plan/task-contract.md) | `tasks/<ID>.yaml`の項目、状態、証拠の要件 |
-| [m0.md](plan/m0.md) – [m8.md](plan/m8.md) | 各タスクの依存・成果物・実装・検証・完了条件 |
+| [m0.md](plan/m0.md) – [m9.md](plan/m9.md) | 各タスクの依存・成果物・実装・検証・完了条件 |
 | [state-machines.md](plan/state-machines.md) | 改善要求の状態機械、ループの停止規則、retryの責任 |
 | [failure-scenarios.md](plan/failure-scenarios.md) | 必須の故障注入シナリオX01–X22（X23–X30はM7のQ05で実装し、13件の注入が通った） |
 | [traceability.md](plan/traceability.md) | 要求とタスクの対応表、最終報告に含めるもの |

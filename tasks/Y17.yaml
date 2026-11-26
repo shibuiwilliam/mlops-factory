@@ -1,0 +1,63 @@
+# Task Y17 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y17
+title: 各画面へのグラフ・図解の適用
+milestone: M9
+depends_on:
+- Y13
+- Y15
+- Y16
+- Y18
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/**
+- src/mlops_factory/console/readmodels/**
+- src/mlops_factory/console/schemas.py
+- console/openapi.json
+- tests/unit/test_y17_chart_placement.py
+- tests/integration/test_y17_chart_placement.py
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- 画面ごとの図の割付（Overview：kill switch・予算のメーター。Cases：pipelineの段階と比較モデルの棒。Models・候補の詳細：系統図とdev指標。Release：Blue/Green。Pipelines：段階と所要時間。探索：試行の推移。監視：drift。Ledger：予算と状態の内訳。Development：taskの状態）
+- APIに系列が無い場合のread modelの追加（生データは足さない）
+acceptance_scenarios:
+- id: Y17-S1
+  description: 各画面に、割り当てた図がfixtureで描かれ、表にも切り替えられる
+  checks:
+  - tests/unit/test_y17_chart_placement.py
+  - tests/integration/test_y17_chart_placement.py
+- id: Y17-S2
+  description: 図の値が、同じ画面の表・APIの値と一致する（二重の集計を作らない）
+  checks:
+  - tests/integration/test_y17_chart_placement.py
+- id: Y17-S3
+  description: 系列が無い画面は、無いと示し、推移を捏造しない
+  checks:
+  - tests/unit/test_y17_chart_placement.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y17_chart_placement.py
+  - tests/integration/test_y17_chart_placement.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y17.json
+notes:
+- 画面ごとの割付は、実装の最初にAPIの値を棚卸して確定する。棚卸の結果はtaskの証拠に残す
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない

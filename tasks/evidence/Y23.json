@@ -1,0 +1,113 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y23",
+  "kind": "verify",
+  "task_spec_digest": "sha256:edcdb9389df5a0b7a053f7d7cc3b35c47977a6d4cb712216efca8ce5b714aeb3",
+  "source_digest": "sha256:1c9c9a30551c1e2f9625867a2cf271f0a6162118a29e264bf0d93fae5817419a",
+  "code_digest": "sha256:7562311962164f9eb70cca785f02ec744ee6b46093581191dee428ba6ea8f6a8",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
+  "git_dirty": true,
+  "started_at": "2026-11-26T16:02:25.955222Z",
+  "ended_at": "2026-11-26T16:05:28.550915Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_y23_console_m9_e2e.py",
+        "tests/security/test_y23_console_m9.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp6aysgwr1/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 64.104,
+      "log_ref": ".factory/evidence/Y23/logs/20261126T160225955222-8a6dee12-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 57.473,
+      "log_ref": ".factory/evidence/Y23/logs/20261126T160225955222-8a6dee12-1-factory-console-check.log"
+    },
+    {
+      "name": "factory console-e2e",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-e2e"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 60.043,
+      "log_ref": ".factory/evidence/Y23/logs/20261126T160225955222-8a6dee12-2-factory-console-e2e.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y23-S1",
+      "status": "pass",
+      "tests_matched": 10,
+      "tests_passed": 10,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y23-S2",
+      "status": "pass",
+      "tests_matched": 21,
+      "tests_passed": 21,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y12": "done",
+    "Y13": "done",
+    "Y14": "done",
+    "Y15": "done",
+    "Y16": "done",
+    "Y17": "done",
+    "Y18": "done",
+    "Y19": "done",
+    "Y20": "done",
+    "Y22": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 182.426,
+    "cpu_seconds": 398.295,
+    "tests": 31.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_y23_console_m9_e2e.py",
+        "tests/security/test_y23_console_m9.py"
+      ],
+      "run": [
+        "tests/integration/test_y23_console_m9_e2e.py",
+        "tests/security/test_y23_console_m9.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y23/verify-20261126T160528550915Z-bbcdf2af.json"
+}

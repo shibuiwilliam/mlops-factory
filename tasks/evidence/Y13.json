@@ -1,0 +1,103 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y13",
+  "kind": "verify",
+  "task_spec_digest": "sha256:c2fbeb9e883357d720fe55f32ab0bd9c8016e0287ddc26161d8d555503fe1e64",
+  "source_digest": "sha256:b93cb07e0dfaff34adad573e325396f42cf753886c02ba5987082ea4168711b7",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
+  "git_dirty": true,
+  "started_at": "2026-11-26T13:34:01.385933Z",
+  "ended_at": "2026-11-26T13:36:11.056958Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y13_info_chips.py",
+        "tests/integration/test_y13_info_chips.py",
+        "tests/unit/test_y13_glossary_sources.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpjmypqmy8/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 71.667,
+      "log_ref": ".factory/evidence/Y13/logs/20261126T133401385933-5a797ce4-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 57.293,
+      "log_ref": ".factory/evidence/Y13/logs/20261126T133401385933-5a797ce4-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y13-S1",
+      "status": "pass",
+      "tests_matched": 40,
+      "tests_passed": 40,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y13-S2",
+      "status": "pass",
+      "tests_matched": 49,
+      "tests_passed": 49,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y13-S3",
+      "status": "pass",
+      "tests_matched": 51,
+      "tests_passed": 51,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H11": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 129.541,
+    "cpu_seconds": 443.687,
+    "tests": 100.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y13_info_chips.py",
+        "tests/integration/test_y13_info_chips.py",
+        "tests/unit/test_y13_glossary_sources.py"
+      ],
+      "run": [
+        "tests/unit/test_y13_info_chips.py",
+        "tests/integration/test_y13_info_chips.py",
+        "tests/unit/test_y13_glossary_sources.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y13/verify-20261126T133611056958Z-66f18bc9.json"
+}

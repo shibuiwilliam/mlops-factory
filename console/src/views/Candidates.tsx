@@ -1,31 +1,36 @@
-import { useNavigate } from "react-router";
-import { DIGEST } from "../api/client";
 import { useCandidates } from "../api/queries";
-import { BackendValue, IntegrityText } from "../components/CandidateFacts";
+import { BackendValue, CaseAndModel, IntegrityText } from "../components/CandidateFacts";
 import { CASE_NAMES } from "../components/CaseList";
-import { DigestText } from "../components/DigestText";
 import { ErrorPanel } from "../components/ErrorPanel";
 import { FreshnessBar } from "../components/FreshnessBar";
 import { MeasureValue } from "../components/MeasureValue";
 import { providedText } from "../components/measure";
 import { Pager } from "../components/Pager";
 import { SourcesPanel } from "../components/SourcesPanel";
-import { useFilter, usePageState } from "../components/usePage";
+import { usePageState } from "../components/usePage";
+import { Heading } from "../components/Heading";
+import { useCaseFilter } from "../scope/useScope";
+import { ResourceLink } from "../links/ResourceLink";
+import { Col } from "../components/Col";
+import { InfoChip, LegendScope } from "../components/InfoChip";
+import { NotChartedNote } from "../charts/placed/common";
 
 /** Frozen candidates, newest first as the API orders them: a page, with a case filter. */
 export function Candidates() {
   const page = usePageState();
-  const [caseFilter, setCaseFilter] = useFilter("case", CASE_NAMES);
-  const query = useCandidates({ limit: page.limit, offset: page.offset, case: caseFilter });
-  const navigate = useNavigate();
+  const { value: caseFilter, set: setCaseFilter, locked: caseLocked, forQuery: caseForQuery } = useCaseFilter();
+  const query = useCandidates({ limit: page.limit, offset: page.offset, case: caseForQuery });
   const data = query.data;
   return (
     <section aria-labelledby="models-title">
-      <h2 id="models-title">Models and candidates</h2>
+      <Heading level={2} id="models-title" term="screen.models">
+        Models and candidates
+      </Heading>
       <label>
         Case{" "}
         <select
           value={caseFilter ?? ""}
+          disabled={caseLocked}
           onChange={(event) => {
             const picked = CASE_NAMES.find((c) => c === event.target.value);
             setCaseFilter(picked);
@@ -39,6 +44,7 @@ export function Candidates() {
           ))}
         </select>
       </label>
+      <InfoChip term="control.case_filter" />
       {page.invalid === null ? null : (
         <p className="notice notice-warn" role="note" data-invalid-page="true">
           {page.invalid}
@@ -57,7 +63,8 @@ export function Candidates() {
         <>
           <FreshnessBar query={query} data={data} />
           <p>
-            Candidate files scanned: <MeasureValue measure={data.scanned} />
+            Candidate files scanned:
+            <InfoChip term="metric.scanned" /> <MeasureValue measure={data.scanned} />
           </p>
           {data.truncated ? (
             <p className="notice notice-warn" role="note" data-truncated="true">
@@ -72,63 +79,56 @@ export function Candidates() {
               No candidates on this page.
             </p>
           ) : (
-            <table className="rows">
-              <caption>Candidates</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Candidate</th>
-                  <th scope="col">Case and model</th>
-                  <th scope="col">Registry</th>
-                  <th scope="col">Inference backend</th>
-                  <th scope="col">Model Card</th>
-                  <th scope="col">Explanation</th>
-                  <th scope="col">Integrity</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => (
-                  <tr key={item.candidate} data-integrity={item.integrity}>
-                    <th scope="row">
-                      <DigestText digest={item.candidate} />
-                      {DIGEST.test(item.candidate) ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void navigate(`/models/${item.candidate}`);
-                          }}
-                        >
-                          Details
-                        </button>
-                      ) : null}
-                    </th>
-                    <td>
-                      case: {providedText(item.case)} · model: {providedText(item.model_id)} · schema:{" "}
-                      {providedText(item.schema_version)}
-                    </td>
-                    <td>
-                      <MeasureValue measure={item.registry_model} showMetric />
-                      <br />
-                      <MeasureValue measure={item.registry_version} showMetric />
-                    </td>
-                    <td>
-                      <BackendValue item={item} />
-                    </td>
-                    <td>
-                      <MeasureValue measure={item.model_card} />
-                    </td>
-                    <td>
-                      <MeasureValue measure={item.explanation} />
-                      <br />
-                      <MeasureValue measure={item.explanation_reports} showMetric />
-                    </td>
-                    <td>
-                      <IntegrityText item={item} />
-                    </td>
+            <LegendScope>
+              <table className="rows">
+                <caption>Candidates</caption>
+                <thead>
+                  <tr>
+                    <Col term="concept.candidate">Candidate</Col>
+                    <Col term="field.case_and_model">Case and model</Col>
+                    <Col term="field.registry">Registry</Col>
+                    <Col term="metric.inference_backend">Inference backend</Col>
+                    <Col term="metric.model_card">Model Card</Col>
+                    <Col term="metric.explanation_status">Explanation</Col>
+                    <Col term="field.integrity">Integrity</Col>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.items.map((item) => (
+                    <tr key={item.candidate} data-integrity={item.integrity}>
+                      <th scope="row">
+                        <ResourceLink kind="candidate" id={item.candidate} />
+                      </th>
+                      <td>
+                        case: <CaseAndModel item={item} part="case" /> · model: <CaseAndModel item={item} part="model" /> · schema:{" "}
+                        {providedText(item.schema_version)}
+                      </td>
+                      <td>
+                        <MeasureValue measure={item.registry_model} showMetric />
+                        <br />
+                        <MeasureValue measure={item.registry_version} showMetric />
+                      </td>
+                      <td>
+                        <BackendValue item={item} />
+                      </td>
+                      <td>
+                        <MeasureValue measure={item.model_card} />
+                      </td>
+                      <td>
+                        <MeasureValue measure={item.explanation} />
+                        <br />
+                        <MeasureValue measure={item.explanation_reports} showMetric />
+                      </td>
+                      <td>
+                        <IntegrityText item={item} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </LegendScope>
           )}
+          <NotChartedNote of="Candidates" />
           <Pager
             title="Candidates"
             total={data.total}

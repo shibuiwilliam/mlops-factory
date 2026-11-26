@@ -63,10 +63,10 @@ describe("Cases", () => {
     expect(document.querySelector("[data-truncated]")).toBeNull();
   });
 
-  it("the candidate details button opens the candidate page", async () => {
+  it("the current candidate is a link that opens the candidate page", async () => {
     open();
     await screen.findByRole("heading", { name: "anomaly" });
-    fireEvent.click(screen.getByRole("button", { name: "Candidate details" }));
+    fireEvent.click(article("anomaly").querySelector("[data-metric='current_candidate'] a[data-resource-kind='candidate']") as HTMLElement);
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Candidate" })).toBeTruthy();
     });

@@ -34,7 +34,7 @@ from ..readmodels.wf_models import (
     SearchQuery,
 )
 from ..security import ConsoleError
-from .read import READ_ERRORS, Models, Viewer
+from .read import READ_ERRORS, Models
 
 
 def _guard[T](build: Callable[[], T]) -> T:
@@ -51,23 +51,23 @@ def build_workflow_router() -> APIRouter:
     router = APIRouter(prefix="/api", responses=READ_ERRORS)
 
     @router.get("/pipelines", response_model=PipelinesResponse)
-    def pipelines_(rm: Models, _s: Viewer, q: Annotated[PipelineQuery, Query()]) -> Any:
+    def pipelines_(rm: Models, q: Annotated[PipelineQuery, Query()]) -> Any:
         return _guard(lambda: pipelines.pipelines(rm, q))
 
     @router.get("/tuning", response_model=SearchesResponse)
-    def tuning(rm: Models, _s: Viewer, q: Annotated[SearchQuery, Query()]) -> Any:
+    def tuning(rm: Models, q: Annotated[SearchQuery, Query()]) -> Any:
         return _guard(lambda: search.searches(rm, q))
 
     @router.get("/development", response_model=LoopsResponse)
-    def development(rm: Models, _s: Viewer, q: Annotated[LoopQuery, Query()]) -> Any:
+    def development(rm: Models, q: Annotated[LoopQuery, Query()]) -> Any:
         return _guard(lambda: search.loops(rm, q))
 
     @router.get("/async-jobs", response_model=AsyncJobsResponse)
-    def async_jobs(rm: Models, _s: Viewer, q: Annotated[AsyncJobQuery, Query()]) -> Any:
+    def async_jobs(rm: Models, q: Annotated[AsyncJobQuery, Query()]) -> Any:
         return _guard(lambda: asyncjobs.async_jobs(rm, q))
 
     @router.get("/batch-jobs", response_model=BatchJobsResponse)
-    def batch_jobs(rm: Models, _s: Viewer, q: Annotated[BatchJobQuery, Query()]) -> Any:
+    def batch_jobs(rm: Models, q: Annotated[BatchJobQuery, Query()]) -> Any:
         return _guard(lambda: asyncjobs.batch_jobs(rm, q))
 
     return router

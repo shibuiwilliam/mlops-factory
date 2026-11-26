@@ -1,0 +1,62 @@
+# Task Y12 — see docs/dev/plan/m9.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y12
+title: コンソールの表示の整形とtheme（数値は第3位で丸め・日時はyyyy-mm-dd hh:mm:ss (tz)・明るい配色）
+milestone: M9
+depends_on:
+- H11
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/**
+- console/index.html
+- tests/unit/test_y12_formatting.py
+- tests/unit/test_y12_theme.py
+- tests/integration/test_y12_theme.py
+inputs:
+- docs/dev/plan/m9.md
+- docs/dev/adr/0073-console-usability.md
+- docs/design/17-management-console.md
+outputs:
+- console/src/format/：数値と日時の整形（決定4・5）。全画面がこれを通す
+- 'ライトのtheme（color-scheme: light、tokenを:rootに集める。背景は相対輝度0.8以上、本文はAAのコントラスト）'
+acceptance_scenarios:
+- id: Y12-S1
+  description: 小数4桁以上は第3位で四捨五入（0.16569→0.166、1.0005→1.001、0.0004→<0.001、-0.1255→-0.126）。末尾の0は削り、整数・digest・ID・版は変えない。元の値が取れる（title・コピー）
+  checks:
+  - tests/unit/test_y12_formatting.py
+- id: Y12-S2
+  description: 日時はyyyy-mm-dd hh:mm:ss (tz)。TZをAsia/Tokyo・UTC・America/New_Yorkと夏時間の境界で確かめる。epoch秒とISOの両方、日付だけの値は日付のまま、不正値はinvalid
+    dateと元の文字列
+  checks:
+  - tests/unit/test_y12_formatting.py
+- id: Y12-S3
+  description: 背景の輝度とコントラスト比がtokenの検査を通り、黒背景のruleが残らない。fixtureで描いた全画面に、生の長い小数・ISO文字列が出ない
+  checks:
+  - tests/unit/test_y12_theme.py
+  - tests/integration/test_y12_theme.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y12_formatting.py
+  - tests/unit/test_y12_theme.py
+  - tests/integration/test_y12_theme.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 90
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+evidence_refs:
+- tasks/evidence/Y12.json
+notes:
+- 表示だけを変える。APIの値・比較・閾値・保存は元の値のまま
+- Intlのtime zone略称が得られないときはUTC+09:00の形
+- 2026-11-23に定義（ADR-0073）。状態の正本はこのファイル。計画であり、実装済みを主張しない

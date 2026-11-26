@@ -1,0 +1,708 @@
+{
+  "field.row": {
+    "term": "Row",
+    "meaning": "dashboardの1つの区分（section）と種類（family）の組。値の出所の単位。",
+    "reading": "行の見出しは、区分・種類・provenance（live以外）を示す。",
+    "caution": "行の並びは重要度ではない。refusedの印がある行は、検証できなかった値を含む。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "field.dimensions": {
+    "term": "Dimensions",
+    "meaning": "行を識別する次元（case・release・candidateなど）。値は、digest・時刻・識別子・語彙の語のどれか。",
+    "reading": "次元の名前の横のchipで、それぞれの意味を読める。",
+    "caution": "人やclientが書いた文は載らない。語彙に無い語は、文字列の印（text-sha256）で示される。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "5. 表示しないもの"
+    }
+  },
+  "field.values": {
+    "term": "Values",
+    "meaning": "行に属する測定値。それぞれに状態（measured・not measured・refused）と単位、出所が付く。",
+    "reading": "指標名、状態、値、標本数（n）、simulatedやestimatedの印が並ぶ。",
+    "caution": "not measuredやrefusedの値は、0ではない。値の欄が空であることもない（理由が出る）。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面",
+      "quote": "未測定を0や空で表示しない"
+    }
+  },
+  "field.source": {
+    "term": "Source",
+    "meaning": "値の出所の識別子（src-で始まる）。内容から決まる。",
+    "reading": "同じ出所は1回だけ列挙される。",
+    "caution": "識別子は出所の内容の短い印で、中身ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "5. 表示しないもの"
+    }
+  },
+  "field.source_kind": {
+    "term": "Source kind",
+    "meaning": "出所の種類。台帳の行・event・table、file、document、directory。",
+    "reading": "ledger_eventなら台帳の1つのevent、documentなら保存された文書。",
+    "caution": "種類は出所の形を示すだけで、内容の信頼度ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "5. 表示しないもの"
+    }
+  },
+  "field.table_or_path": {
+    "term": "Table or path",
+    "meaning": "出所の台帳のtable名、またはプロジェクト内の相対パス。",
+    "reading": "pathは、決まった範囲のディレクトリ名と、digest名のfileや契約・Model Cardに限られる。",
+    "caution": "任意のパスや外部のURLは載らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "5. 表示しないもの"
+    }
+  },
+  "field.digest": {
+    "term": "Digest",
+    "meaning": "内容から計算したSHA-256の識別子。先頭の数桁だけを示し、全体はcopyで取れる。",
+    "reading": "同じ内容なら同じdigest。違えば別のもの。",
+    "caution": "digestは識別と一致の確認に使うもので、内容の正しさや品質を示さない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ",
+      "quote": "canonical JSON、ファイル列挙規則、SHA-256の計算対象を固定する"
+    }
+  },
+  "field.rows": {
+    "term": "Rows",
+    "meaning": "出所の行数。数えた範囲の行の数。",
+    "reading": "unknownなら、行数を数えていない。",
+    "caution": "行数が多いことは、値の信頼度が高いことを示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "field.present": {
+    "term": "Present",
+    "meaning": "その出所が、探したときに存在したか。",
+    "reading": "noは、探したが見つからなかったこと。",
+    "caution": "存在しない出所の値は、measuredにならず、理由つきの未測定になる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "field.integrity": {
+    "term": "Integrity",
+    "meaning": "保存された候補の文書が、digestと一致し、読めるか。verified・digest mismatch・unreadable。",
+    "reading": "verifiedなら、保存されたbyteがdigestと一致している。",
+    "caution": "一致の確認であり、候補の品質や評価の結果ではない。一致しないものは、中身を表示しない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "field.case": {
+    "term": "Case",
+    "meaning": "その行が属するケース（anomaly・fraud・forecast・recommendation・vision・nlp）。",
+    "reading": "ケースごとに契約・分割・主指標が異なる。",
+    "caution": "同じ語でも、ケースが違えば別のデータ・別の指標。",
+    "source": {
+      "doc": "docs/design/04-cases-data.md",
+      "heading": "データセット・モデルとケース別の契約"
+    }
+  },
+  "field.model_id": {
+    "term": "Model id",
+    "meaning": "候補のモデル名。ケースの基準モデルか比較モデルの名前。",
+    "reading": "Registryの名前とは別の欄にある。",
+    "caution": "名前は識別で、モデルの種類や性能を示すとは限らない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "field.schema_version": {
+    "term": "Schema version",
+    "meaning": "候補の文書の版（candidate.v1・candidate.v2）。",
+    "reading": "v1はM5の候補で、推論backendを記録しない。v2は記録する。",
+    "caution": "版が古いことは、候補が使えないことを示さない。v1の候補はv1のまま検証できる。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ",
+      "quote": "v1の文書・schema・digestは変えず"
+    }
+  },
+  "field.registry": {
+    "term": "Registry",
+    "meaning": "MLflow Registryのモデル名と版。",
+    "reading": "数値のversionと、artifactのdigestを固定して使う。",
+    "caution": "Registryのaliasは可変の参照で、配備時には使わない。",
+    "source": {
+      "doc": "docs/design/03-stack.md",
+      "heading": "採用する構成",
+      "quote": "MLflow Registryのaliasは可変参照であり"
+    }
+  },
+  "field.case_and_model": {
+    "term": "Case and model",
+    "meaning": "候補のケース、モデル名、候補文書の版をまとめた欄。",
+    "reading": "case・model・schemaの順に出る。",
+    "caution": "空の項目はnot providedと出る。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ"
+    }
+  },
+  "field.contract": {
+    "term": "Contract",
+    "meaning": "ケースに結び付く契約の種類。autonomy・business・data・deployment・evaluation・experiment。",
+    "reading": "契約ごとに版とdigestが出る。",
+    "caution": "契約は人が確定する。ここからは編集できない。",
+    "source": {
+      "doc": "docs/design/05-contracts-evidence.md",
+      "heading": "契約・証拠・リネージ",
+      "quote": "6種類の契約をPydanticとJSON Schemaで検証する"
+    }
+  },
+  "field.role": {
+    "term": "Role",
+    "meaning": "操作主体の役割（例：reviewer・model_operator・factory_admin）。",
+    "reading": "役割ごとに、できる操作がoperation policyで決まる。",
+    "caution": "主体の役割がagentかserviceのときは、コンソールは操作を無効にする。ただし、agentのprocessがAPIを直接呼ぶことは、この役割の検査では止まらない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "field.operations_state": {
+    "term": "Operations (open or read-only)",
+    "meaning": "操作が開いているか、読取り専用かを示す欄。",
+    "reading": "openなら、操作主体の名前で操作が実行される。disabledなら、理由は操作の画面にある。",
+    "caution": "openは、ログインなしで誰でも操作できることを示す。保護されている・承認されているという意味ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "field.release_operations_active": {
+    "term": "Release operations active",
+    "meaning": "進行中の配備操作の数。",
+    "reading": "0は、台帳に進行中の操作が無いこと。読めなければ、0ではなく理由が出る。",
+    "caution": "数は台帳の記録。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト"
+    }
+  },
+  "field.kill_switch_state": {
+    "term": "State (kill switch)",
+    "meaning": "kill switchがいま立っている（set）か、解除されている（clear）か。",
+    "reading": "不明のときは、clearと見せずunknownと出る。",
+    "caution": "clearは、停止の印が無いことを示すだけで、システムの正常を意味しない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "field.at": {
+    "term": "At",
+    "meaning": "操作の結果が記録された時刻。",
+    "reading": "ブラウザのtime zoneで表示する。",
+    "caution": "記録時刻で、操作が効いた時刻とは限らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "field.target": {
+    "term": "Target",
+    "meaning": "操作の対象（job・workflow・itemの識別子など）。",
+    "reading": "結果の行に対象があるときだけ出る。",
+    "caution": "対象の内容は表示しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "field.result": {
+    "term": "Result",
+    "meaning": "操作の結果の種類。",
+    "reading": "doneとalready doneは別。already doneは、すでにその状態だったこと。",
+    "caution": "結果は、その時点の状態の記録。後で変わることがある。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "field.jobs_handled": {
+    "term": "Active jobs handled",
+    "meaning": "Stopのとき、止めようとしたactive jobの数。",
+    "reading": "台帳が自分のものと示すjobは停止され、そうでないものはlostと記録される。",
+    "caution": "数は処理した件数で、止まったことの確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "field.reason_text": {
+    "term": "Reason (free text)",
+    "meaning": "操作の理由として入力する短い1行。3〜200文字。監査logに残る。",
+    "reading": "判断の根拠を後から読めるように書く。",
+    "caution": "メッセージ本文、ラベル、秘密を入れない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "field.job_id": {
+    "term": "Job id",
+    "meaning": "台帳のjobの識別子。job- と16桁の16進数。",
+    "reading": "Ledger画面のJobsで探す。",
+    "caution": "idは識別子で、jobの内容ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "field.workflow_id": {
+    "term": "Workflow id",
+    "meaning": "pipeline workflowの識別子。pipeline-ケース名-数字。",
+    "reading": "Pipelines画面で探す。",
+    "caution": "同じidは同じworkflow。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "field.item_id": {
+    "term": "Item id",
+    "meaning": "review itemの識別子。ri- と24桁の16進数。",
+    "reading": "review画面（:8200）で、まずitemを開いて確かめる。",
+    "caution": "idは識別子で、itemの入力やラベルではない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "field.expected_revision": {
+    "term": "Revision you saw",
+    "meaning": "画面で見たitemの版（revision）。新しいitemは0。",
+    "reading": "版が合わないと、判断は拒否される。",
+    "caution": "他の人が先に判断したときの、上書きを避けるための照合。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "field.review_decision": {
+    "term": "Decision",
+    "meaning": "review itemへの判断。hold（保留）かreject（却下）。",
+    "reading": "holdはqueueに残し、rejectはlabeling queueから外す。",
+    "caution": "このコンソールからは、ラベルの訂正・付与や承認は行えない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "4. 認証・権限・操作",
+      "quote": "review項目の保留・却下",
+      "adr": {
+        "doc": "docs/dev/adr/0073-console-usability.md",
+        "heading": "9. ログインの廃止と認証なしの操作（Y20・Y22）— ADR-0071 決定3、ADR-0072 決定2・6を改める",
+        "quote": "操作は認証なしで行える"
+      }
+    }
+  },
+  "field.review_reason_code": {
+    "term": "Reason code",
+    "meaning": "reviewの判断に付ける、決まった理由のコード。",
+    "reading": "holdとrejectで選べるコードが異なる。",
+    "caution": "自由な文ではなく、決まったコード。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界"
+    }
+  },
+  "field.stage": {
+    "term": "Stage",
+    "meaning": "pipelineの工程。validate・split・features・train・predict_dev。",
+    "reading": "上から順に実行される。",
+    "caution": "stageの名前は工程の種類で、成果ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義",
+      "quote": "stage（validate・split・features・train・predict_dev）"
+    }
+  },
+  "field.status": {
+    "term": "Status",
+    "meaning": "対象（stage・workflow・job・loop・trial）の状態を示す語。",
+    "reading": "語の横のchipで、その語の意味を読める。",
+    "caution": "状態は台帳の最後の記録で、実際の生存の確認ではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "field.trained": {
+    "term": "Trained",
+    "meaning": "そのstageで、新しい学習が行われたか。",
+    "reading": "yesは新しい学習。cache hitは、再利用で、学習は行われない。",
+    "caution": "ranでもtrain以外のstageは、学習ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義"
+    }
+  },
+  "field.cache_key": {
+    "term": "Cache key",
+    "meaning": "stageのcode・params・入力のdigestから作る鍵。同じ鍵なら結果を再利用する。",
+    "reading": "同じkeyならcache hitとして記録される。",
+    "caution": "鍵が同じことは、結果が同じであることを示すが、その結果の品質は示さない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義",
+      "quote": "cache key** = stageのcode digest・params digest・入力digest"
+    }
+  },
+  "field.reason": {
+    "term": "Reason",
+    "meaning": "状態の理由を示す語。",
+    "reading": "executed・cache hit・stage failed・cancelledなど。",
+    "caution": "理由は記録された分類で、原因の説明ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "field.status_basis": {
+    "term": "Status basis",
+    "meaning": "表示している状態が、何に基づくか。",
+    "reading": "runningは台帳上でstageのjobがactiveであることに基づく。それ以外は、台帳が最後に記録した状態。",
+    "caution": "生存の確認はしていない。processが死んでいてもrunningのままのことがある。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "field.request_digest": {
+    "term": "Request",
+    "meaning": "workflowを始めた要求のdigest。",
+    "reading": "同じ要求は同じworkflow idになる。",
+    "caution": "要求の内容は表示しない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "field.temporal_ui": {
+    "term": "Temporal UI",
+    "meaning": "そのworkflowを見るTemporal UIのアドレス（この機械だけ）。",
+    "reading": "文字として示す。コンソールは埋め込まず、リンクにもしない。",
+    "caution": "自分のブラウザで開く。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "1. 役割の分担"
+    }
+  },
+  "field.stages_ran": {
+    "term": "Stages that ran",
+    "meaning": "最後の実行で、新しく実行したstage。",
+    "reading": "cache hitのstageは、別の欄に出る。",
+    "caution": "実行したことは、成功を示さない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "2. パイプラインの定義"
+    }
+  },
+  "field.proposal_range": {
+    "term": "Range (proposal)",
+    "meaning": "探索の1つの提案が許した範囲。閉じた（closed）ものは、もう点を引かない。",
+    "reading": "proposalの番号と、閉じたかどうかが出る。",
+    "caution": "範囲は契約のTUNABLESの内側。広げるには契約の新しい版が要る。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）",
+      "quote": "探索空間は、各caseの`TUNABLES`"
+    }
+  },
+  "field.parameter": {
+    "term": "Parameter",
+    "meaning": "探索したパラメータの名前（例：train.hgb.max_iter）。",
+    "reading": "パラメータごとに、種類と範囲が出る。",
+    "caution": "人が所有する値や、禁止列、目的変数、ラベル、IDは探索の対象にならない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "field.range_kind": {
+    "term": "Kind (of a parameter)",
+    "meaning": "パラメータの種類。int・float・choice。",
+    "reading": "choiceは選択肢から選ぶ。",
+    "caution": "log scaleのときは、範囲が対数で引かれる。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "field.range_bounds": {
+    "term": "Range (bounds)",
+    "meaning": "パラメータの下限と上限、または選択肢。",
+    "reading": "0.001未満の値は、指数の形で正確に示す。",
+    "caution": "範囲は探索の自由度で、良い値の場所を示さない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "field.points_drawn": {
+    "term": "Points drawn",
+    "meaning": "その範囲から引いた点の数。上限のうち、いくつ使ったか。",
+    "reading": "例：3 of 3は、上限まで使ったこと。",
+    "caution": "試行の上限は探索のために変えない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）",
+      "quote": "上限は探索のために変えない"
+    }
+  },
+  "field.trial": {
+    "term": "Trial",
+    "meaning": "探索の1回の試行。学習1件で、profileの試行上限を1つ使う。",
+    "reading": "番号は、探索が出した順。loop trialは、実験loop内の番号。",
+    "caution": "trialは候補ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "field.parameters": {
+    "term": "Parameters (of a trial)",
+    "meaning": "そのtrialで試したパラメータの設定。",
+    "reading": "path = 値 の形。0.001未満の値は指数で示す。",
+    "caution": "設定の違いが値の違いの原因だとは、この表からは言えない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "field.decision": {
+    "term": "Decision (of a trial)",
+    "meaning": "trialの採否。adopted（採用）かkept（保持）。",
+    "reading": "adoptedは、incumbentを置き換えた。",
+    "caution": "採用は探索の中の判断で、候補の固定や配備の判断ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "field.marks": {
+    "term": "Marks",
+    "meaning": "そのtrialの印。最良のdev値（楽観的）や、採用。",
+    "reading": "best dev valueの印は、多数のtrialの最良という意味。",
+    "caution": "最良の印は楽観的な値で、受入の結果ではない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "field.stop_reason": {
+    "term": "Stopped because",
+    "meaning": "loopや探索が止まった理由の分類。",
+    "reading": "例：trial cap・stagnation・budget・kill switch・max fixes。",
+    "caution": "止まった理由は記録された分類。結果の良し悪しを示さない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "DoD達成、最大3修正、同一失敗2回、時間/費用上限、仕様判断待ち"
+    }
+  },
+  "field.sampler": {
+    "term": "Sampler",
+    "meaning": "探索の点の選び方（例：tpe）と、seed、最大化か最小化か。",
+    "reading": "samplerとseedは契約で固定され、逐次実行のときだけtrial系列の再現が検査される。",
+    "caution": "同じseedでも、並列では再現は主張されない。並列trialは無い。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "field.adopted_chain": {
+    "term": "Adopted chain",
+    "meaning": "採用されたtrialの連なりと、現在のincumbent。",
+    "reading": "採用が無ければ、no trial was adopted。",
+    "caution": "採用の連なりは探索内の記録。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  },
+  "field.study_database": {
+    "term": "Study database",
+    "meaning": "Optunaのstudyを入れたSQLiteの状態。present・missing・refused・too large・unreadable。",
+    "reading": "refusedは、pickleやbinaryを含むなど、読んではいけないものだった。",
+    "caution": "studyは作業用で、結果の正本は台帳の型付きJSON。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）",
+      "quote": "studyは専用のSQLite"
+    }
+  },
+  "field.last_recorded_state": {
+    "term": "Last recorded state",
+    "meaning": "loopが台帳に最後に記録した状態。",
+    "reading": "observing・proposing・running・stopped・done など。",
+    "caution": "最後の記録で、いまloopが動いているかを確かめたものではない。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "field.times": {
+    "term": "Times",
+    "meaning": "開始、最後のevent、終了、期限などの時刻。",
+    "reading": "ブラウザのtime zoneで、yyyy-mm-dd hh:mm:ss (zone) の形。",
+    "caution": "記録された時刻で、時計のずれは補正していない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "3. 画面"
+    }
+  },
+  "field.client_chosen_key": {
+    "term": "Client-chosen key",
+    "meaning": "clientが冪等キーを自分で選んだか。",
+    "reading": "yesは、clientが選んだ。noは、コンソールが作った。",
+    "caution": "キー本体と、そこから導いたものは表示しない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "field.release_and_candidate": {
+    "term": "Release and candidate",
+    "meaning": "jobが使ったreleaseと候補のdigest、モデルの版。",
+    "reading": "1つのjobは1つのreleaseで完結する。",
+    "caution": "未記録の項目はnot recordedと出る。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "field.result_stored": {
+    "term": "Result (stored)",
+    "meaning": "jobの結果が保存されているか、その大きさ。",
+    "reading": "内容は表示しない。大きさだけが出る。",
+    "caution": "保存期間を過ぎると、結果は残らない。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "field.release_id": {
+    "term": "Release id",
+    "meaning": "releaseの識別子。rel- と64桁の16進。release記録・route文書・operationは、このidで同じreleaseを指す。",
+    "reading": "候補のdigestとは別のid。release記録は、候補・permit・route世代をこのidに結ぶ。",
+    "caution": "idはreleaseの名前で、中身の良し悪しを示すものではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "復旧は重みだけでなく前処理・閾値・schema・routeを含むrelease束を戻す"
+    }
+  },
+  "field.permit_id": {
+    "term": "Permit id",
+    "meaning": "release permit（配備許可）1件の識別子。permit- と16桁の16進。release記録とoperationは、このidで許可を指す。",
+    "reading": "状態（active・used・expired・revoked・not_yet_valid・unknown）はid とは別に、permitの行に示す。",
+    "caution": "idが読めることは、許可が有効であることを意味しない。permitは1回使うと再利用できない。",
+    "source": {
+      "doc": "docs/design/09-feedback-human.md",
+      "heading": "フィードバック、人、責任の境界",
+      "quote": "対象digest・期限付きの配備許可を発行する"
+    }
+  },
+  "field.route_slot": {
+    "term": "Route slot",
+    "meaning": "routerがこのreleaseをどう扱っているか。current（今配信している）、retained（未完了のkeyのために保持している旧slot）、not routed（読めたrouteが名指していない）、unknown（route文書が読めない、または現在のrouteが無く、決められない）。",
+    "reading": "route文書のcurrentとretainedの記録から読む。route文書が読めないときはunknownで、release記録がcurrentであることと矛盾して見えても、routeを読めていないだけである。Blue/Greenのslotの置き方の説明は、routeの項目にある。",
+    "caution": "route文書の読取りで、releaseの良し悪しや配備の可否を示すものではない。",
+    "source": {
+      "doc": "docs/design/07-serving.md",
+      "heading": "推論・配備・A/Bテスト",
+      "quote": "旧slotはin-flight処理をdrainして保持する"
+    }
+  },
+  "field.request_id": {
+    "term": "Improvement request id",
+    "meaning": "実験の単位である改善requestの名前。loopのid（exploop-（request）-（世代））の、request の部分にあたる。",
+    "reading": "同じrequestの実験loopは世代の番号で区別され、この画面にまとめて並ぶ。",
+    "caution": "名前は人が付けたもの。コンソールは、小文字・数字・ハイフンの形に合うものだけを表示し、合わないものはmarkerにする。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング"
+    }
+  },
+  "field.request_state": {
+    "term": "Request state",
+    "meaning": "改善requestの状態（Contracted・Exploring・Frozen・Evaluating・Rejected・Inconclusive・WaitingHuman・Deploying・Operating・Restored・Stopped）。",
+    "reading": "台帳のrequestsに記録された最後の状態として読む。Frozenは候補を固定した段階を指し、受入や配備を意味しない。",
+    "caution": "状態は記録の写しで、次に何をするかの助言ではない。台帳にrequestの行が無いときは、not recordedと示す。",
+    "source": {
+      "doc": "docs/design/08-harness-loops.md",
+      "heading": "ハーネスエンジニアリングとループエンジニアリング",
+      "quote": "実験・評価・配備の状態は別に管理する"
+    }
+  },
+  "field.job_kind": {
+    "term": "Kind of job",
+    "meaning": "jobの種類。台帳のjob（job-…）、非同期推論job（ij-…）、バッチ推論job（bj-…）。",
+    "reading": "種類で読む項目が違う。台帳のjobは操作・状態・試行回数、推論のjobは件数と時刻。",
+    "caution": "同じ「job」でも記録の置き場所が別で、状態の語も別の集合。台帳のjobだけが、workflowのstageと結び付く。",
+    "source": {
+      "doc": "docs/design/16-serving-backends.md",
+      "heading": "4. REST・非同期・バッチ"
+    }
+  },
+  "field.stage_jobs": {
+    "term": "Ledger jobs of its stages",
+    "meaning": "このworkflowのstageが走らせた台帳のjob。台帳にjobの行が実在するものだけを挙げる。",
+    "reading": "各idは、そのjobの詳細へのリンク。cache hitのstageはjobを走らせない。",
+    "caution": "行が読めないjobは挙げない（リンク切れを作らないため）。挙げないことは、走らなかったことを意味しない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "3. 冪等性・状態・停止"
+    }
+  },
+  "field.workflow_experiments": {
+    "term": "Improvement requests whose trials ran here",
+    "meaning": "このworkflowでtrialを走らせた改善request。探索のtrialの記録（tuning_trial）がworkflow idを名指すものだけを挙げる。",
+    "reading": "各requestは、その改善requestの詳細へのリンク。探索をしない実験loopは、workflowを名指さない。",
+    "caution": "trialの記録が無いrequestは挙がらない。挙がらないことは、このworkflowと無関係であることを意味しない。",
+    "source": {
+      "doc": "docs/design/15-orchestration-and-tuning.md",
+      "heading": "6. パラメータ探索（Optuna）"
+    }
+  }
+}

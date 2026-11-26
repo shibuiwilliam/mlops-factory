@@ -4,6 +4,12 @@
  * are test support only (nothing in the application imports this file).
  */
 import type {
+  CaseDetail,
+  ExperimentDetail,
+  JobDetail,
+  PermitDetail,
+  ReleaseDetail,
+  WorkflowDetail,
   AsyncJobItem,
   AsyncJobs,
   BatchJobItem,
@@ -12,6 +18,7 @@ import type {
   CandidateItem,
   Candidate,
   Candidates,
+  CaseName,
   Cases,
   DashboardRows,
   Jobs,
@@ -19,18 +26,21 @@ import type {
   LoopItem,
   Loops,
   Measure,
+  ModelId,
   Overview,
   Pipelines,
   Releases,
   Row,
   RowsPage,
+  ScopeSection,
   SearchItem,
   Searches,
   SourceItem,
   StageItem,
   WorkflowItem,
 } from "./api/client";
-import { AGENT, ANONYMOUS, CSRF, ME, json, type Handler } from "./testing";
+import { TIME_DIMENSIONS } from "./format/timeDimensions";
+import { CSRF, ME, json, type Handler } from "./testing";
 
 export const DIGEST_A = `sha256:${"a1b2c3d4".repeat(8)}`;
 export const DIGEST_B = `sha256:${"0f".repeat(32)}`;
@@ -63,6 +73,19 @@ export const SOURCE: SourceItem = {
   present: true,
 };
 
+/**
+ * One dimension for every name the backend gives a time (`vocab._TIMES`), alternating the two shapes it writes:
+ * with a `Z` and with fractional seconds and `+00:00`. A screen that prints a dimension raw shows them as ISO text.
+ */
+export const TIME_DIMENSION_VALUES: Readonly<Record<string, string>> = Object.fromEntries(
+  TIME_DIMENSIONS.map((name, index) => [name, index % 2 === 0 ? "2026-11-21T07:30:00Z" : "2026-11-21T07:30:00.123456+00:00"]),
+);
+
+/** A row whose dimensions are all the time-valued ones. */
+export function timeRow(id: string, over: Partial<Row> = {}): Row {
+  return row(id, { dimensions: { case: "anomaly", ...TIME_DIMENSION_VALUES }, ...over });
+}
+
 export function row(id: string, over: Partial<Row> = {}): Row {
   return {
     id,
@@ -76,19 +99,26 @@ export function row(id: string, over: Partial<Row> = {}): Row {
 }
 
 const header = { schema_version: "factory.console.read/v1", generated_at: NOW, sources: [SOURCE] } as const;
-const dashboard = {
+const scoped = {
   ...header,
+  scope: { project: null, model: null, applied: "none", unfiltered_sections: [] },
+} as const;
+const dashboard = {
+  ...scoped,
   as_of: NOW,
   ledger: { present: true, taken_at: NOW, problem_code: null, size_bytes: 4096, profile: "lite" },
   replay_project: false,
   problems: [],
 } as const;
+/** The answers about the whole factory (the overview, the budget, the kill switch) say `global`, also with no project asked for. */
+const GLOBAL_SCOPE = { project: null, model: null, applied: "global", unfiltered_sections: [] } as const;
 const paged = (n: number, limit = 50, offset = 0) =>
   ({ total: measured("total", n), offset, limit, max_limit: 100 }) as const;
 
 export function overview(over: Partial<Overview> = {}): Overview {
   return {
     ...dashboard,
+    scope: GLOBAL_SCOPE,
     profile: measured("profile", "lite", "profile"),
     kill_switch: measured("kill_switch", "clear", "flag"),
     claude_cost: [measured("claude_cost_usd", 0.4, "usd", { estimated: true }), notMeasured("claude_cost_limit", "unknown", "usd")],
@@ -124,7 +154,7 @@ export function candidateItem(over: Partial<CandidateItem> = {}): CandidateItem 
 
 export function candidates(items: CandidateItem[] = [candidateItem()], over: Partial<Candidates> = {}): Candidates {
   return {
-    ...header,
+    ...scoped,
     ...paged(items.length),
     scanned: measured("scanned", items.length),
     truncated: false,
@@ -134,8 +164,8 @@ export function candidates(items: CandidateItem[] = [candidateItem()], over: Par
   };
 }
 
-export function candidate(item: CandidateItem = candidateItem()): Candidate {
-  return { ...header, item };
+export function candidate(item: CandidateItem = candidateItem(), over: Partial<Candidate> = {}): Candidate {
+  return { ...header, item, releases: [], releases_more: false, permits: [], permits_more: false, ...over };
 }
 
 export function cases(over: Partial<Cases> = {}): Cases {
@@ -176,7 +206,7 @@ export function releases(over: Partial<Releases> = {}): Releases {
 
 export function rowsPage(rows: Row[] | null, over: Partial<RowsPage> = {}): RowsPage {
   return {
-    ...header,
+    ...scoped,
     ...(rows === null
       ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
       : paged(rows.length)),
@@ -206,13 +236,14 @@ export function jobs(rows: Row[] | null, over: Partial<Jobs> = {}): Jobs {
 export function budget(over: Partial<Budget> = {}): Budget {
   return {
     ...dashboard,
+    scope: GLOBAL_SCOPE,
     items: [row("row-0000000000c1", { section: "budget", family: "budget", dimensions: { scope: "session:claude" }, values: [measured("llm_usd_held", 0.6, "usd")] })],
     ...over,
   };
 }
 
 export function killSwitch(state: "clear" | "set" | "unmeasured" | "refused" = "clear"): KillSwitch {
-  const base = { ...header, last_changed_by: measured("last_changed_by", "operator", "actor_id"), last_changed_at: measured("last_changed_at", NOW, "time") };
+  const base = { ...scoped, scope: GLOBAL_SCOPE, last_changed_by: measured("last_changed_by", "operator", "actor_id"), last_changed_at: measured("last_changed_at", NOW, "time") };
   if (state === "set") {
     return { ...base, kill_switch: measured("kill_switch", "set", "flag"), set_by: measured("set_by", "operator", "actor_id"), since: measured("since", NOW, "time") };
   }
@@ -283,7 +314,7 @@ export function workflow(over: Partial<WorkflowItem> = {}): WorkflowItem {
 
 export function pipelines(items: WorkflowItem[] | null = [workflow()], over: Partial<Pipelines> = {}): Pipelines {
   return {
-    ...header,
+    ...scoped,
     ...(items === null
       ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
       : paged(items.length)),
@@ -352,7 +383,7 @@ export function search(over: Partial<SearchItem> = {}): SearchItem {
 
 export function searches(items: SearchItem[] | null = [search()], over: Partial<Searches> = {}): Searches {
   return {
-    ...header,
+    ...scoped,
     ...(items === null
       ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
       : paged(items.length)),
@@ -389,7 +420,7 @@ export function loopItem(over: Partial<LoopItem> = {}): LoopItem {
 
 export function loops(items: LoopItem[] | null = [loopItem()], over: Partial<Loops> = {}): Loops {
   return {
-    ...header,
+    ...scoped,
     ...(items === null
       ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
       : paged(items.length)),
@@ -428,7 +459,7 @@ export function asyncJob(over: Partial<AsyncJobItem> = {}): AsyncJobItem {
 export function asyncJobs(items: AsyncJobItem[] | null = [asyncJob()], over: Partial<AsyncJobs> = {}): AsyncJobs {
   const names = ["queued", "running", "succeeded", "failed", "cancelled", "expired", "deleted"] as const;
   return {
-    ...header,
+    ...scoped,
     ...(items === null
       ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
       : paged(items.length)),
@@ -464,7 +495,7 @@ export function batchJob(over: Partial<BatchJobItem> = {}): BatchJobItem {
 
 export function batchJobs(items: BatchJobItem[] | null = [batchJob()], over: Partial<BatchJobs> = {}): BatchJobs {
   return {
-    ...header,
+    ...scoped,
     ...(items === null
       ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
       : paged(items.length)),
@@ -477,7 +508,7 @@ export function batchJobs(items: BatchJobItem[] | null = [batchJob()], over: Par
 export type Routes = Record<string, Handler>;
 
 /** A scripted API that answers every read endpoint with a healthy fixture; `over` replaces some of them. */
-export function readRoutes(over: Routes = {}, who: typeof ME | typeof AGENT | typeof ANONYMOUS = ME): Routes {
+export function readRoutes(over: Routes = {}, who: object = ME): Routes {
   const ok = (body: unknown): Handler => () => json(200, body);
   return {
     "GET /api/me": ok(who),
@@ -504,4 +535,265 @@ export function readRoutes(over: Routes = {}, who: typeof ME | typeof AGENT | ty
     "GET /api/batch-jobs": ok(batchJobs()),
     ...over,
   };
+}
+
+/** What an answer says the Project and Model did to it (Y15): `scope` replaced on a fixture of any scoped read. */
+export function withScope<T extends object>(
+  body: T,
+  scope: {
+    applied: "none" | "filtered" | "partial" | "global";
+    project?: CaseName | null;
+    model?: ModelId | null;
+    unfiltered_sections?: readonly ScopeSection[];
+  },
+): T {
+  return {
+    ...body,
+    scope: { project: scope.project ?? null, model: scope.model ?? null, applied: scope.applied, unfiltered_sections: [...(scope.unfiltered_sections ?? [])] },
+  };
+}
+
+/**
+ * Every scoped read of `readRoutes` answering with its fixture and the given `scope` (what the backend would say for that
+ * project); `only` narrows it to some routes. The kill switch, `/api/me` and the by-id candidate keep their own answers.
+ */
+export function scopedReads(scope: Parameters<typeof withScope>[1], only?: (key: string) => boolean): Routes {
+  const out: Routes = {};
+  for (const [key, handler] of Object.entries(readRoutes())) {
+    const reads = key.startsWith("GET /api/") && !/\/api\/(me|csrf|kill-switch)$/.test(key) && !key.includes("/candidates/sha256");
+    if (!reads || (only !== undefined && !only(key))) continue;
+    out[key] = async (call) => json(200, withScope((await (await handler(call)).json()) as object, scope));
+  }
+  return out;
+}
+
+
+// ----------------------------------------------------------------------------- the detail screens and the links (Y18)
+
+/** Ids with the real shapes (what `links/resources.ts` accepts and the backend's detail routes validate). */
+export const REL_A = `rel-${"a".repeat(64)}`;
+export const REL_B = `rel-${"b".repeat(64)}`;
+export const PERMIT_A = "permit-0123456789abcdef";
+export const PERMIT_B = "permit-fedcba9876543210";
+export const JOB_A = "job-0123456789abcdef";
+export const ASYNC_JOB_A = "ij-0000000001-0000000001-000000001";
+export const BATCH_JOB_A = `bj-${"a".repeat(16)}`;
+export const REQUEST_A = "req-forecast";
+export const OP_A = `op-${"1".repeat(32)}`;
+
+const detailHeader = { schema_version: "factory.console.read/v1", generated_at: NOW, sources: [SOURCE] } as const;
+
+/** A row with the dimensions and values of a release record (the dashboard's `releases` section). */
+export function releaseRow(release = REL_A, over: Partial<Row["dimensions"]> = {}): Row {
+  return row("row-0000000000r1", {
+    section: "releases",
+    family: "release",
+    dimensions: { case: "anomaly", release_id: release, candidate: DIGEST_A, permit_id: PERMIT_A, current: "yes", ...over },
+    values: [measured("route_generation", 2, "generation"), measured("candidate_model", "iforest", "model_id")],
+  });
+}
+
+export function operationRow(): Row {
+  return row("row-0000000000o1", {
+    section: "releases",
+    family: "release",
+    dimensions: { op_id: OP_A, case: "anomaly", kind: "deploy", state: "completed", from_release: REL_B, to_release: REL_A, candidate: DIGEST_A, permit_id: PERMIT_A },
+    values: [measured("from_generation", 1, "generation"), measured("to_generation", 2, "generation")],
+  });
+}
+
+export function permitRow(permit = PERMIT_A): Row {
+  return row("row-0000000000p1", {
+    section: "permits",
+    family: "release",
+    dimensions: { permit_id: permit, case: "anomaly", candidate: DIGEST_A, status: "used", used_by_release: REL_A },
+    values: [measured("validity_s", 3600, "s")],
+  });
+}
+
+export function routeRow(role: "current" | "retained" = "current", release = REL_A): Row {
+  return row(role === "current" ? "row-0000000000q1" : "row-0000000000q2", {
+    section: "routes",
+    family: "release",
+    dimensions: { case: "anomaly", role, release_id: release, candidate: DIGEST_A },
+    values: [measured("route_generation", 2, "generation")],
+  });
+}
+
+export function caseDetail(name: CaseName = "anomaly", over: Partial<CaseDetail> = {}): CaseDetail {
+  const item = cases().items.find((i) => i.case === name) ?? cases().items[0];
+  if (item === undefined) throw new Error("no case");
+  return {
+    ...detailHeader,
+    item: {
+      ...item,
+      baseline_model: measured("baseline_model", "robust-distance", "model_id"),
+      comparison_models: [measured("comparison_model", "iforest", "model_id")],
+    },
+    routes: [routeRow()],
+    releases: [releaseRow()],
+    releases_more: false,
+    candidates: [candidateItem({ model_id: "iforest" }), candidateItem({ candidate: DIGEST_C, model_id: "robust-distance" })],
+    candidates_more: true,
+    workflows: [workflow({ workflow_id: WORKFLOW_ID_B, case: "anomaly" })],
+    workflows_more: false,
+    loops: [loopItem()],
+    loops_more: false,
+    ...over,
+  };
+}
+
+export function releaseDetail(release = REL_A, over: Partial<ReleaseDetail> = {}): ReleaseDetail {
+  return {
+    ...detailHeader,
+    release,
+    entry: releaseRow(release),
+    case: "anomaly",
+    candidate: DIGEST_A,
+    permit: PERMIT_A,
+    slot: "current",
+    operations: [operationRow()],
+    operations_more: false,
+    routes: [routeRow(), routeRow("retained", REL_B)],
+    permit_entry: permitRow(),
+    permit_read: "found",
+    async_jobs: [ASYNC_JOB_A],
+    batch_jobs: [BATCH_JOB_A],
+    jobs_more: false,
+    ...over,
+  };
+}
+
+export function permitDetail(permit = PERMIT_A, over: Partial<PermitDetail> = {}): PermitDetail {
+  return { ...detailHeader, permit, entry: permitRow(permit), operations: [operationRow()], operations_more: false, releases: [releaseRow()], releases_more: false, candidate: DIGEST_A, case: "anomaly", ...over };
+}
+
+export function workflowDetail(item: WorkflowItem = workflow(), over: Partial<WorkflowDetail> = {}): WorkflowDetail {
+  return {
+    ...detailHeader,
+    item,
+    temporal: { server: "stopped", ui_url: null, note: "the Temporal server is not running: workflow history is not live" },
+    stage_jobs: [JOB_A],
+    experiment_loops: [`exploop-${REQUEST_A}-1`],
+    ...over,
+  };
+}
+
+export function experimentDetail(request = REQUEST_A, over: Partial<ExperimentDetail> = {}): ExperimentDetail {
+  return {
+    ...detailHeader,
+    case: "forecast",
+    request_state: "Frozen",
+    created_at: NOW,
+    updated_at: NOW,
+    loops: [loopItem({ loop_id: `exploop-${request}-1` })],
+    searches: [search({ loop_id: `exploop-${request}-1` })],
+    budget: [row("row-0000000000b2", { section: "budget", family: "budget", dimensions: { dimension: "trials" }, values: [measured("limit", 10, "trials"), measured("committed", 3, "trials")] })],
+    workflows: [WORKFLOW_ID],
+    optimism_notice: OPTIMISM,
+    ...over,
+  };
+}
+
+export function jobDetail(kind: "ledger" | "async" | "batch" = "ledger", over: Partial<JobDetail> = {}): JobDetail {
+  const ledger = row("row-0000000000j1", {
+    dimensions: { job_id: JOB_A, operation: "train", case: "anomaly", state: "succeeded" },
+    values: [measured("attempt", 1, "count")],
+  });
+  return {
+    ...detailHeader,
+    kind,
+    ledger_job: kind === "ledger" ? ledger : null,
+    async_job: kind === "async" ? asyncJob({ job_id: ASYNC_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" }) : null,
+    batch_job: kind === "batch" ? batchJob({ job_id: BATCH_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" }) : null,
+    workflows: kind === "ledger" ? [WORKFLOW_ID] : [],
+    ...over,
+  };
+}
+
+/**
+ * A world in which every id a screen links to has a detail answer: the list screens show the real shapes of ids, the
+ * names of models of the case they belong to, and the detail routes answer for exactly those ids and no other (any
+ * other id is not scripted, so a link to it fails the test). The crawl of `links/crawl.test.tsx` follows every link of every screen in it.
+ */
+export function linkWorld(): Routes {
+  const ok = (body: unknown): Handler => () => json(200, body);
+  const flow = workflow({ workflow_id: WORKFLOW_ID, case: "fraud" });
+  const flowB = workflow({ workflow_id: WORKFLOW_ID_B, case: "anomaly" });
+  const world: Routes = {
+    "GET /api/cases": ok(caseWorld()),
+    "GET /api/candidates": ok(candidates([candidateItem({ model_id: "iforest" }), candidateItem({ candidate: DIGEST_C, model_id: "robust-distance" })])),
+    [`GET /api/candidates/${DIGEST_A}`]: ok(candidate(candidateItem({ model_id: "iforest" }), { releases: [releaseRow()], permits: [permitRow()] })),
+    [`GET /api/candidates/${DIGEST_C}`]: ok(candidate(candidateItem({ candidate: DIGEST_C, model_id: "robust-distance" }))),
+    "GET /api/releases": ok(releases({ items: [releaseRow()], routes: [routeRow(), routeRow("retained", REL_B)], ...{ total: measured("total", 1) } })),
+    "GET /api/releases/operations": ok(rowsPage([operationRow()])),
+    "GET /api/releases/permits": ok(rowsPage([permitRow(), permitRow(PERMIT_B)])),
+    "GET /api/ledger/jobs": ok(jobs([row("row-0000000000f1", { dimensions: { job_id: JOB_A, case: "anomaly", state: "running" }, values: [measured("age", 12, "s")] })])),
+    "GET /api/pipelines": ok(pipelines([flow, flowB])),
+    "GET /api/tuning": ok(searches([search()])),
+    "GET /api/development": ok(loops([loopItem(), loopItem({ loop_id: "devloop-K01-1", kind: "development", case: null, searched: false })])),
+    "GET /api/async-jobs": ok(asyncJobs([asyncJob({ job_id: ASYNC_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" })])),
+    "GET /api/batch-jobs": ok(batchJobs([batchJob({ job_id: BATCH_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" })])),
+    "GET /api/overview": ok(overview({ running: [row("row-000000000003", { section: "processes", dimensions: { job_id: JOB_A, case: "anomaly" }, values: [measured("pid", 4242, "pid")] })] })),
+    "GET /api/inference": ok(dashboardRows([row("row-0000000000e1", { section: "latency", family: "operational", dimensions: { case: "anomaly", candidate: DIGEST_A, release_id: REL_A }, values: [measured("inference_latency_p95", 12.5, "ms")] })])),
+    "GET /api/drift": ok(dashboardRows([row("row-0000000000e2", { section: "drift", family: "quality", dimensions: { case: "anomaly", candidate: DIGEST_A }, values: [measured("verdict", "no_drift", "status")] })])),
+    "GET /api/feedback": ok(dashboardRows([row("row-0000000000e3", { section: "labels", family: "quality", dimensions: { case: "anomaly" }, values: [notMeasured("coverage_due", "not_arrived", "ratio")] })])),
+    "GET /api/review-queue": ok(dashboardRows([row("row-0000000000e4", { section: "review", family: "human", dimensions: { case: "anomaly", candidate: DIGEST_A }, values: [measured("waiting", 4)] })])),
+    // the detail routes: exactly the ids the screens above show
+    ...Object.fromEntries((["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"] as const).map((name) => [`GET /api/cases/${name}`, ok(caseDetail(name))])),
+    [`GET /api/releases/${REL_A}`]: ok(releaseDetail(REL_A)),
+    [`GET /api/releases/${REL_B}`]: ok(releaseDetail(REL_B, { slot: "retained" })),
+    [`GET /api/permits/${PERMIT_A}`]: ok(permitDetail(PERMIT_A)),
+    [`GET /api/permits/${PERMIT_B}`]: ok(permitDetail(PERMIT_B)),
+    [`GET /api/pipelines/${WORKFLOW_ID}`]: ok(workflowDetail(flow)),
+    [`GET /api/pipelines/${WORKFLOW_ID_B}`]: ok(workflowDetail(flowB, { experiment_loops: [], stage_jobs: [] })),
+    [`GET /api/experiments/${REQUEST_A}`]: ok(experimentDetail(REQUEST_A)),
+    [`GET /api/jobs/${JOB_A}`]: ok(jobDetail("ledger")),
+    [`GET /api/jobs/${ASYNC_JOB_A}`]: ok(jobDetail("async")),
+    [`GET /api/jobs/${BATCH_JOB_A}`]: ok(jobDetail("batch")),
+  };
+  return world;
+}
+
+/** The six cases with models that belong to them (so the model links of the Cases screen are links). */
+function caseWorld(): Cases {
+  const base = cases();
+  return {
+    ...base,
+    items: base.items.map((item) =>
+      item.case === "anomaly"
+        ? {
+            ...item,
+            baseline_model: measured("baseline_model", "robust-distance", "model_id"),
+            comparison_models: [measured("comparison_model", "iforest", "model_id")],
+          }
+        : item,
+    ),
+  };
+}
+
+/**
+ * `linkWorld()` as the backend answers it for the Project and Model of each request: a list says it was filtered to what
+ * was asked (the overview and the budget say `global` and echo it, and `none` when nothing was asked), and a detail answer
+ * carries no scope, as a `by_id` answer does not.
+ */
+export function linkWorldScoped(): Routes {
+  const world = { ...readRoutes(), ...linkWorld() };
+  const out: Routes = {};
+  for (const [key, handler] of Object.entries(world)) {
+    const path = key.replace(/^GET /, "");
+    const scoped = /^\/api\/(?:cases|candidates|releases|releases\/operations|releases\/permits|releases\/experiments|inference|drift|feedback|review-queue|ledger\/jobs|pipelines|tuning|development|async-jobs|batch-jobs)$/.test(path);
+    const whole = /^\/api\/(?:overview|ledger\/budget)$/.test(path);
+    out[key] =
+      scoped || whole
+        ? async (call) => {
+            const params = new URLSearchParams(call.url.split("?")[1] ?? "");
+            const project = (params.get("project") ?? null) as CaseName | null;
+            const model = (params.get("model") ?? null) as ModelId | null;
+            const applied = whole ? "global" : project === null ? "none" : "filtered";
+            return json(200, withScope((await (await handler(call)).json()) as object, { applied, project, model }));
+          }
+        : handler;
+  }
+  return out;
 }

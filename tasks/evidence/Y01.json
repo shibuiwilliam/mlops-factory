@@ -2,13 +2,13 @@
   "schema_version": "factory.evidence/v1",
   "task": "Y01",
   "kind": "verify",
-  "task_spec_digest": "sha256:211b1399632f7020527850faeb9c0afb5a6b555762adaba2932cc2ee33f08d7b",
-  "source_digest": "sha256:54c4496a38e2d741cb3033bb6b820b96d292c006d8de30f44de54389eca808b5",
-  "code_digest": "sha256:481ed8bf73de3dcf903b147179d57a7601496d82305408851b6158ded78e3f87",
-  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "task_spec_digest": "sha256:970de1a0e590923bd442662d7e5e67fd3d780d77909443020636d63a4cdd7717",
+  "source_digest": "sha256:ea450511bdb535df56d63bd1ab54095b0866e0c26d5b8e740199f645647e6eb6",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
   "git_dirty": true,
-  "started_at": "2026-11-20T13:19:07.737605Z",
-  "ended_at": "2026-11-20T13:19:11.817545Z",
+  "started_at": "2026-11-26T13:10:11.746215Z",
+  "ended_at": "2026-11-26T13:10:18.743142Z",
   "commands": [
     {
       "name": "pytest",
@@ -25,43 +25,43 @@
         "4",
         "tests/unit/test_y01_console_security.py",
         "tests/integration/test_y01_console_app.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmplkccja42/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpxmz98kbx/report-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 3.79,
-      "log_ref": ".factory/evidence/Y01/logs/20261120T131907737605-bad207c3-0-pytest.log"
+      "duration_seconds": 6.63,
+      "log_ref": ".factory/evidence/Y01/logs/20261126T131011746215-170b81a2-0-pytest.log"
     }
   ],
   "scenarios": [
     {
       "id": "Y01-S1",
       "status": "pass",
-      "tests_matched": 108,
-      "tests_passed": 108,
+      "tests_matched": 82,
+      "tests_passed": 82,
       "not_passed": [],
       "unmatched_checks": []
     },
     {
       "id": "Y01-S2",
       "status": "pass",
-      "tests_matched": 108,
-      "tests_passed": 108,
+      "tests_matched": 82,
+      "tests_passed": 82,
       "not_passed": [],
       "unmatched_checks": []
     },
     {
       "id": "Y01-S3",
       "status": "pass",
-      "tests_matched": 106,
-      "tests_passed": 106,
+      "tests_matched": 125,
+      "tests_passed": 125,
       "not_passed": [],
       "unmatched_checks": []
     },
     {
       "id": "Y01-S4",
       "status": "pass",
-      "tests_matched": 106,
-      "tests_passed": 106,
+      "tests_matched": 125,
+      "tests_passed": 125,
       "not_passed": [],
       "unmatched_checks": []
     }
@@ -71,9 +71,9 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 3.959,
-    "cpu_seconds": 10.13,
-    "tests": 214.0
+    "wall_seconds": 6.867,
+    "cpu_seconds": 18.473,
+    "tests": 207.0
   },
   "selection": [
     {
@@ -92,5 +92,5 @@
   ],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/Y01/verify-20261120T131911817545Z-3d366904.json"
+  "local_evidence_ref": ".factory/evidence/Y01/verify-20261126T131018743142Z-d019aa7c.json"
 }

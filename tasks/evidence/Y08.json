@@ -2,13 +2,13 @@
   "schema_version": "factory.evidence/v1",
   "task": "Y08",
   "kind": "verify",
-  "task_spec_digest": "sha256:5aa2915d47957ce8e0643a0a927b815b1d90221a082a612c92c0f728807f28d0",
-  "source_digest": "sha256:ed53c0be706c0aa78ee180b5a9bd8da2b818dfb89dc224eb484a24c4e66f4d77",
-  "code_digest": "sha256:c48aa628bdfba6d789c4f2d0b082cd5f558daea5ba3b2d054430e506ecc9cd63",
-  "git_head": "890dc82df5e675e3fa3c33c9a3eeded1bad19e40",
+  "task_spec_digest": "sha256:ac9483e77678f3c260936fc9fce200a5cd33362e1434334eaa15ac5f43aaba17",
+  "source_digest": "sha256:5d5d5f14e0a8b89971c016d14d794833c0de6f43305f084c29c73970abbb9635",
+  "code_digest": "sha256:e6bf8b3f2876f5317eb7436e4114056afb364fe4e11cfa855b2b664dc460a4af",
+  "git_head": "e2b29f6201a9bd40444e30b4d2fca07372afa578",
   "git_dirty": true,
-  "started_at": "2026-11-23T02:55:10.007061Z",
-  "ended_at": "2026-11-23T02:55:44.084353Z",
+  "started_at": "2026-11-26T13:23:02.545656Z",
+  "ended_at": "2026-11-26T13:23:22.026024Z",
   "commands": [
     {
       "name": "pytest",
@@ -30,11 +30,11 @@
         "tests/integration/test_y02_read_api.py",
         "tests/unit/test_y06_actions.py",
         "tests/integration/test_y06_actions.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpefpwe6fn/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpak3wg4xb/report-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 33.424,
-      "log_ref": ".factory/evidence/Y08/logs/20261123T025510007061-bcb60e0b-0-pytest.log"
+      "duration_seconds": 19.002,
+      "log_ref": ".factory/evidence/Y08/logs/20261126T132302545656-c04e2256-0-pytest.log"
     }
   ],
   "scenarios": [
@@ -49,16 +49,16 @@
     {
       "id": "Y08-S2",
       "status": "pass",
-      "tests_matched": 55,
-      "tests_passed": 55,
+      "tests_matched": 34,
+      "tests_passed": 34,
       "not_passed": [],
       "unmatched_checks": []
     },
     {
       "id": "Y08-S3",
       "status": "pass",
-      "tests_matched": 68,
-      "tests_passed": 68,
+      "tests_matched": 47,
+      "tests_passed": 47,
       "not_passed": [],
       "unmatched_checks": []
     }
@@ -69,9 +69,9 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 33.863,
-    "cpu_seconds": 109.054,
-    "tests": 396.0
+    "wall_seconds": 19.345,
+    "cpu_seconds": 59.284,
+    "tests": 335.0
   },
   "selection": [
     {
@@ -100,5 +100,5 @@
   ],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/Y08/verify-20261123T025544084353Z-e90c3ffb.json"
+  "local_evidence_ref": ".factory/evidence/Y08/verify-20261126T132322026024Z-0534b634.json"
 }
