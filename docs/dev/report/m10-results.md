@@ -93,7 +93,7 @@ Y26とY29、Y25とY30は、計画の後に実装の都合で分けた（画面�
 
 ## 8 commit・push
 
-この節は、commitとpushの後に追記する（結果はgitが正本）。
+M10の変更は、ブランチ`implementation/m0-m8`にcommit `6ebed10`として記録し、`origin`へpushした（依頼者の指示、2026-11-28。M9は`94db067`）。結果の正本はgit。この記録を足す編集は、bookkeepingだけなので、T10の証拠（code digest）は変わらない。
 
 ## 9 H13・K10の後に残したもの
 
