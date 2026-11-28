@@ -16,6 +16,8 @@ depends_on:
 - K09
 - H13
 - K10
+- K11
+- K12
 status: done
 kind: regression
 owner_role: agent

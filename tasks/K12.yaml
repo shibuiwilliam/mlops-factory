@@ -1,0 +1,59 @@
+# Task K12 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K12
+title: コンソールのスクリーンショットと操作の解説（console.md）
+milestone: M10
+depends_on:
+- K10
+- H13
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/user/guides/console.md
+- docs/user/guides/images/console/*.png
+- scripts/dev/capture_console_screenshots.py
+- console/scripts/screenshots.mjs
+- docs/dev/runbooks/console-screenshots.md
+- tests/unit/test_k12_console_screenshots.py
+- tests/unit/test_k07_m9_docs.py
+inputs:
+- docs/dev/plan/m10.md
+- docs/user/guides/console.md
+- src/mlops_factory/console/e2echeck.py
+- console/e2e/env.ts
+- console/e2e/helpers.ts
+- console/e2e/playwright.config.ts
+- docs/design/17-management-console.md
+outputs:
+- コンソールの画面のスクリーンショット（PNG。e2eのfixtureの合成データ。撮影の道具で再生成できる）
+- console.mdの操作の解説（起動から、画面の見方、Projectとモデルの選択、説明チップ、言語の切替え、操作の確認の段まで。画像つき）
+- 撮影の道具と、その手順（生データ・秘密の文字列が画面に無いことを撮影の前に確かめる）
+acceptance_scenarios:
+- id: K12-S1
+  description: 画像が実在し、PNGとして読め、大きさが上限内で、console.mdから代替文字つきで参照され、使われない画像が無い。fixtureの合成データであることをconsole.mdが述べ、撮影の道具が存在し、撮影の前にcanaryの不在を確かめる
+  checks:
+  - tests/unit/test_k12_console_screenshots.py
+- id: K12-S2
+  description: K07のconsole.mdの試験が、直した後も通る
+  checks:
+  - tests/unit/test_k07_m9_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k12_console_screenshots.py
+  - tests/unit/test_k07_m9_docs.py
+  - tests/unit/test_docs_layout.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-28に追加（依頼者の指示）。画像はfixtureの合成データであり、実データの画面ではない。撮影はChromium（取得済みのr1254）を使い、取得はしない
+- 状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/K12.json

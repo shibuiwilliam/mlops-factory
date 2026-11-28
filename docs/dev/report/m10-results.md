@@ -1,6 +1,6 @@
 # M10の結果：Claude Codeを主な入口にする・コンソールの英日切替・全体像の2文書
 
-> **M10の全taskはdoneで、全件回帰T10も合格した（2026-11-28）。** 状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`。この記録の日付は2026-11-28。状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`、一覧は[status.md](../plan/status.md)。この文書は状態を断定せず、実装した範囲・まだの範囲・限界を述べる。計画は[m10.md](../plan/m10.md)、決定は[ADR-0074](../adr/0074-claude-code-first-and-console-i18n.md)。
+> **M10の全task（K11・K12を含む）はdoneで、全件回帰T10も合格した（2026-11-28、K11・K12の後の最終）。** 状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`。この記録の日付は2026-11-28。状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`、一覧は[status.md](../plan/status.md)。この文書は状態を断定せず、実装した範囲・まだの範囲・限界を述べる。計画は[m10.md](../plan/m10.md)、決定は[ADR-0074](../adr/0074-claude-code-first-and-console-i18n.md)。
 
 ## 1 依頼
 
@@ -27,6 +27,8 @@
 | K09 | `ARCHITECTURE.md`と`MLOPS_FACTORY.md` | done |
 | H13 | 回帰taskのverify共通期限を3600秒にする（ADR-0075） | done |
 | K10 | 文書の不整合の修正 | done |
+| K11 | 6文書の図解（Mermaid）と読みやすさの改善。READMEの現状の節を削除 | done |
+| K12 | コンソールのスクリーンショット（15枚）と操作の解説 | done |
 | T10 | M10の全件回帰 | done（合格。証拠`tasks/evidence/T10.json`） |
 
 「done」は、`make verify TASK=<ID>`が通り、`factory task done`が`tasks/<ID>.yaml`に記録したものだけを指す。証拠は`tasks/evidence/<ID>.json`。H13・K10は、T10の最初の実行で見つかったことと依頼者の指示（2026-11-28）で足したtaskである。
@@ -57,6 +59,7 @@ Y26とY29、Y25とY30は、計画の後に実装の都合で分けた（画面�
 | `factory check`の単独実行 | 終了コード0（445秒）。ruff-format・ruff-lint・mypy・schema-drift・pytest-fast（443秒）が通る | |
 | **`make verify TASK=T10` 6回目（失敗）** | **試験は全て通った**：pytest 6541件、終了コード0（1355.6秒）。T10-S1 4058/4058、S2 2228/2228、S3 87/87、S4 168/168。**`factory check`が共通期限の残り444.4秒で終了コード124（期限切れ）**。`factory check`は単独では通る（445秒） | 失敗の理由は**期限だけ**：pytest 1355.6秒＋`factory check`約445秒＝約1800秒で、共通期限1800秒に収まらない。期限は保護pathで、延長は人の決定。証拠`.factory/evidence/T10/verify-20261127T223244053078Z-eca9d32a.json`（`status=fail`）。**T10は合格していないので、doneにしていない** |
 | **`make verify TASK=T10` 7回目（合格）** | **pass**：pytest全件・終了コード0（1492.2秒）、`factory check`終了コード0（540.6秒）、T10-S1 4183/4183・S2 2228/2228・S3 87/87・S4 168/168。実行は2026-11-27T23:38〜2026-11-28T00:12Z（wall 2034秒）。回帰taskの共通期限3600秒（H13・ADR-0075）の下で行った | 合計約2033秒は旧い共通期限1800秒に収まらない。したがって期限の延長が必要だった。証拠`.factory/evidence/T10/verify-20261128T001218506170Z-fd32572d.json`、`tasks/evidence/T10.json` |
+| **`make verify TASK=T10` 8回目（合格。K11・K12の後の最終）** | **pass**：pytest全件・終了コード0（1927.8秒）、`factory check`終了コード0（698.4秒）、T10-S1 4242/4242・S2 2228/2228・S3 87/87・S4 168/168。実行は2026-11-28、回帰taskの共通期限3600秒の下（合計約2626秒） | K11・K12の文書・画像・試験の追加の後なので、7回目の証拠は古くなった（ADR-0064）。証拠`tasks/evidence/T10.json` |
 
 
 ## 5 この過程で見つけた不具合と修正
@@ -81,7 +84,7 @@ Y26とY29、Y25とY30は、計画の後に実装の都合で分けた（画面�
 - **プロンプトの例**（K08で文書に入れる予定）は書き方の型で、Claude Codeの応答は確認していない（ADR-0074の限界）。
 - **T10の期限**：全件回帰の1800秒の期限に対し、M9のT09は約1490秒だった。M10は検査が増えたので余裕が小さいおそれがある。期限は保護pathで、延長は人の決定。
 - **未コミット**：M9の変更は`94db067`でコミット・pushした。M10の変更は未コミット。
-- **T10の経過**：試みは7回（期限切れ、試験1件失敗、未実行（負荷）、試験1件失敗＋ruff、試験1件失敗、期限切れのみ、合格）。見つかった不具合はすべて直した（§5）。**pytest約1492秒＋`factory check`約541秒＝約2033秒で、旧い共通期限1800秒には収まらなかった。** 依頼者の決定で、回帰taskの共通期限を3600秒にした（H13、[ADR-0075](../adr/0075-regression-verify-deadline.md)。featureは1800秒のまま）。負荷の高い機械では3600秒でも足りない可能性があり、静かな機械で単独で実行する。`factory check`の`pytest-fast`（約443秒）が全件のpytestと重複しているかは、見直していない。
+- **T10の経過**：試みは7回（期限切れ、試験1件失敗、未実行（負荷）、試験1件失敗＋ruff、試験1件失敗、期限切れのみ、合格）。見つかった不具合はすべて直した（§5）。**pytest約1492秒＋`factory check`約541秒＝約2033秒（K11・K12の後の最終は約2626秒）で、旧い共通期限1800秒には収まらなかった。** 依頼者の決定で、回帰taskの共通期限を3600秒にした（H13、[ADR-0075](../adr/0075-regression-verify-deadline.md)。featureは1800秒のまま）。負荷の高い機械では3600秒でも足りない可能性があり、静かな機械で単独で実行する。`factory check`の`pytest-fast`（約443秒）が全件のpytestと重複しているかは、見直していない。
 - **失敗した1件の見逃し**：Y25〜Y30の各`verify`は各taskのtest fileだけを実行するため、他のtest file（Y04）に残った古い期待は、全件回帰（T10）まで見つからなかった。回帰taskを分ける設計（ADR-0033）が、期待どおりに働いた例。
 - **K08・K09の限界**：プロンプトの例は書き方の型で、Claude Codeの実際の応答は確認していない。文書の記述は、実コード（`policy`・`acceptance`・booster候補・再試行）と照合した。`acceptance-walkthrough.md`の§3.1の○と`getting-started.md:192`の記述の食い違い、`README.md`の印の定義の2行の例外、根拠の無い`開発者向け`タグの行、`orchestration`・`console`・`backends`・`pipelines`の`__init__.py`に残る「Skeleton only」「DVC pipelines」のdocstring、再試行の既定（非同期推論は4回、state-machinesは「最大2」）の不整合は、人の判断に残した。
 

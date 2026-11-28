@@ -8,7 +8,7 @@
 
 全体像から読むなら [MLOPS_FACTORY.md](../MLOPS_FACTORY.md)（機械学習の開発の流れ、自動で行うことと人が決めること、各段階の証拠、できないこと）。
 
-1. [README](../README.md)：何ができるか、動かし方、現状と限界。
+1. [README](../README.md)：何ができるか、動かし方、確認状況の印。できないことと確認していないことは、[全体像](../MLOPS_FACTORY.md)の 6 章。
 2. [はじめて使う](user/guides/getting-started.md)：必要なもの、用語、最初の 30 分の手順、よくあるエラー。
 3. [サンプルを動かす](user/guides/samples.md)：6 ケースの小さな確認、`make demo` の待機、結果の読み方、通しの例。
 4. [ケース別の手順書](user/guides/cases/README.md)：6ケースの構築・学習・評価・実行・停止・削除（Claude Code 併用）。

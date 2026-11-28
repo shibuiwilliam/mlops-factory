@@ -2,13 +2,13 @@
   "schema_version": "factory.evidence/v1",
   "task": "T10",
   "kind": "verify",
-  "task_spec_digest": "sha256:18aef361799596903675fd0a83cb0d0943950838e50ec04e9f02e16c3478cfaa",
-  "source_digest": "sha256:d42435b2acaee02ad007eca8b32b6b8b2c20a65002778adeb7d68196e113be12",
-  "code_digest": "sha256:8fd435ef1f00dc44d91bbe1eda919b583254a92edf9a27a02aee2b35846678ad",
-  "git_head": "94db067f45a468b9599ec51092abdeb0a40731b1",
+  "task_spec_digest": "sha256:25d0085c791ce3b36f7843b9e6e74e228453cf260b03a05dc6f750191382962a",
+  "source_digest": "sha256:6bf2b696c848b33898adfbdfedeb17e7ad3b4156f7d024a6ddbf92912de2f690",
+  "code_digest": "sha256:76441889066fed5cd42d05bdc7a402b97509a1356b3fda72dc062c24dde1da5f",
+  "git_head": "fedefc839bc85bfef3e4f8a21caaee159def83dd",
   "git_dirty": true,
-  "started_at": "2026-11-27T23:38:24.315902Z",
-  "ended_at": "2026-11-28T00:12:18.506170Z",
+  "started_at": "2026-11-28T01:21:23.261312Z",
+  "ended_at": "2026-11-28T02:05:10.516500Z",
   "commands": [
     {
       "name": "pytest (offline, all tiers)",
@@ -24,11 +24,11 @@
         "-n",
         "8",
         "tests",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpeomngii5/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmprs2jt_ev/report-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 1492.229,
-      "log_ref": ".factory/evidence/T10/logs/20261127T233824315902-4d622687-0-pytest-offline-all-tiers-.log"
+      "duration_seconds": 1927.789,
+      "log_ref": ".factory/evidence/T10/logs/20261128T012123261312-ebb8a605-0-pytest-offline-all-tiers-.log"
     },
     {
       "name": "factory check (format, lint, types, schema drift)",
@@ -41,16 +41,16 @@
         "8"
       ],
       "exit_code": 0,
-      "duration_seconds": 540.64,
-      "log_ref": ".factory/evidence/T10/logs/20261127T233824315902-4d622687-1-factory-check-format-lint-types-schema-drift-.log"
+      "duration_seconds": 698.435,
+      "log_ref": ".factory/evidence/T10/logs/20261128T012123261312-ebb8a605-1-factory-check-format-lint-types-schema-drift-.log"
     }
   ],
   "scenarios": [
     {
       "id": "T10-S1",
       "status": "pass",
-      "tests_matched": 4183,
-      "tests_passed": 4183,
+      "tests_matched": 4242,
+      "tests_passed": 4242,
       "not_passed": [],
       "unmatched_checks": []
     },
@@ -91,16 +91,18 @@
     "K08": "done",
     "K09": "done",
     "H13": "done",
-    "K10": "done"
+    "K10": "done",
+    "K11": "done",
+    "K12": "done"
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 2034.03,
-    "cpu_seconds": 16367.821,
-    "tests": 6666.0
+    "wall_seconds": 2627.083,
+    "cpu_seconds": 17923.934,
+    "tests": 6725.0
   },
   "selection": [],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/T10/verify-20261128T001218506170Z-fd32572d.json"
+  "local_evidence_ref": ".factory/evidence/T10/verify-20261128T020510516500Z-da20e919.json"
 }

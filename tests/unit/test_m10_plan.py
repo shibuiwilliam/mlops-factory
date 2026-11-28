@@ -14,7 +14,23 @@ from mlops_factory.harness.tasks import all_tasks
 ROOT = Path(__file__).resolve().parents[2]
 TASKS = all_tasks(ROOT)
 M10 = {i: t for i, t in TASKS.items() if t.milestone == "M10"}
-EXPECTED = {"H12", "Y24", "Y25", "Y26", "Y27", "Y28", "Y29", "Y30", "K08", "K09", "H13", "K10", "T10"}
+EXPECTED = {
+    "H12",
+    "Y24",
+    "Y25",
+    "Y26",
+    "Y27",
+    "Y28",
+    "Y29",
+    "Y30",
+    "K08",
+    "K09",
+    "H13",
+    "K10",
+    "K11",
+    "K12",
+    "T10",
+}
 
 
 def test_task_files_match_the_plan_document() -> None:

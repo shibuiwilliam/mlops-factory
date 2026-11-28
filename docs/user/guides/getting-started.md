@@ -11,6 +11,47 @@ MLOps Factory を初めて使う人のための手順です。Mac で、6 ケー
 
 各手順の印は次の意味です（◎ 実行、○ 記録、△ 記述）。定義は [README の確認状況の印](../../../README.md#確認状況の印) にあります。○ は、実機確認の記録で実行したもの（fixture の project、ネットワークを使わない設定）。△ は未確認で、理由を書いています（開発者向け：[実機確認の記録](../../dev/report/m7-usage-check.md)）。
 
+## この文書の進め方
+
+手順は 1 から 11 の順に進みます。ネットワークが要るのは、手順 2 と 5 だけです。図の 1 は手順の流れ、図の 2 は、あなた・Claude Code・CLI・台帳の関係です。
+
+```mermaid
+flowchart TB
+    S1["1 診断（ネットワーク不要）"]
+    S2["2 環境の構築（ネットワークが要る）"]
+    S3["3 高速検査（開発者が使う。利用者は省略できる）"]
+    S4["4 小さな縦断確認（合成の小さな fixture）"]
+    S5["5 1 ケースのデータ取得（ネットワークが要る）"]
+    S6["6 学習"]
+    S7["7 候補の固定"]
+    S8["8 候補の検査と由来"]
+    S9["9 1 候補を起動（端末を 2 つ使う）"]
+    S10["10 予測を送る（端末 B）"]
+    S11["11 停止"]
+    S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8 --> S9 --> S10 --> S11
+```
+
+図 1 は、手順の順序です。ネットワークを使うのは 2 と 5 だけです。手順 3 は、MLOps Factory の開発者が使う検査で、利用者は省略できます。
+
+図 2 は、あなた・Claude Code・CLI・台帳の関係です。受入評価と permit の発行は、あなたの端末で行い、Claude Code には頼みません。
+
+```mermaid
+sequenceDiagram
+    participant U as あなた
+    participant CC as Claude Code（主な入口）
+    participant CLI as factory CLI（補助）
+    participant LG as 台帳と .factory
+    U->>CC: 型の依頼を自然文で出す
+    CC->>CLI: 診断・検査・学習・候補の固定を実行
+    CLI->>LG: 状態と証拠を記録
+    CLI-->>CC: 終了コードと要約
+    CC-->>U: 終了コードと要約を報告
+    Note over U,LG: あなたの端末で行う（Claude Code には頼まない）
+    U->>CLI: 受入評価（--actor に自分の id）
+    U->>CLI: permit の発行（操作者の token を隠し入力）
+    CLI->>LG: permit と監査の記録
+```
+
 ## 0. 先に知っておくこと
 
 - **検証用のシステムです。** 本番の銀行取引、設備制御、医療判断、個人への処分には使いません。
@@ -291,6 +332,22 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 | 終了コード 77（`stopped`） | 77 | kill switch が有効です（`make demo` の起動時）。原因を確かめ、`uv run factory resume --reason "<理由>"` で解除します。実験・探索のループの kill switch による停止は 75 です |
 
 ## 7. どこに何が残るか
+
+`.factory/` の中身を、消さないもの（証拠）と作り直せるもの（派生物）に分けて示します。`assets/assets.lock.json` は `.factory/` の外（リポジトリの資産台帳）にあるため、図には入れていません。この図は分類の図で、項目どうしに順序や流れはありません。場所の詳細は下の表にあります。
+
+```mermaid
+flowchart LR
+    subgraph KEEP["消さない（証拠）"]
+        CTL["control.sqlite（台帳。予算・承認・監査）"]
+        OBJ["objects の sha256（固定した候補と評価報告）"]
+        MLF["mlflow と temporal（実験の記録と履歴）"]
+    end
+    subgraph REBUILD["作り直せる（派生物）"]
+        WRK["work の各ケース（学習の作業場所）"]
+        DAT["data の raw と manifests（make fetch で取り直す）"]
+        REP["reports（dashboard などの出力）"]
+    end
+```
 
 | 場所 | 中身 | 注意 |
 |---|---|---|

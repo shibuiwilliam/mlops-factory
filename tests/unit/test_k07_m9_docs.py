@@ -334,7 +334,10 @@ def test_the_stale_check_really_meets_the_old_words_in_marked_sentences() -> Non
     things."""
     exempt = sum(stale_problems(text(p), rel(p))[1] for p in STALE_SCOPE)
     assert exempt >= 15, exempt
-    for needle in ("--require-login", "/api/session", "M8時点の記述（M9で廃止）"):
+    # The marker "M8時点の記述（M9で廃止）" was only in README's "現在の状態" section, which was removed
+    # on the user's request (K11): no document keeps a marked old statement under that marker any more,
+    # so it is no longer demanded here. The two removed things below, and the exempt count, still are.
+    for needle in ("--require-login", "/api/session"):
         assert any(needle in text(p) for p in STALE_SCOPE), needle
 
 

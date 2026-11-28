@@ -7,10 +7,19 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 > [!IMPORTANT]
 > Claude Code が毎回読む短い開発契約は [CLAUDE.md](CLAUDE.md) です。この文書は人向けの案内で、契約と矛盾する場合は [CLAUDE.md](CLAUDE.md) とその先の詳細文書が正本です。**未実装のものを実装済み・実測済みと報告しません。** 状態の正本は `tasks/<ID>.yaml` と `tasks/evidence/<ID>.json` で、会話での「完了」は根拠になりません。
 
+## この文書の読み方
+
+- この文書は、MLOps Factory を開発する人（と Claude Code）の入口です。利用者は [README.md](README.md) から始めてください。
+- 今どこまで終わっているかは、「状態の見方」を読みます。この文書は状態を主張しません。
+- 1 つのタスクの進め方は「タスク駆動の進め方」の図、並列の作業は「並列開発」の図から読むと分かりやすいです。
+- 検査の階層は「検査の階層」の図、保護 path は「動かしてはいけないもの」の図にあります。
+- 文中の命令は、そのまま打てる形で書いています（`make` と `uv run`）。
+
 ## 目次
 
+- [この文書の読み方](#この文書の読み方)
 - [最初に読むもの](#最初に読むもの)
-- [現在の状態](#現在の状態)
+- [状態の見方](#状態の見方)
 - [開発環境](#開発環境)
 - [タスク駆動の進め方](#タスク駆動の進め方)
 - [検査の階層](#検査の階層)
@@ -30,31 +39,40 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 | 順 | 文書 | 何がわかるか |
 |---|---|---|
 | 1 | [CLAUDE.md](CLAUDE.md) | 常に守る開発契約（作業の進め方、制約、入口のコマンド） |
-| 2 | [docs/dev/PLAN.md](docs/dev/PLAN.md) | 実装計画の索引、マイルストーン（M0〜M7）、タスク一覧 |
-| 3 | [docs/dev/handoff/](docs/dev/handoff/) | 最新の引継ぎ：状態、未解決、次の操作（[2026-11-23](docs/dev/handoff/2026-11-23.md)、前日：[2026-11-22](docs/dev/handoff/2026-11-22.md)） |
+| 2 | [docs/dev/PLAN.md](docs/dev/PLAN.md) | 実装計画の索引、マイルストーン（M0〜M10）、タスク一覧 |
+| 3 | [docs/dev/handoff/](docs/dev/handoff/) | 最新の引継ぎ（[2026-11-27-m10](docs/dev/handoff/2026-11-27-m10.md)）：状態、未解決、次の操作 |
 | 4 | [docs/dev/plan/status.md](docs/dev/plan/status.md) | タスク状態の一覧（生成物） |
 | 5 | `tasks/<ID>.yaml`、[docs/dev/plan/](docs/dev/plan/) | 対象タスクの入力・完了条件・検証コマンド、マイルストーン別の詳細（M7 は [m7.md](docs/dev/plan/m7.md)） |
 | 6 | [docs/design/](docs/design/01-purpose.md) | 仕様の正本（利用者も参照する） |
 | 7 | [docs/dev/adr/](docs/dev/adr/) | 設計判断の理由と検証。詳細設計を変えるときはここに残す（M7 の結果は ADR-0067〜0071 の「結果」節） |
-| 8 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md) | M7 の結果、測定値、限界、未解決の所見 |
+| 8 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md)、[m8](docs/dev/report/m8-results.md)、[m9](docs/dev/report/m9-results.md)、[m10](docs/dev/report/m10-results.md) | M7 から M10 の結果、測定値、限界、未解決の所見 |
 | 9 | [docs/dev/research/REPORT.md](docs/dev/research/REPORT.md) | 設計の根拠にした調査 |
 
 構成の全体像（層、依存の向き、データと証拠の流れ、状態機械、プロセスとポート、保護 path、拡張の入口、設計判断の索引）は [ARCHITECTURE.md](ARCHITECTURE.md) にあります。コードを読む前に、まずこの文書を読むと全体の地図になります。利用者に説明する全体像は [MLOPS_FACTORY.md](MLOPS_FACTORY.md) にあり、利用者向けの文書と食い違わないように、両方を合わせて直してください。
 
 文書の全体の地図は [docs/README.md](docs/README.md)、全ファイルの分類（利用・開発・共有・実行時）は [docs/dev/materials.md](docs/dev/materials.md) にあります。
 
-## 現在の状態
+## 状態の見方
 
-2026-11-26 時点です（一覧の正本は [status.md](docs/dev/plan/status.md)）。
+- **タスクの状態の正本**は、タスクごとの `tasks/<ID>.yaml` の `status` 欄です。完了の証拠は `tasks/evidence/<ID>.json` にあります。会話での「完了」は根拠になりません。
+- **一覧**は [docs/dev/plan/status.md](docs/dev/plan/status.md) です（生成物。`make status` で作り直します）。
+- **マイルストーンの結果と限界**は、報告にあります（[M7](docs/dev/report/m7-results.md)、[M8](docs/dev/report/m8-results.md)、[M9](docs/dev/report/m9-results.md)、[M10](docs/dev/report/m10-results.md)）。
+- **最新の引継ぎ**は [docs/dev/handoff/](docs/dev/handoff/) にあります。日付の新しいファイル（[2026-11-27-m10](docs/dev/handoff/2026-11-27-m10.md)）から読みます。
+- 計画の索引は [docs/dev/PLAN.md](docs/dev/PLAN.md) にあります。次の表は、マイルストーンが何であるかの一覧で、各行の内容は計画の内容です（達成の記録ではありません）。
 
-- **M0〜M6**：67 タスクが完了（M6 の全件回帰 T06 は 2026-11-19 に通過。1,283 件）。
-- **M7（基盤の刷新）**：28 タスクの **すべてが done**（証拠あり。K05 も done）。**T07（M7 の全件回帰）は 2026-11-23 に通過しました**（2 回目、終了コード 0、1036 秒。1 回目は失敗）。T07 の状態の正本は `tasks/T07.yaml`、結果は `tasks/evidence/T07.json` です。結果と限界は [m7-results.md](docs/dev/report/m7-results.md)。
-- M7 の内容：Temporal によるパイプライン（DVC は退役）、Optuna による探索（anomaly と forecast）、表形式モデル（fraud と forecast の XGBoost・LightGBM）、推論ライブラリの選定（`candidate.v2` の `inference_backend`）、`/v1/jobs`、バッチの workflow、管理コンソール（FastAPI と TypeScript）。
-- **M8（管理コンソールの閲覧を認証なしにする）**：H10・Y08・Y09・Y10・Y11 は done（Y11 は actor 未登録でも閲覧で起動する。2026-11-23 時点）。K06（文書）と T08（M8 の全件回帰）の状態の正本は `tasks/K06.yaml`・`tasks/T08.yaml`、結果は `tasks/evidence/<ID>.json` です（この文書は、その2つの状態を断定しません）。閲覧は認証なし（[ADR-0072](docs/dev/adr/0072-console-open-read.md)）。結果は [m8-results.md](docs/dev/report/m8-results.md)。
-- **M9（管理コンソールの使いやすさ。[ADR-0073](docs/dev/adr/0073-console-usability.md)、[m9.md](docs/dev/plan/m9.md)）**：H11・Y12〜Y20・Y22・Y23 は done（Y17・Y18・Y19 を含む。Y21 は取り下げ）。**ログインを廃止した**（actor の token を使う画面・`POST /api/session`・`--require-login` は無い。操作は起動時に決まる主体の役割で、認証なしに行う。permit はコンソールから外した）。T09（M9 の全件回帰）と K07（文書）の状態の正本は `tasks/T09.yaml`・`tasks/K07.yaml`、結果は `tasks/evidence/<ID>.json` です（この文書は 2 つの状態を断定しません。報告は [M9 の結果](docs/dev/report/m9-results.md)）。Y23 の実ブラウザ検査は通った（chromium r1254、26 検査。Firefox・WebKit は未確認）。結果は [ADR-0073 の結果](docs/dev/adr/0073-console-usability.md)。状態の正本は `tasks/<ID>.yaml`。
-- **M5 の候補は、コードに固定されている。** M7 のコード変更で、受入の sandbox は `candidate_code_changed` を返す。M5 では 6 ケースの受入評価を実行済み（すべて `inconclusive`、[ADR-0065](docs/dev/adr/0065-m5-results.md)）で、M7 は新しい受入評価を実行していない。M5 の候補で次の受入を行うかは人が決める（[引継ぎ](docs/dev/handoff/2026-11-22.md)の未解決 1）。
-- **人による review・承認は未実施**です。評価閾値と損失仮定は人の決定待ちです。
-- Git は初期 commit のままで、作業木の変更はコミットされていません。
+| マイルストーン | 内容（計画） | 計画の場所 |
+|---|---|---|
+| M0 | 実行可能な土台：環境、契約、開発ハーネス | [m0.md](docs/dev/plan/m0.md) |
+| M1 | 制御と証拠：永続の台帳、ジョブの中断と再開、入力・実験・候補の追跡 | [m1.md](docs/dev/plan/m1.md) |
+| M2 | 最初の製品経路：異常検知の学習からローカル推論、承認、復旧まで | [m2.md](docs/dev/plan/m2.md) |
+| M3 | 全ケース：残りのケースを同じ契約で動かす | [m3.md](docs/dev/plan/m3.md) |
+| M4 | 閉じた改善ループ：A/B、成熟ラベル、人手レビュー、ドリフト検知と説明 | [m4.md](docs/dev/plan/m4.md) |
+| M5 | 検証結果：故障、権限、再現性、資源、全ケースの証拠 | [m5.md](docs/dev/plan/m5.md) |
+| M6 | 整理：開発用と利用用の資料と入口、コードの境界 | [m6.md](docs/dev/plan/m6.md) |
+| M7 | 基盤の刷新：Temporal、Optuna、表形式モデル、推論 backend、管理コンソール | [m7.md](docs/dev/plan/m7.md) |
+| M8 | 管理コンソールの閲覧を認証なしにする | [m8.md](docs/dev/plan/m8.md) |
+| M9 | 管理コンソールの使いやすさ：表示の整形、説明、認証なしの操作 | [m9.md](docs/dev/plan/m9.md) |
+| M10 | Claude Code を主な入口にする、コンソールの英日切替、全体像の 2 文書 | [m10.md](docs/dev/plan/m10.md) |
 
 ## 開発環境
 
@@ -80,8 +98,30 @@ uv run factory task status                 # 状態の一覧
 uv run factory task plan                   # 依存と編集範囲が衝突しない並列 batch
 make verify TASK=<ID>                      # そのタスクに関係するテストだけを実行し、証拠を保存
 uv run factory task done <ID>              # 証拠が揃っていれば完了を記録（足りなければ拒否）
-make verify TASK=T07                       # マイルストーン末の全件回帰（単独で実行）
+make verify TASK=T0n                       # マイルストーン末の全件回帰（M7 は T07、M10 は T10。単独で実行）
 ```
+
+1 つのタスクを進める流れを図にします。矢印は、次の段階へ進む順序です。失敗は、再現ケースにしてから直します。回帰は、マイルストーンの最後に単独で行います。
+
+```mermaid
+flowchart LR
+    SEL["依存を満たす未完了のタスクを選ぶ"]
+    CLM["claim（並列の実装役が最初に行う。範囲を占有）"]
+    IMP["実装（allowed_paths の範囲だけ）"]
+    VER["make verify TASK=ID（受入シナリオと自分のテスト）"]
+    FIX["再現ケース・原因・修正・回帰検査"]
+    DONE["task done（証拠と照合して完了を記録）"]
+    HO["引継ぎ（ID・変更・コマンド・終了コード・証拠・次の操作）"]
+    REG["回帰 T0n（マイルストーンの最後に単独で）"]
+    SEL --> CLM --> IMP --> VER
+    VER -->|"失敗"| FIX
+    FIX --> VER
+    VER -->|"成功"| DONE --> HO
+    HO --> SEL
+    DONE -.->|"すべて完了したら"| REG
+```
+
+図は簡略化しています。開発ループは、最大 3 回の修正、同一の失敗 2 回、15 分、見積もり 2 USD のいずれかで止まります（ループの上限。`make loop` を使う場合）。
 
 1. 上の「最初に読むもの」で、未完了で依存条件を満たすタスクを 1 つ選びます。
 2. 入力・出力・不変条件・検証方法を先に明確にし、最小の縦断経路を実装します。学習の前にデータと分割を検査します。
@@ -100,6 +140,20 @@ make verify TASK=T07                       # マイルストーン末の全件�
 | scenario | `tests/scenarios` | 故障注入（X01–X30。M7 の X23–X30 は `test_q05_m7_failures.py`）。`catalog.yaml` に対応を持つ |
 | security | `tests/security` | 秘密・隔離・拒否の検査（M7 はコンソールの security 検査を含む。M8 は匿名の閲覧・DNS rebinding・cross-origin の検査を含む） |
 
+検査の階層を図にします。上から順に、速い検査から重い検査へ並びます。タスクの verify は、受入シナリオと自分のテストだけを回します。全件は回帰タスクで行います。
+
+```mermaid
+flowchart TB
+    FAST["fast：tests/unit と tests/property（make check が含む）"]
+    PROC["process：tests/integration（実プロセス。Temporal など）"]
+    SCEN["scenario：tests/scenarios（故障注入）"]
+    SEC["security：tests/security（秘密・隔離・拒否）"]
+    REG["回帰 T0n：全件（マイルストーンの最後に単独で）"]
+    FAST --> PROC --> SCEN --> SEC --> REG
+```
+
+network・real_claude・isolated の marker は、`-m` で明示したときだけ動きます（通常の検査には含まれません）。
+
 - タスクの `verify` は、受入シナリオとタスク自身のテストだけを回します。全件は回帰タスクで行います（[ADR-0033](docs/dev/adr/0033-task-scoped-verification.md)）。
 - **marker**：実ネットワークは `network`、実 Claude は `real_claude`（費用が出ます）、Docker 隔離は `isolated`。いずれも `-m` で明示したときだけ動き、通常の検査には含まれません。
 - Temporal を使う検査は、取得済みの `temporal` の CLI が要ります。無い環境では、理由つきで失敗します（スキップを成功にしません）。
@@ -110,17 +164,39 @@ make verify TASK=T07                       # マイルストーン末の全件�
 | 命令 | 何をするか | ネットワーク | 失敗したとき |
 |---|---|---|---|
 | `uv run factory console-check`（`make console-check`） | `console/` で、型検査（tsc）、lint（eslint）、単体 test（vitest）、build、API の drift の検査（OpenAPI と生成物）、配信物の検査を順に行う。6 段階すべてが通って成功 | 不要 | 理由コードで止まる：`node_missing`（10）、`node_unsupported`（11）、`npm_missing`（12）、`console_deps_missing`（13。`make console-setup`）、`console_deps_stale`（14）、`npm_unsupported`（15）。段階の失敗は 1 |
-| `uv run factory console-e2e`（`make console-e2e`） | 実ブラウザ（Playwright の Chromium）で、fixture の project に対して、本物の loopback の HTTP で `console/e2e/` の spec を実行する（M9 の Y23 では、open・flow・agent・attack・scan・m9・m9-self の 7 ファイル、26 検査）。**取得はしない** | 不要 | `playwright_missing`（16）、`browser_missing`（17。人が `npx playwright install chromium` で取得する）、`fixture_failed`（18）、`server_failed`（19）。スキップはしない |
+| `uv run factory console-e2e`（`make console-e2e`） | 実ブラウザ（Playwright の Chromium）で、fixture の project に対して、本物の loopback の HTTP で `console/e2e/` の spec を実行する（最新の数は tasks の証拠で確かめる）。**取得はしない** | 不要 | `playwright_missing`（16）、`browser_missing`（17。人が `npx playwright install chromium` で取得する）、`fixture_failed`（18）、`server_failed`（19）。スキップはしない |
 
 - 実ブラウザは、Playwright が固定した Chromium の版（この環境では r1254、Playwright 1.65.0）が、`PLAYWRIGHT_BROWSERS_PATH` かその既定のキャッシュに必要です。
 - `console/` の依存は `npm ci --ignore-scripts` で入れます（lifecycle script は走らせない）。`console/AUDIT.md` は `make console-audit`（ネットワーク使用）で再作成します。
 - API の型は、OpenAPI から生成します（`console/scripts/api.mjs`）。API の schema を変えたら、生成物と drift の検査が失敗するので、再生成します。
 - Vitest は `console/e2e/` を除外しています（Playwright の spec を拾うと失敗します）。
-- ログインはありません（ADR-0073）。閲覧も操作も認証なしです。操作の主体は起動時に決まり（`--as`、または登録済みの人の actor が 1 人ならそれ）、主体が決まらなければ閲覧のみで起動します（Y11・Y20）。`--require-login` は廃止しました。`factory console-e2e` の実ブラウザ検査（`console/e2e/`）は、Y23 で M9 の画面と認証なしの操作に合わせて更新済みです。Y23 の verify（`tasks/evidence/Y23.json`）で exit 0、26 検査（7 つの spec ファイル：`m9.spec.ts`・`m9-self.spec.ts`・`open.spec.ts`・`attack.spec.ts`・`agent.spec.ts`・`flow.spec.ts`・`scan.spec.ts`）が chromium r1254 で通りました。Firefox・WebKit は未確認です。`factory console-e2e` は chromium が要ります（取得は人が行う）。
+- ログインはありません（ADR-0073）。閲覧も操作も認証なしです。操作の主体は起動時に決まり（`--as`、または登録済みの人の actor が 1 人ならそれ）、主体が決まらなければ閲覧のみで起動します（Y11・Y20）。`--require-login` は廃止しました。`factory console-e2e` の実ブラウザ検査（`console/e2e/`）は、Y23 で M9 の画面と認証なしの操作に合わせて更新済みです。M9 の Y23 の証拠（`tasks/evidence/Y23.json`）では exit 0 で、chromium r1254 で通りました（その時点の記録。最新の数は tasks の証拠で確かめる）。Firefox・WebKit は未確認です。`factory console-e2e` は chromium が要ります（取得は人が行う）。
 
 ## 並列開発
 
 `uv run factory task plan` で衝突しない batch を作り、task ごとに実装役サブエージェント（[.claude/agents/factory-implementer.md](.claude/agents/factory-implementer.md)）を並列に起動します。実装役は最初に `factory task claim <ID>` し、hook が範囲外と共有ファイル（task 定義・CLI・lock・契約・interface）への書込みと `verify` / `done` を拒否します。共有ファイルの統合と `verify` → `done` は、編集の止まった状態で主セッションが 1 つずつ行います。独立した確認には読み取り専用の [factory-reviewer](.claude/agents/factory-reviewer.md) を使います。詳細は [ADR-0014](docs/dev/adr/0014-parallel-subagents.md) と [runbook](docs/dev/runbooks/parallel-development.md)。
+
+並列開発の流れを、役割ごとに描いた図です。claim は task ごとに排他で、verify と done は主セッションだけが行います。hook は補助で、重要な制約は controller 側でも検査されます。
+
+```mermaid
+sequenceDiagram
+    participant M as 主セッション（オーケストレータ）
+    participant I as 実装役（task ごと）
+    participant R as レビュー役（読取り専用）
+    participant H as hook（補助）
+    M->>M: task plan で衝突しない batch を作る
+    M->>I: 実装役を起動（範囲は allowed_paths）
+    I->>H: factory task claim（範囲を占有）
+    H-->>I: 範囲が重なれば拒否（claim は task ごとに排他）
+    I->>I: 範囲内だけを編集し、対象のテストを実行
+    I->>H: verify や done を試す
+    H-->>I: 拒否（実行するのは主セッションだけ）
+    I-->>M: 完了報告（差分と、共有ファイルの変更の依頼）
+    R-->>M: 独立の確認（読取り専用）
+    M->>M: 共有ファイルを統合（編集が止まった状態で）
+    M->>M: make verify TASK=ID を依存順に 1 つずつ
+    M->>M: make done TASK=ID（claim は done で解放される）
+```
 
 ## 開発ループ（Claude Code に回させる）
 
@@ -182,6 +258,22 @@ make verify TASK=T07                       # マイルストーン末の全件�
 
 M7 でも、受入データ（holdout）を実装・検査・探索に使わず、新しい受入評価を実行していません。
 
+保護 path の扱いを図にします。評価基準、承認 policy、保護された評価器、予算上限は、候補の合格のために変えません。
+
+```mermaid
+flowchart LR
+    PATHS["保護 path：tasks・contracts・.claude・src/mlops_factory の evaluation・policy・harness・control・assets/audit-exceptions.yaml"]
+    LOOP["開発ループ：起動時に保護版の hash を取り、各ステップの前に照合"]
+    STOP["変わった：waiting_human（protected_changed で止まる）"]
+    GO["変わらない：続行"]
+    WANT["評価基準・承認 policy・予算上限を変えたい"]
+    NEW["新しい版と独立した受入検査を作る（既存の実験の証拠は書き換えない）"]
+    PATHS --> LOOP
+    LOOP -->|"変わった"| STOP
+    LOOP -->|"変わらない"| GO
+    WANT --> NEW
+```
+
 ## 変更の種類ごとの手順
 
 | やりたいこと | すること |
@@ -192,7 +284,7 @@ M7 でも、受入データ（holdout）を実装・検査・探索に使わず�
 | 評価・policy・budget を変える | 新しい版と独立した受入検査を作る（保護 path） |
 | 失敗を直す | 再現ケース → 原因 → 修正 → 回帰検査 |
 | コマンドを足す | `panels.py` で利用／開発のどちらかに割り当てる（`tests/unit/test_cli_panels.py`） |
-| 利用者向けの文書を直す | 回帰タスク（T07）の前に直す。直した後は回帰を再実行する |
+| 利用者向けの文書を直す | そのマイルストーンの回帰タスク（T0n）の前に直す。直した後は、その回帰を再実行する |
 | console の API を変える | OpenAPI の生成物を作り直す（`npm run gen:api`）。`console-check` の drift 検査を通す |
 | pipeline の stage を足す | `pipelines/<case>/pipeline.yaml` に宣言する。workflow のコードは増やさない（ADR-0068） |
 
@@ -210,15 +302,15 @@ M7 でも、受入データ（holdout）を実装・検査・探索に使わず�
 
 ## 回帰は最後に
 
-**回帰タスク（T0n、M7 では T07）は、編集が止まった状態で単独で実行します。** 回帰の完了後に `tasks/**`、`docs/dev/plan/status.md`、`docs/dev/handoff/**`、`docs/dev/report/**` 以外のファイルを 1 文字でも編集すると、coverage が `partial` に戻り、回帰の再実行が必要になります（[ADR-0064](docs/dev/adr/0064-final-acceptance-tooling.md)）。README の数値の修正も対象です。
+**回帰タスク（T0n。M7 は T07、M10 は T10）は、編集が止まった状態で単独で実行します。** 回帰の完了後に `tasks/**`、`docs/dev/plan/status.md`、`docs/dev/handoff/**`、`docs/dev/report/**` 以外のファイルを 1 文字でも編集すると、coverage が `partial` に戻り、回帰の再実行が必要になります（[ADR-0064](docs/dev/adr/0064-final-acceptance-tooling.md)）。README の数値の修正も対象です。
 
-M7 の文書（ADR・手順書・README・この文書）は、T07 の前に確定させます（2026-11-23 の通過の後に文書を更新したので、T07 を再実行します）。
+マイルストーンの文書（ADR・手順書・README・この文書）は、そのマイルストーンの回帰タスク（T0n）の前に確定させます。回帰の通過の後に文書を更新した場合は、その回帰を再実行します。
 
 ## 未解決と既知の限界
 
-最新の一覧は [引継ぎ（2026-11-23）](docs/dev/handoff/2026-11-23.md)・[引継ぎ（2026-11-22）](docs/dev/handoff/2026-11-22.md)と [M7 の結果](docs/dev/report/m7-results.md) にあります。主なものです。
+最新の一覧は [引継ぎ（2026-11-27-m10）](docs/dev/handoff/2026-11-27-m10.md)と [M10 の結果](docs/dev/report/m10-results.md) にあります。M7 の未解決は [M7 の結果](docs/dev/report/m7-results.md) にあります。主なものです。
 
-- **T07（M7 の全件回帰）は 2026-11-23 に通過した**（状態の正本は `tasks/T07.yaml`、結果は `tasks/evidence/T07.json`）。通過の後に保護対象外のファイルを編集したら、回帰を再実行する（ADR-0064）。
+- **回帰の記録（日付つき）**：M7 の全件回帰（T07）は 2026-11-23 に通過しました。M10 の全件回帰は T10 です。状態の正本は `tasks/<ID>.yaml`、証拠は `tasks/evidence/<ID>.json` で、この文書は状態を主張しません。通過の後に保護対象外のファイルを編集したら、その回帰を再実行する（ADR-0064）。
 - M5 の候補はコードに固定されている（M7 のコード変更で受入は `candidate_code_changed` になる）。再固定か、コードの復元かは人が決める。
 - DVC は退役したが、ADR-0013・`docs/design/03-stack.md`・CLAUDE.md §3 はまだ DVC を記述している。`src/mlops_factory/cases/anomaly/candidate.py` の 13〜14 行のコメントも `dvc.lock` のまま。`assets/audit-exceptions.yaml` の古い diskcache の項目は保護 path のため未変更。
 - Temporal の所見 F1–F11（[m7-measurements](docs/dev/report/m7-measurements.md)）：lost の予算保留の解放（API だけ）、孤児を待つ `reconcile`、`owner_dead` の印を解除する CLI が無い、Temporal DB の破損の事前検査が無い、など。
@@ -227,4 +319,4 @@ M7 の文書（ADR・手順書・README・この文書）は、T07 の前に確�
 - `stderr_tail` にはstage の log の末尾（最大 1200 文字）が入る。
 - ONNX の変換は lock していない（V03 の変換テストは locked 環境で未実行）。x86_64 と MPS は未測定。
 - `factory smoke`（利用の命令）が `testing/` に依存します。分離は規則と検査によるもので、製品と開発のコードは 1 つの Python パッケージの中にあります（ADR-0066 の限界）。
-- 人による review・承認と、評価閾値・損失仮定の決定は人の作業として残っています。
+- 人による review・承認は未実施です。評価閾値・損失仮定の決定も、人の作業として残っています。

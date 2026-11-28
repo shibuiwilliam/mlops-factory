@@ -80,6 +80,7 @@ def test_nothing_is_left_at_the_old_locations() -> None:
     assert (ROOT / layout.PLAN_INDEX).is_file()
     # the two development runbooks sit under dev, the operating ones under user
     assert {p.name for p in (ROOT / "docs/dev/runbooks").glob("*.md")} == {
+        "console-screenshots.md",
         "failure-regression.md",
         "parallel-development.md",
     }

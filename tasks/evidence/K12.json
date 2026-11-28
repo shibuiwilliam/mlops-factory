@@ -1,0 +1,84 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K12",
+  "kind": "verify",
+  "task_spec_digest": "sha256:3e1688d2e7626d76f7cc1cbeb9f767570518dd23779e464d9037969dbbfe1d1f",
+  "source_digest": "sha256:645611128a29f88eb78a0930f38b536d67f2948b131e0aa5ef2ee5f0e0479311",
+  "code_digest": "sha256:76441889066fed5cd42d05bdc7a402b97509a1356b3fda72dc062c24dde1da5f",
+  "git_head": "fedefc839bc85bfef3e4f8a21caaee159def83dd",
+  "git_dirty": true,
+  "started_at": "2026-11-28T01:18:11.923154Z",
+  "ended_at": "2026-11-28T01:18:14.784636Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k12_console_screenshots.py",
+        "tests/unit/test_k07_m9_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp23z81aop/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.458,
+      "log_ref": ".factory/evidence/K12/logs/20261128T011811923154-dc3e2d19-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K12-S1",
+      "status": "pass",
+      "tests_matched": 21,
+      "tests_passed": 21,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K12-S2",
+      "status": "pass",
+      "tests_matched": 243,
+      "tests_passed": 243,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K10": "done",
+    "H13": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 2.682,
+    "cpu_seconds": 5.822,
+    "tests": 264.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k12_console_screenshots.py",
+        "tests/unit/test_k07_m9_docs.py",
+        "tests/unit/test_docs_layout.py"
+      ],
+      "run": [
+        "tests/unit/test_k12_console_screenshots.py",
+        "tests/unit/test_k07_m9_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": [
+        "tests/unit/test_docs_layout.py"
+      ]
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K12/verify-20261128T011814784636Z-b9afa6b8.json"
+}

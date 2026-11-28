@@ -132,6 +132,8 @@
 | K09 | ARCHITECTURE.mdとMLOPS_FACTORY.md | [m10.md](m10.md) | done | K08 | [K09](../../../tasks/evidence/K09.json) |
 | H13 | 回帰taskのverify共通期限を3600秒にする（featureは1800秒のまま） | [m10.md](m10.md) | done | K09 | [H13](../../../tasks/evidence/H13.json) |
 | K10 | 文書の不整合の修正（印・開発者向けタグ・再試行・古いdocstring・用語集の誤記） | [m10.md](m10.md) | done | K09 | [K10](../../../tasks/evidence/K10.json) |
-| T10 | M10の全件回帰検査 | [m10.md](m10.md) | done | H12、Y24、Y25、Y26、Y27、Y28、Y29、Y30、K08、K09、H13、K10 | [T10](../../../tasks/evidence/T10.json) |
+| K11 | 6文書の図解（Mermaid）と読みやすさの改善（READMEの現状の節を削除） | [m10.md](m10.md) | done | K10、H13 | [K11](../../../tasks/evidence/K11.json) |
+| K12 | コンソールのスクリーンショットと操作の解説（console.md） | [m10.md](m10.md) | done | K10、H13 | [K12](../../../tasks/evidence/K12.json) |
+| T10 | M10の全件回帰検査 | [m10.md](m10.md) | done | H12、Y24、Y25、Y26、Y27、Y28、Y29、Y30、K08、K09、H13、K10、K11、K12 | [T10](../../../tasks/evidence/T10.json) |
 
-集計：done 129
+集計：done 131

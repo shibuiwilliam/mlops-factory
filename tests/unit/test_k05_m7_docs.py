@@ -580,14 +580,23 @@ def t07_problems(
     docs: Mapping[str, str],
     current: Iterable[str],
     brief: Iterable[str] = (),
+    optional: Iterable[str] = (),
 ) -> list[str]:
-    """Problems of the way `docs` (name -> text) talk about T07, given the state of tasks/T07.yaml."""
+    """Problems of the way `docs` (name -> text) talk about T07, given the state of tasks/T07.yaml.
+
+    `optional` names documents that need not mention T07 (K11: the README's only statement of T07 sat in the
+    section 現在の状態, which was removed on purpose and now points to MLOPS_FACTORY.md chapter 6). They are
+    still checked like every document: if one does name T07, it must state the current status correctly and
+    must not claim the regression passed while T07 is not done.
+    """
     out: list[str] = []
+    optional = set(optional)
     if state != "done":  # strict: the regression is not run, so nothing may say it passed or leave it out
         for name, body in docs.items():
             out += regression_passed_lines(body, name)
             if "T07" not in body:
-                out.append(f"{name}: does not mention T07")
+                if name not in optional:
+                    out.append(f"{name}: does not mention T07")
             elif not re.search(r"T07[^\n]{0,60}(未実施|まだ実行していない)|未実施[^\n]{0,60}T07", body):
                 out.append(f"{name}: must say T07 is not run")
         for name, body in docs.items():
@@ -614,11 +623,12 @@ def t07_problems(
         if not (T07_EXIT_CODE.search(body) or T07_FIRST_RUN.search(body)):
             out.append(f"{name}: names neither the exit code nor the first (failed) run of T07")
         out += [f"{x} still says T07 is not run" for x in stale_t07_lines(body, name)]
-    for name in brief:  # documents that only state the current status: T07 named, done, nothing stale
+    for name in (*brief, *sorted(optional)):  # documents that only state the current status
         if name not in docs:
             out.append(f"{name}: the document does not exist")
         elif "T07" not in docs[name]:
-            out.append(f"{name}: does not mention T07")
+            if name not in optional:
+                out.append(f"{name}: does not mention T07")
         else:
             if not T07_SAYS_DONE.search(docs[name]):
                 out.append(f"{name}: does not say that T07 is done")
@@ -639,9 +649,14 @@ def t07_evidence() -> dict[str, object] | None:
 
 
 def t07_record_problems() -> list[str]:
-    brief = [rel(p) for p in (*ADRS.values(), M7_PLAN, README, DEVELOPMENT)]
+    brief = [rel(p) for p in (*ADRS.values(), M7_PLAN, DEVELOPMENT)]
     return t07_problems(
-        task_status("T07"), t07_evidence(), t07_docs(), (rel(RESULTS), rel(HANDOFF_T07)), brief
+        task_status("T07"),
+        t07_evidence(),
+        t07_docs(),
+        (rel(RESULTS), rel(HANDOFF_T07)),
+        brief,
+        optional=[rel(README)],
     )
 
 
@@ -1109,6 +1124,27 @@ def test_selfcheck_brief_documents_must_say_t07_is_done_and_nothing_stale() -> N
     assert t07_problems("done", GOOD_EVIDENCE, {**docs, "a.md": "T07の話だけ"}, ["r.md"], ["a.md"])
     assert t07_problems("done", GOOD_EVIDENCE, docs, ["r.md"], ["missing.md"])
     assert t07_problems("todo", None, {"a.md": "T07は未実施。"}, [], ["a.md"]) == [], "brief is for done only"
+
+
+def test_selfcheck_optional_documents_need_not_name_t07_but_are_still_checked() -> None:
+    """K11: an optional document (the README) may be silent about T07, never wrong about it."""
+    ok = "T07は2026-11-23に通過した。"
+    docs = {"r.md": "T07は通過した。1回目は失敗。", "readme.md": "回帰の話だけ"}
+    assert t07_problems("done", GOOD_EVIDENCE, docs, ["r.md"], [], ["readme.md"]) == []
+    assert t07_problems("done", GOOD_EVIDENCE, docs, ["r.md"], ["readme.md"]), (
+        "a brief document must name T07"
+    )
+    assert t07_problems("done", GOOD_EVIDENCE, {**docs, "readme.md": ok}, ["r.md"], [], ["readme.md"]) == []
+    stale = {**docs, "readme.md": "T07は未実施。"}
+    assert t07_problems("done", GOOD_EVIDENCE, stale, ["r.md"], [], ["readme.md"]), "stale statement"
+    assert t07_problems(
+        "done", GOOD_EVIDENCE, {**docs, "readme.md": "T07の話だけ"}, ["r.md"], [], ["readme.md"]
+    )
+    assert t07_problems("done", GOOD_EVIDENCE, {"r.md": docs["r.md"]}, ["r.md"], [], ["readme.md"]), "missing"
+    assert t07_problems("todo", None, {"readme.md": "回帰の話だけ"}, [], [], ["readme.md"]) == []
+    assert t07_problems("todo", None, {"readme.md": "全件回帰が通った。T07"}, [], [], ["readme.md"])
+    assert t07_problems("todo", None, {"readme.md": "T07の話だけ"}, [], [], ["readme.md"]), "says not run"
+    assert t07_problems("todo", None, {"a.md": "回帰の話だけ"}, [], [], ["readme.md"]), "others are required"
 
 
 def test_selfcheck_todo_overstatement_is_general_over_the_todo_set() -> None:

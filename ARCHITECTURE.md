@@ -7,6 +7,16 @@
 - この文書は**状態を主張しません**。タスクの状態の正本は `tasks/<ID>.yaml` の `status` と `tasks/evidence/<ID>.json`、一覧は [docs/dev/plan/status.md](docs/dev/plan/status.md)（生成物）です。
 - 開発の進め方は [DEVELOPMENT.md](DEVELOPMENT.md)、全ファイルの分類は [docs/dev/materials.md](docs/dev/materials.md) にあります。
 
+**最初に読む図**
+
+図は、本文を読む前の地図です。仕様の正本は、[docs/design/](docs/design/01-purpose.md) と ADR です。図は簡略化しています。矢印は、それぞれの節で説明した向きです。
+
+- **層の全体図**（2.1 の後）：入口、制御と証拠、実行、推論と運用、管理コンソールの分け方。
+- **参照の向き**（4.2 の後）：候補から permit、配備、推論、フィードバックまでの、循環しない参照。
+- **改善要求の状態機械**（5.1 の後）：状態と遷移の表を図にしたもの。
+- **プロセスとポート**（6 章）：`make demo` の起動の順序と、各ポート。
+- **保護 path と hook**（7 章）：保護の範囲と、hook が補助である理由。
+
 ## 1 目的と範囲
 
 MLOps Factory は、改善要求を入力として、Claude Code がコード・ML パイプライン・実験を反復し、採否を説明できる証拠付きの ML システム変更を作る工場です（[docs/design/01-purpose.md](docs/design/01-purpose.md)）。検証する仮説は、「明示的な契約、実行ハーネス、有限の改善ループを備えることで、Claude Code による ML 開発を、会話に依存せず中断・再開・検証できる」ことです。
@@ -51,6 +61,54 @@ flowchart LR
     CONS[console FastAPI] --> CTRL
     CONS --> REL
 ```
+
+層を次のまとまりに分けた全体図です（まとまりは説明のための区分）。矢印は、主な流れの向きです。依存の厳密な向きは、2.2 と各パッケージのコードを見てください。
+
+```mermaid
+flowchart TB
+    subgraph ENTRY["入口"]
+        CLI["cli（factory の入口。Typer）"]
+    end
+    subgraph CTRLEV["制御と証拠"]
+        CONTR["contracts・canonical（契約と SHA-256）"]
+        CTRL["control・policy（台帳・予算・操作の判定）"]
+        EVAL["evaluation（受入評価器。保護 path）"]
+        LIN["lineage（候補の固定）"]
+    end
+    subgraph EXEC["実行"]
+        ORCH["orchestration（Temporal）"]
+        PIPE["pipelines・tuning（学習の工程と Optuna）"]
+        CASES["cases・data（ケースとデータ）"]
+        TRK["tracking（MLflow の記録と Registry）"]
+    end
+    subgraph OPS["推論と運用"]
+        SERV["serving・backends（1 候補の推論と推論 backend）"]
+        REL["runtime・release・approval（supervisor・router・Blue-Green・permit）"]
+        BATCH["batch・abtest（バッチ推論と A/B）"]
+        MON["monitoring・feedback・labeling（診断・遅延ラベル・人手レビュー）"]
+    end
+    subgraph CONS["管理コンソール"]
+        CSRV["console（FastAPI の backend）"]
+        CFRONT["console/（TypeScript の frontend）"]
+    end
+    CLI --> CTRL
+    CLI --> ORCH
+    ORCH --> PIPE
+    PIPE --> CASES
+    PIPE --> TRK
+    CONTR -->|"digest で識別"| LIN
+    CASES --> LIN
+    LIN --> EVAL
+    EVAL -->|"permit を経て"| REL
+    REL --> SERV
+    SERV --> BATCH
+    SERV --> MON
+    CFRONT --> CSRV
+    CSRV --> CTRL
+    CSRV --> REL
+```
+
+図は層の分け方の簡単な絵です。`src/mlops_factory/` の各パッケージは、3.1 の表にあります。承認（permit）は、2.1 の表と同じく推論・配備の層に置いています（図では、評価から配備へ、permit を経て進みます）。
 
 ### 2.2 依存の向き（開発 → 製品だけ）
 
@@ -171,6 +229,20 @@ flowchart LR
 - **評価器は保存された予測から指標を再計算します。** 候補の自己申告は証拠にしません。証明が足りないときは `inconclusive` とします（[06-evaluation](docs/design/06-evaluation.md)）。
 - **受入の規則**は、1 候補につき 1 回、1 改善要求につき最大 2 候補、同じ holdout の累計で 10 候補までです（[06-evaluation](docs/design/06-evaluation.md)）。受入データは、実装・検査・探索に使いません。
 
+参照の向きを図にします。矢印は、前の証拠から、それを参照する後の証拠への向きです。候補を先に固定し、評価報告は候補の digest を、permit は候補と評価報告の両方を参照します。循環はありません。
+
+```mermaid
+flowchart LR
+    CAND["候補（CandidateManifest）"]
+    REP["評価報告（EvaluationReport）"]
+    PERM["permit（ReleasePermit）"]
+    REL["配備（ReleaseManifest）"]
+    PRED["推論（PredictionEvent）"]
+    FB["フィードバック（FeedbackEvent）"]
+    CAND --> REP --> PERM --> REL --> PRED --> FB
+    CAND -.->|"permit も候補を参照"| PERM
+```
+
 ### 4.3 証拠の所在
 
 | 証拠 | 所在 | 性質 |
@@ -207,6 +279,26 @@ flowchart LR
 | Rejected・Inconclusive・Stopped | 再挑戦は新しい trial または candidate にする。要求全体の予算と受入の照会履歴は引き継ぐ |
 
 停止、取消、期限切れ、評価の失効は、すべての活動状態に適用します。
+
+上の表を状態機械として描いたものです。状態機械の正本は [state-machines.md](docs/dev/plan/state-machines.md) の図です。停止・取消・期限切れ・評価の失効は、すべての活動状態に適用しますが、図には描いていません。Rejected・Inconclusive・Stopped からの再挑戦は、新しい trial または candidate にします。WaitingHuman は、プロセスを占有せず DB の状態として保持します。
+
+```mermaid
+stateDiagram-v2
+    [*] --> Contracted
+    Contracted --> Exploring : 予算を予約
+    Exploring --> Exploring : dev で改善
+    Exploring --> Frozen : 候補を固定
+    Exploring --> Stopped : 予算切れ 停滞 取消
+    Frozen --> Evaluating : 受入を申請
+    Evaluating --> Rejected : fail
+    Evaluating --> Inconclusive : 証拠不足
+    Evaluating --> WaitingHuman : pass
+    WaitingHuman --> Deploying : 有効な permit
+    Deploying --> Operating : route の確定
+    Deploying --> Restored : 切替の失敗
+    Operating --> Restored : ガードレール違反
+    Operating --> Contracted : 新しい改善要求
+```
 
 ### 5.2 ループの停止規則
 
@@ -249,6 +341,23 @@ flowchart LR
 | Temporal dev server | `factory temporal start`、`pipeline run` | gRPC 17233、UI 17234 | 学習・バッチ・探索の workflow（[runtime.py](src/mlops_factory/orchestration/runtime.py)）。Temporal の既定の 7233・8233 は、Docker などが使うことが多いため、既定では拒否します |
 | 管理コンソール | `factory console serve`（`src/mlops_factory/console/app.py`） | 8300 | 閲覧と既存 policy を通す操作。ログインは無い（[ADR-0073](docs/dev/adr/0073-console-usability.md)） |
 
+プロセスとポートの関係です。すべて 127.0.0.1 に束縛します。枠の supervisor は `make demo` が起動する部品で、MLflow → review → worker → router の順に、前の部品が ready になってから次を起動します。permit が無いときは、MLflow と review だけを起動して waiting_human で待ちます。枠の外の四つ（Green、Temporal dev server、管理コンソール、1 候補の推論）は、線で結んでいません。それぞれ別の経路で起動するためです。
+
+```mermaid
+flowchart TB
+    subgraph SUP["supervisor"]
+        MLF["MLflow（5001）"]
+        REV["review：審査画面と permit の API（8200）"]
+        BLU["Blue：worker（8101）"]
+        RTR["router：推論の入口（8000）"]
+        MLF --> REV --> BLU --> RTR
+    end
+    GRN["Green：worker（8102。release deploy の切替時に起動）"]
+    TMP["Temporal dev server（gRPC 17233・UI 17234）"]
+    CSL["管理コンソール（8300）"]
+    ONE["1 候補の推論：factory serve（指定した port）"]
+```
+
 - `make demo` の supervisor は、MLflow → review → worker → router の順に、前の部品が ready になってから次を起動します。permit が無いときは、MLflow と review だけを起動して `waiting_human` で待ちます（[supervisor.py](src/mlops_factory/runtime/supervisor.py)）。
 - 起動時の検査は、ポートの衝突、二重起動、kill switch、候補の検証を含みます（[supervisor.py](src/mlops_factory/runtime/supervisor.py)、[operations runbook](docs/user/runbooks/operations.md)）。
 - 推論記録は、同期の書込みで永続化してから成功を返します。記録が不能なら 503 を返します（[07-serving](docs/design/07-serving.md)）。
@@ -276,6 +385,22 @@ flowchart LR
 `factory verify`・`factory task done`・`make verify`・`make done` は、オーケストレータだけが実行します（hook が実装役のサブエージェントを拒否します）。
 
 hook（`.claude/` と `src/mlops_factory/harness/hooks.py`）は**補助**です。`bash -c` などで迂回でき、誤検知もあります。そのため、重要な制約は controller 側でも検査します（[CLAUDE.md](CLAUDE.md) の 3 章、[管理コンソール](docs/design/17-management-console.md) の 6 章）。
+
+保護 path と hook の関係です。hook は補助で、迂回や誤検知があります。そのため、重要な制約は controller 側でも検査します。
+
+```mermaid
+flowchart LR
+    PROT["保護 path：tasks・contracts・.claude・evaluation・policy・harness・control・assets/audit-exceptions.yaml"]
+    CHG["変更（実装役や開発ループ）"]
+    HOOK["hook（補助。迂回や誤検知がある）"]
+    CTRL["controller 側の検査（保護版の hash の照合・task done の証拠との照合）"]
+    OK["通る：証拠として保存"]
+    NG["止まる：waiting_human（protected_changed など）"]
+    CHG --> HOOK --> CTRL
+    PROT -.->|"照合の対象"| CTRL
+    CTRL --> OK
+    CTRL --> NG
+```
 
 ## 8 拡張の入口
 
@@ -348,7 +473,7 @@ ADR の全体は `docs/dev/adr/` にあります。計画の判断は [design-de
 ## 10 限界
 
 - **検証用です。** 本番の業務、設備の制御、医療の判断、個人への処分には接続しません。ローカルの再生が成功しても、実業務での有効性や因果効果の証明ではありません（[01-purpose](docs/design/01-purpose.md)）。
-- **実測の範囲。** 実測は Apple M5 Max（RAM 128 GiB、macOS）の 1 台だけです。Intel Mac、`standard`・`extended` の profile、MPS は未確認です（[README](README.md) の現在の状態）。
+- **実測の範囲。** 実測は Apple M5 Max（RAM 128 GiB、macOS）の 1 台だけです。Intel Mac、`standard`・`extended` の profile、MPS は未確認です（[MLOPS_FACTORY.md](MLOPS_FACTORY.md) の 6 章）。
 - **コンソールは認証なしで操作を受けます。** 停止、解除、取消、review の保留・却下は、起動時に解決した主体の権限で行われ、同じ Mac の任意のプロセス（agent の `curl` を含む）が解決済みの主体として実行できます。これは受け入れた限界です（[ADR-0073](docs/dev/adr/0073-console-usability.md) の D-3、[17-management-console](docs/design/17-management-console.md) の 6 章）。permit の発行と失効はコンソールに置いていません。
 - **native の隔離は論理分離です。** 同じ OS ユーザーのプロセスは、登録ファイルや監査の記録を読めます（[10-security](docs/design/10-security.md)）。
 - **Temporal は開発用です。** dev server は loopback だけで、HA と耐障害性はありません（[15-orchestration-and-tuning](docs/design/15-orchestration-and-tuning.md) の 4 章）。

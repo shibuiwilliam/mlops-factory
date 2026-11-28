@@ -1,0 +1,78 @@
+# Task K11 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K11
+title: 6文書の図解（Mermaid）と読みやすさの改善（READMEの現状の節を削除）
+milestone: M10
+depends_on:
+- K10
+- H13
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- README.md
+- docs/user/guides/cases/README.md
+- docs/user/guides/getting-started.md
+- MLOPS_FACTORY.md
+- ARCHITECTURE.md
+- DEVELOPMENT.md
+- docs/README.md
+- tests/unit/test_k11_doc_diagrams.py
+- tests/unit/test_k08_m10_docs.py
+- tests/unit/test_k09_overview_docs.py
+- tests/unit/test_k10_doc_consistency.py
+- tests/unit/test_k05_m7_docs.py
+- tests/unit/test_k06_m8_docs.py
+- tests/unit/test_docs_layout.py
+inputs:
+- docs/dev/plan/m10.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- README.md
+- docs/user/guides/cases/README.md
+- docs/user/guides/getting-started.md
+- MLOPS_FACTORY.md
+- ARCHITECTURE.md
+- DEVELOPMENT.md
+- docs/dev/plan/state-machines.md
+outputs:
+- READMEの現在の状態の節を削除する（限界はMLOPS_FACTORY.mdの6章へ案内する）。READMEのしくみをMermaidにし、利用者の視点と開発者の視点の全体像を図で示す
+- cases/README・getting-started・MLOPS_FACTORY・ARCHITECTURE・DEVELOPMENTのそれぞれに、対象読者が読みやすくなるMermaidの図を足し、文章を整える（実装と食い違う図を描かない）
+- Mermaidの図の検査（構文の簡易検査、実在するモジュール・コマンド・画面だけを描く、読者の区分の規則）
+acceptance_scenarios:
+- id: K11-S1
+  description: READMEに現在の状態の節が無く、しくみと全体像がMermaidで、図は構文の簡易検査を通り、実在するものだけを描き、利用者向けの文書は開発者向けの文書への参照を開発者向けの印のある行にだけ持つ。6文書それぞれに図がある
+  checks:
+  - tests/unit/test_k11_doc_diagrams.py
+- id: K11-S2
+  description: K05からK10の文書の試験（K07はconsole.mdだけを持つのでK12が担う）が、直した後も通る（意図して削除した記述の固定だけを更新し、弱めない）
+  checks:
+  - tests/unit/test_k08_m10_docs.py
+  - tests/unit/test_k09_overview_docs.py
+  - tests/unit/test_k10_doc_consistency.py
+  - tests/unit/test_k05_m7_docs.py
+  - tests/unit/test_k06_m8_docs.py
+  - tests/unit/test_docs_layout.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k11_doc_diagrams.py
+  - tests/unit/test_k08_m10_docs.py
+  - tests/unit/test_k09_overview_docs.py
+  - tests/unit/test_k10_doc_consistency.py
+  - tests/unit/test_k05_m7_docs.py
+  - tests/unit/test_k06_m8_docs.py
+  - tests/unit/test_docs_layout.py
+  - tests/unit/test_docs.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-28に追加（依頼者の指示）。図はMermaidだけ。試験は構文の簡易検査（保守的）にとどめ、道具には依存しない。独立レビューで、開発者のMacにあるmermaid-cli（mmdc 11.12.0。プロジェクトの外）が25ブロックすべてを描画できることを確かめ、画像を見て読みにくい図を直した。GitHub自身の描画は確認していない
+- 状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/K11.json

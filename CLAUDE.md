@@ -99,7 +99,7 @@ M9のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.
 
 ## 9. M10（Claude Codeを主な入口にする・コンソールの英日切替・全体像の2文書）：（[ADR-0074](docs/dev/adr/0074-claude-code-first-and-console-i18n.md)、[m10.md](docs/dev/plan/m10.md)、[結果](docs/dev/report/m10-results.md)）
 
-M10のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`（H12、Y24〜Y30、K08、K09、H13、K10、T10）。この文書は状態を主張しない（実装した範囲・しなかった範囲・限界は[m10-results.md](docs/dev/report/m10-results.md)、引継ぎは[2026-11-27-m10.md](docs/dev/handoff/2026-11-27-m10.md)）。
+M10のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`（H12、Y24〜Y30、K08、K09、H13、K10、K11、K12、T10）。この文書は状態を主張しない（実装した範囲・しなかった範囲・限界は[m10-results.md](docs/dev/report/m10-results.md)、引継ぎは[2026-11-27-m10.md](docs/dev/handoff/2026-11-27-m10.md)）。
 
 - **方針**：機械学習・MLOps開発の主な入口は**Claude Code**（自然文で依頼し、Claude Codeが契約に従って`factory`を道具として実行する）。CLI（`make`・`uv run factory …`）は**補助**（Claude Codeが呼ぶ決定的な層／Claude Codeを使わない人・自動化の入口／**Claude Codeに任せない人の操作**）。permitの発行・失効、操作者のtokenの入力、`permit actor-add`、人としての受入評価、:8200の審査は人が行う（技術的に人に限られるのはpermitの承認だけ。受入評価を人が行うのは運用上の規則で、`factory acceptance`の`--actor`は認証されないラベル）。プロンプトの例は書き方の型で、Claude Codeの応答は確認していない。文書の改訂はK08、全体像の2文書（`ARCHITECTURE.md`・`MLOPS_FACTORY.md`）はK09で、状態は`tasks/`が正本。
 - **コンソールの言語**：英語（`en`）と日本語（`ja`）。ヘッダの`Language / 言語`のプルダウン。選択はURLの`lang`だけ（サーバにもブラウザの保存領域にも書かない。ブラウザ保存の例外はGetting Startedの帯の1つだけ）。`lang`が無ければ`navigator.language`が`ja*`なら`ja`、それ以外は`en`。backendへ`lang`を送らない。文言は`console/src/i18n/messages/{en,ja}/`に置き、`en`が型で`ja`は同じキーを必須とする。未知のキー・補間の過不足は例外。画面に文言を書き込まず、走査（`i18n/scan.ts`）と描画検査（`i18n/mixed.ts`）が通ること。台帳・APIの値と識別子、backendの`message`は訳さない。

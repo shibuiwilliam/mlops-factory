@@ -11,9 +11,128 @@
 > [!IMPORTANT]
 > これは**検証用**のシステムです。本番の銀行取引、設備制御、医療判断、個人への処分には接続しません。ローカルでの再生が成功しても、実業務での有効性や因果効果を示すものではありません。精度が上がらなかった場合の「現状維持」、ラベル待ち、仮説の棄却は**正常な結果**として扱います。
 
+## 全体像（利用者と開発者）
+
+この節は、利用者から見た全体と、開発者から見た全体を、図で示します。図は仕組みを簡単にした絵です。細かい手順は、下の各節と手順書にあります。
+
+### 利用者の視点
+
+利用者の視点です。矢印は、依頼と結果、証拠と判断の流れを表します。Claude Code は `factory` の CLI を道具として実行し、終了コードと要約を報告します。人だけが行う五つの作業（permit の発行と失効、操作者の token の入力、permit actor-add、受入評価、審査画面（:8200））は、別の枠に分けてあり、Claude Code と CLI からは線が入りません。受入評価は `--actor` に自分の id を付けて人が実行し、permit は人の token で発行します。
+
+```mermaid
+flowchart TB
+    U["利用者（あなた）"]
+    CC["Claude Code（主な入口）"]
+    CLI["factory の CLI と make（補助の入口）"]
+    subgraph FAC["MLOps Factory"]
+        TMP["Temporal（学習の実行）"]
+        MLF["MLflow（実験と Registry）"]
+        SRV["推論と配備（Blue-Green）"]
+        LDG["台帳（予算・承認・状態・監査）"]
+        CSL["管理コンソール（閲覧と操作。ログインなし）"]
+    end
+    subgraph HUM["人だけが行う"]
+        ACT["permit actor-add"]
+        TKN["操作者の token の入力"]
+        ACC["受入評価"]
+        REV["審査画面（:8200）"]
+        PRM["permit の発行と失効"]
+    end
+
+    U -->|"自然文で依頼"| CC
+    CC -->|"factory を道具として実行"| CLI
+    U -->|"直接実行（自動化など）"| CLI
+    CLI -->|"実行"| FAC
+    TMP --> MLF
+    SRV --> LDG
+    CSL --> LDG
+    ACC -->|"評価報告を読む"| REV
+    ACT -->|"登録のあとに"| TKN
+    TKN -->|"token で発行"| PRM
+    REV -->|"審査画面から発行"| PRM
+    U --> HUM
+    HUM -->|"permit や判定を記録"| LDG
+```
+
+図は簡単にした絵です。細かい手順は下の各節と手順書にあります。管理コンソールは閲覧と操作（停止・解除・取消など）ができますが、ログインはありません。同じ Mac の任意のプロセスがコンソールで操作できる限界は、[MLOPS_FACTORY.md](MLOPS_FACTORY.md) の 6 章にあります。
+
+### 開発の流れ
+
+開発の流れです。MLOps Factory 自体を作る人の作業を、矢印の順に描いています。実線の矢印は、作業の順序を表します。点線の矢印は、規則が保護 path の範囲を決めることを表します。
+
+（開発者向け：[DEVELOPMENT.md](DEVELOPMENT.md)・[ARCHITECTURE.md](ARCHITECTURE.md)）
+
+```mermaid
+flowchart TB
+    RULE["開発の契約（常に守る規則と制約）"]
+    DEF["タスク定義（入力・完了条件・検証コマンド）"]
+    PLAN["並列の batch（依存と範囲が重ならない）"]
+    CLM["実装役がタスクの範囲を claim（範囲外は拒否）"]
+    IMP["範囲内だけを実装し、対象の検査を実行"]
+    VER["主セッションが verify（証拠を保存）"]
+    DON["done（証拠と照合して完了を記録）"]
+    HO["引継ぎ（タスク・変更・結果・次の操作）"]
+    REG["回帰は最後に（マイルストーンの終わりに単独で）"]
+    PROT["保護 path（評価基準・承認 policy・予算上限は変えない）"]
+
+    RULE --> DEF --> PLAN --> CLM --> IMP --> VER --> DON --> HO
+    DON --> REG
+    RULE -.->|"範囲を決める"| PROT
+```
+
+図は簡単にした絵です。タスクの verify と done は、主セッションだけが行います。保護 path は、評価の基準と承認の規則を、合格のために変えないための範囲です。
+
+### 開発者の視点（構成）
+
+開発者の視点（構成）です。MLOps Factory の層を、入口から順に並べています。矢印は呼び出し、またはデータと証拠の流れです。依存の向きではありません。製品のコードは、開発の仕組みのコードを、理由つきの例外を除いて読み込みません。CLI は製品の入口で、製品の命令と開発の命令（task・verify など）の両方を呼びます。開発の仕組みは、製品を外から検査します。
+
+（開発者向け：[ARCHITECTURE.md](ARCHITECTURE.md)・[DEVELOPMENT.md](DEVELOPMENT.md)）
+
+```mermaid
+flowchart TB
+    subgraph IN["入口"]
+        CC["Claude Code（主な入口）"]
+        CLI["CLI（factory。補助の入口）"]
+        CSL["管理コンソール（閲覧と操作）"]
+    end
+    subgraph CTRL["制御と証拠"]
+        CON["契約・証拠（候補の固定と digest）"]
+        LDG["制御台帳・予算・権限（SQLite と policy）"]
+        EVL["評価（受入評価器）"]
+    end
+    subgraph RUN["実行"]
+        TMP["パイプラインの実行（Temporal）"]
+        OPT["パラメータ探索（Optuna）"]
+        MLF["実験の追跡とモデル登録（MLflow）"]
+    end
+    subgraph OPS["推論と運用"]
+        SRV["推論・配備（serving・backends・Blue-Green）"]
+        MON["監視・説明・人のフィードバック"]
+    end
+    subgraph DEVX["開発の仕組み（製品の外側）"]
+        HAR["開発のハーネスとループ（タスク検証・hook・並列開発・保護 path）"]
+    end
+
+    CC --> CLI
+    CLI --> LDG
+    CSL --> LDG
+    CLI --> TMP
+    CLI --> OPT
+    CLI -->|"開発の命令（task・verify）"| HAR
+    TMP --> MLF
+    TMP --> CON
+    CON --> EVL
+    EVL --> SRV
+    SRV --> MON
+    MON --> LDG
+    HAR -.->|"検査する"| SRV
+```
+
+図は簡単にした絵です。実線は呼び出し、またはデータと証拠の流れ（例：候補の固定から評価へ）、点線は外からの検査です。製品のコードは、開発の仕組みのコードを、理由つきの例外（例：CLI が開発の命令を登録する）を除いて読み込みません。
+
 ## 使い始める（読む順）
 
-まず全体像を知りたいときは [MLOPS_FACTORY.md](MLOPS_FACTORY.md) を読んでください。機械学習の開発の流れ、自動で行うことと人が決めること、各段階の証拠、できないことをまとめています。
+まず全体像を知りたいときは [MLOPS_FACTORY.md](MLOPS_FACTORY.md) を読んでください。機械学習の開発の流れ、自動で行うことと人が決めること、各段階の証拠をまとめています。できないことと確認していないことは、その **6 章**にあります。
 
 1. [はじめて使う](docs/user/guides/getting-started.md)：必要なもの、用語、最初の 30 分の手順、よくあるエラー。
 2. [サンプルを動かす](docs/user/guides/samples.md)：6 ケースの小さな確認、`make demo` の待機の意味、結果の読み方、通しの例。
@@ -38,20 +157,6 @@
 上の「人の責任」の行の限界（受け入れた限界）の決定の記録は、次のとおりです（開発者向け：[ADR-0073](docs/dev/adr/0073-console-usability.md) の D-3）。
 
 状態は SQLite の制御台帳（`.factory/control.sqlite`）に置き、会話には依存しません。Temporal の履歴は実行の記録であり、監査の正本は台帳です。
-
-## 現在の状態（正直な現状）
-
-- **M0〜M6**（2026-11-19）：6 ケースの縦断（データ取得 → 学習 → 受入評価 → 配備 → 運用）の道具がすべて実装されている。その時点の全件回帰は offline で通った。
-- **M7**（2026-11-22）：パイプラインの Temporal 化、Optuna による探索、表形式モデル、推論ライブラリの選択、管理コンソールを実装した。実装タスクの状態の正本は、タスクの定義の status 欄です。M7 の 28 タスクはすべて done です。全件回帰（T07）は 2026-11-23 に通過しました（終了コード 0、1036 秒）。T07 の状態の正本も、タスクの定義の status 欄です。M7 の内訳は、M7 の結果にあります（開発者向け：[M7 の結果](docs/dev/report/m7-results.md)、`tasks/<ID>.yaml`、`tasks/T07.yaml`）。
-- **M8**（2026-11-23）：管理コンソールの閲覧を認証なしにした。`factory console serve` を起動してブラウザで開けば、ログインなしで全画面を読取り専用で見られます。**【M8時点の記述（M9で廃止）】** 停止・解除・取消・permit・review などの操作は、従来どおり actor の token でのログインを要しました。**【M8時点の記述（M9で廃止）】** `--require-login` で、閲覧にもログインを要する従来の動きに戻せました。どちらも現在は廃止されています（下の M9 を参照）。H10・Y08・Y09・Y10・Y11（actor 未登録でも閲覧では起動する）は done です（2026-11-23 時点）。K06（この文書の整備）と T08（M8 の全件回帰）の状態の正本は、タスクの定義の status 欄です（この文書は、その2つの状態を断定しません）。M8 の内訳は、M8 の結果にあります（開発者向け：`tasks/K06.yaml`・`tasks/T08.yaml`、`tasks/evidence/<ID>.json`、`tasks/<ID>.yaml`、[M8 の結果](docs/dev/report/m8-results.md)、[ADR-0072](docs/dev/adr/0072-console-open-read.md)）。
-- **M9**（2026-11-26 時点、管理コンソールの使いやすさ。[ADR-0073](docs/dev/adr/0073-console-usability.md)）：**ログインを廃止しました。** 閲覧も操作も認証なしで、操作は起動時に決まる主体の役割で行います（permit はコンソールから外し、CLI と :8200 の審査画面だけで発行・失効します）。ほかに、Getting Started、Project（ケース）と Model の選択（URL だけに保存）、説明チップ、図、詳細画面と相互リンク、明るい配色、日時と数値の表示を加えました。H11・Y12〜Y20・Y22・Y23 は done です（Y21 は取り下げ）。実ブラウザの検査（Y23。chromium r1254 で 26 検査）は通りました。T09（M9 の全件回帰）と K07（この文書の整備）の状態の正本は `tasks/T09.yaml`・`tasks/K07.yaml`、結果は `tasks/evidence/<ID>.json` です（この文書は 2 つの状態を断定しません。報告は [M9 の結果](docs/dev/report/m9-results.md)）。Firefox・WebKit は未確認です。状態の正本は `tasks/<ID>.yaml` で、結果と限界は [ADR-0073 の結果](docs/dev/adr/0073-console-usability.md)、計画は [m9.md](docs/dev/plan/m9.md)（開発者向け）にあります。
-- M7 の利用者向けの手順は、ネットワークを使わず fixture の project で実際に実行して確かめました（2026-11-22）。実データの取得と学習、人の承認・配備・rollback は未確認です。確認の記録は、次の記録にあります（開発者向け：[実機確認の記録](docs/dev/report/m7-usage-check.md)）。
-- **人による review・承認は、まだ行われていません。** 6 ケースの受入評価はすべて `inconclusive` です（M5 の記録）。評価閾値と損失仮定は人の決定待ちで、配備（permit）は 1 件も出ていません。
-- 実測は Apple M5 Max（RAM 128 GiB、macOS）だけです。Intel Mac、`standard` / `extended`、MPS は未確認です。
-- 未測定：rollback の 30 秒目標、MLflow・router・supervisor を含む profile 別の RSS 合計、実データでの学習。
-- 現時点で用意しているのは上の 6 ケースです。独自のデータやケースを足す手順は、まだ文書化していません。
-
-結果と限界は、M7 の結果（M7）と M5 の記録（M5）を見てください（開発者向け：[M7 の結果](docs/dev/report/m7-results.md)、[ADR-0065](docs/dev/adr/0065-m5-results.md)、[検証報告](docs/dev/report/verification-report.md)）。
 
 ## 動作環境
 
@@ -169,18 +274,35 @@ Claude Code が主な入口です。次の 2 通りで使えます。
 
 ## しくみ
 
-```text
- 改善要求 ─▶ 契約（Pydantic / canonical JSON + SHA-256）
-              │
-   ┌──────────▼───────────┐   Temporal: パイプラインの実行（workflow・stage cache）
-   │  Factory controller   │   Optuna: 範囲内のパラメータ探索   MLflow: 実験・Registry
-   │  SQLite 台帳          │   予算・承認・状態遷移・イベント（正本）
-   └──┬───────┬───────┬────┘
-      ▼       ▼       ▼
-   学習・探索  受入評価   推論（オンライン / 非同期 job / バッチ）
-   (候補を固定) (保存予測から再計算)  └▶ Blue-Green / A-B ─▶ 運用観測・ドリフト
-                                                  └▶ 管理コンソール（閲覧・操作の入口）
+改善要求から運用までの仕組みを、役割ごとに描いた図です。実線の矢印は、仕事と証拠が次へ進む向きです。点線の矢印は、台帳が使う実行の部品を表します。
+
+```mermaid
+flowchart TB
+    REQ["改善要求"]
+    CON["契約（Pydantic・canonical JSON と SHA-256）"]
+    CTRL["Factory controller と SQLite 台帳（予算・承認・状態・監査の正本）"]
+    TMP["Temporal：パイプラインの実行（workflow と stage cache）"]
+    OPT["Optuna：範囲内のパラメータ探索"]
+    MLF["MLflow：実験の記録と Registry"]
+    LRN["学習と探索（候補を固定）"]
+    ACC["受入評価（保存された予測から再計算）"]
+    INF["推論（オンライン・非同期 job・バッチ）"]
+    BG["Blue-Green・A/B（配置と割付）"]
+    OPS["運用の観測とドリフト（診断の起点）"]
+    CSL["管理コンソール（閲覧と操作の入口）"]
+
+    REQ --> CON --> CTRL
+    CTRL -.-> TMP
+    CTRL -.-> OPT
+    CTRL -.-> MLF
+    CTRL --> LRN
+    CTRL --> ACC
+    CTRL --> INF
+    CTRL --> CSL
+    INF --> BG --> OPS
 ```
+
+図は仕組みを簡単にした絵です。Temporal・Optuna・MLflow は controller と役割を分けて使い、retry の責任を重複させません（下の箇条書き）。
 
 設計の要点は次のとおりです。
 
@@ -305,6 +427,29 @@ uv run factory batch status <job_key>            # バッチ job の状態（行
 ## 典型的な流れ
 
 次の並びは CLI（補助）の流れです。Claude Code に頼むときは、[クイックスタート](#クイックスタート)の依頼の型を使ってください。
+
+次の図は、CLI（補助）で進める流れを段階で示したものです。矢印は、次の段階へ進む順序です。受入評価と人の判断は、人が行います。
+
+```mermaid
+flowchart TB
+    P["準備：診断と環境構築（ネットワークを使う）"]
+    D["データ：取得と SHA-256 の検査（ネットワークを使う）"]
+    L["学習と候補の固定（工程は自動）"]
+    A["受入評価（人が実行）"]
+    J["人の判断：評価報告と Model Card を読む"]
+    KEEP["現状維持（permit を出さない。正常な結果）"]
+    W["待機（waiting_human）：permit が無いあいだ"]
+    DP["配備（Blue-Green。permit があるとき）"]
+    O["運用と改善（ドリフトと遅延ラベルの観測と診断）"]
+    P --> D --> L --> A --> J
+    J -->|"permit を出さない"| KEEP
+    J -->|"permit が無い間は待機"| W
+    W -->|"人が permit を出す"| DP
+    J -->|"permit を出す"| DP
+    DP --> O
+```
+
+図は簡略化しています。`make demo` は、permit が無いと配備せずに待機します（仕様です）。下の番号は、同じ流れを文章にしたものです。
 
 1. **準備**: `make doctor` → `make setup` →（開発者なら `make check`）
 2. **データ**: `make fetch CASE=<case>`（出典とハッシュを記録）
