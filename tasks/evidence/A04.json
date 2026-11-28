@@ -1,0 +1,81 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:729f7350f35012bd9bd6df013a5f63c1898f72f9f41f69269db1ac2bc2becda8",
+  "source_digest": "sha256:b255e82e18606b456d310acbb8be40eb8760f2eb41cd8da7176fa78e59f68ae5",
+  "code_digest": "sha256:671e3d843853d32c7dd0abb2feb6a3007a4e3dac369d2b16ea5bb9ddd4cf8218",
+  "git_head": "a67d380facd4b360cf77f61efbf3871b829241e2",
+  "git_dirty": true,
+  "started_at": "2026-11-28T13:20:41.560019Z",
+  "ended_at": "2026-11-28T13:21:53.723589Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_a04_quick_tune.py",
+        "tests/unit/test_a04_quick_final.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpf51g58_6/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 70.016,
+      "log_ref": ".factory/evidence/A04/logs/20261128T132041560019-cb21c9d0-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A04-S1",
+      "status": "pass",
+      "tests_matched": 66,
+      "tests_passed": 66,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A04-S2",
+      "status": "pass",
+      "tests_matched": 78,
+      "tests_passed": 78,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A02": "done",
+    "A03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 71.841,
+    "cpu_seconds": 162.37,
+    "tests": 144.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_a04_quick_tune.py",
+        "tests/unit/test_a04_quick_final.py"
+      ],
+      "run": [
+        "tests/unit/test_a04_quick_tune.py",
+        "tests/unit/test_a04_quick_final.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A04/verify-20261128T132153723589Z-f9f1b2ab.json"
+}

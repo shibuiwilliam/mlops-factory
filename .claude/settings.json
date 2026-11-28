@@ -8,6 +8,12 @@
       "Edit(./.factory/**)",
       "Edit(./.env)",
       "Edit(./.env.*)"
+    ],
+    "allow": [
+      "Bash(uv run factory quick run:*)",
+      "Bash(uv run factory quick list:*)",
+      "Bash(uv run factory quick show:*)",
+      "Bash(uv run factory quick report:*)"
     ]
   },
   "hooks": {

@@ -1,0 +1,114 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A07",
+  "kind": "verify",
+  "task_spec_digest": "sha256:0a2dcee5f979ae79f0821b78c1f20f263ccc7d421c8b85658540bbb0db183fa2",
+  "source_digest": "sha256:e54fe80c7ddcec622e79d1f6294333fa6d14ee3fadc4db4eb46f70b683661c1a",
+  "code_digest": "sha256:8631f70a707da3a1debd5ef3ca2dbc3d594f3188c83abf213e8b4ec362e093b8",
+  "git_head": "a67d380facd4b360cf77f61efbf3871b829241e2",
+  "git_dirty": true,
+  "started_at": "2026-11-28T15:26:56.167931Z",
+  "ended_at": "2026-11-28T15:28:26.154800Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_a07_quick_failures.py",
+        "tests/integration/test_a07_quick_evaluation.py",
+        "tests/security/test_a07_quick_security.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmptw3ob0ma/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 88.324,
+      "log_ref": ".factory/evidence/A07/logs/20261128T152656167931-35747fb7-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A07-S1",
+      "status": "pass",
+      "tests_matched": 44,
+      "tests_passed": 44,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A07-S2",
+      "status": "pass",
+      "tests_matched": 18,
+      "tests_passed": 18,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A07-S3",
+      "status": "pass",
+      "tests_matched": 23,
+      "tests_passed": 23,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A06": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 89.773,
+    "cpu_seconds": 291.67,
+    "tests": 85.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_a07_quick_failures.py",
+        "tests/integration/test_a07_quick_evaluation.py",
+        "tests/security/test_a07_quick_security.py",
+        "tests/unit/test_a01_quick_core.py",
+        "tests/integration/test_a01_quick_guard.py",
+        "tests/unit/test_a02_quick_profile_split.py",
+        "tests/unit/test_a03_quick_models.py",
+        "tests/integration/test_a03_quick_boosters.py",
+        "tests/unit/test_a04_quick_tune.py",
+        "tests/unit/test_a04_quick_final.py",
+        "tests/unit/test_a05_quick_report.py",
+        "tests/integration/test_a05_quick_record.py",
+        "tests/unit/test_a06_quick_cli.py",
+        "tests/integration/test_a06_quick_pipeline.py"
+      ],
+      "run": [
+        "tests/integration/test_a07_quick_failures.py",
+        "tests/integration/test_a07_quick_evaluation.py",
+        "tests/security/test_a07_quick_security.py"
+      ],
+      "narrowed": [],
+      "dropped": [
+        "tests/unit/test_a01_quick_core.py",
+        "tests/integration/test_a01_quick_guard.py",
+        "tests/unit/test_a02_quick_profile_split.py",
+        "tests/unit/test_a03_quick_models.py",
+        "tests/integration/test_a03_quick_boosters.py",
+        "tests/unit/test_a04_quick_tune.py",
+        "tests/unit/test_a04_quick_final.py",
+        "tests/unit/test_a05_quick_report.py",
+        "tests/integration/test_a05_quick_record.py",
+        "tests/unit/test_a06_quick_cli.py",
+        "tests/integration/test_a06_quick_pipeline.py"
+      ]
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A07/verify-20261128T152826154800Z-aa82f740.json"
+}

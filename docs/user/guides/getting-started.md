@@ -378,4 +378,5 @@ flowchart LR
 - [サンプルを動かす](samples.md)：6 ケースの小さな確認、`make demo`、結果の読み方、通しの例。
 - [ケース別の手順書](cases/README.md)：ケースごとの構築、学習、実行。Claude Code への依頼の型もあります。
 - [応用](advanced.md)：探索、実験ループ、バッチ推論、非同期の推論、管理コンソール。
+- [表形式データの素早い検証（quick）](quick-modeling.md)：手元の CSV で、目的変数がどこまで予測できそうかを dev の評価として素早く見る。6 ケースとは別の砂場です。
 - [運用の runbook](../runbooks/operations.md)：承認、配備の切替と rollback、停止と復旧。

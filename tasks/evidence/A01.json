@@ -1,0 +1,95 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A01",
+  "kind": "verify",
+  "task_spec_digest": "sha256:02a0038091110539a17acad451498c81657c9fa152363738b618e49454c3987d",
+  "source_digest": "sha256:9b5c7658bd74b462696bdaffae40215907e1412933cc557678ea39b4c42eb94a",
+  "code_digest": "sha256:f539c2b1cba8f9fdbb35ab249c7eba7990438f69282dcfa56b0174b02d7dc6f2",
+  "git_head": "a67d380facd4b360cf77f61efbf3871b829241e2",
+  "git_dirty": true,
+  "started_at": "2026-11-28T04:37:46.214802Z",
+  "ended_at": "2026-11-28T04:37:57.528266Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_a01_quick_core.py",
+        "tests/integration/test_a01_quick_guard.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpepjrxm24/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 10.796,
+      "log_ref": ".factory/evidence/A01/logs/20261128T043746214802-a5c07a9a-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A01-S1",
+      "status": "pass",
+      "tests_matched": 215,
+      "tests_passed": 215,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A01-S2",
+      "status": "pass",
+      "tests_matched": 215,
+      "tests_passed": 215,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A01-S3",
+      "status": "pass",
+      "tests_matched": 88,
+      "tests_passed": 88,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H14": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 11.095,
+    "cpu_seconds": 17.847,
+    "tests": 303.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_a01_quick_core.py",
+        "tests/integration/test_a01_quick_guard.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_architecture_boundaries.py",
+        "tests/unit/test_materials.py"
+      ],
+      "run": [
+        "tests/unit/test_a01_quick_core.py",
+        "tests/integration/test_a01_quick_guard.py"
+      ],
+      "narrowed": [],
+      "dropped": [
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_architecture_boundaries.py",
+        "tests/unit/test_materials.py"
+      ]
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A01/verify-20261128T043757528266Z-754c51a6.json"
+}

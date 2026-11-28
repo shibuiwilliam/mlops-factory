@@ -1,0 +1,67 @@
+# Task A03 — see docs/dev/plan/m11.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A03
+title: Quick modeling：特徴量・ベースライン・候補モデル・指標・ブースターの有無
+milestone: M11
+depends_on:
+- A01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/quick/features.py
+- src/mlops_factory/quick/models.py
+- src/mlops_factory/quick/metrics.py
+- src/mlops_factory/quick/boosters.py
+- tests/unit/test_a03_quick_models.py
+- tests/integration/test_a03_quick_boosters.py
+inputs:
+- docs/dev/plan/m11.md
+- docs/dev/adr/0076-quick-modeling.md
+- docs/design/18-quick-modeling.md
+- src/mlops_factory/evaluation/metrics.py
+- src/mlops_factory/evaluation/bootstrap.py
+- src/mlops_factory/tabular/process.py
+- src/mlops_factory/tabular/train.py
+- src/mlops_factory/tabular/params.py
+- src/mlops_factory/skops_io.py
+- src/mlops_factory/quick/request.py
+outputs:
+- 特徴量の変換（学習データだけでfit。数値・カテゴリ・日時・真偽）。特徴量名は番号で、元の列との対応を持つ（カテゴリの値を名前に入れない）
+- ベースライン（自明なモデルと単純な線形モデル）と候補モデルの登録（sklearnのHistGradientBoosting・線形、LightGBM・XGBoostは使えるときだけ）
+- 指標の登録（taskごとの主指標、信頼区間、ベースラインとの対の差）
+acceptance_scenarios:
+- id: A03-S1
+  description: 特徴量の変換はtrainだけでfitし、validとtestへ適用する（testの統計がfitに漏れない）。欠損・未知のカテゴリ・日時・真偽・高カーディナリティを扱い、特徴量名は番号（元の列への対応を持つ）で、カテゴリの値を名前や出力に出さない。展開後の行列の大きさを検査する
+  checks:
+  - tests/unit/test_a03_quick_models.py
+- id: A03-S2
+  description: taskごとにベースライン（二値・多クラスは事前確率、回帰は中央値）と単純な線形、候補（HistGradientBoosting、使えれば LightGBM・XGBoost）を持ち、指標は二値=Average
+    Precision・多クラス=macro-F1・回帰=MAE を既定の主指標とし、--metricでtaskごとの許す指標から選べる（残りは補助）。roc_auc・f1・log_loss・r2はsklearn、他はevaluation.metrics。テストの信頼区間とベースラインとの対の差を出す
+  checks:
+  - tests/unit/test_a03_quick_models.py
+- id: A03-S3
+  description: LightGBM・XGBoostは`available_boosters()`が決め（例外を投げず、pytestのimport禁止・libomp無し・環境変数FACTORY_QUICK_DISABLE_BOOSTERSで無効）、使えるときは別のprocessの試験でtorchを読まずに学習・予測でき、使えないときは理由つきで候補から外して続ける。bootstrapの区間は、クラスを欠く再標本・単一クラスでNone（未定義）を返し、macro_f1はn_classesを渡し、log_lossはクラスの事前確率で計算できる
+  checks:
+  - tests/integration/test_a03_quick_boosters.py
+  - tests/unit/test_a03_quick_models.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_a03_quick_models.py
+  - tests/integration/test_a03_quick_boosters.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- pytestのprocessではxgboost・lightgbmのimportが禁止されている（tests/conftest.py）。ブースターの試験は python -I の子processで行う（tests/unit/test_m01_tabular_group.py
+  の_run）
+- evaluationのmetrics・bootstrapは読み取りで再利用する（編集しない）。plain import skops.io はtorchを引き込むので mlops_factory.skops_io を使う。pickle・joblibを使わない
+- 2026-11-28に定義（ADR-0076）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/A03.json

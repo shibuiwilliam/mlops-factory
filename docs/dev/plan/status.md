@@ -135,5 +135,15 @@
 | K11 | 6文書の図解（Mermaid）と読みやすさの改善（READMEの現状の節を削除） | [m10.md](m10.md) | done | K10、H13 | [K11](../../../tasks/evidence/K11.json) |
 | K12 | コンソールのスクリーンショットと操作の解説（console.md） | [m10.md](m10.md) | done | K10、H13 | [K12](../../../tasks/evidence/K12.json) |
 | T10 | M10の全件回帰検査 | [m10.md](m10.md) | done | H12、Y24、Y25、Y26、Y27、Y28、Y29、Y30、K08、K09、H13、K10、K11、K12 | [T10](../../../tasks/evidence/T10.json) |
+| H14 | M11の土台（milestone M11・planの検査・v1ガードの更新・ADR-0076） | [m11.md](m11.md) | done | K12 | [H14](../../../tasks/evidence/H14.json) |
+| A01 | Quick modeling：実行の骨格（run id・入力の安全・上限・排他・kill switch・監査・manifestとcheckpointと再開・結果の型） | [m11.md](m11.md) | done | H14 | [A01](../../../tasks/evidence/A01.json) |
+| A02 | Quick modeling：データの理解（label非依存）・screen（label依存）・分割 | [m11.md](m11.md) | done | A01 | [A02](../../../tasks/evidence/A02.json) |
+| A03 | Quick modeling：特徴量・ベースライン・候補モデル・指標・ブースターの有無 | [m11.md](m11.md) | done | A01 | [A03](../../../tasks/evidence/A03.json) |
+| A04 | Quick modeling：ハイパーパラメータ探索（Optuna）と最終の評価（testは1回） | [m11.md](m11.md) | done | A02、A03 | [A04](../../../tasks/evidence/A04.json) |
+| A05 | Quick modeling：MLflowの記録とレポート（Markdown・HTML・JSON） | [m11.md](m11.md) | done | A04 | [A05](../../../tasks/evidence/A05.json) |
+| A06 | Quick modeling：実行の統合（pipeline・resume）とCLI（factory quick run|list|show|report） | [m11.md](m11.md) | done | A05 | [A06](../../../tasks/evidence/A06.json) |
+| A07 | Quick modeling：シナリオ・セキュリティ・品質の評価（正解のある合成データ） | [m11.md](m11.md) | done | A06 | [A07](../../../tasks/evidence/A07.json) |
+| K13 | Quick modeling：文書（利用者の手順書・README・全体像・構成・開発の地図） | [m11.md](m11.md) | done | A07 | [K13](../../../tasks/evidence/K13.json) |
+| T11 | M11の全件回帰検査 | [m11.md](m11.md) | done | H14、A01、A02、A03、A04、A05、A06、A07、K13 | [T11](../../../tasks/evidence/T11.json) |
 
-集計：done 131
+集計：done 141

@@ -1,0 +1,95 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K13",
+  "kind": "verify",
+  "task_spec_digest": "sha256:0ec1dd93b25a06309b3c9b34df1d8ac8159043322ca9f659a310a3f8cb7c6bd6",
+  "source_digest": "sha256:ba72259584606a54bfacb98f1664dfccf40b3c2961b9e34a53d4bdfe364d7194",
+  "code_digest": "sha256:27fa5bcb5e44c0fba5474741a34a84851453c8f9f5316c3c537a0ab4806f44ea",
+  "git_head": "a67d380facd4b360cf77f61efbf3871b829241e2",
+  "git_dirty": true,
+  "started_at": "2026-11-28T15:57:43.637231Z",
+  "ended_at": "2026-11-28T15:57:48.653973Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k13_quick_docs.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k11_doc_diagrams.py",
+        "tests/unit/test_k10_doc_consistency.py",
+        "tests/unit/test_docs_layout.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpkhcffspd/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.339,
+      "log_ref": ".factory/evidence/K13/logs/20261128T155743637231-0fd1f1e6-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K13-S1",
+      "status": "pass",
+      "tests_matched": 28,
+      "tests_passed": 28,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K13-S2",
+      "status": "pass",
+      "tests_matched": 629,
+      "tests_passed": 629,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A07": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 4.614,
+    "cpu_seconds": 10.807,
+    "tests": 657.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k13_quick_docs.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k11_doc_diagrams.py",
+        "tests/unit/test_k10_doc_consistency.py",
+        "tests/unit/test_docs_layout.py",
+        "tests/unit/test_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_k13_quick_docs.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k11_doc_diagrams.py",
+        "tests/unit/test_k10_doc_consistency.py",
+        "tests/unit/test_docs_layout.py"
+      ],
+      "narrowed": [],
+      "dropped": [
+        "tests/unit/test_docs.py"
+      ]
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K13/verify-20261128T155748653973Z-78293f05.json"
+}

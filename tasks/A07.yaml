@@ -1,0 +1,69 @@
+# Task A07 — see docs/dev/plan/m11.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A07
+title: Quick modeling：シナリオ・セキュリティ・品質の評価（正解のある合成データ）
+milestone: M11
+depends_on:
+- A06
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/quick/*.py
+- tests/integration/test_a07_quick_failures.py
+- tests/integration/test_a07_quick_evaluation.py
+- tests/security/test_a07_quick_security.py
+inputs:
+- docs/dev/plan/m11.md
+- docs/dev/adr/0076-quick-modeling.md
+- docs/design/18-quick-modeling.md
+- src/mlops_factory/quick/pipeline.py
+- tests/security/test_nlp_text_never_leaks.py
+- tests/unit/test_m01_tabular_group.py
+outputs:
+- 故障注入（中断・再開、排他、kill switch、壊れた入力、巨大な入力、booster無し）、セキュリティ（canaryの値が全出力に出ない、symlink・操作者の領域・network無し）、品質の評価（正解のある合成データで、信号があればベースラインより良く、信号が無ければ改善と主張せず、リークと日時の順序を扱う）。見つかった欠陥はquickのコードで直す
+acceptance_scenarios:
+- id: A07-S1
+  description: 故障注入：実行を途中で止めても再開でき、二重に実行できず、kill switchで止まり、壊れた・巨大な・列の足りない入力を理由つきで拒否し、booster（libomp）が無くても残りの候補で完走し、同じ入力・seedで結果が再現する
+  checks:
+  - tests/integration/test_a07_quick_failures.py
+- id: A07-S2
+  description: セキュリティ：canaryの値（特徴量のセル・列の値・カテゴリ名・IDの値。目的変数のクラスのラベルは対象外）が、stdout・stderr・MLflow・レポート・summary・監査イベント・ログのどこにも出ず、symlinkと操作者の領域は拒否され、実行中にnetworkを使わず、pickle・joblibを使わない
+  checks:
+  - tests/security/test_a07_quick_security.py
+- id: A07-S3
+  description: 品質の評価：信号を埋めた合成データ（二値・多クラス・回帰・時間順・欠損・カテゴリ・ID列・リーク列）で、最終がベースラインより良いことが検出され、信号の無い（ノイズだけの）データでは改善と述べず、ID列は除外され、リーク疑いが警告され、時間順の分割で未来が学習に入らない
+  checks:
+  - tests/integration/test_a07_quick_evaluation.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_a07_quick_failures.py
+  - tests/integration/test_a07_quick_evaluation.py
+  - tests/security/test_a07_quick_security.py
+  - tests/unit/test_a01_quick_core.py
+  - tests/integration/test_a01_quick_guard.py
+  - tests/unit/test_a02_quick_profile_split.py
+  - tests/unit/test_a03_quick_models.py
+  - tests/integration/test_a03_quick_boosters.py
+  - tests/unit/test_a04_quick_tune.py
+  - tests/unit/test_a04_quick_final.py
+  - tests/unit/test_a05_quick_report.py
+  - tests/integration/test_a05_quick_record.py
+  - tests/unit/test_a06_quick_cli.py
+  - tests/integration/test_a06_quick_pipeline.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 品質の評価は、結果の統計的な主張を検査する（確率的な試験は固定seedで決定的にする）
+- 実データは使わない。合成データの生成はテスト内で行う（testing/ をsrcからimportしない）
+- 2026-11-28に定義（ADR-0076）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- A07の編集はquick/*.pyの全体に及ぶので、verifyにA01〜A06の試験を含める（回帰をT11まで隠さない）
+evidence_refs:
+- tasks/evidence/A07.json

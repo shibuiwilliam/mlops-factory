@@ -154,6 +154,7 @@ flowchart TB
 | `src/mlops_factory/orchestration/` | Temporal による pipeline、バッチ、非同期推論、探索の workflow と activity（[ADR-0068](docs/dev/adr/0068-temporal-orchestration.md)） | 共有 |
 | `src/mlops_factory/pipelines/` | stage の処理本体と runner。`factory pipeline run` の経路（Temporal が呼ぶ） | 共有 |
 | `src/mlops_factory/policy/` | 操作ポリシーと判定関数（[ADR-0005](docs/dev/adr/0005-operation-policy.md)）。保護 path | 共有 |
+| `src/mlops_factory/quick/` | Quick modeling（表形式データの dev の評価だけの砂場）。`cli.py`（`factory quick` の 4 つの命令）、`pipeline.py`（10 手順の統合）、`intake.py`（取り込みの安全）、`profile.py`（列の理解と screen）、`split.py`（quick 専用の分割）、`features.py`、`models.py`、`boosters.py`、`metrics.py`、`tune.py`（探索）、`final.py`（test は 1 回）、`record.py`（MLflow と台帳）、`report.py`、`charts.py`、`manifest.py`、`steps.py`（checkpoint と再開）、`guard.py`（排他・kill switch・監査）、`errors.py`、`results.py`、`request.py`、`limits.py`、`ids.py`（いずれも `src/mlops_factory/quick/` の下）。[ADR-0076](docs/dev/adr/0076-quick-modeling.md)、[設計18](docs/design/18-quick-modeling.md) | 共有 |
 | `src/mlops_factory/release/` | Blue-Green の配備。Green の起動と検査、route の切替、drain、rollback、復旧（[ADR-0030](docs/dev/adr/0030-blue-green-release.md)） | 共有 |
 | `src/mlops_factory/report/` | 最終受入の道具。coverage 表、Model Card と Data Card、報告（[ADR-0064](docs/dev/adr/0064-final-acceptance-tooling.md)） | 共有 |
 | `src/mlops_factory/runtime/` | ローカル runtime。supervisor（`make demo`）、router、review、release の記録、排他（[ADR-0029](docs/dev/adr/0029-local-runtime.md)） | 共有 |
@@ -439,6 +440,7 @@ flowchart LR
 | [15-orchestration-and-tuning.md](docs/design/15-orchestration-and-tuning.md) | Temporal と Optuna |
 | [16-serving-backends.md](docs/design/16-serving-backends.md) | モデル族ごとの推論 backend と非同期推論 |
 | [17-management-console.md](docs/design/17-management-console.md) | 管理コンソール |
+| [18-quick-modeling.md](docs/design/18-quick-modeling.md) | 表形式データの素早い検証（quick）。dev の評価だけの砂場 |
 
 ### 9.2 設計判断（`docs/dev/adr/`）
 
@@ -467,8 +469,9 @@ flowchart LR
 | M7：Temporal、Optuna、表形式モデル、推論 backend | [0067](docs/dev/adr/0067-m7-plan.md)、[0068](docs/dev/adr/0068-temporal-orchestration.md)、[0069](docs/dev/adr/0069-optuna-tuning.md)、[0070](docs/dev/adr/0070-tabular-models-and-serving-backends.md) |
 | 管理コンソール（閲覧は認証なし、ログインなし） | [0071](docs/dev/adr/0071-management-console.md)、[0072](docs/dev/adr/0072-console-open-read.md)、[0073](docs/dev/adr/0073-console-usability.md) |
 | Claude Code を主な入口にする、コンソールの英日切替 | [0074](docs/dev/adr/0074-claude-code-first-and-console-i18n.md) |
+| 表形式データの素早い検証（quick）の砂場 | [0076](docs/dev/adr/0076-quick-modeling.md) |
 
-ADR の全体は `docs/dev/adr/` にあります。計画の判断は [design-decisions.md](docs/dev/plan/design-decisions.md)、状態機械は [state-machines.md](docs/dev/plan/state-machines.md)、故障の表は [failure-scenarios.md](docs/dev/plan/failure-scenarios.md)、要求と検証の対応は [traceability.md](docs/dev/plan/traceability.md) にあります。マイルストーンの計画は `docs/dev/plan/m0.md` から `m10.md` にあり、結果は [m7-results.md](docs/dev/report/m7-results.md)、[m8-results.md](docs/dev/report/m8-results.md)、[m9-results.md](docs/dev/report/m9-results.md)、[m10-results.md](docs/dev/report/m10-results.md) にあります。実装の状況は [status.md](docs/dev/plan/status.md)（開発者向け・生成物）で確認してください。
+ADR の全体は `docs/dev/adr/` にあります。計画の判断は [design-decisions.md](docs/dev/plan/design-decisions.md)、状態機械は [state-machines.md](docs/dev/plan/state-machines.md)、故障の表は [failure-scenarios.md](docs/dev/plan/failure-scenarios.md)、要求と検証の対応は [traceability.md](docs/dev/plan/traceability.md) にあります。マイルストーンの計画は `docs/dev/plan/m0.md` から `m11.md` にあり、結果は [m7-results.md](docs/dev/report/m7-results.md)、[m8-results.md](docs/dev/report/m8-results.md)、[m9-results.md](docs/dev/report/m9-results.md)、[m10-results.md](docs/dev/report/m10-results.md) にあります。実装の状況は [status.md](docs/dev/plan/status.md)（開発者向け・生成物）で確認してください。
 
 ## 10 限界
 
@@ -481,4 +484,5 @@ ADR の全体は `docs/dev/adr/` にあります。計画の判断は [design-de
 - **日本語の訳文と用語集。** 機械的な検査はキーの一致と英語の混入を覆いますが、訳文の自然さは人が確認します（[ADR-0073](docs/dev/adr/0073-console-usability.md)、[ADR-0074](docs/dev/adr/0074-claude-code-first-and-console-i18n.md)）。
 - **Claude Code への依頼の型。** 文書の依頼例は書き方の型で、Claude Code の応答は確認していません（実 Claude の記録が無い限り）。
 - **文書と冒頭の説明の食い違い。** `src/mlops_factory/pipelines/stage.py` と `src/mlops_factory/cases/` の各ケースの冒頭の説明に、退役した DVC の説明が残っています。これらは stage cache のキーに入るので、説明だけのためには編集していません。DVC は退役済みです（[15-orchestration-and-tuning](docs/design/15-orchestration-and-tuning.md) の J04）。正本は仕様と ADR です。
+- **表形式データの quick。** 6 ケースとは別の dev の評価だけの砂場です。受入評価、permit、配備、Registry には接続しません。結果は標本の中の記述です（利用者向けの限界は [quick の手順書](docs/user/guides/quick-modeling.md) の 8 章、仕様は [18-quick-modeling](docs/design/18-quick-modeling.md) の 11 章）。
 - **未決の運用。** `stage cache` の `owner_dead` の印を解除する CLI はありません（[temporal runbook](docs/user/runbooks/temporal.md)）。`lost` の予算の保留の解放は人が判断します（[15-orchestration-and-tuning](docs/design/15-orchestration-and-tuning.md) の 7 章）。

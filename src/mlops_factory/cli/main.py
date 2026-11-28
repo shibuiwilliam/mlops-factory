@@ -1133,6 +1133,10 @@ def explain_local_records(
     typer.echo(json.dumps(out, indent=2, ensure_ascii=False))
 
 
+from mlops_factory.quick.cli import quick_app  # noqa: E402  (M11: light import, heavy work is deferred inside)
+
+app.add_typer(quick_app, name="quick")
+
 panels.assign(app)  # K04: every command is a use or a development command (ADR-0066)
 
 

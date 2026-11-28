@@ -1,0 +1,359 @@
+"""The MLflow record of a Quick modeling run (design 18 section 8.1; task A05).
+
+One run of `factory quick` is one MLflow experiment, `quick/<run id>`, independent of every other run and of
+the six cases. Its MLflow runs are the baselines, every trial of the search and the final evaluation:
+
+    quick-<run id>-baseline-dummy
+    quick-<run id>-baseline-linear
+    quick-<run id>-<family>-trial-<NNN>        one per trial of the search (including a failed one)
+    quick-<run id>-final
+
+What `record_run` reads: the stored step results of the run (`report.ReportInputs`: counts, metrics,
+digests, safe names) and, when the caller has them, the process' wall seconds and peak RSS. It reads no
+data and no model, so a record never needs a value; nothing in it is a cell, a row, a category or an id.
+
+What a run carries: the params (the request, the family, the seed, the split strategy, the digests of the
+data, the final's best parameters), the metrics (valid, test, the interval, the paired differences, the
+auxiliary metrics, counts; a metric that is undefined is OMITTED, never logged as 0), the data digest as a
+`DatasetRef` (`sha256:`), the resources as `Resources` (wall seconds; the peak RSS is the process maximum,
+not a per-step value), and the tags `quick=1`, `task`, `split_strategy`, `step`, and for a metric that valid
+selected `optimistic=1`. No tag of ours starts with `factory.` or `mlflow.` (the adapter's own identity tags,
+`factory.trial_key`, `factory.baseline` and `factory.dataset.*`, are what makes a record idempotent).
+
+Idempotent. `MlflowTracking.record` finds the run by its trial key and applies the record as a diff: the
+same record again changes nothing; a run is FINISHED when written and is FROZEN afterwards (a different
+param, metric or tag is a `TrackingConflict`, which `record_run` lets through: a checkpoint cannot change,
+so a difference means the stored run and the record disagree, and nothing is overwritten). A crash in the
+middle is completed by the next call. The model Registry is never touched.
+
+The report files are attached to the final run afterwards (`attach_report_artifacts`), because the record
+step runs before the report step: the artifacts are written with `MlflowClient.log_artifact` (the store's
+`client`), and an artifact that exists is not written again.
+
+The audit events of the control ledger (`quick_run`: started, step_done, finished, failed, stopped) are the
+runner's (`steps.run_steps` and `guard.make_emit`), emitted after each step's checkpoint; this module emits
+none and `RecordResult.ledger_events` is 0.
+
+mlflow is imported only inside the functions, so importing this module stays light.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from mlops_factory.paths import FactoryPaths
+from mlops_factory.quick.errors import SAFE_NAME_RE, QuickError, Reason
+from mlops_factory.quick.ids import mlflow_experiment, trial_key
+from mlops_factory.quick.report import REPORT_FILES, ReportInputs
+from mlops_factory.quick.results import RecordResult
+
+if TYPE_CHECKING:
+    from mlops_factory.tracking.mlflow_adapter import DatasetRef, MlflowTracking, TrialRecord
+
+TAG_QUICK = "quick"
+ARTIFACT_DIR = "report"
+RSS_METRIC = "peak_rss_mib_process"  # design 18 section 8.1: the process maximum (ru_maxrss), a plain metric
+Scalar = str | int | float | bool
+
+__all__ = [
+    "ARTIFACT_DIR",
+    "TAG_QUICK",
+    "attach_report_artifacts",
+    "open_tracking",
+    "record_run",
+]
+
+
+def open_tracking(paths: FactoryPaths) -> MlflowTracking:
+    """The factory's local MLflow store (`.factory/mlflow`, SQLite and a file artifact root; no network)."""
+    from mlops_factory.tracking.mlflow_adapter import MlflowTracking
+
+    return MlflowTracking.local(paths.mlflow)
+
+
+def _finite(value: object) -> float | None:
+    if value is None or isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    v = float(value)
+    return v if math.isfinite(v) else None
+
+
+def _put(metrics: dict[str, float], key: str, value: object) -> None:
+    """Add a metric only if it is defined (a missing value is omitted, never 0)."""
+    v = _finite(value)
+    if v is not None:
+        metrics[key] = v
+
+
+def _dataset_refs(inputs: ReportInputs) -> list[DatasetRef]:
+    from mlops_factory.tracking.mlflow_adapter import DatasetRef
+
+    source = f"quick/{inputs.run_id}/data"
+    refs = [DatasetRef(name="quick-data", digest=inputs.intake.data_sha256, context="dev", source=source)]
+    if inputs.intake.frame_digest is not None:
+        refs.append(
+            DatasetRef(name="quick-frame", digest=inputs.intake.frame_digest, context="dev", source=source)
+        )
+    return refs
+
+
+def _common_params(inputs: ReportInputs) -> dict[str, Scalar]:
+    request, split = inputs.request, inputs.split
+    return {
+        "quick_run_id": inputs.run_id,
+        "task": inputs.profile.task,
+        "primary_metric": inputs.final.primary_metric,
+        "seed": split.seed,
+        "profile": request.profile,
+        "split_strategy": split.strategy,
+        "data_sha256": inputs.intake.data_sha256,
+        "assignment_digest": split.assignment_digest,
+        "n_train": split.counts.n_train,
+        "n_valid": split.counts.n_valid,
+        "n_test": split.counts.n_test,
+    }
+
+
+def _tags(inputs: ReportInputs, step: str, **extra: str) -> dict[str, str]:
+    return {
+        TAG_QUICK: "1",
+        "task": inputs.profile.task,
+        "split_strategy": inputs.split.strategy,
+        "step": step,
+        **extra,
+    }
+
+
+def _resources(wall_seconds: object) -> Any:
+    """`Resources` holding the wall seconds only (`resource.wall_seconds`). The peak RSS is the PROCESS
+    maximum, not a per-run value, so it is never put in `Resources.peak_rss_mib` (`resource.peak_rss_mib`):
+    it has its own metric name, `peak_rss_mib_process`, whatever else the caller passed."""
+    from mlops_factory.contracts.manifests import Resources
+
+    wall = _finite(wall_seconds)
+    if wall is None or wall < 0:
+        return None
+    return Resources(wall_seconds=wall)
+
+
+def _baseline_records(inputs: ReportInputs, datasets: list[DatasetRef]) -> list[TrialRecord]:
+    from mlops_factory.tracking.mlflow_adapter import TrialRecord
+
+    final, base = inputs.final, inputs.baseline
+    metric = final.primary_metric
+    out: list[TrialRecord] = []
+    for name, score, test_value in (
+        ("dummy", base.dummy, final.dummy_value),
+        ("linear", base.linear, final.linear_value),
+    ):
+        metrics: dict[str, float] = {}
+        _put(metrics, f"valid_{metric}", score.valid_value)
+        _put(metrics, f"test_{metric}", test_value)
+        for aux, value in final.baseline_auxiliary.get(name, {}).items():
+            _put(metrics, f"test_{aux}", value)
+        params: dict[str, Scalar] = {**_common_params(inputs), "model": name, "tuned": False}
+        if score.model_digest is not None:
+            params["model_digest"] = score.model_digest
+        out.append(
+            TrialRecord(
+                trial_key=trial_key(inputs.run_id, f"baseline-{name}"),
+                experiment=mlflow_experiment(inputs.run_id),
+                status="FINISHED",
+                baseline=True,
+                params=params,
+                metrics=metrics,
+                datasets=datasets,
+                resources=_resources(score.wall_seconds),
+                tags=_tags(inputs, "baseline"),
+            )
+        )
+    return out
+
+
+def _trial_records(inputs: ReportInputs, datasets: list[DatasetRef]) -> list[TrialRecord]:
+    from mlops_factory.tracking.mlflow_adapter import TrialRecord
+
+    metric = inputs.final.primary_metric
+    out: dict[str, TrialRecord] = {}
+    for point in inputs.tune.history:
+        key = trial_key(inputs.run_id, f"{point.family}-trial-{point.number:03d}")
+        if key in out:  # a trial appears once; a repeat in the history would be the same record
+            continue
+        params: dict[str, Scalar] = {
+            **_common_params(inputs),
+            "family": point.family,
+            "trial_number": point.number,
+        }
+        if point.params_digest is not None:
+            params["params_digest"] = point.params_digest
+        metrics: dict[str, float] = {}
+        if point.state == "complete":
+            _put(metrics, f"valid_{metric}", point.value)  # undefined: omitted
+        out[key] = TrialRecord(
+            trial_key=key,
+            experiment=mlflow_experiment(inputs.run_id),
+            status="FINISHED",
+            params=params,
+            metrics=metrics,
+            datasets=datasets,
+            tags=_tags(inputs, "trial", trial_state=point.state, optimistic="1"),
+        )
+    return list(out.values())
+
+
+def _final_record(
+    inputs: ReportInputs,
+    datasets: list[DatasetRef],
+    wall_seconds: float | None,
+    peak_rss_mib_process: float | None,
+) -> TrialRecord:
+    from mlops_factory.tracking.mlflow_adapter import TrialRecord
+
+    final, tune = inputs.final, inputs.tune
+    metric = final.primary_metric
+    interval = final.interval
+    metrics: dict[str, float] = {}
+    _put(metrics, f"test_{metric}", final.test_value)
+    if not interval.undefined:
+        _put(metrics, f"test_{metric}_lo", interval.lo)
+        _put(metrics, f"test_{metric}_hi", interval.hi)
+    _put(metrics, f"valid_{metric}", final.valid_value)  # optimistic: valid selected the model
+    for aux, value in final.auxiliary.items():
+        _put(metrics, f"test_{aux}", value)
+    for diff in final.differences:
+        _put(metrics, f"diff_vs_{diff.baseline}", diff.diff)
+        _put(metrics, f"diff_vs_{diff.baseline}_lo", diff.lo)
+        _put(metrics, f"diff_vs_{diff.baseline}_hi", diff.hi)
+    _put(metrics, "n_features", inputs.features.n_features)
+    _put(metrics, "trials_completed", tune.trials_completed)
+    _put(metrics, "trials_failed", tune.trials_failed)
+    _put(metrics, "tune_wall_seconds", tune.wall_seconds)
+    params: dict[str, Scalar] = {
+        **_common_params(inputs),
+        "model": "final",
+        "best_family": final.best_family,
+        "interval_method": interval.method,
+        "n_boot": interval.n_boot,
+        "test_evaluations": final.test_evaluations,
+        "trials_requested": tune.trials_requested,
+        "time_cut": bool(final.time_cut or tune.time_cut),
+    }
+    for name, chosen in sorted(tune.best_params.items()):
+        named = name.replace("_", "").isalnum() and name.isascii() and name[:1].isalpha() and len(name) <= 60
+        if named and (not isinstance(chosen, str) or SAFE_NAME_RE.fullmatch(chosen)):
+            params[f"best_param.{name}"] = chosen
+    for model, digest in sorted(final.model_digests.items()):
+        params[f"model_digest.{model}"] = digest
+    if final.predictions_digest is not None:
+        params["predictions_digest"] = final.predictions_digest
+    rss = _finite(peak_rss_mib_process)
+    if rss is not None and rss >= 0:
+        metrics[RSS_METRIC] = rss  # one name, with or without a wall time
+    resources = _resources(wall_seconds)
+    return TrialRecord(
+        trial_key=trial_key(inputs.run_id, "final"),
+        experiment=mlflow_experiment(inputs.run_id),
+        status="FINISHED",
+        params=params,
+        metrics=metrics,
+        datasets=datasets,
+        resources=resources,
+        tags=_tags(
+            inputs,
+            "final",
+            verdict_vs_dummy=final.verdict_vs_dummy,
+            verdict_vs_linear=final.verdict_vs_linear,
+            optimistic="1",
+        ),
+    )
+
+
+def record_run(
+    inputs: ReportInputs,
+    tracking: MlflowTracking,
+    *,
+    wall_seconds: float | None = None,
+    peak_rss_mib_process: float | None = None,
+) -> RecordResult:
+    """Record the run: the baselines, every trial and the final, in the experiment `quick/<run id>`.
+
+    `wall_seconds` goes to the final run as `Resources` (`resource.wall_seconds`); `peak_rss_mib_process` (the
+    process maximum, `ru_maxrss`, not a per-step value) is the plain metric `peak_rss_mib_process`. Both are
+    optional values the caller took from its own checkpoint. A RESUME must pass the checkpoint values and not
+    re-measure: a new measurement is a different number.
+
+    Idempotent: calling it again, also after a resume, changes nothing. When the final run is already
+    FINISHED, the resource values of THIS call are ignored (the stored ones stay: they are the process'
+    measurements and differ on every call), so a re-measured value cannot make a resume conflict. Any other
+    difference (a metric computed from a checkpoint) raises `TrackingConflict` and nothing is rewritten.
+    A failed trial is recorded as a FINISHED run tagged `trial_state=fail` and without a metric: the adapter
+    allows a FAILED run only with a `factory.failure_class`, and the checkpoint knows no cause to name.
+    Returns the `RecordResult` (`n_runs` MLflow runs; `ledger_events` is 0: the runner emits the audit
+    events).
+    """
+    for value, what in ((wall_seconds, "wall_seconds"), (peak_rss_mib_process, "peak_rss_mib_process")):
+        if value is not None and _finite(value) is None:
+            raise QuickError(Reason.internal_error, step="record", why=f"{what}_not_finite")
+    from mlops_factory.tracking.mlflow_adapter import TAG_TRIAL, TERMINAL_RUN
+
+    final_key = trial_key(inputs.run_id, "final")
+    frozen = [r for r in tracking.find_runs(TAG_TRIAL, final_key) if r.status in TERMINAL_RUN]
+    if frozen:  # the stored measurements win; this call's resource values are not compared with them
+        wall_seconds = peak_rss_mib_process = None
+    datasets = _dataset_refs(inputs)
+    records = [
+        *_baseline_records(inputs, datasets),
+        *_trial_records(inputs, datasets),
+        _final_record(inputs, datasets, wall_seconds, peak_rss_mib_process),
+    ]
+    for record in records:
+        tracking.record(record)
+    return RecordResult(mlflow_experiment=mlflow_experiment(inputs.run_id), n_runs=len(records))
+
+
+def _same_bytes(tracking: MlflowTracking, mlflow_run_id: str, artifact: str, local: Path) -> bool:
+    """True when the attached copy exists and holds exactly the bytes of `local`."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="quick-artifact-") as scratch:
+        try:
+            copy = Path(tracking.client.download_artifacts(mlflow_run_id, artifact, scratch))
+            return copy.is_file() and copy.read_bytes() == local.read_bytes()
+        except Exception:  # noqa: BLE001 - a missing artifact (any store error) means "not attached yet"
+            return False
+
+
+def attach_report_artifacts(tracking: MlflowTracking, run_id: str, report_dir: Path) -> int:
+    """Attach `report.md`, `report.html`, `summary.json` and `charts/*.png` to the final run, under `report/`
+    with the same layout as the report directory (`report/report.md`, `report/charts/<name>.png`), so that
+    the relative image links of the attached `report.md` and `report.html` resolve.
+
+    Written with the store's `MlflowClient` (`log_artifact`). Artifacts are not part of the adapter's frozen
+    record (params, metrics, tags): a file whose bytes equal the attached copy is not uploaded again, a file
+    that was regenerated with other bytes REPLACES the attached copy, a new file is added. Returns how many
+    files were uploaded (new or replaced), so a second call after an identical report uploads nothing. The
+    final run must exist (`record_run` first), else `internal_error` (`why=final_run_missing`).
+    """
+    from mlops_factory.tracking.mlflow_adapter import TAG_TRIAL
+
+    runs = tracking.find_runs(TAG_TRIAL, trial_key(run_id, "final"))
+    if not runs:
+        raise QuickError(Reason.internal_error, step="record", why="final_run_missing")
+    mlflow_run_id = runs[0].run_id
+    wanted: list[tuple[str, Path]] = [(name, report_dir / name) for name in REPORT_FILES]
+    chart_dir = report_dir / "charts"
+    if chart_dir.is_dir() and not chart_dir.is_symlink():
+        wanted += [(f"charts/{p.name}", p) for p in sorted(chart_dir.glob("*.png"))]
+    uploaded = 0
+    for relative, path in wanted:
+        if not path.is_file() or path.is_symlink():
+            continue
+        artifact = f"{ARTIFACT_DIR}/{relative}"
+        if _same_bytes(tracking, mlflow_run_id, artifact, path):
+            continue
+        folder = ARTIFACT_DIR if "/" not in relative else f"{ARTIFACT_DIR}/{relative.rsplit('/', 1)[0]}"
+        tracking.client.log_artifact(mlflow_run_id, str(path), artifact_path=folder)
+        uploaded += 1
+    return uploaded

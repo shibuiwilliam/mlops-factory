@@ -1,0 +1,59 @@
+# Task A02 — see docs/dev/plan/m11.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A02
+title: Quick modeling：データの理解（label非依存）・screen（label依存）・分割
+milestone: M11
+depends_on:
+- A01
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/quick/profile.py
+- src/mlops_factory/quick/split.py
+- tests/unit/test_a02_quick_profile_split.py
+inputs:
+- docs/dev/plan/m11.md
+- docs/dev/adr/0076-quick-modeling.md
+- docs/design/18-quick-modeling.md
+- src/mlops_factory/data/split.py
+- src/mlops_factory/data/validate.py
+- src/mlops_factory/quick/request.py
+- src/mlops_factory/quick/manifest.py
+outputs:
+- データの理解（列の型、欠損、定数・ID様・高欠損・文章様・日時の除外と理由、task判定、重複、分割キーの列の除外）。label非依存でsplitの前
+- 分割（quick専用：特徴量の内容のハッシュ、時間順は行の比、グループは丸ごと、分類は層ごとの正確な件数）。実現した比率と少数クラスの件数を検査
+- screen（labelに依存する検査をtrainだけで：目的変数の再現、リークの疑い。splitの後）
+acceptance_scenarios:
+- id: A02-S1
+  description: label非依存の理解：目的変数の欠損の行を落とし（整数値のfloatは整数へ）、taskを判定し、定数・ID様・高欠損・文章様・日時不能・分割キーの列を優先順位つきの理由コードで除外し、重複行・欠損を数える。2値の正例の決め方を持つ。結果に生の値・行を含めない
+  checks:
+  - tests/unit/test_a02_quick_profile_split.py
+- id: A02-S2
+  description: 分割はquick専用で、同じ内容（特徴量）の行は同じ分割に入り、同じ入力・seedで同じ分割（行の順に依らない。時間順の同時刻だけ行の順）。時間順は行の比、グループは丸ごと、分類は層ごとの正確な件数。実現した比率と少数クラスの件数（valid・test各3以上）を検査し、小さすぎる分割（train
+    20・valid/test 10行未満）はsplit_too_small、偏ったグループ分割はgroup_split_unbalanced、time-columnとgroup-columnの同時指定は拒否（64）
+  checks:
+  - tests/unit/test_a02_quick_profile_split.py
+- id: A02-S3
+  description: screenはtrainだけで、目的変数と同一・単調・（低カーディナリティで）完全に決める列をtarget_reproductionとして除外し、1列だけで目的変数を当てる列をleak_suspectとして警告する。時間とkill
+    switchの上限があり、dummyより明らかに良いときだけ警告する（多クラスの偏りで全列を警告しない）
+  checks:
+  - tests/unit/test_a02_quick_profile_split.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_a02_quick_profile_split.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- data/split.pyは使わない（SPLITSの名前・日単位の切り・層ごとの丸めが仕様と合わない）。data/validate.pyのdetect_target_reproductionも使わない（遅く、仕様より狭い）。生の値を結果・例外に出さない
+- 結果は列名・件数・比率・理由コードだけ
+- 2026-11-28に定義（ADR-0076）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/A02.json

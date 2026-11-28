@@ -1,0 +1,69 @@
+# Task H14 — see docs/dev/plan/m11.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H14
+title: M11の土台（milestone M11・planの検査・v1ガードの更新・ADR-0076）
+milestone: M11
+depends_on:
+- K12
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/contracts/tasks.py
+- src/mlops_factory/contracts/v1_guard.py
+- src/mlops_factory/report/coverage.py
+- contracts/schemas/v1/task.v1.schema.json
+- docs/dev/plan/m11.md
+- docs/dev/PLAN.md
+- docs/dev/adr/0076-quick-modeling.md
+- docs/design/18-quick-modeling.md
+- tests/unit/test_h10_m8_foundation.py
+- tests/unit/test_h11_m9_foundation.py
+- tests/unit/test_h12_m10_foundation.py
+- tests/integration/test_c03_v1_still_verifies.py
+- tests/unit/test_docs.py
+- tests/unit/test_h14_m11_foundation.py
+- tests/unit/test_m11_plan.py
+inputs:
+- docs/dev/plan/m11.md
+- docs/dev/adr/0076-quick-modeling.md
+- docs/design/18-quick-modeling.md
+- docs/design/17-management-console.md
+- docs/design/10-security.md
+outputs:
+- taskのmilestoneにM11を許す（モデル・生成したJSON Schema・v1ガードの構造検査・回帰の集計）。契約v1の中身は変えない
+- M11のplanと、planとtaskの一致を確かめる検査
+- ADR-0076と設計docs/design/18-quick-modeling.md
+acceptance_scenarios:
+- id: H14-S1
+  description: M11のtaskが読め、生成したschemaと一致し、v1ガードが契約v1を変更とみなさない。M11のtaskは保護path（評価器・policy・harness・control・契約・tasks）と受入データを触らない
+  checks:
+  - tests/unit/test_h14_m11_foundation.py
+- id: H14-S2
+  description: M11のplanの見出しとtaskが一致し、依存は定義済みで循環せず、回帰taskは全featureに依存し、2つの同時に動くtaskの編集範囲が重ならない
+  checks:
+  - tests/unit/test_m11_plan.py
+  - tests/unit/test_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_h14_m11_foundation.py
+  - tests/unit/test_m11_plan.py
+  - tests/unit/test_docs.py
+  - tests/unit/test_h12_m10_foundation.py
+  - tests/unit/test_h11_m9_foundation.py
+  - tests/unit/test_h10_m8_foundation.py
+  - tests/integration/test_c03_v1_still_verifies.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- M10のH12の前例に従う。列挙への追加だけで契約v1の中身は変えない。コード側の列挙の拡張（tasks.py・v1_guard.py・coverage.py・schema）は、タスク定義が読めるようにするため、主セッションが先に行った（H14のclaimの前）
+- 2026-11-28に定義（ADR-0076）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/H14.json

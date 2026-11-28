@@ -1,0 +1,88 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:2191e1dcda400c08b27121e1704ae2c3d3ea09f38b4ef9a1eddfd7873925c34b",
+  "source_digest": "sha256:dc369fe3e5f93d84d413b3ab958856bdff3d05f57298752193e42d2158d9eecb",
+  "code_digest": "sha256:9115d23a0276ba8f77347b8169e462f58ce9b89743809c2548104ae1b86878f1",
+  "git_head": "a67d380facd4b360cf77f61efbf3871b829241e2",
+  "git_dirty": true,
+  "started_at": "2026-11-28T13:48:12.979069Z",
+  "ended_at": "2026-11-28T13:48:37.776397Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_a05_quick_report.py",
+        "tests/integration/test_a05_quick_record.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp130tcu1e/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 23.417,
+      "log_ref": ".factory/evidence/A05/logs/20261128T134812979069-d688d63e-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A05-S1",
+      "status": "pass",
+      "tests_matched": 40,
+      "tests_passed": 40,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A05-S2",
+      "status": "pass",
+      "tests_matched": 40,
+      "tests_passed": 40,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A05-S3",
+      "status": "pass",
+      "tests_matched": 18,
+      "tests_passed": 18,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A04": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 24.519,
+    "cpu_seconds": 52.37,
+    "tests": 58.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_a05_quick_report.py",
+        "tests/integration/test_a05_quick_record.py"
+      ],
+      "run": [
+        "tests/unit/test_a05_quick_report.py",
+        "tests/integration/test_a05_quick_record.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A05/verify-20261128T134837776397Z-f86fbcd2.json"
+}

@@ -63,7 +63,7 @@ def test_command_names_are_unchanged() -> None:
 
 # ----- H09-S4: the planned M7 commands have a panel before they exist and keep it once registered
 
-PLANNED_USE = {"temporal", "tune", "console"}
+PLANNED_USE = {"temporal", "tune", "console", "quick"}  # quick: M11 (A06)
 PLANNED_DEV = {"console-check", "console-e2e"}
 
 
@@ -78,6 +78,20 @@ def _throwaway_app(*names: str) -> typer.Typer:
         _fn.__name__ = name.replace("-", "_")
         demo.command(name)(_fn)
     return demo
+
+
+def test_quick_is_a_use_command_once_it_is_mounted() -> None:
+    # A06: `factory quick` (run, list, show, report) is for using the factory: it lands in the use panel
+    from mlops_factory.quick.cli import quick_app
+
+    demo = typer.Typer()
+    demo.add_typer(quick_app, name="quick")
+    assert panels.assign(demo) == {"quick": panels.USE_PANEL}
+    assert panels.PLANNED_COMMANDS["quick"] == panels.USE_PANEL
+    assert "quick" not in panels.DEV_COMMANDS and panels.panel_of("quick") == panels.USE_PANEL
+    # the real app: once `cli/main.py` mounts it, its panel is the use panel (and it is a planned name)
+    by_name = _by_name()
+    assert "quick" not in by_name or by_name["quick"] == panels.USE_PANEL
 
 
 def test_planned_commands_cover_the_new_names_with_the_right_panel() -> None:
@@ -99,7 +113,9 @@ def test_a_planned_name_that_is_not_registered_is_allowed() -> None:
 
 
 def test_a_planned_command_lands_in_its_panel_once_registered() -> None:
-    demo = _throwaway_app("console-e2e", "serve", "temporal", "console-check", "tune", "console", "check")
+    demo = _throwaway_app(
+        "console-e2e", "serve", "temporal", "console-check", "tune", "console", "check", "quick"
+    )
     placed = panels.assign(demo)
     assert {n for n, p in placed.items() if p == panels.DEV_PANEL} == PLANNED_DEV | {"check"}
     assert {n for n, p in placed.items() if p == panels.USE_PANEL} == PLANNED_USE | {"serve"}

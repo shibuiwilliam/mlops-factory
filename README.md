@@ -153,6 +153,7 @@ flowchart TB
 | 運用 | ドリフト検知、遅延ラベルの取り込み、人手レビュー、説明（診断用途）、観測ダッシュボード |
 | ループ | 実験ループ（Claude が仮説を提案。`anomaly` と `forecast` のみ）と運用ループ（診断）。予算と停止条件を持ち、プロセス終了後も再開可能 |
 | 人の責任 | 目的・損失仮定・基準変更・配備許可は人が決める。**配備許可（permit）の承認は、エージェントの自己承認を拒否する。** ただしコンソールは呼び出し元を認証しないので、同じMacの任意のprocessは解決済みの主体として停止・解除・取消・review の保留・却下を実行できる（受け入れた限界） |
+| 表形式データの素早い検証（quick） | 手元の CSV・TSV・Parquet で、目的変数がどこまで予測できそうかを、ベースラインと比べて見る（`uv run factory quick run`。Claude Code に頼むこともできる）。**dev の評価だけ**の砂場で、6 ケースの受入評価・permit・配備には接続しません。結果は、この標本での記述です（[手順書](docs/user/guides/quick-modeling.md)） |
 
 上の「人の責任」の行の限界（受け入れた限界）の決定の記録は、次のとおりです（開発者向け：[ADR-0073](docs/dev/adr/0073-console-usability.md) の D-3）。
 
@@ -261,6 +262,8 @@ permit が無く `make demo` が待機している間は、MLflow（5001）と r
 
 **M7 の操作の手順書**：[管理コンソール](docs/user/guides/console.md)　|　[探索（Optuna）](docs/user/guides/tuning.md)　|　[Temporal の運用](docs/user/runbooks/temporal.md)
 
+**表形式データの素早い検証（6 ケースとは別の砂場）**：[quick の手順書](docs/user/guides/quick-modeling.md)
+
 ## Claude Code と進める
 
 Claude Code が主な入口です。次の 2 通りで使えます。
@@ -322,6 +325,7 @@ flowchart TB
 | 環境構築（ネットワーク） | `make setup PROFILE=lite` |
 | 環境の高速検査（MLOps Factory の開発者が使う。offline） | `make check` |
 | データ取得（ネットワーク） | `make fetch CASE=<case>` |
+| 表形式データの素早い検証（dev の評価だけ。6 ケースとは別） | `uv run factory quick run --data <CSV または Parquet> --target <列>`（[手順書](docs/user/guides/quick-modeling.md)） |
 | 小さな縦断確認 | `make smoke CASE=<case>` |
 | ローカルで推論を起動（permit が無ければ待機） | `make demo CASE=<case>` |
 | 受入評価（人が実行。[下記](#受入評価について先に読む)） | `make acceptance CASE=<case> CANDIDATE=sha256:… REQUEST=<id> [BASELINE=sha256:…]` |
@@ -517,6 +521,7 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 | ケース別の手順書（構築・実行・削除、Claude Code 併用） | [docs/user/guides/cases/](docs/user/guides/cases/README.md) |
 | 管理コンソール・探索・Temporal の手順 | [console](docs/user/guides/console.md)、[tuning](docs/user/guides/tuning.md)、[temporal](docs/user/runbooks/temporal.md) |
 | 運用手順・復旧 | [docs/user/runbooks/](docs/user/runbooks/) |
+| 表形式データの素早い検証（quick） | [quick の手順書](docs/user/guides/quick-modeling.md) |
 | M7 の結果と限界 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md)、[実機確認の記録](docs/dev/report/m7-usage-check.md)（開発者向け） |
 | 設計判断の履歴 | [docs/dev/adr/](docs/dev/adr/)（開発者向け） |
 | MLOps Factory 自体の開発（開発者向け） | [DEVELOPMENT.md](DEVELOPMENT.md)、構成の全体像は [ARCHITECTURE.md](ARCHITECTURE.md)、[文書全体の地図](docs/README.md) |
@@ -544,6 +549,7 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 | `make demo` が終わらず `waiting_human` と出る | permit が無いための待機です。[operations](docs/user/runbooks/operations.md#人の承認) の手順で人が承認します |
 | `make demo` が終了 73 で止まる | 別の起動が動いているか、port が使用中です。他のプロセスは触れずに止まります。[operations](docs/user/runbooks/operations.md) を確認します |
 | `make demo` が終了 77 で止まる | kill switch が有効です。原因を確認し `uv run factory resume --reason "…"` |
+| `factory quick run` が終了 73 または 75 で止まる | 73：別の学習が実行中です。終わってから実行します。75：kill switch が有効です。原因を確認してから `uv run factory resume --reason "…"` で解除し、止まった実行は `--resume <run id>` で続けます（[quick の手順書](docs/user/guides/quick-modeling.md)の 6 章） |
 | `pipeline run` が「manifest does not exist」で止まる | データが未取得です。`make fetch CASE=<case>`（ネットワーク）。[よくあるエラー](docs/user/guides/getting-started.md#6-よくあるエラー) |
 | `temporal run` が `temporal_not_running` で拒否される（`pipeline run` は自分で server と worker を起動します） | `uv run factory temporal start` と `uv run factory temporal worker --detach` を先に実行します。[Temporal の運用手順](docs/user/runbooks/temporal.md) |
 | `make stop` の後も Temporal が動いている | `uv run factory temporal worker --stop` の後に `uv run factory temporal stop`（`make stop` は常駐の Temporal を止めません） |

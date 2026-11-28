@@ -1,0 +1,65 @@
+# Task A04 — see docs/dev/plan/m11.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A04
+title: Quick modeling：ハイパーパラメータ探索（Optuna）と最終の評価（testは1回）
+milestone: M11
+depends_on:
+- A02
+- A03
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/quick/tune.py
+- src/mlops_factory/quick/final.py
+- tests/unit/test_a04_quick_tune.py
+- tests/unit/test_a04_quick_final.py
+- src/mlops_factory/quick/results.py
+- src/mlops_factory/quick/errors.py
+- tests/unit/test_a01_quick_core.py
+inputs:
+- docs/dev/plan/m11.md
+- docs/dev/adr/0076-quick-modeling.md
+- docs/design/18-quick-modeling.md
+- src/mlops_factory/tuning/study.py
+- src/mlops_factory/orchestration/ledger.py
+- src/mlops_factory/quick/models.py
+- src/mlops_factory/quick/metrics.py
+- src/mlops_factory/quick/guard.py
+- src/mlops_factory/quick/models.py
+- src/mlops_factory/quick/metrics.py
+- src/mlops_factory/quick/results.py
+- src/mlops_factory/evaluation/bootstrap.py
+outputs:
+- モデル族ごとの探索空間とOptunaの探索（validの値で。seed固定、時間とtrialの上限、kill switchを試行の間で確認、study DBで再開、中断で残ったRUNNINGのtrialはFAIL）
+- 最終の評価：最良の設定とベースラインをtrain+validで再学習し、モデルを保存してからtestの使用を宣言し（digestつき）、予測を原子的に保存して指標・信頼区間（グループはcluster、時間はblock、他はpaired）・ベースラインとの対の差・verdictを出す。特徴量の重要度は、元の列ごとに、trainだけで学習した探索段階のモデルをvalidで測る
+acceptance_scenarios:
+- id: A04-S1
+  description: 探索はseedで決定的で、trialは利用できる族に合計がちょうど--trialsになるよう割り当て（足りなければ優先順の先頭の族だけを探索して警告）、validの値だけで目的関数を計算し、trial数・時間（族ごとの時間の配分）の上限で止まり、kill
+    switchが立てば試行の間で止まり、study DBから再開して同じtrialを重ねず、中断で残ったRUNNINGはFAILにする。失敗・未定義のtrialは数えて警告し、全族が失敗すればno_model、時間切れでtrialが無ければベースラインだけで続ける
+  checks:
+  - tests/unit/test_a04_quick_tune.py
+- id: A04-S2
+  description: 最終の評価はtestを1回だけ使う：モデルを保存してからtestの使用（モデルのdigest）を宣言し、予測を原子的に保存してから指標を計算する。宣言の後・予測の保存の前に中断しても、同じモデルなら再計算でき、別のモデルならtest_already_usedで拒否する。信頼区間の方法（paired・cluster・block）を分割に合わせて選び、verdictはbetter・worse・no_detectable_difference・inconclusiveで、合否の語を使わない
+  checks:
+  - tests/unit/test_a04_quick_final.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_a04_quick_tune.py
+  - tests/unit/test_a04_quick_final.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- tuning/study.pyのderive_sampler_seed・startup_trialsなど純粋な関数だけを使う（TuningStudy・DevOnlyObjective・ObjectiveResult・受入のintakeは使わない）。Optunaの探索値は楽観的であると表示する
+- MLflowのtrial keyは小文字だけ（Identifier）。MlflowTracking.local を使い、ネットワークを使わない
+- 2026-11-28に定義（ADR-0076）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- A04はTuneResult・FinalResultなどの結果の型と理由コードを足せる（results.py・errors.pyとA01の試験を編集してよい。A01の既存の約束は壊さない）
+evidence_refs:
+- tasks/evidence/A04.json

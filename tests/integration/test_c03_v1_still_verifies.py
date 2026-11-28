@@ -294,7 +294,7 @@ def _write_schema(path: Path, doc: dict[str, Any]) -> None:
 def test_the_task_schema_exception_is_verified_structurally(tmp_path: Path) -> None:
     root = _copy_listed(tmp_path)
     path, doc = _task_schema(root)
-    assert doc["properties"]["milestone"]["enum"] == [f"M{i}" for i in range(11)]
+    assert doc["properties"]["milestone"]["enum"] == [f"M{i}" for i in range(12)]
     assert verify_v1(root).ok  # the widened enum with the rest of the schema as listed
 
     # the enum put back to the listed M0..M5 is no longer the accepted form
@@ -305,7 +305,7 @@ def test_the_task_schema_exception_is_verified_structurally(tmp_path: Path) -> N
 
     # a wider or narrower or reordered enum is rejected
     for enum in (
-        [f"M{i}" for i in range(12)],
+        [f"M{i}" for i in range(13)],
         [f"M{i}" for i in range(10)],
         list(reversed(doc["properties"]["milestone"]["enum"])),
     ):

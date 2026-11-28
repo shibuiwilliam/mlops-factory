@@ -1,0 +1,83 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A06",
+  "kind": "verify",
+  "task_spec_digest": "sha256:16dc635ff3187fd8b9c8cc956f1b316a513af197bf27516681ccef7e50a6cc8d",
+  "source_digest": "sha256:5339cfee0764b5ae494de3102e7cde7303a311989b37385925c3f8ba85d64152",
+  "code_digest": "sha256:31a8beab46557d44edf04f4a48923a3834eb61a16a1a9962cc8cd21ebe924ded",
+  "git_head": "a67d380facd4b360cf77f61efbf3871b829241e2",
+  "git_dirty": true,
+  "started_at": "2026-11-28T14:55:20.377681Z",
+  "ended_at": "2026-11-28T14:55:50.594151Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_a06_quick_cli.py",
+        "tests/unit/test_cli_panels.py",
+        "tests/integration/test_a06_quick_pipeline.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpv7eqhrch/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 28.678,
+      "log_ref": ".factory/evidence/A06/logs/20261128T145520377681-5ef5e0d4-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A06-S1",
+      "status": "pass",
+      "tests_matched": 45,
+      "tests_passed": 45,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A06-S2",
+      "status": "pass",
+      "tests_matched": 13,
+      "tests_passed": 13,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A05": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 30.024,
+    "cpu_seconds": 58.928,
+    "tests": 69.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_a06_quick_cli.py",
+        "tests/unit/test_cli_panels.py",
+        "tests/integration/test_a06_quick_pipeline.py"
+      ],
+      "run": [
+        "tests/unit/test_a06_quick_cli.py",
+        "tests/unit/test_cli_panels.py",
+        "tests/integration/test_a06_quick_pipeline.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A06/verify-20261128T145550594151Z-50a7fd8b.json"
+}

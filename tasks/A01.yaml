@@ -1,0 +1,76 @@
+# Task A01 — see docs/dev/plan/m11.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A01
+title: Quick modeling：実行の骨格（run id・入力の安全・上限・排他・kill switch・監査・manifestとcheckpointと再開・結果の型）
+milestone: M11
+depends_on:
+- H14
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/quick/__init__.py
+- src/mlops_factory/quick/ids.py
+- src/mlops_factory/quick/request.py
+- src/mlops_factory/quick/limits.py
+- src/mlops_factory/quick/intake.py
+- src/mlops_factory/quick/manifest.py
+- src/mlops_factory/quick/steps.py
+- src/mlops_factory/quick/guard.py
+- src/mlops_factory/quick/results.py
+- src/mlops_factory/quick/errors.py
+- ARCHITECTURE.md
+- tests/unit/test_a01_quick_core.py
+- tests/integration/test_a01_quick_guard.py
+inputs:
+- docs/dev/plan/m11.md
+- docs/dev/adr/0076-quick-modeling.md
+- docs/design/18-quick-modeling.md
+- src/mlops_factory/paths.py
+- src/mlops_factory/profiles.py
+- src/mlops_factory/runtime/exclusive.py
+- src/mlops_factory/orchestration/ledger.py
+- src/mlops_factory/control/ledger.py
+- src/mlops_factory/approval/review.py
+- src/mlops_factory/canonical.py
+outputs:
+- quickパッケージ（run id {YYYYMMDD}-{uuid4}、QuickRequest、理由コードの型、profile別の上限、入力の取り込みと安全検査、RunManifest・checkpoint・再開の規則、各手順の結果の型（results.py：ColumnRoles・ProfileResult・SplitResult・FeatureResult・TuneResult・FinalResult）、排他リースとkill
+  switchと台帳の監査）
+- ARCHITECTURE.mdのパッケージ表にquickの行
+acceptance_scenarios:
+- id: A01-S1
+  description: run idは{YYYYMMDD}-{UUID}で、実行ごとに一意。QuickRequestは必須（data・target）と任意の引数を検査し、未知の値・範囲外・不正な組合せを理由コードつきで拒否。profile別の上限（ファイルの大きさ・行・列・メモリ・時間・スレッド）が決まる（trialの数はprofileで変えない：1〜200）
+  checks:
+  - tests/unit/test_a01_quick_core.py
+- id: A01-S2
+  description: 入力の取り込みは、通常のファイル・symlinkでない・`.factory/`の外（realpath）・許す拡張子・上限内・最小の行数のときだけ読む。parquetはmetadata、csvはchunkで先に行・列・大きさを確かめる（爆弾を読み込まない）。csvとparquetを読める。拒否の文言に値・列の値を含めず、列名は安全な形だけ。データのコピーの前にstorage上限を確かめる
+  checks:
+  - tests/unit/test_a01_quick_core.py
+- id: A01-S3
+  description: manifest・request・checkpointは原子的に書かれ（fsync）、digestで検証できる。再開は、stoppedとcrashedの実行だけを、保存したデータのコピーで、完了した手順を飛ばして続け、digestの食い違い・コードの版の違いは拒否し、succeededは結果をそのまま返し、failedは再開させない。台帳の監査イベントはat-least-onceで重複しうる（attemptつき）。排他リースを実行の全体で取り（別の学習があれば73、run
+    directoryを作らない）、kill switchが立っていれば（読めなければ1）run directoryを作らず75で止まり監査イベントを1つ残す
+  checks:
+  - tests/integration/test_a01_quick_guard.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_a01_quick_core.py
+  - tests/integration/test_a01_quick_guard.py
+  - tests/unit/test_k09_overview_docs.py
+  - tests/unit/test_architecture_boundaries.py
+  - tests/unit/test_materials.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- quickは保護path（evaluation・policy・harness・control）を編集しない。読み取りの再利用だけ。mlops_factory.testing と harness をimportしない（test_architecture_boundaries）
+- データの値をログ・例外へ出さない（列名と件数と理由コードだけ）。manifest.jsonには、run id・手順の状態・digest・件数・理由コードだけを入れ、列名も値も入れない（manifest.jsonはhookの許可でClaude
+  Codeが読める）。.factory/quick/<id>/ に作る。.factory/data/raw と .factory/operator は入力として拒否する
+- 2026-11-28に定義（ADR-0076）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/A01.json

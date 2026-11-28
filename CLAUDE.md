@@ -106,3 +106,13 @@ M10のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>
 - **変えないもの**：評価基準・承認policy・予算上限・契約v1・M5の証拠・CLIの契約（コマンド名・終了コード）。M10でも受入評価は実行しない。
 - **開発の注意**：`factory task status`は`m<数字>.md`の全桁を読む（M10の取りこぼしを直した）。`ja`の訳の自然さは人が確認する。T10（全件回帰）の共通期限は、回帰taskだけ3600秒（featureは1800秒。[ADR-0075](docs/dev/adr/0075-regression-verify-deadline.md)。T10はpytestと`factory check`で約1800秒を使った）。静かな機械で単独で実行する。`console/e2e`の記述は`console-check`のlintの対象。
 - **人の決定が要るもの**：日本語の訳の確認。
+
+## 10. M11（Quick modeling：表形式データの素早い検証）：（[ADR-0076](docs/dev/adr/0076-quick-modeling.md)、[設計18](docs/design/18-quick-modeling.md)、[m11.md](docs/dev/plan/m11.md)）
+
+M11のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`（H14、A01〜A07、K13、T11）。この文書は状態を主張しない（設計は仕様で、実装済みを主張しない）。
+
+- **機能**：`factory quick run --data <CSV|Parquet> --target <列>`（任意：`--task`・`--time-column`・`--group-column`・`--exclude`・`--metric`・`--trials`・`--minutes`・`--seed`・`--profile`・`--resume`）で、データの理解・分割・特徴量・ベースライン・Optunaの探索・評価・記録・レポートまでを自動で行う。実行ごとに`{YYYYMMDD}-{UUID}`の専用ディレクトリ（`.factory/quick/<id>/`）・MLflowの実験・台帳の監査イベント・レポート（`.factory/reports/quick/<id>/`）ができ、互いに独立。
+- **位置づけ**：6ケースとは別の**devの評価だけ**の砂場。受入評価・holdout・permit・配備・Registryには接続しない。testは1回だけ、探索の値は楽観的。合格・配備可・因果の語を使わない。評価基準・承認policy・予算上限・契約v1・M5の証拠は変えない。
+- **開発の注意**：保護path（evaluation・policy・harness・control）は読み取りの再利用だけ。台帳はjob行・予算予約を使わず監査イベントだけ。出力にデータの値を出さない（canaryの試験）。pytestのprocessではxgboost・lightgbmをimportしない（子processで試験）。`.claude/settings.json`の`factory quick`の許可は人が追加する（追加済みかは設定が正本）。
+- **実装した範囲・限界**：[m11-results.md](docs/dev/report/m11-results.md)（状態の正本は`tasks/`）。利用者向けの手順書は[quick-modeling.md](docs/user/guides/quick-modeling.md)。verdictは区間だけで決まり、小標本の偽の`better`は仕様の限界として設計18 §6.4に書いてある。
+- **人の決定が要るもの**：日本語の文書の確認、利用者のCSVを読ませない`deny`の追加（任意）、commit。

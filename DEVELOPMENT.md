@@ -28,6 +28,7 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 - [開発ループ（Claude Code に回させる）](#開発ループclaude-code-に回させる)
 - [コードと資料の地図](#コードと資料の地図)
 - [M7 のコードの地図](#m7-のコードの地図)
+- [M11 のコードの地図](#m11-のコードの地図)
 - [動かしてはいけないもの](#動かしてはいけないもの)
 - [変更の種類ごとの手順](#変更の種類ごとの手順)
 - [守る制約](#守る制約)
@@ -249,6 +250,18 @@ sequenceDiagram
 | `docs/dev/report/m7-*.md`、`docs/dev/adr/006[7-9]*.md`、`docs/dev/adr/007[0-2]*.md`、`docs/dev/report/m8-*.md` | 測定の記録と設計判断 | ADR-0067〜0072 |
 
 **実行時の作業領域**（Git に入れない）：`.factory/temporal/`（Temporal の永続 DB）、`.factory/tuning/`（study の DB）、`.factory/inference-jobs/`（job の状態と入力・結果のファイル）、`.factory/batch-inputs/`、`.factory/work/`（stage の作業領域と manifest）。
+
+## M11 のコードの地図
+
+| 場所 | 中身 | 関連する ADR・task |
+|---|---|---|
+| `src/mlops_factory/quick/` | 表形式データの quick（dev の評価だけ）。`cli.py`（`quick` の 4 つの命令。`quick_app` を `cli/main.py` が載せる。重い import は命令の中で行う）、`pipeline.py`（10 手順の統合。`run_quick`・`resume_quick`・`regenerate_report`・`list_runs`・`show_run`）、`intake.py`（取り込みの安全）、`profile.py`（label 非依存の理解と screen）、`split.py`（quick 専用の分割）、`features.py`、`models.py`、`boosters.py`（`available_boosters()`）、`metrics.py`、`tune.py`（探索）、`final.py`（test の宣言と保存の順序）、`record.py`（MLflow と台帳）、`report.py`・`charts.py`（レポート）、`manifest.py`・`steps.py`（checkpoint と再開）、`guard.py`（排他・kill switch・監査）、`errors.py`・`results.py`・`request.py`・`limits.py`・`ids.py` | ADR-0076、[設計 18](docs/design/18-quick-modeling.md)。A01〜A07 |
+| `tests/unit/test_a0*_quick_*.py`、`tests/integration/test_a0*_quick_*.py`、`tests/security/test_a07_quick_security.py` | quick の試験（canary の試験を含む） | A01〜A07 |
+| `tests/unit/test_h14_m11_foundation.py`、`tests/unit/test_m11_plan.py` | M11 の土台（H14）と、計画と task の一致の検査 | H14 |
+| `docs/dev/plan/m11.md`、`docs/dev/adr/0076-quick-modeling.md` | M11 の計画と設計判断 | ADR-0076 |
+| `tasks/evidence/A01.json` から `tasks/evidence/A07.json` | 各 task の検証の証拠（状態の正本は `tasks/<ID>.yaml`） | A01〜A07 |
+
+**実行時の作業領域**（Git に入れない）：`.factory/quick/<run id>/`（実行ごとの作業の場所）、`.factory/reports/quick/<run id>/`（レポート）。
 
 ## 動かしてはいけないもの
 

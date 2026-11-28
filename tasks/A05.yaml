@@ -1,0 +1,60 @@
+# Task A05 — see docs/dev/plan/m11.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A05
+title: Quick modeling：MLflowの記録とレポート（Markdown・HTML・JSON）
+milestone: M11
+depends_on:
+- A04
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/quick/record.py
+- src/mlops_factory/quick/report.py
+- src/mlops_factory/quick/charts.py
+- tests/unit/test_a05_quick_report.py
+- tests/integration/test_a05_quick_record.py
+inputs:
+- docs/dev/plan/m11.md
+- docs/dev/adr/0076-quick-modeling.md
+- docs/design/18-quick-modeling.md
+- src/mlops_factory/data/eda.py
+- src/mlops_factory/tuning/report.py
+- src/mlops_factory/quick/manifest.py
+- src/mlops_factory/quick/metrics.py
+outputs:
+- MLflowへの記録（実験quick/<run id>、baseline・各trial・finalのrun、params・metrics・データのdigest・資源、artifact。タグはquick=1。checkpointの値だけを読み、registryには登録しない）
+- レポート：結論（ベースラインとの比較の記述）、データの概要、除外と理由、分割、特徴量、ベースライン、探索、最終のtestの結果と信頼区間、特徴量の重要度（診断）、警告、再現の情報、限界。.factory/reports/quick/<run
+  id>/ に report.md・report.html・summary.json・図
+acceptance_scenarios:
+- id: A05-S1
+  description: レポートは集計だけで、データの生の値・行・小さいカテゴリの値を含まない（特徴量の値・カテゴリ名・ID・列の値のcanaryが出力に現れない。目的変数のクラスのラベルは、条件を満たすとき件数つきで出てよい）。結論はdevの標本内の記述で、合否・配備可否・因果の語を使わず、探索の値は楽観的と表示し、testは1回だけ使ったことを示す
+  checks:
+  - tests/unit/test_a05_quick_report.py
+- id: A05-S2
+  description: report.md・report.html・summary.jsonが同じ内容で作られ、HTMLはescapeされ外部の資源を読まず、図はmatplotlib（Agg）で作る。同じ入力から同じ構造のレポートが決定的に作られる
+  checks:
+  - tests/unit/test_a05_quick_report.py
+- id: A05-S3
+  description: 記録は実行ごとに独立した実験quick/<run id>で、baseline・trial・finalをrunとして残し、データのdigest・分割・seed・指標・資源を持つ。タグはquick=1（factory.*は使わない）、未定義の指標は省き、冪等でresumeしても凍結したrunを書き換えず、生の値を含まず、registryに登録しない
+  checks:
+  - tests/integration/test_a05_quick_record.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_a05_quick_report.py
+  - tests/integration/test_a05_quick_record.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- HTMLは標準ライブラリのhtmlでescapeする（jinja2は宣言されていないので使わない）。pyprojectは編集しない
+- 指標の値は丸めて表示してよいが、保存する値は元の値のまま
+- 2026-11-28に定義（ADR-0076）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/A05.json

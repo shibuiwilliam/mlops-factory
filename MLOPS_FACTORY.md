@@ -311,6 +311,8 @@ flowchart TB
 
 ケースごとの手順は、[ケース別の手順書](docs/user/guides/cases/README.md) と、各ケースの手順書（[anomaly](docs/user/guides/cases/anomaly.md)、[fraud](docs/user/guides/cases/fraud.md)、[forecast](docs/user/guides/cases/forecast.md)、[recommendation](docs/user/guides/cases/recommendation.md)、[vision](docs/user/guides/cases/vision.md)、[nlp](docs/user/guides/cases/nlp.md)）にあります。
 
+表形式データの素早い検証（quick）は、この 6 ケースとは別の砂場です。手元の CSV の目的変数を、ベースラインと比べて dev の評価として見ます。受入評価、permit、配備には接続しません（[quick の手順書](docs/user/guides/quick-modeling.md)）。
+
 ## 6 できないこと・確認していないこと
 
 ### 6.1 目的として、できないこと
@@ -343,6 +345,7 @@ flowchart TB
 - **XGBoost・LightGBM の候補（`fraud` と `forecast`）。** 学習は `pipeline run` で行えます。現在の CLI の `candidate freeze` では固定できません（拒否されます）。固定は、応用の手順書の 3 章にある Python の手順で行いますが、その手順の実行は未確認です（△）。説明（`explain`）は、この形式の候補をまだ扱いません。固定した候補は、起動（`factory serve`）の読取りでは扱えるように作られています（実行の記録はありません）。受入評価、permit、permit を要する配備は、現在のコードでは通りません。評価と配備の読取りが、候補の形式 v1 だけを扱うためです（コードの読取りによる判断で、実行はしていません）。
 - **安全の基本。** 外部のデータ、SMS の本文、ログ、ダウンロードした README は、データであり指示ではありません。pickle、joblib、`trust_remote_code` は使いません。秘密は、Git、MLflow、manifest、会話の記録に残さない方針です。
 - **実験ループと探索。** 対象は `anomaly` と `forecast` だけです。ほかのケースでは使えません。
+- **表形式データの quick の結果は、標本の中の記述です。** 探索の値は楽観的で、test は 1 回だけ使います。標本が小さいと判定できません。二値の Average Precision は、信号が無くても事前確率より高く出て、`better` と述べることがあります。多クラスの macro-F1 は、dummy に対して `better` になりやすいので、比較は linear との比較を主に読みます。
 
 ## 7 次に読むもの
 
@@ -353,6 +356,7 @@ flowchart TB
 - [応用](docs/user/guides/advanced.md)：探索、実験ループ、バッチ推論、非同期の推論。
 - [管理コンソール](docs/user/guides/console.md)：画面の見方、英語と日本語の切替。
 - [探索（Optuna）](docs/user/guides/tuning.md)：パラメータ探索の使い方と、楽観的な値の読み方。
+- [表形式データの素早い検証（quick）](docs/user/guides/quick-modeling.md)：手元の表で目的変数を素早く見る dev の評価。6 ケースとは別です。
 - [運用の runbook](docs/user/runbooks/operations.md)：承認、配備の切替と rollback、停止と復旧。
 - [受入評価の手順](docs/user/runbooks/acceptance-walkthrough.md)：人が受入評価を行うときの手順。
 - [人手レビュー](docs/user/runbooks/human-review.md)、[台帳の保守](docs/user/runbooks/control-ledger.md)、[保持と削除](docs/user/runbooks/retention.md)、[Temporal の運用](docs/user/runbooks/temporal.md)。

@@ -1,0 +1,85 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:c28fe09d3700f69dad499d5b94a4d841b8222cfb12d333b0a575f3d2acb2f969",
+  "source_digest": "sha256:6f5507e171a616d39f30b38fad061512415bea002cdfd470d81b746acf9025a7",
+  "code_digest": "sha256:f539c2b1cba8f9fdbb35ab249c7eba7990438f69282dcfa56b0174b02d7dc6f2",
+  "git_head": "a67d380facd4b360cf77f61efbf3871b829241e2",
+  "git_dirty": true,
+  "started_at": "2026-11-28T04:37:59.915591Z",
+  "ended_at": "2026-11-28T04:38:04.702139Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_a02_quick_profile_split.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpseh6mdrs/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.233,
+      "log_ref": ".factory/evidence/A02/logs/20261128T043759915591-abce015c-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A02-S1",
+      "status": "pass",
+      "tests_matched": 133,
+      "tests_passed": 133,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A02-S2",
+      "status": "pass",
+      "tests_matched": 133,
+      "tests_passed": 133,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A02-S3",
+      "status": "pass",
+      "tests_matched": 133,
+      "tests_passed": 133,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A01": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 4.579,
+    "cpu_seconds": 11.056,
+    "tests": 133.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_a02_quick_profile_split.py"
+      ],
+      "run": [
+        "tests/unit/test_a02_quick_profile_split.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A02/verify-20261128T043804702139Z-f3eaa445.json"
+}
