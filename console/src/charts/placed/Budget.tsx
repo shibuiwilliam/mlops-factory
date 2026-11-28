@@ -1,5 +1,7 @@
 import type { Row } from "../../api/client";
-import { Num } from "../../format";
+import { Num, formatNumber } from "../../format";
+import { useT } from "../../i18n";
+import { el, rich } from "../rich";
 import { budgetMeterItemsOf } from "../adapters";
 import { Meter } from "../Meter";
 import { MAX_METERS } from "./common";
@@ -11,30 +13,34 @@ import { MAX_METERS } from "./common";
  * `MAX_METERS` are drawn (the rest is said), in the order the answer gives them.
  */
 export function BudgetMeter({ rows, level = 4, where }: { rows: readonly Row[]; level?: 3 | 4; where: "ledger" | "overview" }) {
-  const { items, skipped } = budgetMeterItemsOf(rows);
+  const t = useT();
+  const { items, skipped } = budgetMeterItemsOf(t, rows);
   const shown = items.slice(0, MAX_METERS);
   return (
     <div data-placed="budget-meter">
       <Meter
-        title="Budget: committed and held against its limit"
+        title={t("charts.budget.title")}
         term="concept.chart_budget_meter"
         level={level}
         items={shown}
-        emptyText="The ledger holds no limit with a committed amount to draw."
+        emptyText={t("charts.budget.empty")}
       />
       <p className="hint" data-chart-semantics="true">
-        Held is reserved and not yet settled: the ledger counts it against the limit, so the meter does too (remaining = limit - committed - held).
+        {t("charts.budget.semantics")}
       </p>
       {items.length > shown.length ? (
         <p className="hint" data-chart-cap="true">
-          Meters: the first <Num value={shown.length} /> of <Num value={items.length} /> limits are drawn;{" "}
-          {where === "ledger" ? "the table above lists all of them" : "the Ledger screen lists all of them"}.
+          {
+            rich(t, where === "ledger" ? "charts.budget.cap_ledger" : "charts.budget.cap_overview", {
+              shown: el(formatNumber(shown.length), <Num value={shown.length} />),
+              total: el(formatNumber(items.length), <Num value={items.length} />),
+            }).node
+          }
         </p>
       ) : null}
       {skipped > 0 ? (
         <p className="hint" data-chart-skipped="true">
-          <Num value={skipped} /> other {skipped === 1 ? "row" : "rows"} of the budget answer {skipped === 1 ? "has" : "have"} no committed amount (the Claude cost, the kill switch) and{" "}
-          {skipped === 1 ? "is" : "are"} not drawn as a meter.
+          {rich(t, skipped === 1 ? "charts.budget.skipped.one" : "charts.budget.skipped.other", { n: el(formatNumber(skipped), <Num value={skipped} />) }).node}
         </p>
       ) : null}
     </div>

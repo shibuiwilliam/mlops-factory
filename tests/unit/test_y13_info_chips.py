@@ -206,7 +206,7 @@ def test_s1_the_chip_is_a_native_button_that_does_not_depend_on_hover() -> None:
         "focusin",
     ):
         assert needed in text, needed
-    assert "aria-label={`Explain: ${name}`}" in text
+    assert 'aria-label={t("chip.explain", { name })}' in text
     # the note follows the button in the reading order, and a screen reader reads it with the button
     assert re.search(r"onClick=\{[\s\S]*?\}\}\s*/>\s*\{open \?", text)
 
@@ -656,7 +656,10 @@ OUTSIDE_IGNORED = (
 )
 NO_SOURCE_LINE = (
     "components/InfoChip.tsx",
-    '        <span className="info-key">出典</span> <code>{entry.source.doc}</code> 「{entry.source.heading}」\n',  # noqa: E501
+    '        <span className="info-key">{t("chip.key.source")}</span> '
+    '<code>{entry.source.doc}</code> {t("chip.quote_open")}\n'
+    '        <span data-i18n-skip="true">{entry.source.heading}</span>\n'
+    '        {t("chip.quote_close")}\n',
     "",
 )
 NO_FOCUS_RETURN = ("components/InfoChip.tsx", "      button.current?.focus();\n", "")
@@ -676,7 +679,7 @@ METRIC_WITHOUT_CHIP = (
 CONFIRM_WITHOUT_CHIP = (
     "components/ActionPanel.tsx",
     '          <p className="hint" data-operation-chip="true">\n'
-    "            What this operation does, who can run it, whether it can be undone and what is audited:\n"
+    '            {t("components.action.chip_lead")}\n'
     "            <InfoChip term={term} />\n"
     "          </p>\n",
     "",

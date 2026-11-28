@@ -14,23 +14,30 @@
  */
 import type { CaseName } from "../api/client";
 import { CASE_NAMES } from "../components/CaseList";
+import type { MessageKey, Translate } from "../i18n/translate";
+import { parseLang } from "../i18n/locale";
 import { carriedSearch, isModelOf, isProject, selectionSearch } from "../scope/scope";
 
 export type ResourceKind = "case" | "model" | "candidate" | "release" | "workflow" | "experiment" | "permit" | "job";
 
 export const RESOURCE_KINDS: readonly ResourceKind[] = ["case", "model", "candidate", "release", "workflow", "experiment", "permit", "job"];
 
-/** What each kind is called in a sentence. An `experiment` is addressed by its improvement request (said as "request"). */
-export const KIND_WORDS: Readonly<Record<ResourceKind, string>> = {
-  case: "case",
-  model: "model",
-  candidate: "candidate",
-  release: "release",
-  workflow: "pipeline workflow",
-  experiment: "request",
-  permit: "permit",
-  job: "job",
+/** The catalog message that says what each kind is called in a sentence. An `experiment` is addressed by its improvement request (said as "request"). */
+export const KIND_KEYS: Readonly<Record<ResourceKind, MessageKey>> = {
+  case: "links.kind.case",
+  model: "links.kind.model",
+  candidate: "links.kind.candidate",
+  release: "links.kind.release",
+  workflow: "links.kind.workflow",
+  experiment: "links.kind.experiment",
+  permit: "links.kind.permit",
+  job: "links.kind.job",
 };
+
+/** What a kind is called in a sentence, in the language of `t`. */
+export function kindWord(kind: ResourceKind, t: Translate): string {
+  return t(KIND_KEYS[kind]);
+}
 
 const CASES = CASE_NAMES.join("|");
 
@@ -135,14 +142,15 @@ export function detailApiPath(kind: Exclude<ResourceKind, "model">, id: string):
 }
 
 /** Why a value that is not an id of its kind is not opened (said in words next to it). */
-export function whyNotALink(kind: ResourceKind, id: string, owner?: string | null): string {
-  if (id.trim() === "") return `no ${KIND_WORDS[kind]} id was recorded`;
-  if (MARKER.test(id)) return `the console shows only a marker here: the value is not shaped like a ${KIND_WORDS[kind]} id`;
+export function whyNotALink(t: Translate, kind: ResourceKind, id: string, owner?: string | null): string {
+  const word = kindWord(kind, t);
+  if (id.trim() === "") return t("links.why.no_id", { kind: word });
+  if (MARKER.test(id)) return t("links.why.marker", { kind: word });
   if (kind === "model") {
-    if (owner === undefined || owner === null || !isProject(owner)) return "no case names this model, so there is nothing to open";
-    return `${id} is not a model of ${owner}`;
+    if (owner === undefined || owner === null || !isProject(owner)) return t("links.why.no_case");
+    return t("links.why.not_of_case", { id, case: owner });
   }
-  return `not shaped like a ${KIND_WORDS[kind]} id, so there is nothing to open`;
+  return t("links.why.not_shaped", { kind: word });
 }
 
 /**
@@ -150,16 +158,16 @@ export function whyNotALink(kind: ResourceKind, id: string, owner?: string | nul
  * a detail screen carries its Project and Model (the screen is not filtered by them, but the selection stays), and a
  * link to a model sets them to that model's case and itself.
  */
-export function resourceTarget(ref: ResourceRef, currentSearch: string): ResourceTarget {
+export function resourceTarget(ref: ResourceRef, currentSearch: string, t: Translate): ResourceTarget {
   const { kind, id } = ref;
   if (kind === "model") {
     const owner = ref.case;
     if (owner === undefined || owner === null || !isProject(owner) || !isModelOf(owner, id)) {
-      return { ok: false, reason: whyNotALink(kind, id, owner) };
+      return { ok: false, reason: whyNotALink(t, kind, id, owner) };
     }
-    return { ok: true, pathname: "/models", search: selectionSearch({ project: owner, model: id }) };
+    return { ok: true, pathname: "/models", search: selectionSearch({ project: owner, model: id }, parseLang(currentSearch)) };
   }
-  if (!isResourceId(kind, id)) return { ok: false, reason: whyNotALink(kind, id) };
+  if (!isResourceId(kind, id)) return { ok: false, reason: whyNotALink(t, kind, id) };
   return { ok: true, pathname: detailPath(kind, id), search: carriedSearch(currentSearch) };
 }
 

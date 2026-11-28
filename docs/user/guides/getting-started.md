@@ -2,20 +2,24 @@
 
 MLOps Factory を初めて使う人のための手順です。Mac で、6 ケースのどれか 1 つを「診断 → 構築 → 検査 → 学習 → 候補の固定 → 試す → 停止」まで動かし、各段階で何が出るかを確かめます。
 
-- **対象**：機械学習の作業（データ、学習、評価、承認、配備）を、記録を残しながら試したい人。Claude Code と一緒に進めることもできます（任意）。
+**主な入口は Claude Code です。** プロジェクトのルートで `claude` を起動し、自然文で依頼します（依頼の型は [4 章](#4-最初の-30-分)の冒頭）。この文書の `make` と `uv run factory …` の手順は、**補助の入口**です。Claude Code が裏で実行するのと同じ道具で、Claude Code を使わない人と自動化が直接使うものでもあります。
+
+- **対象**：機械学習の作業（データ、学習、評価、承認、配備）を、記録を残しながら試したい人。Claude Code と進めるのが主な使い方です。
 - **対象外**：本番の業務への適用。MLOps Factory 自体を開発する人は [DEVELOPMENT.md](../../../DEVELOPMENT.md)（開発者向け）を読んでください。
 
 次に読むもの：[サンプルを動かす](samples.md)。ケース別の詳しい手順は[ケース別の手順書](cases/README.md)にあります。
 
-各手順の印は次の意味です（◎ 実行、○ 記録、△ 記述）。定義は [README の確認状況の印](../../../README.md#確認状況の印) にあります。○ は[実機確認の記録](../../dev/report/m7-usage-check.md)で実行したもの（fixture の project、ネットワークを使わない設定）。△ は未確認で、理由を書いています。
+各手順の印は次の意味です（◎ 実行、○ 記録、△ 記述）。定義は [README の確認状況の印](../../../README.md#確認状況の印) にあります。○ は、実機確認の記録で実行したもの（fixture の project、ネットワークを使わない設定）。△ は未確認で、理由を書いています（開発者向け：[実機確認の記録](../../dev/report/m7-usage-check.md)）。
 
 ## 0. 先に知っておくこと
 
 - **検証用のシステムです。** 本番の銀行取引、設備制御、医療判断、個人への処分には使いません。
 - 扱うデータは公開データか、作った合成データです。ここで「動いた」は、仕組みが最後まで動いたことの確認であり、実業務で効くことの証明ではありません。
 - 精度が上がらない、`inconclusive`（判定できない）、現状維持は、いずれも**正常な結果**です。
-- **配備の許可（permit）は人が出します。** Claude Code は代行できず、自分で承認する操作も拒否されます。
+- **配備の許可（permit）は人が出します。** Claude Code は代行できず、その自己承認は拒否されます。
+- permit の発行・失効、`permit actor-add`、人としての受入評価（`make acceptance` を含む）、`permit serve`（:8200 の審査画面）は、人が行います。Claude Code には頼みません。
 - 生の SMS、画像、顧客の履歴、評価ラベルを、チャットやプロンプトに貼らないでください。
+- token は Claude Code のセッションに入力しないでください。操作者の token は、自分の端末の隠し入力で渡します（[README の人の承認と操作者の token](../../../README.md#人の承認と操作者の-token)）。
 
 ### 用語
 
@@ -40,7 +44,7 @@ MLOps Factory を初めて使う人のための手順です。Mac で、6 ケー
 | Temporal（`temporal` コマンド） | 学習（`pipeline run`）に必須 | 人が入れる。例：`brew install temporal`。`temporal --version`（確認した版は 1.6.1）。見つからないと `make doctor` が `[WARN] temporal` を出します。Factory は入れません |
 | libomp | 任意。XGBoost・LightGBM（fraud と forecast の学習）に必要 | Homebrew で入れる（`brew install libomp`）。`make doctor` の `libomp` の行で確認 |
 | Node 22.13 以上・25 未満 | 任意。管理コンソールの build と検査だけに使う | 人が入れる。`node -v`。エラー表示は「^22.13 か ^24」と書きますが、23.x は避けてください |
-| Claude Code（`claude`） | 任意 | 対話セッションと実験ループに使う。無くても、この文書の手順は Claude Code なしで進められます |
+| Claude Code（`claude`） | 主な入口 | 利用者が入れる。`claude --version`。対話セッションと実験ループに使う。`make doctor` が Claude CLI の有無を `claude_cli` として表示する |
 
 足りないものは、最初の診断（手順 1）で分かります。
 
@@ -72,6 +76,36 @@ cd /path/to/mlops-factory    # リポジトリのルート。取得方法は管�
 ```
 
 ネットワークを使う手順 2 と 5、および**実データでの学習**（手順 6 を `make fetch` の後の実データに対して行う場合。未測定）を除くと、手順 1 から 11 は計測した Mac（負荷が高い状態）で約 3〜4 分です。この計測は、すべて fixture の project（合成の小さな縦断）で行いました。
+
+### Claude Code に頼む（主な入口）
+
+Claude Code に頼むときの型は、段階ごとに次のとおりです。下の手順の CLI を、Claude Code が裏で実行します。
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+- **準備（手順 1〜2）**
+  > 型：このプロジェクトで診断を実行して、[FAIL] の行があれば対処を提案して。環境の構築はネットワークを使うので、実行の前に確認を求めて。
+  > 型：診断の出力から、temporal と memory の行だけを報告して。
+  > 型：環境の構築の前に、ネットワークを使う手順を一覧にして示して。
+- **確認（手順 3〜4）**
+  > 型：高速検査と小さな縦断確認を 1 つずつ実行し、終了コードと JSON の要約（models の数）だけを報告して。
+  > 型：高速検査が失敗したら、最初に失敗した段階と原因を報告して。成功と書かないこと。
+  > 型：小さな縦断確認の要約に、合成データであることと、精度を見ていないことを添えて報告して。
+- **取得と学習（手順 5〜6）**
+  > 型：anomaly のデータを取得して、SHA-256 の検査の結果を報告して。次に anomaly を学習して、state・ran・cache_hits を報告して。
+  > 型：取得した manifest の場所（`.factory/data/manifests/`）を報告して。
+  > 型：学習をもう一度実行して、ran が空で cache_hits に stage が並ぶかを報告して。
+- **候補と起動（手順 7〜10）**
+  > 型：anomaly の基準（baseline）を候補として固定して、digest を控えて。その候補の 8101 番での起動は別の端末で行い、Claude Code には /readyz と /v1/predict の結果の形の確認だけを頼む。
+  > 型：固定した候補の由来（lineage）を確かめて、complete の値を報告して。
+  > 型：起動が 3 秒以内に /readyz を返さないときは、port の使用状況を報告して。
+- **停止（手順 11）**
+  > 型：別の端末で起動した 8101 番を人が Ctrl-C で止めたあと、port が空いたことを確認して報告して。
+  > 型：学習のために起動した Temporal が止まっているかを、temporal status で確かめて報告して。
+
+### CLIで直接行う場合（補助）
+
+下の各手順は、Claude Code が裏で実行するのと同じ CLI です。Claude Code を使わない人は、そのまま実行できます。
 
 ### 手順 1：診断
 
@@ -109,7 +143,7 @@ make check
 
 - **所要**：約 164 秒（上記の高い負荷の Mac で測定）。○ ネットワーク不要。
 - **期待される出力**：整形、lint、型検査、スキーマの検査、速いテストの順に進み、終了コードは 0。
-- これは**開発者向けの検査**です。利用者は省略できます。同じく開発者向けの `make console-check` と `make console-e2e` も、利用者には必須ではありません。
+- これは MLOps Factory の開発者が使う検査です。利用者は省略できます。同じく開発者が使う `make console-check` と `make console-e2e` も、利用者には必須ではありません。
 
 ### 手順 4：小さな縦断確認
 
@@ -269,7 +303,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 | `.factory/reports/` | `dashboard build` の出力など | 例：`.factory/reports/dashboard/` |
 | `.factory/temporal/`、`.factory/mlflow/` | Temporal の履歴の DB、MLflow の実験記録 | 証拠なので消さない |
 | `assets/assets.lock.json` | 取得元と SHA-256 の固定値 | リポジトリの資産台帳。変更は `make fetch` の結果だけにする |
-| `report cards` の出力先 | Model Card と Data Card | 既定の `docs/dev/report/cards` は開発用です。`--out` で場所を指定してください |
+| `report cards` の出力先 | Model Card と Data Card | 既定の `docs/dev/report/cards` は開発者向けの場所です。`--out` で場所を指定してください |
 
 容量は `du -sh .factory` で確かめます。消してよいものと消してはいけないものは、[ケース別の手順書の削除の節](cases/README.md#6-削除共通)にあります。
 

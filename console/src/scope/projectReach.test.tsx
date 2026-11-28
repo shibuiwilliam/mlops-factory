@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { killSwitch, readRoutes } from "../testFixtures";
 
-const GLOBAL_WORDS = "全体の情報（Projectで絞られません） / Global: not filtered by Project";
+const GLOBAL_WORDS = "Global: not filtered by Project";
 const panelOf = (heading: string) => screen.getByRole("heading", { name: heading }).closest("section") as HTMLElement;
 const reach = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>("[data-scope-reach]")];
 

@@ -1,4 +1,5 @@
 import { useBudget, useLedgerJobs } from "../api/queries";
+import { useT } from "../i18n/I18nProvider";
 import type { JobState } from "../api/client";
 import { CASE_NAMES } from "../components/CaseList";
 import { ErrorPanel } from "../components/ErrorPanel";
@@ -18,6 +19,7 @@ const JOB_STATES: readonly JobState[] = ["planned", "reserved", "running", "succ
 
 /** Ledger: jobs (id, operation, state: no payload) with queue aggregates, and the budget. */
 export function Ledger() {
+  const t = useT();
   const page = usePageState();
   const { value: caseFilter, set: setCaseFilter, locked: caseLocked, forQuery: caseForQuery } = useCaseFilter();
   const [stateFilter, setStateFilter] = useFilter("state", JOB_STATES);
@@ -27,13 +29,13 @@ export function Ledger() {
   return (
     <section aria-labelledby="ledger-title">
       <Heading level={2} id="ledger-title" term="screen.ledger">
-        Ledger
+        {t("views.ledger.title")}
       </Heading>
       <section aria-labelledby="ledger-budget" className="panel">
         <Heading level={3} id="ledger-budget" term="concept.budget">
-          Budget
+          {t("views.ledger.budget")}
         </Heading>
-        {budget.isPending ? <p role="status">Loading the budget…</p> : null}
+        {budget.isPending ? <p role="status">{t("views.ledger.loading_budget")}</p> : null}
         {budget.isError && bd === undefined ? (
           <ErrorPanel
             error={budget.error}
@@ -47,10 +49,10 @@ export function Ledger() {
             <FreshnessBar query={budget} data={bd} />
             {bd.items.length === 0 ? (
               <p className="none" data-empty="true">
-                The dashboard returned no budget row (no hold, no limit).
+                {t("views.ledger.budget_none")}
               </p>
             ) : (
-              <RowsTable caption="Budget holds and limits" rows={bd.items} />
+              <RowsTable caption={t("views.ledger.budget_caption")} rows={bd.items} />
             )}
             <BudgetMeter rows={bd.items} where="ledger" />
           </>
@@ -58,15 +60,15 @@ export function Ledger() {
       </section>
       <div className="filters">
         <label>
-          Case{" "}
+          {t("views.ledger.case")}{" "}
           <select
             value={caseFilter ?? ""}
-          disabled={caseLocked}
+            disabled={caseLocked}
             onChange={(event) => {
               setCaseFilter(CASE_NAMES.find((c) => c === event.target.value));
             }}
           >
-            <option value="">all cases</option>
+            <option value="">{t("views.ledger.all_cases")}</option>
             {CASE_NAMES.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -76,14 +78,14 @@ export function Ledger() {
         </label>
         <InfoChip term="control.case_filter" />{" "}
         <label>
-          State{" "}
+          {t("views.ledger.state")}{" "}
           <select
             value={stateFilter ?? ""}
             onChange={(event) => {
               setStateFilter(JOB_STATES.find((s) => s === event.target.value));
             }}
           >
-            <option value="">all states</option>
+            <option value="">{t("views.ledger.all_states")}</option>
             {JOB_STATES.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -96,15 +98,15 @@ export function Ledger() {
       {jobs.data === undefined ? null : (
         <section aria-labelledby="ledger-aggregates" className="panel">
           <Heading level={3} id="ledger-aggregates" term="concept.queue_aggregates">
-            Queue aggregates
+            {t("views.ledger.aggregates_title")}
           </Heading>
           <ScopeNote scope={jobs.data.scope} sent={sentOf(jobs.data)} />
           {jobs.data.aggregates.length === 0 ? (
             <p className="none" data-empty="true">
-              The dashboard returned no queue aggregate.
+              {t("views.ledger.aggregates_none")}
             </p>
           ) : (
-            <RowsTable caption="Queue aggregates" rows={jobs.data.aggregates} />
+            <RowsTable caption={t("views.ledger.aggregates_caption")} rows={jobs.data.aggregates} />
           )}
           <JobStateBars rows={jobs.data.aggregates} />
         </section>
@@ -112,10 +114,10 @@ export function Ledger() {
       <PagedRowsPanel
         id="ledger-jobs"
         term="concept.ledger_jobs"
-        title="Jobs"
+        title={t("views.ledger.jobs_title")}
         query={jobs}
         page={page}
-        note="Id, operation and state only: a job's input and result are never shown."
+        note={t("views.ledger.jobs_note")}
       />
     </section>
   );

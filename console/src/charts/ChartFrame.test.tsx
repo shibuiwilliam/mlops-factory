@@ -2,6 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderUi } from "../testing";
 import { BarCompare, Meter, OPTIMISTIC_TEXT } from "./index";
+import { t } from "./testT";
 
 const bars = (title: string) => (
   <BarCompare title={title} term="concept.search" direction="higher_is_better" axisName="x" items={[{ id: "a", label: "A", datum: { kind: "measured", amount: 1 } }]} />
@@ -77,7 +78,7 @@ describe("ChartFrame", () => {
   });
 
   it("the optimistic explanation is one sentence the glossary's wording agrees with", () => {
-    expect(OPTIMISTIC_TEXT).toContain("not an acceptance result");
-    expect(OPTIMISTIC_TEXT).toContain("best of many trials");
+    expect(t(OPTIMISTIC_TEXT)).toContain("not an acceptance result");
+    expect(t(OPTIMISTIC_TEXT)).toContain("best of many trials");
   });
 });

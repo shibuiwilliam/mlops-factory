@@ -33,7 +33,7 @@ M5 で固定した候補は、M5 のときのコードに固定されていま�
 uv run factory candidate freeze --case <case> --model <model> --request-id req-<case>-1 --reservation-id res-<case>-1
 ```
 
-出力の `candidate`（`sha256:...`）を控えます。同じ内容なら同じ digest になります（○：M7 の記録で固定を確認）。詳しくは [ケース別の手順書](../guides/cases/README.md) の②を参照してください。
+出力の `candidate`（`sha256:...`）を控えます。同じ内容なら同じ digest になります（△：実機では再固定を確かめていません。仕組みの検査はリポジトリのテストにあります）。詳しくは [ケース別の手順書](../guides/cases/README.md) の②を参照してください。
 
 ### 3.2 受入評価を行う（人が実行する）
 
@@ -48,7 +48,7 @@ uv run factory acceptance --case <case> --candidate <候補のdigest> --request-
 - 出力は JSON で、`verdict`（`pass`・`fail`・`inconclusive`）、理由コード（`reason_codes`）、集計指標だけを含みます。行やラベルは出ません。
 - 完全な報告は `.factory/reports/evaluation/reports/` に保存されます。
 
-（○：M5 の記録で、6 ケースの受入評価を実行しました。すべて `inconclusive` でした（[M5 の結果](../../dev/adr/0065-m5-results.md)）。M7 では受入評価を実行していません。）
+（○：M5 の記録で、6 ケースの受入評価を実行しました。すべて `inconclusive` でした。M7 では受入評価を実行していません。）（開発者向け：[M5 の結果](../../dev/adr/0065-m5-results.md)）
 
 ### 3.3 結果を読む
 
@@ -86,6 +86,6 @@ uv run factory report cards --case <case> --candidate <候補のdigest> --out <�
 
 ## もっと詳しく
 
-- 受入評価の設計判断：[ADR-0064](../../dev/adr/0064-final-acceptance-tooling.md)
-- M5 の結果：[ADR-0065](../../dev/adr/0065-m5-results.md)
-- M7 の結果と、M5 の候補の扱い：[M7 の結果](../../dev/report/m7-results.md)
+- 受入評価の設計判断：[ADR-0064](../../dev/adr/0064-final-acceptance-tooling.md)（開発者向け）
+- M5 の結果：[ADR-0065](../../dev/adr/0065-m5-results.md)（開発者向け）
+- M7 の結果と、M5 の候補の扱い：[M7 の結果](../../dev/report/m7-results.md)（開発者向け）

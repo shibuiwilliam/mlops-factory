@@ -30,7 +30,7 @@ uv run --frozen python -m mlops_factory.lifecycle audit                         
 
 - `lifecycle_tombstones`（台帳）と`.factory/lifecycle/tombstones.jsonl`（hash連鎖のlog）：削除した対象の種類・識別子・規則・期限時刻。**識別子とdigestだけ**で、内容は持たない（識別子があるから復元後に見つけられる）。
 - `lifecycle_deletions`：各派生copyに何をしたか（種類・場所・前後のdigest・`deleted`/`rewritten`/`scrubbed`/`rows_deleted`）。
-- `lifecycle_invalidations`：削除したsnapshotで学習した候補と、その候補の完了した評価を**失効**として記録する。評価報告そのものは証拠であり書き換えない。permitの発行・配備がこの記録を読むようにするのは別の変更（ADR-0062の要求）。
+- `lifecycle_invalidations`：削除したsnapshotで学習した候補と、その候補の完了した評価を**失効**として記録する。評価報告そのものは証拠であり書き換えない。permitの発行・配備がこの記録を読むようにするのは別の変更。（開発者向け：ADR-0062の要求）
 
 ## backupの復元
 

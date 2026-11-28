@@ -6,6 +6,7 @@ import { termId } from "../glossary";
 import { NameChip, legendMark, useInLegend } from "./InfoChip";
 import { StateBadge } from "./StateBadge";
 import { Num, Time } from "../format";
+import { useT } from "../i18n/I18nProvider";
 import { WORD_METRICS, metricText, reasonText, shownValue, type ShownValue } from "./measure";
 
 /**
@@ -16,6 +17,10 @@ export interface ResourceHint {
   readonly kind: Extract<ResourceKind, "candidate" | "model">;
   readonly owner?: string | null | undefined;
 }
+
+/** The names of the two flags (vocabulary words of the glossary: shown, and explained by their chip, as they are named). */
+const SIMULATED = "simulated";
+const ESTIMATED = "estimated";
 
 /** The measured value as the screen draws it: a rounded number and its unit, a formatted time, a digest, or a word. */
 function ShownText({ shown, chips, metric, resource }: { shown: ShownValue; chips: boolean; metric: string; resource?: ResourceHint | undefined }) {
@@ -64,14 +69,15 @@ export function MeasureValue({
   /** false inside a live region (the kill switch banner), where the region's own chip explains what it shows */
   chips?: boolean;
 }) {
+  const t = useT();
   const inLegend = useInLegend();
   const shown = shownValue(measure);
   const sources = measure.source_ids.join(", ");
   return (
-    <span className="measure" data-state={measure.state} data-metric={measure.metric} title={`source: ${sources}`}>
+    <span className="measure" data-state={measure.state} data-metric={measure.metric} title={t("components.measure.source_title", { sources })}>
       {showMetric ? (
         <>
-          <span className="measure-metric" {...legendMark(inLegend && chips, termId("metric", measure.metric))}>
+          <span className="measure-metric" data-i18n-skip="true" {...legendMark(inLegend && chips, termId("metric", measure.metric))}>
             {metricText(measure.metric)}:{" "}
           </span>
           {chips ? <NameChip kind="metric" name={measure.metric} /> : null}{" "}
@@ -86,33 +92,37 @@ export function MeasureValue({
         <>
           <span
             className="measure-reason"
+            {...(measure.reason === null || measure.reason === undefined ? {} : { "data-i18n-skip": "true" })}
             {...(measure.reason === null || measure.reason === undefined || !chips ? {} : legendMark(inLegend, termId("reason", measure.reason)))}
           >
-            {reasonText(measure.reason)}
+            {reasonText(measure.reason, t)}
           </span>
           {!chips || measure.reason === null || measure.reason === undefined ? null : <NameChip kind="reason" name={measure.reason} />}
         </>
       )}
-      {measure.n !== null && measure.n !== undefined ? <span className="measure-n"> (n=<Num value={measure.n} />)</span> : null}
+      {measure.n !== null && measure.n !== undefined ? <span className="measure-n"> ({t("components.measure.n_label")}<Num value={measure.n} />)</span> : null}
       {measure.simulated ? (
         <>
-          <span className="flag" {...legendMark(inLegend && chips, termId("word", "simulated"))}>
+          <span className="flag" {...legendMark(inLegend && chips, termId("word", SIMULATED))}>
             {" "}
-            simulated
+            {t("components.flag.simulated")}
           </span>
-          {chips ? <NameChip kind="word" name="simulated" /> : null}
+          {chips ? <NameChip kind="word" name={SIMULATED} /> : null}
         </>
       ) : null}
       {measure.estimated ? (
         <>
-          <span className="flag" {...legendMark(inLegend && chips, termId("word", "estimated"))}>
+          <span className="flag" {...legendMark(inLegend && chips, termId("word", ESTIMATED))}>
             {" "}
-            estimated
+            {t("components.flag.estimated")}
           </span>
-          {chips ? <NameChip kind="word" name="estimated" /> : null}
+          {chips ? <NameChip kind="word" name={ESTIMATED} /> : null}
         </>
       ) : null}
-      {measure.note !== null && measure.note !== undefined ? <span className="measure-note"> {measure.note}</span> : null}
+      {measure.note !== null && measure.note !== undefined ? <span className="measure-note" data-i18n-skip="true">
+          {" "}
+          {measure.note}
+        </span> : null}
     </span>
   );
 }

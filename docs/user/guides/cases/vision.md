@@ -31,19 +31,21 @@ make smoke CASE=vision
 
 ## 2. Claude Code に頼む
 
-プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。
+プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。 下は書き方の型です。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
 **構築**
 
-> `CLAUDE.md` を読んで、`vision` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=vision`、`make check`、`make smoke CASE=vision` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。画像のバイト列や base64 は会話に出さないこと（集計値だけ）。
+> 型：このプロジェクトの作業ルールに従って、`vision` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=vision`、`make check`、`make smoke CASE=vision` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。画像のバイト列や base64 は会話に出さないこと（集計値だけ）。
 
 **学習から評価まで**
 
-> `vision` の基準（`baseline`）と比較モデル（`cnn`）を `factory pipeline run --case vision` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価（基準→比較の順、同じ `--request-id`）を実行して。`verdict`、`reason_codes`、指標と信頼区間の表を報告して。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。受入は 1 要求 2 候補までなので、やり直しはしないこと。
+> 型：`vision` の基準（`baseline`）と比較モデル（`cnn`）を `factory pipeline run --case vision` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価は実行しないこと（人が行います）。受入は 1 要求 2 候補までなので、やり直しはしないこと。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。
 
 **実験ループは使えません。** `factory experiment run vision` は、dev での比較がまだ無いため `case_not_supported`（終了 64）で拒否されます。調整できるパラメータ候補は ``train.cnn.epochs`・`batch_size`・`lr`・`hflip_p`、`train.mobilenet.epochs`・`lr`・`weight_decay`` です。変更を試すときは、`pipelines/vision/params.yaml` の値を人が決めるか、対話セッションで Claude Code に**変更案と理由**を出させ、人が採否を決めてください（評価基準や契約は変えない）。
 
 ## 3. 学習・候補固定・評価
+
+次のコマンドは、上の依頼で Claude Code が実行する内容のうち、受入評価を除く内容を、CLI（補助）として示したものです。
 
 ```bash
 uv run factory pipeline run --case vision
@@ -52,9 +54,6 @@ uv run factory candidate freeze --case vision --model baseline \
     --request-id req-vision-1 --reservation-id res-vision-base       # → 出力の "candidate" を BASE として控える
 uv run factory candidate freeze --case vision --model cnn \
     --request-id req-vision-1 --reservation-id res-vision-cand       # → CAND
-
-make acceptance CASE=vision CANDIDATE=<BASE> REQUEST=req-vision-1
-make acceptance CASE=vision CANDIDATE=<CAND> REQUEST=req-vision-1 BASELINE=<BASE>
 ```
 
 `pipeline run` は 3 モデルとも学習します（`torch` を使う CPU 学習、`torch_threads: 2`）。このケースは学習が最も重いので、**他のケースと並行して実行しない**でください。`mobilenet`（30 epoch）を freeze して比べたい場合は `--model mobilenet` を使います。
@@ -63,6 +62,13 @@ make acceptance CASE=vision CANDIDATE=<CAND> REQUEST=req-vision-1 BASELINE=<BASE
 
 - `verdict` が `pass` でも配備許可ではありません。`inconclusive` の主な理由は `threshold_pending`（閾値が人の決定待ち）です。
 - 比較候補が基準を**上回らなければ現状維持**です。この環境では `cnn`（0.630）が基準（0.798）を下回りました（`cnn` は 1 epoch の `lite` 設定）。現状維持が正常な結果です。
+
+**人が実行する（Claude Code に頼まない）**：受入評価は人が行います。`--actor` に自分の id を付けます（既定の `agent` のままにしないこと。`make acceptance` は `--actor` を渡さないため、人はこの形を使います）。
+
+```bash
+uv run factory acceptance --case vision --candidate <基準のdigest> --request-id req-vision-1 --actor <自分のid>
+uv run factory acceptance --case vision --candidate <候補のdigest> --request-id req-vision-1 --baseline <基準のdigest> --actor <自分のid>
+```
 
 ## 4. 実行する
 
@@ -153,7 +159,7 @@ permit の発行と `release deploy` の手順は[README §5 ⑤⑥](README.md#5
 |---|---|---|
 | `make check` | ◎ | 終了 0（ruff・mypy・schema・fast tests） |
 | `fetch` / `smoke` | ○ | 取得済みのデータが `.factory/data` に存在、`smoke` は全件回帰 T05 に含まれる |
-| `pipeline run` / `candidate freeze` / `acceptance` | ○ | M5 の実行記録（DVC の時代。[ADR-0065](../../../dev/adr/0065-m5-results.md)）。今回は再実行していない。M7 で `pipeline run` は Temporal に切り替わった（6 ケースの fixture で、出力は DVC の記録と一致。J04）。この case の実データでは再実行していない |
+| `pipeline run` / `candidate freeze` / `acceptance` | ○ | M5 の実行記録（DVC の時代）。今回は再実行していない。M7 で `pipeline run` は Temporal に切り替わった（6 ケースの fixture で、出力は DVC の記録と一致。J04）。この case の実データでは再実行していない（開発者向け：[ADR-0065](../../../dev/adr/0065-m5-results.md)） |
 | `serve` → `/readyz`・`/v1/predict`・`/v1/explain` | ◎ | `scripts/user/case_sample_request.py` の合成入力で 3 つとも 200 |
 | `explain local` | △ | `/v1/explain`（HTTP）で ◎。`explain local` は `nlp` のみ ◎ |
 | 実験ループ（Claude） | △ | `devcompare.SUPPORTED` が `anomaly`・`forecast` のみ（このケースは未実行） |

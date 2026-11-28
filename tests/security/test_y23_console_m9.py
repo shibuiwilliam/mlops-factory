@@ -746,7 +746,10 @@ def test_the_limit_adr_0073_accepts_is_stated_and_it_is_the_only_one(stack: Stac
     for path in ("/api/operations/permits/issue", "/api/operations/permits/revoke"):
         assert page.post(path, {"request_id": "y23-limit-0001"}).status in (404, 405)
     bar = (CONSOLE / "src" / "components" / "OperationsBar.tsx").read_text(encoding="utf-8")
-    assert "Anyone who can reach this port can operate." in bar, "the bar no longer states the limit"
+    catalog = (CONSOLE / "src" / "i18n" / "messages" / "en" / "components.ts").read_text(encoding="utf-8")
+    assert '"components.ops.open"' in bar and "Anyone who can reach this port can operate." in catalog, (
+        "the bar no longer states the limit"
+    )
 
 
 # what each operation that passes the guard answers in this stack, and why: the answers are deterministic

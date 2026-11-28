@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { renderUi } from "../testing";
 import { LineageGraph, NOT_RECORDED, type LineageEdge, type LineageNode } from "./index";
 import { layerOf } from "./LineageGraph";
+import { t } from "./testT";
 import { internalPath } from "./ui";
 
 const CHAIN: LineageNode[] = ["data", "split", "train", "candidate", "evaluation", "permit", "release"].map((kind) => ({ id: kind, label: kind, kind, ref: `sha256:${kind}` }));
@@ -33,7 +34,7 @@ describe("LineageGraph structure", () => {
     );
     for (const id of ["b", "ghost"]) {
       expect(rectOf(container, id)?.getAttribute("class")).toContain("chart-node-missing");
-      expect(container.querySelector(`[data-node-ref='${id}']`)?.textContent).toBe(NOT_RECORDED);
+      expect(container.querySelector(`[data-node-ref='${id}']`)?.textContent).toBe(t(NOT_RECORDED));
       expect(container.querySelector(`[data-node='${id}']`)?.getAttribute("data-recorded")).toBe("no");
     }
     expect(rectOf(container, "a")?.getAttribute("class")).not.toContain("missing");

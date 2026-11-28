@@ -2,6 +2,8 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { Me } from "../api/client";
 import { isApiError } from "../api/errors";
+import { useT } from "../i18n/I18nProvider";
+import type { MessageKey, Translate } from "../i18n/translate";
 import { InfoChip } from "./InfoChip";
 
 type Reason = NonNullable<Me["reason"]>;
@@ -12,41 +14,43 @@ const TONE_CLASS = {
 } as const;
 
 /** What each reason code of `GET /api/me` means for the person (the console sends a code, never a sentence). */
-const REASON_TEXT: Readonly<Record<Reason, string>> = {
-  no_actor_registered: "no actor is registered, so the console has nobody to run operations as",
-  no_human_actor: "only agent or service actors are registered, and operations need an actor with a human role",
-  several_human_actors: "several human actors are registered and the console was not told which one to use",
-  subject_changed: "the actor the console started with is no longer registered as it was",
-  registry_unavailable: "the actor registry could not be read",
+const REASON_KEYS: Readonly<Record<Reason, MessageKey>> = {
+  no_actor_registered: "components.ops.reason.no_actor_registered",
+  no_human_actor: "components.ops.reason.no_human_actor",
+  several_human_actors: "components.ops.reason.several_human_actors",
+  subject_changed: "components.ops.reason.subject_changed",
+  registry_unavailable: "components.ops.reason.registry_unavailable",
 };
 
-export function reasonText(reason: Reason | null): string {
-  return reason === null ? "no operating actor was resolved" : REASON_TEXT[reason];
+export function reasonText(reason: Reason | null, t: Translate): string {
+  return t(reason === null ? "components.ops.reason.none" : REASON_KEYS[reason]);
 }
 
 /** The commands that fix a read-only start, as the console lists them (text only, never run from here). */
 export function Remedies({ remedies }: { remedies: Me["remedies"] }) {
+  const t = useT();
   if (remedies.length === 0) return null;
   return (
     <>
       {" "}
-      To fix it:{" "}
+      {t("components.ops.to_fix")}{" "}
       {remedies.map((remedy, index) => (
         <span key={remedy}>
-          {index === 0 ? "" : ", or "}
+          {index === 0 ? "" : t("components.ops.or")}
           <code>{remedy}</code>
         </span>
       ))}
-      .
+      {t("components.ops.end")}
     </>
   );
 }
 
 /** Why the operations are disabled, in words, with the commands that fix it. */
 export function DisabledReason({ me }: { me: Me }) {
+  const t = useT();
   return (
     <>
-      Operations are disabled: {reasonText(me.reason)}.
+      {t("components.ops.disabled", { reason: reasonText(me.reason, t) })}
       <Remedies remedies={me.remedies} />
     </>
   );
@@ -63,10 +67,11 @@ export function DisabledReason({ me }: { me: Me }) {
  * yet, or the read failed) the bar says that too, and the controls stay disabled.
  */
 export function OperationsBar({ me }: { me: UseQueryResult<Me> }) {
+  const t = useT();
   const data = me.data;
   const status = (state: "open" | "disabled" | "unknown", tone: "warn" | "info", children: ReactNode) => (
     <section
-      aria-label="Operations status"
+      aria-label={t("components.ops.aria")}
       className={TONE_CLASS[tone]}
       data-testid="operations-bar"
       data-operations={state}
@@ -79,21 +84,21 @@ export function OperationsBar({ me }: { me: UseQueryResult<Me> }) {
       "unknown",
       "warn",
       me.isError
-        ? `Who operations run as could not be read (${failureText(me.error)}): operations are disabled until it can.`
-        : "Checking who operations run as…",
+        ? t("components.ops.unreadable", { failure: failureText(me.error, t) })
+        : t("components.ops.checking"),
     );
   }
   const refresh = me.isError ? (
     <span data-testid="me-refresh-warning">
       {" "}
-      The last refresh failed ({failureText(me.error)}): this may be out of date.{" "}
+      {t("components.ops.refresh_failed", { failure: failureText(me.error, t) })}{" "}
       <button
         type="button"
         onClick={() => {
           void me.refetch();
         }}
       >
-        Try again
+        {t("components.ops.retry")}
       </button>
     </span>
   ) : null;
@@ -103,12 +108,14 @@ export function OperationsBar({ me }: { me: UseQueryResult<Me> }) {
       "warn",
       <>
         <strong>
-          Operations are open: they run as {data.actor_id} ({data.role}). Anyone who can reach this port can operate.
+          {t("components.ops.open", { actor: data.actor_id ?? "", role: data.role ?? "" })}
         </strong>
         {data.auto_selected ? (
           <>
             {" "}
-            The console chose this actor itself, because it is the only registered human actor. <code>--as</code> pins it:{" "}
+            {t("components.ops.auto_selected")}{" "}
+            {/* i18n-allow: the --as flag of the CLI command */}
+            <code>--as</code> {t("components.ops.pins")}{" "}
             <code>factory console serve --as {data.actor_id}</code>.
           </>
         ) : null}
@@ -120,12 +127,14 @@ export function OperationsBar({ me }: { me: UseQueryResult<Me> }) {
     "disabled",
     "info",
     <>
-      <strong>Read-only.</strong> <DisabledReason me={data} />
+      <strong>{t("components.ops.read_only")}</strong> <DisabledReason me={data} />
       {refresh}
     </>,
   );
 }
 
-function failureText(error: unknown): string {
-  return isApiError(error) && error.status !== null ? `HTTP ${String(error.status)}` : "no answer";
+function failureText(error: unknown, t: Translate): string {
+  return isApiError(error) && error.status !== null
+    ? t("components.ops.failure_http", { status: String(error.status) })
+    : t("components.ops.failure_no_answer");
 }

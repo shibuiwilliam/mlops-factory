@@ -1,0 +1,52 @@
+# Task Y30 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y30
+title: 図（charts）の文言を英語・日本語のカタログへ移す（題・凡例・代替文・表への切替・aria-label）
+milestone: M10
+depends_on:
+- Y24
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/charts/**
+- console/src/i18n/messages/en/charts.ts
+- console/src/i18n/messages/ja/charts.ts
+- tests/unit/test_y30_chart_texts.py
+- tests/integration/test_y30_chart_texts.py
+inputs:
+- docs/dev/plan/m10.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- docs/design/17-management-console.md
+outputs:
+- 図の書き込まれた文言（題・凡例・代替文・表への切替・aria-label）をカタログ化した版。値・識別子は訳さない
+acceptance_scenarios:
+- id: Y30-S1
+  description: 図（charts）の走査が空。英日のキーが一致する
+  checks:
+  - tests/unit/test_y30_chart_texts.py
+- id: Y30-S2
+  description: 各図をen・jaで描画し期待する文言が出る（enは従来と同じ）。jaに英語の文が識別子の外に出ない。値・digestは両言語で同じ
+  checks:
+  - tests/integration/test_y30_chart_texts.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y30_chart_texts.py
+  - tests/integration/test_y30_chart_texts.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 部品はY25。図の部品から呼ばれる関数は、tを引数に取るか、キーを返す形にする
+evidence_refs:
+- tasks/evidence/Y30.json

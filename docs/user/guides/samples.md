@@ -2,7 +2,7 @@
 
 6 ケースの小さなサンプルを動かし、結果の読み方を覚える手順です。最初の 30 分の手順は[はじめて使う](getting-started.md)にあります。この文書は、その後に読んでください。
 
-各手順の印は次の意味です（◎ 実行、○ 記録、△ 記述）。定義は [README の確認状況の印](../../../README.md#確認状況の印) にあります。○ は[実機確認の記録](../../dev/report/m7-usage-check.md)で実行したもの（fixture の project、ネットワークを使わない設定）。△ は未確認で、理由を書いています。
+各手順の印は次の意味です（◎ 実行、○ 記録、△ 記述）。定義は [README の確認状況の印](../../../README.md#確認状況の印) にあります。○ は、実機確認の記録で実行したもの（fixture の project、ネットワークを使わない設定）。△ は未確認で、理由を書いています（開発者向け：[実機確認の記録](../../dev/report/m7-usage-check.md)）。
 
 ## 0. サンプルの性質（最初に読む）
 
@@ -15,6 +15,10 @@
 - 出力に出る数字（スコア、件数）は、動いたことの確認です。**性能の証拠として読まないでください。**
 
 ## 1. 6 ケースの小さな確認（`make smoke`）
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「6 ケースを 1 ケースずつ smoke で確かめて、ケースごとの終了コードと要約（models の数と候補の数）を表で報告して。`all` は使わないこと。」
 
 ケースごとに、次のコマンドを 1 つずつ実行します。
 
@@ -36,6 +40,10 @@ make smoke CASE=<case> PROFILE=lite
 - 綴りを間違えると、`make` は 2、`factory` は 69 で止まります（[はじめて使う](getting-started.md#6-よくあるエラー)）。
 
 ## 2. 配備の入口を試す（`make demo`。permit が無いと待つ）
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「anomaly の make demo は別の端末で起動し、Claude Code には waiting_human で止まったことの確認だけを頼む。止めたあとに解除が要るかを確かめて報告して。」
 
 ```bash
 make demo CASE=anomaly PROFILE=lite
@@ -82,7 +90,7 @@ uv run factory report cards --case anomaly --candidate <digest> --out <folder>
 ```
 
 - `outcome: not_evaluated` と出ます。受入評価をまだ行っていないことを示します。Model Card と Data Card のファイルの場所も出ます。○（約 4 秒）
-- `--out` は必ず指定してください。既定の場所（`docs/dev/report/cards`）は開発用です。
+- `--out` は必ず指定してください。既定の場所（`docs/dev/report/cards`）は開発者向けの場所です。
 
 ### 3.4 説明（`explain local`）
 
@@ -112,6 +120,10 @@ uv run factory tune report --request <id>
 
 ## 4. 通しの例：anomaly を最初から最後まで
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「anomaly を、構築から停止まで手順ごとに 1 つずつ実行し、手順ごとの終了コードを表で報告して。受入評価（手順 10）は人が行うので、依頼に含めないこと。起動し続ける手順（serve・demo）は別の端末で人が起動し、Claude Code には応答の確認だけを頼むこと。」
+
 1 ケース（`anomaly`）を、構築から停止まで順に行います。手順 1 から 5 は[はじめて使う](getting-started.md)と同じです。
 
 | # | 手順 | コマンド | 所要（記録） | 確認 |
@@ -119,7 +131,7 @@ uv run factory tune report --request <id>
 | 1 | 診断 | `make doctor PROFILE=lite` | 約 4 秒 | ○ |
 | 2 | 環境の構築（ネットワーク） | `make setup PROFILE=lite` | 未測定 | △ 要ネットワーク |
 | 3 | データ取得（ネットワーク） | `make fetch CASE=anomaly` | 未測定（約 1 MB） | △ 要ネットワーク |
-| 4 | 高速検査（開発者向け。利用者は省略できる） | `make check` | 約 164 秒 | ○ |
+| 4 | 高速検査（MLOps Factory の開発者が使う。利用者は省略できる） | `make check` | 約 164 秒 | ○ |
 | 5 | 小さな縦断確認 | `make smoke CASE=anomaly PROFILE=lite` | 約 16 秒 | ○ |
 | 6 | 学習（実データ） | `uv run factory pipeline run --case anomaly` | fixture で約 13 秒。実データは未測定 | ○（fixture）、実データは △ |
 | 7 | 基準の候補を固定 | `uv run factory candidate freeze --case anomaly --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base` | 約 4 秒 | ○ |

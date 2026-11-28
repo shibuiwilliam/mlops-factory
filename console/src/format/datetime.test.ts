@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { translate, type Translate } from "../i18n/translate";
 import { describeDateTime, formatDateTime } from "./index";
+
+/** The words of an unreadable time are said with `t`: these tests read the English ones. */
+const en = ((key, params) => translate("en", key, params)) as Translate;
+const ja = ((key, params) => translate("ja", key, params)) as Translate;
 
 /**
  * Y12-S2. The time zone is the browser's, which here is the process's `TZ`: each test sets it for its own run
@@ -82,7 +87,7 @@ describe("formatDateTime: the browser's zone", () => {
   });
 
   it("an unknown zone name is invalid, not a time in some other zone", () => {
-    expect(formatDateTime(INSTANT, { timeZone: "Mars/Olympus" })).toMatch(/^invalid date/);
+    expect(formatDateTime(INSTANT, { timeZone: "Mars/Olympus", t: en })).toMatch(/^invalid date/);
   });
 });
 
@@ -130,8 +135,8 @@ describe("formatDateTime: what is accepted", () => {
 
   it("a leap day is a day; a day that does not exist is invalid", () => {
     expect(formatDateTime("2028-02-29")).toBe("2028-02-29");
-    expect(formatDateTime("2026-02-29")).toMatch(/^invalid date/);
-    expect(formatDateTime("2100-02-29")).toMatch(/^invalid date/);
+    expect(formatDateTime("2026-02-29", { t: en })).toMatch(/^invalid date/);
+    expect(formatDateTime("2100-02-29", { t: en })).toMatch(/^invalid date/);
     expect(formatDateTime("2000-02-29")).toBe("2000-02-29");
   });
 });
@@ -149,7 +154,7 @@ describe("formatDateTime: a value that cannot be read is said, with the original
     "07:02:04",
     "  ",
   ])("%j", (raw) => {
-    const shown = describeDateTime(raw);
+    const shown = describeDateTime(raw, { t: en });
     expect(shown.kind).toBe("invalid");
     expect(shown.text).toContain("invalid date");
     expect(shown.text).toContain(raw.trim() === "" ? "(empty)" : raw);
@@ -159,7 +164,7 @@ describe("formatDateTime: a value that cannot be read is said, with the original
 
   it("an empty string, NaN, a negative or an impossible epoch is invalid (never 1970, never blank)", () => {
     for (const value of ["", Number.NaN, -5, Number.POSITIVE_INFINITY, 1e15]) {
-      const shown = describeDateTime(value);
+      const shown = describeDateTime(value, { t: en });
       expect(shown.kind).toBe("invalid");
       expect(shown.text).not.toContain("1970");
     }
@@ -167,7 +172,7 @@ describe("formatDateTime: a value that cannot be read is said, with the original
 
   it("an epoch below a billion seconds (0, a small counter) is not a time: invalid date, never 1970", () => {
     for (const value of [0, 1, 86_399, 999_999_999, "0", "86399", "999999999", "2026"]) {
-      const shown = describeDateTime(value);
+      const shown = describeDateTime(value, { t: en });
       expect(shown.kind).toBe("invalid");
       expect(shown.text).toBe(`invalid date: ${String(value)}`);
     }
@@ -194,5 +199,17 @@ describe("describeDateTime: what a screen can offer", () => {
         }
       });
     }
+  });
+});
+
+describe("an unreadable time needs `t`: there is no English that could show in the Japanese screen", () => {
+  it("throws without t, says the words in the language of t, and a time that is read needs none", () => {
+    expect(() => describeDateTime("soon")).toThrow(/pass \{ t \}/);
+    expect(() => formatDateTime("2026-02-29")).toThrow();
+    expect(describeDateTime("soon", { t: ja }).text).toBe("不正な日時: soon");
+    expect(describeDateTime("  ", { t: ja }).text).toBe("不正な日時: （空）");
+    expect(describeDateTime("soon", { t: ja }).raw).toBe("soon");
+    // the digits of a good time are the same whatever the language
+    expect(formatDateTime(INSTANT)).toBe(formatDateTime(INSTANT, { t: ja }));
   });
 });

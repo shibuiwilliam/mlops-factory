@@ -106,6 +106,11 @@ def source(rel: str) -> str:
     return strip_comments((SRC / rel).read_text(encoding="utf-8"))
 
 
+def en_catalog(area: str) -> str:
+    """The English catalog file of an area (ADR-0074): the console's words moved there from the sources."""
+    return (SRC / "i18n" / "messages" / "en" / f"{area}.ts").read_text(encoding="utf-8")
+
+
 def run_vitest(cwd: Path, out: Path, files: list[str]) -> dict[str, Any]:
     env = offline_env(os.environ, sys.executable)
     env.pop("Y04_LIVE_FIXTURES", None)
@@ -253,7 +258,10 @@ def test_s2_the_warning_bar_is_on_every_page_and_cannot_be_closed(vitest: list[d
     passed(vitest, "App.test.tsx", "cannot be dismissed: it has no button and no control of any kind")
     passed(vitest, "App.test.tsx", "says when the console chose the actor itself and how to pin it with --as")
     bar = source("components/OperationsBar.tsx")
-    assert OPERATIONS_BAR in bar and "Anyone who can reach this port can operate." in bar
+    assert '"components.ops.open"' in bar
+    assert OPERATIONS_BAR in en_catalog(
+        "components"
+    ) and "Anyone who can reach this port can operate." in en_catalog("components")
     assert "auto_selected" in bar and "--as" in bar
     assert not re.search(r"<button\b[^>]*>\s*(?:Dismiss|Close|OK|Got it)", bar, re.IGNORECASE)
     assert "onClose" not in bar and "dismiss" not in bar.lower() and "useState" not in bar
@@ -280,7 +288,11 @@ def test_s2_nothing_is_sent_without_the_confirmation_step(vitest: list[dict[str,
     # one send, in `submit`, reached only from the confirm button of the confirmation step
     assert panel.count("acting.mutate(") == 1 and panel.count("onClick={submit}") == 1
     assert re.search(r"function submit\(\)[\s\S]*?acting\.mutate\(", panel)
-    assert 'shownPhase === "edit"' in panel and "Review and confirm" in panel
+    assert (
+        'shownPhase === "edit"' in panel
+        and '"components.action.review"' in panel
+        and "Review and confirm" in en_catalog("components")
+    )
     # every operation of the Operations screen goes through an ActionPanel, so through that step
     operations = source("views/Operations.tsx")
     assert len(re.findall(r"<ActionPanel\b", operations)) == 5
@@ -311,7 +323,11 @@ def test_s2_the_outcome_of_the_last_operation_outlives_its_panel(vitest: list[di
     assert panel.count("onOutcome?.(") == 2
     assert panel.index("onOutcome?.({ title, result });") < panel.index("invalidateQueries")
     last = source("components/LastOperation.tsx")
-    assert "data-may-have-applied" in last and "Dismiss" in last
+    assert (
+        "data-may-have-applied" in last
+        and '"components.last.dismiss"' in last
+        and "Dismiss" in en_catalog("components")
+    )
 
 
 def test_s2_the_confirm_button_is_armed_a_moment_after_the_step_opens(vitest: list[dict[str, str]]) -> None:
@@ -322,7 +338,11 @@ def test_s2_the_confirm_button_is_armed_a_moment_after_the_step_opens(vitest: li
     delay = re.search(r"CONFIRM_DELAY_MS\s*=\s*(\d[\d_]*)", panel)
     assert delay is not None and int(delay.group(1).replace("_", "")) >= 500
     # not only a swallowed click: the button is disabled and says so; and `submit` refuses on its own
-    assert "disabled={acting.isPending || !ready}" in panel and "Confirm (ready in a moment)" in panel
+    assert (
+        "disabled={acting.isPending || !ready}" in panel
+        and '"components.action.confirm_wait"' in panel
+        and "Confirm (ready in a moment)" in en_catalog("components")
+    )
     assert "if (locked || !ready ||" in panel
     assert "confirmStep.current?.focus()" in panel and "reviewButton.current?.focus()" in panel
 
@@ -406,7 +426,10 @@ def test_s3_there_is_no_permit_control_and_the_screen_says_where_a_permit_is_iss
     passed(vitest, "clientOperations.test.ts", "has no route for a permit")
     operations = source("views/Operations.tsx")
     assert "usePermits" in operations and "PagedRowsPanel" in operations  # the read stays
-    assert "factory permit" in operations and ":8200" in operations and "view-only" in operations
+    words = operations + en_catalog(
+        "views/Operations"
+    )  # the sentence moved to the English catalog (ADR-0074)
+    assert "factory permit" in words and ":8200" in words and "view-only" in words
     for gone in (
         "Issue a permit",
         "Revoke a permit",
@@ -441,12 +464,12 @@ def test_s3_no_word_of_the_ui_reads_the_open_operations_as_safe(vitest: list[dic
             seen.append(f"{path.relative_to(SRC)}:{text.count(chr(10), 0, hit.start()) + 1}: {hit.group(0)}")
     assert seen == [], "a word that could read the open operations as safe:\n" + "\n".join(seen)
     # what the console's own words say instead
-    for rel, needle in (
-        ("components/OperationsBar.tsx", "Anyone who can reach this port can operate."),
-        ("views/Operations.tsx", "Operations are open: anyone who can reach this port can run them."),
-        ("views/Overview.tsx", "anyone who can reach this port can operate"),
+    for area, needle in (
+        ("components", "Anyone who can reach this port can operate."),
+        ("views/Operations", "Operations are open: anyone who can reach this port can run them."),
+        ("views/Overview", "anyone who can reach this port can operate"),
     ):
-        assert needle in source(rel), (rel, needle)
+        assert needle in en_catalog(area), (area, needle)
 
 
 # ----------------------------------------------------------------------------- the checks are not vacuous

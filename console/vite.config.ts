@@ -23,5 +23,9 @@ export default defineConfig({
     exclude: ["e2e/**", "node_modules/**", "dist/**"],
     restoreMocks: true,
     setupFiles: ["src/setup.ts"],
+    // The default (5 s) is too short for the tests that read every source file or render a whole screen when the
+    // full regression runs many Vitest processes at once (T10 failed on a 5 s timeout of such a test). The limit
+    // only bounds a hang; it does not loosen any assertion.
+    testTimeout: 60_000,
   },
 });

@@ -436,7 +436,10 @@ def test_a_registration_that_changed_after_the_start_refuses_writes_with_subject
 ) -> None:
     assert SUBJECT_CHANGED == "subject_changed" and REMEDIES[SUBJECT_CHANGED]
     page = strip_comments((SRC / "views" / "GettingStarted.tsx").read_text(encoding="utf-8"))
-    assert "<code>subject_changed</code>" in page and "再起動" in page
+    ja = (SRC / "i18n" / "messages" / "ja" / "gettingStarted.ts").read_text(
+        encoding="utf-8"
+    )  # the words (ADR-0074)
+    assert 'code: code("subject_changed")' in page and "{code}" in ja and "再起動" in ja
     application = create_app(
         project.root, port=PORT, routers=operation_routers(), operate_as="admin", default_static=False
     )

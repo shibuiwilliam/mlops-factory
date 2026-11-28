@@ -40,7 +40,15 @@ import type {
   WorkflowItem,
 } from "./api/client";
 import { TIME_DIMENSIONS } from "./format/timeDimensions";
-import { CSRF, ME, json, type Handler } from "./testing";
+import type { Locale } from "./i18n/locale";
+import { en } from "./i18n/messages/en";
+import { ja } from "./i18n/messages/ja";
+import { consoleTexts, englishSentences, japaneseTexts } from "./i18n/mixed";
+import { describeFindings, scanFiles } from "./i18n/scan";
+import { translate, type MessageKey } from "./i18n/translate";
+import { cleanup, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { CSRF, ME, QUIET_POLLING, createApiClient, json, renderApp, scriptedFetch, settle, type Handler } from "./testing";
 
 export const DIGEST_A = `sha256:${"a1b2c3d4".repeat(8)}`;
 export const DIGEST_B = `sha256:${"0f".repeat(32)}`;
@@ -796,4 +804,170 @@ export function linkWorldScoped(): Routes {
         : handler;
   }
   return out;
+}
+
+/** A message the screen is expected to show: its key, and the values of its `{name}` placeholders when it has any. */
+export type ExpectedMessage = MessageKey | readonly [MessageKey, Readonly<Record<string, string | number>>];
+
+const squash = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+/**
+ * The messages of `expected` that the screen does NOT show in `locale` (empty: it shows them all). A message counts as
+ * shown when its text, in that language, is part of the screen's text (also an aria-label, a title or an alt) or of the
+ * text of a cell: the catalog text itself is compared, so a view that shows the other language's text, or a key that
+ * is not the one the view uses, is a miss.
+ */
+export function missingMessages(root: Element, locale: Locale, expected: readonly ExpectedMessage[]): string[] {
+  const haystack = [squash(root.textContent), ...consoleTexts(root)];
+  return expected
+    .filter((item) => {
+      const [key, params] = typeof item === "string" ? [item, undefined] : item;
+      const text = squash(translate(locale, key, params));
+      return !haystack.some((h) => h.includes(text));
+    })
+    .map((item) => (typeof item === "string" ? item : item[0]));
+}
+
+/**
+ * The English messages of the catalog of one view (`views.<name>.`) that a screen still shows although the screen is in
+ * Japanese: the text of the English catalog found in what the screen shows as console text (a sentence of three words
+ * or more anywhere in it; a two-word text only as a whole text). What the view itself owns must never be here, whatever a
+ * shared component or a chart still says. A message that is the same in both languages (a name) is not a leak.
+ */
+export function englishLeftOfView(root: Element, prefix: string): string[] {
+  // the explanation chips are the glossary's (their texts are not the view's); a single word is also a value the API
+  // may send (`unknown`, `none`): the shown-in-Japanese check covers a one-word label
+  const own = root.cloneNode(true) as Element;
+  for (const chip of own.querySelectorAll("[data-info-chip-wrap]")) chip.remove();
+  const texts = consoleTexts(own);
+  const out: string[] = [];
+  for (const key of Object.keys(en).filter((k) => k.startsWith(prefix))) {
+    const english = (en as Readonly<Record<string, string>>)[key] ?? "";
+    const words = english.split(/\s+/).length;
+    // one word: a value the API may send too; two words the same in both languages: a name (`Model Card`); but a
+    // sentence that is the same in both languages is an English sentence left in the Japanese catalog
+    if (words < 2 || (words < 3 && english === (ja as Readonly<Record<string, string>>)[key])) continue;
+    const pattern = squash(english)
+      .replace(/[.*+?^$()|[\]\\]/g, "\\$&")
+      .replace(/\{[A-Za-z_]+\}/g, ".+");
+    const sentence = words >= 3;
+    const found = new RegExp(sentence ? pattern : `^${pattern}$`);
+    const hit = texts.find((t) => found.test(t));
+    if (hit !== undefined) out.push(`${key}: ${hit}`);
+  }
+  return out;
+}
+
+/**
+ * Render one screen in `locale` (the language the address has none of: the fallback of the provider) and return the view
+ * itself (`<main>`: not the header with the language select, which names both languages by design) once every selector
+ * of `ready` is on the page and the loading has settled. `routes` is the whole scripted API of the screen.
+ */
+export async function renderIn(locale: Locale, path: string, routes: Routes, ready: readonly string[]): Promise<HTMLElement> {
+  cleanup();
+  const { fetch } = scriptedFetch(routes);
+  const { container } = renderApp(createApiClient(fetch), path, QUIET_POLLING, { locale });
+  await waitFor(() => {
+    for (const selector of ready) expect(container.querySelector(selector), selector).not.toBeNull();
+  });
+  await settle();
+  const main = container.querySelector("main");
+  if (main === null) throw new Error("the screen has no <main>");
+  return main;
+}
+
+/**
+ * What a screen shows that is a value or an identifier and not console text: the text of every `code`, of every
+ * element that carries the exact value (`data-raw`) or is marked as an identifier (`data-i18n-skip`), and the ids of
+ * the resources it links to. These must read the same in both languages.
+ */
+export function identifiersOf(root: Element): string[] {
+  // the moment a screen was fetched is the wall clock (it differs between two renders), not a value of the ledger
+  const clock = (text: string): boolean => {
+    const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) \(UTC\)$/.exec(text);
+    return m !== null && Math.abs(Date.parse(`${m[1] ?? ""}T${m[2] ?? ""}Z`) - Date.now()) < 300_000;
+  };
+  const text = [...root.querySelectorAll("code, [data-raw], [data-i18n-skip]")]
+    .map((el) => squash(el.textContent))
+    .filter((t) => !clock(t));
+  const ids = [...root.querySelectorAll("[data-resource-id]")].map((el) => el.getAttribute("data-resource-id") ?? "");
+  return [...text, ...ids].sort();
+}
+
+/** One state of a screen to render in both languages: the scripted API, what to wait for, and the messages it must show. */
+export interface ScreenState {
+  readonly name: string;
+  readonly routes: Routes;
+  /** Selectors that are all on the page once the screen has loaded. */
+  readonly ready: readonly string[];
+  readonly expected: readonly ExpectedMessage[];
+  /** The address when it is not the screen's own path. */
+  readonly path?: string;
+}
+
+/**
+ * The tests of Y26 for one view (the same for every view, so that the checks cannot differ): its source holds no
+ * written text, each state renders in English with the existing text and no Japanese, and in Japanese with the
+ * Japanese messages and none of the view's English, values and identifiers read the same in both, every message of the
+ * view is rendered by some state (or named in `notRendered` with the reason), and the whole screen has no English
+ * sentence (that last one needs the shared components and charts done: it is the check of the end of M10).
+ */
+export function describeScreenTexts(spec: {
+  readonly view: string;
+  readonly sources: readonly string[];
+  /** `views.<name>.`: the keys of the view's catalog. */
+  readonly prefix: string;
+  readonly path: string;
+  readonly states: readonly ScreenState[];
+  /** Keys of the view that no fixture here can reach, each with the reason. */
+  readonly notRendered?: Readonly<Record<string, string>>;
+}): void {
+  const at = (state: ScreenState) => state.path ?? spec.path;
+  describe(`${spec.view} i18n (Y26)`, () => {
+    it("has no text written into its source: every text is a message", () => {
+      expect(describeFindings(scanFiles(spec.sources))).toBe("");
+    });
+
+    for (const state of spec.states) {
+      it(`en: shows its messages in English and no Japanese: ${state.name}`, async () => {
+        const main = await renderIn("en", at(state), state.routes, state.ready);
+        expect(missingMessages(main, "en", state.expected)).toEqual([]);
+        expect(japaneseTexts(main)).toEqual([]);
+      });
+
+      it(`ja: shows its messages in Japanese and none of its English: ${state.name}`, async () => {
+        const main = await renderIn("ja", at(state), state.routes, state.ready);
+        expect(missingMessages(main, "ja", state.expected)).toEqual([]);
+        expect(englishLeftOfView(main, spec.prefix)).toEqual([]);
+      });
+    }
+
+    it("values and identifiers read the same in both languages", async () => {
+      for (const state of spec.states) {
+        const english = identifiersOf(await renderIn("en", at(state), state.routes, state.ready));
+        const japanese = identifiersOf(await renderIn("ja", at(state), state.routes, state.ready));
+        expect(japanese, state.name).toEqual(english);
+      }
+    });
+
+    it("every message of the view is rendered by a state here, or is named as not rendered with a reason", () => {
+      const shown = new Set(
+        spec.states.flatMap((state) => state.expected.map((item) => (typeof item === "string" ? item : item[0]))),
+      );
+      const named = Object.keys(spec.notRendered ?? {});
+      const all = Object.keys(en).filter((key) => key.startsWith(spec.prefix));
+      expect(all.filter((key) => !shown.has(key as MessageKey) && !named.includes(key))).toEqual([]);
+      expect(named.filter((key) => shown.has(key as MessageKey) || !all.includes(key))).toEqual([]);
+      for (const reason of Object.values(spec.notRendered ?? {})) expect(reason.split(/\s+/).length).toBeGreaterThanOrEqual(3);
+    });
+
+    // EXPECTED TO HOLD ONLY AFTER Y25 (components), Y29 (the other views) and Y30 (charts) are done: until then a shared
+    // component or a chart on the screen can still say English. The orchestrator runs it at verify time, after all of them.
+    it("ja: the whole screen holds no English sentence outside an identifier (needs Y25, Y29 and Y30 done)", async () => {
+      for (const state of spec.states) {
+        const main = await renderIn("ja", at(state), state.routes, state.ready);
+        expect(englishSentences(main), state.name).toEqual([]);
+      }
+    });
+  });
 }

@@ -1,4 +1,10 @@
-/** The navigation of the console. `task` names the task that implements a view not built yet. */
+import type { MessageKey } from "./i18n/translate";
+
+/**
+ * The navigation of the console. `label` is the ENGLISH name of the view (what the tests, the documents and the
+ * checks call it); the text shown comes from the catalog by `NAV_KEYS`, in the language of the address (a test keeps the
+ * two equal in English). `task` names the task that implements a view not built yet.
+ */
 export interface NavItem {
   readonly path: string;
   readonly label: string;
@@ -20,3 +26,27 @@ export const NAV: readonly NavItem[] = [
   { path: "/development", label: "Development", task: null },
   { path: "/async-jobs", label: "Inference jobs", task: null },
 ];
+
+/** The catalog key of the label of each view (`shell.nav.*`), by path. */
+export const NAV_KEYS: Readonly<Record<string, MessageKey>> = {
+  "/getting-started": "shell.nav.getting_started",
+  "/": "shell.nav.overview",
+  "/cases": "shell.nav.cases",
+  "/models": "shell.nav.models",
+  "/release": "shell.nav.release",
+  "/inference": "shell.nav.inference",
+  "/monitoring": "shell.nav.monitoring",
+  "/ledger": "shell.nav.ledger",
+  "/operations": "shell.nav.operations",
+  "/pipelines": "shell.nav.pipelines",
+  "/search": "shell.nav.search",
+  "/development": "shell.nav.development",
+  "/async-jobs": "shell.nav.async_jobs",
+};
+
+/** The key of a navigation item's label; an item with no key is a bug (the test of the navigation lists every path). */
+export function navKey(item: NavItem): MessageKey {
+  const key = NAV_KEYS[item.path];
+  if (key === undefined) throw new Error(`no label key for the view ${item.path}`);
+  return key;
+}

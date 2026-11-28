@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient } from "./client";
+import { translate } from "../i18n/translate";
 import { ApiError } from "./errors";
 import {
   OPERATION_NAMES,
@@ -166,10 +167,18 @@ describe("operations: the shapes", () => {
 
   it("a reason is one plain bounded line and never secret-shaped", () => {
     expect(reasonProblem("maintenance window")).toBeNull();
-    expect(reasonProblem("ab")).toContain("at least");
-    expect(reasonProblem("x".repeat(201))).toContain("at most");
-    expect(reasonProblem("two\nlines")).toContain("one line");
-    expect(reasonProblem("my key fct_AbCdEfGhIjKlMnOpQrStUvWx is this")).toContain("secret");
+    // what is wrong is a catalog message: the English words are unchanged, and the Japanese ones say the same
+    const say = (problem: ReturnType<typeof reasonProblem>, locale: "en" | "ja") =>
+      problem === null ? null : translate(locale, problem.key, problem.params as Record<string, string | number> | undefined);
+    expect(reasonProblem("ab")).toEqual({ key: "components.reason.problem_min", params: { min: "3" } });
+    expect(say(reasonProblem("ab"), "en")).toBe("at least 3 characters");
+    expect(say(reasonProblem("x".repeat(201)), "en")).toBe("at most 200 characters");
+    expect(say(reasonProblem("two\nlines"), "en")).toBe("plain text on one line");
+    expect(say(reasonProblem("my key fct_AbCdEfGhIjKlMnOpQrStUvWx is this"), "en")).toBe("looks like a secret: never type one here");
+    expect(say(reasonProblem("ab"), "ja")).toBe("3文字以上で入力してください");
+    expect(say(reasonProblem("x".repeat(201)), "ja")).toBe("200文字以内で入力してください");
+    expect(say(reasonProblem("two\nlines"), "ja")).toMatch(/1行/);
+    expect(say(reasonProblem("my key fct_AbCdEfGhIjKlMnOpQrStUvWx is this"), "ja")).toMatch(/秘密/);
   });
 
   it("the id patterns accept what the backend makes and refuse the rest", () => {

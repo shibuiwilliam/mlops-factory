@@ -2,7 +2,11 @@
 
 この工場の文書は、**利用者**と**開発者**（工場自体を開発・検証する人とClaude Code）で分けてある（[ADR-0066](dev/adr/0066-separate-dev-and-user-materials.md)）。全ファイルの分類は[materials.md](dev/materials.md)。
 
+**主な入口は Claude Code です。** 利用者は、プロジェクトで `claude` を起動し、機械学習の作業を自然文で依頼します（手順は[はじめて使う](user/guides/getting-started.md)）。CLI（`make` と `uv run factory …`）は補助の入口です。
+
 ## 利用者
+
+全体像から読むなら [MLOPS_FACTORY.md](../MLOPS_FACTORY.md)（機械学習の開発の流れ、自動で行うことと人が決めること、各段階の証拠、できないこと）。
 
 1. [README](../README.md)：何ができるか、動かし方、現状と限界。
 2. [はじめて使う](user/guides/getting-started.md)：必要なもの、用語、最初の 30 分の手順、よくあるエラー。
@@ -11,9 +15,11 @@
 5. [応用](user/guides/advanced.md)：探索、実験ループ、バッチ推論、非同期の推論、管理コンソール。
 6. [運用のrunbook](user/runbooks/operations.md)：起動・停止・再開・rollback・人の承認・kill switch・復旧。ほかのrunbookは`docs/user/runbooks/`。
 7. [Data Card](user/cards/data/)：ケースごとのデータの出典・分割・EDAの要約。
-8. 結果と限界：[M7 の結果](dev/report/m7-results.md)、[実機確認の記録](dev/report/m7-usage-check.md)、[検証報告](dev/report/verification-report.md)（M5）、[ADR-0065](dev/adr/0065-m5-results.md)（M5）。
+8. 結果と限界（開発者向けの記録）：[M7 の結果](dev/report/m7-results.md)、[実機確認の記録](dev/report/m7-usage-check.md)、[検証報告](dev/report/verification-report.md)（M5）、[ADR-0065](dev/adr/0065-m5-results.md)（M5）。
 
 ## 開発者
+
+構成の全体像は [ARCHITECTURE.md](../ARCHITECTURE.md)（開発者向け。層、依存の向き、状態機械、ポート、保護 path、拡張の入口）。
 
 1. [DEVELOPMENT.md](../DEVELOPMENT.md)：開発者向けREADME（入口）。タスクの`verify`→`done`、検査の階層、並列開発、コードと資料の地図。
 2. [CLAUDE.md](../CLAUDE.md)：常に守る開発契約（Claude Codeがルートから読む）。

@@ -3,6 +3,7 @@ import { Tip, Txt } from "./ui";
 import { ChartFrame, DataTable } from "./ChartFrame";
 import { CHART_WIDTH, FONT, FONT_SMALL, fitLabel } from "./geometry";
 import { Num, Time, formatDateTime, formatNumber } from "../format";
+import { useT } from "../i18n";
 
 export interface TimelineEvent {
   readonly id: string;
@@ -28,7 +29,6 @@ const ROW_H = 52;
 const SPINE_X = 20;
 const TEXT_X = 42;
 const TEXT_W = CHART_WIDTH - TEXT_X - 4;
-const NO_TIME = "time not recorded";
 
 function hasTime(event: TimelineEvent): event is TimelineEvent & { readonly at: string | number } {
   if (event.at === null || event.at === undefined) return false;
@@ -42,25 +42,30 @@ function hasTime(event: TimelineEvent): event is TimelineEvent & { readonly at: 
  * sorted or filled in: the order and the times are the ledger's.
  */
 export function StateTimeline(props: StateTimelineProps) {
+  const t = useT();
+  const noTime = t("charts.timeline.no_time");
   const n = props.events.length;
   const height = n === 0 ? 0 : n * ROW_H;
   const untimed = props.events.filter((e) => !hasTime(e));
 
-  const desc = `State timeline with ${n} ${n === 1 ? "transition" : "transitions"} in recorded order: ${props.events
-    .map((e) => `${e.status} (${hasTime(e) ? formatDateTime(e.at) : NO_TIME})${e.current === true ? ", current" : ""}`)
-    .join("; ")}.`;
+  const desc = t(n === 1 ? "charts.timeline.desc.one" : "charts.timeline.desc.other", {
+    n,
+    list: props.events
+      .map((e) => t(e.current === true ? "charts.timeline.desc_item_current" : "charts.timeline.desc_item", { status: e.status, time: hasTime(e) ? formatDateTime(e.at, { t }) : noTime }))
+      .join("; "),
+  });
 
   const table = (
     <DataTable
-      caption={`${props.title}: the transitions`}
-      columns={["Step", "State", "Time", "Note"]}
+      caption={t("charts.timeline.caption", { title: props.title })}
+      columns={[t("charts.timeline.col.step"), t("charts.timeline.col.status"), t("charts.timeline.col.time"), t("charts.timeline.col.note")]}
       rows={props.events.map((e, index) => ({
         key: e.id,
         cells: [
           <Num key="n" value={index + 1} />,
           <td key="s" data-current={e.current === true ? "yes" : "no"}>
             {e.status}
-            {e.current === true ? " (current)" : ""}
+            {e.current === true ? ` ${t("charts.timeline.current")}` : ""}
           </td>,
           hasTime(e) ? (
             <td key="t" data-table-time={e.id}>
@@ -68,11 +73,11 @@ export function StateTimeline(props: StateTimelineProps) {
             </td>
           ) : (
             <td key="t" className="none" data-table-time={e.id}>
-              {NO_TIME}
+              {noTime}
             </td>
           ),
           <td key="o" className={e.note === null || e.note === undefined || e.note === "" ? "none" : undefined}>
-            {e.note === null || e.note === undefined || e.note === "" ? "no note" : e.note}
+            {e.note === null || e.note === undefined || e.note === "" ? t("charts.timeline.no_note") : e.note}
           </td>,
         ],
       }))}
@@ -82,13 +87,13 @@ export function StateTimeline(props: StateTimelineProps) {
   const notes = (
     <>
       <p className="hint chart-key" data-chart-key="true">
-        Solid ring: a time was recorded. Dashed ring: {NO_TIME}. Double ring: the current state.
+        {t("charts.timeline.key", { no_time: noTime })}
       </p>
       {untimed.length > 0 ? (
         <ul className="plain chart-gaps" data-chart-gaps="true">
           {untimed.map((e) => (
             <li key={e.id}>
-              {e.status}: {NO_TIME} (shown as words, not as a time)
+              {t("charts.timeline.gap_item", { status: e.status, no_time: noTime })}
             </li>
           ))}
         </ul>
@@ -125,10 +130,10 @@ export function StateTimeline(props: StateTimelineProps) {
             <Txt className="chart-label" x={TEXT_X} y={cy - 8} data-label-id={e.id}>
               {status.truncated ? <Tip>{e.status}</Tip> : null}
               {status.text}
-              {e.current === true ? " (current)" : ""}
+              {e.current === true ? ` ${t("charts.timeline.current")}` : ""}
             </Txt>
             <Txt className={timed ? "chart-value-small" : "chart-gap-text"} x={TEXT_X} y={cy + 6} data-chart-time={e.id}>
-              {timed ? formatDateTime(e.at) : NO_TIME}
+              {timed ? formatDateTime(e.at, { t }) : noTime}
             </Txt>
             {note === null ? null : (
               <Txt className="chart-value-small chart-note" x={TEXT_X} y={cy + 19}>

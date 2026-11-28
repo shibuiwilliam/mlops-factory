@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import {
   DIGEST_A,
@@ -171,4 +173,61 @@ describe("Candidates", () => {
     });
     expect(document.querySelector("table.rows")).toBeNull();
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const never = () => new Promise<Response>(() => undefined);
+const states: readonly ScreenState[] = [
+  {
+    name: "a candidate listed",
+    routes: fx.readRoutes(),
+    ready: ["tr[data-integrity='verified']"],
+    expected: [
+      "views.candidates.title",
+      "views.candidates.case",
+      "views.candidates.all_cases",
+      "views.candidates.scanned",
+      "views.candidates.caption",
+      "views.candidates.col_candidate",
+      "views.candidates.col_case_and_model",
+      "views.candidates.col_registry",
+      "views.candidates.col_backend",
+      "views.candidates.col_model_card",
+      "views.candidates.col_explanation",
+      "views.candidates.col_integrity",
+      "views.candidates.cell_case",
+      "views.candidates.cell_model",
+      "views.candidates.cell_schema",
+      "views.candidates.pager",
+    ],
+  },
+  {
+    name: "the scan was cut short",
+    routes: fx.readRoutes({
+      "GET /api/candidates": () =>
+        json(200, fx.candidates([fx.candidateItem()], { truncated: true, truncation_note: "scan limit reached" })),
+    }),
+    ready: ["[data-truncated='true']"],
+    expected: ["views.candidates.truncated"],
+  },
+  {
+    name: "an empty page",
+    routes: fx.readRoutes({ "GET /api/candidates": () => json(200, fx.candidates([])) }),
+    ready: ["[data-empty='true']"],
+    expected: ["views.candidates.none"],
+  },
+  {
+    name: "nothing has answered yet",
+    routes: fx.readRoutes({ "GET /api/candidates": never }),
+    ready: ["[role='status']"],
+    expected: ["views.candidates.loading"],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "Candidates",
+  sources: ["src/views/Candidates.tsx"],
+  prefix: "views.candidates.",
+  path: "/models",
+  states,
 });

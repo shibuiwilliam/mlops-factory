@@ -1,5 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { DIGEST_A, DIGEST_C, PERMIT_A, caseDetail, linkWorld, measured, notMeasured, readRoutes } from "../testFixtures";
 
@@ -123,4 +125,87 @@ describe("CaseDetail", () => {
     open("/cases/anomaly");
     await screen.findByRole("heading", { name: "Newest release records, newest first" });
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const world = (over: Record<string, () => Response> = {}) => ({ ...fx.readRoutes(), ...fx.linkWorld(), ...over });
+const caseAnswer = (over: Parameters<typeof fx.caseDetail>[1]) => ({
+  "GET /api/cases/anomaly": () => json(200, fx.caseDetail("anomaly", over)),
+});
+const anomaly = { case: "anomaly" } as const;
+const states: readonly ScreenState[] = [
+  {
+    name: "the case with its lists",
+    routes: world(),
+    ready: ["[data-placed='case-stages']", "[data-more='true']"],
+    expected: [
+      "views.case_detail.title",
+      "views.case_detail.trail_cases",
+      "views.case_detail.stages_title",
+      "views.case_detail.newest_workflow",
+      "views.case_detail.routes_title",
+      ["views.case_detail.routes_caption", anomaly],
+      "views.case_detail.candidates_title",
+      ["views.case_detail.candidates_caption", anomaly],
+      "views.case_detail.only_newest",
+      ["views.case_detail.candidates_all", anomaly],
+      "views.case_detail.releases_title",
+      ["views.case_detail.releases_caption", anomaly],
+      "views.case_detail.workflows_title",
+      ["views.case_detail.workflows_caption", anomaly],
+      "views.case_detail.loops_title",
+      ["views.case_detail.loops_caption", anomaly],
+    ],
+  },
+  {
+    name: "every list is cut short",
+    routes: world(caseAnswer({ candidates_more: true, releases_more: true, workflows_more: true, loops_more: true })),
+    ready: ["[data-list-link='/development']"],
+    expected: [
+      ["views.case_detail.candidates_all", anomaly],
+      ["views.case_detail.releases_all", anomaly],
+      ["views.case_detail.workflows_all", anomaly],
+      ["views.case_detail.loops_all", anomaly],
+    ],
+  },
+  {
+    name: "nothing is on record",
+    routes: world(caseAnswer({ routes: [], releases: [], candidates: [], workflows: [], loops: [] })),
+    ready: ["[data-empty='true']"],
+    expected: [
+      "views.case_detail.stages_empty",
+      "views.case_detail.routes_empty",
+      "views.case_detail.candidates_empty",
+      "views.case_detail.releases_empty",
+      "views.case_detail.workflows_empty",
+      "views.case_detail.loops_empty",
+    ],
+  },
+  {
+    name: "the lists could not be read",
+    routes: world(caseAnswer({ candidates: null, workflows: null, loops: null })),
+    ready: ["[data-unreadable='true']"],
+    expected: ["views.case_detail.stages_unreadable"],
+  },
+  {
+    name: "the newest workflow could not be read",
+    routes: world(caseAnswer({ workflows: [fx.workflow({ integrity: "unreadable" })] })),
+    ready: ["[data-unreadable='true']"],
+    expected: ["views.case_detail.stages_newest_unreadable"],
+  },
+  {
+    name: "an id that is not a case",
+    path: "/cases/nowhere",
+    routes: world(),
+    ready: ["[data-kind='invalid']"],
+    expected: ["views.case_detail.title", "views.case_detail.trail_cases", "views.case_detail.not_a_case"],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "CaseDetail",
+  sources: ["src/views/CaseDetail.tsx"],
+  prefix: "views.case_detail.",
+  path: "/cases/anomaly",
+  states,
 });

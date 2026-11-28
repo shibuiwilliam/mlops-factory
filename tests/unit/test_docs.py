@@ -37,10 +37,11 @@ def test_all_planned_tasks_survive_the_split() -> None:
     H07 and T04 (ADR-0048), the M5 additions H08 and T05 (ADR-0059), and the M6 tasks K01-K04 and T06
     (ADR-0066), and the 28 M7 tasks (ADR-0067: Z01, H09, C03, M01-M03, V01-V04, J01-J05, N01-N03,
     Y01-Y07, Q05, K05, T07), and the seven M8 tasks (ADR-0072: H10, Y08-Y11, K06, T08),
-    and the fourteen M9 tasks (ADR-0073: H11, Y12-Y20, Y22, Y23, K07, T09; Y21 was withdrawn)."""
-    text = "".join(p.read_text() for p in sorted((ROOT / "docs/dev/plan").glob("m[0-9].md")))
+    and the fourteen M9 tasks (ADR-0073: H11, Y12-Y20, Y22, Y23, K07, T09; Y21 was withdrawn),
+    and the thirteen M10 tasks (ADR-0074, ADR-0075: H12, Y24-Y30, K08, K09, H13, K10, T10)."""
+    text = "".join(p.read_text() for p in sorted((ROOT / "docs/dev/plan").glob("m[0-9]*.md")))
     ids = re.findall(r"^## ([A-Z][0-9]{2}):", text, re.M)
-    assert len(ids) == len(set(ids)) == 116
+    assert len(ids) == len(set(ids)) == 129
     added = {"H06", "O02", "O03", "T02", "T03", "G04", "U07", "E01"}
     added |= {"E04", "S08", "S09", "H07", "T04", "H08", "T05"}
     assert added <= set(ids)

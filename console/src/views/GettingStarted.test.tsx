@@ -2,32 +2,38 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { matchPath } from "react-router";
 import { describe, expect, it } from "vitest";
 import { OPERATION_NAMES } from "../api/operations";
-import { GLOSSARY } from "../glossary";
+import { GLOSSARY, GLOSSARY_JA } from "../glossary";
 import { GLOSSARY_LIMIT, OPERATION_GUIDE, SCREEN_NOTES, WALKTHROUGH } from "../gettingStarted/content";
+import { translate, type Locale } from "../i18n";
 import { NAV } from "../nav";
 import { VIEW_ROUTES } from "../routes";
 import { createApiClient, json, renderApp, scriptedFetch, NO_ACTOR } from "../testing";
 import { killSwitch, readRoutes } from "../testFixtures";
 
 const PAGE = "/getting-started";
+const LOCALES: readonly Locale[] = ["en", "ja"];
 
-async function open(path = PAGE, over = {}, who?: object, heading = "Getting Started") {
+/** The page in a language (English unless a test asks for Japanese). The heading is the navigation's name for the page. */
+async function open(path = PAGE, over = {}, who?: object, heading?: string, locale: Locale = "en") {
   const { fetch, calls } = scriptedFetch(readRoutes(over, who));
-  const rendered = renderApp(createApiClient(fetch), path);
-  await screen.findByRole("heading", { name: heading, level: 2 });
+  const rendered = renderApp(createApiClient(fetch), path, undefined, { locale });
+  await screen.findByRole("heading", { name: heading ?? translate(locale, "shell.nav.getting_started"), level: 2 });
   return { calls, ...rendered };
 }
+/** The page in Japanese: the tests that read what the Japanese text says. */
+const openJa = (over = {}, who?: object) => open(PAGE, over, who, undefined, "ja");
 const page = () => screen.getByTestId("getting-started");
 const text = () => (page().textContent || "").replace(/\s+/g, " ");
 
+/** The sections of the page: the key of the section and the key of the message that is its title. */
 const SECTIONS = [
-  ["scope", "できること・できないこと"],
-  ["walkthrough", "3分の案内"],
-  ["project", "ProjectとModelの選び方"],
-  ["chips", "説明チップ（ⓘ）の読み方"],
-  ["formats", "数値と日時の読み方"],
-  ["operating", "操作のしかた"],
-  ["glossary", "用語集"],
+  ["scope", "gettingStarted.scope.title"],
+  ["walkthrough", "gettingStarted.walk.title"],
+  ["project", "gettingStarted.project.title"],
+  ["chips", "gettingStarted.chips.title"],
+  ["formats", "gettingStarted.formats.title"],
+  ["operating", "gettingStarted.operating.title"],
+  ["glossary", "gettingStarted.glossary.title"],
 ] as const;
 
 /** Every path the console serves (a detail route has a parameter; a link of this page never needs one). */
@@ -71,28 +77,39 @@ describe("Getting Started: reachable and complete (Y19-S1)", () => {
   });
 
   it("shows every section, each with a heading and an explanation chip", async () => {
-    await open();
-    for (const [key, title] of SECTIONS) {
-      const section = page().querySelector<HTMLElement>(`[data-section='${key}']`);
-      expect(section, key).not.toBeNull();
-      const heading = within(section as HTMLElement).getByRole("heading", { name: title, level: 3 });
-      expect(heading.parentElement?.querySelector("[data-info-chip]"), title).not.toBeNull();
-      expect((section?.textContent ?? "").length, title).toBeGreaterThan(title.length + 40);
+    for (const locale of LOCALES) {
+      const { unmount } = await open(PAGE, {}, undefined, undefined, locale);
+      for (const [key, titleKey] of SECTIONS) {
+        const title = translate(locale, titleKey);
+        const section = page().querySelector<HTMLElement>(`[data-section='${key}']`);
+        expect(section, key).not.toBeNull();
+        const heading = within(section as HTMLElement).getByRole("heading", { name: title, level: 3 });
+        expect(heading.parentElement?.querySelector("[data-info-chip]"), title).not.toBeNull();
+        expect((section?.textContent ?? "").length, title).toBeGreaterThan(title.length + 40);
+      }
+      // the map is the chart frame's own figure, with its heading and chip
+      const map = page().querySelector("figure[data-chart='screen-map']");
+      expect(map).not.toBeNull();
+      expect(within(map as HTMLElement).getByRole("heading", { name: translate(locale, "gettingStarted.map.title") })).toBeTruthy();
+      expect(map?.querySelector("[data-info-chip='concept.start_screen_map']")).not.toBeNull();
+      unmount();
     }
-    // the map is the chart frame's own figure, with its heading and chip
-    const map = page().querySelector("figure[data-chart='screen-map']");
-    expect(map).not.toBeNull();
-    expect(within(map as HTMLElement).getByRole("heading", { name: "Screen map" })).toBeTruthy();
-    expect(map?.querySelector("[data-info-chip='concept.start_screen_map']")).not.toBeNull();
   });
 
   it("says what the console can and cannot do", async () => {
-    await open();
-    const cannot = within(screen.getByTestId("cannot-do")).getAllByRole("listitem").map((li) => li.textContent);
-    for (const needle of ["生のメッセージ本文・画像・顧客履歴・評価ラベル", "受入評価", "モデルの昇格や配備", "permit", "評価基準・承認policy・予算上限", "ラベルの訂正・付与"]) {
-      expect(cannot.some((line) => line.includes(needle)), needle).toBe(true);
+    const needles = {
+      ja: ["生のメッセージ本文・画像・顧客履歴・評価ラベル", "受入評価", "モデルの昇格や配備", "permit", "評価基準・承認policy・予算上限", "ラベルの訂正・付与"],
+      en: ["Raw message text, images, customer history and evaluation labels", "Acceptance evaluation", "promoted or deployed", "permit", "evaluation criteria, the approval policy and the budget limits", "correct"],
+    } as const;
+    for (const locale of LOCALES) {
+      const { unmount } = await open(PAGE, {}, undefined, undefined, locale);
+      const cannot = within(screen.getByTestId("cannot-do")).getAllByRole("listitem").map((li) => li.textContent);
+      for (const needle of needles[locale]) {
+        expect(cannot.some((line) => line.includes(needle)), `${locale}: ${needle}`).toBe(true);
+      }
+      expect(text()).toContain(locale === "ja" ? `${String(OPERATION_NAMES.length)}つの操作` : `${String(OPERATION_NAMES.length)} operations`);
+      unmount();
     }
-    expect(text()).toContain(`${String(OPERATION_NAMES.length)}つの操作`);
   });
 
   it("draws the map in the chart frame: a box per screen of the navigation, the same screens in its table, and the table toggle works", async () => {
@@ -110,16 +127,21 @@ describe("Getting Started: reachable and complete (Y19-S1)", () => {
     const rows = [...table.querySelectorAll("tbody tr")];
     expect(rows.map((r) => r.querySelector("th")?.textContent)).toEqual(NAV.map((n) => n.label));
     // the table names the same purposes the boxes were drawn with
-    for (const item of NAV) expect(table.textContent).toContain(SCREEN_NOTES[item.path]?.purpose);
+    for (const item of NAV) expect(table.textContent).toContain(translate("en", SCREEN_NOTES[item.path]?.purpose ?? "gettingStarted.screen.guide"));
     fireEvent.click(within(map).getByRole("button", { name: "Show as chart" }));
     expect(map.querySelector("svg[role='img']")).not.toBeNull();
   });
 
   it("has a note for every screen of the navigation and for no other, short enough for its box", () => {
     expect(Object.keys(SCREEN_NOTES).sort()).toEqual(NAV.map((n) => n.path).sort());
+    // a Japanese character is as wide as two Latin letters: 16 characters in Japanese, 28 in English, in the same box
+    const room = { ja: 16, en: 28 } as const;
     for (const [path, note] of Object.entries(SCREEN_NOTES)) {
-      expect(note.purpose.length, path).toBeGreaterThan(2);
-      expect(note.purpose.length, path).toBeLessThanOrEqual(16);
+      for (const locale of LOCALES) {
+        const purpose = translate(locale, note.purpose);
+        expect(purpose.length, `${locale} ${path}`).toBeGreaterThan(2);
+        expect(purpose.length, `${locale} ${path}: ${purpose}`).toBeLessThanOrEqual(room[locale]);
+      }
     }
   });
 
@@ -158,18 +180,23 @@ describe("Getting Started: reachable and complete (Y19-S1)", () => {
   });
 
   it("every step of the walkthrough begins with the name its link has", async () => {
-    await open();
-    const items = [...screen.getByTestId("walkthrough").querySelectorAll("li")];
-    expect(items).toHaveLength(WALKTHROUGH.length);
-    items.forEach((li, index) => {
-      const label = li.querySelector("a")?.textContent ?? "\u0000";
-      // the sentence after the link begins with the same name (a link to Overview does not introduce another screen's step)
-      expect(li.textContent, label).toBe(`${label}：${WALKTHROUGH[index]?.text ?? ""}`);
-      expect(WALKTHROUGH[index]?.text.startsWith(label), label).toBe(true);
-    });
-    // the Project is explained under the screen that shows it, not as a step with another screen's link
-    expect(items[1]?.textContent).toContain("Projectで");
-    expect(items[1]?.querySelector("a")?.textContent).toBe("Cases");
+    for (const locale of LOCALES) {
+      const { unmount } = await open(PAGE, {}, undefined, undefined, locale);
+      const items = [...screen.getByTestId("walkthrough").querySelectorAll("li")];
+      expect(items).toHaveLength(WALKTHROUGH.length);
+      items.forEach((li, index) => {
+        const label = li.querySelector("a")?.textContent ?? "\u0000";
+        const step = translate(locale, WALKTHROUGH[index]?.text ?? "gettingStarted.walk.overview");
+        // the sentence after the link names the same screen (a link to Overview does not introduce another screen's step)
+        expect(li.textContent, label).toBe(translate(locale, "gettingStarted.walk.item", { screen: label, text: step }));
+        expect(step.includes(label), `${locale}: ${label}`).toBe(true);
+        if (locale === "ja") expect(step.startsWith(label), label).toBe(true);
+      });
+      // the Project is explained under the screen that shows it, not as a step with another screen's link
+      expect(items[1]?.textContent).toContain(locale === "ja" ? "プロジェクトで" : "The Project at the top");
+      expect(items[1]?.querySelector("a")?.textContent).toBe(locale === "ja" ? "ケース" : "Cases");
+      unmount();
+    }
   });
 
   it("opens a screen from a link of the walkthrough", async () => {
@@ -186,7 +213,9 @@ describe("Getting Started: reachable and complete (Y19-S1)", () => {
     await open(PAGE, { "GET /api/me": down, "GET /api/kill-switch": down });
     for (const [key] of SECTIONS) expect(page().querySelector(`[data-section='${key}']`), key).not.toBeNull();
     expect(page().querySelector("figure[data-chart='screen-map']")).not.toBeNull();
-    expect(page().textContent).not.toMatch(/Unreadable|not measured/);
+    // (the English text of the page says "not measured" once, in the sentence that describes the states of a value)
+    expect(page().textContent).not.toMatch(/Unreadable/);
+    expect(page().querySelector(".unreadable, [data-unreadable]")).toBeNull();
     expect([...screen.getByTestId("operation-list").querySelectorAll("li[data-operation]")]).toHaveLength(OPERATION_NAMES.length);
   });
 
@@ -208,7 +237,7 @@ describe("Getting Started: the operations (Y19-S2)", () => {
       const name = li.getAttribute("data-operation") as keyof typeof OPERATION_GUIDE;
       expect(li.querySelector(`[data-info-chip='${OPERATION_GUIDE[name].term}']`), name).not.toBeNull();
       expect(OPERATION_GUIDE[name].term).toBe(`operation.${name}`);
-      expect(li.textContent).toContain(OPERATION_GUIDE[name].summary);
+      expect(li.textContent).toContain(translate("en", OPERATION_GUIDE[name].summary));
       expect(GLOSSARY[OPERATION_GUIDE[name].term], name).toBeDefined();
     }
     expect(Object.keys(OPERATION_GUIDE).sort()).toEqual([...OPERATION_NAMES].sort());
@@ -223,7 +252,7 @@ describe("Getting Started: the operations (Y19-S2)", () => {
   });
 
   it("says there is no login, who operations run as, and where a permit is issued instead", async () => {
-    await open();
+    await openJa();
     const operating = page().querySelector("[data-section='operating']")?.textContent ?? "";
     expect(operating).toContain("ログインはありません");
     expect(operating).toContain("factory console serve --as <actor-id>");
@@ -247,7 +276,7 @@ describe("Getting Started: the operations (Y19-S2)", () => {
   });
 
   it("names no login, no sign-in and nothing that reads the open operations as safe", async () => {
-    await open();
+    await openJa();
     const all = text();
     expect(all).not.toMatch(/sign[ -]?in|sign[ -]?out|log[ -]?in|log[ -]?out|password|\bsession\b|credential|authenticated|anonymous|actor token/i);
     expect(all).not.toMatch(/\b(safe|safely|secure|secured|protected|trusted|guarded|authori[sz]ed)\b/i);
@@ -264,7 +293,7 @@ describe("Getting Started: the operations (Y19-S2)", () => {
   });
 
   it("says plainly that any process on this Mac can operate as the resolved actor: there is no login, and the role still decides", async () => {
-    await open();
+    await openJa();
     const operating = page().querySelector("[data-section='operating']")?.textContent ?? "";
     expect(operating).toContain("呼び出す側の本人確認（ログイン）はありません");
     expect(operating).toContain("解決した操作主体として操作を依頼でき");
@@ -277,7 +306,7 @@ describe("Getting Started: the operations (Y19-S2)", () => {
   });
 
   it("says that the role of the resolved actor decides which operation succeeds, and gives each operation its roles", async () => {
-    await open();
+    await openJa();
     const can = page().querySelector("[data-section='scope']")?.textContent ?? "";
     expect(can).toContain("どの操作が成功するかは、操作主体のroleで決まります");
     expect(can).toContain("roleが許さない操作は、backendが403で拒みます");
@@ -302,7 +331,7 @@ describe("Getting Started: the operations (Y19-S2)", () => {
   });
 
   it("reads the same on a console that resolved nobody: the page does not change, the bar says read-only", async () => {
-    await open(PAGE, {}, NO_ACTOR);
+    await openJa({}, NO_ACTOR);
     await waitFor(() => {
       expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("disabled");
     });
@@ -313,76 +342,127 @@ describe("Getting Started: the operations (Y19-S2)", () => {
 
 describe("Getting Started: numbers, times and the glossary", () => {
   it("shows the examples through the console's own formatting", async () => {
-    await open();
-    expect(screen.getByTestId("number-examples").textContent).toContain("0.166、1.001、<0.001");
-    expect(screen.getByTestId("time-example").textContent).toBe("2026-11-26 09:30:00 (UTC)");
-    const exact = [...screen.getByTestId("number-examples").querySelectorAll("[data-raw]")].map((n) => n.getAttribute("data-raw"));
-    expect(exact).toEqual(["0.16569", "1.0005", "0.0004"]);
-    // the page's own text holds no raw long decimal and no raw ISO time
-    expect(text()).not.toMatch(/\d\.\d{4,}(?![\de])/);
-    expect(text()).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
+    // the examples read the same in both languages, apart from the separator of the list
+    for (const [locale, list] of [["ja", "0.166、1.001、<0.001"], ["en", "0.166, 1.001, <0.001"]] as const) {
+      const { unmount } = await open(PAGE, {}, undefined, undefined, locale);
+      expect(screen.getByTestId("number-examples").textContent).toContain(list);
+      expect(screen.getByTestId("time-example").textContent).toBe("2026-11-26 09:30:00 (UTC)");
+      const exact = [...screen.getByTestId("number-examples").querySelectorAll("[data-raw]")].map((n) => n.getAttribute("data-raw"));
+      expect(exact).toEqual(["0.16569", "1.0005", "0.0004"]);
+      // the page's own text holds no raw long decimal and no raw ISO time
+      expect(text()).not.toMatch(/\d\.\d{4,}(?![\de])/);
+      expect(text()).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
+      unmount();
+    }
   });
 
   it("explains the Project and Model and the chips with the real words of the controls", async () => {
-    await open();
-    const project = page().querySelector("[data-section='project']")?.textContent ?? "";
-    for (const name of ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp", "All projects", "?project=", "Projectで絞られません"]) expect(project).toContain(name);
-    expect(screen.getByLabelText("Project")).toBeTruthy();
-    const chips = page().querySelector("[data-section='chips']")?.textContent ?? "";
-    for (const key of ["Enter", "Space", "Esc", "意味・見方・注意・出典"]) expect(chips).toContain(key);
+    const words = {
+      en: { all: "All projects", global: "Global: not filtered by Project", fields: "meaning, how to read it, caution and source" },
+      ja: { all: "すべてのプロジェクト", global: "プロジェクトで絞られません", fields: "意味・見方・注意・出典" },
+    } as const;
+    for (const locale of LOCALES) {
+      const { unmount } = await open(PAGE, {}, undefined, undefined, locale);
+      const project = page().querySelector("[data-section='project']")?.textContent ?? "";
+      for (const name of ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp", words[locale].all, "?project=", words[locale].global]) {
+        expect(project, `${locale}: ${name}`).toContain(name);
+      }
+      if (locale === "en") expect(screen.getByLabelText("Project")).toBeTruthy();
+      const chips = page().querySelector("[data-section='chips']")?.textContent ?? "";
+      for (const key of ["Enter", "Space", "Esc", words[locale].fields]) expect(chips, `${locale}: ${key}`).toContain(key);
+      unmount();
+    }
   });
 
+  /** What the lookup says, written out by hand for each language (not read from the catalog it is checking). */
+  const LOOKUP = {
+    en: {
+      label: "Search the glossary",
+      total: (n: number) => `${String(n)} entries`,
+      one: "1 entry matched",
+      phrase: "cancels one job of the ledger",
+      none: "No entry matches",
+      announced: /entries matched/,
+      said_none: "No entry matches.",
+      limited: (n: number) => `Showing the first ${String(n)}`,
+    },
+    ja: {
+      label: "用語集を検索",
+      total: (n: number) => `${String(n)}項目`,
+      one: "1件に一致",
+      phrase: "台帳のjob 1件を取り消す",
+      none: "一致する項目はありません",
+      announced: /件に一致しました/,
+      said_none: "一致する項目はありません。",
+      limited: (n: number) => `先頭の${String(n)}件`,
+    },
+  } as const;
+
   it("is the entrance to the glossary: it finds an entry by its name, its id or its meaning, and says how many", async () => {
-    await open();
-    const box = screen.getByTestId("glossary-lookup");
-    const count = () => screen.getByTestId("glossary-count").textContent;
-    expect(count()).toContain(`${String(Object.keys(GLOSSARY).length)}項目`);
-    expect(screen.queryByTestId("glossary-results")?.children).toHaveLength(0);
-    const input = within(box).getByLabelText("Search the glossary");
-    fireEvent.change(input, { target: { value: "KILL SWITCH" } });
-    const ids = () => [...screen.getByTestId("glossary-results").children].map((li) => li.getAttribute("data-glossary-id"));
-    expect(ids()).toContain("operation.stop");
-    expect(ids()).toContain("concept.kill_switch");
-    for (const li of screen.getByTestId("glossary-results").children) {
-      const id = li.getAttribute("data-glossary-id") ?? "";
-      expect(li.textContent).toContain(GLOSSARY[id]?.meaning);
-      expect(li.textContent).toContain(GLOSSARY[id]?.term);
+    for (const locale of LOCALES) {
+      const words = LOOKUP[locale];
+      // the glossary searched is the one of the language of the screen: the entries it shows are that language's
+      const glossary = locale === "ja" ? GLOSSARY_JA : GLOSSARY;
+      const { unmount } = await open(PAGE, {}, undefined, undefined, locale);
+      const box = screen.getByTestId("glossary-lookup");
+      const count = () => screen.getByTestId("glossary-count").textContent;
+      expect(count(), locale).toContain(words.total(Object.keys(glossary).length));
+      expect(screen.queryByTestId("glossary-results")?.children).toHaveLength(0);
+      const input = within(box).getByLabelText(words.label);
+      fireEvent.change(input, { target: { value: "KILL SWITCH" } });
+      const ids = () => [...screen.getByTestId("glossary-results").children].map((li) => li.getAttribute("data-glossary-id"));
+      expect(ids(), locale).toContain("operation.stop");
+      expect(ids(), locale).toContain("concept.kill_switch");
+      for (const li of screen.getByTestId("glossary-results").children) {
+        const id = li.getAttribute("data-glossary-id") ?? "";
+        expect(li.textContent).toContain(glossary[id]?.meaning);
+        expect(li.textContent).toContain(glossary[id]?.term);
+      }
+      fireEvent.change(input, { target: { value: "operation.cancel_job" } });
+      expect(ids()).toEqual(["operation.cancel_job"]);
+      expect(count(), locale).toContain(words.one);
+      fireEvent.change(input, { target: { value: words.phrase } });
+      expect(ids(), locale).toContain("operation.cancel_job");
+      fireEvent.change(input, { target: { value: "zzzz-no-such-term" } });
+      expect(ids()).toEqual([]);
+      expect(count(), locale).toContain(words.none);
+      unmount();
     }
-    fireEvent.change(input, { target: { value: "operation.cancel_job" } });
-    expect(ids()).toEqual(["operation.cancel_job"]);
-    expect(count()).toContain("1件に一致");
-    fireEvent.change(input, { target: { value: "台帳のjob 1件を取り消す" } });
-    expect(ids()).toContain("operation.cancel_job");
-    fireEvent.change(input, { target: { value: "zzzz-no-such-term" } });
-    expect(ids()).toEqual([]);
-    expect(count()).toContain("一致する項目はありません");
   });
 
   it("announces the result to a screen reader when asked (Enter, leaving the field), not on every key", async () => {
-    await open();
-    const input = within(screen.getByTestId("glossary-lookup")).getByLabelText("Search the glossary");
-    const announced = () => screen.getByTestId("glossary-announce").textContent;
-    // the visible count is not a live region: typing does not make the screen reader speak
-    expect(screen.getByTestId("glossary-count").closest("[role='status'], [aria-live]")).toBeNull();
-    expect(screen.getByTestId("glossary-count").hasAttribute("role")).toBe(false);
-    expect(screen.getByTestId("glossary-announce").getAttribute("role")).toBe("status");
-    for (const value of ["s", "st", "sto", "stop"]) {
-      fireEvent.change(input, { target: { value } });
-      expect(announced()).toBe("");
+    for (const locale of LOCALES) {
+      const words = LOOKUP[locale];
+      const { unmount } = await open(PAGE, {}, undefined, undefined, locale);
+      const input = within(screen.getByTestId("glossary-lookup")).getByLabelText(words.label);
+      const announced = () => screen.getByTestId("glossary-announce").textContent;
+      // the visible count is not a live region: typing does not make the screen reader speak
+      expect(screen.getByTestId("glossary-count").closest("[role='status'], [aria-live]")).toBeNull();
+      expect(screen.getByTestId("glossary-count").hasAttribute("role")).toBe(false);
+      expect(screen.getByTestId("glossary-announce").getAttribute("role")).toBe("status");
+      for (const value of ["s", "st", "sto", "stop"]) {
+        fireEvent.change(input, { target: { value } });
+        expect(announced()).toBe("");
+      }
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(announced(), locale).toMatch(words.announced);
+      fireEvent.change(input, { target: { value: "zzzz-no-such-term" } });
+      expect(announced(), locale).toMatch(words.announced); // still the earlier answer: nothing new was announced
+      fireEvent.blur(input);
+      expect(announced(), locale).toBe(words.said_none);
+      unmount();
     }
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(announced()).toMatch(/件に一致しました/);
-    fireEvent.change(input, { target: { value: "zzzz-no-such-term" } });
-    expect(announced()).toMatch(/件に一致しました/); // still the earlier answer: nothing new was announced
-    fireEvent.blur(input);
-    expect(announced()).toBe("一致する項目はありません。");
   });
 
   it("lists at most a bounded number of entries and says so", async () => {
-    await open();
-    fireEvent.change(within(screen.getByTestId("glossary-lookup")).getByLabelText("Search the glossary"), { target: { value: "a" } });
-    expect(screen.getByTestId("glossary-results").children).toHaveLength(GLOSSARY_LIMIT);
-    expect(screen.getByTestId("glossary-count").textContent).toContain(`先頭の${String(GLOSSARY_LIMIT)}件`);
+    for (const locale of LOCALES) {
+      const words = LOOKUP[locale];
+      const { unmount } = await open(PAGE, {}, undefined, undefined, locale);
+      fireEvent.change(within(screen.getByTestId("glossary-lookup")).getByLabelText(words.label), { target: { value: "a" } });
+      expect(screen.getByTestId("glossary-results").children).toHaveLength(GLOSSARY_LIMIT);
+      expect(screen.getByTestId("glossary-count").textContent, locale).toContain(words.limited(GLOSSARY_LIMIT));
+      unmount();
+    }
   });
 
   it("keeps a hostile search text as text, and sends and stores nothing of it", async () => {

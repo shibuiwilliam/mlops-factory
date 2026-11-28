@@ -2,15 +2,15 @@ import { useId, useState, type ReactNode } from "react";
 import type { TermId } from "../glossary";
 import { Heading } from "../components/Heading";
 import { InfoChip } from "../components/InfoChip";
+import { useT, type MessageKey } from "../i18n";
 import { CHART_WIDTH, FONT_SMALL } from "./geometry";
 import { DIRECTION_WORDS, type Direction } from "./types";
 import { Tip, Txt } from "./ui";
 
-/** The note that goes with every dev value a search selected from (ADR-0073 decision 3, ADR-0069): never alone as an outcome. */
-export const OPTIMISTIC_TEXT =
-  "Optimistic: dev values picked as the best of many trials look better than they are. This is a search's progress, not an acceptance result.";
-/** The tag drawn inside the picture, so a copy of the picture alone still says it. */
-export const OPTIMISTIC_TAG = "optimistic dev values (best of many trials)";
+/** The message of the note that goes with every dev value a search selected from (ADR-0073 decision 3, ADR-0069): never alone as an outcome. */
+export const OPTIMISTIC_TEXT: MessageKey = "charts.frame.optimistic_text";
+/** The message of the tag drawn inside the picture, so a copy of the picture alone still says it. */
+export const OPTIMISTIC_TAG: MessageKey = "charts.frame.optimistic_tag";
 const TAG_ROOM = 18;
 
 /** The cells of a chart's table: a caption, a header row and the rows. The first cell of a row is its row header. */
@@ -87,6 +87,7 @@ export interface ChartFrameProps {
  * attribute and no `<style>` element: the marks are classes of `styles.css` and SVG presentation attributes.
  */
 export function ChartFrame(props: ChartFrameProps) {
+  const t = useT();
   const uid = useId();
   const [asTable, setAsTable] = useState(false);
   const titleId = `${uid}-title`;
@@ -98,22 +99,21 @@ export function ChartFrame(props: ChartFrameProps) {
   const optimistic = props.optimistic === true;
   const room = optimistic ? TAG_ROOM : 0;
   const height = props.height + room;
-  const desc = `${props.desc}${props.direction === null || props.direction === undefined ? "" : ` ${DIRECTION_WORDS[props.direction]}`}${
-    optimistic ? ` ${OPTIMISTIC_TEXT}` : ""
-  }`;
+  const directionWords = props.direction === null || props.direction === undefined ? null : t(DIRECTION_WORDS[props.direction]);
+  const desc = `${props.desc}${directionWords === null ? "" : ` ${directionWords}`}${optimistic ? ` ${t(OPTIMISTIC_TEXT)}` : ""}`;
   return (
     <figure className="chart" data-chart={props.kind} data-view={asTable ? "table" : "chart"} {...(empty ? { "data-empty": "true" } : {})}>
       <Heading level={props.level ?? 3} id={headingId} term={props.term}>
         {props.title}
       </Heading>
-      {props.direction === null || props.direction === undefined ? null : (
+      {props.direction === null || props.direction === undefined || directionWords === null ? null : (
         <p className="chart-direction" data-direction={props.direction}>
-          {DIRECTION_WORDS[props.direction]}
+          {directionWords}
         </p>
       )}
       {optimistic ? (
         <p className="chart-optimistic" data-optimistic="true">
-          {OPTIMISTIC_TEXT}
+          {t(OPTIMISTIC_TEXT)}
           <InfoChip term="concept.optimistic_dev_value" />
         </p>
       ) : null}
@@ -123,20 +123,20 @@ export function ChartFrame(props: ChartFrameProps) {
             <Tip id={titleId}>{props.title}</Tip>
             <desc id={descId}>
               {notDrawn === undefined
-                ? `${props.title}: no data. ${props.emptyText ?? "Nothing is recorded to draw."}`
-                : `${props.title}: not drawn. ${notDrawn}`}
+                ? t("charts.frame.no_data_desc", { title: props.title, text: props.emptyText ?? t("charts.frame.nothing_recorded_desc") })
+                : t("charts.frame.not_drawn_desc", { title: props.title, text: notDrawn })}
             </desc>
             <Txt className="chart-empty-text" x={CHART_WIDTH / 2} y={28} textAnchor="middle">
-              {notDrawn === undefined ? "No data" : "Not drawn"}
+              {notDrawn === undefined ? t("charts.frame.no_data") : t("charts.frame.not_drawn")}
             </Txt>
           </svg>
           {notDrawn === undefined ? (
             <p className="chart-empty none" data-chart-empty="true">
-              No data: {props.emptyText ?? "nothing is recorded to draw."}
+              {t("charts.frame.no_data_line", { text: props.emptyText ?? t("charts.frame.nothing_recorded_line") })}
             </p>
           ) : (
             <p className="chart-empty notice notice-warn" data-chart-not-drawn="true">
-              Not drawn: {notDrawn}
+              {t("charts.frame.not_drawn_line", { text: notDrawn })}
             </p>
           )}
         </>
@@ -144,7 +144,7 @@ export function ChartFrame(props: ChartFrameProps) {
         <>
           <div className="chart-actions">
             <button type="button" className="chart-toggle" aria-controls={viewId} onClick={() => { setAsTable(!asTable); }}>
-              {asTable ? "Show as chart" : "Show as table"}
+              {asTable ? t("charts.frame.show_chart") : t("charts.frame.show_table")}
             </button>
           </div>
           <div id={viewId} className="chart-view">
@@ -165,7 +165,7 @@ export function ChartFrame(props: ChartFrameProps) {
                 <desc id={descId}>{desc}</desc>
                 {optimistic ? (
                   <Txt className="chart-tag" x={CHART_WIDTH - 2} y={FONT_SMALL + 1} textAnchor="end" data-optimistic-tag="true">
-                    {OPTIMISTIC_TAG}
+                    {t(OPTIMISTIC_TAG)}
                   </Txt>
                 ) : null}
                 <g transform={`translate(0 ${room})`}>{props.children}</g>

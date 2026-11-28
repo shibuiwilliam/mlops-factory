@@ -17,6 +17,7 @@
 | パス | 説明 |
 |---|---|
 | `README.md` | 利用者向けREADME（MLOps Factoryを使ってML開発をする人の入口） |
+| `MLOPS_FACTORY.md` | 利用者向けの全体像（ML・MLOps開発の流れ、自動と人の決定、各段階の証拠、できないこと） |
 | `docs/user/**` | ケース別手順書・運用のrunbook・Data Card |
 | `scripts/user/**` | 利用の補助（合成の入力を作る） |
 
@@ -26,6 +27,7 @@
 |---|---|
 | `CLAUDE.md` | 開発の入口（Claude Codeがルートから読む契約） |
 | `DEVELOPMENT.md` | 開発者向けREADME（開発の進め方・構成・守るもの） |
+| `ARCHITECTURE.md` | 開発者向けの全体像（層・依存の向き・状態機械・ポート・保護path・拡張の入口） |
 | `docs/dev/**` | 計画・ADR・引継ぎ・検証報告・開発のrunbook・設計の根拠 |
 | `tasks/**` | タスク定義と完了証拠（保護path） |
 | `tests/**` | 単体・性質・統合・故障注入・security検査 |

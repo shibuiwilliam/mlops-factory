@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { DIGEST_A, cases, readRoutes } from "../testFixtures";
 
@@ -78,3 +80,36 @@ describe("Cases", () => {
     expect(document.querySelector("article")).toBeNull();
   });
 });
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const never = () => new Promise<Response>(() => undefined);
+const states: readonly ScreenState[] = [
+  {
+    name: "the six cases",
+    routes: fx.readRoutes(),
+    ready: ["[data-case='anomaly']", "[data-not-charted='Cases']"],
+    expected: ["views.cases.title", "views.cases.scanned"],
+  },
+  {
+    name: "the scan was cut short",
+    routes: fx.readRoutes({
+      "GET /api/cases": () => json(200, fx.cases({ truncated: true, truncation_note: "scan limit reached" })),
+    }),
+    ready: ["[data-truncated='true']"],
+    expected: ["views.cases.truncated"],
+  },
+  {
+    name: "no case listed",
+    routes: fx.readRoutes({ "GET /api/cases": () => json(200, fx.cases({ items: [] })) }),
+    ready: ["[data-empty='true']"],
+    expected: ["views.cases.none"],
+  },
+  {
+    name: "nothing has answered yet",
+    routes: fx.readRoutes({ "GET /api/cases": never }),
+    ready: ["[role='status']"],
+    expected: ["views.cases.loading"],
+  },
+];
+
+fx.describeScreenTexts({ view: "Cases", sources: ["src/views/Cases.tsx"], prefix: "views.cases.", path: "/cases", states });

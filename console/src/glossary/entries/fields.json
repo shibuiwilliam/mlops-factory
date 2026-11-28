@@ -522,7 +522,7 @@
   "field.marks": {
     "term": "Marks",
     "meaning": "そのtrialの印。最良のdev値（楽観的）や、採用。",
-    "reading": "best dev valueの印は、多数のtrialの最良という意味。",
+    "reading": "「dev 値が最良（楽観的）」の印は、多数のtrialの最良という意味。",
     "caution": "最良の印は楽観的な値で、受入の結果ではない。",
     "source": {
       "doc": "docs/design/15-orchestration-and-tuning.md",
@@ -553,7 +553,7 @@
   "field.adopted_chain": {
     "term": "Adopted chain",
     "meaning": "採用されたtrialの連なりと、現在のincumbent。",
-    "reading": "採用が無ければ、no trial was adopted。",
+    "reading": "採用が無ければ、「採用された試行はありません」と出る。",
     "caution": "採用の連なりは探索内の記録。",
     "source": {
       "doc": "docs/design/15-orchestration-and-tuning.md",

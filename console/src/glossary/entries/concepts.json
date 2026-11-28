@@ -23,7 +23,7 @@
   "concept.operations_bar": {
     "term": "Operations status bar",
     "meaning": "全ページの上に常に出る帯。操作が開いているか、開いているなら誰として実行されるか、閉じているなら理由を示す。",
-    "reading": "「Operations are open」なら、このコンソールのportに届く誰でも、示された主体として操作できる。閉じるボタンは無い。",
+    "reading": "「操作は開放されています」なら、このコンソールのportに届く誰でも、示された主体として操作できる。閉じるボタンは無い。",
     "caution": "ログインは無い。操作の主体は、起動時に解決した登録済みの人のactor。帯は、操作が開いていることを知らせるもの。",
     "source": {
       "doc": "docs/design/17-management-console.md",
@@ -53,7 +53,7 @@
   "concept.freshness": {
     "term": "Freshness (as of · generated · fetched)",
     "meaning": "表示中の答えがいつのものかを示す行。as ofは読取りモデル自身の時刻、generatedはコンソールが作った時刻、fetchedはこのブラウザが取得した時刻。",
-    "reading": "最後の更新に失敗すると、STALEと表示され、値が古い可能性が示される。ledger not presentや読めなかった項目も、ここに列挙される。",
+    "reading": "最後の更新に失敗すると、STALEと表示され、値が古い可能性が示される。「台帳: なし」や読めなかった項目も、ここに列挙される。",
     "caution": "新しく見えても、元の記録が新しいとは限らない。as ofを見る。STALEの値を現在の値として扱わない。",
     "source": {
       "doc": "docs/design/17-management-console.md",
@@ -240,7 +240,7 @@
   "concept.permit": {
     "term": "Release permit",
     "meaning": "候補と評価証拠のdigestに結び付いた、期限つきの配備許可。人が発行する。",
-    "reading": "状態は、active・used・expired・revoked・not yet valid、読めなければunknown。",
+    "reading": "状態は、active・used・expired・revoked・not_yet_valid、読めなければunknown。",
     "caution": "このコンソールには、permitを発行・失効する操作はない。CLI（factory permit）と:8200の審査画面だけが行う。unknownは有効の意味ではない。",
     "source": {
       "doc": "docs/design/09-feedback-human.md",
@@ -489,7 +489,7 @@
   "control.model": {
     "term": "Model",
     "meaning": "選んだProjectのケースに属するモデルの1つに絞る選択。Projectを選んだときだけ現れる。",
-    "reading": "All models of (project)なら、そのケースのモデルすべて。URLのqueryに入る。候補（candidate）が名前を持つモデルだけが、このモデルで絞られる。",
+    "reading": "「（プロジェクト名） のすべてのモデル」なら、そのケースのモデルすべて。URLのqueryに入る。候補（candidate）が名前を持つモデルだけが、このモデルで絞られる。",
     "caution": "モデルを持たない行（モデルを特定できない項目）は絞れないので、そのProjectの行のまま残り、残ったことが示される。Projectを変えると、そのケースに属さないModelの選択は外れる。",
     "source": {
       "doc": "docs/design/17-management-console.md",
@@ -681,7 +681,7 @@
   "concept.chart_budget_meter": {
     "term": "Budget: committed and held against its limit",
     "meaning": "予算（Claudeの費用の推定、trial数など）の、確定した使用量（committed）と、保留中の量（held）を、枠（limit）に対する割合のメーターで示した図。台帳の値だけを描く。",
-    "reading": "塗りが確定した使用量、破線の枠が保留中の量。台帳は新しい予約を、limit - committed - held が足りないときに断るので、状態（枠内・上限に近い・上限超過）はcommitted + heldで決める。式は図の下にも書く。枠が使い切られていても、保留が多ければ「枠内」とは読まない。値は表にも切り替えられる。",
+    "reading": "塗りが確定した使用量、破線の枠が保留中の量。台帳は新しい予約を、limit - committed - held が足りないときに断るので、状態（枠内・上限に近い・上限超過）はcommitted + heldで決める。式は図の下にも書く。確定が枠に収まっていても、保留が多ければ「枠内」とは読まない。値は表にも切り替えられる。",
     "caution": "heldは予約済みでまだ確定していない量で、後で解放されて減ることがある。枠や測れていない値は塗らず、斜線とその理由を示す（0としては描かない）。Claudeの費用は推定で、請求額ではない。一度に描くのは先頭の一部で、残りは表（Ledger）にある。枠の値はこの画面では変えられない。",
     "source": {
       "doc": "docs/design/08-harness-loops.md",

@@ -161,11 +161,18 @@ def placement() -> list[dict[str, Any]]:
     return entries
 
 
+def en_charts() -> dict[str, str]:
+    """The English `charts` catalog (ADR-0074): `placement.ts` now holds message keys, this maps them to the words."""
+    text = (SRC / "i18n" / "messages" / "en" / "charts.ts").read_text(encoding="utf-8")
+    pairs = re.findall(r'^\s*("[^"\n]+"):\s*("(?:[^"\\\n]|\\.)*"),?$', text, re.M)
+    return {json.loads(k): json.loads(v) for k, v in pairs}
+
+
 def not_charted() -> dict[str, str]:
     """The screens with no chart at all (`NOT_CHARTED`): the block runs to the end of the file."""
     text = (CHARTS / "placement.ts").read_text(encoding="utf-8")
     block = text[text.index("export const NOT_CHARTED") :]
-    return dict(re.findall(r'^\s*([A-Za-z]+): "([^"]+)",?$', block, re.M))
+    return {k: en_charts()[v] for k, v in re.findall(r'^\s*([A-Za-z]+): "([^"]+)",?$', block, re.M)}
 
 
 def no_chart_for() -> dict[str, str]:
@@ -173,7 +180,7 @@ def no_chart_for() -> dict[str, str]:
     text = (CHARTS / "placement.ts").read_text(encoding="utf-8")
     start = text.index("export const NO_CHART_FOR")
     block = text[start : text.index("export const NOT_CHARTED")]
-    return dict(re.findall(r'^\s*([A-Za-z]+): "([^"]+)",?$', block, re.M))
+    return {k: en_charts()[v] for k, v in re.findall(r'^\s*([A-Za-z]+): "([^"]+)",?$', block, re.M)}
 
 
 def view_routes() -> dict[str, str]:
@@ -282,7 +289,7 @@ def test_s1_the_placement_table_matches_the_views() -> None:
     # and the screen SAYS it: each view renders the note of its entry (S3: no series is said on the screen, not only in a comment)
     for screen in (*reasons, *parts):
         code = strip_comments((SRC / "views" / f"{screen}.tsx").read_text(encoding="utf-8"))
-        assert re.search(rf'<NotChartedNote of="{screen}"', code), (
+        assert re.search(rf'<NotChartedNote of=(?:"{screen}"|\{{SCREEN\}})', code), (
             f"{screen} does not render its no-chart note"
         )
 
@@ -458,15 +465,15 @@ def test_s2_the_charts_are_fed_from_the_same_answer_as_the_tables_of_their_scree
         "Cases.tsx": ("<CasesChart items={data.items}", "data.items.map((item)"),
         "Ledger.tsx": (
             "<BudgetMeter rows={bd.items}",
-            '<RowsTable caption="Budget holds and limits" rows={bd.items}',
+            '<RowsTable caption={t("views.ledger.budget_caption")} rows={bd.items}',
         ),
         "Overview.tsx": (
             "<JobStateBars rows={data.jobs}",
-            '<RowsTable caption="Job queue aggregates" rows={data.jobs}',
+            '<RowsTable caption={t("views.overview.job_queue_caption")} rows={data.jobs}',
         ),
         "Releases.tsx": (
             "<RouteDiagrams rows={data.routes}",
-            '<RowsTable caption="Routes of each case" rows={data.routes}',
+            '<RowsTable caption={t("views.releases.routes_caption")} rows={data.routes}',
         ),
         "Pipelines.tsx": ("<StageFlowOf workflow={workflow}", "<StageTable workflow={workflow}"),
         "Search.tsx": ("<TrialsTrend search={search}", "<Trials search={search}"),
@@ -919,8 +926,8 @@ MUTATIONS: list[tuple[str, str, str, str, tuple[Named, ...]]] = [
     (
         "the timeline of a release is reversed (not the order of the table)",
         "charts/adapters.ts",
-        "export function operationEventsOf(rows: readonly Row[]): TimelineEvent[] {\n  return rows.map(",
-        "export function operationEventsOf(rows: readonly Row[]): TimelineEvent[] {\n  return [...rows].reverse().map(",
+        "export function operationEventsOf(t: Translate, rows: readonly Row[]): TimelineEvent[] {\n  return rows.map(",
+        "export function operationEventsOf(t: Translate, rows: readonly Row[]): TimelineEvent[] {\n  return [...rows].reverse().map(",
         (
             (PLACED_TEST, "keeps the API's order (newest first) and says when an operation has no time"),
             (PLACEMENT_TEST, "/releases/rel-"),
@@ -956,7 +963,7 @@ MUTATIONS: list[tuple[str, str, str, str, tuple[Named, ...]]] = [
     (
         "a screen loses the sentence that says it has no series (Cases)",
         "views/Cases.tsx",
-        '          <NotChartedNote of="Cases" />\n',
+        "          <NotChartedNote of={SCREEN} />\n",
         "",
         (
             (REVIEW_TEST, "Cases: the words of the record are on the screen"),
@@ -983,14 +990,14 @@ MUTATIONS: list[tuple[str, str, str, str, tuple[Named, ...]]] = [
     (
         "the page's own count is given as the answer's total",
         "charts/placed/Drift.tsx",
-        '<PageNote onPage={rows.length} total={total} what="rows" />',
-        '<PageNote onPage={rows.length} total={rows.length} what="rows" />',
+        '<PageNote onPage={rows.length} total={total} what={t("charts.page.rows")} />',
+        '<PageNote onPage={rows.length} total={rows.length} what={t("charts.page.rows")} />',
         ((PLACED_TEST, "says it covers this page only, with the page's rows and the ANSWER's total"),),
     ),
     (
         "the latency chart does not say it covers answered requests only",
         "charts/placed/Inference.tsx",
-        "        {LATENCY_SCOPE}\n",
+        "        {t(LATENCY_SCOPE)}\n",
         "",
         (
             (PLACED_TEST, "says the latency is of answered requests only"),
@@ -1017,8 +1024,8 @@ MUTATIONS: list[tuple[str, str, str, str, tuple[Named, ...]]] = [
     (
         "a signal with no window size is drawn as a gap column",
         "charts/adapters.ts",
-        "      withoutN.push(`${metricText(metric)}: ${verdict}`);\n      continue;",
-        '      items.push({ id: metric, label: `${metricText(metric)}: ${verdict}`, datum: { kind: "not_measured", reason: "not_recorded" } });\n      continue;',
+        "      withoutN.push(`${identifierWords(t, metric)}: ${verdict}`);\n      continue;",
+        '      items.push({ id: metric, label: `${identifierWords(t, metric)}: ${verdict}`, datum: { kind: "not_measured", reason: "not_recorded" } });\n      continue;',
         ((PLACED_TEST, "draws the rows of the window each signal rests on"),),
     ),
     (

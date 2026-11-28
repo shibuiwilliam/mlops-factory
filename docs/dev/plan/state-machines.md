@@ -32,4 +32,4 @@ stateDiagram-v2
 | 運用loop | 監視、診断、既知rollback、改善案件発行 | ラベル不足、権限外、未確定な原因 | label到着・review・原因解明 |
 | Factory改善loop | 固定課題で候補harnessを比較 | 回帰、予算、評価集合不足 | 新版の明示的採用。製品受入契約とは別 |
 
-実retry上限は、通信等の一時障害に限り最大2回とする。schema違反、policy deny、統計的な不合格はretry対象にしない。DVC stage、executor、controllerがそれぞれretryして増殖しないよう、retryの責任はcontrollerに一本化する。
+controller 側の実 retry 上限は、通信等の一時障害に限り最大2回（再実行の回数）とする。Temporal の activity は試行回数で数える。学習 stage が maximum_attempts=1（自動 retry しない）、冪等な台帳書込みと読取りが最大3試行、非同期推論の run が既定4試行（既定値は人の判断待ち）。schema 違反、policy deny、統計的な不合格は retry 対象にしない。Temporal の activity、executor、controller がそれぞれ retry して増殖しないよう、責任は層ごとに上の値で固定し、増やさない。

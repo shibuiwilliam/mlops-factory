@@ -1,6 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
+import { createApiClient, json, QUIET_POLLING, renderApp, scriptedFetch } from "../testing";
+import { describeFindings, scanFiles } from "../i18n/scan";
+import { englishSentences, japaneseTexts } from "../i18n/mixed";
+import { CATALOG_OF, placeholdersOf } from "../i18n/translate";
 import { DIGEST_B, WORKFLOW_ID, WORKFLOW_ID_B, measured, notMeasured, pipelines, readRoutes, stage, workflow } from "../testFixtures";
 
 function open(over = {}, path = "/pipelines") {
@@ -276,5 +279,176 @@ describe("Pipelines", () => {
     expect(main.querySelector("a:not([data-resource-kind]), a[href*='javascript'], [onerror]")).toBeNull();
     // the hostile job id has no shape of an id: it is text with the reason, not a link
     expect(main.querySelector("[data-resource-kind='job'][data-resource-link='no']")?.textContent).toContain("javascript:alert(1)");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------- Y29: both languages
+
+type Language = "en" | "ja";
+
+/** A running workflow (its ledger job is unknown), a failed one with a quarantined output, an unreadable one, and a record of the latest run. */
+function answer() {
+  const running = workflow({
+    status: "running",
+    reason: null,
+    ended_at: null,
+    temporal_ui: "http://127.0.0.1:17234/namespaces/default/workflows/x",
+    stages: [stage("validate", "hit"), stage("split", "hit"), stage("features", "running"), stage("train", "pending"), stage("predict_dev", "pending")],
+  });
+  const failed = workflow({
+    workflow_id: WORKFLOW_ID_B,
+    status: "failed",
+    reason: "stage_failed",
+    stages: [stage("validate", "ran", { reason: "executed", quarantined: true }), stage("train", "failed", { reason: "stage_failed", job_id: "job-fedcba9876543210" })],
+  });
+  const unreadable = workflow({ workflow_id: "pipeline-anomaly-0000000009-0000000009-000000009", integrity: "unreadable", status: "unreadable", stages: [] });
+  return pipelines([running, failed, unreadable], {
+    temporal: { server: "running", ui_url: "http://127.0.0.1:17234", note: "recorded process alive; gRPC not probed" },
+    last_runs: [
+      {
+        case: "anomaly",
+        integrity: "ok",
+        workflow_id: WORKFLOW_ID_B,
+        status: "failed",
+        started_at: null,
+        exit_code: measured("exit_code", 1, "code"),
+        training_runs: measured("training_runs", 0),
+        wall_seconds: measured("wall_seconds", 4.5, "seconds"),
+        ran_stages: [],
+        cache_hit_stages: ["validate"],
+        source_ids: ["src-000000000001"],
+      },
+    ],
+  });
+}
+
+function render(locale: Language, over = {}, path = "/pipelines") {
+  const { fetch } = scriptedFetch(readRoutes({ "GET /api/pipelines": () => json(200, answer()), ...over }));
+  return renderApp(createApiClient(fetch), path, QUIET_POLLING, { locale });
+}
+const message = (language: Language, key: string): string => CATALOG_OF[language][key] ?? `MISSING ${key}`;
+const englishOnlyTexts = () =>
+  Object.keys(CATALOG_OF.en)
+    .filter((k) => k.startsWith("views.pipelines."))
+    .filter((k) => placeholdersOf(message("en", k)).length === 0 && message("en", k).split(" ").length >= 3 && message("ja", k) !== message("en", k))
+    .map((k) => message("en", k));
+
+/** What the screen itself writes in this state (the keys of this view that it shows). */
+const SHOWN = [
+  "views.pipelines.hint",
+  "views.pipelines.case",
+  "views.pipelines.all_cases",
+  "views.pipelines.refused",
+  "views.pipelines.workflows.heading",
+  "views.pipelines.stage_note.running",
+  "views.pipelines.stage_note.pending",
+  "views.pipelines.stage_note.hit",
+  "views.pipelines.stage_note.failed",
+  "views.pipelines.stages.col_peak_memory",
+  "views.pipelines.stages.trained_no",
+  "views.pipelines.stages.quarantined",
+  "views.pipelines.stages.job_unknown",
+  "views.pipelines.card.unreadable",
+  "views.pipelines.card.status_basis",
+  "views.pipelines.card.basis_running",
+  "views.pipelines.card.basis_recorded",
+  "views.pipelines.card.new_trainings",
+  "views.pipelines.card.temporal_ui",
+  "views.pipelines.temporal.heading",
+  "views.pipelines.temporal.server",
+  "views.pipelines.temporal.ui",
+  "views.pipelines.temporal.ui_hint",
+  "views.pipelines.temporal.states_hint",
+  "views.pipelines.last.heading",
+  "views.pipelines.last.col_stages_ran",
+];
+
+describe("Pipelines in both languages (Y29)", () => {
+  it("English: the existing texts, and no Japanese in the view", async () => {
+    const { container } = render("en");
+    await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
+    for (const key of SHOWN) expect(container.textContent).toContain(message("en", key));
+    expect(screen.getByRole("heading", { name: "Pipelines" })).toBeTruthy();
+    expect(japaneseTexts(container.querySelector("main") as HTMLElement)).toEqual([]);
+  });
+
+  it("Japanese: the view's own texts are Japanese and none of its English texts is left", async () => {
+    const { container } = render("ja");
+    await screen.findByRole("table", { name: new RegExp(WORKFLOW_ID) });
+    for (const key of SHOWN) expect(container.textContent).toContain(message("ja", key));
+    expect(screen.getByRole("heading", { name: "パイプライン", level: 2 })).toBeTruthy();
+    for (const english of englishOnlyTexts()) expect(container.textContent).not.toContain(english);
+    // the stage names, the ids and the Temporal address are values: the same words
+    expect(document.querySelector(`tr[data-stage='features']`)).not.toBeNull();
+    expect(container.querySelector("[data-temporal-ui-base]")?.textContent).toBe("http://127.0.0.1:17234");
+    // the Temporal server's own note comes from the backend as it is (the one text that is not translated)
+    expect(container.querySelector("[data-temporal-server] .hint[data-i18n-skip]")?.textContent.trim()).toBe("recorded process alive; gRPC not probed");
+  });
+
+  it("the values are the same in both languages: ids, statuses, stages, links", async () => {
+    const values = async (locale: Language) => {
+      const { container, unmount } = render(locale);
+      await screen.findByRole("table", { name: new RegExp(WORKFLOW_ID) });
+      const seen = {
+        cards: Array.from(container.querySelectorAll("[data-workflow-card]")).map((c) => `${c.getAttribute("data-workflow-card")}:${c.getAttribute("data-workflow-status") ?? c.getAttribute("data-integrity")}`),
+        stages: Array.from(container.querySelectorAll("tr[data-stage]")).map((r) => `${r.getAttribute("data-stage")}:${r.getAttribute("data-stage-status")}`),
+        links: Array.from(container.querySelectorAll("a[data-resource-kind]")).map((a) => (a.getAttribute("href") ?? "").replace(/[?&]lang=ja/, "")),
+        cacheStages: container.querySelector("[data-panel='last-runs'] tbody tr td:nth-child(8)")?.textContent,
+        ui: container.querySelector("[data-temporal-ui-base]")?.textContent,
+      };
+      unmount();
+      return seen;
+    };
+    const en = await values("en");
+    const ja = await values("ja");
+    expect(en.cards).toHaveLength(3);
+    expect(en.links.length).toBeGreaterThan(2);
+    expect(ja).toEqual(en);
+    // the list of stage names is a value, the same in both; "none" for an empty list is console text
+    expect(en.cacheStages).toBe("validate");
+  });
+
+  it("an empty list of stages is 'none' in English and 'なし' in Japanese", async () => {
+    for (const [locale, word] of [["en", "none"], ["ja", "なし"]] as const) {
+      const { container, unmount } = render(locale);
+      await screen.findByRole("table", { name: new RegExp(WORKFLOW_ID) });
+      expect(container.querySelector("[data-panel='last-runs'] tbody tr td:nth-child(7)")?.textContent).toBe(word);
+      unmount();
+    }
+  });
+
+  it("Japanese: an empty list and a list that cannot be read say so in Japanese", async () => {
+    const empty = render("ja", { "GET /api/pipelines": () => json(200, pipelines([])) });
+    await waitFor(() => {
+      expect(empty.container.querySelector("[data-empty]")?.textContent).toBe(message("ja", "views.pipelines.workflows.empty"));
+    });
+    empty.unmount();
+    const unreadable = render("ja", { "GET /api/pipelines": () => json(200, pipelines(null)) });
+    await waitFor(() => {
+      expect(unreadable.container.querySelector("[data-unreadable]")?.textContent).toContain(message("ja", "views.pipelines.workflows.unreadable_what"));
+    });
+  });
+
+  // EXPECTED TO HOLD ONLY AFTER Y25 (components), Y26 (the other views) and Y30 (charts) are done: this view puts shared
+  // components (the column heads, facts, status badges, the pager, the sources, the stage-flow chart) on the screen, so an
+  // English sentence from one of them shows here until those tasks have moved their texts. It is the whole-screen check of
+  // ADR-0074 decision 2 (c); the orchestrator runs it at verify time, after all of them finished. Not skipped.
+  it("Japanese: the whole screen has no English sentence outside an identifier", async () => {
+    const { container } = render("ja");
+    await screen.findByRole("table", { name: new RegExp(WORKFLOW_ID) });
+    expect(englishSentences(container)).toEqual([]);
+  });
+});
+
+describe("Pipelines texts are in the catalog (Y29)", () => {
+  it("no text is written into the source", () => {
+    expect(describeFindings(scanFiles(["src/views/Pipelines.tsx"]))).toBe("");
+  });
+
+  it("English and Japanese have the same keys and the same placeholders", () => {
+    const keys = (language: Language) => Object.keys(CATALOG_OF[language]).filter((k) => k.startsWith("views.pipelines.")).sort();
+    expect(keys("en").length).toBeGreaterThan(50);
+    expect(keys("ja")).toEqual(keys("en"));
+    for (const key of keys("en")) expect([...placeholdersOf(message("ja", key))].sort()).toEqual([...placeholdersOf(message("en", key))].sort());
   });
 });

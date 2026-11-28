@@ -461,8 +461,14 @@ def test_s2_the_scoped_and_global_routes_take_exactly_project_and_model_as_the_n
 # ----------------------------------------------------------------------------- S3: nothing raw is added
 
 
+def product_response_models() -> list[type]:
+    """The response models of the product. The registry also holds the classes that other tests define on
+    purpose (a `Probe` with a free string) in the worker that ran them, so those are left out."""
+    return [m for m in all_response_models() if m.__module__.startswith("mlops_factory.")]
+
+
 def test_s3_every_response_with_a_scope_carries_the_one_closed_scope_model() -> None:
-    scoped = [m for m in all_response_models() if "scope" in m.model_fields]
+    scoped = [m for m in product_response_models() if "scope" in m.model_fields]
     assert {m.__name__ for m in scoped} >= {
         "OverviewResponse",
         "CasesResponse",
@@ -527,7 +533,7 @@ def test_s3_the_query_models_are_closed_and_hold_only_enumerations() -> None:
 
 def test_s3_all_response_models_still_pass_the_guard_and_none_gained_a_raw_field() -> None:
     gained = {"scope", "project", "model", "applied", "unfiltered_sections"}
-    for m in all_response_models():
+    for m in product_response_models():
         assert model_problems(m) == [], m.__name__
         for name in m.model_fields:
             if name in gained:

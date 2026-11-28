@@ -12,6 +12,8 @@
  */
 import type { CaseName, ModelId, ScopeQuery } from "../api/client";
 import { CASE_NAMES } from "../components/CaseList";
+import { parseLang, withLang, type Locale } from "../i18n/locale";
+import type { Translate } from "../i18n/translate";
 import vocabulary from "./vocabulary.json";
 
 /** The models of each case, in the order the backend lists them. */
@@ -33,11 +35,17 @@ export type { ScopeQuery };
 
 export type ProblemCode = "repeated" | "unknown" | "needs_project" | "not_of_project" | "case_ignored";
 
-/** One value of the address that was ignored, and why. */
+/**
+ * One value of the address that was ignored, and why. It holds the values the sentence is made of (what the address
+ * said, which is never translated) and not the sentence: `problemText` says it in the language of the screen.
+ */
 export interface ScopeProblem {
   readonly param: "project" | "model" | "case";
   readonly code: ProblemCode;
-  readonly message: string;
+  /** What the address gave: the repeated values, or the one value that was ignored. */
+  readonly values: readonly string[];
+  /** The Project the problem is about (for a model that is not of it, and for a `case` that it overrides). */
+  readonly project?: CaseName;
 }
 
 export interface Selection extends ScopeQuery {
@@ -79,9 +87,34 @@ export function shown(text: string): string {
 }
 
 /** The values of a repeated parameter: the first few, then how many more. */
-function listed(values: readonly string[]): string {
+function listed(values: readonly string[], t: Translate): string {
   const head = values.slice(0, LISTED).map(shown).join(", ");
-  return values.length > LISTED ? `${head} and ${String(values.length - LISTED)} more` : head;
+  return values.length > LISTED ? t("scope.problem.more", { head, count: String(values.length - LISTED) }) : head;
+}
+
+/** What went wrong with a value of the address, as a sentence in the language of `t`. */
+export function problemText(problem: ScopeProblem, t: Translate): string {
+  const first = problem.values[0] ?? "";
+  const project = problem.project ?? "";
+  switch (problem.code) {
+    case "repeated":
+      return t(problem.param === "model" ? "scope.problem.model_repeated" : "scope.problem.project_repeated", {
+        count: String(problem.values.length),
+        values: listed(problem.values, t),
+      });
+    case "unknown":
+      return t("scope.problem.project_unknown", { value: shown(first), choices: CASE_NAMES.join(", ") });
+    case "needs_project":
+      return t("scope.problem.model_needs_project", { value: shown(first) });
+    case "not_of_project":
+      return t("scope.problem.model_not_of_project", {
+        value: shown(first),
+        project,
+        choices: isProject(project) ? modelsOf(project).join(", ") : "",
+      });
+    case "case_ignored":
+      return t("scope.problem.case_ignored", { values: listed(problem.values, t), project });
+  }
 }
 
 /**
@@ -98,7 +131,7 @@ export function parseSelection(search: string): Selection {
     problems.push({
       param: "project",
       code: "repeated",
-      message: `project was given ${String(projects.length)} times (${listed(projects)}), so none of them was used.`,
+      values: projects,
     });
   } else if (projects.length === 1) {
     const raw = projects[0] ?? "";
@@ -107,7 +140,7 @@ export function parseSelection(search: string): Selection {
       problems.push({
         param: "project",
         code: "unknown",
-        message: `project ${shown(raw)} is not one of ${CASE_NAMES.join(", ")}, so it was ignored.`,
+        values: [raw],
       });
     }
   }
@@ -116,7 +149,7 @@ export function parseSelection(search: string): Selection {
     problems.push({
       param: "model",
       code: "repeated",
-      message: `model was given ${String(models.length)} times (${listed(models)}), so none of them was used.`,
+      values: models,
     });
   } else if (models.length === 1) {
     const raw = models[0] ?? "";
@@ -124,14 +157,15 @@ export function parseSelection(search: string): Selection {
       problems.push({
         param: "model",
         code: "needs_project",
-        message: `model ${shown(raw)} needs a valid project, and none is selected, so it was ignored.`,
+        values: [raw],
       });
     } else if (isModelOf(project, raw)) model = raw;
     else {
       problems.push({
         param: "model",
         code: "not_of_project",
-        message: `model ${shown(raw)} is not a model of ${project} (${modelsOf(project).join(", ")}), so it was ignored.`,
+        values: [raw],
+        project,
       });
     }
   }
@@ -142,7 +176,8 @@ export function parseSelection(search: string): Selection {
       problems.push({
         param: "case",
         code: "case_ignored",
-        message: `case ${listed(cases)} is ignored while the Project ${project} is selected (the Case filter follows the Project).`,
+        values: cases,
+        project,
       });
     }
   }
@@ -161,16 +196,19 @@ export function carriedSearch(search: string): string {
   if (parseSelection(search).problems.some((p) => p.param === "case")) {
     for (const value of params.getAll("case")) next.append("case", value);
   }
+  // the language goes along (only a usable one: the notice for a bad `lang` is not needed, the default is used)
+  const lang = parseLang(search);
+  if (lang !== undefined) next.set("lang", lang);
   const text = next.toString();
   return text === "" ? "" : `?${text}`;
 }
 
-/** The scope part of an address for links: `` (no selection) or `?project=..` with the model when there is one. */
-export function selectionSearch(selection: ScopeQuery): string {
-  if (selection.project === undefined) return "";
+/** The scope part of an address for links: `` (no selection) or `?project=..` with the model when there is one, and the language when it is given. */
+export function selectionSearch(selection: ScopeQuery, lang?: Locale): string {
+  if (selection.project === undefined) return withLang("", lang);
   const params = new URLSearchParams({ project: selection.project });
   if (selection.model !== undefined) params.set("model", selection.model);
-  return `?${params.toString()}`;
+  return withLang(`?${params.toString()}`, lang);
 }
 
 /**

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useLocation } from "react-router";
 import { InfoChip } from "../components/InfoChip";
+import { useT } from "../i18n";
 import { readDismissed, rememberDismissed } from "./firstVisit";
+import { useRich } from "./rich";
 import { ScreenLink } from "./ScreenLink";
 
 /** The address of the Getting Started screen (a test checks that `routes.tsx` serves it). */
@@ -16,14 +18,19 @@ export const GETTING_STARTED_PATH = "/getting-started";
 export function FirstVisitBanner({ onClosed }: { onClosed: () => void }) {
   const [closed, setClosed] = useState(() => readDismissed());
   const location = useLocation();
+  const t = useT();
+  const rich = useRich();
   if (closed || location.pathname === GETTING_STARTED_PATH) return null;
   return (
-    <section className="notice notice-info first-visit" aria-label="First visit" data-testid="first-visit">
+    <section className="notice notice-info first-visit" aria-label={t("gettingStarted.banner.aria")} data-testid="first-visit">
       <span>
-        初めて使うときは、<ScreenLink path={GETTING_STARTED_PATH} label="Getting Started">
-          Getting Started
-        </ScreenLink>
-        （できること・できないこと、3分の案内、操作のしかた）を読んでください。
+        {rich("gettingStarted.banner.text", {
+          link: (
+            <ScreenLink path={GETTING_STARTED_PATH} label={t("shell.nav.getting_started")}>
+              {t("shell.nav.getting_started")}
+            </ScreenLink>
+          ),
+        })}
       </span>
       <InfoChip term="concept.start_banner" />{" "}
       <button
@@ -35,7 +42,7 @@ export function FirstVisitBanner({ onClosed }: { onClosed: () => void }) {
           onClosed();
         }}
       >
-        Close
+        {t("gettingStarted.banner.close")}
       </button>
     </section>
   );

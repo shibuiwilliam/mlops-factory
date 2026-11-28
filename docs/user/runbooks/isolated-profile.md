@@ -1,6 +1,6 @@
 # 隔離profile（isolated）の運用（Q02）
 
-候補のコードをDocker Desktop（Linux VM）のcontainerで動かす。設計と限界は[14-threat-model](../../design/14-threat-model.md)、決定は[ADR-0062](../../dev/adr/0062-security-and-isolation.md)。**nativeは隔離ではない**（同一UIDの論理分離）。isolatedが守るのは候補のコードだけで、agent自体はhost上で動く。
+候補のコードをDocker Desktop（Linux VM）のcontainerで動かす。設計と限界は[14-threat-model](../../design/14-threat-model.md)。**nativeは隔離ではない**（同一UIDの論理分離）。isolatedが守るのは候補のコードだけで、agent自体はhost上で動く。（開発者向け：決定は [ADR-0062](../../dev/adr/0062-security-and-isolation.md)）
 
 ## 前提
 
@@ -44,12 +44,12 @@ docker image rm python:3.12-slim        # 取得した公開image。他のprojec
 
 ## 評価
 
-`isolation.evaluate.evaluate_isolated`：入口は受入のintake（同じ検査・同じ枠）。評価器がholdoutを1回だけ読み、特徴量だけで要求を作り、候補は容器内で推論し、予測を保存した**後で**labelを復号して突合し、G01 gateが指標を再計算する。結果は`EvaluationReport`ではなく、現行証拠にならない（`evidence=False`）。正式な受入評価を容器で動かすには`evaluation/acceptance.py`の変更が要る（ADR-0062の要求）。
+`isolation.evaluate.evaluate_isolated`：入口は受入のintake（同じ検査・同じ枠）。評価器がholdoutを1回だけ読み、特徴量だけで要求を作り、候補は容器内で推論し、予測を保存した**後で**labelを復号して突合し、G01 gateが指標を再計算する。結果は`EvaluationReport`ではなく、現行証拠にならない（`evidence=False`）。正式な受入評価を容器で動かすには`evaluation/acceptance.py`の変更が要る。（開発者向け：ADR-0062の要求）
 
 ## 検査
 
 ```bash
-FACTORY_NO_NETWORK=1 uv run --frozen pytest -q tests/security/test_q02_isolated.py tests/scenarios/test_x16_malicious_candidate.py -m isolated
+FACTORY_NO_NETWORK=1 uv run --frozen pytest -q tests/security/test_q02_isolated.py tests/scenarios/test_x16_malicious_candidate.py -m isolated  # 開発者向け
 ```
 
 Dockerが無い時は**skipせず失敗する**（検査できないことを成功にしない）。実行すると各検査がcontainerを作り、終わるまでに削除する（残ったら失敗）。失敗した時の確認：`docker ps -a --filter label=org.mlops-factory.isolated=1`。

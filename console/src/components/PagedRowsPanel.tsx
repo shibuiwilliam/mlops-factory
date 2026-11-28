@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Measure, Row, SourceItem } from "../api/client";
 import type { TermId } from "../glossary";
+import { useT } from "../i18n/I18nProvider";
 import { ErrorPanel } from "./ErrorPanel";
 import { Heading } from "./Heading";
 import { InfoChip } from "./InfoChip";
@@ -52,6 +53,7 @@ export function PagedRowsPanel<T extends PageLike>({
   /** A chart of the rows of THIS page, drawn from the answer the list shows, inside the panel: under its freshness (and STALE) marker. */
   chart?: (data: T) => ReactNode;
 }) {
+  const t = useT();
   const data = query.data;
   return (
     <section aria-labelledby={`${id}-title`} className="panel" data-panel={id}>
@@ -64,7 +66,7 @@ export function PagedRowsPanel<T extends PageLike>({
           {page.invalid}
         </p>
       )}
-      {query.isPending ? <p role="status">Loading {title}…</p> : null}
+      {query.isPending ? <p role="status">{t("components.paged.loading", { title })}</p> : null}
       {query.isError && data === undefined ? (
         <ErrorPanel
           error={query.error}
@@ -81,10 +83,10 @@ export function PagedRowsPanel<T extends PageLike>({
               className={(measuredNumber(data.refused) ?? 0) > 0 ? "notice notice-warn" : undefined}
               data-refused-count="true"
             >
-              Refused rows on this page:
+              {t("components.paged.refused")}
               <InfoChip term="metric.refused" /> <MeasureValue measure={data.refused} />
               {(measuredNumber(data.refused) ?? 0) > 0
-                ? " (stored rows that cannot be verified or read; they are listed as refused rows)"
+                ? t("components.paged.refused_note")
                 : null}
             </p>
           )}
@@ -93,7 +95,7 @@ export function PagedRowsPanel<T extends PageLike>({
             <UnreadablePanel what={title} reason={data.total} />
           ) : data.items.length === 0 ? (
             <p className="none" data-empty="true">
-              No rows on this page.
+              {t("components.paged.no_rows")}
             </p>
           ) : (
             <RowsTable caption={title} rows={data.items} />

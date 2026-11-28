@@ -5,6 +5,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import { Num, formatNumber } from "../format";
+import { useT } from "../i18n";
 import { FONT_SMALL, fitLabel, hatchSegments } from "./geometry";
 import { gapText, isGap, type Interval, type Plotted } from "./types";
 
@@ -99,10 +100,11 @@ export function GapText({
 
 /** A value cell of the table: the number as `Num` shows it (the SVG label uses `formatNumber`: the same text), or the gap's words. */
 export function ValueCell({ plotted, cellKey }: { plotted: Plotted; cellKey: string }) {
+  const t = useT();
   if (isGap(plotted)) {
     return (
       <td className="chart-gap-cell" data-table-gap={cellKey}>
-        {gapText(plotted)}
+        {gapText(plotted, t)}
       </td>
     );
   }
@@ -115,9 +117,10 @@ export function ValueCell({ plotted, cellKey }: { plotted: Plotted; cellKey: str
 
 /** One end of an interval as a table cell: a number, or why there is none. */
 export function IntervalCell({ plotted, which, cellKey }: { plotted: Plotted; which: keyof Interval; cellKey: string }) {
-  if (isGap(plotted)) return <td className="none">no value, no interval</td>;
+  const t = useT();
+  if (isGap(plotted)) return <td className="none">{t("charts.cell.no_value_no_interval")}</td>;
   if (plotted.interval === null) {
-    return <td className="none">{plotted.intervalInvalid ? "interval not valid, not drawn" : "no interval recorded"}</td>;
+    return <td className="none">{plotted.intervalInvalid ? t("charts.cell.interval_not_valid") : t("charts.cell.no_interval")}</td>;
   }
   return (
     <td data-table-value={`${cellKey}:${which}`}>

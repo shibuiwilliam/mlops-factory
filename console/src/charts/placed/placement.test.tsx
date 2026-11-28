@@ -20,6 +20,7 @@ import { VIEW_ROUTES } from "../../routes";
 import { ME, createApiClient, json, renderApp, scriptedFetch, settle, type Call, type Handler } from "../../testing";
 import { DIGEST_A, REL_A, REQUEST_A, WORKFLOW_ID, type Routes } from "../../testFixtures";
 import { NO_CHART_FOR, NOT_CHARTED, PLACEMENT } from "../placement";
+import { t } from "../testT";
 import { MAX_CHARTS, MAX_METERS } from "./common";
 import { MAX_LINEAGE_RELEASES } from "./Lineage";
 import { MAX_TIMELINE } from "./Routes";
@@ -683,8 +684,9 @@ async function inspect(url: string): Promise<PageReport> {
     if (placed(marker).length === 0 && (await required(marker, url))) problems.push(`${url}: the chart "${marker}" is not on the screen`);
   }
   // a screen (or a part of one) with no series SAYS so, in the words of the one record
-  const why = NOT_CHARTED[view] ?? NO_CHART_FOR[view];
-  if (why !== undefined) {
+  const whyKey = NOT_CHARTED[view] ?? NO_CHART_FOR[view];
+  if (whyKey !== undefined) {
+    const why = t(whyKey);
     const notes = [...document.querySelectorAll(`[data-not-charted="${view}"]`)];
     if (notes.length !== 1 || !norm(notes[0]?.textContent).includes(why)) problems.push(`${url}: ${view} does not say, in the words of the inventory, where it has no chart`);
   }

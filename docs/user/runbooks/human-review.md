@@ -1,8 +1,8 @@
 # Runbook: 人手レビュー（F02）を画面で処理する
 
-対象：レビュー担当者（`reviewer`）が、運用API（`:8200`、`approval/app.py`）のレビュー画面で、6ケースのitemを各1件以上処理する手順。設計は[ADR-0054](../../dev/adr/0054-human-review-queue.md)。
+対象：レビュー担当者（`reviewer`）が、運用API（`:8200`、`approval/app.py`）のレビュー画面で、6ケースのitemを各1件以上処理する手順。（開発者向け：設計は [ADR-0054](../../dev/adr/0054-human-review-queue.md)）
 
-> 自動検査（`tests/integration/test_labeling.py`など）は、模擬の操作者（test clientが実際のformとtokenで送る）で機構を確かめるだけである。**この手順を人が実施した記録はまだない。** 実施したら、下の「実施の記録」に日時・担当・結果を残す（未実施を実施済みと書かない）。
+> 自動検査は、模擬の操作者（test clientが実際のformとtokenで送る）で機構を確かめるだけである。**この手順を人が実施した記録はまだない。** 実施したら、下の「実施の記録」に日時・担当・結果を残す（未実施を実施済みと書かない）。（開発者向け：`tests/integration/test_labeling.py`）
 
 ## 前提
 

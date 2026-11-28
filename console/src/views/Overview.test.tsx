@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NO_ACTOR, createApiClient, json, renderApp, scriptedFetch } from "../testing";
-import { measured, notMeasured, overview, readRoutes, refused, row } from "../testFixtures";
+import { type ScreenState, describeScreenTexts, measured, notMeasured, overview, readRoutes, refused, row } from "../testFixtures";
 
 function open(over = {}) {
   const { fetch, calls } = scriptedFetch(readRoutes(over));
@@ -119,4 +119,109 @@ describe("Overview", () => {
     expect(screen.getByTestId("actor").textContent).toBe("none");
     expect(screen.getByTestId("role").textContent).toBe("none");
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const never = () => new Promise<Response>(() => undefined);
+const states: readonly ScreenState[] = [
+  {
+    name: "everything is read",
+    routes: readRoutes(),
+    ready: ["[data-not-charted='Overview']", "#overview-requests"],
+    expected: [
+      "views.overview.title",
+      "views.overview.operating_actor",
+      "views.overview.role",
+      "views.overview.operations",
+      "views.overview.access_open",
+      "views.overview.state",
+      "views.overview.profile",
+      "views.overview.kill_switch_here",
+      "views.overview.running_processes",
+      "views.overview.release_operations_active",
+      "views.overview.budget",
+      "views.overview.cost_hint",
+      "views.overview.release_operations",
+      "views.overview.no_release_operation",
+      "views.overview.job_queue",
+      "views.overview.job_queue_caption",
+      "views.overview.requests",
+      "views.overview.requests_caption",
+      "views.overview.kill_read_now",
+      "views.overview.kill_state",
+      "views.overview.set_by",
+      "views.overview.since",
+      "views.overview.last_changed_by",
+      "views.overview.last_changed_at",
+    ],
+  },
+  {
+    name: "empty lists, no cost and nobody to operate",
+    routes: readRoutes(
+      {
+        "GET /api/overview": () =>
+          json(
+            200,
+            overview({
+              running: null,
+              running_total: notMeasured("running_total", "unavailable"),
+              jobs: [],
+              requests: [],
+              claude_cost: [],
+            }),
+          ),
+      },
+      NO_ACTOR,
+    ),
+    ready: ["[data-unreadable='true']", "[data-not-charted='Overview']"],
+    expected: [
+      "views.overview.running_unreadable_what",
+      "views.overview.no_release_operation",
+      "views.overview.no_queue_aggregate",
+      "views.overview.no_request_aggregate",
+      "views.overview.cost_empty",
+      "views.overview.access_disabled",
+      "views.overview.none",
+    ],
+  },
+  {
+    name: "no process, and the active release operations unreadable",
+    routes: readRoutes({
+      "GET /api/overview": () =>
+        json(
+          200,
+          overview({
+            running: [],
+            running_total: measured("running_total", 0),
+            release_operations_active: null,
+            release_operations_active_total: refused("release_operations_active_total", "unreadable"),
+          }),
+        ),
+    }),
+    ready: ["[data-unreadable='true']", "[data-empty='true']"],
+    expected: ["views.overview.no_process", "views.overview.release_operations_unreadable_what"],
+  },
+  {
+    name: "nothing has answered yet",
+    routes: readRoutes({ "GET /api/overview": never, "GET /api/me": never, "GET /api/kill-switch": never }),
+    ready: ["[role='status']"],
+    expected: ["views.overview.loading", "views.overview.unknown", "views.overview.reading_kill"],
+  },
+  {
+    name: "the overview is read, the budget is still loading",
+    routes: readRoutes({ "GET /api/ledger/budget": never }),
+    ready: ["section[aria-labelledby='overview-budget'] [role='status']"],
+    expected: ["views.overview.loading_budget"],
+  },
+];
+
+describeScreenTexts({
+  view: "Overview",
+  sources: ["src/views/Overview.tsx"],
+  prefix: "views.overview.",
+  path: "/",
+  states,
+  notRendered: {
+    "views.overview.details_unreadable": "needs an answer with fields the screen cannot validate, which no fixture builds",
+  },
 });

@@ -31,19 +31,21 @@ make smoke CASE=fraud
 
 ## 2. Claude Code に頼む
 
-プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。
+プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。 下は書き方の型です。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
 **構築**
 
-> `CLAUDE.md` を読んで、`fraud` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=fraud`、`make check`、`make smoke CASE=fraud` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。
+> 型：このプロジェクトの作業ルールに従って、`fraud` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=fraud`、`make check`、`make smoke CASE=fraud` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。
 
 **学習から評価まで**
 
-> `fraud` の基準（`baseline`）と比較モデル（`hgb`）を `factory pipeline run --case fraud` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価（基準→比較の順、同じ `--request-id`）を実行して。`verdict`、`reason_codes`、指標と信頼区間の表を報告して。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。受入は 1 要求 2 候補までなので、やり直しはしないこと。
+> 型：`fraud` の基準（`baseline`）と比較モデル（`hgb`）を `factory pipeline run --case fraud` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価は実行しないこと（人が行います）。受入は 1 要求 2 候補までなので、やり直しはしないこと。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。
 
 **実験ループは使えません。** `factory experiment run fraud` は、dev での比較がまだ無いため `case_not_supported`（終了 64）で拒否されます。調整できるパラメータ候補は ``train.hgb.class_weight`・`train.logreg.class_weight`（実装済みの値は `balanced` のみ）` です。変更を試すときは、`pipelines/fraud/params.yaml` の値を人が決めるか、対話セッションで Claude Code に**変更案と理由**を出させ、人が採否を決めてください（評価基準や契約は変えない）。
 
 ## 3. 学習・候補固定・評価
+
+次のコマンドは、上の依頼で Claude Code が実行する内容のうち、受入評価を除く内容を、CLI（補助）として示したものです。
 
 ```bash
 uv run factory pipeline run --case fraud
@@ -52,18 +54,22 @@ uv run factory candidate freeze --case fraud --model baseline \
     --request-id req-fraud-1 --reservation-id res-fraud-base       # → 出力の "candidate" を BASE として控える
 uv run factory candidate freeze --case fraud --model hgb \
     --request-id req-fraud-1 --reservation-id res-fraud-cand       # → CAND
-
-make acceptance CASE=fraud CANDIDATE=<BASE> REQUEST=req-fraud-1
-make acceptance CASE=fraud CANDIDATE=<CAND> REQUEST=req-fraud-1 BASELINE=<BASE>
 ```
 
 `pipeline run` は、顧客・端末・時刻を保持した時点整合な分割を使います。バーンイン期間（`burn_in_days: 7`）を設けています。
-M7 で、XGBoost と LightGBM の候補も学習されます（`tabular` の依存グループ。OpenMP の libomp が要る。導入は人が行い、`make doctor` が有無を報告します）。**ただし、CLI の `factory candidate freeze --model xgboost` は、booster の候補を `provenance_missing` で拒否します**（CLI が workflow の由来を渡さないため。M7 では配線していない）。booster の候補を `candidate.v2` で固定できるのは、Python の `freeze_candidate(..., pipeline=pipeline_provenance(root, "fraud"))` だけです（`tests/integration/test_m02_fraud_boosters.py` が実行）。固定すると `candidate.v2` になり、由来（workflow と stage cache の key）を持ちます。受入評価はまだ実行していません（dev の Average Precision だけ。閾値は人が決めます）。M5 までの候補（`hgb` など）は変わりません。
+M7 で、XGBoost と LightGBM の候補も学習されます（`tabular` の依存グループ。OpenMP の libomp が要る。導入は人が行い、`make doctor` が有無を報告します）。**ただし、CLI の `factory candidate freeze --model xgboost` は、booster の候補を `provenance_missing` で拒否します**（CLI が workflow の由来を渡さないため。M7 では配線していない）。booster の候補を `candidate.v2` で固定できるのは、Python の `freeze_candidate(..., pipeline=pipeline_provenance(root, "fraud"))` だけです（試験で確かめています）。固定すると `candidate.v2` になり、由来（workflow と stage cache の key）を持ちます。受入評価はまだ実行していません（dev の Average Precision だけ。閾値は人が決めます）。M5 までの候補（`hgb` など）は変わりません。（開発者向け：`tests/integration/test_m02_fraud_boosters.py`）
 
 出力の読み方（`fraud` の主指標は AP と日次レビュー上限内の再現率）：
 
 - `verdict` が `pass` でも配備許可ではありません。`inconclusive` の主な理由は `threshold_pending`（閾値が人の決定待ち）です。
 - 比較候補が基準を**上回らなければ現状維持**です。この環境では `hgb`（AP 0.206）が基準（0.059）を大きく上回りましたが、レビュー上限と損失が人の決定待ちのため `inconclusive` で、permit は出ていません。
+
+**人が実行する（Claude Code に頼まない）**：受入評価は人が行います。`--actor` に自分の id を付けます（既定の `agent` のままにしないこと。`make acceptance` は `--actor` を渡さないため、人はこの形を使います）。
+
+```bash
+uv run factory acceptance --case fraud --candidate <基準のdigest> --request-id req-fraud-1 --actor <自分のid>
+uv run factory acceptance --case fraud --candidate <候補のdigest> --request-id req-fraud-1 --baseline <基準のdigest> --actor <自分のid>
+```
 
 ## 4. 実行する
 
@@ -155,7 +161,7 @@ permit の発行と `release deploy` の手順は[README §5 ⑤⑥](README.md#5
 |---|---|---|
 | `make check` | ◎ | 終了 0（ruff・mypy・schema・fast tests） |
 | `fetch` / `smoke` | ○ | 取得済みのデータが `.factory/data` に存在、`smoke` は全件回帰 T05 に含まれる |
-| `pipeline run` / `candidate freeze` / `acceptance` | ○ | M5 の実行記録（DVC の時代。[ADR-0065](../../../dev/adr/0065-m5-results.md)）。今回は再実行していない。M7 で `pipeline run` は Temporal に切り替わった（6 ケースの fixture で、出力は DVC の記録と一致。J04）。この case の実データでは再実行していない |
+| `pipeline run` / `candidate freeze` / `acceptance` | ○ | M5 の実行記録（DVC の時代）。今回は再実行していない。M7 で `pipeline run` は Temporal に切り替わった（6 ケースの fixture で、出力は DVC の記録と一致。J04）。この case の実データでは再実行していない（開発者向け：[ADR-0065](../../../dev/adr/0065-m5-results.md)） |
 | `serve` → `/readyz`・`/v1/predict`・`/v1/explain` | ◎ | `scripts/user/case_sample_request.py` の合成入力で 3 つとも 200 |
 | `explain local` | △ | `/v1/explain`（HTTP）で ◎。`explain local` は `nlp` のみ ◎ |
 | 実験ループ（Claude） | ◎ | `experiment run fraud` が `case_not_supported`（終了 64）で拒否された |

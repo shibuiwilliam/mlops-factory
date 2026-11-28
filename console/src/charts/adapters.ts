@@ -12,7 +12,8 @@
 import type { LoopItem, Measure, Row, SearchItem, StageItem } from "../api/client";
 import { formatNumber, isTimeDimension } from "../format";
 import { shortDigest } from "../components/DigestText";
-import { measuredNumber, measuredWord, metricText, reasonText, unitSuffix, type MeasureState } from "../components/measure";
+import { measuredNumber, measuredWord, unitSuffix, type MeasureState } from "../components/measure";
+import type { Translate } from "../i18n";
 import type { BarItem, BarRole } from "./BarCompare";
 import type { SlotName, SlotView } from "./BlueGreenDiagram";
 import type { MeterItem } from "./Meter";
@@ -20,9 +21,10 @@ import type { FlowStage, StageStatus } from "./StageFlow";
 import type { TimelineEvent } from "./StateTimeline";
 import type { TrendPoint } from "./TrendLine";
 import type { Datum, Direction, Interval } from "./types";
+import { dimensionName, identifierWords, reasonOf, stateWord, type Msg } from "./words";
 
-/** The reason a measured value that is not a number gets: there is nothing to put on an axis. */
-export const NOT_A_NUMBER = "the value is not a number";
+/** The reason a measured value that is not a number gets: there is nothing to put on an axis (a message, translated where it is shown). */
+export const NOT_A_NUMBER: Msg = { key: "charts.reason.not_a_number" };
 
 function stateOf(measure: Measure): MeasureState {
   return measure.state;
@@ -77,18 +79,19 @@ export interface UnitCheck {
  * The unit of a set of measures, or why they must not share an axis. Only measured numbers count (a gap has no value
  * to compare). Different raw units (`ratio` and `seconds`, even `count` and `version`) are different quantities.
  */
-export function unitCheck(measures: readonly Measure[]): UnitCheck {
+export function unitCheck(t: Translate, measures: readonly Measure[]): UnitCheck {
   const numeric = measures.filter((m) => stateOf(m) === "measured" && measuredNumber(m) !== null);
   const units = [...new Set(numeric.map((m) => m.unit))];
   if (units.length > 1) {
-    return { unit: undefined, notDrawn: `the values have different units (${units.map((u) => u.replaceAll("_", " ")).join(", ")}), so they are not drawn on one axis. See the table or draw one chart per unit.` };
+    return { unit: undefined, notDrawn: t("charts.adapter.different_units", { units: units.map((u) => identifierWords(t, u)).join(", ") }) };
   }
   const first = numeric[0];
-  return { unit: first === undefined ? undefined : (unitSuffix(first) ?? undefined), notDrawn: undefined };
+  return { unit: first === undefined || unitSuffix(first) === null ? undefined : identifierWords(t, first.unit), notDrawn: undefined };
 }
 
 /** Bars from labelled measures, in the order given, with their shared unit (or the reason they cannot share an axis). */
 export function barItemsOf(
+  t: Translate,
   entries: readonly { readonly id: string; readonly label: string; readonly measure: Measure; readonly role?: BarRole }[],
 ): { readonly items: BarItem[]; readonly unit: string | undefined; readonly notDrawn: string | undefined } {
   const items = entries.map((entry) => ({
@@ -97,7 +100,7 @@ export function barItemsOf(
     datum: datumOfMeasure(entry.measure),
     ...(entry.role === undefined ? {} : { role: entry.role }),
   }));
-  return { items, ...unitCheck(entries.map((e) => e.measure)) };
+  return { items, ...unitCheck(t, entries.map((e) => e.measure)) };
 }
 
 /**
@@ -105,13 +108,14 @@ export function barItemsOf(
  * units no share is computed: the meter says so.
  */
 export function meterItemOfRow(
+  t: Translate,
   row: Row,
   parts: { readonly id: string; readonly label: string; readonly used: string; readonly limit: string; readonly held?: string; readonly unit?: string },
 ): MeterItem {
   const used = measureOfRow(row, parts.used);
   const limit = measureOfRow(row, parts.limit);
   const held = parts.held === undefined ? null : measureOfRow(row, parts.held);
-  const check = unitCheck([used, limit, held].filter((m): m is Measure => m !== null));
+  const check = unitCheck(t, [used, limit, held].filter((m): m is Measure => m !== null));
   return {
     id: parts.id,
     label: parts.label,
@@ -119,7 +123,7 @@ export function meterItemOfRow(
     ...(parts.held === undefined ? {} : { held: datumOfRow(row, parts.held) }),
     limit: datumOfRow(row, parts.limit),
     unit: parts.unit ?? check.unit,
-    unitConflict: check.notDrawn === undefined ? undefined : "used and limit are in different units",
+    unitConflict: check.notDrawn === undefined ? undefined : t("charts.adapter.used_limit_units"),
   };
 }
 
@@ -144,16 +148,16 @@ const SECOND_UNITS = new Set(["s", "sec", "second", "seconds"]);
 function secondsOf(measure: Measure): Datum {
   const datum = datumOfMeasure(measure);
   if (datum.kind === "measured" && !SECOND_UNITS.has(measure.unit)) {
-    return { kind: "not_numeric", reason: `the unit is ${measure.unit.replaceAll("_", " ")}, not seconds` };
+    return { kind: "not_numeric", reason: { key: "charts.reason.not_seconds", params: { unit: measure.unit }, identifiers: ["unit"] } };
   }
   return datum;
 }
 
 /** The stages of a pipeline run as the flow's stages, in the order the API gives them. */
-export function flowStagesOf(stages: readonly StageItem[]): FlowStage[] {
+export function flowStagesOf(t: Translate, stages: readonly StageItem[]): FlowStage[] {
   return stages.map((stage) => ({
     id: stage.stage,
-    label: stage.stage.replaceAll("_", " "),
+    label: identifierWords(t, stage.stage),
     status: stageStatusOf(stage.status),
     seconds: secondsOf(stage.wall_seconds),
   }));
@@ -165,7 +169,7 @@ type Trial = SearchItem["trials"][number];
 function trialDatum(trial: Trial): Datum {
   const datum = datumOfMeasure(trial.dev_value);
   if (trial.status === "complete") return datum;
-  return { kind: datum.kind === "refused" ? "refused" : "not_measured", reason: `trial ${reasonText(trial.status)}` };
+  return { kind: datum.kind === "refused" ? "refused" : "not_measured", reason: { key: "charts.reason.trial", params: { status: trial.status }, identifiers: ["status"] } };
 }
 
 /**
@@ -174,7 +178,7 @@ function trialDatum(trial: Trial): Datum {
  * trial that did not complete, or whose dev value is not measured, is a gap (with the status word or the reason).
  * `unit` is the dev value's unit, and values in different units are not drawn together.
  */
-export function trendPointsOfTrials(trials: SearchItem["trials"]): {
+export function trendPointsOfTrials(t: Translate, trials: SearchItem["trials"]): {
   readonly points: TrendPoint[];
   readonly xName: "study trial" | "proposal";
   readonly unit: string | undefined;
@@ -187,7 +191,7 @@ export function trendPointsOfTrials(trials: SearchItem["trials"]): {
     datum: trialDatum(trial),
     kept: trial.decision !== null && trial.decision !== undefined,
   }));
-  return { points, xName: study ? "study trial" : "proposal", ...unitCheck(trials.filter((t) => t.status === "complete").map((t) => t.dev_value)) };
+  return { points, xName: study ? "study trial" : "proposal", ...unitCheck(t, trials.filter((t) => t.status === "complete").map((t) => t.dev_value)) };
 }
 
 // ----------------------------------------------------------------------------- the screens' adapters (Y17)
@@ -203,10 +207,10 @@ export interface RowLabel {
  * is printed in the short form the tables use (`sha256:` and 12 hex digits), and the full text is kept in `full`, so a
  * title never carries a 71-character digest and the whole value is still one step away.
  */
-export function rowLabels(row: Row, fallback: string): RowLabel {
+export function rowLabels(row: Row, fallback: string, t: Translate): RowLabel {
   // a time dimension is not part of a name (it is formatted where it is shown, never as raw text in a label)
   const parts = Object.entries(row.dimensions).flatMap(([name, value]) =>
-    value === null || value.trim() === "" || isTimeDimension(name, value) ? [] : [{ name: name.replaceAll("_", " "), text: value }],
+    value === null || value.trim() === "" || isTimeDimension(name, value) ? [] : [{ name: dimensionName(t, name), text: value }],
   );
   if (parts.length === 0) return { short: fallback, full: fallback };
   return {
@@ -216,8 +220,8 @@ export function rowLabels(row: Row, fallback: string): RowLabel {
 }
 
 /** The label to print for a row (see `rowLabels`). */
-export function rowLabel(row: Row, fallback: string): string {
-  return rowLabels(row, fallback).short;
+export function rowLabel(row: Row, fallback: string, t: Translate): string {
+  return rowLabels(row, fallback, t).short;
 }
 
 /**
@@ -225,6 +229,7 @@ export function rowLabel(row: Row, fallback: string): string {
  * `not_recorded` (never a 0); the unit is the one the present measures share, or the reason they cannot share an axis.
  */
 export function barItemsOfRow(
+  t: Translate,
   row: Row,
   entries: readonly { readonly id: string; readonly label: string; readonly metric: string }[],
   options: { /** name each bar with the `n` of its measure (the number of observations behind it) */ readonly withN?: boolean } = {},
@@ -232,14 +237,14 @@ export function barItemsOfRow(
   const nameOf = (entry: { readonly label: string; readonly metric: string }): string => {
     if (options.withN !== true) return entry.label;
     const n = measureOfRow(row, entry.metric)?.n;
-    return typeof n === "number" ? `${entry.label} (n=${formatNumber(n)})` : `${entry.label} (n not recorded)`;
+    return typeof n === "number" ? `${entry.label} (n=${formatNumber(n)})` : t("charts.adapter.n_not_recorded", { label: entry.label });
   };
   const items = entries.map((entry) => ({ id: entry.id, label: nameOf(entry), datum: datumOfRow(row, entry.metric) }));
   const present = entries.flatMap((entry) => {
     const measure = measureOfRow(row, entry.metric);
     return measure === null ? [] : [measure];
   });
-  return { items, ...unitCheck(present) };
+  return { items, ...unitCheck(t, present) };
 }
 
 /**
@@ -248,20 +253,20 @@ export function barItemsOfRow(
  * judges. A metric with no `n` in the answer (the quality signal has none) is NOT a bar: it is listed in `withoutN` with
  * its word, so it is neither drawn as a gap column nor made up.
  */
-export function evidenceItemsOfRow(row: Row, metrics: readonly string[]): { readonly items: BarItem[]; readonly withoutN: string[] } {
+export function evidenceItemsOfRow(t: Translate, row: Row, metrics: readonly string[]): { readonly items: BarItem[]; readonly withoutN: string[] } {
   const items: BarItem[] = [];
   const withoutN: string[] = [];
   for (const metric of metrics) {
     const measure = measureOfRow(row, metric);
     if (measure === null) continue;
     const word = measuredWord(measure);
-    const verdict = word ?? (stateOf(measure) === "measured" ? "measured" : reasonText(measure.state === "refused" ? "refused" : measure.reason));
+    const verdict = word ?? (stateOf(measure) === "measured" ? stateWord(t, "measured") : measure.state === "refused" ? stateWord(t, "refused") : reasonOf(t, measure.reason));
     const n = measure.n;
     if (typeof n !== "number") {
-      withoutN.push(`${metricText(metric)}: ${verdict}`);
+      withoutN.push(`${identifierWords(t, metric)}: ${verdict}`);
       continue;
     }
-    items.push({ id: metric, label: `${metricText(metric)}: ${verdict}`, datum: { kind: "measured", amount: n } });
+    items.push({ id: metric, label: `${identifierWords(t, metric)}: ${verdict}`, datum: { kind: "measured", amount: n } });
   }
   return { items, withoutN };
 }
@@ -271,7 +276,7 @@ export function evidenceItemsOfRow(row: Row, metrics: readonly string[]): { read
  * with a committed value and no limit has a limit that is a gap (`not_recorded`); a row with no committed value at all
  * (the Claude cost row, which has no limit) is not a meter and is counted in `skipped`, so the screen can say so.
  */
-export function budgetMeterItemsOf(rows: readonly Row[]): { readonly items: MeterItem[]; readonly skipped: number } {
+export function budgetMeterItemsOf(t: Translate, rows: readonly Row[]): { readonly items: MeterItem[]; readonly skipped: number } {
   const items: MeterItem[] = [];
   let skipped = 0;
   for (const row of rows) {
@@ -280,11 +285,11 @@ export function budgetMeterItemsOf(rows: readonly Row[]): { readonly items: Mete
       skipped += 1;
       continue;
     }
-    const estimated = used.estimated ? " (estimated)" : "";
-    const scope = row.dimensions.scope ?? "no scope";
-    const dimension = (row.dimensions.dimension ?? "no dimension").replaceAll("_", " ");
+    const estimated = used.estimated ? ` ${t("charts.adapter.estimated")}` : "";
+    const scope = row.dimensions.scope ?? t("charts.adapter.no_scope");
+    const dimension = row.dimensions.dimension === undefined || row.dimensions.dimension === null ? t("charts.adapter.no_dimension") : identifierWords(t, row.dimensions.dimension);
     // the ledger counts what is held (reserved, not settled) against the limit as well: `remaining = limit - committed - held`
-    items.push(meterItemOfRow(row, { id: row.id, label: `${scope} · ${dimension}${estimated}`, used: "committed", held: "held", limit: "limit" }));
+    items.push(meterItemOfRow(t, row, { id: row.id, label: `${scope} · ${dimension}${estimated}`, used: "committed", held: "held", limit: "limit" }));
   }
   return { items, skipped };
 }
@@ -353,22 +358,22 @@ export function routeSlotsOf(rows: readonly Row[]): {
 }
 
 /** The operations of a release as the timeline's events, in the order the API gives (newest first): the last state each recorded, and when it started. */
-export function operationEventsOf(rows: readonly Row[]): TimelineEvent[] {
+export function operationEventsOf(t: Translate, rows: readonly Row[]): TimelineEvent[] {
   return rows.map((row) => ({
     id: row.id,
-    status: row.dimensions.state ?? "not recorded",
+    status: row.dimensions.state ?? t("charts.not_recorded"),
     at: row.dimensions.started_at ?? null,
     note: row.dimensions.kind === undefined || row.dimensions.kind === null ? null : row.dimensions.kind,
   }));
 }
 
 /** The loops of a request as the timeline's events, in the order given: the last state each recorded, at its last event. */
-export function loopEventsOf(loops: readonly LoopItem[]): TimelineEvent[] {
+export function loopEventsOf(t: Translate, loops: readonly LoopItem[]): TimelineEvent[] {
   return loops.map((loop) => ({
     id: loop.loop_id,
     status: loop.status,
     at: loop.updated_at ?? null,
-    note: loop.stop_reason === null || loop.stop_reason === undefined ? null : `stopped: ${loop.stop_reason.replaceAll("_", " ")}`,
+    note: loop.stop_reason === null || loop.stop_reason === undefined ? null : t("charts.adapter.stopped", { reason: identifierWords(t, loop.stop_reason) }),
   }));
 }
 

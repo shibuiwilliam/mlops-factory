@@ -1,0 +1,62 @@
+# Task Y27 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y27
+title: Getting Startedと説明チップ・用語集の英語版を足す（英日の切替）
+milestone: M10
+depends_on:
+- Y24
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/gettingStarted/**
+- console/src/views/GettingStarted.tsx
+- console/src/views/GettingStarted.test.tsx
+- console/src/glossary/**
+- console/src/components/InfoChip.tsx
+- console/src/components/InfoChip.test.tsx
+- console/src/i18n/messages/en/gettingStarted.ts
+- console/src/i18n/messages/ja/gettingStarted.ts
+- console/src/i18n/messages/en/chip.ts
+- console/src/i18n/messages/ja/chip.ts
+- tests/unit/test_y27_glossary_en.py
+- tests/unit/test_y27_getting_started_i18n.py
+- tests/unit/test_y13_glossary_sources.py
+inputs:
+- docs/dev/plan/m10.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- docs/design/17-management-console.md
+outputs:
+- Getting StartedとInfoChipの文言のカタログ化
+- console/src/glossary/entries/en/*.json：用語集の英語版（日本語と同じキー。意味・見方・注意・操作の4項目。出典は日本語の項目と共有）と、ロケールで選ぶ読込み
+acceptance_scenarios:
+- id: Y27-S1
+  description: 英語の用語集のキーが日本語と完全に一致し、各項目が空でなく、英語に日本語が混ざらず、日本語は既存のまま。設計文書の出典の検査が通る
+  checks:
+  - tests/unit/test_y27_glossary_en.py
+- id: Y27-S2
+  description: en・jaでGetting Startedとチップを描画し、言語が切り替わる。チップはキーボードで開閉でき、説明は記述であって判断でない
+  checks:
+  - tests/unit/test_y27_getting_started_i18n.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y27_glossary_en.py
+  - tests/unit/test_y27_getting_started_i18n.py
+  - tests/unit/test_y13_glossary_sources.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 説明は記述であり判断ではない（ADR-0073 決定1）。英語の訳は日本語の意味を変えない
+evidence_refs:
+- tasks/evidence/Y27.json

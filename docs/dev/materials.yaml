@@ -12,11 +12,13 @@ categories:
 rules:
   # ---- user
   - {path: README.md, category: user, note: 利用者向けREADME（MLOps Factoryを使ってML開発をする人の入口）}
+  - {path: MLOPS_FACTORY.md, category: user, note: 利用者向けの全体像（ML・MLOps開発の流れ、自動と人の決定、各段階の証拠、できないこと）}
   - {path: "docs/user/**", category: user, note: ケース別手順書・運用のrunbook・Data Card}
   - {path: "scripts/user/**", category: user, note: 利用の補助（合成の入力を作る）}
   # ---- dev: documents, tasks, tests, tooling
   - {path: CLAUDE.md, category: dev, note: 開発の入口（Claude Codeがルートから読む契約）}
   - {path: DEVELOPMENT.md, category: dev, note: 開発者向けREADME（開発の進め方・構成・守るもの）}
+  - {path: ARCHITECTURE.md, category: dev, note: 開発者向けの全体像（層・依存の向き・状態機械・ポート・保護path・拡張の入口）}
   - {path: "docs/dev/**", category: dev, note: 計画・ADR・引継ぎ・検証報告・開発のrunbook・設計の根拠}
   - {path: "tasks/**", category: dev, note: タスク定義と完了証拠（保護path）}
   - {path: "tests/**", category: dev, note: 単体・性質・統合・故障注入・security検査}

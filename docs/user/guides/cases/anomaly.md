@@ -31,23 +31,25 @@ make smoke CASE=anomaly
 
 ## 2. Claude Code に頼む
 
-プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。
+プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。 下は書き方の型です。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
 **構築**
 
-> `CLAUDE.md` を読んで、`anomaly` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=anomaly`、`make check`、`make smoke CASE=anomaly` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。データ行は会話に出さず、EDA の報告と manifest だけを読むこと。
+> 型：このプロジェクトの作業ルールに従って、`anomaly` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=anomaly`、`make check`、`make smoke CASE=anomaly` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。データ行は会話に出さず、EDA の報告と manifest だけを読むこと。
 
 **学習から評価まで**
 
-> `anomaly` の基準（`baseline`）と比較モデル（`iforest`）を `factory pipeline run --case anomaly` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価（基準→比較の順、同じ `--request-id`）を実行して。`verdict`、`reason_codes`、指標と信頼区間の表を報告して。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。受入は 1 要求 2 候補までなので、やり直しはしないこと。
+> 型：`anomaly` の基準（`baseline`）と比較モデル（`iforest`）を `factory pipeline run --case anomaly` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価は実行しないこと（人が行います）。受入は 1 要求 2 候補までなので、やり直しはしないこと。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。
 
 **実験ループ（Claude が仮説を提案）**
 
-> `anomaly` の実験ループを `uv run factory experiment run anomaly --request req-anomaly-exp1 --proposer claude --max-trials 1` で実行して。終了後に `factory experiment status --request req-anomaly-exp1` の `final.outcome`・`budget.used.llm_usd_estimated`・dev の指標と信頼区間を報告して。`incumbent_kept` は正常な結果。受入評価の合格とは書かないこと。
+> 型：`anomaly` の実験ループを `uv run factory experiment run anomaly --request req-anomaly-exp1 --proposer claude --max-trials 1` で実行して。終了後に `factory experiment status --request req-anomaly-exp1` の `final.outcome`・`budget.used.llm_usd_estimated`・dev の指標と信頼区間を報告して。`incumbent_kept` は正常な結果。受入評価の合格とは書かないこと。
 
 Claude が提案できるのは、次のパラメータの変更だけです（コードは触れません）：`train.iforest.n_estimators`・`max_samples`・`max_features`。費用は見積もりで、上限は 1 要求あたり推定 2 USD です。
 
 ## 3. 学習・候補固定・評価
+
+次のコマンドは、上の依頼で Claude Code が実行する内容のうち、受入評価を除く内容を、CLI（補助）として示したものです。
 
 ```bash
 uv run factory pipeline run --case anomaly
@@ -56,9 +58,6 @@ uv run factory candidate freeze --case anomaly --model baseline \
     --request-id req-anomaly-1 --reservation-id res-anomaly-base       # → 出力の "candidate" を BASE として控える
 uv run factory candidate freeze --case anomaly --model iforest \
     --request-id req-anomaly-1 --reservation-id res-anomaly-cand       # → CAND
-
-make acceptance CASE=anomaly CANDIDATE=<BASE> REQUEST=req-anomaly-1
-make acceptance CASE=anomaly CANDIDATE=<CAND> REQUEST=req-anomaly-1 BASELINE=<BASE>
 ```
 
 `pipeline run` は validate → split → features → train → predict_dev を実行します。ラベルを使う点と、データが人工である限界は `docs/design/04-cases-data.md` に明記されています。
@@ -67,6 +66,13 @@ make acceptance CASE=anomaly CANDIDATE=<CAND> REQUEST=req-anomaly-1 BASELINE=<BA
 
 - `verdict` が `pass` でも配備許可ではありません。`inconclusive` の主な理由は `threshold_pending`（閾値が人の決定待ち）です。
 - 比較候補が基準を**上回らなければ現状維持**です。この環境では `iforest`（AP 0.172）が基準（0.218）を上回らず、現状維持でした。dev 上では実験ループで AP が 0.097 → 0.135 に上がった試行がありますが、探索結果であり、受入の結果ではありません。
+
+**人が実行する（Claude Code に頼まない）**：受入評価は人が行います。`--actor` に自分の id を付けます（既定の `agent` のままにしないこと。`make acceptance` は `--actor` を渡さないため、人はこの形を使います）。
+
+```bash
+uv run factory acceptance --case anomaly --candidate <基準のdigest> --request-id req-anomaly-1 --actor <自分のid>
+uv run factory acceptance --case anomaly --candidate <候補のdigest> --request-id req-anomaly-1 --baseline <基準のdigest> --actor <自分のid>
+```
 
 ## 4. 実行する
 
@@ -157,10 +163,10 @@ permit の発行と `release deploy` の手順は[README §5 ⑤⑥](README.md#5
 |---|---|---|
 | `make check` | ◎ | 終了 0（ruff・mypy・schema・fast tests） |
 | `fetch` / `smoke` | ○ | 取得済みのデータが `.factory/data` に存在、`smoke` は全件回帰 T05 に含まれる |
-| `pipeline run` / `candidate freeze` / `acceptance` | ○ | M5 の実行記録（DVC の時代。[ADR-0065](../../../dev/adr/0065-m5-results.md)）。今回は再実行していない。M7 で `pipeline run` は Temporal に切り替わった（6 ケースの fixture で、出力は DVC の記録と一致。J04）。この case の実データでは再実行していない |
+| `pipeline run` / `candidate freeze` / `acceptance` | ○ | M5 の実行記録（DVC の時代）。今回は再実行していない。M7 で `pipeline run` は Temporal に切り替わった（6 ケースの fixture で、出力は DVC の記録と一致。J04）。この case の実データでは再実行していない（開発者向け：[ADR-0065](../../../dev/adr/0065-m5-results.md)） |
 | `serve` → `/readyz`・`/v1/predict`・`/v1/explain` | ◎ | `scripts/user/case_sample_request.py` の合成入力で 3 つとも 200 |
 | `explain local` | ○ | `nlp` で ◎。このケースは `/v1/explain`（HTTP）が 200 |
-| 実験ループ（Claude） | ○ | 実 Claude で 1 trial、見積もり 0.164 USD、`incumbent_kept`（ADR-0065） |
+| 実験ループ（Claude） | ○ | 実 Claude で 1 trial、見積もり 0.164 USD、`incumbent_kept`（開発者向け：ADR-0065） |
 | `make demo`（permit なし） | ○ | `waiting_human`（終了 75）で止まった記録 |
 | permit 発行・`release deploy`・`rollback` | △ | **permit は 1 件も出ていない**。手順は `--help` と runbook からの記述 |
 | 削除（段階 1〜6） | △ | 実行していない。`lifecycle audit` のみ ◎（残存なし、終了 0） |

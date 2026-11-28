@@ -13,7 +13,7 @@ from mlops_factory.harness.tasks import all_tasks
 from mlops_factory.report.coverage import MILESTONES
 
 ROOT = Path(__file__).resolve().parents[2]
-EVERY = tuple(f"M{i}" for i in range(10))
+EVERY = tuple(f"M{i}" for i in range(11))
 
 
 def test_the_task_model_the_schema_the_guard_and_the_coverage_agree_on_the_milestones() -> None:

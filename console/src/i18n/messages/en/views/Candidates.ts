@@ -1,0 +1,22 @@
+/** The `Candidates` view's messages (keys `views.candidates.<name>`). English is the type of record. */
+export const candidates = {
+  "views.candidates.title": "Models and candidates",
+  "views.candidates.case": "Case",
+  "views.candidates.all_cases": "all cases",
+  "views.candidates.loading": "Loading the candidates…",
+  "views.candidates.scanned": "Candidate files scanned:",
+  "views.candidates.truncated": "Truncated: not every candidate file was read, so this list may be incomplete.",
+  "views.candidates.none": "No candidates on this page.",
+  "views.candidates.caption": "Candidates",
+  "views.candidates.col_candidate": "Candidate",
+  "views.candidates.col_case_and_model": "Case and model",
+  "views.candidates.col_registry": "Registry",
+  "views.candidates.col_backend": "Inference backend",
+  "views.candidates.col_model_card": "Model Card",
+  "views.candidates.col_explanation": "Explanation",
+  "views.candidates.col_integrity": "Integrity",
+  "views.candidates.cell_case": "case:",
+  "views.candidates.cell_model": "· model:",
+  "views.candidates.cell_schema": "· schema:",
+  "views.candidates.pager": "Candidates",
+} as const;

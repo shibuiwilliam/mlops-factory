@@ -7,6 +7,7 @@ import { MeasureValue } from "./MeasureValue";
 import { providedText } from "./measure";
 import { isBlank } from "../api/validate";
 import { Time, isTimeDimension } from "../format";
+import { useT } from "../i18n/I18nProvider";
 import { ResourceLink } from "../links/ResourceLink";
 import type { ResourceKind } from "../links/resources";
 
@@ -31,20 +32,21 @@ export const RESOURCE_DIMENSIONS: Readonly<Record<string, Exclude<ResourceKind, 
 };
 
 function Dimensions({ dimensions, selfId }: { dimensions: Row["dimensions"]; selfId?: string | undefined }) {
+  const t = useT();
   const inLegend = useInLegend();
   const entries = Object.entries(dimensions);
-  if (entries.length === 0) return <span className="none">no dimensions</span>;
+  if (entries.length === 0) return <span className="none">{t("components.rows.no_dimensions")}</span>;
   return (
     <dl className="dims">
       {entries.map(([name, value]) => (
         <div key={name}>
           <dt {...(isBlank(name) ? {} : legendMark(inLegend, termId("dimension", name)))}>
-            {isBlank(name) ? "unnamed" : name.replaceAll("_", " ")}
+            {isBlank(name) ? t("components.rows.unnamed") : name.replaceAll("_", " ")}
             {isBlank(name) ? null : <NameChip kind="dimension" name={name} />}
           </dt>
           <dd>
             {value === null || isBlank(value) ? (
-              <span className="none">{providedText(value)}</span>
+              <span className="none">{providedText(value, t)}</span>
             ) : RESOURCE_DIMENSIONS[name] !== undefined && value !== selfId ? (
               <ResourceLink kind={RESOURCE_DIMENSIONS[name]} id={value} />
             ) : isDigestLike(value) ? (
@@ -83,15 +85,16 @@ export function RowsTable({ caption, rows, selfId }: { caption: string; rows: re
 }
 
 function RowsTableBody({ caption, rows, selfId }: { caption: string; rows: readonly Row[]; selfId?: string | undefined }) {
+  const t = useT();
   const inLegend = useInLegend();
   return (
     <table className="rows">
       <caption>{caption}</caption>
       <thead>
         <tr>
-          <Col term="field.row">Row</Col>
-          <Col term="field.dimensions">Dimensions</Col>
-          <Col term="field.values">Values</Col>
+          <Col term="field.row">{t("components.rows.col_row")}</Col>
+          <Col term="field.dimensions">{t("components.rows.col_dimensions")}</Col>
+          <Col term="field.values">{t("components.rows.col_values")}</Col>
         </tr>
       </thead>
       <tbody>
@@ -117,7 +120,7 @@ function RowsTableBody({ caption, rows, selfId }: { caption: string; rows: reado
                   <>
                     <span className="flag flag-refused" {...legendMark(inLegend, "concept.refused_row")}>
                       {" "}
-                      refused row
+                      {t("components.rows.refused_row")}
                     </span>
                     {inLegend ? null : <InfoChip term="concept.refused_row" />}
                   </>
@@ -128,7 +131,7 @@ function RowsTableBody({ caption, rows, selfId }: { caption: string; rows: reado
               </td>
               <td>
                 {row.values.length === 0 ? (
-                  <span className="none">no values</span>
+                  <span className="none">{t("components.rows.no_values")}</span>
                 ) : (
                   <ul className="plain">
                     {row.values.map((measure, index) => (

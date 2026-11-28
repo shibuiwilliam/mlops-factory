@@ -2,8 +2,9 @@ import { useId } from "react";
 import { matchPath, useLocation } from "react-router";
 import { CASE_NAMES } from "../components/CaseList";
 import { InfoChip } from "../components/InfoChip";
+import { useT } from "../i18n/I18nProvider";
 import { DETAIL_PATTERNS } from "../links/resources";
-import { isModelOf, isProject, modelsOf } from "./scope";
+import { isModelOf, isProject, modelsOf, problemText } from "./scope";
 import { useSelection, useSetSelection } from "./useScope";
 
 /**
@@ -15,6 +16,7 @@ import { useSelection, useSetSelection } from "./useScope";
  * value is never sent to the backend.
  */
 export function ScopeBar() {
+  const t = useT();
   const selection = useSelection();
   const set = useSetSelection();
   const location = useLocation();
@@ -23,9 +25,9 @@ export function ScopeBar() {
   const detail = DETAIL_PATTERNS.some((pattern) => matchPath(pattern, location.pathname) !== null);
   const { project, model, problems } = selection;
   return (
-    <section className="scope-bar" aria-label="Project and model" data-testid="scope-bar">
+    <section className="scope-bar" aria-label={t("scope.bar.aria")} data-testid="scope-bar">
       <div className="scope-controls">
-        <label htmlFor={projectId}>Project</label>
+        <label htmlFor={projectId}>{t("scope.bar.project")}</label>
         <InfoChip term="control.project" />
         <select
           id={projectId}
@@ -36,7 +38,7 @@ export function ScopeBar() {
             else set({ project: picked, model: model !== undefined && isModelOf(picked, model) ? model : undefined });
           }}
         >
-          <option value="">All projects</option>
+          <option value="">{t("scope.bar.all_projects")}</option>
           {CASE_NAMES.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -45,7 +47,7 @@ export function ScopeBar() {
         </select>
         {project === undefined ? null : (
           <>
-            <label htmlFor={modelId}>Model</label>
+            <label htmlFor={modelId}>{t("scope.bar.model")}</label>
             <InfoChip term="control.model" />
             <select
               id={modelId}
@@ -55,7 +57,7 @@ export function ScopeBar() {
                 set({ project, model: isModelOf(project, picked) ? picked : undefined });
               }}
             >
-              <option value="">All models of {project}</option>
+              <option value="">{t("scope.bar.all_models", { project })}</option>
               {modelsOf(project).map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -70,14 +72,18 @@ export function ScopeBar() {
         {problems.length === 0 ? null : (
           <div className="notice notice-warn scope-ignored" data-scope-ignored="true">
             <p>
-              Part of the address was ignored; {project === undefined ? "All projects" : `${project}, ${model === undefined ? `All models of ${project}` : model}`} is
-              shown instead.
+              {t("scope.bar.ignored", {
+                shown:
+                  project === undefined
+                    ? t("scope.bar.all_projects")
+                    : `${project}, ${model === undefined ? t("scope.bar.all_models", { project }) : model}`,
+              })}
               <InfoChip term="concept.scope_ignored" />
             </p>
             <ul>
               {problems.map((problem) => (
                 <li key={`${problem.param}-${problem.code}`} data-problem={problem.code}>
-                  {problem.message}
+                  {problemText(problem, t)}
                 </li>
               ))}
             </ul>
@@ -86,7 +92,7 @@ export function ScopeBar() {
       </div>
       {detail && project !== undefined ? (
         <p className="scope-detail" role="note" data-scope-detail="true">
-          This detail is addressed by its id and is not filtered by Project.
+          {t("scope.bar.detail")}
           <InfoChip term="concept.scope_detail" />
         </p>
       ) : null}

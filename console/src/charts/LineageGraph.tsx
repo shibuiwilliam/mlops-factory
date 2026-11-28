@@ -2,6 +2,8 @@ import type { TermId } from "../glossary";
 import { ChartFrame, DataTable } from "./ChartFrame";
 import { CHART_WIDTH, FONT, FONT_SMALL, arrowHead, fitLabel, pointsOf, type Point } from "./geometry";
 import { MaybeLink, Tip, Txt, internalPath } from "./ui";
+import { useT, type MessageKey, type Translate } from "../i18n";
+import { identifierWords } from "./words";
 
 export interface LineageNode {
   readonly id: string;
@@ -37,8 +39,28 @@ export interface LineageGraphProps {
   emptyText?: string;
 }
 
-export const NOT_RECORDED = "not recorded";
-const NO_STATUS = "status not recorded";
+/** The message of the word for a link of the chain that nothing is recorded for. */
+export const NOT_RECORDED: MessageKey = "charts.not_recorded";
+const NO_STATUS: MessageKey = "charts.lineage.no_status";
+
+/** The words of the kinds of node the console draws; another kind is printed as it is given. */
+const KIND_WORD: Readonly<Record<string, MessageKey>> = {
+  data: "charts.lineage.kind.data",
+  split: "charts.lineage.kind.split",
+  train: "charts.lineage.kind.train",
+  candidate: "charts.lineage.kind.candidate",
+  evaluation: "charts.lineage.kind.evaluation",
+  permit: "charts.lineage.kind.permit",
+  release: "charts.lineage.kind.release",
+  case: "charts.lineage.kind.case",
+  model: "charts.lineage.kind.model",
+  unknown: "charts.lineage.kind.unknown",
+};
+
+function kindWord(t: Translate, kind: string): string {
+  const key = Object.hasOwn(KIND_WORD, kind) ? KIND_WORD[kind] : undefined;
+  return key === undefined ? kind : t(key);
+}
 
 const NODE_W = 116;
 const NODE_H = 54;
@@ -185,6 +207,9 @@ function EdgeView({ from, to, label, ordinal, lane }: { from: Laid; to: Laid; la
  * never given a made-up value.
  */
 export function LineageGraph(props: LineageGraphProps) {
+  const t = useT();
+  const notRecorded = t(NOT_RECORDED);
+  const noStatus = t(NO_STATUS);
   const { all, implicit } = withImplicit(props.nodes, props.edges);
   const { layers, cyclic } = layerOf(
     all.map((n) => n.id),
@@ -196,15 +221,18 @@ export function LineageGraph(props: LineageGraphProps) {
   const height = rows === 0 ? 0 : rows * NODE_H + (rows - 1) * GAP_Y + 4;
   const unrecorded = laid.filter((l) => !l.recorded);
   const hasStatus = laid.some((l) => l.node.status !== undefined);
-  const statusWords = laid.flatMap((l) => (l.node.status === undefined ? [] : [`${l.node.label} ${l.node.status === null ? NO_STATUS : l.node.status.replaceAll("_", " ")}`]));
+  const statusWords = laid.flatMap((l) => (l.node.status === undefined ? [] : [`${l.node.label} ${l.node.status === null ? noStatus : identifierWords(t, l.node.status)}`]));
   const labelOf = (id: string) => byId.get(id)?.node.label ?? id;
 
   const desc = [
-    `Lineage graph with ${laid.length} ${laid.length === 1 ? "node" : "nodes"} and ${props.edges.length} ${props.edges.length === 1 ? "edge" : "edges"}, drawn top to bottom.`,
-    props.edges.map((e) => `${labelOf(e.from)} to ${labelOf(e.to)}${e.label === null || e.label === undefined || e.label === "" ? "" : ` (${e.label})`}`).join("; "),
-    unrecorded.length > 0 ? `${unrecorded.length} ${unrecorded.length === 1 ? "node is" : "nodes are"} ${NOT_RECORDED}, drawn dashed.` : "",
-    statusWords.length > 0 ? `Status as recorded: ${statusWords.join("; ")}.` : "",
-    cyclic ? "The edges contain a cycle: the order of the boxes is a best effort." : "",
+    t("charts.lineage.desc.head", {
+      nodes: t(laid.length === 1 ? "charts.lineage.nodes.one" : "charts.lineage.nodes.other", { n: laid.length }),
+      edges: t(props.edges.length === 1 ? "charts.lineage.edges.one" : "charts.lineage.edges.other", { n: props.edges.length }),
+    }),
+    props.edges.map((e) => `${t("charts.lineage.desc.edge", { from: labelOf(e.from), to: labelOf(e.to) })}${e.label === null || e.label === undefined || e.label === "" ? "" : ` (${e.label})`}`).join("; "),
+    unrecorded.length > 0 ? t(unrecorded.length === 1 ? "charts.lineage.desc.unrecorded.one" : "charts.lineage.desc.unrecorded.other", { n: unrecorded.length }) : "",
+    statusWords.length > 0 ? t("charts.lineage.desc.status", { list: statusWords.join("; ") }) : "",
+    cyclic ? t("charts.lineage.desc.cycle") : "",
   ]
     .filter((part) => part !== "")
     .join(" ");
@@ -212,31 +240,31 @@ export function LineageGraph(props: LineageGraphProps) {
   const table = (
     <>
       <DataTable
-        caption={`${props.title}: the nodes`}
-        columns={["Node", "Kind", "Reference", "Recorded", ...(hasStatus ? ["Status"] : [])]}
+        caption={t("charts.lineage.caption_nodes", { title: props.title })}
+        columns={[t("charts.lineage.col.node"), t("charts.lineage.col.kind"), t("charts.lineage.col.reference"), t("charts.lineage.col.recorded"), ...(hasStatus ? [t("charts.lineage.col.status")] : [])]}
         rows={laid.map((l) => ({
           key: l.node.id,
           cells: [
             <MaybeLink key="n" to={l.node.to} label={l.node.label}>
               {l.node.label}
             </MaybeLink>,
-            <td key="k">{l.node.kind}</td>,
+            <td key="k">{kindWord(t, l.node.kind)}</td>,
             // the same words as the picture: a node that is not recorded has no reference to show, one without a reference says so
             <td key="r" className={!l.recorded || l.node.ref === null || l.node.ref === undefined || l.node.ref === "" ? "none" : undefined}>
-              {!l.recorded ? NOT_RECORDED : l.node.ref === null || l.node.ref === undefined || l.node.ref === "" ? "no reference" : l.node.ref}
+              {!l.recorded ? notRecorded : l.node.ref === null || l.node.ref === undefined || l.node.ref === "" ? t("charts.lineage.no_reference") : l.node.ref}
             </td>,
             <td key="d" data-recorded={l.recorded ? "yes" : "no"}>
-              {l.recorded ? "recorded" : NOT_RECORDED}
+              {l.recorded ? t("charts.lineage.recorded") : notRecorded}
             </td>,
             ...(hasStatus
               ? [
                   l.node.status === undefined ? (
                     <td key="s" className="none" data-node-status={l.node.id}>
-                      no status for this kind
+                      {t("charts.lineage.no_status_kind")}
                     </td>
                   ) : (
                     <td key="s" className={l.node.status === null ? "none" : undefined} data-node-status={l.node.id}>
-                      {l.node.status === null ? NO_STATUS : l.node.status.replaceAll("_", " ")}
+                      {l.node.status === null ? noStatus : identifierWords(t, l.node.status)}
                     </td>
                   ),
                 ]
@@ -245,15 +273,15 @@ export function LineageGraph(props: LineageGraphProps) {
         }))}
       />
       <DataTable
-        caption={`${props.title}: the edges`}
-        columns={["From", "To", "Label"]}
+        caption={t("charts.lineage.caption_edges", { title: props.title })}
+        columns={[t("charts.lineage.col.from"), t("charts.lineage.col.to"), t("charts.lineage.col.label")]}
         rows={props.edges.map((e, i) => ({
           key: `${e.from}>${e.to}#${i}`,
           cells: [
             labelOf(e.from),
             <td key="t">{labelOf(e.to)}</td>,
             <td key="l" className={e.label === null || e.label === undefined || e.label === "" ? "none" : undefined}>
-              {e.label === null || e.label === undefined || e.label === "" ? "no label" : e.label}
+              {e.label === null || e.label === undefined || e.label === "" ? t("charts.lineage.no_label") : e.label}
             </td>,
           ],
         }))}
@@ -265,20 +293,20 @@ export function LineageGraph(props: LineageGraphProps) {
   const notes = (
     <>
       <p className="hint chart-key" data-chart-key="true">
-        Solid box: recorded. Dashed box: {NOT_RECORDED}. Arrow: from what was used to what was made.
+        {t("charts.lineage.key")}
       </p>
       {linked.length > 0 ? (
-        <ul className="plain chart-links" data-chart-links="true" aria-label="Open a node">
+        <ul className="plain chart-links" data-chart-links="true" aria-label={t("charts.lineage.open_node")}>
           {linked.map((l) => (
             <li key={l.node.id}>
-              <MaybeLink to={l.node.to} label={`${l.node.label} (${l.node.kind})`}>
-                {l.node.label} ({l.node.kind})
+              <MaybeLink to={l.node.to} label={`${l.node.label} (${kindWord(t, l.node.kind)})`}>
+                {l.node.label} ({kindWord(t, l.node.kind)})
               </MaybeLink>
             </li>
           ))}
         </ul>
       ) : null}
-      {cyclic ? <p className="notice notice-warn">The recorded edges contain a cycle, so the boxes are not in a clean order.</p> : null}
+      {cyclic ? <p className="notice notice-warn">{t("charts.lineage.cycle_notice")}</p> : null}
     </>
   );
 
@@ -307,17 +335,17 @@ export function LineageGraph(props: LineageGraphProps) {
         );
       })}
       {laid.map((l) => {
-        const kind = fitLabel(l.node.kind, NODE_W - 12, FONT_SMALL);
+        const kind = fitLabel(kindWord(t, l.node.kind), NODE_W - 12, FONT_SMALL);
         const label = fitLabel(l.node.label, NODE_W - 12, FONT);
         const ref = l.node.ref === null || l.node.ref === undefined || l.node.ref === "" ? null : l.node.ref;
         const refFit = fitLabel(ref ?? "", NODE_W - 12, FONT_SMALL);
         const isLinked = internalPath(l.node.to) !== null;
         const status = l.node.status;
-        const statusText = status === undefined ? "" : status === null ? NO_STATUS : status.replaceAll("_", " ");
+        const statusText = status === undefined ? "" : status === null ? noStatus : identifierWords(t, status);
         const statusFit = status === undefined ? null : fitLabel(statusText, NODE_W - 12, FONT_SMALL);
         return (
           <g key={l.node.id} data-node={l.node.id} data-recorded={l.recorded ? "yes" : "no"} {...(isLinked ? { "data-linked": "true" } : {})}>
-            <Tip>{`${l.node.label} (${l.node.kind})${l.recorded ? (ref === null ? "" : `: ${ref}`) : `: ${NOT_RECORDED}`}`}</Tip>
+            <Tip>{`${l.node.label} (${kindWord(t, l.node.kind)})${l.recorded ? (ref === null ? "" : `: ${ref}`) : `: ${notRecorded}`}`}</Tip>
             <rect className={l.recorded ? "chart-node" : "chart-node chart-node-missing"} x={l.x} y={l.y} width={NODE_W} height={NODE_H} rx={4} />
             <Txt className="chart-kind" x={l.x + 6} y={l.y + 13}>
               {kind.text}
@@ -326,7 +354,7 @@ export function LineageGraph(props: LineageGraphProps) {
               {label.text}
             </Txt>
             <Txt className={l.recorded && ref !== null ? "chart-value-small" : "chart-gap-text"} x={l.x + 6} y={l.y + (status === undefined ? 46 : 38)} data-node-ref={l.node.id}>
-              {!l.recorded ? NOT_RECORDED : ref === null ? "no reference" : refFit.text}
+              {!l.recorded ? notRecorded : ref === null ? t("charts.lineage.no_reference") : refFit.text}
             </Txt>
             {status === undefined ? null : (
               <Txt className={status === null ? "chart-gap-text" : "chart-value-small"} x={l.x + 6} y={l.y + 50} data-node-status={l.node.id}>

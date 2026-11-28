@@ -1,0 +1,94 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K10",
+  "kind": "verify",
+  "task_spec_digest": "sha256:f4eab49a8f04786a402d82364e8a2fd3edda9a510f9d5d6cc1d55556aaa56b4c",
+  "source_digest": "sha256:d25d0b28bf84eb0dd2f5968c3c5cb20fd2d7f1fdd1ddf2f14cadba8bc5fcda4c",
+  "code_digest": "sha256:8fd435ef1f00dc44d91bbe1eda919b583254a92edf9a27a02aee2b35846678ad",
+  "git_head": "94db067f45a468b9599ec51092abdeb0a40731b1",
+  "git_dirty": true,
+  "started_at": "2026-11-27T23:36:34.807792Z",
+  "ended_at": "2026-11-27T23:36:37.847681Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k10_doc_consistency.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k07_m9_docs.py",
+        "tests/unit/test_y27_glossary_en.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp0djvpi8r/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.642,
+      "log_ref": ".factory/evidence/K10/logs/20261127T233634807792-11220bf0-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K10-S1",
+      "status": "pass",
+      "tests_matched": 98,
+      "tests_passed": 98,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K10-S2",
+      "status": "pass",
+      "tests_matched": 754,
+      "tests_passed": 754,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 2.881,
+    "cpu_seconds": 8.074,
+    "tests": 852.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k10_doc_consistency.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k07_m9_docs.py",
+        "tests/unit/test_y27_glossary_en.py",
+        "tests/unit/test_y13_glossary_sources.py",
+        "tests/unit/test_docs_layout.py"
+      ],
+      "run": [
+        "tests/unit/test_k10_doc_consistency.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k07_m9_docs.py",
+        "tests/unit/test_y27_glossary_en.py"
+      ],
+      "narrowed": [],
+      "dropped": [
+        "tests/unit/test_y13_glossary_sources.py",
+        "tests/unit/test_docs_layout.py"
+      ]
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K10/verify-20261127T233637847681Z-b6a1e22f.json"
+}

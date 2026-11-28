@@ -1,7 +1,8 @@
 import { NotProjectScoped } from "../scope/NotProjectScoped";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useMe } from "../api/me";
 import { useApi } from "../api/context";
+import { sayMsg } from "../api/errors";
 import { HOLD_REASONS, PATTERNS, REJECT_REASONS, reasonProblem } from "../api/operations";
 import { useKillSwitch, usePermits } from "../api/queries";
 import { ActionPanel, type FieldSpec, type OperationOutcome, type Values } from "../components/ActionPanel";
@@ -13,25 +14,59 @@ import { DisabledReason } from "../components/OperationsBar";
 import { PagedRowsPanel } from "../components/PagedRowsPanel";
 import { measuredWord } from "../components/measure";
 import { usePageState } from "../components/usePage";
+import { useT, type MessageKey, type Translate } from "../i18n";
 
-const REASON: FieldSpec = {
-  name: "reason",
-  label: "Reason",
-  term: "field.reason_text",
-  kind: "text",
-  maxLength: 200,
-  check: (value) => reasonProblem(value),
-  hint: "One plain line (3 to 200 characters). It is written to the audit log.",
-};
+function reasonField(t: Translate): FieldSpec {
+  return {
+    name: "reason",
+    label: t("views.operations.reason.label"),
+    term: "field.reason_text",
+    kind: "text",
+    maxLength: 200,
+    check: (value) => {
+      const problem = reasonProblem(value);
+      return problem === null ? null : sayMsg(problem, t);
+    },
+    hint: t("views.operations.reason.hint"),
+  };
+}
 
-function reasonCodeProblem(value: string, values: Values): string | null {
+function reasonCodeProblem(t: Translate, value: string, values: Values): string | null {
   const allowed: readonly string[] = values.action === "hold" ? HOLD_REASONS : REJECT_REASONS;
-  return allowed.includes(value) ? null : `a ${values.action ?? "hold"} takes one of: ${allowed.join(", ").replaceAll("_", " ")}`;
+  return allowed.includes(value)
+    ? null
+    : t("views.operations.reason_code.problem", {
+        action: values.action ?? "hold",
+        allowed: allowed.join(", ").replaceAll("_", " "),
+      });
 }
 
+/** What a person typed (the reason of an operation): a value, not console text. */
 function Quote({ children }: { children: ReactNode }) {
-  return <q className="quoted">{children}</q>;
+  return (
+    <q className="quoted" data-i18n-skip>
+      {children}
+    </q>
+  );
 }
+
+/** The name of this screen in the table of screens that have no chart. */
+const SCREEN = "Operations";
+
+const SLOT = "\u0001";
+
+/**
+ * A message with values that are elements (an id in `<code>`, a name in `<strong>`): the message names each as
+ * `{name}`, so the order of the words is the language's own, and the element is put where the name stood.
+ */
+function rich(t: Translate, key: MessageKey, nodes: Readonly<Record<string, ReactNode>>): ReactNode {
+  const params = Object.fromEntries(Object.keys(nodes).map((name) => [name, `${SLOT}${name}${SLOT}`]));
+  const text = (t as (key: MessageKey, params: Record<string, string>) => string)(key, params);
+  return text.split(SLOT).map((part, i) => (i % 2 === 0 ? part : <Fragment key={i}>{nodes[part]}</Fragment>));
+}
+
+/** The command a permit is issued with: a command, shown as it is typed in either language. */
+const PERMIT_COMMAND = "factory permit ...";
 
 /**
  * Operations (Y06; open since Y20/Y22, ADR-0073): stop and resume the kill switch, cancel a job or a workflow, hold
@@ -43,6 +78,8 @@ function Quote({ children }: { children: ReactNode }) {
  * shown (read-only); issuing and revoking one is done with `factory permit` or on the :8200 review screen.
  */
 export function Operations() {
+  const t = useT();
+  const REASON = reasonField(t);
   const api = useApi();
   const me = useMe();
   // the outcome of the last operation: kept here, because the panel that sent it can be replaced (Stop <-> Resume)
@@ -58,26 +95,21 @@ export function Operations() {
   const lockedReason: ReactNode | undefined =
     profile === undefined
       ? me.isError
-        ? "Operations are disabled: who they would run as could not be read."
-        : "Operations are disabled until the console says who they run as."
+        ? t("views.operations.locked.read_failed")
+        : t("views.operations.locked.pending")
       : profile.can_operate
         ? undefined
         : <DisabledReason me={profile} />;
   return (
     <section aria-labelledby="operations-title">
       <Heading level={2} id="operations-title" term="screen.operations">
-        Operations
+        {t("views.operations.title")}
       </Heading>
       <p className="hint">
-        {runsAs !== undefined
-          ? "Operations are open: anyone who can reach this port can run them."
-          : "Operations are not available on this console: it has no operating actor, so every control is disabled."}{" "}
-        Each one shows what it will do, asks you to confirm, runs as the console&apos;s operating actor, is decided by
-        the operation policy and is written to the audit log. Contracts, evaluation criteria, approval policy and
-        budget caps cannot be changed here.
+        {runsAs !== undefined ? t("views.operations.open") : t("views.operations.not_available")} {t("views.operations.each_one")}
       </p>
-      <NotChartedNote of="Operations" />
-      {me.isPending ? <p role="status">Checking who operations run as…</p> : null}
+      <NotChartedNote of={SCREEN} />
+      {me.isPending ? <p role="status">{t("views.operations.checking")}</p> : null}
       {me.isError && profile === undefined ? (
         <ErrorPanel
           error={me.error}
@@ -101,17 +133,15 @@ export function Operations() {
       )}
       <section aria-labelledby="ops-kill-title" className="panel" data-group="kill-switch">
         <Heading level={3} id="ops-kill-title" term="concept.kill_switch">
-          Kill switch
+          {t("views.operations.kill.heading")}
         </Heading>
-        <NotProjectScoped
-          what={(p) => `The kill switch is one flag for the whole factory, not limited to ${p}: Stop and Resume apply to every project.`}
-        />
+        <NotProjectScoped what={(p) => t("views.operations.kill.scope", { project: p })} />
         <p data-kill-state={switchWord ?? "unknown"}>
           {switchWord === "set"
-            ? "The kill switch is set."
+            ? t("views.operations.kill.set")
             : switchWord === "clear"
-              ? "The kill switch is clear."
-              : "The kill switch state is unknown (it could not be read or is not measured)."}
+              ? t("views.operations.kill.clear")
+              : t("views.operations.kill.unknown")}
         </p>
         {switchWord === "set" ? (
           <ActionPanel
@@ -120,20 +150,20 @@ export function Operations() {
             lockedReason={lockedReason}
             runsAs={runsAs}
             onOutcome={setLast}
-            title="Resume"
+            title={t("views.operations.resume.title")}
             term="operation.resume"
             tag="resume"
-            intro="Clears the kill switch. Work that the stop cancelled is not restarted."
+            intro={t("views.operations.resume.intro")}
             fields={[REASON]}
             impact={(v) => (
               <>
-                <NotProjectScoped what={(p) => `Resume is factory-wide, not limited to ${p}: new work is accepted again for every project.`} />
+                <NotProjectScoped what={(p) => t("views.operations.resume.scope", { project: p })} />
                 <p>
-                  Clears the kill switch: new work is accepted again. Reason: <Quote>{v.reason}</Quote>
+                  {t("views.operations.resume.impact")} {t("views.operations.reason.is")} <Quote>{v.reason}</Quote>
                 </p>
               </>
             )}
-            actionLabel="Resume"
+            actionLabel={t("views.operations.resume.action")}
             execute={(v, requestId) => api.resumeKillSwitch({ request_id: requestId, reason: (v.reason ?? "").trim() })}
           />
         ) : (
@@ -143,26 +173,21 @@ export function Operations() {
             lockedReason={lockedReason}
             runsAs={runsAs}
             onOutcome={setLast}
-            title="Stop"
+            title={t("views.operations.stop.title")}
             term="operation.stop"
             tag="stop"
-            intro="Sets the kill switch and stops the active jobs. Resuming is a separate operation."
+            intro={t("views.operations.stop.intro")}
             fields={[REASON]}
             impact={(v) => (
               <>
-                <NotProjectScoped
-                  what={(p) => `Stop is factory-wide, not limited to ${p}: the active jobs of every project are stopped and new work is refused for every project.`}
-                />
+                <NotProjectScoped what={(p) => t("views.operations.stop.scope", { project: p })} />
+                <p>{t("views.operations.stop.impact")}</p>
                 <p>
-                  Sets the kill switch now. Every active job is stopped (only processes the ledger proves to be ours;
-                  anything else is marked lost and left running) and new work is refused until someone resumes.
-                </p>
-                <p>
-                  Reason: <Quote>{v.reason}</Quote>
+                  {t("views.operations.reason.is")} <Quote>{v.reason}</Quote>
                 </p>
               </>
             )}
-            actionLabel="Stop everything"
+            actionLabel={t("views.operations.stop.action")}
             execute={(v, requestId) => api.stopKillSwitch({ request_id: requestId, reason: (v.reason ?? "").trim() })}
           />
         )}
@@ -170,36 +195,40 @@ export function Operations() {
 
       <section aria-labelledby="ops-cancel-title" className="panel" data-group="cancel">
         <Heading level={3} id="ops-cancel-title" term="concept.cancel">
-          Cancel
+          {t("views.operations.cancel.heading")}
         </Heading>
-        <NotProjectScoped
-          what={(p) => `A job id or a workflow id names one job or workflow of any project; it is not limited to ${p}.`}
-        />
+        <NotProjectScoped what={(p) => t("views.operations.cancel.scope", { project: p })} />
         <ActionPanel
           id="ops-cancel-job"
           lockedReason={lockedReason}
           runsAs={runsAs}
             onOutcome={setLast}
-          title="Cancel a job"
+          title={t("views.operations.cancel_job.title")}
           term="operation.cancel_job"
           tag="job"
-          intro="Cancels one ledger job. A running job is stopped only when the ledger proves the process is ours."
+          intro={t("views.operations.cancel_job.intro")}
           fields={[
-            { name: "job_id", label: "Job id", term: "field.job_id", kind: "text", pattern: PATTERNS.jobId, hint: "job- and 16 hex characters", maxLength: 40 },
+            {
+              name: "job_id",
+              label: t("views.operations.cancel_job.id_label"),
+              term: "field.job_id",
+              kind: "text",
+              pattern: PATTERNS.jobId,
+              hint: t("views.operations.cancel_job.id_hint"),
+              maxLength: 40,
+            },
             REASON,
           ]}
           impact={(v) => (
             <>
-              <NotProjectScoped what={(p) => `This job is named by its id; it is not limited to ${p}.`} />
+              <NotProjectScoped what={(p) => t("views.operations.cancel_job.scope", { project: p })} />
+              <p>{rich(t, "views.operations.cancel_job.impact", { job: <code>{v.job_id}</code> })}</p>
               <p>
-                Cancels job <code>{v.job_id}</code>. A job that has already ended is left as it is.
-              </p>
-              <p>
-                Reason: <Quote>{v.reason}</Quote>
+                {t("views.operations.reason.is")} <Quote>{v.reason}</Quote>
               </p>
             </>
           )}
-          actionLabel="Cancel the job"
+          actionLabel={t("views.operations.cancel_job.action")}
           execute={(v, requestId) =>
             api.cancelJob({ request_id: requestId, reason: (v.reason ?? "").trim(), job_id: (v.job_id ?? "").trim() })
           }
@@ -209,34 +238,32 @@ export function Operations() {
           lockedReason={lockedReason}
           runsAs={runsAs}
             onOutcome={setLast}
-          title="Cancel a workflow"
+          title={t("views.operations.cancel_workflow.title")}
           term="operation.cancel_workflow"
           tag="workflow"
-          intro="Asks Temporal to cancel one pipeline workflow: its running stage gets SIGTERM, a grace period, then SIGKILL, and the outputs are quarantined."
+          intro={t("views.operations.cancel_workflow.intro")}
           fields={[
             {
               name: "workflow_id",
-              label: "Workflow id",
+              label: t("views.operations.cancel_workflow.id_label"),
               term: "field.workflow_id",
               kind: "text",
               pattern: PATTERNS.workflowId,
-              hint: "pipeline-<case>-<digits>",
+              hint: t("views.operations.cancel_workflow.id_hint"),
               maxLength: 80,
             },
             REASON,
           ]}
           impact={(v) => (
             <>
-              <NotProjectScoped what={(p) => `This workflow is named by its id; it is not limited to ${p}.`} />
+              <NotProjectScoped what={(p) => t("views.operations.cancel_workflow.scope", { project: p })} />
+              <p>{rich(t, "views.operations.cancel_workflow.impact", { workflow: <code>{v.workflow_id}</code> })}</p>
               <p>
-                Requests cancellation of workflow <code>{v.workflow_id}</code>. A workflow that is not running is left as it is.
-              </p>
-              <p>
-                Reason: <Quote>{v.reason}</Quote>
+                {t("views.operations.reason.is")} <Quote>{v.reason}</Quote>
               </p>
             </>
           )}
-          actionLabel="Cancel the workflow"
+          actionLabel={t("views.operations.cancel_workflow.action")}
           execute={(v, requestId) =>
             api.cancelWorkflow({
               request_id: requestId,
@@ -249,72 +276,89 @@ export function Operations() {
 
       <section aria-labelledby="ops-permit-title" className="panel" data-group="permits">
         <Heading level={3} id="ops-permit-title" term="concept.permit">
-          Release permits
+          {t("views.operations.permits.heading")}
         </Heading>
         <p className="notice notice-info" role="note" data-permit-note="true">
-          Release permits are view-only here. A permit is issued and revoked with the CLI (<code>factory permit ...</code>)
-          or on the review screen (:8200), each with its own authentication; the console has no control for either.
+          {rich(t, "views.operations.permits.note", { command: <code>{PERMIT_COMMAND}</code> })}
         </p>
         <PagedRowsPanel
           id="ops-permit-list"
           term="concept.permit"
-          title="Permits"
+          title={t("views.operations.permits.title")}
           query={permits}
           page={pmPage}
-          note="Permit ids and their status are read from the same source as the Release view."
+          note={t("views.operations.permits.list_note")}
         />
       </section>
 
       <section aria-labelledby="ops-review-title" className="panel" data-group="review">
         <Heading level={3} id="ops-review-title" term="concept.review_queue">
-          Review queue
+          {t("views.operations.review.heading")}
         </Heading>
-        <NotProjectScoped what={(p) => `An item id names one review item of any project; it is not limited to ${p}.`} />
+        <NotProjectScoped what={(p) => t("views.operations.review.scope", { project: p })} />
         <ActionPanel
           id="ops-review-decide"
           lockedReason={lockedReason}
           runsAs={runsAs}
             onOutcome={setLast}
-          title="Hold or reject an item"
+          title={t("views.operations.review.title")}
           term="operation.review_decide"
           tag="review"
-          intro="Open the item on the review screen (:8200) first: the console shows no input and takes no label, so labelling, correcting and second reviews stay there. The review role is checked for the operating actor."
+          intro={t("views.operations.review.intro")}
           fields={[
-            { name: "item_id", label: "Item id", term: "field.item_id", kind: "text", pattern: PATTERNS.itemId, hint: "ri- and 24 hex characters", maxLength: 40 },
+            {
+              name: "item_id",
+              label: t("views.operations.review.item_label"),
+              term: "field.item_id",
+              kind: "text",
+              pattern: PATTERNS.itemId,
+              hint: t("views.operations.review.item_hint"),
+              maxLength: 40,
+            },
             {
               name: "expected_revision",
-              label: "Revision you saw",
+              label: t("views.operations.review.revision_label"),
               term: "field.expected_revision",
               kind: "number",
               pattern: /^\d{1,5}$/,
-              hint: "the item's revision on the review screen (0 for a new item)",
+              hint: t("views.operations.review.revision_hint"),
               maxLength: 5,
             },
-            { name: "action", label: "Decision", term: "field.review_decision", kind: "select", options: ["hold", "reject"] },
+            {
+              name: "action",
+              label: t("views.operations.review.decision_label"),
+              term: "field.review_decision",
+              kind: "select",
+              options: ["hold", "reject"],
+            },
             {
               name: "reason",
-              label: "Reason code",
+              label: t("views.operations.review.code_label"),
               term: "field.review_reason_code",
               kind: "select",
               options: [...HOLD_REASONS, ...REJECT_REASONS],
-              check: reasonCodeProblem,
+              check: (value, values) => reasonCodeProblem(t, value, values),
             },
           ]}
           impact={(v) => (
             <>
-              <NotProjectScoped what={(p) => `This item is named by its id; it is not limited to ${p}.`} />
+              <NotProjectScoped what={(p) => t("views.operations.review.item_scope", { project: p })} />
               <p>
-                Records the decision <strong>{v.action}</strong> for item <code>{v.item_id}</code> (revision {v.expected_revision}) with the
-                reason code <strong>{(v.reason ?? "").replaceAll("_", " ")}</strong>.{" "}
-                {v.action === "hold" ? "The item stays in the queue." : "The item leaves the labelling queue."}
+                {rich(t, "views.operations.review.impact", {
+                  action: <strong data-i18n-skip>{v.action}</strong>,
+                  item: <code>{v.item_id}</code>,
+                  revision: v.expected_revision ?? "",
+                  reason: <strong data-i18n-skip>{(v.reason ?? "").replaceAll("_", " ")}</strong>,
+                })}{" "}
+                {v.action === "hold" ? t("views.operations.review.hold_effect") : t("views.operations.review.reject_effect")}
               </p>
             </>
           )}
-          actionLabel="Record the decision"
+          actionLabel={t("views.operations.review.action")}
           execute={(v, requestId) => {
             const action = v.action === "reject" ? "reject" : "hold";
             const reason = [...HOLD_REASONS, ...REJECT_REASONS].find((r) => r === v.reason);
-            if (reason === undefined) return Promise.reject(new Error("the reason code is not one of the choices"));
+            if (reason === undefined) return Promise.reject(new Error(t("views.operations.review.bad_code")));
             return api.decideReview({
               request_id: requestId,
               item_id: (v.item_id ?? "").trim(),

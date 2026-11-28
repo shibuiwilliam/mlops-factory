@@ -1,5 +1,6 @@
 import type { Row, Scope } from "../../api/client";
 import { CASE_NAMES } from "../../components/CaseList";
+import { useT } from "../../i18n";
 import { operationEventsOf, routeProblemOf, routeSlotsOf } from "../adapters";
 import { BlueGreenDiagram } from "../BlueGreenDiagram";
 import { StateTimeline } from "../StateTimeline";
@@ -23,6 +24,7 @@ const narrowedToModel = (scope: Scope | undefined): boolean =>
  * on another port is not placed: it is counted.
  */
 export function RouteDiagrams({ rows, level = 4, scope }: { rows: readonly Row[]; level?: 3 | 4; scope?: Scope | undefined }) {
+  const t = useT();
   const byModel = narrowedToModel(scope);
   const cases = CASE_NAMES.map((name) => ({ name, rows: rows.filter((row) => row.dimensions.case === name) })).filter((entry) => entry.rows.length > 0);
   const routed = cases.filter((entry) => hasRoute(entry.rows));
@@ -34,17 +36,17 @@ export function RouteDiagrams({ rows, level = 4, scope }: { rows: readonly Row[]
     <div data-placed="route-diagrams">
       {routed.length === 0 ? (
         <BlueGreenDiagram
-          title="Route: Blue and Green slots"
+          title={t("charts.routes.title")}
           term="concept.chart_route"
           level={level}
           slots={[]}
           ab={null}
           emptyText={
             unreadable.length > 0
-              ? "No route could be drawn: a route document could not be read (see below), and no other case has a published route."
+              ? t("charts.routes.empty_unreadable")
               : byModel
-                ? `No route for the selected model is in this response (${scope?.project ?? "the project"} / ${scope?.model ?? "the model"}), so there is no slot to draw.`
-                : "No case has a published route, so there is no slot to draw."
+                ? t("charts.routes.empty_model", { project: scope?.project ?? t("charts.routes.the_project"), model: scope?.model ?? t("charts.routes.the_model") })
+                : t("charts.routes.empty_none")
           }
         />
       ) : (
@@ -53,28 +55,35 @@ export function RouteDiagrams({ rows, level = 4, scope }: { rows: readonly Row[]
           return (
             <div key={entry.name} data-route-case={entry.name}>
               <BlueGreenDiagram
-                title={`Route of ${entry.name}`}
+                title={t("charts.routes.title_case", { case: entry.name })}
                 term="concept.chart_route"
                 level={level}
                 slots={placed.slots}
                 routeGeneration={placed.routeGeneration}
                 ab={null}
-                emptyText="The route's upstream is not a default Blue or Green port, so the slot cannot be told."
+                emptyText={t("charts.routes.empty_port")}
               />
               {hasCurrent(entry.rows) ? null : (
                 <p className="hint" data-route-current-missing={entry.name}>
-                  The current release of this route is not in this response{byModel ? ": it is not for the selected model, so only the retained release" : ", so only the retained release"}
-                  {placed.slots.length === 1 ? " is" : "s are"} drawn (the route generation is not recorded here).
+                  {t(
+                    byModel
+                      ? placed.slots.length === 1
+                        ? "charts.routes.current_missing.model.one"
+                        : "charts.routes.current_missing.model.other"
+                      : placed.slots.length === 1
+                        ? "charts.routes.current_missing.plain.one"
+                        : "charts.routes.current_missing.plain.other",
+                  )}
                 </p>
               )}
               {placed.otherPort > 0 ? (
                 <p className="hint" data-chart-unplaced="other-port">
-                  {placed.otherPort} release{placed.otherPort === 1 ? "" : "s"} of this route {placed.otherPort === 1 ? "is" : "are"} not placed: the slot is told by the default ports (Blue 8101, Green 8102) and the route names another port.
+                  {t(placed.otherPort === 1 ? "charts.routes.other_port.one" : "charts.routes.other_port.other", { n: placed.otherPort })}
                 </p>
               ) : null}
               {placed.sharedPort > 0 ? (
                 <p className="hint" data-chart-unplaced="shared-port">
-                  {placed.sharedPort} release{placed.sharedPort === 1 ? "" : "s"} of this route {placed.sharedPort === 1 ? "shares its" : "share their"} port with the release already placed, and the route document records no slot to tell them apart: {placed.sharedPort === 1 ? "it is" : "they are"} not placed (see the table).
+                  {t(placed.sharedPort === 1 ? "charts.routes.shared_port.one" : "charts.routes.shared_port.other", { n: placed.sharedPort })}
                 </p>
               ) : null}
             </div>
@@ -83,17 +92,26 @@ export function RouteDiagrams({ rows, level = 4, scope }: { rows: readonly Row[]
       )}
       {unreadable.length > 0 ? (
         <p className="notice notice-unreadable" role="note" data-route-problem="unreadable" data-chart-unrouted="unreadable">
-          The route document of {unreadable.join(", ")} could not be read: no diagram can be drawn for {unreadable.length === 1 ? "it" : "them"} (this is not &quot;no route is published&quot;).
+          {t(unreadable.length === 1 ? "charts.routes.unreadable.one" : "charts.routes.unreadable.other", { names: unreadable.join(", ") })}
         </p>
       ) : null}
       {notInResponse.length > 0 ? (
         <p className="hint" data-route-problem="not_in_response" data-chart-unrouted="not_in_response">
-          This response has no current route row for {notInResponse.join(", ")}{byModel ? " under the selected model" : ""}: no diagram is drawn for {notInResponse.length === 1 ? "it" : "them"}, and this does not say that no route is published.
+          {t(
+            byModel
+              ? notInResponse.length === 1
+                ? "charts.routes.not_in_response.model.one"
+                : "charts.routes.not_in_response.model.other"
+              : notInResponse.length === 1
+                ? "charts.routes.not_in_response.plain.one"
+                : "charts.routes.not_in_response.plain.other",
+            { names: notInResponse.join(", ") },
+          )}
         </p>
       ) : null}
       {absent.length > 0 ? (
         <p className="hint" data-route-problem="absent" data-chart-unrouted="absent">
-          No route is published for {absent.join(", ")}: no diagram is drawn for {absent.length === 1 ? "it" : "them"}.
+          {t(absent.length === 1 ? "charts.routes.absent.one" : "charts.routes.absent.other", { names: absent.join(", ") })}
         </p>
       ) : null}
     </div>
@@ -102,18 +120,19 @@ export function RouteDiagrams({ rows, level = 4, scope }: { rows: readonly Row[]
 
 /** The operations that name a release, newest first (the order the API gives), as a timeline of the last state each recorded. */
 export function ReleaseTimeline({ operations }: { operations: readonly Row[] | null }) {
+  const t = useT();
   const rows = operations ?? [];
   const shown = rows.slice(0, MAX_TIMELINE);
   return (
     <div data-placed="release-timeline">
       <StateTimeline
-        title="Operations that name this release"
+        title={t("charts.routes.timeline_title")}
         term="concept.chart_release_timeline"
         level={4}
-        events={operationEventsOf(shown)}
-        emptyText={operations === null ? "The operations could not be read, so nothing is said about them." : "No operation names this release."}
+        events={operationEventsOf(t, shown)}
+        emptyText={operations === null ? t("charts.routes.timeline_unreadable") : t("charts.routes.timeline_empty")}
       />
-      <CapNote shown={shown.length} total={rows.length} what="operations (newest first)" />
+      <CapNote shown={shown.length} total={rows.length} what={t("charts.cap.what.operations")} />
     </div>
   );
 }

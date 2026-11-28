@@ -1,5 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { OPTIMISM, REQUEST_A, WORKFLOW_ID, experimentDetail, linkWorld, notMeasured, readRoutes, search } from "../testFixtures";
 
@@ -83,4 +85,72 @@ describe("ExperimentDetail", () => {
     expect(document.querySelectorAll("[data-unreadable]")).toHaveLength(2);
     expect(document.body.textContent).not.toContain("The dashboard has no budget row");
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const path = `/experiments/${fx.REQUEST_A}`;
+const world = (over: Parameters<typeof fx.experimentDetail>[1] = {}) => ({
+  ...fx.readRoutes(),
+  ...fx.linkWorld(),
+  [`GET /api/experiments/${fx.REQUEST_A}`]: () => json(200, fx.experimentDetail(fx.REQUEST_A, over)),
+});
+const states: readonly ScreenState[] = [
+  {
+    name: "the request with its loops, searches, budget and workflows",
+    routes: world(),
+    ready: ["[data-testid='optimism-notice']", "[data-panel='experiment-budget']", "a[data-resource-kind='workflow']"],
+    expected: [
+      "views.experiment_detail.title",
+      "views.experiment_detail.trail_development",
+      "views.experiment_detail.request",
+      "views.experiment_detail.case",
+      "views.experiment_detail.request_state",
+      "views.experiment_detail.created",
+      "views.experiment_detail.updated",
+      "views.search.optimistic_notice",
+      "views.experiment_detail.loops_title",
+      "views.experiment_detail.loops_caption",
+      "views.experiment_detail.searches_title",
+      "views.experiment_detail.budget_title",
+      "views.experiment_detail.budget_caption",
+      "views.experiment_detail.workflows_label",
+    ],
+  },
+  {
+    name: "nothing is on record",
+    routes: world({ loops: [], searches: [], budget: [], workflows: [], request_state: null, case: null }),
+    ready: ["[data-empty='true']"],
+    expected: [
+      "views.experiment_detail.loops_empty",
+      "views.experiment_detail.searches_empty",
+      "views.experiment_detail.budget_empty",
+      "views.experiment_detail.workflows_none",
+      "views.experiment_detail.not_recorded",
+    ],
+  },
+  {
+    name: "the budget and the workflows could not be read",
+    routes: world({ budget: null, workflows: null }),
+    ready: ["[data-unreadable='true']"],
+    expected: ["views.experiment_detail.workflows_unreadable"],
+  },
+  {
+    name: "an id that is not a request",
+    path: "/experiments/Not%20A%20Request",
+    routes: world(),
+    ready: ["[data-kind='invalid']"],
+    expected: [
+      "views.experiment_detail.title",
+      "views.experiment_detail.trail_development",
+      "views.experiment_detail.not_a_request",
+    ],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "ExperimentDetail",
+  sources: ["src/views/ExperimentDetail.tsx"],
+  prefix: "views.experiment_detail.",
+  path,
+  states,
 });

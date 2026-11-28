@@ -211,7 +211,20 @@ test("(1) the explanation chips open with Enter and with Space, are named by ari
   await page.keyboard.press("Enter");
   const note = page.locator("[data-info-popover]");
   await expect(note).toBeVisible();
-  for (const word of ["何が起きるか", "誰が実行できるか", "元に戻せるか", "監査に残るもの"]) await expect(note).toContainText(word);
+  // (the default browser is en-US, so the note is English; M10 made the words language-explicit: the same four facts
+  // are asserted in English here and in Japanese on the same screen loaded with `lang=ja`)
+  for (const word of ["What happens", "Who can run it", "Whether it can be undone", "What is audited"]) await expect(note).toContainText(word);
+  await page.keyboard.press("Escape");
+  await page.goto("/#/operations?lang=ja");
+  const japaneseChip = page.locator('[data-panel="ops-stop"] button[data-info-chip]').first();
+  await expect(japaneseChip).toBeVisible();
+  expect(await chipProblems(page, japaneseChip, "the chip of the Stop operation (lang=ja)")).toEqual([]);
+  await japaneseChip.focus();
+  await page.keyboard.press("Enter");
+  const japaneseNote = page.locator("[data-info-popover]");
+  await expect(japaneseNote).toBeVisible();
+  for (const word of ["何が起きるか", "誰が実行できるか", "元に戻せるか", "監査に残るもの"]) await expect(japaneseNote).toContainText(word);
+  for (const word of ["What happens", "Who can run it"]) await expect(japaneseNote).not.toContainText(word);
   await page.keyboard.press("Escape");
 
   // a chip on a table is the table's legend: it lists the terms of that table

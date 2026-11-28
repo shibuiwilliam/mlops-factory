@@ -1,5 +1,7 @@
 import type { Scope, ScopeQuery, ScopeSection } from "../api/client";
 import { InfoChip } from "../components/InfoChip";
+import { useT } from "../i18n/I18nProvider";
+import type { Translate } from "../i18n/translate";
 import type { TermId } from "../glossary";
 import { useSelection } from "./useScope";
 
@@ -47,9 +49,11 @@ function label(project: string, model: string | null | undefined): string {
 }
 
 /** A selection (or an answer's echo of one) in words: all projects, a project, a project and a model. */
-function asWords(project: string | null | undefined, model: string | null | undefined): string {
-  if (project === null || project === undefined) return model === null || model === undefined ? "all projects" : `all projects / ${model}`;
-  return model === null || model === undefined ? `${project} (all models)` : label(project, model);
+function asWords(project: string | null | undefined, model: string | null | undefined, t: Translate): string {
+  if (project === null || project === undefined) {
+    return model === null || model === undefined ? t("scope.words.all_projects") : t("scope.words.all_projects_model", { model });
+  }
+  return model === null || model === undefined ? t("scope.words.project_all_models", { project }) : label(project, model);
 }
 
 /**
@@ -63,6 +67,7 @@ function asWords(project: string | null | undefined, model: string | null | unde
  *  - `none`: nothing, unless a Project was sent, which means the selection did not reach the answer (a warning).
  */
 export function ScopeNote({ scope, sent }: { scope: Scope; sent?: ScopeQuery | undefined }) {
+  const t = useT();
   const selection = useSelection();
   const asked = sent ?? selection;
   const askedProject = asked.project ?? null;
@@ -72,7 +77,7 @@ export function ScopeNote({ scope, sent }: { scope: Scope; sent?: ScopeQuery | u
     if (askedProject !== null) {
       return (
         <p className="notice notice-warn scope-note" role="note" data-scope="none" data-project={askedProject}>
-          Not filtered: this answer says no Project was applied, although {label(askedProject, askedModel)} is selected.
+          {t("scope.note.none", { selected: label(askedProject, askedModel) })}
           <InfoChip term="concept.scope_unapplied" />
         </p>
       );
@@ -83,8 +88,11 @@ export function ScopeNote({ scope, sent }: { scope: Scope; sent?: ScopeQuery | u
     return (
       <p className="notice notice-error scope-note scope-mismatch" role="alert" data-scope="mismatch" data-applied={scope.applied}>
         <strong>
-          The answer does not match your selection (asked: {asWords(askedProject, askedModel)}, answered: {asWords(scope.project, scope.model)}{" "}
-          [{scope.applied}]); do not trust it.
+          {t("scope.note.mismatch", {
+            asked: asWords(askedProject, askedModel, t),
+            answered: asWords(scope.project, scope.model, t),
+            applied: scope.applied,
+          })}
         </strong>
         <InfoChip term="concept.scope_mismatch" />
       </p>
@@ -94,7 +102,7 @@ export function ScopeNote({ scope, sent }: { scope: Scope; sent?: ScopeQuery | u
     if (selection.project === undefined && askedProject === null) return null;
     return (
       <p className="notice notice-info scope-note scope-global" role="note" data-scope="global" data-project={askedProject ?? selection.project ?? ""}>
-        <strong>全体の情報（Projectで絞られません） / Global: not filtered by Project</strong>
+        <strong>{t("scope.global")}</strong>
         <InfoChip term="concept.scope_global" />
       </p>
     );
@@ -104,14 +112,14 @@ export function ScopeNote({ scope, sent }: { scope: Scope; sent?: ScopeQuery | u
   if (scope.applied === "filtered") {
     return (
       <p className="scope-note scope-filtered" role="note" data-scope="filtered" data-project={project}>
-        Filtered to {named}
+        {t("scope.note.filtered", { named })}
         <InfoChip term="concept.scope_filtered" />
       </p>
     );
   }
   return (
     <p className="scope-note scope-partial" role="note" data-scope="partial" data-project={project}>
-      Filtered to {named}, except:{" "}
+      {t("scope.note.partial", { named })}{" "}
       {scope.unfiltered_sections.map((section) => (
         <span key={section} className="scope-section" data-section={section}>
           {sectionWords(section)}

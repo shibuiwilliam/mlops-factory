@@ -1,0 +1,122 @@
+{
+  "screen.overview": {
+    "term": "Overview",
+    "meaning": "A screen that puts the current state of the whole Factory on one page. You see the profile, budget use, the kill switch, the running processes, and the counts of jobs and requests.",
+    "reading": "Each value carries a status (measured, not measured, refused) and its source. The Freshness row above shows when the answer is from.",
+    "caution": "The display is a copy of what the ledger and the dashboard read; the ledger is the source of truth. A value that cannot be read is shown with its reason, not as 0."
+  },
+  "screen.cases": {
+    "term": "Cases",
+    "meaning": "A screen that lines up, for each of the 6 cases (anomaly, fraud, forecast, recommendation, vision, nlp), the contract, the baseline model, the comparison model and the current candidate.",
+    "reading": "The card of each case shows the contract version and digest, the baseline and comparison models, the number of candidates and the route generation.",
+    "caution": "The candidates shown here are fixed candidates; they do not indicate an evaluation pass or fail or whether deployment is allowed."
+  },
+  "screen.models": {
+    "term": "Models and candidates",
+    "meaning": "The list of fixed candidates. You see, newest first, the digest, the case and model, the Registry version, the inference backend, the Model Card, the state of the explanation and the integrity.",
+    "reading": "Opening a digest moves to the detail of one candidate (Candidate). The Case selection narrows the list to one case.",
+    "caution": "The list reads the records of the candidates; it is not the result of an acceptance evaluation. A candidate with no Model Card or explanation is shown as having none."
+  },
+  "screen.candidate": {
+    "term": "Candidate",
+    "meaning": "The detail of one fixed candidate. It shows, item by item, the digest, the integrity, the case, the Registry version, the inference backend, the Model Card and the state of the explanation.",
+    "reading": "When Integrity is verified, the content of the stored document matches the digest.",
+    "caution": "The integrity check confirms that the stored artifacts match; it does not indicate the quality of the model. No request is sent for an identifier that is not in the form of a digest."
+  },
+  "screen.release": {
+    "term": "Release and deployment",
+    "meaning": "The screen for the state of deployment. You see, per case, the route (Blue/Green slots and the route generation), operations in progress, release records, deploy and rollback operations, permits and A/B experiments.",
+    "reading": "The route shows which slot receives which release, and its generation. A permit status can also be unknown, and in that case it is not treated as valid.",
+    "caution": "This screen is read-only; it has no deploy or rollback operation and no operation to issue or revoke a permit. Blue-Green and A/B are shown as separate states."
+  },
+  "screen.inference": {
+    "term": "Inference",
+    "meaning": "Counts of the inference service's requests, errors, latency and so on, counted from the inference events recorded in the ledger.",
+    "reading": "Each row shows a section and its kind (family), dimensions such as the case and the release, and a value. Errors and quality are in separate sections and are not mixed.",
+    "caution": "Only aggregates are shown; neither inputs nor predictions are displayed. A simulated row is a record of a replay or a simulation and is a different row from live."
+  },
+  "screen.monitoring": {
+    "term": "Monitoring and review",
+    "meaning": "A screen for drift detection results, feedback and label quality, and the number and state of items in the human review queue.",
+    "reading": "Drift is a signal that marks where to start a diagnosis; it distinguishes 6 kinds: quality, input, prediction, label prior, concept and operations.",
+    "caution": "A drift display alone does not start retraining or promotion. Inputs, labels and comments are not shown."
+  },
+  "screen.ledger": {
+    "term": "Ledger",
+    "meaning": "A screen for the control ledger's jobs (id, operation, state), the budget's limit, holds and use, and the queue counts.",
+    "reading": "A job's state is recorded in the flow planned, reserved, running, then succeeded, failed, cancelled or lost.",
+    "caution": "A job's inputs and results are not shown. The ledger being append-only is a property of the application, not protection against outside tampering."
+  },
+  "screen.operations": {
+    "term": "Operations",
+    "meaning": "A screen for setting and clearing the kill switch, cancelling jobs and workflows, and holding or rejecting review items. Permits are view-only.",
+    "reading": "Every operation goes in the order of confirming the impact, showing the actor that runs it, and the confirm button; nothing is sent without confirmation. The result stays in Last operation.",
+    "caution": "Operations are open. Anyone who can reach this console's port from this Mac can run them, as the actor resolved at start-up. The contract, the evaluation criteria, the approval policy and the budget limits cannot be changed here."
+  },
+  "screen.pipelines": {
+    "term": "Pipelines",
+    "meaning": "A screen for each Temporal workflow's stage states, cache hits, durations and peak memory, and the latest run of each case.",
+    "reading": "The stages are in the order validate, split, features, train, predict_dev. A cache hit is a reuse of an earlier result, not new training.",
+    "caution": "The states are based on the ledger's records, not on a query to Temporal. Running is as the ledger records it; it is not a confirmation that the process is alive."
+  },
+  "screen.search": {
+    "term": "Parameter search",
+    "meaning": "The records of parameter search by Optuna. You see the range searched, the parameters and values of each trial, the best value, the chain of adoptions and the reason for stopping.",
+    "reading": "The search value is the primary metric on the dev validation split, and it appears optimistic because it was chosen from many trials.",
+    "caution": "The dev value of a search is optimistic; it is not the result of an acceptance evaluation and is not to be treated alone as an outcome. Acceptance (holdout) values do not appear here."
+  },
+  "screen.development": {
+    "term": "Development loops",
+    "meaning": "A screen for the progress of experiment loops and development loops. It shows hypotheses, trials, attempts, the number of fixes and the reason for stopping.",
+    "reading": "An experiment loop runs hypotheses and trials within the budget; a development loop runs implementation, checks and fixes up to 3 fixes.",
+    "caution": "Stopping a loop is not done on this screen (the operations in Operations also target jobs and workflows, not the loop itself). A column that does not apply is not measured, not 0."
+  },
+  "screen.jobs": {
+    "term": "Inference jobs",
+    "meaning": "A screen for the state and counts of asynchronous inference jobs (/v1/jobs) and batch inference jobs.",
+    "reading": "An asynchronous job is run for inference by a workflow after it is accepted, and its state (queued, running, succeeded and so on) is recorded. A batch shows the number of rows and chunks.",
+    "caution": "The records, the result, the owner and the idempotency key itself are not shown. That the job store does not exist is shown separately from an empty list."
+  },
+  "screen.case_detail": {
+    "term": "Case (detail)",
+    "meaning": "The detail screen of one case. Besides the contract, baseline model, comparison model, current candidate and route generation, it lines up the case's newest candidates, release records, pipeline workflows and experiment loops, each with a link to its detail.",
+    "reading": "You can go back to the list from the breadcrumb above (Cases > case name). Each list shows only the first few, newest first; the whole list is in the link under it (the list narrowed by Project).",
+    "caution": "This is a detail opened by the case's name and is not narrowed by the Project selection. The display is a copy of the records; it does not indicate an evaluation pass or fail or whether deployment is allowed."
+  },
+  "screen.release_detail": {
+    "term": "Release (detail)",
+    "meaning": "The detail screen of one release. It shows the release record (which may not exist), the release's case, candidate and permit, its position in the route (current, retained), and the deploy and rollback operations that name this release, newest first (up to the latest 50).",
+    "reading": "The Route slot shows whether the router is serving this release now (current), is keeping it for an unfinished key (retained), or the route that could be read does not name it (not routed). When the route document cannot be read, or there is no current route, it does not say the release is not named; it shows unknown.",
+    "caution": "A release that only an operation names may have no release record (this is stated). The display is a read of the ledger and the route document; it is not a basis for deciding to deploy."
+  },
+  "screen.permit_detail": {
+    "term": "Permit (detail)",
+    "meaning": "A view-only screen for one release permit (deployment permit). It shows the status (active, used, expired, revoked, not_yet_valid, unknown), the case and candidate, the operation that used it, and the release record it names.",
+    "reading": "The status is decided by the rules of the approval store. A permit whose time cannot be read, or whose use record cannot be fully read, is shown as unknown, not valid.",
+    "caution": "This is view-only; there is no operation to issue or revoke a permit. Issuing and revoking are done with the CLI (factory permit) and on the review screen at :8200, each under its own authentication."
+  },
+  "screen.workflow_detail": {
+    "term": "Pipeline workflow (detail)",
+    "meaning": "The detail screen of one pipeline workflow (its latest run). Besides the same items as the card on the Pipelines screen (state, stages, cache hits, durations, memory), it shows the jobs the stages ran and the links to the improvement requests that ran trials in this workflow.",
+    "reading": "The state of the Temporal server is read from the records and the processes; the workflow's own history is not read. A cache hit is not new training.",
+    "caution": "The state is a copy of the ledger's records. Running means that the ledger records that the case's stage job is running; whether the run is still alive has not been checked."
+  },
+  "screen.experiment_detail": {
+    "term": "Improvement request (detail)",
+    "meaning": "The detail screen of one improvement request (the unit of an experiment). It shows the request's experiment loops (per generation), the parameter search and trials, the budget, and the workflows the trials ran in.",
+    "reading": "A loop's id is exploop-(request)-(generation), and the request is the part of that name. The dev value of a search was chosen from many trials, so it is optimistic and is not an acceptance value.",
+    "caution": "The display is a copy of the ledger's records. Do not read a search value as an outcome. Acceptance (holdout) values do not appear here."
+  },
+  "screen.job_detail": {
+    "term": "Job (detail)",
+    "meaning": "The detail screen of one job. It shows one of a ledger job (a stage, training and so on), an asynchronous inference job or a batch inference job, with state and counts only, and adds links to the related workflow.",
+    "reading": "The form of the id tells the kind (job-... is the ledger, ij-... is asynchronous, bj-... is batch).",
+    "caution": "A job's inputs, results, owner and idempotency key are not shown. The state is a copy of the records; whether the process is still running has not been checked."
+  },
+  "screen.getting_started": {
+    "term": "Getting Started",
+    "meaning": "A guide to using the console. A screen that gathers what you can and cannot do, a 3-minute walkthrough, a map of the screens, how to read the Project, the chips and the numbers and times, how to operate, and the entrance to the glossary.",
+    "reading": "It is at the top of the navigation. It is static text and does not read ledger or dashboard values. A guide banner appears above every page except this one until it is closed.",
+    "caution": "It is an explanation of how to read the screens and does not indicate an evaluation pass or fail or whether deployment is allowed. The text of this page describes only what is implemented."
+  }
+}

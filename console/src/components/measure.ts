@@ -6,13 +6,28 @@
 import type { Measure } from "../api/client";
 import { isBlank } from "../api/validate";
 import { formatDateTime, formatNumber } from "../format";
+import { en } from "../i18n/messages/en";
+import { type MessageKey, type Translate } from "../i18n/translate";
 
 export type MeasureState = Measure["state"];
 
+/** The catalog message that says each state of a value in words (the API's state names stay in `data-state`). */
+export const STATE_KEYS: Readonly<Record<MeasureState, MessageKey>> = {
+  measured: "components.state.measured",
+  not_measured: "components.state.not_measured",
+  refused: "components.state.refused",
+};
+
+/** The three states of a value in the language of `t`: measured, not measured, refused. */
+export function stateLabel(state: MeasureState, t: Translate): string {
+  return t(STATE_KEYS[state]);
+}
+
+/** The English words of the states, for the tests that read the default language; a screen says them with `stateLabel`. */
 export const STATE_LABEL: Readonly<Record<MeasureState, string>> = {
-  measured: "measured",
-  not_measured: "not measured",
-  refused: "refused",
+  measured: en[STATE_KEYS.measured],
+  not_measured: en[STATE_KEYS.not_measured],
+  refused: en[STATE_KEYS.refused],
 };
 
 /** The number of a measured numeric measure, or null (never 0 for a measure that is not measured). */
@@ -25,8 +40,13 @@ export function measuredWord(measure: Measure): string | null {
   return measure.state === "measured" && typeof measure.value === "string" ? measure.value : null;
 }
 
-export function reasonText(reason: string | null | undefined): string {
-  return reason === null || reason === undefined || reason === "" ? "no reason given" : reason.replaceAll("_", " ");
+/**
+ * The reason of a measure as words: the reason code with its underscores read as spaces (a value of the API, never
+ * translated), or, when there is none, the console's own words for it, said by `t` in the language of the screen.
+ */
+export function reasonText(reason: string | null | undefined, t: Translate): string {
+  if (reason !== null && reason !== undefined && reason !== "") return reason.replaceAll("_", " ");
+  return t("components.measure.no_reason");
 }
 
 /**
@@ -84,10 +104,10 @@ export function shownValue(measure: Measure): ShownValue | null {
  * the unit `time` is a formatted time, other words are as the API gave them; a number gets its unit when
  * the unit says something. The API value itself is never changed (`measure.value` stays what it was).
  */
-export function valueText(measure: Measure): string | null {
+export function valueText(measure: Measure, t: Translate): string | null {
   if (measure.state !== "measured" || measure.value === null || measure.value === undefined) return null;
   if (typeof measure.value === "string") {
-    return measure.unit === TIME_UNIT ? formatDateTime(measure.value) : measure.value;
+    return measure.unit === TIME_UNIT ? formatDateTime(measure.value, { t }) : measure.value;
   }
   const text = formatNumber(measure.value);
   const unit = unitSuffix(measure);
@@ -95,6 +115,6 @@ export function valueText(measure: Measure): string | null {
 }
 
 /** Text the API may leave empty (a dimension value, a model id): empty or missing is said, never blank. */
-export function providedText(text: string | null | undefined): string {
-  return text === null || text === undefined || isBlank(text) ? "not provided" : text;
+export function providedText(text: string | null | undefined, t: Translate): string {
+  return text === null || text === undefined || isBlank(text) ? t("components.measure.not_provided") : text;
 }

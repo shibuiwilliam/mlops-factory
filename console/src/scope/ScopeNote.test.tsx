@@ -6,7 +6,7 @@ import { createApiClient, json, renderApp, renderUi, scriptedFetch } from "../te
 import { candidateItem, candidates, dashboardRows, measured, readRoutes, row, scopedReads, withScope } from "../testFixtures";
 import { ScopeNote, SCOPE_SECTIONS, sectionWords } from "./ScopeNote";
 
-const GLOBAL_WORDS = "全体の情報（Projectで絞られません） / Global: not filtered by Project";
+const GLOBAL_WORDS = "Global: not filtered by Project";
 
 const SCREENS: readonly (readonly [string, string, string])[] = [
   ["Overview", "/", "overview"],

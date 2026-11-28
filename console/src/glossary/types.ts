@@ -1,9 +1,11 @@
 /**
- * What the glossary holds (ADR-0073 decision 1). Every entry says, in Japanese, what a term MEANS (意味), how to READ
- * it (見方) and what to be CAREFUL about (注意), and names the design document and the heading it comes from. An
- * entry describes; it never decides: no cause, no pass or fail, no advice to deploy (the same stance as
- * docs/design/13-explainability.md). The names the screens use (resource names, columns, metrics) stay English so they
- * match the CLI and the API; only the explanations are Japanese.
+ * What the glossary holds (ADR-0073 decision 1, ADR-0074 decision 2). Every entry says what a term MEANS (意味, `meaning`),
+ * how to READ it (見方, `reading`) and what to be CAREFUL about (注意, `caution`), and names the design document and the
+ * heading it comes from. There are two glossaries, Japanese (`entries/*.json`) and English (`entries/en/*.json`), with
+ * exactly the same ids; the English entries do not repeat the source (it is the Japanese entry's, shared). An entry
+ * describes; it never decides: no cause, no pass or fail, no advice to deploy (the same stance as
+ * docs/design/13-explainability.md). The names the screens use (resource names, columns, metrics) stay English in both
+ * so they match the CLI and the API; the explanations are in the language of the screen.
  */
 
 /**
@@ -37,12 +39,16 @@ export interface OperationFacts {
   readonly audit: string;
 }
 
-export interface GlossaryEntry {
-  /** The English name shown in the chip's title (the name on the screen or in the API). */
+/** What an entry says in one language (an English file holds exactly this per id). */
+export interface EntryText {
+  /** The English name shown in the chip's title (the name on the screen or in the API); the same in both languages. */
   readonly term: string;
   readonly meaning: string;
   readonly reading: string;
   readonly caution: string;
-  readonly source: GlossarySource;
   readonly operation?: OperationFacts;
+}
+
+export interface GlossaryEntry extends EntryText {
+  readonly source: GlossarySource;
 }

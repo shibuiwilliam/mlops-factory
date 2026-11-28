@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { App } from "../App";
+import { I18nProvider } from "../i18n/I18nProvider";
 import { createQueryClient } from "../queryClient";
 import { Root } from "../Root";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
@@ -33,7 +34,9 @@ describe("polling intervals", () => {
         queryClient={queryClient}
         router={
           <MemoryRouter initialEntries={["/"]}>
-            <App />
+            <I18nProvider>
+              <App />
+            </I18nProvider>
           </MemoryRouter>
         }
       />,
@@ -99,7 +102,9 @@ describe("polling backs off while reads fail", () => {
         queryClient={queryClient}
         router={
           <MemoryRouter initialEntries={["/"]}>
-            <App />
+            <I18nProvider>
+              <App />
+            </I18nProvider>
           </MemoryRouter>
         }
       />,

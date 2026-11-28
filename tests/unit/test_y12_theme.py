@@ -491,7 +491,9 @@ def test_kill_switch_banners_use_the_banner_tokens_and_state_is_not_colour_only(
         assert declarations["color"] == "var(--on-banner)"
     # the words are in the component, not in the colour
     banner = (CONSOLE / "src" / "components" / "KillSwitchBanner.tsx").read_text(encoding="utf-8")
-    assert "Kill switch is SET" in banner and "state UNKNOWN" in banner
+    catalog = (CONSOLE / "src" / "i18n" / "messages" / "en" / "components.ts").read_text(encoding="utf-8")
+    assert '"components.kill.set"' in banner and '"components.kill.unknown"' in banner
+    assert "Kill switch is SET" in catalog and "state UNKNOWN" in catalog
 
 
 # ----------------------------------------------------------------------------- the checker is not blind

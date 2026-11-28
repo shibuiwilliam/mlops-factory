@@ -1,5 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { DIGEST_A, PERMIT_A, REL_A, REL_B, linkWorld, readRoutes, releaseDetail, routeRow } from "../testFixtures";
 
@@ -130,4 +132,105 @@ describe("ReleaseDetail", () => {
     open(`/releases/${REL_A}`, { [`GET /api/releases/${REL_A}`]: () => json(200, releaseDetail(REL_A, { operations_more: true })) });
     await screen.findByText(/Only the newest 50 operations are listed, newest first/);
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const world = (release: string, over: Parameters<typeof fx.releaseDetail>[1] = {}, slot?: "retained") => ({
+  ...fx.readRoutes(),
+  ...fx.linkWorld(),
+  [`GET /api/releases/${release}`]: () => json(200, fx.releaseDetail(release, { ...(slot === undefined ? {} : { slot }), ...over })),
+});
+const states: readonly ScreenState[] = [
+  {
+    name: "the current release",
+    routes: world(fx.REL_A),
+    ready: ["[data-panel='release-permit']", "[data-panel='release-jobs']"],
+    expected: [
+      "views.release_detail.title",
+      "views.release_detail.trail_release",
+      "views.release_detail.release_id",
+      "views.release_detail.case",
+      "views.release_detail.candidate",
+      "views.release_detail.permit",
+      "views.release_detail.route_slot",
+      "views.release_detail.slot_current",
+      "views.release_detail.entry_title",
+      "views.release_detail.entry_caption",
+      "views.release_detail.operations_title",
+      "views.release_detail.operations_caption",
+      "views.release_detail.routes_title",
+      "views.release_detail.routes_caption",
+      "views.release_detail.jobs_title",
+      "views.release_detail.permit_title",
+      "views.release_detail.permit_caption",
+    ],
+  },
+  {
+    name: "a retained release with long lists",
+    path: `/releases/${fx.REL_B}`,
+    routes: world(fx.REL_B, { operations_more: true, jobs_more: true }, "retained"),
+    ready: ["[data-more='true']"],
+    expected: [
+      "views.release_detail.slot_retained",
+      "views.release_detail.operations_more",
+      "views.release_detail.jobs_more",
+    ],
+  },
+  {
+    name: "a release that was never recorded and names nothing",
+    routes: world(fx.REL_A, {
+      entry: null,
+      slot: "not_routed",
+      case: null,
+      candidate: null,
+      permit: null,
+      permit_entry: null,
+      permit_read: "not_named",
+      routes: [],
+      operations: [],
+      async_jobs: [],
+      batch_jobs: [],
+    }),
+    ready: ["[data-empty='true']"],
+    expected: [
+      "views.release_detail.slot_not_routed",
+      "views.release_detail.not_recorded",
+      "views.release_detail.entry_empty",
+      "views.release_detail.operations_empty",
+      "views.release_detail.routes_empty",
+      "views.release_detail.jobs_empty",
+      "views.release_detail.permit_not_named",
+    ],
+  },
+  {
+    name: "an unknown slot, a permit with no row and the asynchronous jobs unreadable",
+    routes: world(fx.REL_A, { slot: "unknown", permit_read: "absent", permit_entry: null, async_jobs: null }),
+    ready: ["[data-unreadable='true']", "[data-empty='true']"],
+    expected: [
+      "views.release_detail.slot_unknown",
+      "views.release_detail.permit_absent",
+      "views.release_detail.jobs_unreadable_async",
+    ],
+  },
+  {
+    name: "the batch jobs unreadable",
+    routes: world(fx.REL_A, { batch_jobs: null }),
+    ready: ["[data-unreadable='true']"],
+    expected: ["views.release_detail.jobs_unreadable_batch"],
+  },
+  {
+    name: "an id that is not a release",
+    path: "/releases/nowhere",
+    routes: world(fx.REL_A),
+    ready: ["[data-kind='invalid']"],
+    expected: ["views.release_detail.title", "views.release_detail.trail_release", "views.release_detail.not_a_release"],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "ReleaseDetail",
+  sources: ["src/views/ReleaseDetail.tsx"],
+  prefix: "views.release_detail.",
+  path: `/releases/${fx.REL_A}`,
+  states,
 });

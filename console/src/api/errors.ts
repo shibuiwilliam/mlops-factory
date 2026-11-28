@@ -1,4 +1,6 @@
 /** Failure of a console API call, named so that a screen can say what happened (never a silent success). */
+import type { MessageKey } from "../i18n/messages/en";
+import { translate, type Translate } from "../i18n/translate";
 
 export type ErrorKind =
   | "forbidden" // 403: origin, CSRF, no operating subject or the policy
@@ -13,6 +15,26 @@ export type ErrorKind =
   | "network" // no answer: the console is down or the connection failed
   | "unexpected"; // an answer the typed client does not understand
 
+/**
+ * A sentence the console itself wrote (not the backend): a catalog key and its parameters, said at render time in the
+ * language of the screen. A parameter may be another message (the name of a kind of resource).
+ */
+export interface Msg {
+  readonly key: MessageKey;
+  readonly params?: Readonly<Record<string, string | number | Msg>>;
+}
+
+function isMessageValue(value: string | number | Msg): value is Msg {
+  return typeof value === "object";
+}
+
+/** A message in the language of `t` (the nested messages first). */
+export function sayMsg(msg: Msg, t: Translate): string {
+  const params: Record<string, string | number> = {};
+  for (const [name, value] of Object.entries(msg.params ?? {})) params[name] = isMessageValue(value) ? sayMsg(value, t) : value;
+  return (t as (key: MessageKey, params?: Record<string, string | number>) => string)(msg.key, params);
+}
+
 export class ApiError extends Error {
   readonly kind: ErrorKind;
   readonly status: number | null;
@@ -20,15 +42,28 @@ export class ApiError extends Error {
   readonly code: string;
   /** Reasons the console produced; they never contain an input value (Y01). Shown as text only. */
   readonly reasons: readonly string[];
+  /**
+   * What the console itself says about a failure it found on its own (a call it refused to send, no answer, an answer
+   * it cannot read): messages for the catalog. Empty for a failure the backend answered, whose `reasons` are the
+   * backend's words and are shown as they are. `reasons` of a client failure holds the same sentences in English.
+   */
+  readonly messages: readonly Msg[];
 
-  constructor(kind: ErrorKind, status: number | null, code: string, reasons: readonly string[]) {
+  constructor(kind: ErrorKind, status: number | null, code: string, reasons: readonly string[], messages: readonly Msg[] = []) {
     super(`${kind}: ${code}`);
     this.name = "ApiError";
     this.kind = kind;
     this.status = status;
     this.code = code;
     this.reasons = reasons;
+    this.messages = messages;
   }
+}
+
+/** A failure the console found itself: its sentences are catalog messages (the English ones are kept in `reasons`). */
+export function clientError(kind: ErrorKind, status: number | null, code: string, messages: readonly Msg[]): ApiError {
+  const english: Translate = (key, ...args) => translate("en", key, args[0]);
+  return new ApiError(kind, status, code, messages.map((m) => sayMsg(m, english)), messages);
 }
 
 export function isApiError(value: unknown): value is ApiError {
@@ -56,39 +91,6 @@ export function kindOfStatus(status: number): ErrorKind {
     default:
       return status >= 500 ? "server" : "unexpected";
   }
-}
-
-const TITLES: Record<ErrorKind, string> = {
-  forbidden: "Refused",
-  timeout: "The request timed out",
-  rate_limited: "Too many attempts",
-  too_large: "The request was too large",
-  invalid: "The request was not valid",
-  not_found: "Not found",
-  conflict: "Refused: the state is not what the request assumed",
-  unavailable: "The console is not ready",
-  server: "The console failed",
-  network: "The console cannot be reached",
-  unexpected: "Unexpected answer",
-};
-
-/** What a 409 of the console means for the person, by its machine code (a code it does not know has none). */
-const CONFLICT_HINTS: Readonly<Record<string, string>> = {
-  policy_inconclusive:
-    "The policy cannot decide with the evidence it has (for example a contract value is still unknown). Nothing was changed; settle the missing evidence first.",
-  stale_revision:
-    "The item changed since you saw it. Nothing was changed; open it again on the review screen and use the revision shown there.",
-  idempotency_conflict:
-    "This request id was already used for a different request. Nothing was changed; start the operation again.",
-  not_presented: "Open the item on the review screen first. Nothing was changed.",
-};
-
-export function conflictHint(code: string): string | null {
-  return CONFLICT_HINTS[code] ?? null;
-}
-
-export function errorTitle(kind: ErrorKind): string {
-  return TITLES[kind];
 }
 
 const MAX_CODE = 64;

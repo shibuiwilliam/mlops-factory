@@ -81,7 +81,7 @@
 - `native`では同一OSユーザーのagentが、登録ファイルや監査の記録を読める（[10-security](10-security.md)）。監査logはapplication上のappend-onlyで、外部のWORMではない。
 - 単一利用者・loopbackのみ。リモート接続・複数利用者は範囲外（ADR-0001）。Node・npm・browserは人が導入する。
 - 閲覧は監査に記録しない。匿名の読取りに速度制限はない。HostとCORSの検査は残るので、別のサイトのページは読めない。
-- 説明（用語集）の日本語は、設計文書との照合を行ったが、人の確認が要る。画面の言語切替は無い（UIの名前は英語）。
+- 説明（用語集）の日本語は、設計文書との照合を行ったが、人の確認が要る。画面の言語切替はM10（[ADR-0074](../dev/adr/0074-claude-code-first-and-console-i18n.md)）で足した（実装の状況はtasks/Y24〜Y30が正本）。切替の後も、台帳・APIの値と識別子、backendのエラーの`message`は訳さない。
 - 登録ファイルの検査（Y11）の限界：検査は`stat`の後に別に読む作りで、検査したファイルと読むファイルが同一とは限らない。所有者（uid）と親ディレクトリの権限は見ない（`.factory/operator/tokens/`が0777なら、別のユーザーがrenameで差し込める窓がマイクロ秒の間だけある。親の緩い権限は`register_actor`が0700に直す）。正しい0600の実体へのsymlinkは通る（danglingは拒否）。
 
 ## 7 実装状況（2026-11-26）
@@ -92,6 +92,6 @@
 - **M9（ADR-0073）**：H11・Y12〜Y20・Y22・Y23がdone（Y17・Y18・Y19を含む。Y21は取り下げ）。
   - Y12：数値と日時の表示、ライトのテーマ。Y13：用語集と説明チップ。Y14・Y15：Project／Modelの絞り込み（backendとfrontend）。Y16：図の部品（手書きSVG）。Y17：図を画面へ適用（Candidate詳細のdev指標の棒は描いていない。「描いていない」と示し、探索へ案内する）。Y18：詳細画面と相互リンク。Y19：Getting Started。Y20・Y22：ログインの廃止と認証なしの操作（backendとfrontend）。
   - Y23（実ブラウザ検査・security検査）はdone（上の実ブラウザの項）。T09（M9の全件回帰）とK07（この文書と利用者の文書）の状態の正本は`tasks/T09.yaml`・`tasks/K07.yaml`で、この節は2つの状態を断定しない。
-  - **Y22の再検証**：Y23の審査で`console/src/views/Operations.tsx`の読取り専用時の文言を直した後、`factory task sweep`でY22を再検証し、doneになった（2026-11-27。ADR-0064）。
-  - **実装しなかったもの**：permitの発行・失効（コンソールには置かない。CLIと:8200）、評価の実行（acceptance）と配備、ラベルの訂正・付与（:8200）、画面の言語切替、ログインへ戻す手段（`--require-login`は廃止）、候補のdev指標の図（記録に値が無い）、A/Bの割合の図（記録に無い）、Temporal UIの埋め込み。
+  - **Y22の再検証**：Y22は`factory task sweep`で再検証された（2026-11-26T15:07〜15:11Z）。Y23の審査で`console/src/views/Operations.tsx`の読取り専用時の文言を直した後にY22を再検証したことは、証拠（Y22とY23のcode digestが異なる）からは確認できない（ADR-0064）。
+  - **実装しなかったもの**：permitの発行・失効（コンソールには置かない。CLIと:8200）、評価の実行（acceptance）と配備、ラベルの訂正・付与（:8200）、画面の言語切替（M9時点。M10で足した）、ログインへ戻す手段（`--require-login`は廃止）、候補のdev指標の図（記録に値が無い）、A/Bの割合の図（記録に無い）、Temporal UIの埋め込み。
 - **未確認・限界**：Firefox・WebKit、x86_64、Intel Mac、loopback以外からの接続は確認していない。実ブラウザでの検査はY23で行い、通った（chromium r1254、`console-e2e`の26検査。Project選択の操作、リンク遷移、Getting Started、認証なしの操作を含む）。fixtureに系列が無い図（Release、監視・人、非同期job、releaseの詳細）は「データが無い」の表示だけを確かめ、描画は確かめていない。Temporal UIは埋め込まない（設計どおり）。リモート接続・複数利用者は範囲外。npm auditの記録（`console/AUDIT.md`）は2026-11-20のもの（再作成は人が`make console-audit`で行う）。Y05の実行中の表示は台帳の記録に基づき、TemporalへgRPCで問い合わせていない。

@@ -74,6 +74,8 @@
  * from the real backend.
  */
 
+import type { MessageKey } from "../i18n";
+
 /** The chart components of `charts/` a screen can use. */
 export type ChartKind = "BarCompare" | "BlueGreenDiagram" | "LineageGraph" | "Meter" | "StageFlow" | "StateTimeline" | "TrendLine";
 
@@ -127,19 +129,20 @@ export const PLACEMENT: readonly Placement[] = [
 
 /**
  * Parts of a screen that has charts elsewhere, where there is no series to chart, and why (the screen says it in these words).
- * The key is the view component of the screen; a test renders each screen and finds the words.
+ * The key is the view component of the screen; a test renders each screen and finds the words. The value is the message of the
+ * catalog that holds the sentence (`charts.no_chart_for.*`): the screen translates it, so the words follow the language.
  */
-export const NO_CHART_FOR: Readonly<Record<string, string>> = {
-  Cases: "the API gives the comparison models of a case as names with no value per model, so there is no bar per model (the chart above is the number of candidates of each case)",
-  Overview: "the kill switch is one state, set or clear, with no series, so it is shown as a fact and not as a chart",
-  Development: "this screen charts the trials of each experiment loop and the fixes of each development loop, from the loop table; task status is not in this read model, so it is not charted",
-  CandidateDetail: "a candidate record carries no dev metric and no confidence interval, and names no experiment, so there is no dev metric to draw here; the trials of a search, with their dev values (optimistic: best of many trials), are on the Search screen",
+export const NO_CHART_FOR: Readonly<Record<string, MessageKey>> = {
+  Cases: "charts.no_chart_for.cases",
+  Overview: "charts.no_chart_for.overview",
+  Development: "charts.no_chart_for.development",
+  CandidateDetail: "charts.no_chart_for.candidate_detail",
 };
 
-/** Screens (by the name of their view component) that have no chart, and why (a test checks that none of their views draws one). */
-export const NOT_CHARTED: Readonly<Record<string, string>> = {
-  Candidates: "a list of frozen candidates with no numeric series: counting the page would be a second aggregation",
-  Operations: "operations and single values: nothing to compare",
-  PermitDetail: "one permit with one validity: nothing to compare",
-  JobDetail: "one job: its counts are in its table",
+/** Screens (by the name of their view component) that have no chart, and why (a test checks that none of their views draws one). The value is the message of the sentence (`charts.not_charted.*`). */
+export const NOT_CHARTED: Readonly<Record<string, MessageKey>> = {
+  Candidates: "charts.not_charted.candidates",
+  Operations: "charts.not_charted.operations",
+  PermitDetail: "charts.not_charted.permit_detail",
+  JobDetail: "charts.not_charted.job_detail",
 };

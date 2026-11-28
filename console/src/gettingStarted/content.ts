@@ -8,11 +8,13 @@
  *  - the screens of the map are the entries of `nav.ts`; every walkthrough step and every link points at a path that
  *    `routes.tsx` serves (a test follows each of them);
  *  - there is no login and no permit operation, and the page says where a permit is issued instead.
- * The prose is Japanese (the console's explanations are, ADR-0073 decision 1); the names of screens, operations and
+ * The prose is in the catalog (`i18n/messages/{en,ja}/gettingStarted.ts`, Y27): the fields `summary`, `purpose` and `text`
+ * hold the KEY of a message, so the page says it in the language of the address. The names of screens, operations and
  * commands stay as the console and the CLI spell them.
  */
 import type { OperationName } from "../api/operations";
 import type { TermId } from "../glossary";
+import type { MessageKey } from "../i18n";
 
 /** The route every operation is on: one screen, `/operations` (a test checks that a panel of it exists for each). */
 export const OPERATIONS_PATH = "/operations";
@@ -20,8 +22,8 @@ export const OPERATIONS_PATH = "/operations";
 export interface OperationGuide {
   /** the chip of the operation (the same entry the confirmation step of its panel shows) */
   readonly term: TermId;
-  /** one sentence: what it does, no more than the glossary says */
-  readonly summary: string;
+  /** the message key of one sentence: what it does, no more than the glossary says */
+  readonly summary: MessageKey;
   /**
    * The roles a person's actor can have for the operation to succeed (`contracts/policy/operations.yaml`, minus the
    * agent and service roles, which can never be the console's operating subject). Any other role is answered 403.
@@ -35,27 +37,27 @@ const OPERATOR_ROLES = ["model_operator", "factory_admin"] as const;
 export const OPERATION_GUIDE: Readonly<Record<OperationName, OperationGuide>> = {
   stop: {
     term: "operation.stop",
-    summary: "kill switchを立て、台帳が自分のものと示す実行中のjobを止める。factory全体に効く。",
+    summary: "gettingStarted.op.stop",
     roles: OPERATOR_ROLES,
   },
   resume: {
     term: "operation.resume",
-    summary: "kill switchを解除する。止めたjobは、解除しても再開されない。",
+    summary: "gettingStarted.op.resume",
     roles: OPERATOR_ROLES,
   },
   cancel_job: {
     term: "operation.cancel_job",
-    summary: "台帳のjobを、idを指定して1件取り消す。",
+    summary: "gettingStarted.op.cancel_job",
     roles: OPERATOR_ROLES,
   },
   cancel_workflow: {
     term: "operation.cancel_workflow",
-    summary: "pipelineのworkflowの取消を、idを指定して1件、Temporalへ依頼する。",
+    summary: "gettingStarted.op.cancel_workflow",
     roles: OPERATOR_ROLES,
   },
   review_decide: {
     term: "operation.review_decide",
-    summary: "人手レビューのitemに、保留（hold）か却下（reject）を、理由コードつきで記録する。ラベルの訂正・付与は、ここでは行えない。",
+    summary: "gettingStarted.op.review_decide",
     roles: ["reviewer"],
   },
 };
@@ -63,39 +65,43 @@ export const OPERATION_GUIDE: Readonly<Record<OperationName, OperationGuide>> = 
 /** The group word and the short purpose of every screen of the navigation (a test: exactly the screens of `nav.ts`). */
 export interface ScreenNote {
   readonly group: "guide" | "status" | "read" | "operate" | "develop";
-  /** at most 16 characters: it is drawn in a box (the table and the title hold the same words) */
-  readonly purpose: string;
+  /**
+   * the message key of the purpose: at most 16 characters in Japanese and 28 in English (a Japanese character is as wide
+   * as two Latin letters), because it is drawn in a box (the table and the title hold the same words)
+   */
+  readonly purpose: MessageKey;
 }
 
 export const SCREEN_NOTES: Readonly<Record<string, ScreenNote>> = {
-  "/getting-started": { group: "guide", purpose: "使い方の案内" },
-  "/": { group: "status", purpose: "全体の状態と予算" },
-  "/cases": { group: "read", purpose: "6ケースと現在の候補" },
-  "/models": { group: "read", purpose: "固定した候補の一覧" },
-  "/release": { group: "read", purpose: "配備・permitの閲覧" },
-  "/inference": { group: "read", purpose: "推論の件数と遅延" },
-  "/monitoring": { group: "read", purpose: "driftとreviewの状態" },
-  "/ledger": { group: "read", purpose: "jobと予算予約の記録" },
-  "/operations": { group: "operate", purpose: "停止・取消・review" },
-  "/pipelines": { group: "develop", purpose: "workflowのstage" },
-  "/search": { group: "develop", purpose: "Optunaの探索" },
-  "/development": { group: "develop", purpose: "実験・開発のloop" },
-  "/async-jobs": { group: "develop", purpose: "非同期・batch推論job" },
+  "/getting-started": { group: "guide", purpose: "gettingStarted.screen.guide" },
+  "/": { group: "status", purpose: "gettingStarted.screen.overview" },
+  "/cases": { group: "read", purpose: "gettingStarted.screen.cases" },
+  "/models": { group: "read", purpose: "gettingStarted.screen.models" },
+  "/release": { group: "read", purpose: "gettingStarted.screen.release" },
+  "/inference": { group: "read", purpose: "gettingStarted.screen.inference" },
+  "/monitoring": { group: "read", purpose: "gettingStarted.screen.monitoring" },
+  "/ledger": { group: "read", purpose: "gettingStarted.screen.ledger" },
+  "/operations": { group: "operate", purpose: "gettingStarted.screen.operations" },
+  "/pipelines": { group: "develop", purpose: "gettingStarted.screen.pipelines" },
+  "/search": { group: "develop", purpose: "gettingStarted.screen.search" },
+  "/development": { group: "develop", purpose: "gettingStarted.screen.development" },
+  "/async-jobs": { group: "develop", purpose: "gettingStarted.screen.async_jobs" },
 };
 
 export interface Step {
   /** a screen of the navigation (the link goes there, keeping the Project and Model of the address) */
   readonly path: string;
-  readonly text: string;
+  /** the message key of the sentence; it names the screen the link goes to */
+  readonly text: MessageKey;
 }
 
 /** The walkthrough: about three minutes, in the order a first visit reads the screens. Every `path` is in `nav.ts`. */
 export const WALKTHROUGH: readonly Step[] = [
-  { path: "/", text: "Overviewで、今の状態（予算の使用、kill switch、動いているprocess）を見る。" },
-  { path: "/cases", text: "Casesで、ケースの契約と基準モデル、現在の候補を見る。画面の上のProjectで、見るケースを選べる（All projectsなら全体）。" },
-  { path: "/models", text: "Modelsで、固定した候補のdigestと状態を見る。digestから候補の詳細へ移れる。" },
-  { path: "/pipelines", text: "Pipelinesで、実行の進み方（stage）を見る。SearchとDevelopmentでは、探索とloopを見る。" },
-  { path: "/operations", text: "Operationsは、止める必要があるときだけ開く。実行の前に確認の段がある。" },
+  { path: "/", text: "gettingStarted.walk.overview" },
+  { path: "/cases", text: "gettingStarted.walk.cases" },
+  { path: "/models", text: "gettingStarted.walk.models" },
+  { path: "/pipelines", text: "gettingStarted.walk.pipelines" },
+  { path: "/operations", text: "gettingStarted.walk.operations" },
 ];
 
 /** The examples the page formats with the console's own formatters (never by hand): a raw value and what the screen shows. */

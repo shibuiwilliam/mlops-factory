@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { budget, jobs, measured, notMeasured, readRoutes, refused, row } from "../testFixtures";
 
@@ -139,4 +141,50 @@ describe("Ledger", () => {
     expect(screen.queryByRole("button", { name: /sign in/i })).toBeNull();
     expect(screen.getByRole("heading", { name: "Ledger" })).toBeTruthy(); // the screen stays
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const never = () => new Promise<Response>(() => undefined);
+const states: readonly ScreenState[] = [
+  {
+    name: "jobs, aggregates and budget",
+    routes: fx.readRoutes(),
+    ready: ["#ledger-aggregates", "#ledger-jobs-title", "table.rows"],
+    expected: [
+      "views.ledger.title",
+      "views.ledger.budget",
+      "views.ledger.budget_caption",
+      "views.ledger.case",
+      "views.ledger.all_cases",
+      "views.ledger.state",
+      "views.ledger.all_states",
+      "views.ledger.aggregates_title",
+      "views.ledger.aggregates_caption",
+      "views.ledger.jobs_title",
+      "views.ledger.jobs_note",
+    ],
+  },
+  {
+    name: "no budget row and no aggregate",
+    routes: fx.readRoutes({
+      "GET /api/ledger/budget": () => json(200, fx.budget({ items: [] })),
+      "GET /api/ledger/jobs": () => json(200, fx.jobs([], { aggregates: [] })),
+    }),
+    ready: ["#ledger-aggregates", "[data-empty='true']"],
+    expected: ["views.ledger.budget_none", "views.ledger.aggregates_none"],
+  },
+  {
+    name: "the budget is still loading",
+    routes: fx.readRoutes({ "GET /api/ledger/budget": never }),
+    ready: ["#ledger-budget ~ [role='status'], [role='status']"],
+    expected: ["views.ledger.loading_budget"],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "Ledger",
+  sources: ["src/views/Ledger.tsx"],
+  prefix: "views.ledger.",
+  path: "/ledger",
+  states,
 });

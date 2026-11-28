@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { Measure } from "../api/client";
+import { useT } from "../i18n/I18nProvider";
 import { InfoChip } from "./InfoChip";
 import { MeasureValue } from "./MeasureValue";
 import { measuredNumber } from "./measure";
@@ -23,6 +24,7 @@ export function Pager({
   maxLimit: number;
   count: number | null;
 }) {
+  const t = useT();
   const selectId = useId();
   const known = measuredNumber(total);
   const sizes = PAGE_SIZES.filter((s) => s <= Math.min(maxLimit, 100));
@@ -33,12 +35,12 @@ export function Pager({
     (known !== null ? page.offset + page.limit < known : count >= page.limit);
   const range =
     count === null
-      ? "The list could not be read."
+      ? t("components.pager.unreadable")
       : count === 0
-        ? "No rows on this page."
-        : `Rows ${String(page.offset + 1)}-${String(page.offset + count)}.`;
+        ? t("components.paged.no_rows")
+        : t("components.pager.range", { from: String(page.offset + 1), to: String(page.offset + count) });
   return (
-    <nav className="pager" aria-label={`${title} pages`}>
+    <nav className="pager" aria-label={t("components.pager.aria", { title })}>
       <button
         type="button"
         disabled={!hasPrevious}
@@ -46,7 +48,7 @@ export function Pager({
           page.set({ limit: page.limit, offset: Math.max(0, page.offset - page.limit) });
         }}
       >
-        Previous
+        {t("components.pager.previous")}
       </button>
       <button
         type="button"
@@ -55,13 +57,13 @@ export function Pager({
           page.set({ limit: page.limit, offset: page.offset + page.limit });
         }}
       >
-        Next
+        {t("components.pager.next")}
       </button>
       <span className="pager-range">
-        {range} Total: <MeasureValue measure={total} />
+        {range} {t("components.pager.total")} <MeasureValue measure={total} />
       </span>
       <label htmlFor={selectId}>
-        Rows per page{" "}
+        {t("components.pager.per_page")}{" "}
         <select
           id={selectId}
           value={String(page.limit)}

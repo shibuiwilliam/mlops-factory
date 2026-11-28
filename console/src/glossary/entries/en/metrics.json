@@ -1,0 +1,878 @@
+{
+  "metric.average_precision": {
+    "term": "Average Precision",
+    "meaning": "The area under the precision-recall curve, counted by the definition of `average_precision_score`. The primary metric of anomaly, fraud and nlp.",
+    "reading": "Between 0 and 1; the larger it is, the higher the positives are ranked. Only a value that the evaluator recomputed from the stored predictions is evidence.",
+    "caution": "A different definition from the trapezoid-integrated PR-AUC. A dev value is a metric of the search and not an acceptance result. A point estimate alone is not grounds for promotion."
+  },
+  "metric.recall_at_alert_rate": {
+    "term": "Recall at alert rate",
+    "meaning": "The recall of positives when the proportion of alerts raised is fixed. A secondary metric of anomaly.",
+    "reading": "How many positives were picked up under the upper limit of the alert rate.",
+    "caution": "The alert rate's value is decided by the contract. The threshold is not moved at acceptance time."
+  },
+  "metric.recall_at_daily_review_cap": {
+    "term": "Recall at daily review cap",
+    "meaning": "How many positives were picked up within the daily review cap. A secondary metric of fraud.",
+    "reading": "The recall obtained by review up to the cap count.",
+    "caution": "The cap and the assumed loss are fixed in the contract. A value on artificial data is not called the performance on real financial fraud."
+  },
+  "metric.mae": {
+    "term": "MAE",
+    "meaning": "Mean absolute error. The primary metric of forecast.",
+    "reading": "The smaller it is, the closer the prediction is to the actual.",
+    "caution": "The unit is the count of demand. The error by time band is also looked at separately."
+  },
+  "metric.rmse": {
+    "term": "RMSE",
+    "meaning": "Root mean squared error. A secondary metric of forecast.",
+    "reading": "An error that is sensitive to large outliers. Read it alongside MAE.",
+    "caution": "The unit is the same as MAE. It is not the primary metric."
+  },
+  "metric.recall_at_10": {
+    "term": "Recall@10",
+    "meaning": "How many of the correct items are contained in the top 10 recommendations. The primary metric of recommendation.",
+    "reading": "The larger it is, the more the top 10 contain the correct items.",
+    "caution": "A value under a specification that allows re-recommending items already purchased."
+  },
+  "metric.ndcg_at_10": {
+    "term": "NDCG@10",
+    "meaning": "A metric that evaluates the ranking of the top 10 with weights according to position.",
+    "reading": "The larger it is, the higher the correct items are ranked.",
+    "caution": "A different viewpoint from Recall@10. It does not show the same ranking."
+  },
+  "metric.catalog_coverage": {
+    "term": "Catalog coverage",
+    "meaning": "How many kinds of items, out of the whole catalog, the recommended items span.",
+    "reading": "The larger it is, the less biased the recommendations are.",
+    "caution": "Not an accuracy metric. It becomes small for recommendations by popularity order alone."
+  },
+  "metric.macro_f1": {
+    "term": "macro-F1",
+    "meaning": "A metric that averages the per-class F1. The primary metric of vision.",
+    "reading": "The larger it is, the more evenly all classes are predicted correctly.",
+    "caution": "A different viewpoint from accuracy. The per-class recall is also looked at."
+  },
+  "metric.accuracy": {
+    "term": "Accuracy",
+    "meaning": "The proportion predicted correctly out of the whole. A secondary metric of vision.",
+    "reading": "If the classes are imbalanced, it looks high.",
+    "caution": "Not the primary metric. Read it alongside macro-F1."
+  },
+  "metric.ham_false_positive_rate": {
+    "term": "Ham false positive rate",
+    "meaning": "The proportion of legitimate messages (ham) that were wrongly judged as spam. A secondary metric of nlp.",
+    "reading": "The smaller it is, the fewer false detections there are.",
+    "caution": "A different viewpoint from spam's Average Precision."
+  },
+  "metric.attempts": {
+    "term": "attempts",
+    "meaning": "The number of attempts of inference requests. One request is counted once.",
+    "reading": "The number of answered attempts. It includes errors and timeouts.",
+    "caution": "The count is the ledger's record, not the number of successes."
+  },
+  "metric.inference_errors": {
+    "term": "inference_errors",
+    "meaning": "The number of inference errors (excluding timeouts).",
+    "reading": "The proportion to attempts is in error_rate.",
+    "caution": "Operational errors, not the quality of the model."
+  },
+  "metric.timeouts": {
+    "term": "timeouts",
+    "meaning": "The number of timeouts (the inference worker's 504, or a job whose failure class is timeout).",
+    "reading": "What is counted differs by section.",
+    "caution": "The cause of a timeout cannot be told from this value."
+  },
+  "metric.rejected": {
+    "term": "rejected",
+    "meaning": "The number of requests whose input was rejected (4xx).",
+    "reading": "The count rejected by the input check.",
+    "caution": "A problem of the caller's input, not a fault of the service."
+  },
+  "metric.error_rate": {
+    "term": "error_rate",
+    "meaning": "(errors + timeouts) ÷ attempts.",
+    "reading": "A ratio, from 0 to 1. The denominator (n) is attached.",
+    "caution": "When n is small, the ratio is unstable."
+  },
+  "metric.attempts_without_router_record": {
+    "term": "attempts_without_router_record",
+    "meaning": "The number of live attempts for which the router's record cannot be found.",
+    "reading": "The router's record disappears after 24 hours, so it increases for old attempts.",
+    "caution": "Not the number excluded; it is the number that is still counted as live."
+  },
+  "metric.inference_latency_p50": {
+    "term": "inference_latency_p50",
+    "meaning": "The median of inference latency (nearest-rank, milliseconds). It is counted only from attempts whose status is ok.",
+    "reading": "One of the observed values. n is the number of ok attempts.",
+    "caution": "It does not include attempts that were errors, timeouts or refusals. Those that failed slowly do not appear in this value. An operational metric, not the quality of the model."
+  },
+  "metric.inference_latency_p95": {
+    "term": "inference_latency_p95",
+    "meaning": "The 95th percentile of inference latency (nearest-rank, milliseconds). It is counted only from attempts whose status is ok.",
+    "reading": "When n is less than 20, it is the maximum. A note is attached.",
+    "caution": "It does not include attempts that were errors, timeouts or refusals. When there are few observations, it becomes the maximum."
+  },
+  "metric.router_latency_p50": {
+    "term": "router_latency_p50",
+    "meaning": "The median of the latency of all requests the router recorded (milliseconds).",
+    "reading": "What is counted differs from the worker's latency (ok attempts only). The router's record counts without distinguishing status.",
+    "caution": "Because it includes errors and timeouts, it cannot be compared directly with the worker-side value. The router's record disappears after 24 hours."
+  },
+  "metric.router_latency_p95": {
+    "term": "router_latency_p95",
+    "meaning": "The 95th percentile of the latency of all requests the router recorded (milliseconds).",
+    "reading": "When n is small, it is the maximum. What is counted does not distinguish status.",
+    "caution": "Because it includes errors and timeouts, it cannot be compared directly with the worker-side value. The router's record disappears after 24 hours."
+  },
+  "metric.router_requests": {
+    "term": "router_requests",
+    "meaning": "The number of requests the router recorded.",
+    "reading": "A row for each provenance.",
+    "caution": "The router's record disappears after 24 hours."
+  },
+  "metric.http_5xx": {
+    "term": "http_5xx",
+    "meaning": "The number of 5xx the router returned.",
+    "reading": "It includes upstream errors and timeouts.",
+    "caution": "The cause cannot be told from this value."
+  },
+  "metric.http_504": {
+    "term": "http_504",
+    "meaning": "The number of timeouts (504) of the router or upstream.",
+    "reading": "A part of http_5xx.",
+    "caution": "The cause of a timeout cannot be told from this value."
+  },
+  "metric.http_4xx": {
+    "term": "http_4xx",
+    "meaning": "The number of 4xx the router returned.",
+    "reading": "Rejections of input and so on.",
+    "caution": "A problem on the caller's side."
+  },
+  "metric.http_5xx_rate": {
+    "term": "http_5xx_rate",
+    "meaning": "The number of 5xx ÷ the router's number of requests.",
+    "reading": "A ratio, with n attached.",
+    "caution": "Unstable when n is small."
+  },
+  "metric.reservations": {
+    "term": "reservations",
+    "meaning": "The number of reservations for each request idempotency key.",
+    "reading": "One for each key.",
+    "caution": "Having a reservation does not mean that inference succeeded."
+  },
+  "metric.in_flight": {
+    "term": "in_flight",
+    "meaning": "The number of requests that were reserved and have not completed yet.",
+    "reading": "Those in progress.",
+    "caution": "It may also include those that remain stopped."
+  },
+  "metric.expired": {
+    "term": "expired",
+    "meaning": "The number of request reservations whose deadline passed.",
+    "reading": "Expired ones remain in the ledger.",
+    "caution": "Expired is a state separate from failure."
+  },
+  "metric.events_recorded": {
+    "term": "events_recorded",
+    "meaning": "The number of inference events recorded in the ledger.",
+    "reading": "Inference responds after making the record durable.",
+    "caution": "The count is the record and does not include the content of inputs or predictions."
+  },
+  "metric.export_high_water": {
+    "term": "export_high_water",
+    "meaning": "The last position (seq) at which inference events were exported to JSONL.",
+    "reading": "If never exported, nothing has been exported yet.",
+    "caution": "A position, not a count."
+  },
+  "metric.events_not_exported": {
+    "term": "events_not_exported",
+    "meaning": "The number of inference events not yet exported.",
+    "reading": "If 0, everything has been exported.",
+    "caution": "It only shows a delay in export, not a judgement of a failure."
+  },
+  "metric.events_in_export_files": {
+    "term": "events_in_export_files",
+    "meaning": "The number of events inside the exported files.",
+    "reading": "The count read with DuckDB.",
+    "caution": "When the file is absent or cannot be read, it is unavailable."
+  },
+  "metric.route_generation": {
+    "term": "route_generation",
+    "meaning": "The generation of the route. It advances at every switch.",
+    "reading": "The larger the number, the newer.",
+    "caution": "The generation shows the order of switches. It does not show quality."
+  },
+  "metric.evaluation_verdict": {
+    "term": "evaluation_verdict",
+    "meaning": "The judgement of the evaluation report that the release was based on: pass, fail, inconclusive.",
+    "reading": "Inconclusive means insufficient evidence.",
+    "caution": "The judgement is a record of the evaluation report, and this screen does not evaluate. Inconclusive is not pass."
+  },
+  "metric.evaluation_isolation": {
+    "term": "evaluation_isolation",
+    "meaning": "The kind of isolation in which the evaluation was done: native_logical or isolated_vm.",
+    "reading": "The `native_logical` isolation is logical separation under the same OS user.",
+    "caution": "The `native_logical` isolation is not prevention of concealment or tampering by a malicious same user."
+  },
+  "metric.candidate_model": {
+    "term": "candidate_model",
+    "meaning": "The model name of the release's candidate.",
+    "reading": "A name read from the candidate document.",
+    "caution": "A name is an identification, not performance."
+  },
+  "metric.predictions": {
+    "term": "predictions",
+    "meaning": "The number of predictions that were subject to label matching.",
+    "reading": "Read it together with labelled and labels_not_arrived.",
+    "caution": "The count is the number of predictions, not quality."
+  },
+  "metric.labelled": {
+    "term": "labelled",
+    "meaning": "The number of predictions whose label arrived.",
+    "reading": "A number relative to predictions.",
+    "caution": "Only labels that arrived are counted. Those that have not arrived are not negatives."
+  },
+  "metric.labels_not_arrived": {
+    "term": "labels_not_arrived",
+    "meaning": "The number of predictions whose label has not arrived yet.",
+    "reading": "It shows the size of the label delay.",
+    "caution": "Not counted as negatives."
+  },
+  "metric.labels_unobserved": {
+    "term": "labels_unobserved",
+    "meaning": "The number of predictions recorded as having a label that is not observed.",
+    "reading": "Those for which the record decides that it will not arrive.",
+    "caution": "A state separate from a negative."
+  },
+  "metric.coverage_due": {
+    "term": "coverage_due",
+    "meaning": "Of the cohorts whose deadline has come, the proportion whose labels arrived.",
+    "reading": "If it falls below the coverage policy, that cohort is not used for quality.",
+    "caution": "If the deadline has not come, it is immature and no proportion is shown."
+  },
+  "metric.mature_cohorts": {
+    "term": "mature_cohorts",
+    "meaning": "The number of cohorts whose labels are mature.",
+    "reading": "Maturity is decided by the deadline and the coverage policy.",
+    "caution": "When the policy is undecided, it is unknown, not 0."
+  },
+  "metric.immature_cohorts": {
+    "term": "immature_cohorts",
+    "meaning": "The number of cohorts whose labels are not yet mature.",
+    "reading": "Those in the middle of the label delay.",
+    "caution": "Not used for judging concept drift (inconclusive)."
+  },
+  "metric.insufficient_cohorts": {
+    "term": "insufficient_cohorts",
+    "meaning": "The number of cohorts whose deadline has come but whose label coverage is insufficient.",
+    "reading": "Cohorts that cannot be used for judging quality.",
+    "caution": "Being insufficient does not mean that quality is bad."
+  },
+  "metric.quality": {
+    "term": "quality",
+    "meaning": "The value of the primary metric on a matured cohort.",
+    "reading": "The metric's name is the case's primary metric. n is attached.",
+    "caution": "When there is no matured cohort, no value appears. It is computed one per candidate and is not averaged across models."
+  },
+  "metric.verdict": {
+    "term": "verdict",
+    "meaning": "The overall judgement of a drift report: no_drift, drift, inconclusive.",
+    "reading": "The number of window rows (n) is attached.",
+    "caution": "Where a diagnosis starts, not a decision to retrain or promote."
+  },
+  "metric.reports": {
+    "term": "reports",
+    "meaning": "The number of that case's drift reports.",
+    "reading": "The number of stored reports.",
+    "caution": "The number is the count of reports, not whether there is drift."
+  },
+  "metric.quality_signal": {
+    "term": "quality_signal",
+    "meaning": "The signal of data quality and schema. It looks at types, missing values, ranges, unknown categories and counts.",
+    "reading": "The judgement is no_drift, drift or inconclusive.",
+    "caution": "A quality fault is a separate alarm from drift."
+  },
+  "metric.input_signal": {
+    "term": "input_signal",
+    "meaning": "The signal of the distribution of inputs (covariates). It compares the distribution of features in the reference window and the current window.",
+    "reading": "Compared with statistics such as PSI and KS.",
+    "caution": "Drift is where a diagnosis starts, not a cause. It is compared with the seasonal reference."
+  },
+  "metric.prediction_signal": {
+    "term": "prediction_signal",
+    "meaning": "The signal of the distribution of predictions. It compares the distribution of scores or predicted values.",
+    "reading": "Even if predictions change, the inputs have not necessarily changed.",
+    "caution": "Not an assertion of a cause."
+  },
+  "metric.label_prior_signal": {
+    "term": "label_prior_signal",
+    "meaning": "The signal of change in the label prior (the proportion of positives and so on).",
+    "reading": "Compared using only mature labels.",
+    "caution": "If the labels are immature, it is inconclusive."
+  },
+  "metric.concept_signal": {
+    "term": "concept_signal",
+    "meaning": "The signal of conceptual change (degradation of performance). It looks at the primary metric and its confidence interval on matured cohorts.",
+    "reading": "Predictions are matched with labels.",
+    "caution": "Cohorts whose labels are immature are not used."
+  },
+  "metric.operational_signal": {
+    "term": "operational_signal",
+    "meaning": "The operational signal. It looks at 5xx, latency, timeouts and missing observations.",
+    "reading": "From the records of serving and batch.",
+    "caution": "An operational problem, not the quality of the model."
+  },
+  "metric.assignments": {
+    "term": "assignments",
+    "meaning": "In an A/B experiment, the number of times a subject was assigned to an arm.",
+    "reading": "The number of assignments.",
+    "caution": "Separate from exposure (what was actually shown)."
+  },
+  "metric.predictions_assigned": {
+    "term": "predictions_assigned",
+    "meaning": "The number of predictions that had an assignment.",
+    "reading": "The number that tied an assignment to a prediction.",
+    "caution": "The count is a record."
+  },
+  "metric.predictions_served": {
+    "term": "predictions_served",
+    "meaning": "The number of predictions that actually returned a response.",
+    "reading": "It includes fallbacks.",
+    "caution": "It does not necessarily match the assigned arm."
+  },
+  "metric.fallbacks": {
+    "term": "fallbacks",
+    "meaning": "The number of responses given by a different release, not the assigned arm.",
+    "reading": "In the ITT (original assignment) analysis, they are treated as the assigned arm.",
+    "caution": "Users who got a fallback are not conveniently excluded."
+  },
+  "metric.exposures_shown": {
+    "term": "exposures_shown",
+    "meaning": "The number of times the result was recorded as actually shown to a user.",
+    "reading": "Exposure is recorded separately from assignment.",
+    "caution": "In displaying recommendations and so on, it may differ from the assignment."
+  },
+  "metric.exposures_not_shown": {
+    "term": "exposures_not_shown",
+    "meaning": "The number of times the result was not shown.",
+    "reading": "What was not shown is not counted as exposure.",
+    "caution": "The reason it was not shown cannot be told from this value."
+  },
+  "metric.outcomes": {
+    "term": "outcomes",
+    "meaning": "The number of outcomes recorded in an A/B experiment.",
+    "reading": "Outcomes are recorded separately from assignment.",
+    "caution": "Outcomes that have not arrived are not included."
+  },
+  "metric.analysis_verdict": {
+    "term": "analysis_verdict",
+    "meaning": "The judgement of an A/B experiment's analysis: one of winner, no_detectable_difference, inconclusive, invalid, mechanism_checked (the judgement words of abtest/report.py).",
+    "reading": "Whether it is final or an interim look is added in the note. The primary analysis follows the original assignment.",
+    "caution": "A winner is not decided by a daily p-value. A simulated result cannot be used to judge a real effect. Invalid and inconclusive give no estimate of the effect."
+  },
+  "metric.audit_estimate": {
+    "term": "audit_estimate",
+    "meaning": "The value of a metric estimated from a random audit sample.",
+    "reading": "An estimate weighted by the sampling probability (Hajek).",
+    "caution": "When there are few resolved samples, it is inconclusive. An estimate, not a measurement of the whole."
+  },
+  "metric.items": {
+    "term": "items",
+    "meaning": "The number of review items.",
+    "reading": "The breakdown into waiting and resolved is separate.",
+    "caution": "The content of items is not shown."
+  },
+  "metric.waiting": {
+    "term": "waiting",
+    "meaning": "The number of items waiting for a decision (those whose state is open, held or disputed).",
+    "reading": "A number relative to items.",
+    "caution": "The quantiles of waiting time are in waiting_age."
+  },
+  "metric.resolved": {
+    "term": "resolved",
+    "meaning": "The number of items whose state became labelled or confirmed (those that got a label and had their decision made).",
+    "reading": "A number relative to items.",
+    "caution": "Hold leaves an item held and waiting, so it is not counted. Reject is counted neither as waiting nor as resolved. The content of a decision is not shown."
+  },
+  "metric.waiting_age_p50": {
+    "term": "waiting_age_p50",
+    "meaning": "The median of the waiting time of items that are waiting (seconds).",
+    "reading": "The part, up to now, of the time they have kept waiting.",
+    "caution": "For those still waiting, it is a lower bound."
+  },
+  "metric.waiting_age_p95": {
+    "term": "waiting_age_p95",
+    "meaning": "The 95th percentile of the waiting time of items that are waiting (seconds).",
+    "reading": "When n is small, it is the maximum.",
+    "caution": "It includes lower-bound values."
+  },
+  "metric.time_to_first_decision_p50": {
+    "term": "time_to_first_decision_p50",
+    "meaning": "The median of the time to the first decision (seconds).",
+    "reading": "Only items for which a decision came are included.",
+    "caution": "It does not include items that are waiting."
+  },
+  "metric.time_to_first_decision_p95": {
+    "term": "time_to_first_decision_p95",
+    "meaning": "The 95th percentile of the time to the first decision (seconds).",
+    "reading": "When n is small, it is the maximum.",
+    "caution": "It does not include items that are waiting."
+  },
+  "metric.observations": {
+    "term": "observations",
+    "meaning": "The number of observations the operations loop processed.",
+    "reading": "The input of the operations loop.",
+    "caution": "The count is the number processed, not the number of problems."
+  },
+  "metric.incidents": {
+    "term": "incidents",
+    "meaning": "The number of incidents the operations loop handled.",
+    "reading": "The same incident is not counted twice.",
+    "caution": "An incident is where a diagnosis starts, not an assertion of a cause."
+  },
+  "metric.incidents_open": {
+    "term": "incidents_open",
+    "meaning": "The number of incidents not yet closed.",
+    "reading": "It shows those that are open.",
+    "caution": "Being open is not a judgement that action is needed."
+  },
+  "metric.incident_open": {
+    "term": "incident_open",
+    "meaning": "Whether the incident is open.",
+    "reading": "The operations loop's record.",
+    "caution": "Being open is not an assertion of a cause."
+  },
+  "metric.improvement_cases": {
+    "term": "improvement_cases",
+    "meaning": "The number of improvement cases the operations loop issued.",
+    "reading": "An improvement case is issued after degradation on matured labels, or after a human's judgement.",
+    "caution": "It is not issued by drift detection alone."
+  },
+  "metric.escalations": {
+    "term": "escalations",
+    "meaning": "The number returned to a person.",
+    "reading": "Those that the operations loop passed to a human's judgement.",
+    "caution": "Until a person decides, promotion stops."
+  },
+  "metric.pending_effects": {
+    "term": "pending_effects",
+    "meaning": "The number of actions taken that are waiting for confirmation of their effect.",
+    "reading": "The effect is confirmed later.",
+    "caution": "Waiting for confirmation does not show whether there is an effect."
+  },
+  "metric.jobs": {
+    "term": "jobs",
+    "meaning": "The number of the ledger's jobs.",
+    "reading": "An aggregate per operation and per state, or the number per case.",
+    "caution": "It does not include a job's inputs or results."
+  },
+  "metric.running": {
+    "term": "running",
+    "meaning": "The number of jobs recorded as running.",
+    "reading": "Running in the ledger.",
+    "caution": "Not a confirmation that the process is alive."
+  },
+  "metric.succeeded": {
+    "term": "succeeded",
+    "meaning": "The number of jobs recorded as succeeded.",
+    "reading": "Succeeded in the ledger.",
+    "caution": "Succeeded is the record of that job's end, not the quality of its result."
+  },
+  "metric.failed": {
+    "term": "failed",
+    "meaning": "The number of jobs recorded as failed.",
+    "reading": "Failed in the ledger.",
+    "caution": "Look at failure_class and so on for the cause."
+  },
+  "metric.lost": {
+    "term": "lost",
+    "meaning": "The number of jobs recorded as having lost their process.",
+    "reading": "Those whose actual process could no longer be found, for example after a restart.",
+    "caution": "The budget hold of a lost job may remain until a person releases it."
+  },
+  "metric.oldest_waiting": {
+    "term": "oldest_waiting",
+    "meaning": "Among the waiting jobs, the waiting time of the one that has waited longest (seconds).",
+    "reading": "Those that have not started, staying planned or reserved.",
+    "caution": "A lower-bound value up to now."
+  },
+  "metric.queue_wait_p50": {
+    "term": "queue_wait_p50",
+    "meaning": "The median of the waiting time until a job becomes running (seconds).",
+    "reading": "Until it first becomes running.",
+    "caution": "When it includes jobs still waiting, it is a lower bound."
+  },
+  "metric.queue_wait_p95": {
+    "term": "queue_wait_p95",
+    "meaning": "The 95th percentile of the waiting time until a job becomes running (seconds).",
+    "reading": "When n is small, it is the maximum.",
+    "caution": "When it includes jobs still waiting, it is a lower bound."
+  },
+  "metric.limit": {
+    "term": "limit",
+    "meaning": "The cap of a budget limit.",
+    "reading": "The unit is in the dimension column.",
+    "caution": "The cap cannot be changed from this screen. A change is a human decision."
+  },
+  "metric.remaining": {
+    "term": "remaining",
+    "meaning": "The remainder of the budget. limit − committed − held.",
+    "reading": "If unknown, the cap has not been decided.",
+    "caution": "Those with the estimated mark are estimates."
+  },
+  "metric.committed": {
+    "term": "committed",
+    "meaning": "The part of the budget that has been settled as used.",
+    "reading": "The total of completed reservations.",
+    "caution": "Those with the estimated mark are estimates, not billed amounts."
+  },
+  "metric.held": {
+    "term": "held",
+    "meaning": "The part of the budget that is reserved and on hold.",
+    "reading": "Not yet settled.",
+    "caution": "The hold of a lost job remains until it is released."
+  },
+  "metric.claude_cost_usd": {
+    "term": "claude_cost_usd",
+    "meaning": "The estimate of Claude's cost (dollars). The total of settled charges.",
+    "reading": "The estimated mark is attached.",
+    "caution": "Not a billed amount; an estimate on the client side."
+  },
+  "metric.claude_cost_held_usd": {
+    "term": "claude_cost_held_usd",
+    "meaning": "The estimated amount, of Claude's cost, that is reserved and on hold.",
+    "reading": "The estimated mark is attached.",
+    "caution": "Not a billed amount."
+  },
+  "metric.kill_switch": {
+    "term": "kill_switch",
+    "meaning": "The state of the kill switch: set (set) or clear (cleared).",
+    "reading": "When it cannot be read, it is unknown.",
+    "caution": "Clear only means there is no stop mark, not that it is normal."
+  },
+  "metric.set_by": {
+    "term": "set_by",
+    "meaning": "The actor that set the kill switch.",
+    "reading": "It appears only when set.",
+    "caution": "A name is a record, not an identity check at execution time."
+  },
+  "metric.since": {
+    "term": "since",
+    "meaning": "The time at which the kill switch was set.",
+    "reading": "It appears only when set.",
+    "caution": "Shown in the browser's time zone."
+  },
+  "metric.last_changed_by": {
+    "term": "last_changed_by",
+    "meaning": "The actor that last changed the kill switch.",
+    "reading": "Read it as a pair with last_changed_at.",
+    "caution": "A name is a record."
+  },
+  "metric.last_changed_at": {
+    "term": "last_changed_at",
+    "meaning": "The time at which the kill switch was last changed.",
+    "reading": "Read it as a pair with last_changed_by.",
+    "caution": "Shown in the browser's time zone."
+  },
+  "metric.profile": {
+    "term": "profile",
+    "meaning": "The guide to resources (lite, standard, extended). For machines with RAM of 8, 16 or 32 GiB or more.",
+    "reading": "The profile decides the limits of training and search and the limit of storage.",
+    "caution": "The target values are initial design values and include ones that have not been measured."
+  },
+  "metric.running_total": {
+    "term": "running_total",
+    "meaning": "The number of processes the ledger records as running.",
+    "reading": "Read it together with the list of processes.",
+    "caution": "Not a confirmation of liveness."
+  },
+  "metric.requests": {
+    "term": "requests",
+    "meaning": "The number of requests. An aggregate per case.",
+    "reading": "Read it together with the number of reservations.",
+    "caution": "The count is a record."
+  },
+  "metric.total": {
+    "term": "total",
+    "meaning": "The total count of a list.",
+    "reading": "Read it together with the range of the paging.",
+    "caution": "A list that cannot be read is shown as unreadable, not 0."
+  },
+  "metric.refused": {
+    "term": "refused",
+    "meaning": "The number of rows or documents that could not be verified and were not accepted.",
+    "reading": "If 0, everything could be verified.",
+    "caution": "Refused is not 0; it is that it could not be verified."
+  },
+  "metric.scanned": {
+    "term": "scanned",
+    "meaning": "The number of candidate files scanned.",
+    "reading": "If truncated, not everything was read.",
+    "caution": "The counts and the newest candidate may be incomplete."
+  },
+  "metric.candidate_count": {
+    "term": "candidate_count",
+    "meaning": "The number of fixed candidates of that case.",
+    "reading": "The number within the range scanned.",
+    "caution": "When the scan was cut off midway, it is incomplete."
+  },
+  "metric.current_candidate": {
+    "term": "current_candidate",
+    "meaning": "The digest of the candidate used for the current release in that case.",
+    "reading": "Read from the newest release record.",
+    "caution": "A record, not a confirmation that it is running now."
+  },
+  "metric.newest_candidate": {
+    "term": "newest_candidate",
+    "meaning": "The digest of the most recently fixed candidate in that case.",
+    "reading": "It may differ from current_candidate.",
+    "caution": "Being new does not mean that evaluation or deployment is done."
+  },
+  "metric.baseline_model": {
+    "term": "baseline_model",
+    "meaning": "The name of the case's baseline model.",
+    "reading": "The model that is the starting point of comparison.",
+    "caution": "The baseline may be a simple rule. A pretrained model does not necessarily exceed the baseline."
+  },
+  "metric.comparison_model": {
+    "term": "comparison_model",
+    "meaning": "The name of the case's comparison model.",
+    "reading": "The target that is compared with the baseline model.",
+    "caution": "A name is an identification, not a ranking."
+  },
+  "metric.contract_version": {
+    "term": "contract_version",
+    "meaning": "The version of a contract (for example factory.data/v1).",
+    "reading": "Each contract has a version.",
+    "caution": "A version is the version of a document, not whether its content is good or bad."
+  },
+  "metric.contract_digest": {
+    "term": "contract_digest",
+    "meaning": "The digest of the contract document.",
+    "reading": "The same content gives the same digest.",
+    "caution": "A contract that cannot be read becomes refused."
+  },
+  "metric.inference_backend": {
+    "term": "inference_backend",
+    "meaning": "The implementation that does inference (backend): legacy, sklearn, xgboost, lightgbm, onnxruntime, torch, numpy.",
+    "reading": "`candidate.v2` holds the record and checks it against the actual one at load time.",
+    "caution": "`legacy` is a candidate with no backend record (fixed before M5)."
+  },
+  "metric.backend_format": {
+    "term": "backend_format",
+    "meaning": "The storage format of the model: skops, ubjson, json, lightgbm_text, onnx, safetensors, npz, legacy.",
+    "reading": "Pickle and joblib are not used.",
+    "caution": "Even if the format differs, the match of predictions is checked separately."
+  },
+  "metric.model_card": {
+    "term": "model_card",
+    "meaning": "The digest of the Model Card document.",
+    "reading": "It describes the use, out-of-scope uses, limits, the number of evaluation cases, recovery and the person responsible.",
+    "caution": "Pending means that the Model Card has not been generated."
+  },
+  "metric.explanation_status": {
+    "term": "explanation_status",
+    "meaning": "The state of the explanation reports attached to the candidate: faithful, inconclusive, unfaithful.",
+    "reading": "When there are several reports, it is the worst state.",
+    "caution": "A diagnosis, not a criterion for pass or fail. Nor a proof of causation."
+  },
+  "metric.explanation_reports": {
+    "term": "explanation_reports",
+    "meaning": "The number of explanation reports attached to the candidate.",
+    "reading": "0 means that the explanation has not been computed.",
+    "caution": "What has not been computed is not filled in."
+  },
+  "metric.registry_model": {
+    "term": "registry_model",
+    "meaning": "The name of the model in the MLflow Registry.",
+    "reading": "It ties the candidate and the Registry.",
+    "caution": "A Registry alias is a mutable reference."
+  },
+  "metric.registry_version": {
+    "term": "registry_version",
+    "meaning": "The numeric version in the MLflow Registry.",
+    "reading": "At deployment, the numeric version and the artifact's digest are fixed.",
+    "caution": "The size of a version is not a ranking of quality."
+  },
+  "metric.attempt": {
+    "term": "attempt",
+    "meaning": "The number of attempts.",
+    "reading": "It increases with every rerun.",
+    "caution": "Training is not retried automatically."
+  },
+  "metric.exit_code": {
+    "term": "exit_code",
+    "meaning": "The exit code of a process.",
+    "reading": "0 is a normal exit.",
+    "caution": "The exit code is a record of the end, not the quality of the result."
+  },
+  "metric.pid": {
+    "term": "pid",
+    "meaning": "The number of a process.",
+    "reading": "The number recorded in the ledger.",
+    "caution": "After the Mac restarts, it may be a different process. Check liveness together with the start time."
+  },
+  "metric.wall_seconds": {
+    "term": "wall_seconds",
+    "meaning": "The duration of a stage and so on (wall clock, seconds).",
+    "reading": "A cache hit uses no time, so it is not applicable.",
+    "caution": "Separate from CPU time."
+  },
+  "metric.peak_rss_mib": {
+    "term": "peak_rss_mib",
+    "meaning": "The peak memory use of a stage (RSS, MiB).",
+    "reading": "The measurement of the supervising process, including child processes.",
+    "caution": "The memory check is polling, so a momentary excess is not caught."
+  },
+  "metric.training_runs": {
+    "term": "training_runs",
+    "meaning": "The number of times new training was run in that workflow.",
+    "reading": "A cache hit is not counted as training.",
+    "caution": "Only one training run at a time."
+  },
+  "metric.cache_hits": {
+    "term": "cache_hits",
+    "meaning": "The number of stages that were cache hits in that workflow.",
+    "reading": "The number that reused earlier results.",
+    "caution": "A cache hit is not new training."
+  },
+  "metric.trial_count": {
+    "term": "trial_count",
+    "meaning": "The number of trials of the search.",
+    "reading": "Check whether it is the same as the number of trials in the table.",
+    "caution": "A trial is not a candidate."
+  },
+  "metric.trials": {
+    "term": "trials",
+    "meaning": "The number of trials of the experiment loop.",
+    "reading": "For a development loop, it does not apply, so it is not measured.",
+    "caution": "A column that does not apply is not 0."
+  },
+  "metric.hypotheses": {
+    "term": "hypotheses",
+    "meaning": "The number of hypotheses the experiment loop set up.",
+    "reading": "A hypothesis is set up in a form that can be refuted.",
+    "caution": "It does not apply to a development loop."
+  },
+  "metric.fixes": {
+    "term": "fixes",
+    "meaning": "The number of fixes in a development loop. At most 3.",
+    "reading": "It does not apply to an experiment loop.",
+    "caution": "When it reaches the cap, it stops."
+  },
+  "metric.stagnation": {
+    "term": "stagnation",
+    "meaning": "The number of consecutive times with no improvement. It stops at 3.",
+    "reading": "One of the stopping conditions of the experiment loop.",
+    "caution": "No improvement does not necessarily mean that the hypothesis was rejected."
+  },
+  "metric.resumes": {
+    "term": "resumes",
+    "meaning": "The number of times the loop was resumed.",
+    "reading": "It can be resumed after the process ended.",
+    "caution": "The number of resumes is not whether the result is good or bad."
+  },
+  "metric.db_trials": {
+    "term": "db_trials",
+    "meaning": "The number of trials inside the study's SQLite.",
+    "reading": "Read it by matching it with the number of the ledger's trials.",
+    "caution": "A study is working data, and the source of truth is the ledger."
+  },
+  "metric.studies": {
+    "term": "studies",
+    "meaning": "The number of studies inside the study's SQLite.",
+    "reading": "Normally 1.",
+    "caution": "When it cannot be read, it becomes refused."
+  },
+  "metric.dev_objective_value": {
+    "term": "dev_objective_value",
+    "meaning": "The trial's dev value (the primary metric on the validation split within the training data).",
+    "reading": "The value of the chosen trial becomes optimistic.",
+    "caution": "Not an acceptance result. A value chosen from many trials looks better than it really is."
+  },
+  "metric.best_dev_value": {
+    "term": "best_dev_value",
+    "meaning": "The best dev value among all trials.",
+    "reading": "Shown as an optimistic value.",
+    "caution": "Do not report it alone as an outcome. Judge by the result of the acceptance evaluation."
+  },
+  "metric.search_count": {
+    "term": "search_count",
+    "meaning": "The number of searches being displayed.",
+    "reading": "Searches that cannot be read are counted in another column.",
+    "caution": "The number of searches, not the number of successes."
+  },
+  "metric.record_count": {
+    "term": "record_count",
+    "meaning": "The number of records included in an asynchronous job's input.",
+    "reading": "The content is not shown.",
+    "caution": "The count of the input, not the count that has been processed."
+  },
+  "metric.result_bytes": {
+    "term": "result_bytes",
+    "meaning": "The size of an asynchronous job's result (bytes).",
+    "reading": "Only when there is a result.",
+    "caution": "The content is not shown."
+  },
+  "metric.job_count": {
+    "term": "job_count",
+    "meaning": "The number of asynchronous jobs, per state.",
+    "reading": "The overall count, regardless of narrowing.",
+    "caution": "The count is a record."
+  },
+  "metric.row_count": {
+    "term": "row_count",
+    "meaning": "The number of rows of a batch job's input.",
+    "reading": "They are processed split into chunks.",
+    "caution": "The content of rows is not shown."
+  },
+  "metric.chunk_count": {
+    "term": "chunk_count",
+    "meaning": "The number of chunks of a batch job.",
+    "reading": "Each chunk has a checkpoint.",
+    "caution": "The number is the number of chunks."
+  },
+  "metric.committed_chunk_count": {
+    "term": "committed_chunk_count",
+    "meaning": "The number of chunks that have been committed.",
+    "reading": "A resume starts after the committed ones.",
+    "caution": "The committed number does not show completion."
+  },
+  "metric.failed_row_count": {
+    "term": "failed_row_count",
+    "meaning": "The number of rows whose processing failed.",
+    "reading": "Failed rows and the coverage are stated explicitly.",
+    "caution": "If not recorded, it is not recorded."
+  },
+  "metric.operations_active": {
+    "term": "operations_active",
+    "meaning": "The number of deployment operations that have not ended (no end time is recorded).",
+    "reading": "It counts all those in intermediate stages such as started, green_ready, checked, switching and routed.",
+    "caution": "The ledger's record. An operation that stays stopped with no end record is also in the count."
+  },
+  "metric.plan_version": {
+    "term": "plan_version",
+    "meaning": "The version of the A/B experiment's plan.",
+    "reading": "A different version is a different plan.",
+    "caution": "The number of the version is not whether the plan is good or bad."
+  },
+  "metric.validity_s": {
+    "term": "validity_s",
+    "meaning": "The length of the permit's validity period (seconds).",
+    "reading": "From issuance to the expiry.",
+    "caution": "The length of the period is not the strength of the authority."
+  },
+  "metric.from_generation": {
+    "term": "from_generation",
+    "meaning": "The router's route generation (the generation before the switch) when a deploy or rollback operation started.",
+    "reading": "Each increase of 1 in the number shows that the route was switched once. When the operation does not name this generation, not recorded and the reason are shown.",
+    "caution": "The generation number is a record of the order of switches; it does not show whether the release is good or bad or whether deployment is allowed."
+  },
+  "metric.to_generation": {
+    "term": "to_generation",
+    "meaning": "The router's route generation (the generation after the switch) that a deploy or rollback operation switched to.",
+    "reading": "If it is larger than from_generation, it shows that the route was switched. For an operation that has not completed, not recorded and the reason are shown.",
+    "caution": "The generation number is a record of the order of switches; it does not show whether the release is good or bad or whether deployment is allowed."
+  }
+}

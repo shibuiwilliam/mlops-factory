@@ -606,8 +606,8 @@ NONE_FOR_UNREADABLE = (
     "      {false ? (",
 )
 LEDGER_JOB_ON_THE_JOBS_LIST = (
-    '  return id.startsWith("job-") ? { label: "Ledger", path: "/ledger" } :',
-    '  return true ? { label: "Inference jobs", path: "/async-jobs" } :',
+    '  return id.startsWith("job-")\n    ? { label: t("views.job_detail.trail_ledger"), path: "/ledger" }',
+    '  return true\n    ? { label: t("views.job_detail.trail_async_jobs"), path: "/async-jobs" }',
 )
 RELEASE_SLOT_FROM_ROUTE_ONLY = (
     '  unknown: {\n    term: "word.unknown",',

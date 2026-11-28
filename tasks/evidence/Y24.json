@@ -1,0 +1,100 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y24",
+  "kind": "verify",
+  "task_spec_digest": "sha256:7eaaf89050b91f7758fb44f40723c5cd1ffab2a45440c5d3ccd0827bb6429e19",
+  "source_digest": "sha256:2689eaba6bc1498d84eb9fbe6fd5eb893947142e614830c7264ea9e5f1a051cc",
+  "code_digest": "sha256:24d3aa575cd7b0392e02071c519b33d2238f5d99686deec21648eacb01b8ccf1",
+  "git_head": "94db067f45a468b9599ec51092abdeb0a40731b1",
+  "git_dirty": true,
+  "started_at": "2026-11-27T08:44:11.870495Z",
+  "ended_at": "2026-11-27T08:46:20.485261Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y24_i18n_foundation.py",
+        "tests/integration/test_y24_i18n_select.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpyqvr_pql/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 67.689,
+      "log_ref": ".factory/evidence/Y24/logs/20261127T084411870495-9c8b586b-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 59.955,
+      "log_ref": ".factory/evidence/Y24/logs/20261127T084411870495-9c8b586b-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y24-S1",
+      "status": "pass",
+      "tests_matched": 57,
+      "tests_passed": 57,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y24-S2",
+      "status": "pass",
+      "tests_matched": 6,
+      "tests_passed": 6,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y24-S3",
+      "status": "pass",
+      "tests_matched": 57,
+      "tests_passed": 57,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H12": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 128.439,
+    "cpu_seconds": 612.937,
+    "tests": 63.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y24_i18n_foundation.py",
+        "tests/integration/test_y24_i18n_select.py"
+      ],
+      "run": [
+        "tests/unit/test_y24_i18n_foundation.py",
+        "tests/integration/test_y24_i18n_select.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y24/verify-20261127T084620485261Z-ca1fc48f.json"
+}

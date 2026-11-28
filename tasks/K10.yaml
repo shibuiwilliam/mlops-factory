@@ -1,0 +1,86 @@
+# Task K10 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K10
+title: 文書の不整合の修正（印・開発者向けタグ・再試行・古いdocstring・用語集の誤記）
+milestone: M10
+depends_on:
+- K09
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/user/runbooks/*.md
+- docs/user/guides/cases/README.md
+- docs/user/guides/console.md
+- docs/user/guides/advanced.md
+- docs/user/guides/getting-started.md
+- README.md
+- MLOPS_FACTORY.md
+- ARCHITECTURE.md
+- docs/dev/plan/state-machines.md
+- docs/dev/report/m9-results.md
+- docs/design/17-management-console.md
+- docs/dev/adr/0073-console-usability.md
+- console/src/glossary/entries/concepts.json
+- console/src/glossary/entries/en/concepts.json
+- src/mlops_factory/orchestration/__init__.py
+- src/mlops_factory/console/__init__.py
+- src/mlops_factory/backends/__init__.py
+- src/mlops_factory/pipelines/__init__.py
+- tests/unit/test_k10_doc_consistency.py
+- tests/unit/test_k08_m10_docs.py
+- tests/unit/test_k09_overview_docs.py
+- tests/unit/test_k07_m9_docs.py
+- tests/unit/test_y27_glossary_en.py
+- docs/dev/handoff/**
+inputs:
+- docs/dev/plan/m10.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- docs/dev/report/m10-results.md
+- docs/dev/report/m7-usage-check.md
+- README.md
+- ARCHITECTURE.md
+- MLOPS_FACTORY.md
+- docs/user/guides/console.md
+- docs/dev/plan/state-machines.md
+- console/src/charts/Meter.tsx
+outputs:
+- M10の文書の不整合の修正。(1) 再固定で同じdigestになることの印を、実機の記録の有無に合わせる（acceptance-walkthrough §3.1・cases/README）。(2) READMEの印の定義2行から開発者向けの参照を除き、K08の試験の例外を無くす。(3)
+  開発者向けタグの付け方（限界を先に書き、タグは参照だけに付ける。MLOPS_FACTORY.mdも試験の対象に入れる）。(4) console.mdの古い行（説明チップのe2e、Y22の再検証の主張）。(5) state-machines.mdの再試行の記述を実装の値に合わせる。(6)
+  orchestration・console・backends・pipelinesの__init__.pyの古いdocstringと、ARCHITECTURE.mdの限界の記述。(7) 用語集concept.chart_budget_meterの誤記らしき文（日本語・英語。確認は人）
+acceptance_scenarios:
+- id: K10-S1
+  description: 直した不整合が戻らない。印、README定義の例外の不在、タグの規則（MLOPS_FACTORY.mdを含む）、console.mdの行、再試行の記述、docstring、用語集の文を試験が固定する
+  checks:
+  - tests/unit/test_k10_doc_consistency.py
+- id: K10-S2
+  description: K08・K09・K07の文書の試験と用語集の試験が、直した後も通る
+  checks:
+  - tests/unit/test_k08_m10_docs.py
+  - tests/unit/test_k09_overview_docs.py
+  - tests/unit/test_k07_m9_docs.py
+  - tests/unit/test_y27_glossary_en.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k10_doc_consistency.py
+  - tests/unit/test_k08_m10_docs.py
+  - tests/unit/test_k09_overview_docs.py
+  - tests/unit/test_k07_m9_docs.py
+  - tests/unit/test_y27_glossary_en.py
+  - tests/unit/test_y13_glossary_sources.py
+  - tests/unit/test_docs_layout.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-28に追加（依頼者の指示。M10の文書の不整合のうち、人の判断に残していたものを修正する）
+- 直さないもの。K08のラベル（型の注意書き）の反復は、試験が1節に1つを要求していて最小なので、そのまま。pipelines/stage.pyとcases/*のDVCの古い説明は、stage cacheのキー（CODE_DEPS）に入るので編集しない（限界としてARCHITECTURE.mdに残す）。日本語の訳の自然さは人が確認する
+- 状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/K10.json

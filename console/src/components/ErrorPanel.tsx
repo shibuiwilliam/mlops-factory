@@ -1,18 +1,82 @@
-import { conflictHint, errorTitle, isApiError, type ErrorKind } from "../api/errors";
+import { isApiError, sayMsg, type ApiError, type ErrorKind } from "../api/errors";
+import { useT } from "../i18n/I18nProvider";
+import type { MessageKey, Translate } from "../i18n/translate";
 
-const HINT: Readonly<Record<ErrorKind, string>> = {
-  forbidden: "The console refused this request (host, origin, CSRF value, no operating actor or the operation policy). Nothing was changed.",
-  timeout: "The console did not answer in time (HTTP 408). What is shown, if anything, is not current.",
-  invalid: "The request was not valid for the console (HTTP 422); for example a page size above 100.",
-  unavailable: "The console cannot read what it needs right now (HTTP 503). Nothing here is a measurement.",
-  network: "No answer from the console: it may be stopped or the connection failed. Nothing here is current.",
-  not_found: "The console has no such resource.",
-  conflict: "The request conflicts with the current state (HTTP 409). Nothing was changed.",
-  rate_limited: "Too many requests; try again later.",
-  too_large: "The request was too large.",
-  server: "The console failed while answering. Nothing here is a measurement.",
-  unexpected: "The console answered with something this screen does not understand. It is not shown.",
+/** The title of each kind of failure (the words are the console's, in the language of the screen). */
+export const TITLE_KEYS: Readonly<Record<ErrorKind, MessageKey>> = {
+  forbidden: "components.error.title.forbidden",
+  timeout: "components.error.title.timeout",
+  rate_limited: "components.error.title.rate_limited",
+  too_large: "components.error.title.too_large",
+  invalid: "components.error.title.invalid",
+  not_found: "components.error.title.not_found",
+  conflict: "components.error.title.conflict",
+  unavailable: "components.error.title.unavailable",
+  server: "components.error.title.server",
+  network: "components.error.title.network",
+  unexpected: "components.error.title.unexpected",
 };
+
+const HINT_KEYS: Readonly<Record<ErrorKind, MessageKey>> = {
+  forbidden: "components.error.hint.forbidden",
+  timeout: "components.error.hint.timeout",
+  invalid: "components.error.hint.invalid",
+  unavailable: "components.error.hint.unavailable",
+  network: "components.error.hint.network",
+  not_found: "components.error.hint.not_found",
+  conflict: "components.error.hint.conflict",
+  rate_limited: "components.error.hint.rate_limited",
+  too_large: "components.error.hint.too_large",
+  server: "components.error.hint.server",
+  unexpected: "components.error.hint.unexpected",
+};
+
+/** What a 409 of the console means for the person, by its machine code (a code it does not know has none). */
+const CONFLICT_KEYS: Readonly<Record<string, MessageKey>> = {
+  policy_inconclusive: "components.error.conflict.policy_inconclusive",
+  stale_revision: "components.error.conflict.stale_revision",
+  idempotency_conflict: "components.error.conflict.idempotency_conflict",
+  not_presented: "components.error.conflict.not_presented",
+};
+
+/** The explanation of a 409 for its code, or null for a code with none. */
+export function conflictHintText(code: string, t: Translate): string | null {
+  const key = Object.hasOwn(CONFLICT_KEYS, code) ? CONFLICT_KEYS[code] : undefined;
+  return key === undefined ? null : t(key);
+}
+
+/** `HTTP 409` for an answer, `no answer` when there was none. The status and the code are values, shown as they are. */
+export function statusText(status: number | null, t: Translate): string {
+  return status === null ? t("components.error.no_answer") : t("components.error.http", { status: String(status) });
+}
+
+/**
+ * What the failure says: the sentences the console wrote itself (a call it refused to send, no answer) are catalog
+ * messages in the language of the screen, and ONLY the reasons the backend answered with are shown as they are
+ * (`data-i18n-skip`: the backend's own words, not console text).
+ */
+export function Reasons({ error }: { error: ApiError }) {
+  const t = useT();
+  if (error.messages.length > 0) {
+    return (
+      <ul>
+        {error.messages.map((message, index) => (
+          <li key={index}>{sayMsg(message, t)}</li>
+        ))}
+      </ul>
+    );
+  }
+  if (error.reasons.length === 0) return null;
+  return (
+    <ul>
+      {error.reasons.map((reason, index) => (
+        <li key={index} data-i18n-skip="true">
+          {reason}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * An explicit failure of a read: the kind (401, 403, 408, 422, 503, network ...), the status, the machine
@@ -20,37 +84,33 @@ const HINT: Readonly<Record<ErrorKind, string>> = {
  * empty view or by the last success without a stale marker (see `FreshnessBar`).
  */
 export function ErrorPanel({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const t = useT();
   if (!isApiError(error)) {
     return (
       <div role="alert" className="notice notice-error" data-kind="unexpected">
-        <strong>Unexpected failure</strong>
-        <p>The screen could not interpret the failure. Nothing is shown as a result.</p>
+        <strong>{t("components.error.unexpected_title")}</strong>
+        <p>{t("components.error.unexpected_panel")}</p>
         {onRetry ? (
           <button type="button" onClick={onRetry}>
-            Try again
+            {t("components.error.retry")}
           </button>
         ) : null}
       </div>
     );
   }
+  const conflict = error.kind === "conflict" ? conflictHintText(error.code, t) : null;
   return (
     <div role="alert" className="notice notice-error" data-kind={error.kind}>
-      <strong>{errorTitle(error.kind)}</strong>
+      <strong>{t(TITLE_KEYS[error.kind])}</strong>
       <p className="notice-code">
-        {error.status === null ? "no answer" : `HTTP ${String(error.status)}`} · {error.code}
+        {statusText(error.status, t)} · {error.code}
       </p>
-      <p>{HINT[error.kind]}</p>
-      {error.kind === "conflict" && conflictHint(error.code) !== null ? <p>{conflictHint(error.code)}</p> : null}
-      {error.reasons.length > 0 ? (
-        <ul>
-          {error.reasons.map((reason, index) => (
-            <li key={index}>{reason}</li>
-          ))}
-        </ul>
-      ) : null}
+      <p>{t(HINT_KEYS[error.kind])}</p>
+      {conflict === null ? null : <p>{conflict}</p>}
+      <Reasons error={error} />
       {onRetry ? (
         <button type="button" onClick={onRetry}>
-          Try again
+          {t("components.error.retry")}
         </button>
       ) : null}
     </div>

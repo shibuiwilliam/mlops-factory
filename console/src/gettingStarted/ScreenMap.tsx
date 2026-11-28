@@ -1,7 +1,8 @@
 import { ChartFrame, DataTable } from "../charts/ChartFrame";
 import { CHART_WIDTH, FONT, FONT_SMALL, fitLabel } from "../charts/geometry";
 import { MaybeLink, Tip, Txt } from "../charts/ui";
-import { NAV } from "../nav";
+import { useT } from "../i18n";
+import { NAV, navKey } from "../nav";
 import { useScoped } from "../scope/useScope";
 import { SCREEN_NOTES } from "./content";
 
@@ -39,14 +40,15 @@ interface Box {
 
 export function ScreenMap() {
   const scoped = useScoped();
+  const t = useT();
   const boxes: Box[] = NAV.map((item, index) => {
     const note = SCREEN_NOTES[item.path];
     const target = scoped(item.path);
     return {
       path: item.path,
-      label: item.label,
+      label: t(navKey(item)),
       group: note === undefined ? "?" : GROUP_WORD[note.group],
-      purpose: note === undefined ? "" : note.purpose,
+      purpose: note === undefined ? "" : t(note.purpose),
       to: `${target.pathname}${target.search}`,
       x: MARGIN + (index % PER_ROW) * (BOX_W + GAP_X),
       y: Math.floor(index / PER_ROW) * (BOX_H + GAP_Y),
@@ -54,13 +56,14 @@ export function ScreenMap() {
   });
   const rows = Math.ceil(boxes.length / PER_ROW);
   const height = rows === 0 ? 0 : rows * BOX_H + (rows - 1) * GAP_Y + 4;
-  const desc = `Map of ${boxes.length} screens, two per row, in the order of the navigation: ${boxes
-    .map((b) => `${b.label} (${b.group}: ${b.purpose})`)
-    .join("; ")}.`;
+  const desc = t("gettingStarted.map.desc", {
+    count: boxes.length,
+    screens: boxes.map((b) => t("gettingStarted.map.desc_item", { label: b.label, group: b.group, purpose: b.purpose })).join(t("gettingStarted.map.desc_sep")),
+  });
   const table = (
     <DataTable
-      caption="Screen map: the screens"
-      columns={["Screen", "Group", "What it shows"]}
+      caption={t("gettingStarted.map.caption")}
+      columns={[t("gettingStarted.map.col_screen"), t("gettingStarted.map.col_group"), t("gettingStarted.map.col_shows")]}
       rows={boxes.map((b) => ({
         key: b.path,
         cells: [
@@ -76,12 +79,12 @@ export function ScreenMap() {
   const notes = (
     <>
       <p className="hint chart-key" data-chart-key="true">
-        箱は画面です。矢印は無く、並びはナビと同じです。分類の語：guide（案内）、status（全体の状態）、read（閲覧）、operate（操作）、develop（実行の進み方）。
+        {t("gettingStarted.map.key")}
       </p>
-      <ul className="plain chart-links" data-chart-links="true" aria-label="Open a screen">
+      <ul className="plain chart-links" data-chart-links="true" aria-label={t("gettingStarted.map.links")}>
         {boxes.map((b) => (
           <li key={b.path}>
-            <MaybeLink to={b.to} label={`${b.label} (${b.group})`}>
+            <MaybeLink to={b.to} label={t("gettingStarted.map.link_label", { label: b.label, group: b.group })}>
               {b.label}
             </MaybeLink>
             {` ${b.purpose}`}
@@ -93,7 +96,7 @@ export function ScreenMap() {
   return (
     <ChartFrame
       kind="screen-map"
-      title="Screen map"
+      title={t("gettingStarted.map.title")}
       term="concept.start_screen_map"
       desc={desc}
       height={height}
@@ -104,7 +107,7 @@ export function ScreenMap() {
         const purpose = fitLabel(b.purpose, BOX_W - 12, FONT_SMALL);
         return (
           <g key={b.path} data-screen={b.path} data-group={b.group}>
-            <Tip>{`${b.label} (${b.group}): ${b.purpose}`}</Tip>
+            <Tip>{t("gettingStarted.map.tip", { label: b.label, group: b.group, purpose: b.purpose })}</Tip>
             <rect className="chart-node" x={b.x} y={b.y} width={BOX_W} height={BOX_H} rx={4} />
             <Txt className="chart-kind" x={b.x + 6} y={b.y + 14}>
               {b.group}

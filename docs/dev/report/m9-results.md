@@ -67,7 +67,7 @@ M9（[m9.md](../plan/m9.md)、[ADR-0073](../adr/0073-console-usability.md)）の
 - **Getting Started（Y19）**：`/getting-started`をナビの先頭に置いた（ナビは13項目）。できること・できないこと、案内、画面の地図、読み方、操作のしかた。操作の役割は`contracts/policy/operations.yaml`と照合する試験がある。
 - **操作（Y20・Y22）**：ログインを廃止した。`POST`・`DELETE /api/session`、session cookie、`--require-login`、操作ごとのtoken再認証、フロントのSign in・token欄を削除。`stop`・`resume`・`cancel_job`・`cancel_workflow`・`review_decide`を、認証なしで、起動時に解決した主体として`policy.decide`に通す。監査は`via=console_open`。permitの`preview`・`issue`・`revoke`の操作は削除した（閲覧は残す）。Host・Origin・CSRF（二重送信）・CSP・loopbackのbind・冪等性・監査のfail closed（`stop`を除く）は維持した。画面は、主体が解決できていれば常時の警告帯（「Operations are open」）と確認の段を出し、解決できていなければ「Operations are not available on this console: it has no operating actor, so every control is disabled.」と出す。
 - **実ブラウザ・security検査（Y23）**：chromium r1254のe2eで26検査（上の表）。security検査は、攻撃（不正Host・cross-origin・CSRFなし）の拒否、通った書込みの監査（`via=console_open`。cancel_job・cancel_workflow・review_decideの意図と結果の行を含む）、生データ・秘密・tokenの走査、ADR-0073の限界の明示を確かめる。
-- **Y23の審査で見つかった欠陥**：読取り専用で起動したコンソールの操作の画面が「Operations are open」と出していた。オーケストレータが修正した（`console/src/views/Operations.tsx`。出所はオーケストレータの記録で、evidenceには無い）。Y22の検証は、この修正の前のものだったので、後に`factory task sweep`で再検証し、doneのままだった（2026-11-27。§5）。
+- **Y23の審査で見つかった欠陥**：読取り専用で起動したコンソールの操作の画面が「Operations are open」と出していた。オーケストレータが修正した（`console/src/views/Operations.tsx`。出所はオーケストレータの記録で、evidenceには無い）。Y22の検証（S1 22/22、S2 26/26、S3 22/22。`console-check` exit 0）は、`factory task sweep`の中で行われた（2026-11-26T15:07〜15:11Z。Y20と同じcode digest）。Y23の証拠は別のcode digestで、Y22の後にコードが変わっている。この修正の**後に**Y22を再検証したことは、証拠からは確認できず、この文書は主張しない。その後の全件回帰T09は通った（§9）。
 
 ## 4. 実装しなかった範囲・確かめていない範囲
 
@@ -90,7 +90,7 @@ M9（[m9.md](../plan/m9.md)、[ADR-0073](../adr/0073-console-usability.md)）の
 - **`business_owner`の主体。** 一人だけ登録すると、主体として解決され、画面は「Operations are open」と出る。しかし、5つの操作は役割の表で403になる（`business_owner`は permit の審査の役割）。`contracts/policy/operations.yaml`で、停止・解除・取消は`model_operator`・`factory_admin`、reviewは`reviewer`。
 - **用語集の日本語。** 設計文書との照合は行ったが、人の確認が要る（Y13の結果）。出典のうち設計05〜11は見出し（H1）止まり（Y13の結果）。
 - **旧い契約を固定していた試験。** ログイン・`--require-login`・permitの操作を固定していた試験（Y01・Y06〜Y11、e2e、scenarios）の書換えは、Y23・K07・sweepの過程で済ませた（Y07・Y10のブラウザ検査、Y04のby-id経路など）。`factory task sweep`でY01〜Y20・Y22を、編集の止まった状態で再検証し、全件doneになった（2026-11-27。スリープ中に時計が飛んだ1回の失敗は`caffeinate`で再実行して解消）。その後のT09で、全件を確かめた（§9）。
-- **Y22の再検証。** Y23の審査で見つかったOperations.tsxの修正の後、`factory task sweep`でY22を再検証し、doneになった（2026-11-27）。
+- **Y22の再検証。** Y22の検証（S1 22/22、S2 26/26、S3 22/22。`console-check` exit 0）は、sweepの中で行われた（2026-11-26T15:07〜15:11Z）。Y23の証拠とはcode digestが異なり、Y23の審査で見つかったOperations.tsxの修正の**後に**Y22を再検証したことは、証拠からは確認できない。その後の全件回帰T09は通った（§9）。
 - **試験の安定性。** 時間に依存する一部のfrontend試験（`console/src/api/polling.test.tsx`、TrendLineの試験）は、並列の負荷が高いと失敗しうる（引継ぎと Y23 の記録）。T09の1回の実行（§9）では失敗しなかったが、再発しないとは言えない。この過程で、pollingの試験は再試行（2回まで）と頻度の相対比較に、TrendLineの試験は上限15秒に直した。MacBookのスリープは壁時計の試験を壊すので、長い検査は`caffeinate`の下で行う。
 - **監査は外部のWORMではない。** application上の追記専用の記録。
 

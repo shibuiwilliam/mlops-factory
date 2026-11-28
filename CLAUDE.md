@@ -63,6 +63,8 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 | `tasks/` | タスク定義（入力・DoD・検証コマンド・状態）と完了証拠 |
 | `docs/dev/handoff/` | セッション間の引継ぎ（状態、未解決、次の操作） |
 | [docs/README.md](docs/README.md) | 利用者と開発者が何を読むかの地図 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 開発者向けのソフトウェアアーキテクチャの全体像（層・依存の向き・証拠の流れ・状態機械・プロセスとポート・保護path・拡張の入口。M10・K09） |
+| [MLOPS_FACTORY.md](MLOPS_FACTORY.md) | 利用者向けの機械学習・MLOps開発の全体像（自動と人の決定・Claude Codeと進める流れ・各段階の証拠・できないこと。M10・K09） |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 開発者向けREADME（開発のしかた、検査の階層、並列開発、コードと資料の地図） |
 | [docs/dev/materials.md](docs/dev/materials.md) | 全ファイルの分類（利用・開発・共有・実行時）。新しいファイルは`materials.yaml`に規則が要る |
 | [REPORT.md](docs/dev/research/REPORT.md) | 調査レポート（設計の根拠） |
@@ -94,3 +96,13 @@ M9のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.
 - **ブラウザ保存の例外は1つだけ**：`console/src/gettingStarted/firstVisit.ts`が、初回案内の帯を閉じた印として定数`"1"`を`localStorage`に置く（tokenや値は置かない。ADR-0073 決定8。ガードの例外もそのファイルだけ）。
 - **開発の注意**：Claude Codeのhook（`console_write_attempt`）は補助で、迂回できる。`/api/operations`を引用しネットワーク語を含むBashコマンドは誤検知で拒否されるので、Edit・Writeツールを使う。`console-check`は並列のvitest負荷が高いと時間の試験が不安定になりうる。T09（全件回帰）は静かな機械で単独で実行する（1800秒の期限は負荷時に足りないおそれがある。期限は保護pathで、延長は人の決定）。
 - **人の決定が要るもの**：用語集の日本語の確認、設計05〜11を出典とする用語集項目の節への付け替え（現状は見出しのみ）、T09の期限、commit（作業ツリーは未コミット）。
+
+## 9. M10（Claude Codeを主な入口にする・コンソールの英日切替・全体像の2文書）：（[ADR-0074](docs/dev/adr/0074-claude-code-first-and-console-i18n.md)、[m10.md](docs/dev/plan/m10.md)、[結果](docs/dev/report/m10-results.md)）
+
+M10のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`（H12、Y24〜Y30、K08、K09、H13、K10、T10）。この文書は状態を主張しない（実装した範囲・しなかった範囲・限界は[m10-results.md](docs/dev/report/m10-results.md)、引継ぎは[2026-11-27-m10.md](docs/dev/handoff/2026-11-27-m10.md)）。
+
+- **方針**：機械学習・MLOps開発の主な入口は**Claude Code**（自然文で依頼し、Claude Codeが契約に従って`factory`を道具として実行する）。CLI（`make`・`uv run factory …`）は**補助**（Claude Codeが呼ぶ決定的な層／Claude Codeを使わない人・自動化の入口／**Claude Codeに任せない人の操作**）。permitの発行・失効、操作者のtokenの入力、`permit actor-add`、人としての受入評価、:8200の審査は人が行う（技術的に人に限られるのはpermitの承認だけ。受入評価を人が行うのは運用上の規則で、`factory acceptance`の`--actor`は認証されないラベル）。プロンプトの例は書き方の型で、Claude Codeの応答は確認していない。文書の改訂はK08、全体像の2文書（`ARCHITECTURE.md`・`MLOPS_FACTORY.md`）はK09で、状態は`tasks/`が正本。
+- **コンソールの言語**：英語（`en`）と日本語（`ja`）。ヘッダの`Language / 言語`のプルダウン。選択はURLの`lang`だけ（サーバにもブラウザの保存領域にも書かない。ブラウザ保存の例外はGetting Startedの帯の1つだけ）。`lang`が無ければ`navigator.language`が`ja*`なら`ja`、それ以外は`en`。backendへ`lang`を送らない。文言は`console/src/i18n/messages/{en,ja}/`に置き、`en`が型で`ja`は同じキーを必須とする。未知のキー・補間の過不足は例外。画面に文言を書き込まず、走査（`i18n/scan.ts`）と描画検査（`i18n/mixed.ts`）が通ること。台帳・APIの値と識別子、backendの`message`は訳さない。
+- **変えないもの**：評価基準・承認policy・予算上限・契約v1・M5の証拠・CLIの契約（コマンド名・終了コード）。M10でも受入評価は実行しない。
+- **開発の注意**：`factory task status`は`m<数字>.md`の全桁を読む（M10の取りこぼしを直した）。`ja`の訳の自然さは人が確認する。T10（全件回帰）の共通期限は、回帰taskだけ3600秒（featureは1800秒。[ADR-0075](docs/dev/adr/0075-regression-verify-deadline.md)。T10はpytestと`factory check`で約1800秒を使った）。静かな機械で単独で実行する。`console/e2e`の記述は`console-check`のlintの対象。
+- **人の決定が要るもの**：日本語の訳の確認。

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { useState } from "react";
 import type { ActionResult } from "../api/operations";
 import { ActionPanel } from "../components/ActionPanel";
-import { createApiClient, json, pressAction, renderApp, renderUi, scriptedFetch, settle, ME, ME_AUTO, NO_ACTOR, type Call } from "../testing";
+import { createApiClient, json, pressAction, QUIET_POLLING, renderApp, renderUi, scriptedFetch, settle, ME, ME_AUTO, NO_ACTOR, type Call } from "../testing";
+import { describeFindings, scanFiles } from "../i18n/scan";
+import { englishSentences, japaneseTexts } from "../i18n/mixed";
+import { CATALOG_OF, placeholdersOf } from "../i18n/translate";
 import { killSwitch, readRoutes, rowsPage, type Routes } from "../testFixtures";
 
 const JOB = "job-0123456789abcdef";
@@ -766,5 +769,265 @@ describe("Operations: refusals that change what must be done next", () => {
       expect(Object.keys(mutation.state.variables as object).sort()).toEqual(["rid", "v"]);
       expect(JSON.stringify(mutation.state.variables ?? null)).not.toMatch(/token|password|secret/i);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------- Y29: both languages
+
+type Language = "en" | "ja";
+
+function render(locale: Language, over: Routes = {}, who: object = ME, path = "/operations") {
+  const { fetch, calls } = scriptedFetch(readRoutes(over, who));
+  const rendered = renderApp(createApiClient(fetch), path, QUIET_POLLING, { locale });
+  return { calls, ...rendered };
+}
+const message = (language: Language, key: string, params: Record<string, string> = {}): string =>
+  (CATALOG_OF[language][key] ?? `MISSING ${key}`).replace(/\{(\w+)\}/g, (_w, name: string) => params[name] ?? `{${name}}`);
+/** The panel of an operation by its id (its title is in the language of the screen). */
+const panelById = (container: Element, id: string): HTMLElement => {
+  const found = container.querySelector<HTMLElement>(`[data-panel='${id}']`);
+  if (found === null) throw new Error(`no panel ${id}`);
+  return found;
+};
+const field = (panel: HTMLElement, id: string) => panel.querySelector<HTMLInputElement | HTMLSelectElement>(`#${panel.getAttribute("data-panel") ?? ""}-${id}`) as HTMLInputElement;
+const reviewButton = (panel: HTMLElement) => Array.from(panel.querySelectorAll<HTMLButtonElement>("button:not([data-info-chip])")).at(-1) as HTMLButtonElement;
+/** The operations are open and the controls are on the screen. */
+const ready = (container: Element) =>
+  waitFor(() => {
+    expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("open");
+    expect(container.querySelector("[data-panel='ops-stop']")).not.toBeNull();
+    expect(container.querySelector("[data-group='permits'] table")).not.toBeNull();
+  });
+const englishOnlyTexts = () =>
+  Object.keys(CATALOG_OF.en)
+    .filter((k) => k.startsWith("views.operations."))
+    .filter((k) => placeholdersOf(message("en", k)).length === 0 && message("en", k).split(" ").length >= 3 && message("ja", k) !== message("en", k))
+    .map((k) => message("en", k));
+
+/** What the screen itself writes while the operations are open and the switch is clear (the keys of this view that it shows). */
+const OPEN = [
+  "views.operations.open",
+  "views.operations.each_one",
+  "views.operations.kill.heading",
+  "views.operations.kill.clear",
+  "views.operations.stop.intro",
+  "views.operations.cancel.heading",
+  "views.operations.cancel_job.title",
+  "views.operations.cancel_job.intro",
+  "views.operations.cancel_job.id_label",
+  "views.operations.cancel_job.id_hint",
+  "views.operations.cancel_workflow.title",
+  "views.operations.cancel_workflow.intro",
+  "views.operations.cancel_workflow.id_label",
+  "views.operations.permits.heading",
+  "views.operations.permits.list_note",
+  "views.operations.review.heading",
+  "views.operations.review.title",
+  "views.operations.review.intro",
+  "views.operations.review.item_label",
+  "views.operations.review.item_hint",
+  "views.operations.review.revision_label",
+  "views.operations.review.revision_hint",
+  "views.operations.review.decision_label",
+  "views.operations.review.code_label",
+  "views.operations.reason.label",
+  "views.operations.reason.hint",
+];
+
+describe("Operations in both languages (Y29)", () => {
+  it("English: the existing texts, and no Japanese in the view", async () => {
+    const { container } = render("en");
+    await ready(container);
+    for (const key of OPEN) expect(container.textContent).toContain(message("en", key));
+    expect(container.textContent).toContain("Operations are open: anyone who can reach this port can run them.");
+    expect(japaneseTexts(container.querySelector("main") as HTMLElement)).toEqual([]);
+  });
+
+  it("Japanese: the view's own texts are Japanese and none of its English texts is left", async () => {
+    const { container } = render("ja");
+    await ready(container);
+    for (const key of OPEN) expect(container.textContent).toContain(message("ja", key));
+    for (const english of englishOnlyTexts()) expect(container.textContent).not.toContain(english);
+    // the notice that anyone who can reach the port can operate is kept in meaning (ADR-0073 decision 9)
+    expect(container.querySelector("main .hint")?.textContent).toContain("このポートに到達できる人は誰でも実行できます");
+    expect(screen.getByRole("heading", { name: "操作", level: 2 })).toBeTruthy();
+  });
+
+  it("Japanese: with nobody resolved the introduction says the operations are not available and does not say they are open", async () => {
+    const { container } = render("ja", {}, NO_ACTOR);
+    await waitFor(() => {
+      expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("disabled");
+    });
+    const text = container.querySelector("main")?.textContent ?? "";
+    expect(text).toContain(message("ja", "views.operations.not_available"));
+    expect(text).not.toContain(message("ja", "views.operations.open"));
+    expect(text).not.toContain("operating actor");
+    // every panel is locked, with the commands that fix it kept as typed
+    for (const id of ["ops-stop", "ops-cancel-job", "ops-cancel-workflow", "ops-review-decide"]) {
+      const panel = panelById(container, id);
+      expect(panel.getAttribute("data-locked")).toBe("true");
+      expect(panel.querySelector("[data-locked-reason]")?.textContent).toContain("factory permit actor-add");
+    }
+  });
+
+  it("Japanese: while who operations run as is unknown, and when it cannot be read, the panels say so in Japanese", async () => {
+    const pending = render("ja", { "GET /api/me": () => new Promise<Response>(() => undefined) });
+    await waitFor(() => {
+      expect(panelById(pending.container, "ops-stop").querySelector("[data-locked-reason]")?.textContent).toContain(message("ja", "views.operations.locked.pending"));
+    });
+    expect(pending.container.textContent).toContain(message("ja", "views.operations.checking"));
+    pending.unmount();
+    const failed = render("ja", { "GET /api/me": () => json(503, { error: "registry_unavailable", reasons: ["down"] }) });
+    await waitFor(() => {
+      expect(panelById(failed.container, "ops-stop").querySelector("[data-locked-reason]")?.textContent).toContain(message("ja", "views.operations.locked.read_failed"));
+    });
+  });
+
+  it.each(["en", "ja"] as const)("%s: the kill switch states and the resume panel", async (language) => {
+    const set = render(language, { "GET /api/kill-switch": () => json(200, killSwitch("set")) });
+    await waitFor(() => {
+      expect(set.container.querySelector("[data-kill-state='set']")?.textContent).toBe(message(language, "views.operations.kill.set"));
+    });
+    expect(panelById(set.container, "ops-resume").textContent).toContain(message(language, "views.operations.resume.intro"));
+    expect(set.container.querySelector("[data-panel='ops-stop']")).toBeNull();
+    set.unmount();
+    const unknown = render(language, { "GET /api/kill-switch": () => json(200, killSwitch("unmeasured")) });
+    await waitFor(() => {
+      expect(unknown.container.querySelector("[data-kill-state='unknown']")?.textContent).toBe(message(language, "views.operations.kill.unknown"));
+    });
+  });
+
+  it.each(["en", "ja"] as const)("%s: a Project says what an operation is not limited by", async (language) => {
+    const { container } = render(language, {}, ME, "/operations?project=fraud");
+    await ready(container);
+    const notes = Array.from(container.querySelectorAll("[data-scope-reach='true']")).map((n) => n.textContent);
+    const expected = [
+      message(language, "views.operations.kill.scope", { project: "fraud" }),
+      message(language, "views.operations.cancel.scope", { project: "fraud" }),
+      message(language, "views.operations.review.scope", { project: "fraud" }),
+    ];
+    for (const sentence of expected) expect(notes.filter((n) => n.includes(sentence))).toHaveLength(1);
+  });
+
+  it.each(["en", "ja"] as const)("%s: the confirmation of Stop and of Cancel a job say they are not limited to the Project", async (language) => {
+    const { container } = render(language, {}, ME, "/operations?project=fraud");
+    await ready(container);
+    const stop = panelById(container, "ops-stop");
+    fireEvent.change(field(stop, "reason"), { target: { value: "maintenance window" } });
+    fireEvent.click(reviewButton(stop));
+    const stopImpact = stop.querySelector("[data-impact]") as HTMLElement;
+    expect(stopImpact.textContent).toContain(message(language, "views.operations.stop.scope", { project: "fraud" }));
+    expect(stopImpact.textContent).toContain(message(language, "views.operations.stop.impact"));
+    const job = panelById(container, "ops-cancel-job");
+    fireEvent.change(field(job, "job_id"), { target: { value: JOB } });
+    fireEvent.change(field(job, "reason"), { target: { value: "maintenance window" } });
+    fireEvent.click(reviewButton(job));
+    expect(job.querySelector("[data-impact]")?.textContent).toContain(message(language, "views.operations.cancel_job.scope", { project: "fraud" }));
+  });
+
+  it.each(["en", "ja"] as const)("%s: the permit note keeps the command and the review screen address as typed", async (language) => {
+    const { container } = render(language);
+    await ready(container);
+    const note = container.querySelector("[data-permit-note]") as HTMLElement;
+    expect(note.querySelector("code")?.textContent).toBe("factory permit ...");
+    expect(note.textContent).toContain(":8200");
+    expect(note.textContent).toBe(message(language, "views.operations.permits.note", { command: "factory permit ..." }));
+  });
+
+  it("Japanese: the confirmation of Cancel a job says what will happen, with the id as typed and the reason as quoted", async () => {
+    const { container, calls } = render("ja");
+    await ready(container);
+    const panel = panelById(container, "ops-cancel-job");
+    fireEvent.change(field(panel, "job_id"), { target: { value: JOB } });
+    fireEvent.change(field(panel, "reason"), { target: { value: "maintenance window" } });
+    fireEvent.click(reviewButton(panel));
+    const impact = panel.querySelector("[data-impact]") as HTMLElement;
+    expect(impact.textContent).toContain(message("ja", "views.operations.cancel_job.impact", { job: JOB }));
+    expect(impact.querySelector("code")?.textContent).toBe(JOB);
+    expect(impact.querySelector("q.quoted")?.textContent).toBe("maintenance window");
+    expect(impact.textContent).toContain(message("ja", "views.operations.reason.is"));
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+
+  it("Japanese: the confirmation of Cancel a workflow names the workflow in its own element", async () => {
+    const { container } = render("ja");
+    await ready(container);
+    const panel = panelById(container, "ops-cancel-workflow");
+    fireEvent.change(field(panel, "workflow_id"), { target: { value: WORKFLOW } });
+    fireEvent.change(field(panel, "reason"), { target: { value: "wrong data" } });
+    fireEvent.click(reviewButton(panel));
+    const impact = panel.querySelector("[data-impact]") as HTMLElement;
+    expect(impact.textContent).toContain(message("ja", "views.operations.cancel_workflow.impact", { workflow: WORKFLOW }));
+    expect(impact.querySelector("code")?.textContent).toBe(WORKFLOW);
+  });
+
+  it.each(["en", "ja"] as const)("%s: the confirmation of the review decision keeps the values and says what happens to the item", async (language) => {
+    const { container } = render(language);
+    await ready(container);
+    const panel = panelById(container, "ops-review-decide");
+    fireEvent.change(field(panel, "item_id"), { target: { value: ITEM } });
+    fireEvent.change(field(panel, "expected_revision"), { target: { value: "2" } });
+    fireEvent.change(field(panel, "reason"), { target: { value: "unsure" } });
+    fireEvent.click(reviewButton(panel));
+    const impact = panel.querySelector("[data-impact]") as HTMLElement;
+    const sentence = message(language, "views.operations.review.impact", { action: "hold", item: ITEM, revision: "2", reason: "unsure" });
+    expect(impact.textContent).toContain(sentence);
+    expect(impact.textContent).toContain(message(language, "views.operations.review.hold_effect"));
+    expect(Array.from(impact.querySelectorAll("strong")).map((e) => e.textContent)).toEqual(["hold", "unsure"]);
+    expect(impact.querySelector("code")?.textContent).toBe(ITEM);
+  });
+
+  it.each(["en", "ja"] as const)("%s: a reason code that does not fit the decision says so, with the allowed codes as values", async (language) => {
+    const { container } = render(language);
+    await ready(container);
+    const panel = panelById(container, "ops-review-decide");
+    fireEvent.change(field(panel, "item_id"), { target: { value: ITEM } });
+    fireEvent.change(field(panel, "expected_revision"), { target: { value: "0" } });
+    fireEvent.change(field(panel, "reason"), { target: { value: "duplicate" } });
+    const problem = panel.querySelector(".field-problem")?.textContent ?? "";
+    expect(problem).toContain(message(language, "views.operations.reason_code.problem", { action: "hold", allowed: "needs context, unsure, escalate" }));
+    expect(reviewButton(panel).disabled).toBe(true);
+  });
+
+  it.each([
+    ["en", "ab", "Reason: at least 3 characters"],
+    ["ja", "ab", "理由: 3文字以上で入力してください"],
+    ["en", `fct_${"a".repeat(20)}`, "Reason: looks like a secret: never type one here"],
+    ["ja", `fct_${"a".repeat(20)}`, "理由: 秘密情報のように見えます: ここには入力しないでください"],
+    ["en", "x".repeat(201), "Reason: at most 200 characters"],
+    ["ja", "x".repeat(201), "理由: 200文字以内で入力してください"],
+  ] as const)("%s: the problem of the reason %#, said in the language of the screen", async (language, typed, said) => {
+    const { container } = render(language);
+    await ready(container);
+    const stop = panelById(container, "ops-stop");
+    fireEvent.change(field(stop, "reason"), { target: { value: typed } });
+    const problem = stop.querySelector(".field-problem") as HTMLElement;
+    expect(problem.textContent).toBe(said);
+    expect(reviewButton(stop).disabled).toBe(true);
+    if (language === "ja") expect(englishSentences(problem)).toEqual([]);
+    else expect(japaneseTexts(problem)).toEqual([]);
+  });
+
+  // EXPECTED TO HOLD ONLY AFTER Y25 (components), Y26 (the other views) and Y30 (charts) are done: this view puts shared
+  // components (the operation panels, the bar, the permits list, the pager, the sources) on the screen, so an English
+  // sentence from one of them shows here until those tasks have moved their texts. It is the whole-screen check of
+  // ADR-0074 decision 2 (c); the orchestrator runs it at verify time, after all of them finished. Not skipped.
+  it("Japanese: the whole screen has no English sentence outside an identifier", async () => {
+    const { container } = render("ja");
+    await ready(container);
+    expect(englishSentences(container)).toEqual([]);
+  });
+});
+
+describe("Operations texts are in the catalog (Y29)", () => {
+  it("no text is written into the source", () => {
+    expect(describeFindings(scanFiles(["src/views/Operations.tsx"]))).toBe("");
+  });
+
+  it("English and Japanese have the same keys and the same placeholders", () => {
+    const keys = (language: Language) => Object.keys(CATALOG_OF[language]).filter((k) => k.startsWith("views.operations.")).sort();
+    expect(keys("en").length).toBeGreaterThan(60);
+    expect(keys("ja")).toEqual(keys("en"));
+    for (const key of keys("en")) expect([...placeholdersOf(message("ja", key))].sort()).toEqual([...placeholdersOf(message("en", key))].sort());
   });
 });

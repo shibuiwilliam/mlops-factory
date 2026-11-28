@@ -17,6 +17,7 @@
  * - there is no permit operation: a release permit is issued and revoked with `factory permit` or on the :8200
  *   review screen, not here.
  */
+import type { Msg } from "./errors";
 
 export const OPERATION_NAMES = ["stop", "resume", "cancel_job", "cancel_workflow", "review_decide"] as const;
 export type OperationName = (typeof OPERATION_NAMES)[number];
@@ -53,14 +54,17 @@ export const PATTERNS = {
 export const MAX_REASON_CHARS = 200;
 export const MIN_REASON_CHARS = 3;
 
-/** The one bounded free text of the operations: plain, printable, not token-shaped. */
-export function reasonProblem(text: string): string | null {
+/**
+ * The one bounded free text of the operations: plain, printable, not token-shaped. What is wrong is a catalog message
+ * (key and parameters, for `t(problem.key, problem.params)`), not a sentence: the screen says it in its language.
+ */
+export function reasonProblem(text: string): Msg | null {
   const trimmed = text.trim();
-  if (trimmed.length < MIN_REASON_CHARS) return `at least ${String(MIN_REASON_CHARS)} characters`;
-  if (trimmed.length > MAX_REASON_CHARS) return `at most ${String(MAX_REASON_CHARS)} characters`;
+  if (trimmed.length < MIN_REASON_CHARS) return { key: "components.reason.problem_min", params: { min: String(MIN_REASON_CHARS) } };
+  if (trimmed.length > MAX_REASON_CHARS) return { key: "components.reason.problem_max", params: { max: String(MAX_REASON_CHARS) } };
   // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused here
-  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return "plain text on one line";
-  if (/fct_[A-Za-z0-9_-]{16,}/.test(trimmed)) return "looks like a secret: never type one here";
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return { key: "components.reason.problem_plain" };
+  if (/fct_[A-Za-z0-9_-]{16,}/.test(trimmed)) return { key: "components.reason.problem_secret" };
   return null;
 }
 
@@ -130,10 +134,3 @@ export function isActionResult(value: unknown): value is ActionResult {
     (value.jobs_handled === null || (typeof value.jobs_handled === "number" && Number.isInteger(value.jobs_handled)))
   );
 }
-
-/** The words a screen says for each outcome (the same table everywhere). */
-export const OUTCOME_TEXT: Readonly<Record<Outcome, string>> = {
-  done: "Done",
-  already_done: "Already in that state: nothing was changed",
-  replayed: "This request was already carried out: nothing was done again",
-};

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MAX_TICKS, arrowHead, axisOf, extentOf, fitLabel, hatchSegments, linear, niceTicks, pathOf, pointsOf, squeeze, textWidth } from "./geometry";
-import { gapText, isGap, plot } from "./types";
+import { gapText, isGap, plot as plotIn } from "./types";
+import { t } from "./testT";
+
+const plot = (datum: Parameters<typeof plotIn>[0]) => plotIn(datum, t);
 
 describe("geometry: scales and ticks", () => {
   it("linear maps the domain ends to the range ends and the middle to the middle", () => {
@@ -118,18 +121,18 @@ describe("plot: what a datum is drawn as", () => {
   it("not measured and refused are gaps with their words and reason, and carry no number", () => {
     const a = plot({ kind: "not_measured", reason: "not_arrived" });
     const b = plot({ kind: "refused", reason: "integrity_mismatch" });
-    expect(isGap(a) && gapText(a)).toBe("not measured: not arrived");
-    expect(isGap(b) && gapText(b)).toBe("refused: integrity mismatch");
+    expect(isGap(a) && gapText(a, t)).toBe("not measured: not arrived");
+    expect(isGap(b) && gapText(b, t)).toBe("refused: integrity mismatch");
     expect(Object.keys(a)).not.toContain("amount");
     expect(Object.keys(b)).not.toContain("amount");
     const c = plot({ kind: "not_measured" });
-    expect(isGap(c) && gapText(c)).toBe("not measured: no reason given");
+    expect(isGap(c) && gapText(c, t)).toBe("not measured: no reason given");
   });
 
   it("a value that is not a finite number is a gap that says so, never a point", () => {
     for (const amount of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
       const p = plot({ kind: "measured", amount });
-      expect(isGap(p) && gapText(p)).toBe("not numeric: not a finite number");
+      expect(isGap(p) && gapText(p, t)).toBe("not numeric: not a finite number");
     }
   });
 

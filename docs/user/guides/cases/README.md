@@ -2,6 +2,8 @@
 
 6 つのケースを、**構築 → 学習・評価 → 実行 → 運用 → 停止 → 削除**まで、Claude Code と一緒に進めるための手順書です。ケース固有の内容は個別の文書にあり、この文書は 6 ケース共通の前提と手順を持ちます。全体像は[README](../../../../README.md)、設計の根拠は[docs/design/](../../../design/)にあります。
 
+各段階は、まず Claude Code への依頼の型（書き方の例）を示し、そのあとに CLI（補助）のコマンドを書いています。Claude Code が主な入口で、CLI は補助の入口です。
+
 | ケース | 題材 | 手順書 | Claude Code が回せる実験ループ |
 |---|---|---|---|
 | `anomaly` | 設備の異常候補抽出 | [anomaly.md](anomaly.md) | あり |
@@ -20,9 +22,9 @@
 
 | 印 | 意味 |
 |---|---|
-| ◎ | リポジトリのテスト、または記録された evidence が、そのコマンドまたは同じ経路を実際に実行した |
-| ○ | 手作業の実機確認の記録（M7、2026-11-22）または以前の作業（M5）で実行した結果が残っている。テストでは再実行していない。表の根拠の欄で、どちらの記録かを示す |
-| △ | コード・`--help`・手順書からの記述。実行の記録は無い（特に削除と配備） |
+| ◎ | リポジトリのテスト、または記録された検査の結果が、そのコマンドまたは同じ経路を実際に実行した |
+| ○ | 利用者向けの実機確認、または以前の記録（M2〜M5 の記録など）に、そのコマンドを実際に実行した記載がある。リポジトリのテストでは再実行していない。表の根拠の欄で、どちらの記録か（M7 の実機確認、2026-11-22、または M5）を示す |
+| △ | コードと `--help` からの記述だけで、実行の記録は無い。仕組みの検査（テスト）だけがある場合もここに含める（特に削除と配備は、実行の記録が無い） |
 
 確認した環境は Apple M5 Max（RAM 128 GiB、macOS 27.0.1）の `lite` profile だけです。
 
@@ -52,7 +54,7 @@
 | 機種 | Apple Silicon の Mac。`make doctor PROFILE=lite` が通ること（setup 前でも動く） |
 | ツール | [uv](https://docs.astral.sh/uv/)、git。Python 3.12 は uv が用意する |
 | 空き容量 | `lite` の保存上限は `.factory` で 3 GiB。ケースごとの目安は各手順書 |
-| Claude Code | `claude` CLI を導入してログイン済みであること（`claude --version`）。**構築・評価・サービス起動は Claude なしでも動く。** Claude CLI が無いと `make doctor` は `claude_cli` を `warn` にするだけ |
+| Claude Code | `claude` CLI を導入してログイン済みであること（`claude --version`）。依頼の相手は Claude Code（主な入口）です。CLI（補助）は Claude Code を介さずに直接実行できます。`make doctor` は Claude CLI の有無を `claude_cli` として表示します |
 | 同時実行 | 学習は同時 1 件。起動するモデルは最大 2（Blue / Green）。**ケースを並行して学習しない** |
 | ポート | 8000 router、8101 Blue、8102 Green、8200 review、5001 MLflow。使用中なら起動を拒否する（他のプロセスには触れない） |
 
@@ -74,18 +76,18 @@
 
 ```bash
 cd <このプロジェクト>
-claude                      # 起動時にフックが「CLAUDE.md と対象タスクを読め」と促す
+claude                      # 起動時にフックが、作業ルールと対象タスクを読むよう促す
 ```
 
-最初の依頼の型です（ケース名だけ置き換えます）。
+最初の依頼の型です（ケース名だけ置き換えます）。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> `CLAUDE.md` を読んで、`<case>` ケースを `lite` で構築して。`make doctor PROFILE=lite` → `make setup PROFILE=lite` → `make fetch CASE=<case>` → `make check` → `make smoke CASE=<case>` の順に、1 コマンドずつ実行し、各コマンドの終了コードと所要時間を表で報告して。失敗は成功と書かず、原因と再現手順を示して。生のデータ行・SMS・画像・ラベルは会話に出さないこと。
+> 型：このプロジェクトの作業ルールに従って、`<case>` ケースを `lite` で構築して。`make doctor PROFILE=lite` → `make setup PROFILE=lite` → `make fetch CASE=<case>` → `make check` → `make smoke CASE=<case>` の順に、1 コマンドずつ実行し、各コマンドの終了コードと所要時間を表で報告して。失敗は成功と書かず、原因と再現手順を示して。生のデータ行・SMS・画像・ラベルは会話に出さないこと。
 
 依頼のコツです。
 
-- **コマンドを 1 つずつ、終了コード付きで報告させる。** 「うまくいった」という要約だけを根拠にしない。判断はコマンドの出力と `tasks/` の証拠で行います。
+- **コマンドを 1 つずつ、終了コード付きで報告させる。** 「うまくいった」という要約だけを根拠にしない。判断はコマンドの出力と、完了の証拠で行います（開発者向け：`tasks/`）。
 - **ネットワークを使うコマンド（`make setup`・`make fetch`）は、実行前に確認を求める。** Claude Code の権限確認の画面で内容を見てから許可します。
-- **集計値だけを読ませる。** 評価の結果は `factory acceptance` が出す指標・信頼区間・判定理由だけ、データは EDA の報告と manifest だけを使います。
+- **集計値だけを読ませる。** 評価の結果は、人が実行した受入評価の評価報告（指標・信頼区間・判定理由）だけを読ませます。データは EDA の報告と manifest だけを使います。
 - **失敗は再現ケースにする。** 同じ失敗を無限に再試行させません（最大 3 回の修正、同一失敗 2 回で止める設計です）。
 
 ### 4.3 Claude Code にできること・できないこと
@@ -98,10 +100,10 @@ claude                      # 起動時にフックが「CLAUDE.md と対象タ�
 | `serve` / `demo` の起動、サンプル入力での確認 | できる | ローカルのみ（127.0.0.1） |
 | 実験ループ B の提案 | できる（`anomaly`・`forecast`） | ツール無し・集計値だけのプロンプトで、仮説の JSON を返すだけ |
 | 評価閾値・損失仮定・データ権利の確定 | **できない** | 人が決める項目。Claude の自己承認は拒否される |
-| permit の発行、承認の記録（`report case --approve`） | **できない** | 人の権限の token が要る。`agent`・`service` の role は拒否される |
+| permit の発行、承認の記録（`report case --approve`） | **できない** | permit の発行は、人の権限の操作者 token を使って人が行う。承認の記録（`--approve`）は人の操作で、role 名が `agent`・`service` なら拒否されるだけ。token は使わず、呼び出し元は認証しない（だから Claude Code に任せない） |
 | `ops resolve`（事故の解決） | **できない** | Claude のセッション内（`CLAUDECODE=1`）からは拒否される |
 | 評価の基準・予算・保護された評価器の変更 | **できない** | 変更は新しい版と独立した検査が要る。候補の合格のために変えない |
-| `.factory/**` の編集・削除、`.factory/operator/**` の読取り | **できない** | `.claude/settings.json` で拒否。削除の操作権限も agent にはない |
+| `.factory/**` の編集・削除、`.factory/operator/**` の読取り | **できない** | 拒否。削除の操作権限も agent にはない（開発者向け：`.claude/settings.json`） |
 | 受入データ（holdout）の閲覧 | **できない** | 評価器だけが読む |
 
 人の操作（permit・承認・削除）は、**自分の端末で**実行します。Claude Code のセッションの中で `!` で始めるコマンドを使うと、その出力がセッションの記録に入るため、使わないでください。
@@ -140,6 +142,10 @@ permit の発行・取消、承認、review の書出しなど、人が行う操
 
 ### ① 構築
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+> 型：`<case>` を lite で構築して。各コマンドを 1 つずつ実行し、終了コードを表で報告して。
+
 ```bash
 make doctor PROFILE=lite          # 診断（setup 前でも動く）
 make setup PROFILE=lite           # ネットワーク：uv.lock どおりに依存を入れる
@@ -152,6 +158,10 @@ make smoke CASE=<case>            # 小さな縦断確認
 
 ### ② 学習・候補固定
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+> 型：`<case>` を学習して、基準と比較候補を固定し、それぞれの digest を控えて。
+
 ```bash
 uv run factory pipeline run --case <case>        # Temporal の workflow（validate→split→features→train→predict_dev。変わらない stage は cache hit）
 uv run factory candidate freeze --case <case> --model <model> \
@@ -159,7 +169,7 @@ uv run factory candidate freeze --case <case> --model <model> \
 ```
 
 - `pipeline run` は、実行した stage と cache hit を報告します。入力が同じなら 2 回目は cache hit になり、約 2.5〜4 秒で終わります（fixture での実測。実データの時間は未記録）。Temporal の起動と worker の起動は、この実行のために自動で行われます（[Temporal の運用手順](../../runbooks/temporal.md)）。
-- `freeze` は、学習したモデルを**変更できない候補**にします。出力の `candidate`（`sha256:...`）を控えます。**同じ内容なら同じ digest になります**（`created: false`）。
+- `freeze` は、学習したモデルを**変更できない候補**にします。出力の `candidate`（`sha256:...`）を控えます。**同じ内容なら同じ digest になります**（`created: false`。△：実機では再固定を確かめていません。仕組みの検査はリポジトリのテストにあります）。
 - `--request-id` は改善要求の識別子、`--reservation-id` は予算予約の識別子です。手動で freeze するときは自分で決めた一意の文字列を渡します（このコマンドは台帳の存在を検査しません）。
 - 基準（baseline）の候補と、比較したい候補の**両方**を freeze してください。受入評価で差を見るために使います。
 
@@ -182,6 +192,10 @@ uv run factory acceptance --case <case> --candidate <候補のdigest> --request-
 - 合格は配備許可ではありません。
 
 ### ④ 試す（permit なしで 1 候補を動かす）
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+> 型：固定した候補の 8101 番での起動は別の端末で行い（Claude Code には /readyz と /v1/predict の応答の確認だけを頼む）。停止は Ctrl-C で。
 
 ```bash
 uv run factory serve --candidate <digest> --port 8101       # 別の端末で。Ctrl-C で停止
@@ -218,6 +232,10 @@ uv run factory permit issue --report <評価報告のdigest> --review <showのdi
 
 ### ⑥ 配備
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+> 型：`make demo` は別の端末で起動し（Claude Code には、permit が無いうちは `waiting_human` で止まることの確認だけを頼む）、配備の許可は人が行います。
+
 **最初の配備は `release deploy` ではなく、`make demo`（supervisor が行う）です。** permit を出した後に、この順で行います。
 
 ```bash
@@ -235,6 +253,10 @@ uv run factory release rollback --case <case> --reason "<理由>"      # 前の�
 
 ### ⑦ 運用
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+> 型：`<case>` のダッシュボードを作って、出力の場所を報告して。レビューと遅延ラベルの判断は人が行います。
+
 | 目的 | コマンド | 印 | 注意 |
 |---|---|---|---|
 | ドリフト検知の基準を作る | `uv run factory drift init --case <case> --reference <parquet> --split dev` | ○ | M7 の記録：anomaly で dev の標本から基準を作成（終了 0） |
@@ -250,6 +272,10 @@ uv run factory release rollback --case <case> --reason "<理由>"      # 前の�
 ドリフトは診断の起点であり、それだけで再学習や昇格はしません。
 
 ### ⑧ 停止
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+> 型：`make stop` を実行して、kill switch が立ったことを報告して。解除は、原因を確かめてから人が決めます。
 
 | 目的 | 操作 | 後始末 |
 |---|---|---|
@@ -291,7 +317,7 @@ uv run factory release rollback --case <case> --reason "<理由>"      # 前の�
 | `.factory/evidence/`、`.factory/lineage/`、`.factory/reports/` | 証拠・由来・報告 |
 | `.factory/mlflow/` | 実験とモデル登録の記録 |
 | `.factory/operator/` | 受入データ（holdout）と鍵。agent には見せない |
-| `tasks/evidence/`、`docs/` | プロジェクトの完了証拠と文書 |
+| `tasks/evidence/`、`docs/` | プロジェクトの完了証拠と文書（開発者向け） |
 
 ### 6.3 削除後の確認
 
@@ -303,7 +329,7 @@ make doctor PROFILE=lite                         # 環境の診断
 
 ### 6.4 その他の残り
 
-- **Claude Code の会話記録**は `~/.claude/projects/` 配下にあります（プロジェクトの外）。この手順書は生データを会話に出さない前提ですが、消したい場合はそこから、自分で削除します。
+- **Claude Code の会話記録**は、プロジェクトの外（ホームディレクトリ以下の、Claude Code の保存先）にあります。この手順書は生データを会話に出さない前提ですが、消したい場合はそこから、自分で削除します。
 - Time Machine など `.factory/` の**外のコピー**や、SSD のブロックの上書きには、削除は届きません。
 - 削除した予測や label で作った学習済みモデル・評価は、削除ではなく**失効**として記録されます（モデル自体は消えない）。詳細は [retention](../../runbooks/retention.md)。
 
@@ -329,6 +355,6 @@ make doctor PROFILE=lite                         # 環境の診断
 
 - 確認した環境は 1 台の Apple M5 Max（`lite`）です。Intel Mac、`standard`・`extended`、MPS は未確認です。
 - 配備（⑤⑥）と削除（⑨）は、実行していない記述（△）を含みます。**初めて実行するときは、1 ケースだけで、結果を確認しながら進めてください。**
-- 6 ケースの受入評価は、M5 の記録ではすべて閾値が未決で `inconclusive` でした（[ADR-0065](../../../dev/adr/0065-m5-results.md)）。permit は 1 件も出ていません。
+- 6 ケースの受入評価は、M5 の記録ではすべて閾値が未決で `inconclusive` でした（M5 の記録）。permit は 1 件も出ていません。（開発者向け：[ADR-0065](../../../dev/adr/0065-m5-results.md)）
 - このリポジトリの環境では、M5 で各ケース少なくとも 2 候補（基準と比較候補）の受入評価を行っています。同じ holdout の累計 10 候補の上限のうち、その分は使用済みです。新しい環境では 0 から数えます。M5 の候補は、M7 でのコードの変更により、今の受入評価では拒否されます（③ を参照）。
 - 学習の所要時間は、実データでは記録していません。fixture（合成データ）での実測では、初回の `pipeline run` が約 13 秒、cache hit の再実行が約 2.5〜4 秒でした（○）。初回は各ケース分かかります。

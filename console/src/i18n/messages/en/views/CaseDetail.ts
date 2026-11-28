@@ -1,0 +1,33 @@
+/** The `CaseDetail` view's messages (keys `views.case_detail.<name>`). English is the type of record. */
+export const caseDetail = {
+  "views.case_detail.title": "Case",
+  "views.case_detail.trail_cases": "Cases",
+  "views.case_detail.not_a_case": "(not a case)",
+  "views.case_detail.stages_unreadable":
+    'Unreadable: the pipeline workflows could not be read, so no stage is drawn (this is not "none").',
+  "views.case_detail.stages_title": "Stages of the newest pipeline workflow",
+  "views.case_detail.stages_empty": "No pipeline workflow of this case is on record, so no stage is drawn.",
+  "views.case_detail.stages_newest_unreadable":
+    "Unreadable: the newest workflow's recorded facts cannot be read, so no stage is drawn.",
+  "views.case_detail.newest_workflow": "The newest workflow:",
+  "views.case_detail.routes_title": "Route of this case",
+  "views.case_detail.routes_empty": "The API listed no route for this case.",
+  "views.case_detail.routes_caption": "Route of {case}",
+  "views.case_detail.only_newest": "Only the newest are listed.",
+  "views.case_detail.candidates_title": "Newest candidates",
+  "views.case_detail.candidates_empty": "No candidate of this case is on record.",
+  "views.case_detail.candidates_caption": "Newest candidates of {case}",
+  "views.case_detail.candidates_all": "All candidates of {case}",
+  "views.case_detail.releases_title": "Newest release records, newest first",
+  "views.case_detail.releases_empty": "No release record of this case is on record.",
+  "views.case_detail.releases_caption": "Newest release records of {case}",
+  "views.case_detail.releases_all": "All release records of {case}",
+  "views.case_detail.workflows_title": "Newest pipeline workflows",
+  "views.case_detail.workflows_empty": "No pipeline workflow of this case is on record.",
+  "views.case_detail.workflows_caption": "Newest pipeline workflows of {case}",
+  "views.case_detail.workflows_all": "All workflows of {case}",
+  "views.case_detail.loops_title": "Newest experiment loops",
+  "views.case_detail.loops_empty": "No experiment loop of this case is on record.",
+  "views.case_detail.loops_caption": "Newest experiment loops of {case}",
+  "views.case_detail.loops_all": "All loops of {case}",
+} as const;

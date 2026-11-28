@@ -1,0 +1,62 @@
+{
+  "operation.stop": {
+    "term": "Stop (kill switch)",
+    "meaning": "An operation that sets the kill switch and stops the active jobs that the ledger shows as its own. It is cleared with Resume.",
+    "reading": "The confirmation screen shows the impact, the actor that runs it and the reason. The result after sending stays in Last operation.",
+    "caution": "Jobs that were stopped are not resumed by Resume. A process that the ledger cannot confirm as its own is recorded as lost and is left running.",
+    "operation": {
+      "happens": "Sets the kill switch and stops, in turn, the active jobs that the ledger shows as its own. New work is refused until someone runs Resume.",
+      "who": "Anyone who can reach this console's port (127.0.0.1:8300) from this Mac. There is no login: the operation runs as the human operating actor resolved at start-up (given with --as, or the registered human actor if there is exactly one). HTTP alone cannot tell a human from an agent, and if an agent's process calls this API directly it runs under that person's name (the hook that refuses an agent's call is only an aid, and such a call is found afterwards in the audit). The role of that actor (model_operator or factory_admin) is checked by the operation policy. The console's own role check only disables operations when the actor resolved at start-up is an agent or a service; it does not stop an agent's process from calling the API.",
+      "undo": "The kill switch can be cleared with Resume. However, jobs that were stopped are not resumed, so submit them again if needed.",
+      "audit": "The actor's id and role, via=console_open, the time, the target and the reason are left in the audit log. Stop is for emergencies and runs even if the audit log cannot be written; in that case the response says so."
+    }
+  },
+  "operation.resume": {
+    "term": "Resume (clear the kill switch)",
+    "meaning": "An operation that clears the kill switch and returns to a state that accepts new work.",
+    "reading": "Clearing is not resuming the jobs that were stopped. The confirmation screen shows the impact and the actor that runs it.",
+    "caution": "What to run after clearing is decided as a separate operation. Clearing is judged by the same policy as Stop.",
+    "operation": {
+      "happens": "Clears the kill switch. New work is accepted, but work that was stopped with Stop is not resumed.",
+      "who": "Anyone who can reach this console's port (127.0.0.1:8300) from this Mac. There is no login: the operation runs as the human operating actor resolved at start-up (given with --as, or the registered human actor if there is exactly one). HTTP alone cannot tell a human from an agent, and if an agent's process calls this API directly it runs under that person's name (the hook that refuses an agent's call is only an aid, and such a call is found afterwards in the audit). The role check (model_operator or factory_admin) is the same as for Stop (the operation policy has no resume, so it is judged as stop). The console's own role check only disables operations when the actor resolved at start-up is an agent or a service; it does not stop an agent's process from calling the API.",
+      "undo": "The kill switch can be set again with Stop.",
+      "audit": "An intent line is written to the audit log first, and nothing runs if it cannot be written. Then the actor's id and role, via=console_open, the time and the reason are left as a result line."
+    }
+  },
+  "operation.cancel_job": {
+    "term": "Cancel a job",
+    "meaning": "An operation that cancels one job of the ledger.",
+    "reading": "A job id has the form job- followed by 16 hexadecimal digits. A job that has already finished is not changed.",
+    "caution": "A running job is stopped only when the ledger shows the process as its own. There is no operation that resumes a cancelled job.",
+    "operation": {
+      "happens": "Cancels one job of the ledger. If it is running, it is stopped only when the ledger shows the process as its own. A job that has already finished is not changed.",
+      "who": "Anyone who can reach this console's port (127.0.0.1:8300) from this Mac. There is no login: the operation runs as the human operating actor resolved at start-up (given with --as, or the registered human actor if there is exactly one). HTTP alone cannot tell a human from an agent, and if an agent's process calls this API directly it runs under that person's name (the hook that refuses an agent's call is only an aid, and such a call is found afterwards in the audit). The role (model_operator or factory_admin) is checked by the operation policy. The console's own role check only disables operations when the actor resolved at start-up is an agent or a service; it does not stop an agent's process from calling the API.",
+      "undo": "There is no operation that resumes a cancelled job. Submit it again if needed. Training is never restarted automatically.",
+      "audit": "An intent line is written to the audit log first, and nothing runs if it cannot be written. Then the actor's id and role, via=console_open, the time, the target job id and the reason are left as a result line."
+    }
+  },
+  "operation.cancel_workflow": {
+    "term": "Cancel a workflow",
+    "meaning": "An operation that asks Temporal to cancel one pipeline workflow.",
+    "reading": "A workflow id has the form pipeline-case name-number. A workflow that is not running is not changed.",
+    "caution": "After the cancellation, the output of the running stage is quarantined. This console has no operation that undoes a cancellation.",
+    "operation": {
+      "happens": "Asks Temporal to cancel one workflow. The running stage receives SIGTERM, a grace period and then SIGKILL, and its artifacts are quarantined. A workflow that is not running is not changed.",
+      "who": "Anyone who can reach this console's port (127.0.0.1:8300) from this Mac. There is no login: the operation runs as the human operating actor resolved at start-up (given with --as, or the registered human actor if there is exactly one). HTTP alone cannot tell a human from an agent, and if an agent's process calls this API directly it runs under that person's name (the hook that refuses an agent's call is only an aid, and such a call is found afterwards in the audit). The role (model_operator or factory_admin) is checked by the operation policy. The console's own role check only disables operations when the actor resolved at start-up is an agent or a service; it does not stop an agent's process from calling the API.",
+      "undo": "A cancellation cannot be undone. This console has no operation that resumes a cancelled workflow.",
+      "audit": "An intent line is written to the audit log first, and nothing runs if it cannot be written. Then the actor's id and role, via=console_open, the time, the target workflow id and the reason are left as a result line."
+    }
+  },
+  "operation.review_decide": {
+    "term": "Hold or reject a review item",
+    "meaning": "An operation that records a decision of hold or reject, with a reason code, on one item of the human review.",
+    "reading": "You enter the item's id and the revision you saw on the screen. With hold, the item stays in the queue; with reject, it leaves the labeling queue.",
+    "caution": "Correcting or assigning labels and the second review are not in this console; they are done on the review screen (:8200). No input or label is put into the decision.",
+    "operation": {
+      "happens": "Records on the item a decision of hold or reject and a reason code. Hold leaves it in the queue; reject removes it from the labeling queue.",
+      "who": "Anyone who can reach this console's port (127.0.0.1:8300) from this Mac. There is no login: the operation runs as the human operating actor resolved at start-up (given with --as, or the registered human actor if there is exactly one). HTTP alone cannot tell a human from an agent, and if an agent's process calls this API directly it runs under that person's name (the hook that refuses an agent's call is only an aid, and such a call is found afterwards in the audit). It passes only when the role of that actor is reviewer (the role of the review operation is reviewer only). The console's own role check only disables operations when the actor resolved at start-up is an agent or a service; it does not stop an agent's process from calling the API.",
+      "undo": "This console has no operation that cancels a decision that was recorded.",
+      "audit": "An intent line is written to the audit log first, and nothing runs if it cannot be written. Then the actor's id and role, via=console_open, the time, the item's id and the reason code are left as a result line."
+    }
+  }
+}

@@ -1,5 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { dashboardRows, measured, notMeasured, readRoutes, row } from "../testFixtures";
 
@@ -61,4 +63,22 @@ describe("Inference", () => {
     });
     expect(document.querySelector("table.rows")).toBeNull();
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const states: readonly ScreenState[] = [
+  {
+    name: "aggregates listed",
+    routes: fx.readRoutes(),
+    ready: ["table.rows"],
+    expected: ["views.inference.title", "views.inference.rows_title", "views.inference.note"],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "Inference",
+  sources: ["src/views/Inference.tsx"],
+  prefix: "views.inference.",
+  path: "/inference",
+  states,
 });

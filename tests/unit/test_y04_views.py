@@ -392,7 +392,11 @@ def test_the_state_and_value_of_a_measure_are_read_only_by_the_guarding_helpers(
     bad: list[str] = []
     for path in app_files():
         rel = path.relative_to(SRC).as_posix()
-        text = strip_comments(path.read_text(encoding="utf-8"))
+        if rel.startswith("i18n/messages/"):
+            continue  # the catalogs are text (ADR-0074), not code
+        text = re.sub(
+            r'"[^"\n]*"', '""', strip_comments(path.read_text(encoding="utf-8"))
+        )  # a message KEY is not a read
         if rel not in value_ok and re.search(r"(?<!target)\.value\b", text):
             bad.append(f"{rel}: reads .value")
         if rel not in state_ok and re.search(r"\.state\b", text):
@@ -403,15 +407,26 @@ def test_the_state_and_value_of_a_measure_are_read_only_by_the_guarding_helpers(
 def test_measure_value_is_the_only_place_that_spells_the_states() -> None:
     """The words shown for the three states come from one table (so none can be dropped in one view)."""
     text = strip_comments((SRC / "components" / "measure.ts").read_text(encoding="utf-8"))
-    assert re.search(r"measured:\s*\"measured\"", text)
-    assert re.search(r"not_measured:\s*\"not measured\"", text)
-    assert re.search(r"refused:\s*\"refused\"", text)
+    # the TABLE of the states is measure.ts (a catalog key per state); the catalogs say the words (ADR-0074)
+    assert re.search(r"measured:\s*\"components\.state\.measured\"", text)
+    assert re.search(r"not_measured:\s*\"components\.state\.not_measured\"", text)
+    assert re.search(r"refused:\s*\"components\.state\.refused\"", text)
+    messages = CONSOLE / "src" / "i18n" / "messages"
+    for lang, words in {
+        "en": ("measured", "not measured", "refused"),
+        "ja": ("測定済み", "未測定", "拒否"),
+    }.items():
+        catalog = (messages / lang / "components.ts").read_text(encoding="utf-8")
+        for key, word in zip(("measured", "not_measured", "refused"), words, strict=True):
+            assert re.search(rf"\"components\.state\.{key}\":\s*\"{word}\"", catalog), (lang, key)
     for path in app_files():
         rel = path.relative_to(SRC).as_posix()
         if rel in {"components/measure.ts", "api/validate.ts", "api/client.ts"} or rel.endswith(
             "StateBadge.tsx"
         ):
             continue
+        if rel.startswith("i18n/messages/"):
+            continue  # the catalogs hold the words (ADR-0074); the TABLE of the states stays in measure.ts
         assert not re.search(r"[\"']not measured[\"']", strip_comments(path.read_text(encoding="utf-8"))), rel
 
 
@@ -488,13 +503,15 @@ def test_vitest_runs_every_view_test_and_none_is_skipped_except_the_recorded_ans
         assert f"views/{view}.test.tsx" in files, f"{view}'s tests did not run"
     skipped = [t for t in vitest if t["status"] != "passed"]
     # `live.test.tsx` (Y04), `openReadLive.test.tsx` (Y09), `operationsLive.test.tsx` (Y22) and
-    # `projectSelectorLive.test.tsx` (Y15) run only on the real backend's answers (their integration tests);
+    # `projectSelectorLive.test.tsx` (Y15) and `i18n/selectLive.test.tsx` (Y24) run only on the real backend's
+    # answers (their integration tests);
     # nothing else may skip
     assert {t["file"] for t in skipped} <= {
         "live.test.tsx",
         "openReadLive.test.tsx",
         "operationsLive.test.tsx",
         "projectSelectorLive.test.tsx",
+        "i18n/selectLive.test.tsx",
     }, skipped[:5]
 
 

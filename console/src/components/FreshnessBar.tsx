@@ -4,6 +4,7 @@ import { ScopeNote } from "../scope/ScopeNote";
 import { sentOf } from "../scope/sent";
 import { useSelection } from "../scope/useScope";
 import { Time } from "../format";
+import { useT } from "../i18n/I18nProvider";
 import { ErrorPanel } from "./ErrorPanel";
 import { InfoChip } from "./InfoChip";
 
@@ -35,6 +36,7 @@ export function FreshnessBar({
   query: Pick<UseQueryResult, "dataUpdatedAt" | "isError" | "error" | "isFetching" | "refetch">;
   data: Stamped;
 }) {
+  const t = useT();
   const problems = data.problems ?? [];
   const selection = useSelection();
   const sent = sentOf(data);
@@ -45,38 +47,39 @@ export function FreshnessBar({
       <p>
         <InfoChip term="concept.freshness" />{" "}
         <span>
-          as of <Time value={data.as_of ?? data.generated_at} />
+          {t("components.freshness.as_of")} <Time value={data.as_of ?? data.generated_at} />
         </span>{" "}
         ·{" "}
         <span>
-          generated <Time value={data.generated_at} />
+          {t("components.freshness.generated")} <Time value={data.generated_at} />
         </span>{" "}
         ·{" "}
         <span>
-          fetched <Time value={fetchedAtSeconds(query)} missing="never" />
+          {t("components.freshness.fetched")} <Time value={fetchedAtSeconds(query)} missing={t("components.freshness.never")} />
         </span>
-        {query.isFetching ? <span> · refreshing…</span> : null}
+        {query.isFetching ? <span> · {t("components.freshness.refreshing")}</span> : null}
         {wholeRead ? (
           <span data-whole-read="true">
             {" "}
-            · whole read, not filtered by Project
+            · {t("components.freshness.whole_read")}
             <InfoChip term="concept.scope_whole_read" />
           </span>
         ) : null}
-        {data.ledger !== undefined && !data.ledger.present ? <span> · ledger: not present</span> : null}
-        {data.replay_project === true ? <span> · replay project (simulated data)</span> : null}
+        {data.ledger !== undefined && !data.ledger.present ? <span> · {t("components.freshness.ledger_missing")}</span> : null}
+        {data.replay_project === true ? <span> · {t("components.freshness.replay")}</span> : null}
       </p>
       {data.scope === undefined ? null : <ScopeNote scope={data.scope} sent={sent} />}
       {problems.length > 0 ? (
         <p className="notice notice-warn" role="note">
-          {wholeRead ? <strong data-whole-read="true">Whole read, not filtered by Project. </strong> : null}
-          The read model could not read: {problems.map((p) => p.replaceAll("_", " ")).join(", ")}.
+          {wholeRead ? <strong data-whole-read="true">{t("components.freshness.whole_read_strong")} </strong> : null}
+          {t("components.freshness.problems", { problems: problems.map((p) => p.replaceAll("_", " ")).join(", ") })}
         </p>
       ) : null}
       {query.isError ? (
         <div role="alert" className="notice notice-stale">
-          <strong>STALE: the last refresh failed.</strong> The values below are from <Time value={fetchedAtSeconds(query)} missing="never" />; they may
-          have changed.
+          <strong>{t("components.freshness.stale")}</strong> {t("components.freshness.stale_lead")}{" "}
+          <Time value={fetchedAtSeconds(query)} missing={t("components.freshness.never")} />
+          {t("components.freshness.stale_tail")}
           <ErrorPanel
             error={query.error}
             onRetry={() => {

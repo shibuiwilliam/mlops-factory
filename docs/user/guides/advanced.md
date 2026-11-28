@@ -11,9 +11,9 @@
 
 | 印 | 意味 |
 |---|---|
-| ◎ | リポジトリのテスト、または記録された evidence が、そのコマンドまたは同じ経路を実際に実行した |
-| ○ | 手作業の実機確認の記録（[M7 の実機確認](../../dev/report/m7-usage-check.md)、2026-11-22）または以前の作業（M5）で実行した結果が残っている。テストでは再実行していない。記録の出どころを表の中で示す |
-| △ | 記述のみ。実行していない。理由を併記する（ネットワークが要る、受入評価・配備が要る、費用がかかる、など） |
+| ◎ | リポジトリのテスト、または記録された検査の結果が、そのコマンドまたは同じ経路を実際に実行した |
+| ○ | 利用者向けの実機確認、または以前の記録（M2〜M5 の記録など）に、そのコマンドを実際に実行した記載がある。リポジトリのテストでは再実行していない。記録の出どころを表の中で示す。実機確認は 2026-11-22 に行った（開発者向け：[M7 の実機確認](../../dev/report/m7-usage-check.md)） |
+| △ | コードと `--help` からの記述だけで、実行の記録は無い。仕組みの検査（テスト）だけがある場合もここに含める。理由を併記する（ネットワークが要る、受入評価・配備が要る、費用がかかる、など） |
 
 記録の範囲（大事な前提）：
 
@@ -22,6 +22,10 @@
 - 時間の値は、共有された Mac（Apple M5 Max、128 GiB）での目安です。
 
 ## 1. Temporal で学習を回す（常駐・再開・確認）
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「Temporal の server と worker を常駐させて、anomaly を学習し、state・ran・cache_hits を報告して。止めるときは worker、server の順に止めて。」
 
 **目的**：`pipeline run` と `temporal run` は、Temporal の workflow で学習を実行します。server と worker を常駐させると、同じ request を何度でも開始・確認でき、途中で止まっても続きから再開できます。
 
@@ -104,6 +108,10 @@ uv run factory temporal stop
 
 ## 2. パラメータ探索（Optuna。anomaly と forecast だけ）
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「anomaly の探索を、試行の上限を 1 にして回し、final.outcome と、dev の値に『楽観的』と表示されたかを報告して。」
+
 **目的**：契約で許された範囲の中から、パラメータの点を選んで dev の評価で比べます。探索の結果は**候補ではなく、受入評価でもありません**。
 
 **前提**：
@@ -137,6 +145,10 @@ uv run factory temporal stop
 **もっと詳しく**：[探索の手順書](tuning.md)。
 
 ## 3. 表形式モデル（XGBoost・LightGBM。fraud と forecast）
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「fraud を学習して、学習された候補の一覧を報告して。候補の固定が CLI で拒否されるかを確かめて報告して。booster の固定は、§3 の手順を人が確かめて行う。」
 
 **目的**：fraud と forecast では、XGBoost・LightGBM の候補を学習できます。`pipeline run` が学習します。候補の固定は、現在の CLI では fraud の XGBoost・LightGBM だけ拒否されます（下を参照）。
 
@@ -196,6 +208,10 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 ## 4. バッチ推論と非同期推論（/v1/jobs）
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「anomaly の入力（Parquet）でバッチ推論を --wait で実行し、chunks_run と coverage を報告して。非同期 job の token は依頼に含めず、人が入力する。」
+
 **目的**：大量の入力をまとめて推論する（バッチ）、または推論の job を作って後から結果を取る（非同期）。どちらも、オンラインの推論と同じ Predictor・release・記録を通ります。
 
 ### 4.1 バッチ推論
@@ -240,10 +256,14 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 ## 5. 管理コンソール
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「管理コンソールは別の端末で起動し（Claude Code には、起動の行に出る操作の主体、または Read-only の表示の確認だけを頼む）、止めるときは Ctrl-C。」
+
 **目的**：ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・pipeline・探索を見ます。停止・解除・取消・review の操作を、起動時に決まる操作の主体の権限で行えます。permit の発行・失効は、コンソールではなく CLI と審査画面（:8200）で行います。**状態の正本は台帳と証拠で、コンソールは表示と操作の入口にすぎません。**
 
 > [!CAUTION]
-> **ログインはありません。閲覧も操作も認証なしです。** `127.0.0.1:8300` に届く、このMacの任意のプロセス（agent の `curl` を含む）が操作できます。安全な仕組みではなく、受け入れた限界です（[管理コンソールの手順書](console.md) の 3 章（操作の限界）、[ADR-0073](../../dev/adr/0073-console-usability.md) の決定の記録 D-3）。ポートを外へ転送しないでください。
+> **ログインはありません。閲覧も操作も認証なしです。** `127.0.0.1:8300` に届く、このMacの任意のプロセス（agent の `curl` を含む）が操作できます。安全な仕組みではなく、受け入れた限界です（[管理コンソールの手順書](console.md) の 3 章（操作の限界））。ポートを外へ転送しないでください。（開発者向け：[ADR-0073](../../dev/adr/0073-console-usability.md) の決定の記録 D-3）
 
 **前提**：
 
@@ -258,7 +278,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 | `make console-setup` | △ | 依存の取得（ネットワーク。`npm ci --ignore-scripts`）。人が行う |
 | `make console-build` | △ | `console/dist` を作る（Node が要る）。実行の記録は無い。dist が無いと画面は出ない（下の注意） |
 | `uv run factory console serve` | ◎ | `http://127.0.0.1:8300/` で起動する（loopback だけ）。台帳が無い・登録ファイルが壊れていると起動せず、終了 4 で止まる。人の actor が無い・複数あるときは閲覧のみで起動する（コードの記述による△。2 章の表） |
-| `uv run factory console serve --as <actor-id>` | △ | 操作の主体を固定する。未登録・agent・service の id は、起動を拒否する（終了 4）。実機の記録は無い（試験は `tests/integration/test_y20_console_open.py`） |
+| `uv run factory console serve --as <actor-id>` | △ | 操作の主体を固定する。未登録・agent・service の id は、起動を拒否する（終了 4）。実機の記録は無い（開発者向け：`tests/integration/test_y20_console_open.py`） |
 | `uv run factory console serve --port 8310` | ○ | 別の port で起動する。同じ port が使用中なら、何も変えずに終了 5（`port_busy`）（記録 C19） |
 | `uv run factory permit actor-add --actor-id <actor-id> --role business_owner` | ○ | 非対話の実行は終了 64 で拒否（記録）。token は一度だけ表示され、対話端末でだけ作れる。同じ actor に既存の token があると、`create a new token for <id> (<role>)? an existing one stops working [y/N]` と確認される。yes にすると既存の token は使えなくなる（記録の表示文言。○）。コンソールはこの token を使わない |
 
@@ -287,6 +307,10 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 **もっと詳しく**：[管理コンソールの手順書](console.md)、[管理コンソールの設計](../../design/17-management-console.md)。
 
 ## 6. 配備（release）と kill switch
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「make demo（anomaly）は別の端末で起動し、Claude Code には waiting_human で止まることの確認だけを頼む。permit の発行と release deploy は依頼しない（人が行う）。」
 
 **目的**：人が permit を出した候補を、推論の経路（router）へ配備します。緊急に止めることもできます。
 
@@ -330,6 +354,10 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 ## 7. 説明・ドリフト・ダッシュボード・閾値案
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「1 件の記録の説明を取り、『因果ではない』と表示されたかを報告して。説明は合否の根拠にしないこと。」
+
 **目的**：候補の振る舞いを確かめる材料を作ります。どれも、合否や配備の根拠にはなりません。
 
 | コマンド | 印 | 根拠・注意 |
@@ -352,6 +380,10 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 ## 8. 実験ループ（決定的な提案者と Claude）
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「anomaly の実験ループを、決定的な提案者で試行 1 件まで回し、final.outcome と見積もりの費用を報告して。Claude の提案者を使うときは、費用の見積もりを先に確かめること。」
+
 **目的**：パラメータの候補を、有限の回数だけ試します。提案者は、決定的なもの（費用なし）と Claude（費用あり）から選びます。
 
 | コマンド | 印 | 根拠・注意 |
@@ -369,6 +401,10 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 - `experiment run` は、`fraud` などの対象外のケースでは拒否されます（`case_not_supported`、終了 64）。
 
 ## 9. 保持期間・削除（retention）
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「期限切れの記録の監査（audit）を実行して、残存の件数を報告して。削除（ttl）は人が判断して行う。」
 
 **目的**：期限を過ぎた記録（推論の記録は 30 日、入力の payload は 7 日）を消し、消したことを記録に残します。
 
@@ -401,7 +437,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **限界**：MLflow・router・supervisor は起動していない。x86_64（Intel Mac）と MPS は未測定。長時間（時間単位）の増加は未測定。
 
-**もっと詳しく**：[Mac の実行環境の設計](../../design/02-mac-runtime.md)、[M7 の測定](../../dev/report/m7-measurements.md)。
+**もっと詳しく**：[Mac の実行環境の設計](../../design/02-mac-runtime.md)。（開発者向け：[M7 の測定](../../dev/report/m7-measurements.md)）
 
 ## 11. 困ったとき（実際に出た文言）
 
@@ -452,4 +488,4 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 - [ケース別の手順書](cases/README.md)（構築から削除まで）。
 - [探索の手順書](tuning.md)、[管理コンソールの手順書](console.md)、[Temporal の運用手順](../runbooks/temporal.md)。
 - [運用の手順書](../runbooks/operations.md)、[人の承認](../runbooks/human-review.md)、[受入評価の手順](../runbooks/acceptance-walkthrough.md)。
-- もっと詳しく：[M7 の実機確認の記録](../../dev/report/m7-usage-check.md)、[M7 の測定](../../dev/report/m7-measurements.md)、[M7 の結果](../../dev/report/m7-results.md)。
+- もっと詳しく：[M7 の実機確認の記録](../../dev/report/m7-usage-check.md)、[M7 の測定](../../dev/report/m7-measurements.md)、[M7 の結果](../../dev/report/m7-results.md)。（開発者向け）

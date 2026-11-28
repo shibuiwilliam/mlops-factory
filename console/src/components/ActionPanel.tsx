@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { OUTCOME_TEXT, newRequestId, type ActionResult } from "../api/operations";
-import { isApiError } from "../api/errors";
+import { newRequestId, type ActionResult } from "../api/operations";
+import { isApiError, sayMsg, type Msg } from "../api/errors";
 import { READ_KEY } from "../queryClient";
 import { Time } from "../format";
+import { useT } from "../i18n/I18nProvider";
+import type { MessageKey, Translate } from "../i18n/translate";
 import type { TermId } from "../glossary";
 import { ErrorNotice } from "./ErrorNotice";
 import { Fact } from "./Fact";
@@ -22,8 +24,11 @@ export interface FieldSpec {
   readonly options?: readonly string[];
   /** The whole value must match (an id, a digest); skipped when the field is optional and empty. */
   readonly pattern?: RegExp;
-  /** A check beyond the pattern (it may look at the other fields): the problem in words, or null. */
-  readonly check?: (value: string, values: Values) => string | null;
+  /**
+   * A check beyond the pattern (it may look at the other fields): the problem as a catalog message (said in the
+   * language of the screen) or as words already said, or null.
+   */
+  readonly check?: (value: string, values: Values) => string | Msg | null;
   readonly optional?: boolean;
   readonly hint?: string;
   readonly maxLength?: number;
@@ -83,43 +88,52 @@ export function maybeApplied(error: unknown): boolean {
   return ["network", "timeout", "server", "unavailable"].includes(error.kind);
 }
 
-function fieldProblem(spec: FieldSpec, value: string, values: Values): string | null {
+function fieldProblem(spec: FieldSpec, value: string, values: Values, t: Translate): string | null {
   const trimmed = value.trim();
-  if (trimmed === "") return spec.optional === true ? null : "required";
-  if (spec.pattern !== undefined && !spec.pattern.test(trimmed)) return "not in the expected form";
-  if (spec.options !== undefined && !spec.options.includes(trimmed)) return "not one of the choices";
-  return spec.check === undefined ? null : spec.check(trimmed, values);
+  if (trimmed === "") return spec.optional === true ? null : t("components.action.problem_required");
+  if (spec.pattern !== undefined && !spec.pattern.test(trimmed)) return t("components.action.problem_pattern");
+  if (spec.options !== undefined && !spec.options.includes(trimmed)) return t("components.action.problem_choice");
+  const problem = spec.check === undefined ? null : spec.check(trimmed, values);
+  return problem === null || typeof problem === "string" ? problem : sayMsg(problem, t);
 }
 
 function emptyValues(fields: readonly FieldSpec[]): Values {
   return Object.fromEntries(fields.map((f) => [f.name, f.kind === "select" ? (f.options?.[0] ?? "") : ""]));
 }
 
+/** What each outcome of an operation says (the same words everywhere). */
+const OUTCOME_KEYS: Readonly<Record<ActionResult["outcome"], MessageKey>> = {
+  done: "components.action.outcome.done",
+  already_done: "components.action.outcome.already_done",
+  replayed: "components.action.outcome.replayed",
+};
+
 export function ResultSummary({ result }: { result: ActionResult }) {
+  const t = useT();
   return (
     <div role="status" className="notice notice-info" data-outcome={result.outcome}>
-      <strong>{OUTCOME_TEXT[result.outcome]}.</strong>
+      <strong>{t(OUTCOME_KEYS[result.outcome])}</strong>
       <dl className="facts">
-        <Fact label="At" term="field.at">
+        <Fact label={t("components.action.field_at")} term="field.at">
           <Time value={result.at} />
         </Fact>
         {result.target === null ? null : (
-          <Fact label="Target" term="field.target">
+          <Fact label={t("components.action.field_target")} term="field.target">
             <AutoResourceLink id={result.target} />
           </Fact>
         )}
         {result.result === null ? null : (
-          <Fact label="Result" term="field.result">
+          <Fact label={t("components.action.field_result")} term="field.result">
             {result.result.replaceAll("_", " ")}
           </Fact>
         )}
         {result.jobs_handled === null ? null : (
-          <Fact label="Active jobs handled" term="field.jobs_handled">
+          <Fact label={t("components.action.field_jobs_handled")} term="field.jobs_handled">
             {result.jobs_handled}
           </Fact>
         )}
       </dl>
-      <p className="hint">Recorded in the audit log as an open-console operation, with the operating actor's id and role, the time, the target and the reason.</p>
+      <p className="hint">{t("components.action.audit_note")}</p>
     </div>
   );
 }
@@ -145,6 +159,7 @@ export function ActionPanel(props: ActionPanelProps) {
 
 function ActionPanelInner(props: ActionPanelProps) {
   const { id, title, term, intro, fields, impact, actionLabel, tag, execute, runsAs, lockedReason, onOutcome } = props;
+  const t = useT();
   const locked = lockedReason !== undefined;
   const queryClient = useQueryClient();
   const [values, setValues] = useState<Values>(() => emptyValues(fields));
@@ -156,7 +171,7 @@ function ActionPanelInner(props: ActionPanelProps) {
   const reviewButton = useRef<HTMLButtonElement>(null);
   const focusReview = useRef(false);
 
-  const problems = Object.fromEntries(fields.map((f) => [f.name, fieldProblem(f, values[f.name] ?? "", values)]));
+  const problems = Object.fromEntries(fields.map((f) => [f.name, fieldProblem(f, values[f.name] ?? "", values, t)]));
   const valid = fields.every((f) => problems[f.name] === null);
 
   // set at once by the press (the mutation's own `isPending` lags a render behind), cleared when the call ends: two
@@ -253,11 +268,11 @@ function ActionPanelInner(props: ActionPanelProps) {
         <>
           <ResultSummary result={result} />
           <button type="button" onClick={reset}>
-            Start another
+            {t("components.action.start_another")}
           </button>
         </>
       ) : shownPhase === "edit" ? (
-        <div role="group" aria-label={`${title}: details`}>
+        <div role="group" aria-label={t("components.action.details_aria", { title })}>
           {fields.map((f) => {
             const fieldId = `${id}-${f.name}`;
             const value = values[f.name] ?? "";
@@ -280,7 +295,7 @@ function ActionPanelInner(props: ActionPanelProps) {
                     }}
                   >
                     {(f.options ?? []).map((option) => (
-                      <option key={option} value={option}>
+                      <option key={option} value={option} data-i18n-skip="true">
                         {option.replaceAll("_", " ")}
                       </option>
                     ))}
@@ -303,7 +318,9 @@ function ActionPanelInner(props: ActionPanelProps) {
                   />
                 )}
                 <span id={`${fieldId}-note`} className={showProblem ? "field-problem" : "hint"}>
-                  {showProblem ? `${f.label}: ${problem}` : (f.hint ?? (f.optional === true ? "optional" : ""))}
+                  {showProblem
+                    ? t("components.action.field_problem", { label: f.label, problem })
+                    : (f.hint ?? (f.optional === true ? t("components.action.optional") : ""))}
                 </span>
               </div>
             );
@@ -315,22 +332,23 @@ function ActionPanelInner(props: ActionPanelProps) {
             disabled={!canConfirm}
             {...(locked ? { "aria-describedby": `${id}-locked` } : {})}
           >
-            Review and confirm
+            {t("components.action.review")}
           </button>
         </div>
       ) : (
-        <div role="group" aria-label={`${title}: confirm`} className="confirm" ref={confirmStep} tabIndex={-1}>
+        <div role="group" aria-label={t("components.action.confirm_aria", { title })} className="confirm" ref={confirmStep} tabIndex={-1}>
           <div className="impact" data-impact="true">
             {impact(values)}
           </div>
           <p className="hint" data-operation-chip="true">
-            What this operation does, who can run it, whether it can be undone and what is audited:
+            {t("components.action.chip_lead")}
             <InfoChip term={term} />
           </p>
           <p className="hint" data-runs-as="true">
-            {runsAs === undefined ? "It runs as the console's operating actor." : `It runs as ${runsAs}.`} Nothing is sent
-            until you press &quot;{actionLabel}&quot;. It is recorded in the audit log: the actor's id and role, the time,
-            the target and your reason. Do not paste message text, labels or secrets into a reason.
+            {t("components.action.confirm_note", {
+              runs: runsAs === undefined ? t("components.action.runs_as_console") : t("components.action.runs_as", { actor: runsAs }),
+              action: actionLabel,
+            })}
           </p>
           <div className="buttons">
             <button
@@ -342,17 +360,16 @@ function ActionPanelInner(props: ActionPanelProps) {
               }}
               disabled={acting.isPending}
             >
-              Back
+              {t("components.action.back")}
             </button>
             <button type="button" className="danger" onClick={submit} disabled={acting.isPending || !ready}>
-              {acting.isPending ? "Working…" : ready ? actionLabel : "Confirm (ready in a moment)"}
+              {acting.isPending ? t("components.action.working") : ready ? actionLabel : t("components.action.confirm_wait")}
             </button>
           </div>
           {acting.isError ? <ErrorNotice error={acting.error} /> : null}
           {acting.isError ? (
             <p className="hint" data-retry-note="true">
-              Nothing is retried for you. Press &quot;{actionLabel}&quot; again to try again: the same request id is used, so
-              it cannot act twice.
+              {t("components.action.retry_note", { action: actionLabel })}
             </p>
           ) : null}
         </div>

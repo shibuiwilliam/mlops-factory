@@ -7,8 +7,9 @@ import { FreshnessBar, type Stamped } from "../components/FreshnessBar";
 import { Heading } from "../components/Heading";
 import { SourcesPanel } from "../components/SourcesPanel";
 import type { TermId } from "../glossary";
+import { useT } from "../i18n/I18nProvider";
 import { Breadcrumbs, type Crumb } from "./Breadcrumbs";
-import { KIND_WORDS, isResourceId, type ResourceKind } from "./resources";
+import { isResourceId, kindWord, type ResourceKind } from "./resources";
 
 const SHOWN_ID = 24;
 
@@ -19,17 +20,17 @@ export function shortId(id: string): string {
 
 /** A resource the console has no record of: said in words, with the way back (the breadcrumb above) and nothing guessed. */
 export function NotFoundPanel({ kind, reasons = [] }: { kind: ResourceKind; reasons?: readonly string[] }) {
+  const t = useT();
   return (
     <div className="notice not-found" role="alert" data-kind="not_found">
-      <strong>Not found</strong>
-      <p>
-        The console has no {KIND_WORDS[kind]} with this id. It may never have existed, or the record it came from is gone.
-        Nothing is shown in its place: use the path above to go back to the list.
-      </p>
+      <strong>{t("links.detail.not_found_title")}</strong>
+      <p>{t("links.detail.not_found_body", { kind: kindWord(kind, t) })}</p>
       {reasons.length === 0 ? null : (
         <ul>
           {reasons.map((reason, index) => (
-            <li key={index}>{reason}</li>
+            <li key={index} data-i18n-skip="true">
+              {reason}
+            </li>
           ))}
         </ul>
       )}
@@ -57,9 +58,10 @@ interface Props<T extends Answer> {
 }
 
 function Loaded<T extends Answer>({ id, kind, useRead, children }: Pick<Props<T>, "kind" | "useRead" | "children"> & { id: string }) {
+  const t = useT();
   const query = useRead(id);
   const data = query.data;
-  if (query.isPending) return <p role="status">Loading the {KIND_WORDS[kind]}…</p>;
+  if (query.isPending) return <p role="status">{t("links.detail.loading", { kind: kindWord(kind, t) })}</p>;
   if (data === undefined) {
     return isApiError(query.error) && query.error.kind === "not_found" ? (
       <NotFoundPanel kind={kind} reasons={query.error.reasons} />
@@ -88,6 +90,7 @@ function Loaded<T extends Answer>({ id, kind, useRead, children }: Pick<Props<T>
  * answer with when it is from and where it comes from.
  */
 export function DetailScreen<T extends Answer>({ kind, id, titleId, title, term, trail, useRead, children, invalid }: Props<T>) {
+  const t = useT();
   const valid = id !== undefined && isResourceId(kind, id);
   return (
     <section aria-labelledby={titleId}>
@@ -101,7 +104,7 @@ export function DetailScreen<T extends Answer>({ kind, id, titleId, title, term,
         </Loaded>
       ) : (
         <p className="notice notice-error" role="alert" data-kind="invalid">
-          {invalid ?? `The identifier in the address is not the shape of a ${KIND_WORDS[kind]} id, so nothing was requested.`}
+          {invalid ?? t("links.detail.invalid_id", { kind: kindWord(kind, t) })}
         </p>
       )}
     </section>

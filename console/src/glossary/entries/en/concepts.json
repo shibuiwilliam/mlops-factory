@@ -1,0 +1,518 @@
+{
+  "concept.kill_switch": {
+    "term": "Kill switch",
+    "meaning": "A stop mark for halting the acceptance and running of new work. While it is set, new work is refused.",
+    "reading": "The bar above is always visible. Set is in a strong colour, and when it is unknown it is shown as unknown, not as clear. If the last answer is old, it is shown as STALE.",
+    "caution": "Clear is a read that the kill switch is not set now; it does not mean that the system is normal. The operations to set and clear it are in Operations."
+  },
+  "concept.kill_switch_read_now": {
+    "term": "Kill switch, read now",
+    "meaning": "The state of the kill switch read again just now, separately from the overview. It shows who set it and when, and who last changed it and when.",
+    "reading": "When it differs from the overview's summary, this is the newer read.",
+    "caution": "When the person or time cannot be read, they are left out with a reason and are not filled in by guessing."
+  },
+  "concept.operations_bar": {
+    "term": "Operations status bar",
+    "meaning": "A bar that is always shown above every page. It shows whether operations are open, as whom they run if open, and the reason if closed.",
+    "reading": "If it says Operations are open, anyone who can reach this console's port can operate as the actor shown. There is no close button.",
+    "caution": "There is no login. The operating actor is the registered human actor resolved at start-up. The bar tells you that operations are open."
+  },
+  "concept.operating_actor": {
+    "term": "Operating actor",
+    "meaning": "In whose name and role the console's operations are run. It points to the registered human actor resolved at start-up.",
+    "reading": "The actor's id and role are shown. If it cannot be resolved, the console is read-only and the reason and how to fix it are shown.",
+    "caution": "A process on the same Mac cannot be told apart as a human or an agent by HTTP alone. Even if an agent's process calls the API directly, it runs in the name of the resolved person. If an agent or a service is resolved as the actor, operations are disabled (read-only)."
+  },
+  "concept.freshness": {
+    "term": "Freshness (as of · generated · fetched)",
+    "meaning": "A row that shows when the displayed answer is from. As of is the read model's own time, generated is the time the console made it, and fetched is the time this browser fetched it.",
+    "reading": "If the last update fails, STALE is shown, which indicates that the values may be old. `ledger not present` and items that could not be read are also listed here.",
+    "caution": "Even if it looks new, the original record is not necessarily new. Look at as of. Do not treat a STALE value as the current value."
+  },
+  "concept.sources": {
+    "term": "Sources",
+    "meaning": "The list of the sources of the displayed values. It shows ledger tables, events, and stored documents and files, with their digests and row counts.",
+    "reading": "If Present is no, it is a source that was looked for and not found. A value is computed from the content of the source.",
+    "caution": "Even if a source exists, it does not show that the value is the current state. The contents of raw data are not included."
+  },
+  "concept.unreadable": {
+    "term": "Unreadable",
+    "meaning": "A display showing that a list or a document could not be read. A state separate from an empty list.",
+    "reading": "The reason is shown from the state the API returned. For what cannot be read, its content is not guessed and displayed.",
+    "caution": "Do not read unreadable as nothing is recorded. If it stays the same when read again, it is something to investigate as a fault of the record or the read."
+  },
+  "concept.refused_row": {
+    "term": "Refused row",
+    "meaning": "A row for which a value was not accepted because the stored row or document does not match its digest or cannot be read.",
+    "reading": "The row is shown highlighted, and refused also appears on the value side. The count appears in Refused rows on the same screen.",
+    "caution": "A refused value is not 0 or empty; it means that it could not be verified. The content is not shown."
+  },
+  "concept.last_operation": {
+    "term": "Last operation",
+    "meaning": "The result of the operation just run. It remains even if the operation controls are replaced.",
+    "reading": "One of done, already done, replayed, the target, the count and a note that it was recorded in the audit are shown. A failure with no response is stated to possibly have been run.",
+    "caution": "When there was no response, it is not known whether it ran. Before sending again, read the current state of the kill switch and the ledger."
+  },
+  "concept.cancel": {
+    "term": "Cancel",
+    "meaning": "A group of operations that cancel a job or a workflow. The target is one ledger job or one Temporal pipeline workflow.",
+    "reading": "The chip beside each operation's name says what happens, who can run it, whether it can be undone and what is left in the audit.",
+    "caution": "A cancellation cannot be undone. Training is never restarted automatically."
+  },
+  "concept.case": {
+    "term": "Case",
+    "meaning": "One of the 6 tasks the Factory handles (anomaly, fraud, forecast, recommendation, vision, nlp). Forbidden features, the split and the primary metric are decided for each case.",
+    "reading": "The contract, baseline model, candidate, pipeline and release are grouped by case.",
+    "caution": "Choosing a case chooses the range of its data; it does not carry over the results of other cases."
+  },
+  "concept.candidate": {
+    "term": "Candidate",
+    "meaning": "A bundle that fixes the result of training together with the digests of the data, split, transformation, model and environment. The evaluation report and the deployment permit refer to this candidate's digest.",
+    "reading": "It is identified by the digest. Once fixed, it is not changed, and a change is added as a new version.",
+    "caution": "Having a candidate does not mean that it passed the evaluation or that it may be deployed."
+  },
+  "concept.budget": {
+    "term": "Budget",
+    "meaning": "The limits for Claude's cost (estimated), compute time and so on, and the holds, use and remainder. A new run is stopped before the limit is exceeded.",
+    "reading": "Claude's cost is the ledger's estimate, not a billed amount. The estimated mark is attached.",
+    "caution": "The limit values cannot be changed on this screen. Revising a cap is a human decision."
+  },
+  "concept.running_processes": {
+    "term": "Running processes",
+    "meaning": "The processes that the ledger records as running now. It shows the job id, the pid, the record of the start and so on.",
+    "reading": "A count and a list based on the ledger's records.",
+    "caution": "It is not a confirmation that the process is actually alive. It may remain in the ledger even if it has stopped."
+  },
+  "concept.overview_state": {
+    "term": "State (profile, switch, running)",
+    "meaning": "A field that gathers the profile, the kill switch, the number of running processes and the number of release operations in progress.",
+    "reading": "The profile (lite, standard, extended) decides the guide to the resources that can be used.",
+    "caution": "The numbers are a read of the ledger; the liveness of processes is not checked."
+  },
+  "concept.release_operations_in_progress": {
+    "term": "Release operations in progress",
+    "meaning": "The deployment operations in progress now (deploy, rollback and so on). It shows the operation's stage (started, routed and so on).",
+    "reading": "An operation goes in the order of starting Green, warm-up, compatibility checks, verification in shadow, switching the route, and recording. A/B is the assignment of traffic and is a separate state.",
+    "caution": "The in-progress display is the ledger's record, an intermediate state before completion is shown. It may be indistinguishable from an operation that stays stopped."
+  },
+  "concept.job_queue": {
+    "term": "Job queue",
+    "meaning": "An aggregate that counts the ledger's jobs per operation and per state. It also includes the quantiles of waiting time.",
+    "reading": "The counts of planned, reserved, running, succeeded, failed, cancelled and lost are shown.",
+    "caution": "The counts are an aggregate; the inputs and results of individual jobs are not shown. The waiting time may be a lower bound."
+  },
+  "concept.requests": {
+    "term": "Requests",
+    "meaning": "An aggregate that counts the reservations of inference requests per case and provenance. It shows those in progress and those expired.",
+    "reading": "A reservation is one per request's idempotency key, and in flight is one that has not completed yet.",
+    "caution": "The counts are the ledger's records and do not include the content of inference."
+  },
+  "concept.routes": {
+    "term": "Routes",
+    "meaning": "For each case, which slot (Blue or Green) the router distributes to, and the route generation.",
+    "reading": "The route generation advances at every switch. A switch is done by compare-and-swap.",
+    "caution": "Blue-Green is the placement of slots and A/B is the assignment of traffic; they are separate states. The display is a read of the ledger and the route document."
+  },
+  "concept.release_record": {
+    "term": "Release records",
+    "meaning": "The record of a deployment. It shows, for which case, which candidate was deployed, with which permit and as which route generation.",
+    "reading": "The row with current yes is the latest record for that case.",
+    "caution": "That a record exists is not a confirmation that the candidate is running now. Whether it is the latest is seen from current and the route generation."
+  },
+  "concept.deploy_rollback": {
+    "term": "Deploy and rollback operations",
+    "meaning": "The history of deployment operations such as deploy and rollback. The state advances for each operation.",
+    "reading": "The states include completed, aborted and rolled_back.",
+    "caution": "No operation can be done from this screen. The result of an operation is shown as a read of the records."
+  },
+  "concept.permit": {
+    "term": "Release permit",
+    "meaning": "A time-limited deployment permit tied to the digests of a candidate and the evaluation evidence. A person issues it.",
+    "reading": "The state is active, used, expired, revoked, not yet valid, and unknown if it cannot be read.",
+    "caution": "This console has no operation that issues or revokes a permit. Only the CLI (factory permit) and the review screen at :8200 do. Unknown does not mean valid."
+  },
+  "concept.ab_experiment": {
+    "term": "A/B experiments",
+    "meaning": "The records of online A/B experiments. It shows the counts of assignment, exposure, fallback and outcome, and the judgement of the analysis.",
+    "reading": "Assignment, actual exposure and fallback are recorded separately. The primary analysis follows the original assignment.",
+    "caution": "A simulated experiment is distinguished as simulated and is not used to judge a real effect."
+  },
+  "concept.drift": {
+    "term": "Drift",
+    "meaning": "The result of examining whether the state of data or predictions changed between a reference window and the current window. It is where a diagnosis starts, not a decision about a cause or a response.",
+    "reading": "The judgement is no_drift, drift or inconclusive. A window with fewer than the minimum count is inconclusive.",
+    "caution": "Even if drift appears, retraining or promotion does not start. After separating seasonal change, a quality fault, label delay and so on, a person decides."
+  },
+  "concept.feedback": {
+    "term": "Feedback and label quality",
+    "meaning": "The count of labels that arrive late after inference, and the quality on matured cohorts. A label that has not arrived is not a negative.",
+    "reading": "Labelled is the count that arrived, and not arrived is the count that has not arrived yet. A cohort with insufficient coverage is not used for quality.",
+    "caution": "A cohort whose labels are immature is not used to judge quality. The label values themselves are not shown."
+  },
+  "concept.review_queue": {
+    "term": "Review queue",
+    "meaning": "The waiting queue of the human review. It shows the counts and states of uncertain samples and random audit samples.",
+    "reading": "The waiting time and the quantiles of the time to the first decision are shown.",
+    "caution": "A model's prediction is not made into the correct label as it is. An item's input, label and comment are not shown."
+  },
+  "concept.inference_aggregates": {
+    "term": "Counts, latency and errors",
+    "meaning": "Aggregates of the number of inference requests, errors, timeouts and latency. The worker's records and the router's records become separate rows.",
+    "reading": "Latency is a nearest-rank quantile, one of the observed values. With fewer than 20 counts, p95 is the maximum.",
+    "caution": "Operational errors and model quality are in separate sections and are not mixed. Inputs and predictions are not shown."
+  },
+  "concept.queue_aggregates": {
+    "term": "Queue aggregates",
+    "meaning": "A table that aggregates the ledger's jobs by operation and state.",
+    "reading": "The counts of jobs, running, succeeded, failed, lost, timeouts and so on are shown for each row.",
+    "caution": "In the aggregate, some rows change with the narrowing by the chosen case or state and some do not. The content of individual jobs is not shown."
+  },
+  "concept.ledger_jobs": {
+    "term": "Jobs",
+    "meaning": "The list of the ledger's jobs. It shows only the id, operation and state, and does not show inputs and results.",
+    "reading": "Newest first. It can be narrowed by state and Case.",
+    "caution": "A job's state is the ledger's last record, not a confirmation that the process is alive."
+  },
+  "concept.latest_runs": {
+    "term": "Latest run of each case",
+    "meaning": "For each case, the record of the last pipeline run. It shows status, exit code, the number of new training runs, time, the stages that ran and the stages that were cache hits.",
+    "reading": "The Workflow column corresponds to the stage table of the same run.",
+    "caution": "It is the record of the last one only; it does not show the case's current candidate or quality."
+  },
+  "concept.workflow": {
+    "term": "Workflow",
+    "meaning": "A pipeline run for one case, run as a Temporal workflow. The id is an idempotency key made from the digests of the case, inputs and params.",
+    "reading": "Resending the same id returns the same workflow. It shows the state of each stage, the number of training runs and cache hits.",
+    "caution": "The state is the ledger's record, not Temporal's own history. The ledger is the source of truth for budget and approval."
+  },
+  "concept.temporal_server": {
+    "term": "Temporal server",
+    "meaning": "The Temporal dev server that runs the pipeline (127.0.0.1 only). It shows the run state (running, stale, stopped, unknown, unreadable).",
+    "reading": "If stopped, the workflow history is not live. The UI's address is shown only as text and is not embedded.",
+    "caution": "The dev server is for development and has no HA or fault tolerance. The display is the recorded state and has not been checked by gRPC."
+  },
+  "concept.search": {
+    "term": "Parameter search (Optuna study)",
+    "meaning": "The Optuna search done in one experiment loop. The work of choosing points inside the range; it does not change the evaluation criteria or the budget.",
+    "reading": "The trial table shows the parameters, state, dev value and whether it was adopted.",
+    "caution": "The search value is optimistic and is not an acceptance evaluation. A trial is not a candidate; after the search, one candidate is fixed."
+  },
+  "concept.optimistic_dev_value": {
+    "term": "Optimistic dev value",
+    "meaning": "A dev value for which the best was chosen from many trials becomes optimistic. The choosing itself makes it look better than it really is.",
+    "reading": "Read a value with this display as an intermediate result of the search. It is separate from the result of an acceptance evaluation.",
+    "caution": "Do not report a dev value alone as an outcome. The holdout is not used in the search."
+  },
+  "concept.loop": {
+    "term": "Loop",
+    "meaning": "A mechanism that chooses the next action from observation, returns the result to the state, and stops. Experiment loops and development loops appear here.",
+    "reading": "It stops when it reaches a stopping condition (trial cap, 3 stagnations, budget and so on) or a condition that returns it to a person.",
+    "caution": "A loop's state is the ledger's last record, not a check of whether it is running."
+  },
+  "concept.async_job": {
+    "term": "Asynchronous inference jobs",
+    "meaning": "An asynchronous inference job. After it is accepted, a workflow does the inference and its state is recorded. An idempotency key avoids double acceptance.",
+    "reading": "The states are queued, running, succeeded, failed, cancelled, expired and deleted.",
+    "caution": "The content of the records and the result is not shown. One job is completed within one release."
+  },
+  "concept.batch_job": {
+    "term": "Batch jobs",
+    "meaning": "A batch inference job. It processes the input snapshot split into chunks and can be resumed with a checkpoint.",
+    "reading": "The number of rows, the number of chunks, the number of committed chunks and the number of failed rows are shown.",
+    "caution": "Failed rows and the coverage are stated explicitly. The content of rows and predictions is not shown."
+  },
+  "concept.job": {
+    "term": "Job",
+    "meaning": "One piece of work of asynchronous or batch inference. It is identified by its id.",
+    "reading": "Under the id, the case and the number of attempts are shown.",
+    "caution": "The id is an identifier and does not include the inputs or outputs of inference."
+  },
+  "concept.job_store": {
+    "term": "Job store",
+    "meaning": "The store of asynchronous jobs. It shows whether it exists, is absent, or cannot be read.",
+    "reading": "Absent shows that the job API is not used in this project, and is separate from an empty list.",
+    "caution": "The store being absent does not mean that there is a problem."
+  },
+  "control.case_filter": {
+    "term": "Case filter",
+    "meaning": "A selection that narrows the list to one of the 6 cases.",
+    "reading": "If all cases, it does not narrow. It is reflected in the URL's query, so it is kept across sharing and reloading.",
+    "caution": "Even when narrowed, information that cannot be narrowed (such as the kill switch) does not change."
+  },
+  "control.state_filter": {
+    "term": "State filter",
+    "meaning": "A selection that narrows the list of jobs to one of the ledger's states.",
+    "reading": "Choose from planned, reserved, running, succeeded, failed, cancelled, lost.",
+    "caution": "The state is the ledger's last record. Even if the narrowed result is 0 rows, they may exist in other states."
+  },
+  "control.kind_filter": {
+    "term": "Kind filter",
+    "meaning": "A selection that narrows the list of loops to experiment loops or development loops.",
+    "reading": "Combined with the narrowing by case, only experiment loops appear (a development loop belongs to a task, not to a case).",
+    "caution": "Kind is a kind, not a state."
+  },
+  "control.status_filter": {
+    "term": "Status filter",
+    "meaning": "A selection that narrows the list of jobs to one of the states.",
+    "reading": "The display of counts per state does not change with this narrowing.",
+    "caution": "A narrowed result of 0 rows is not a confirmation that there are no such jobs."
+  },
+  "control.paging": {
+    "term": "Paging",
+    "meaning": "The paging of a list and the choice of the number of rows per page. It shows the displayed range and the total count.",
+    "reading": "One page is at most 100 rows. For a list whose count cannot be read, it is shown as unreadable, not 0 rows.",
+    "caution": "If the list changes while you turn pages, the same row may repeat or be missed."
+  },
+  "control.project": {
+    "term": "Project",
+    "meaning": "A selection that narrows the display to one of the 6 cases (anomaly, fraud, forecast, recommendation, vision, nlp). A Project is a case, and there is no separate entity in the ledger.",
+    "reading": "If All projects, it does not narrow. Once chosen, it goes into the URL's query, so reloading, going back and sharing the address give the same selection. The Models of the chosen case appear in the next selection.",
+    "caution": "Information that cannot be narrowed (the kill switch, the overall budget and so on) does not change when you choose a Project, and is shown as Global. The selection is kept neither on the server nor in this browser's storage."
+  },
+  "control.model": {
+    "term": "Model",
+    "meaning": "A selection that narrows to one of the models that belong to the chosen Project's case. It appears only when a Project is chosen.",
+    "reading": "If All models of (project), it is all the models of that case. It goes into the URL's query. Only models whose name a candidate has are narrowed by this model.",
+    "caution": "A row that has no model (an item whose model cannot be identified) cannot be narrowed, so it stays as a row of that Project, and that it stayed is shown. When you change the Project, a Model selection that does not belong to that case is dropped."
+  },
+  "concept.scope_filtered": {
+    "term": "Filtered to (project)",
+    "meaning": "A line showing that the rows and numbers of this item are only those that belong to the chosen Project (and Model).",
+    "reading": "The Project and Model displayed are the values that the answer actually narrowed by. Rows of other cases were removed at the stage of reading.",
+    "caution": "The counts and totals of the narrowed result are those of the narrowed set, not the overall counts."
+  },
+  "concept.scope_partial": {
+    "term": "Filtered, with sections not filtered",
+    "meaning": "A line showing that most could be narrowed by Project (and Model), but sections that could not be narrowed because the case or model could not be identified remain.",
+    "reading": "The names of the remaining sections are lined up. Read the meaning with each chip. A remaining section may include values of other cases.",
+    "caution": "Do not read the values of a section that could not be narrowed as values of the chosen Project."
+  },
+  "concept.scope_global": {
+    "term": "Global: not filtered by Project",
+    "meaning": "Shows that this item is information about the whole system and is not narrowed even when you choose a Project. The kill switch, the overall budget, the Temporal state and so on are examples.",
+    "reading": "Even when a Project is chosen, the display stays overall. It is not the value of the chosen Project.",
+    "caution": "Do not read an overall value as the value of the chosen Project. The value does not change because there is nothing to narrow."
+  },
+  "concept.scope_unapplied": {
+    "term": "Selection not applied",
+    "meaning": "A warning showing that, although a Project is chosen, the answer says it was not narrowed.",
+    "reading": "The answer is the overall one. The selection may not have reached the answer.",
+    "caution": "Do not read this display as the value of the chosen Project. The cause cannot be told from here."
+  },
+  "concept.scope_ignored": {
+    "term": "Ignored selection in the address",
+    "meaning": "An explanation that the project or model in the address's query was not used because it was an unusable value.",
+    "reading": "It says what was not used and why. The display has returned to All projects (or All models). An unusable value is not sent to the server.",
+    "caution": "The address is not rewritten automatically. When you operate the selection, the unusable value disappears."
+  },
+  "concept.scope_detail": {
+    "term": "Detail by id: not filtered by Project",
+    "meaning": "Shows that a detail screen opened by a candidate's id is not narrowed even when a Project is chosen.",
+    "reading": "The detail is the one candidate that the id points to. The Project selection above is used when you go back to the list.",
+    "caution": "A candidate of a case different from the chosen Project is also shown if opened by id."
+  },
+  "concept.unfiltered_model": {
+    "term": "model",
+    "meaning": "A word showing that, in the narrowing by Model, the row was not tied to a model and could not be narrowed.",
+    "reading": "That row stays as a row of the chosen Project. Which model it belongs to cannot be told from this row.",
+    "caution": "Do not read it as a value of the chosen Model."
+  },
+  "concept.unfiltered_contracts": {
+    "term": "contracts",
+    "meaning": "The list of the case's contracts. It is not narrowed even when you choose a Model, and the contracts of the whole case appear.",
+    "reading": "A contract is a description per case, not per model.",
+    "caution": "It is not the contracts of only the chosen Model."
+  },
+  "concept.unfiltered_baseline_model": {
+    "term": "baseline_model",
+    "meaning": "The case's baseline model. When a Model is chosen, if it is not the chosen model, it stays as it is.",
+    "reading": "It is always shown as the basis of comparison.",
+    "caution": "It is not a value of the chosen Model."
+  },
+  "concept.unfiltered_aggregates": {
+    "term": "aggregates",
+    "meaning": "The aggregate of the ledger's job queue. Because a row has no case, it is not narrowed even when you choose a Project.",
+    "reading": "The aggregate over the total of all cases.",
+    "caution": "Do not read it as the aggregate of the chosen Project."
+  },
+  "concept.unfiltered_temporal": {
+    "term": "temporal",
+    "meaning": "The state of the Temporal server. Because there is one server for all cases, it is not narrowed even when you choose a Project.",
+    "reading": "Information about the whole.",
+    "caution": "It is not the state of the chosen Project's workflows."
+  },
+  "concept.unfiltered_candidate_scan": {
+    "term": "candidate_scan",
+    "meaning": "A word showing that, because the scan of the candidate files was cut off at the limit, the narrowing by Model may be incomplete.",
+    "reading": "It narrows only with the candidates that could be scanned. A total that cannot be made from that set is shown as not measured.",
+    "caution": "The candidates displayed are not necessarily all the candidates of that model."
+  },
+  "concept.unfiltered_unattributed_candidates": {
+    "term": "unattributed_candidates",
+    "meaning": "Among the candidate files, those whose case cannot be read. Because it cannot be decided which Project they belong to, they are kept rather than removed.",
+    "reading": "They remain in the list, and they are not necessarily those of that Project.",
+    "caution": "Do not read them as candidates of the chosen Project."
+  },
+  "concept.scope_mismatch": {
+    "term": "Answer does not match your selection",
+    "meaning": "A warning showing that the Project and Model sent to the screen differ from the Project and Model that the answer says it narrowed by.",
+    "reading": "Asked (the selection sent) and answered (the selection the answer says) are lined up. Filtered to is not written for an answer that differs.",
+    "caution": "Do not read the rows and numbers of a differing answer as values of the chosen Project. The reason for the difference cannot be told from here."
+  },
+  "concept.scope_whole_read": {
+    "term": "Whole read (not filtered)",
+    "meaning": "Shows that the rows of as of, ledger and the items that could not be read describe the whole read, not a result narrowed by Project.",
+    "reading": "Even when a Project is chosen, these are the state of the whole read. `ledger: not present` and the items that could not be read also apply beyond the chosen Project.",
+    "caution": "Do not read them as the state of the chosen Project. This row is not narrowed by Project."
+  },
+  "concept.related_resources": {
+    "term": "Related resources",
+    "meaning": "The list of resources tied to this detail (cases, candidates, releases, permits, jobs, workflows and so on). Each item becomes a link to its detail screen.",
+    "reading": "Only values whose id form fits become links. For a value whose form does not fit, or whose destination is known to be unreadable, no link is made and the reason is shown beside it.",
+    "caution": "The destination of a link is either a detail opened by id (not narrowed by Project) or a list with the Project specified. Existence was not checked beforehand, and if it does not exist, Not found is shown."
+  },
+  "concept.release_timeline": {
+    "term": "Operations that name this release",
+    "meaning": "A history of the deploy and rollback operations that name this release as from or to, lined up by start, newest first (up to the latest 50). When there are many, older ones are omitted and the omission is shown.",
+    "reading": "The state of each row shows the last stage the operation reached (started, green_ready ... completed, aborted, rolled_back).",
+    "caution": "An operation may be aborted before the release is recorded, and in that case there is no release record. The history is the ledger's record and does not show whether deployment is allowed."
+  },
+  "concept.request_budget": {
+    "term": "Budget of this request",
+    "meaning": "For the budget scope of one improvement request (request:(id)), the cap, committed, held and remaining for each dimension.",
+    "reading": "The values are a copy of the dashboard's budget rows and have not been recomputed on this screen. A dimension with no cap has no row.",
+    "caution": "A cost estimate is not a billed amount. The scope's name is not shown in the table; the request of this screen is what it corresponds to."
+  },
+  "concept.chart_budget_meter": {
+    "term": "Budget: committed and held against its limit",
+    "meaning": "A figure that shows the budget's (Claude's cost estimate, number of trials and so on) committed use (committed) and held amount (held) as a meter of the proportion against the limit. It draws only the ledger's values.",
+    "reading": "The fill is the committed use and the dashed frame is the held amount. Because the ledger refuses a new reservation when limit - committed - held is not enough, the state (within the limit, near the cap, over the cap) is decided by committed + held. The formula is also written under the figure. Even when the committed amount fits inside the limit, a large hold is not read as \"within the limit\". The values can also be switched to a table.",
+    "caution": "Held is an amount that is reserved and not yet committed, and it may be released and decrease later. A limit or a value that was not measured is not filled; hatching and its reason are shown (it is not drawn as 0). Claude's cost is an estimate, not a billed amount. Only the first few are drawn at one time, and the rest are in the table (Ledger). The limit values cannot be changed on this screen."
+  },
+  "concept.chart_job_states": {
+    "term": "Jobs by state",
+    "meaning": "A bar figure that shows the total number of the ledger's jobs and the count for each state (waiting, running, succeeded, failed, lost). One figure per row of the aggregate, and the values are the counts that row has.",
+    "reading": "The length of a bar is the count, and starts from 0. The five states are not a breakdown of the total. Waiting is a job that has not started and has not ended at the dashboard's time, and the other states are the recorded states of jobs. A cancelled job does not go into any bar, so the number of jobs not in a bar is written under the figure.",
+    "caution": "A breakdown of counts; it does not show an evaluation of success or failure, or a cause. A state that that row does not have is shown by hatching, not 0. When the numbers do not add up, it says only that there is an overlap and does not compute the difference."
+  },
+  "concept.chart_cases_candidates": {
+    "term": "Candidates per case",
+    "meaning": "A bar figure that shows the number of fixed candidates (candidate_count) for each case.",
+    "reading": "The length of a bar is the count. A case that could not be counted is shown by hatching, not 0. When the scan was cut off midway, the number is incomplete.",
+    "caution": "The number of candidates does not show whether there is a good model. It is not a comparison of accuracy or of adoption."
+  },
+  "concept.chart_stage_flow": {
+    "term": "Stages of a pipeline run",
+    "meaning": "A figure that lines up the pipeline's stages (validate, split, features, train, predict_dev) in the order of the run and shows each stage's state and duration.",
+    "reading": "The state is shown by a word and a shape (ran, cache hit, failed, running, pending and so on). A cache hit is a reuse of a past result, not new training, and it used no time. The duration is the measured number of seconds.",
+    "caution": "The state is the ledger's record, not Temporal's own history. Running does not check whether the process is alive. A time that was not measured is shown by hatching, not 0."
+  },
+  "concept.chart_lineage": {
+    "term": "Lineage of a candidate",
+    "meaning": "A lineage figure that shows the connections among a case, a model, a candidate, and the permit and the release record tied to that candidate. Each node carries the word of its recorded state.",
+    "reading": "An arrow is the direction of a relation recorded in the ledger and the candidate's document. A node's state is the permit's status (active, used, expired, revoked and so on), whether the release record is the current release, and the candidate's integrity. A state with no record is written as no record. A node becomes a link only when there is a screen that can be opened. The same content is also in the list below.",
+    "caution": "It draws only the range that the read model has. Records of the data, split and evaluation stages are not here and are not drawn. The state of a release record is only whether it is current, and does not include rollbacks or failed operations. When there are many, only the newest few are drawn and it says so."
+  },
+  "concept.chart_route": {
+    "term": "Route: Blue and Green slots",
+    "meaning": "A figure that shows the router's current route generation, and the current release and the retained release, placed in the Blue and Green slots.",
+    "reading": "Slots are distinguished by shape (a square is Blue, a circle is Green). The slot names are read from the factory's default ports (Blue 8101, Green 8102). The route's weights are not recorded and are shown as no record. A/B is a separate element and is not mixed into this figure. For a case whose route document cannot be read, no figure is drawn, and it says it cannot be read.",
+    "caution": "Blue-Green is the placement method of slots and A/B is the traffic assignment method; they are separate states. In a configuration where the port was changed from the default, the slot names cannot be told and are not placed in that figure. When two releases are on the same port, the document has no slot record, so only the first one is placed and it says the others are not placed."
+  },
+  "concept.chart_release_timeline": {
+    "term": "Operations that name this release",
+    "meaning": "A time series that lines up the operations such as deploy and rollback that name this release, in the order the ledger returned them. It shows each operation's last state and start time.",
+    "reading": "The top is the newest operation. The state is the ledger's word (completed, rolled_back and so on). An operation whose time was not recorded is shown as no time.",
+    "caution": "The figure draws only the newest few. For operations older than that, see the table. It is not an evaluation of the success or failure of the operations."
+  },
+  "concept.chart_trial_trend": {
+    "term": "Dev value of the trials",
+    "meaning": "A figure that connects the dev value of each trial of a parameter search in the order of the trials. Trials that were adopted or kept carry a mark.",
+    "reading": "The dev value is a value chosen in the search and is optimistic. For a trial with no value (a failure and so on) the line breaks and it is shown by hatching. When only one trial has a value, it is not a trend, so it is not drawn.",
+    "caution": "It is not the result of an acceptance evaluation. Differences between trials may be within the range of fluctuation of random numbers or the data split."
+  },
+  "concept.chart_loop_timeline": {
+    "term": "Loops of this request",
+    "meaning": "A time series that lines up one improvement request's experiment loops from the oldest, and shows each loop's last recorded state and its time.",
+    "reading": "One loop per generation. The state is the word the ledger recorded last, and liveness has not been checked. If there is a reason for stopping, it is added.",
+    "caution": "The state transitions in the middle of a loop are not in this read model. Only the values in the table are drawn."
+  },
+  "concept.chart_drift_evidence": {
+    "term": "Window rows behind each drift signal",
+    "meaning": "A figure that shows, for each signal in a drift report (quality, input, prediction, label prior, concept, operations), the number of window rows used for the judgement (n) by a bar, and adds the judgement word to the name.",
+    "reading": "The length of a bar is not the size of drift but the number of rows that judgement is based on. The judgement word (no_drift, drift, inconclusive and so on) is written in the bar's name. For a signal whose report does not record the number of window rows (the quality signal), no bar is made and only the word is written under the figure. It draws only the rows of this page.",
+    "caution": "Drift is where a diagnosis starts; it does not start retraining or promotion. Read the judgement of a signal with few rows as weak grounds."
+  },
+  "concept.chart_loop_counters": {
+    "term": "Loop counters",
+    "meaning": "A figure that shows the count for each loop by a bar. For an experiment loop, the number of trials; for a development loop, the number of fixes.",
+    "reading": "The length of a bar is the count that the loop recorded. It draws only the counts that apply to that kind of loop. A count that does not apply is written as not measured in the table.",
+    "caution": "A large count does not show success or failure. For the reason for stopping, see the table. Only the first few of this page are drawn at one time, and other pages are not drawn."
+  },
+  "concept.chart_async_status": {
+    "term": "Inference jobs by status",
+    "meaning": "A bar figure that shows asynchronous inference jobs by the count in each state (queued, running, succeeded, failed, cancelled, expired, deleted).",
+    "reading": "The counts are the job store's aggregate, and when a case is chosen, the counts of that case. The figure's title also says which case. When the store is absent or cannot be read, no figure is drawn and it says so.",
+    "caution": "A breakdown of states; it does not show the quality of inference. A state that could not be counted is shown by hatching, not 0."
+  },
+  "concept.chart_inference_latency": {
+    "term": "Latency of answered requests",
+    "meaning": "A bar figure that lines up the p50 and p95 (milliseconds) of inference latency. One per row of the aggregate, and it draws only the rows of this page.",
+    "reading": "Latency is the value only for requests that were answered (status ok). Errors, timeouts and refusals are not included in this figure. For those, see error_rate in the table. The n in a bar's name is the number of responses that latency is based on. Smaller is better. When there are fewer than 20 observations, p95 becomes the maximum (nearest-rank).",
+    "caution": "Latency is an aggregate and does not show individual requests. Inputs and predictions are not shown. When there are several pages, the rows of other pages are not drawn."
+  },
+  "concept.start_scope": {
+    "term": "What the console can and cannot do",
+    "meaning": "The list of what you can do with this console (viewing the state, and the operations on the Operations screen) and what you cannot do.",
+    "reading": "What you can do is built from the list of operations that really exist. An operation succeeds only if the role of the resolved operating actor allows it, and the backend refuses with 403 one that it does not allow. What you cannot do includes showing raw data, running an acceptance evaluation, promoting or deploying a model, issuing or revoking a permit, and changing the evaluation criteria, the approval policy and the budget limits.",
+    "caution": "Many of the things you cannot do have another entrance, such as the CLI or the review screen at :8200. That something is listed here is not a judgement of whether that operation is allowed."
+  },
+  "concept.start_walkthrough": {
+    "term": "3-minute walkthrough",
+    "meaning": "An example of the order in which a person who has just opened the console goes round the screens in about 3 minutes. Each step has a link to that screen.",
+    "reading": "In numbered order: the current state on Overview, the contract, candidates and Project selection on Cases, the fixed candidates on Models, how a run progresses on Pipelines and so on, and open Operations only when something has to be stopped.",
+    "caution": "An example of the order of viewing, not a work procedure or an order of approval. You may open any screen in any order."
+  },
+  "concept.start_screen_map": {
+    "term": "Screen map",
+    "meaning": "A figure that lists the console's screens. In each screen's box, it writes the group word, the screen's name and what the screen is for viewing.",
+    "reading": "You open the screen in a box from the list under the figure, or from the name when switched to the table (the box in the figure is not itself a link). There are no arrows, and the order of the boxes is the same as the navigation.",
+    "caution": "A figure that shows where screens are; it does not represent the flow of data or the order of processing. The increase or decrease of screens follows the navigation."
+  },
+  "concept.info_chip": {
+    "term": "Info chip (ⓘ)",
+    "meaning": "The ⓘ button beside a heading, an item name, a state, a metric or an operation. Pressing it opens the meaning, how to read it, caution and source of that word.",
+    "reading": "Enter or Space opens it and Esc closes it. Merely placing the pointer does not open it. For the chip of an operation, what happens, who can run it, whether it can be undone and what is left in the audit are added.",
+    "caution": "An explanation is a description and is not a basis for a cause, a pass or fail, or whether deployment is allowed. The chip of a word that is not in the glossary says so."
+  },
+  "concept.start_formats": {
+    "term": "Reading numbers and times",
+    "meaning": "The rules for how numbers and times are shown on the screens. Decimals are rounded at the third place, and a non-zero extremely small value is shown as <0.001. Times are shown as yyyy-mm-dd hh:mm:ss (timezone).",
+    "reading": "For a rounded number, placing the pointer on it shows the original value. A time is shown in the browser's time zone, and the zone is shown in the parentheses at the end. A value that was not measured is shown with a reason, not as 0.",
+    "caution": "Rules that tidy only the display; the values used for comparison, thresholds and storage stay as they were. A dev value chosen in a search is treated as an optimistic value whether or not it was rounded."
+  },
+  "concept.start_operating": {
+    "term": "How to operate",
+    "meaning": "A guide to as whom the operations on the Operations screen are run. There is no login, and they run as the human operating actor resolved at start-up. Which operation succeeds is decided by that actor's role.",
+    "reading": "The bar above shows whether operations are open, as whom they run, and the reason if they do not run. There is a confirmation step before running, the result stays in the last operation, and it is recorded in the audit. An operation that the role does not allow is refused with 403.",
+    "caution": "There is no identity check of the caller, and any process on the same Mac that reaches this console's port can request an operation as the resolved actor. HTTP alone cannot tell a human from an agent. If the registration of that actor changes after start-up, writes are refused and a restart is needed. Issuing and revoking a permit cannot be done in this console."
+  },
+  "concept.glossary_lookup": {
+    "term": "Glossary lookup",
+    "meaning": "An entrance for finding the chips' explanations (the glossary) by words or names. It lists the items that contain the characters entered, with their meanings.",
+    "reading": "It matches any of the item's name (English), id and meaning. When there are many, it shows only the first few and shows the count.",
+    "caution": "The glossary is a description of how to read the screens and is not a basis for judgement. An item's source points to a section of a design document."
+  },
+  "concept.start_banner": {
+    "term": "First-visit banner",
+    "meaning": "A banner that guides to Getting Started. On any page other than Getting Started, it appears above every page until it is closed. It can be closed.",
+    "reading": "The mark that it was closed remains in this browser's storage. If storage cannot be used, even after closing it appears again each time the page is loaded again.",
+    "caution": "Only the closed mark remains; the screen's values, selections and operations do not remain. It is separate from the bar that tells you operations are open, which cannot be closed."
+  },
+  "control.glossary_search": {
+    "term": "Search the glossary",
+    "meaning": "A text input field for searching the glossary.",
+    "reading": "Enter characters that are contained in a name, an id or a meaning. Upper and lower case are not distinguished. When emptied, only the number of items is shown.",
+    "caution": "The characters entered are used only inside this screen; they are not sent anywhere and are not stored."
+  }
+}

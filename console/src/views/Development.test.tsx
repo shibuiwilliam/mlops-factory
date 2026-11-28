@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { loopItem, loops, measured, notMeasured, readRoutes } from "../testFixtures";
 
@@ -124,4 +126,71 @@ describe("Development", () => {
     expect(screen.getByLabelText("View").querySelector("img")).toBeNull();
     expect(screen.getByLabelText("View").textContent).toContain(evil);
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const never = () => new Promise<Response>(() => undefined);
+const runningLoop = fx.loopItem({ loop_id: "exploop-req-forecast-2", status: "running", stop_reason: null });
+const noCaseLoop = fx.loopItem({ loop_id: "devloop-Y05-1", kind: "development", case: null, searched: false, incumbent_trial: null });
+const states: readonly ScreenState[] = [
+  {
+    name: "loops listed",
+    routes: fx.readRoutes({ "GET /api/development": () => json(200, fx.loops([fx.loopItem(), runningLoop, noCaseLoop])) }),
+    ready: ["table[data-loops='true']", "[data-not-charted='Development']"],
+    expected: [
+      "views.development.title",
+      "views.development.hint",
+      "views.development.case_filter_note",
+      "views.development.kind",
+      "views.development.all_kinds",
+      "views.development.case",
+      "views.development.all_cases",
+      "views.development.refused",
+      "views.development.caption",
+      "views.development.col_loop",
+      "views.development.col_state",
+      "views.development.col_stop_reason",
+      "views.development.col_hypotheses",
+      "views.development.col_trials",
+      "views.development.col_attempts",
+      "views.development.col_fixes",
+      "views.development.col_stagnation",
+      "views.development.col_resumes",
+      "views.development.col_times",
+      "views.development.with_search",
+      "views.development.case_prefix",
+      ["views.development.incumbent", { trial: "3" }],
+      "views.development.not_recorded",
+      "views.development.not_stopped",
+      "views.development.started",
+      "views.development.last_event",
+      "views.development.pager",
+    ],
+  },
+  {
+    name: "the list could not be read",
+    routes: fx.readRoutes({ "GET /api/development": () => json(200, fx.loops(null)) }),
+    ready: ["[data-unreadable='true']"],
+    expected: ["views.development.unreadable_what"],
+  },
+  {
+    name: "no loop recorded",
+    routes: fx.readRoutes({ "GET /api/development": () => json(200, fx.loops([])) }),
+    ready: ["[data-empty='true']"],
+    expected: ["views.development.none"],
+  },
+  {
+    name: "nothing has answered yet",
+    routes: fx.readRoutes({ "GET /api/development": never }),
+    ready: ["[role='status']"],
+    expected: ["views.development.loading"],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "Development",
+  sources: ["src/views/Development.tsx"],
+  prefix: "views.development.",
+  path: "/development",
+  states,
 });

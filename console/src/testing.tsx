@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { App } from "./App";
 import { createApiClient, type ApiClient, type FetchLike } from "./api/client";
+import { I18nProvider } from "./i18n/I18nProvider";
+import type { Locale } from "./i18n/locale";
 import type { PollingConfig } from "./api/polling";
 import { createQueryClient } from "./queryClient";
 import { Root } from "./Root";
@@ -93,7 +95,27 @@ export async function pressAction(scope: HTMLElement, name: string): Promise<voi
 /** An hour: tests that do not test polling must never see a refresh happen by itself. */
 export const QUIET_POLLING: PollingConfig = { defaultMs: 3_600_000, killSwitchMs: 3_600_000 };
 
-export function renderApp(api: ApiClient, path = "/", polling: PollingConfig = QUIET_POLLING) {
+/** The browser's language list in tests: English, whatever machine runs them (a test of the default sets its own). */
+export const TEST_LANGUAGES: readonly string[] = ["en-US"];
+
+/**
+ * The language of a render: `locale` is the language when the address has no `lang`, and a `?lang=` in the path wins
+ * over it (as it does in the application). English unless a test asks for another.
+ */
+function Language({ locale, children }: { locale?: Locale | undefined; children: ReactNode }) {
+  return (
+    <I18nProvider fallback={locale} languages={TEST_LANGUAGES}>
+      {children}
+    </I18nProvider>
+  );
+}
+
+export function renderApp(
+  api: ApiClient,
+  path = "/",
+  polling: PollingConfig = QUIET_POLLING,
+  options: { locale?: Locale } = {},
+) {
   const queryClient = createQueryClient();
   const rendered = render(
     <Root
@@ -102,8 +124,10 @@ export function renderApp(api: ApiClient, path = "/", polling: PollingConfig = Q
       queryClient={queryClient}
       router={
         <MemoryRouter initialEntries={[path]}>
-          <App />
-          <LocationProbe />
+          <Language locale={options.locale}>
+            <App />
+            <LocationProbe />
+          </Language>
         </MemoryRouter>
       }
     />,
@@ -120,7 +144,7 @@ export function LocationProbe() {
 /** Render one component or view inside the providers (API client, query client, memory router, polling). */
 export function renderUi(
   ui: ReactNode,
-  options: { api?: ApiClient; path?: string; polling?: PollingConfig } = {},
+  options: { api?: ApiClient; path?: string; polling?: PollingConfig; locale?: Locale } = {},
 ) {
   const queryClient = createQueryClient();
   const api = options.api ?? createApiClient(scriptedFetch({}).fetch);
@@ -131,8 +155,10 @@ export function renderUi(
       queryClient={queryClient}
       router={
         <MemoryRouter initialEntries={[options.path ?? "/"]}>
-          {ui}
-          <LocationProbe />
+          <Language locale={options.locale}>
+            {ui}
+            <LocationProbe />
+          </Language>
         </MemoryRouter>
       }
     />,

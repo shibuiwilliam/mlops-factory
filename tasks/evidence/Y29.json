@@ -1,0 +1,92 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y29",
+  "kind": "verify",
+  "task_spec_digest": "sha256:0037acbfe34b813814ccaf5bba69cff1cdb2da950e13563c023cac085195b2ee",
+  "source_digest": "sha256:e0447abdbcdffcfc6d0bd7c8fc2bba6b728f748dfd464cbeed963ce7d3d7f7f6",
+  "code_digest": "sha256:68ddea234073dab33d552bab8fb92fa85793fb45cd3971b6053cac8b754a22f3",
+  "git_head": "94db067f45a468b9599ec51092abdeb0a40731b1",
+  "git_dirty": true,
+  "started_at": "2026-11-27T13:46:08.075930Z",
+  "ended_at": "2026-11-27T13:48:58.372337Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y29_view_texts.py",
+        "tests/integration/test_y29_view_texts.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpr4aj4ji9/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 60.794,
+      "log_ref": ".factory/evidence/Y29/logs/20261127T134608075930-54589f1f-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 107.788,
+      "log_ref": ".factory/evidence/Y29/logs/20261127T134608075930-54589f1f-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y29-S1",
+      "status": "pass",
+      "tests_matched": 67,
+      "tests_passed": 67,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y29-S2",
+      "status": "pass",
+      "tests_matched": 25,
+      "tests_passed": 25,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y24": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 170.093,
+    "cpu_seconds": 483.281,
+    "tests": 92.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y29_view_texts.py",
+        "tests/integration/test_y29_view_texts.py"
+      ],
+      "run": [
+        "tests/unit/test_y29_view_texts.py",
+        "tests/integration/test_y29_view_texts.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y29/verify-20261127T134858372337Z-02808662.json"
+}

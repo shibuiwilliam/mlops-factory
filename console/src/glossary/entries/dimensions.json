@@ -313,7 +313,7 @@
   },
   "dimension.status": {
     "term": "status",
-    "meaning": "permitの状態。active・used・expired・revoked・not yet valid・unknown。",
+    "meaning": "permitの状態。active・used・expired・revoked・not_yet_valid・unknown。",
     "reading": "unknownは、状態を決められなかった。",
     "caution": "unknownを有効とは扱わない。",
     "source": {

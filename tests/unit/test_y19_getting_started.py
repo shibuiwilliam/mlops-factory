@@ -497,24 +497,21 @@ MUTATIONS: list[tuple[str, str, Callable[[str], str], str, str]] = [
     ),
     (
         "a-permit-the-console-can-issue",
-        "views/GettingStarted.tsx",
+        "i18n/messages/ja/gettingStarted.ts",
         replace("このコンソールで発行も失効もできません。", "このコンソールで発行も失効もできます。"),
         PAGE,
         "says there is no login, who operations run as, and where a permit is issued instead",
     ),
     (
         "a-permit-claim-in-the-cannot-list",
-        "views/GettingStarted.tsx",
-        replace(
-            "は、このコンソールでは行えません。<code>{COMMANDS.permitIssue}</code>",
-            "を、このコンソールで行えます。<code>{COMMANDS.permitIssue}</code>",
-        ),
+        "i18n/messages/ja/gettingStarted.ts",
+        replace("は、このコンソールでは行えません。{issue}", "を、このコンソールで行えます。{issue}"),
         PAGE,
         "names no login, no sign-in and nothing that reads the open operations as safe",
     ),
     (
         "a-login-is-offered",
-        "views/GettingStarted.tsx",
+        "i18n/messages/ja/gettingStarted.ts",
         replace(
             "ログインはありません。サインインの画面も、tokenの入力欄もありません。",
             "ログインしてください。tokenを入力します。",
@@ -524,7 +521,7 @@ MUTATIONS: list[tuple[str, str, Callable[[str], str], str, str]] = [
     ),
     (
         "the-open-operations-called-safe",
-        "views/GettingStarted.tsx",
+        "i18n/messages/ja/gettingStarted.ts",
         replace(
             "ただし、操作はその主体のroleで承認policyにかけられ、roleが許さない操作はbackendが403で拒みます。",
             "ログインや権限の確認により、安全に操作できます。",
@@ -562,14 +559,14 @@ MUTATIONS: list[tuple[str, str, Callable[[str], str], str, str]] = [
     ),
     (
         "the-role-sentence-is-removed",
-        "views/GettingStarted.tsx",
+        "i18n/messages/ja/gettingStarted.ts",
         replace("どの操作が成功するかは、操作主体のroleで決まります。", ""),
         PAGE,
         "says that the role of the resolved actor decides which operation succeeds",
     ),
     (
         "the-old-no-protection-sentence-is-back",
-        "views/GettingStarted.tsx",
+        "i18n/messages/ja/gettingStarted.ts",
         replace(
             "ただし、操作はその主体のroleで承認policyにかけられ、roleが許さない操作はbackendが403で拒みます。",
             "ログインや権限の確認による保護はありません。",
@@ -588,9 +585,8 @@ MUTATIONS: list[tuple[str, str, Callable[[str], str], str, str]] = [
         "a-bare-factory-permit-command",
         "views/GettingStarted.tsx",
         replace(
-            "<code>{COMMANDS.permitIssue}</code>と<code>{COMMANDS.permitRevoke}</code>"
-            "（どちらもoperator tokenが要ります）か、{REVIEW_PORT}",
-            "<code>factory permit</code>か、{REVIEW_PORT}",
+            "{ issue: code(COMMANDS.permitIssue), revoke: code(COMMANDS.permitRevoke) },",
+            '{ issue: code("factory permit"), revoke: code("factory permit") },',
         ),
         PAGE,
         "says there is no login, who operations run as, and where a permit is issued instead",
@@ -598,14 +594,17 @@ MUTATIONS: list[tuple[str, str, Callable[[str], str], str, str]] = [
     (
         "the-subject-changed-refusal-is-not-named",
         "views/GettingStarted.tsx",
-        replace("<code>subject_changed</code>", "<code>refused</code>"),
+        replace('code: code("subject_changed")', 'code: code("refused")'),
         PAGE,
         "names the refusal when the registration of the operating actor changed",
     ),
     (
         "a-walkthrough-step-with-another-name",
-        "gettingStarted/content.ts",
-        replace('{ path: "/cases", text: "Casesで、', '{ path: "/cases", text: "Projectを選ぶ。Casesで、'),
+        "i18n/messages/ja/gettingStarted.ts",
+        replace(
+            '"gettingStarted.walk.cases":\n    "ケースで、',
+            '"gettingStarted.walk.cases":\n    "プロジェクトを選ぶ。ケースで、',
+        ),
         PAGE,
         "every step of the walkthrough begins with the name its link has",
     ),

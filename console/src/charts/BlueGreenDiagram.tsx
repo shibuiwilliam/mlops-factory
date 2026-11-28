@@ -3,8 +3,10 @@ import { ChartFrame, DataTable } from "./ChartFrame";
 import { CHART_WIDTH, FONT, FONT_SMALL, arrowHead, fitLabel, linear, pointsOf, squeeze } from "./geometry";
 import { gapText, isGap, plot, type Datum, type Plotted } from "./types";
 import { GapText, HatchBox, Tip, Txt, ValueCell, shown } from "./ui";
-import { STATE_LABEL } from "../components/measure";
 import { Num, formatNumber } from "../format";
+import { useT, type MessageKey, type Translate } from "../i18n";
+import { el, rich } from "./rich";
+import { stateWord } from "./words";
 
 export type SlotName = "blue" | "green";
 
@@ -48,7 +50,7 @@ const SLOT_W = 196;
 const SLOT_H = 96;
 const SLOT_Y = 72;
 const SLOT_X: Readonly<Record<SlotName, number>> = { blue: 8, green: CHART_WIDTH - 8 - SLOT_W };
-const SLOT_WORD: Readonly<Record<SlotName, string>> = { blue: "Blue slot", green: "Green slot" };
+const SLOT_WORD: Readonly<Record<SlotName, MessageKey>> = { blue: "charts.bg.slot.blue", green: "charts.bg.slot.green" };
 const ROUTER_W = 170;
 const ROUTER_H = 34;
 const ROUTER_X = (CHART_WIDTH - ROUTER_W) / 2;
@@ -56,14 +58,14 @@ const AB_Y = SLOT_Y + SLOT_H + 26;
 const ARM_H = 24;
 const BAR_X = 130;
 const BAR_W = 190;
-const NOT_RECORDED = "not recorded";
+const NOT_RECORDED: MessageKey = "charts.not_recorded";
 
 /** A weight is a percentage: a measured number outside 0 to 100 is not drawn as a bar (it is a gap that says so). */
-function weightOf(datum: Datum | null | undefined): Plotted | null {
+function weightOf(datum: Datum | null | undefined, t: Translate): Plotted | null {
   if (datum === null || datum === undefined) return null;
-  const plotted = plot(datum);
+  const plotted = plot(datum, t);
   if (plotted.kind === "point" && (plotted.amount < 0 || plotted.amount > 100)) {
-    return { kind: "gap", word: STATE_LABEL.not_measured, reason: "outside 0 to 100" };
+    return { kind: "gap", word: stateWord(t, "not_measured"), reason: t("charts.reason.outside_range") };
   }
   return plotted;
 }
@@ -73,13 +75,16 @@ function receives(weight: Plotted | null): "yes" | "no" | "unknown" {
   return weight.amount > 0 ? "yes" : "no";
 }
 
-const stateWords = (view: SlotView | undefined) => (view === undefined ? `state ${NOT_RECORDED}` : `state: ${view.status ?? NOT_RECORDED}`);
+const stateWords = (view: SlotView | undefined, t: Translate) =>
+  view === undefined ? t("charts.bg.state_not_recorded") : t("charts.bg.state_is", { status: view.status ?? t(NOT_RECORDED) });
 /** The state line, cut to the slot's width (the whole text is in its title and in the table). */
-const stateFit = (view: SlotView | undefined) => fitLabel(stateWords(view), SLOT_W - 16, FONT_SMALL);
+const stateFit = (view: SlotView | undefined, t: Translate) => fitLabel(stateWords(view, t), SLOT_W - 16, FONT_SMALL);
 
 /** The text of the version line (to know whether it fits: if not, the browser squeezes it to the slot, never cuts it). */
-const versionLine = (view: SlotView | undefined) =>
-  view?.version === null || view?.version === undefined ? `version ${NOT_RECORDED}` : `version ${typeof view.version === "number" ? shown(view.version) : view.version}`;
+const versionLine = (view: SlotView | undefined, t: Translate) =>
+  view?.version === null || view?.version === undefined
+    ? t("charts.bg.version_not_recorded")
+    : t("charts.bg.version", { value: typeof view.version === "number" ? shown(view.version) : view.version });
 
 function Glyph({ slot, x, y }: { slot: SlotName; x: number; y: number }) {
   // a different SHAPE for each slot (square, circle), so the slot is not told by the word "blue" or by colour alone
@@ -98,6 +103,8 @@ function Glyph({ slot, x, y }: { slot: SlotName; x: number; y: number }) {
  * measured is a hatched marker, never 0; an experiment that is not recorded says so.
  */
 export function BlueGreenDiagram(props: BlueGreenProps) {
+  const t = useT();
+  const notRecorded = t(NOT_RECORDED);
   const found = (name: SlotName) => props.slots.find((s) => s.slot === name);
   const blue = found("blue");
   const green = found("green");
@@ -105,34 +112,42 @@ export function BlueGreenDiagram(props: BlueGreenProps) {
   const views = ([["blue", blue], ["green", green]] as const).map(([name, view]) => ({
     name,
     view,
-    weight: weightOf(view?.weight),
+    weight: weightOf(view?.weight, t),
   }));
   const ab = props.ab ?? null;
-  const arms = ab === null ? [] : ab.arms.map((arm) => ({ arm, weight: weightOf(arm.weight) ?? plot(arm.weight) }));
+  const arms = ab === null ? [] : ab.arms.map((arm) => ({ arm, weight: weightOf(arm.weight, t) ?? plot(arm.weight, t) }));
   const abHeight = ab === null ? 40 : 34 + Math.max(1, arms.length) * ARM_H + 6;
   const height = AB_Y + abHeight + 4;
   const gaps = [
-    ...views.flatMap((v) => (v.weight !== null && isGap(v.weight) ? [`${SLOT_WORD[v.name]} route weight: ${gapText(v.weight)}`] : [])),
-    ...arms.flatMap((a) => (isGap(a.weight) ? [`A/B arm ${a.arm.label} allocation: ${gapText(a.weight)}`] : [])),
+    ...views.flatMap((v) => (v.weight !== null && isGap(v.weight) ? [t("charts.bg.gap_weight", { slot: t(SLOT_WORD[v.name]), gap: gapText(v.weight, t) })] : [])),
+    ...arms.flatMap((a) => (isGap(a.weight) ? [t("charts.bg.gap_arm", { label: a.arm.label, gap: gapText(a.weight, t) })] : [])),
   ];
 
   const desc = [
-    `Router with ${props.routeGeneration === null || props.routeGeneration === undefined ? "route generation not recorded" : `route generation ${formatNumber(props.routeGeneration)}`}, sending traffic to the Blue and Green slots.`,
+    props.routeGeneration === null || props.routeGeneration === undefined
+      ? t("charts.bg.desc.router_unrecorded")
+      : t("charts.bg.desc.router", { n: formatNumber(props.routeGeneration) }),
     ...views.map((v) => {
       const w = v.weight;
-      return `${SLOT_WORD[v.name]}: ${v.view === undefined ? NOT_RECORDED : `state ${v.view.status ?? NOT_RECORDED}, route weight ${w === null ? NOT_RECORDED : w.kind === "point" ? `${formatNumber(w.amount)}%` : gapText(w)}`}.`;
+      return v.view === undefined
+        ? t("charts.bg.desc.slot_unrecorded", { slot: t(SLOT_WORD[v.name]) })
+        : t("charts.bg.desc.slot", {
+            slot: t(SLOT_WORD[v.name]),
+            state: v.view.status ?? notRecorded,
+            weight: w === null ? notRecorded : w.kind === "point" ? `${formatNumber(w.amount)}%` : gapText(w, t),
+          });
     }),
     ab === null
-      ? "A/B experiment, a separate element: not recorded."
-      : `A/B experiment, a separate element from Blue-Green: ${arms.map((a) => `${a.arm.label} ${isGap(a.weight) ? gapText(a.weight) : `${formatNumber(a.weight.amount)}%`}`).join(", ")}.`,
+      ? t("charts.bg.desc.ab_unrecorded")
+      : t("charts.bg.desc.ab", { arms: arms.map((a) => `${a.arm.label} ${isGap(a.weight) ? gapText(a.weight, t) : `${formatNumber(a.weight.amount)}%`}`).join(", ") }),
   ].join(" ");
 
   const table = (
     <>
       <p data-route-generation-row="true">
-        Route generation:{" "}
+        {t("charts.bg.route_generation_row")}{" "}
         {props.routeGeneration === null || props.routeGeneration === undefined ? (
-          NOT_RECORDED
+          notRecorded
         ) : (
           <span data-table-value="route-generation">
             <Num value={props.routeGeneration} />
@@ -140,50 +155,54 @@ export function BlueGreenDiagram(props: BlueGreenProps) {
         )}
       </p>
       <DataTable
-        caption={`${props.title}: the Blue and Green slots`}
-        columns={["Slot", "State", "Version", "Digest", "Route weight (%)", "Receives traffic"]}
+        caption={t("charts.bg.caption_slots", { title: props.title })}
+        columns={[t("charts.bg.col.slot"), t("charts.bg.col.status"), t("charts.bg.col.version"), t("charts.bg.col.digest"), t("charts.bg.col.weight"), t("charts.bg.col.receives")]}
         rows={views.map((v) => ({
           key: v.name,
           cells: [
-            SLOT_WORD[v.name],
+            t(SLOT_WORD[v.name]),
             <td key="s" className={v.view?.status ? undefined : "none"}>
-              {v.view === undefined ? NOT_RECORDED : (v.view.status ?? NOT_RECORDED)}
+              {v.view === undefined ? notRecorded : (v.view.status ?? notRecorded)}
             </td>,
             <td
               key="v"
               className={v.view?.version === null || v.view?.version === undefined ? "none" : undefined}
               {...(v.view?.version === null || v.view?.version === undefined ? {} : { "data-table-value": `${v.name}:version` })}
             >
-              {v.view?.version === null || v.view?.version === undefined ? NOT_RECORDED : typeof v.view.version === "number" ? <Num value={v.view.version} /> : v.view.version}
+              {v.view?.version === null || v.view?.version === undefined ? notRecorded : typeof v.view.version === "number" ? <Num value={v.view.version} /> : v.view.version}
             </td>,
             <td key="d" className={v.view?.digest ? undefined : "none"}>
-              {v.view?.digest ? <code>{v.view.digest}</code> : NOT_RECORDED}
+              {v.view?.digest ? <code>{v.view.digest}</code> : notRecorded}
             </td>,
             v.weight === null ? (
               <td key="w" className="none">
-                {NOT_RECORDED}
+                {notRecorded}
               </td>
             ) : (
               <ValueCell key="w" plotted={v.weight} cellKey={`${v.name}:weight`} />
             ),
-            <td key="r">{{ yes: "yes", no: "no", unknown: "not known" }[receives(v.weight)]}</td>,
+            <td key="r">{t({ yes: "charts.bg.yes", no: "charts.bg.no", unknown: "charts.bg.not_known" }[receives(v.weight)] as MessageKey)}</td>,
           ],
         }))}
       />
       {ab === null ? (
         <p className="none" data-ab="none">
-          A/B experiment: {NOT_RECORDED}.
+          {t("charts.bg.ab_unrecorded_line")}
         </p>
       ) : (
         <DataTable
-          caption={`${props.title}: the A/B experiment${ab.experimentId ? ` ${ab.experimentId}` : ""}${ab.status ? `, state ${ab.status}` : ""} (separate from Blue-Green)`}
-          columns={["A/B arm", "Role", "Allocation (%)"]}
+          caption={t("charts.bg.caption_ab", {
+            title: props.title,
+            experiment: ab.experimentId ? ` ${ab.experimentId}` : "",
+            state: ab.status ? t("charts.bg.ab_state", { status: ab.status }) : "",
+          })}
+          columns={[t("charts.bg.col.arm"), t("charts.bg.col.role"), t("charts.bg.col.allocation")]}
           rows={arms.map((a) => ({
             key: a.arm.id,
             cells: [
               a.arm.label,
               <td key="r" className={a.arm.role ? undefined : "none"}>
-                {a.arm.role ?? NOT_RECORDED}
+                {a.arm.role ?? notRecorded}
               </td>,
               <ValueCell key="w" plotted={a.weight} cellKey={`ab:${a.arm.id}`} />,
             ],
@@ -196,13 +215,12 @@ export function BlueGreenDiagram(props: BlueGreenProps) {
   const notes = (
     <>
       <p className="hint chart-key" data-chart-key="true">
-        Square: Blue slot. Circle: Green slot. Thick border: the slot receives traffic. The dashed panel below is the A/B experiment: a separate state
-        from Blue-Green (Blue-Green is where the model sits, A/B is how traffic is split).
+        {t("charts.bg.key")}
       </p>
       {gaps.length > 0 ? (
         <ul className="plain chart-gaps" data-chart-gaps="true">
           {gaps.map((text) => (
-            <li key={text}>{text} (hatched, never 0)</li>
+            <li key={text}>{t("charts.gap.hatched_never_zero", { text })}</li>
           ))}
         </ul>
       ) : null}
@@ -227,15 +245,15 @@ export function BlueGreenDiagram(props: BlueGreenProps) {
       <g data-part="router">
         <rect className="chart-router" x={ROUTER_X} y={0} width={ROUTER_W} height={ROUTER_H} rx={4} />
         <Txt className="chart-label" x={CHART_WIDTH / 2} y={15} textAnchor="middle">
-          router
+          {t("charts.bg.router")}
         </Txt>
         <Txt className="chart-value-small" x={CHART_WIDTH / 2} y={29} textAnchor="middle" data-route-generation="true">
           {props.routeGeneration === null || props.routeGeneration === undefined ? (
-            "route generation not recorded"
+            t("charts.bg.route_generation_not_recorded")
           ) : (
-            <>
-              route generation <tspan data-chart-value="route-generation">{shown(props.routeGeneration)}</tspan>
-            </>
+            rich(t, "charts.bg.route_generation", {
+              n: el(shown(props.routeGeneration), <tspan data-chart-value="route-generation">{shown(props.routeGeneration)}</tspan>),
+            }).node
           )}
         </Txt>
       </g>
@@ -253,14 +271,14 @@ export function BlueGreenDiagram(props: BlueGreenProps) {
             </g>
             {v.weight === null ? (
               <Txt className="chart-gap-text" x={cx0 + 6} y={labelY} data-gap-word={`${v.name}:weight`}>
-                weight {NOT_RECORDED}
+                {t("charts.bg.weight_not_recorded")}
               </Txt>
             ) : v.weight.kind === "point" ? (
               <Txt className="chart-value" x={cx0 + 6} y={labelY} data-weight-label={v.name}>
                 <tspan data-chart-value={`${v.name}:weight`}>{shown(v.weight.amount)}</tspan>%
               </Txt>
             ) : (
-              <GapText text={`weight ${gapText(v.weight)}`} x={cx0 + 6} y={labelY} maxWidth={SLOT_W - 10} />
+              <GapText text={t("charts.bg.weight_gap", { gap: gapText(v.weight, t) })} x={cx0 + 6} y={labelY} maxWidth={SLOT_W - 10} />
             )}
             <rect
               className={v.view === undefined ? "chart-slot chart-slot-missing" : rec === "yes" ? "chart-slot chart-slot-live" : "chart-slot"}
@@ -273,27 +291,30 @@ export function BlueGreenDiagram(props: BlueGreenProps) {
             />
             <Glyph slot={v.name} x={x + 8} y={SLOT_Y + 8} />
             <Txt className="chart-label" x={x + 26} y={SLOT_Y + 19}>
-              {SLOT_WORD[v.name]}
+              {t(SLOT_WORD[v.name])}
             </Txt>
             <Txt className="chart-value-small" x={x + 8} y={SLOT_Y + 38} data-slot-state={v.name}>
-              {stateFit(v.view).truncated ? <Tip>{stateWords(v.view)}</Tip> : null}
-              {stateFit(v.view).text}
+              {stateFit(v.view, t).truncated ? <Tip>{stateWords(v.view, t)}</Tip> : null}
+              {stateFit(v.view, t).text}
             </Txt>
-            <Txt className="chart-value-small" x={x + 8} y={SLOT_Y + 54} {...squeeze(versionLine(v.view), FONT_SMALL, false, SLOT_W - 16)}>
+            <Txt className="chart-value-small" x={x + 8} y={SLOT_Y + 54} {...squeeze(versionLine(v.view, t), FONT_SMALL, false, SLOT_W - 16)}>
               {v.view?.version === null || v.view?.version === undefined ? (
-                `version ${NOT_RECORDED}`
+                t("charts.bg.version_not_recorded")
               ) : (
-                <>
-                  version <tspan data-chart-value={`${v.name}:version`}>{typeof v.view.version === "number" ? shown(v.view.version) : v.view.version}</tspan>
-                </>
+                rich(t, "charts.bg.version", {
+                  value: el(
+                    typeof v.view.version === "number" ? shown(v.view.version) : v.view.version,
+                    <tspan data-chart-value={`${v.name}:version`}>{typeof v.view.version === "number" ? shown(v.view.version) : v.view.version}</tspan>,
+                  ),
+                }).node
               )}
             </Txt>
             <Txt className="chart-value-small" x={x + 8} y={SLOT_Y + 70}>
-              {digest === null ? `digest ${NOT_RECORDED}` : digest.text}
+              {digest === null ? t("charts.bg.digest_not_recorded") : digest.text}
               {digest?.truncated ? <Tip>{v.view?.digest}</Tip> : null}
             </Txt>
             <Txt className="chart-traffic" x={x + 8} y={SLOT_Y + 87}>
-              {rec === "yes" ? "receives traffic" : rec === "no" ? "no traffic" : "traffic not known"}
+              {rec === "yes" ? t("charts.bg.receives_traffic") : rec === "no" ? t("charts.bg.no_traffic") : t("charts.bg.traffic_not_known")}
             </Txt>
           </g>
         );
@@ -301,15 +322,15 @@ export function BlueGreenDiagram(props: BlueGreenProps) {
       <g data-part="ab" data-ab={ab === null ? "none" : "recorded"}>
         <rect className="chart-ab" x={8} y={AB_Y} width={CHART_WIDTH - 16} height={abHeight} rx={6} />
         <Txt className="chart-label" x={16} y={AB_Y + 17}>
-          A/B experiment (separate from Blue-Green)
+          {t("charts.bg.ab_title")}
         </Txt>
         {ab === null ? (
           <Txt className="chart-gap-text" x={16} y={AB_Y + 33}>
-            A/B experiment: {NOT_RECORDED}
+            {t("charts.bg.ab_unrecorded_svg")}
           </Txt>
         ) : arms.length === 0 ? (
           <Txt className="chart-gap-text" x={16} y={AB_Y + 36}>
-            no arms recorded
+            {t("charts.bg.no_arms")}
           </Txt>
         ) : (
           arms.map((a, index) => {
@@ -331,7 +352,7 @@ export function BlueGreenDiagram(props: BlueGreenProps) {
                   </>
                 ) : (
                   <>
-                    <HatchBox x={BAR_X} y={y + 3} width={BAR_W} height={14} label={`${a.arm.label}: ${gapText(a.weight)}`} />
+                    <HatchBox x={BAR_X} y={y + 3} width={BAR_W} height={14} label={`${a.arm.label}: ${gapText(a.weight, t)}`} />
                     <GapText text={a.weight.word} x={BAR_X + BAR_W + 6} y={y + 14} maxWidth={CHART_WIDTH - BAR_X - BAR_W - 14} />
                   </>
                 )}

@@ -1,4 +1,5 @@
 import type { LoopItem, SearchItem } from "../../api/client";
+import { useT } from "../../i18n";
 import { directionOf, drawnCount, loopEventsOf, trendPointsOfTrials } from "../adapters";
 import { StateTimeline } from "../StateTimeline";
 import { TrendLine } from "../TrendLine";
@@ -9,32 +10,33 @@ import { TrendLine } from "../TrendLine";
  * trials with a value is not a trend, so nothing is connected and the chart says why.
  */
 export function TrialsTrend({ search }: { search: SearchItem }) {
-  const { points, xName, unit, notDrawn } = trendPointsOfTrials(search.trials);
+  const t = useT();
+  const { points, xName, unit, notDrawn } = trendPointsOfTrials(t, search.trials);
   const drawn = drawnCount(points);
   const few =
     points.length > 0 && drawn < 2
-      ? `${drawn === 0 ? "No trial has" : "Only one trial has"} a dev value: one point is not a trend, so no line is drawn. The trials are in the table below.`
+      ? t(drawn === 0 ? "charts.search.few_none" : "charts.search.few_one")
       : undefined;
   return (
     <div data-placed="trial-trend" data-search={search.loop_id}>
       <TrendLine
-        title="Dev value of the trials"
+        title={t("charts.search.title")}
         term="concept.chart_trial_trend"
         level={4}
         points={points}
         xKind="trial"
-        xName={xName}
-        axisName="dev value"
+        xName={xName === "study trial" ? t("charts.search.x_study_trial") : t("charts.search.x_proposal")}
+        axisName={t("charts.search.axis")}
         unit={unit}
         direction={directionOf(search.direction)}
         notDrawn={notDrawn ?? few}
-        keptWord="adopted or kept"
+        keptWord={t("charts.search.kept")}
         optimistic
-        emptyText="No trial was recorded, so there is no series."
+        emptyText={t("charts.search.empty")}
       />
       {search.trials_truncated ? (
         <p className="hint" data-chart-cap="true">
-          Only the trials listed are drawn: the search has more.
+          {t("charts.search.truncated")}
         </p>
       ) : null}
     </div>
@@ -43,14 +45,15 @@ export function TrialsTrend({ search }: { search: SearchItem }) {
 
 /** The experiment loops of one request, oldest first: the last state each recorded, at its last event. */
 export function LoopsTimeline({ loops }: { loops: readonly LoopItem[] }) {
+  const t = useT();
   return (
     <div data-placed="loops-timeline">
       <StateTimeline
-        title="Loops of this request, oldest first"
+        title={t("charts.search.loops_title")}
         term="concept.chart_loop_timeline"
         level={4}
-        events={loopEventsOf(loops)}
-        emptyText="No experiment loop is on record for this request."
+        events={loopEventsOf(t, loops)}
+        emptyText={t("charts.search.loops_empty")}
       />
     </div>
   );

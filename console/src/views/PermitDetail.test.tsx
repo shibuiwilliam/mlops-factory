@@ -1,5 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { DIGEST_A, PERMIT_A, REL_A, linkWorld, notMeasured, permitDetail, permitRow, readRoutes } from "../testFixtures";
 
@@ -74,4 +76,60 @@ describe("PermitDetail", () => {
     expect(document.querySelectorAll("[data-unreadable]")).toHaveLength(2);
     expect(document.body.textContent).not.toContain("No deploy or rollback operation names this permit");
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const world = (over: Parameters<typeof fx.permitDetail>[1] = {}) => ({
+  ...fx.readRoutes(),
+  ...fx.linkWorld(),
+  [`GET /api/permits/${fx.PERMIT_A}`]: () => json(200, fx.permitDetail(fx.PERMIT_A, over)),
+});
+const states: readonly ScreenState[] = [
+  {
+    name: "the permit with its operations and release records",
+    routes: world({ operations_more: true, releases_more: true }),
+    ready: ["[data-panel='permit-releases']", "[data-more='true']"],
+    expected: [
+      "views.permit_detail.title",
+      "views.permit_detail.trail_release",
+      "views.permit_detail.note_before",
+      "views.permit_detail.note_after",
+      "views.permit_detail.permit_id",
+      "views.permit_detail.case",
+      "views.permit_detail.candidate",
+      "views.permit_detail.entry_title",
+      "views.permit_detail.entry_caption",
+      "views.permit_detail.operations_title",
+      "views.permit_detail.operations_caption",
+      "views.permit_detail.operations_more",
+      "views.permit_detail.releases_title",
+      "views.permit_detail.releases_caption",
+      "views.permit_detail.releases_more",
+    ],
+  },
+  {
+    name: "nothing names the permit",
+    routes: world({ operations: [], releases: [], case: null, candidate: null }),
+    ready: ["[data-empty='true']"],
+    expected: [
+      "views.permit_detail.not_recorded",
+      "views.permit_detail.operations_empty",
+      "views.permit_detail.releases_empty",
+    ],
+  },
+  {
+    name: "an id that is not a permit",
+    path: "/permits/nowhere",
+    routes: world(),
+    ready: ["[data-kind='invalid']"],
+    expected: ["views.permit_detail.title", "views.permit_detail.trail_release", "views.permit_detail.not_a_permit"],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "PermitDetail",
+  sources: ["src/views/PermitDetail.tsx"],
+  prefix: "views.permit_detail.",
+  path: `/permits/${fx.PERMIT_A}`,
+  states,
 });

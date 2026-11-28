@@ -2,6 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderUi } from "../testing";
 import { STAGE_WORD, StageFlow, type FlowStage, type StageStatus } from "./index";
+import { t } from "./testT";
 
 const STATUSES: StageStatus[] = ["succeeded", "ran", "cache_hit", "failed", "running", "pending", "cancelled", "unknown"];
 const stage = (id: string, status: StageStatus, seconds?: FlowStage["seconds"]): FlowStage => ({ id, label: id, status, seconds });
@@ -19,7 +20,7 @@ describe("StageFlow statuses", () => {
   it("every status has its own word, and the shape of its icon differs from the others' where the meaning differs", () => {
     const { container } = view(STATUSES.map((s) => stage(s, s, { kind: "measured", amount: 1 })));
     const words = STATUSES.map((s) => container.querySelector(`[data-stage-word='${s}']`)?.textContent);
-    expect(words).toEqual(STATUSES.map((s) => STAGE_WORD[s]));
+    expect(words).toEqual(STATUSES.map((s) => t(STAGE_WORD[s])));
     expect(new Set(words.filter((w) => w !== "succeeded" && w !== "ran")).size).toBe(6);
     // the icon markup (its shape) is different for every status that means something different
     const shape = (s: StageStatus) => {

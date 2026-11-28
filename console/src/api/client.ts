@@ -13,10 +13,11 @@
  * - a failure is an `ApiError` with a kind (403, 408, 503, network ...); nothing else is retried silently.
  */
 import type { components, paths } from "./generated/schema";
-import { ApiError, kindOfStatus, parseErrorBody } from "./errors";
+import { ApiError, clientError, kindOfStatus, parseErrorBody } from "./errors";
 import * as ops from "./operations";
 import * as shape from "./validate";
-import { KIND_WORDS, isResourceId, type ResourceKind } from "../links/resources";
+import { KIND_KEYS, isResourceId, type ResourceKind } from "../links/resources";
+import type { MessageKey } from "../i18n/messages/en";
 import { isModelOf, isProject } from "../scope/scope";
 
 type Schemas = components["schemas"];
@@ -184,24 +185,26 @@ function queryString(params: Readonly<Record<string, string | number | undefined
  * rejected here, never sent.
  */
 function scopeProblem(q: ScopeQuery & { readonly case?: CaseName | undefined }): ApiError | null {
-  const invalid = (reason: string) => new ApiError("invalid", 422, "invalid_scope", [reason]);
-  if (q.project !== undefined && !isProject(q.project)) return invalid("project is not one of the factory's cases");
+  const invalid = (key: MessageKey) => clientError("invalid", 422, "invalid_scope", [{ key }]);
+  if (q.project !== undefined && !isProject(q.project)) return invalid("components.error.client.project_unknown");
   if (q.model !== undefined) {
-    if (q.project === undefined) return invalid("model needs project");
-    if (!isModelOf(q.project, q.model)) return invalid("model is not a model of the project");
+    if (q.project === undefined) return invalid("components.error.client.model_needs_project");
+    if (!isModelOf(q.project, q.model)) return invalid("components.error.client.model_not_of_project");
   }
   if (q.project !== undefined && q.case !== undefined && q.case !== q.project) {
-    return invalid("project and case name different cases");
+    return invalid("components.error.client.project_case_differ");
   }
   return null;
 }
 
 function pageProblem(q: PageQuery): ApiError | null {
   if (!Number.isInteger(q.limit) || q.limit < 1 || q.limit > MAX_PAGE_SIZE) {
-    return new ApiError("invalid", 422, "invalid_limit", [`limit must be between 1 and ${String(MAX_PAGE_SIZE)}`]);
+    return clientError("invalid", 422, "invalid_limit", [
+      { key: "components.error.client.limit_range", params: { max: String(MAX_PAGE_SIZE) } },
+    ]);
   }
   if (!Number.isInteger(q.offset) || q.offset < 0) {
-    return new ApiError("invalid", 422, "invalid_offset", ["offset must be 0 or more"]);
+    return clientError("invalid", 422, "invalid_offset", [{ key: "components.error.client.offset_range" }]);
   }
   return null;
 }
@@ -226,7 +229,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function idOr<T>(kind: ResourceKind, id: string, run: () => Promise<T>): Promise<T> {
   return isResourceId(kind, id)
     ? run()
-    : Promise.reject(new ApiError("invalid", 422, "invalid_id", [`the identifier is not a ${KIND_WORDS[kind]} id`]));
+    : Promise.reject(
+        clientError("invalid", 422, "invalid_id", [
+          { key: "components.error.client.id_shape", params: { kind: { key: KIND_KEYS[kind] } } },
+        ]),
+      );
 }
 
 const REASONS: readonly string[] = [
@@ -310,8 +317,8 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
       });
     } catch (cause) {
       const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
-      throw new ApiError("network", null, timedOut ? "client_timeout" : "network_error", [
-        timedOut ? "no answer within 15 seconds" : "the connection to the console failed",
+      throw clientError("network", null, timedOut ? "client_timeout" : "network_error", [
+        { key: timedOut ? "components.error.client.timeout" : "components.error.client.connection" },
       ]);
     }
     let payload: unknown = null;
@@ -334,7 +341,7 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
   async function get<P extends PathOf<"get">>(path: P, guard: (v: unknown) => v is Result<P, "get">) {
     const payload = await send("get", path);
     if (!guard(payload)) {
-      throw new ApiError("unexpected", 200, "bad_response_shape", ["the answer does not match the schema"]);
+      throw clientError("unexpected", 200, "bad_response_shape", [{ key: "components.error.client.bad_shape" }]);
     }
     return payload;
   }
@@ -347,7 +354,7 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
   ): Promise<Result<P, "get">> {
     const payload = await send("get", url);
     if (!guard(payload)) {
-      throw new ApiError("unexpected", 200, "bad_response_shape", ["the answer does not match the schema"]);
+      throw clientError("unexpected", 200, "bad_response_shape", [{ key: "components.error.client.bad_shape" }]);
     }
     return payload;
   }
@@ -367,7 +374,7 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
       payload = await send("post", path, body, true);
     }
     if (!guard(payload)) {
-      throw new ApiError("unexpected", 200, "bad_response_shape", ["the answer does not match the schema"]);
+      throw clientError("unexpected", 200, "bad_response_shape", [{ key: "components.error.client.bad_shape" }]);
     }
     return payload;
   }
@@ -392,7 +399,7 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
     candidate: (digest) =>
       DIGEST.test(digest)
         ? getAt("/api/candidates/{digest}", `/api/candidates/${digest}`, shape.isCandidate)
-        : Promise.reject(new ApiError("invalid", 422, "invalid_digest", ["the identifier is not a sha256 digest"])),
+        : Promise.reject(clientError("invalid", 422, "invalid_digest", [{ key: "components.error.client.digest_shape" }])),
     caseDetail: (name) => idOr("case", name, () => getAt("/api/cases/{case}", `/api/cases/${name}`, shape.isCaseDetail)),
     releaseDetail: (id) => idOr("release", id, () => getAt("/api/releases/{release}", `/api/releases/${id}`, shape.isReleaseDetail)),
     permitDetail: (id) => idOr("permit", id, () => getAt("/api/permits/{permit}", `/api/permits/${id}`, shape.isPermitDetail)),
@@ -449,7 +456,7 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
       if (shape.isKillSwitch(payload)) return { full: payload, kill_switch: payload.kill_switch };
       const state = shape.killSwitchState(payload);
       if (state === null) {
-        throw new ApiError("unexpected", 200, "bad_response_shape", ["the answer does not match the schema"]);
+        throw clientError("unexpected", 200, "bad_response_shape", [{ key: "components.error.client.bad_shape" }]);
       }
       return { full: null, kill_switch: state };
     },

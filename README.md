@@ -6,10 +6,14 @@
 
 **この README は、MLOps Factory を使って機械学習の開発をする人（利用者）向けです。** MLOps Factory 自体を開発する人は [DEVELOPMENT.md](DEVELOPMENT.md)（開発者向け）を読んでください。
 
+**主な入口は Claude Code です。** このディレクトリで `claude` を起動し、機械学習の作業（データ、学習、評価、配備の準備）を自然文で依頼します。Claude Code は、プロジェクトの作業ルールと hook に従い、`factory` のコマンドを道具として実行して、終了コードと要約を報告します。`make` と `uv run factory …` の CLI は**補助の入口**です。その役割は、Claude Code が裏で呼ぶ実行の正本、Claude Code を使わない人と自動化の入口、そして、人が自分で行い、Claude Code に任せない作業（permit の発行・失効、token の入力、`permit actor-add`、人としての受入評価、`permit serve`（:8200 の審査画面））。
+
 > [!IMPORTANT]
 > これは**検証用**のシステムです。本番の銀行取引、設備制御、医療判断、個人への処分には接続しません。ローカルでの再生が成功しても、実業務での有効性や因果効果を示すものではありません。精度が上がらなかった場合の「現状維持」、ラベル待ち、仮説の棄却は**正常な結果**として扱います。
 
 ## 使い始める（読む順）
+
+まず全体像を知りたいときは [MLOPS_FACTORY.md](MLOPS_FACTORY.md) を読んでください。機械学習の開発の流れ、自動で行うことと人が決めること、各段階の証拠、できないことをまとめています。
 
 1. [はじめて使う](docs/user/guides/getting-started.md)：必要なもの、用語、最初の 30 分の手順、よくあるエラー。
 2. [サンプルを動かす](docs/user/guides/samples.md)：6 ケースの小さな確認、`make demo` の待機の意味、結果の読み方、通しの例。
@@ -29,23 +33,25 @@
 | 管理コンソール | ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・パイプライン・探索を見る（`factory console serve`、`127.0.0.1:8300`）。**ログインはありません。閲覧も操作も認証なしです。** 停止・解除・取消・review の保留と却下は、起動時に決まる操作の主体（登録済みの人の actor）の権限で行い、既存の policy が判定する。**このMacの任意のプロセス（agent の `curl` を含む）が操作できます**（受け入れた限界。[手順書](docs/user/guides/console.md)の 3 章）。permit の発行・失効はコンソールではできない（CLI と :8200 の審査画面） |
 | 運用 | ドリフト検知、遅延ラベルの取り込み、人手レビュー、説明（診断用途）、観測ダッシュボード |
 | ループ | 実験ループ（Claude が仮説を提案。`anomaly` と `forecast` のみ）と運用ループ（診断）。予算と停止条件を持ち、プロセス終了後も再開可能 |
-| 人の責任 | 目的・損失仮定・基準変更・配備許可は人が決める。**配備許可（permit）の承認は、エージェントの自己承認を拒否する。** ただしコンソールは呼び出し元を認証しないので、同じMacの任意のprocessは解決済みの主体として停止・解除・取消・review の保留・却下を実行できる（受け入れた限界。ADR-0073 D-3） |
+| 人の責任 | 目的・損失仮定・基準変更・配備許可は人が決める。**配備許可（permit）の承認は、エージェントの自己承認を拒否する。** ただしコンソールは呼び出し元を認証しないので、同じMacの任意のprocessは解決済みの主体として停止・解除・取消・review の保留・却下を実行できる（受け入れた限界） |
+
+上の「人の責任」の行の限界（受け入れた限界）の決定の記録は、次のとおりです（開発者向け：[ADR-0073](docs/dev/adr/0073-console-usability.md) の D-3）。
 
 状態は SQLite の制御台帳（`.factory/control.sqlite`）に置き、会話には依存しません。Temporal の履歴は実行の記録であり、監査の正本は台帳です。
 
 ## 現在の状態（正直な現状）
 
 - **M0〜M6**（2026-11-19）：6 ケースの縦断（データ取得 → 学習 → 受入評価 → 配備 → 運用）の道具がすべて実装されている。その時点の全件回帰は offline で通った。
-- **M7**（2026-11-22）：パイプラインの Temporal 化、Optuna による探索、表形式モデル、推論ライブラリの選択、管理コンソールを実装した。実装タスクの状態の正本は `tasks/<ID>.yaml` の status です。M7 の 28 タスクはすべて done です。全件回帰（T07）は 2026-11-23 に通過しました（終了コード 0、1036 秒）。T07 の状態の正本は `tasks/T07.yaml` です。M7 の内訳は [M7 の結果](docs/dev/report/m7-results.md) にあります。
-- **M8**（2026-11-23）：管理コンソールの閲覧を認証なしにした（[ADR-0072](docs/dev/adr/0072-console-open-read.md)）。`factory console serve` を起動してブラウザで開けば、ログインなしで全画面を読取り専用で見られます。**【M8時点の記述（M9で廃止）】** 停止・解除・取消・permit・review などの操作は、従来どおり actor の token でのログインを要しました。**【M8時点の記述（M9で廃止）】** `--require-login` で、閲覧にもログインを要する従来の動きに戻せました。どちらも現在は廃止されています（下の M9 を参照）。H10・Y08・Y09・Y10・Y11（actor 未登録でも閲覧では起動する）は done です（2026-11-23 時点）。K06（この文書の整備）と T08（M8 の全件回帰）の状態の正本は `tasks/K06.yaml`・`tasks/T08.yaml`、結果は `tasks/evidence/<ID>.json` です（この文書は、その2つの状態を断定しません）。状態の正本は `tasks/<ID>.yaml` です。M8 の内訳は [M8 の結果](docs/dev/report/m8-results.md) にあります。
+- **M7**（2026-11-22）：パイプラインの Temporal 化、Optuna による探索、表形式モデル、推論ライブラリの選択、管理コンソールを実装した。実装タスクの状態の正本は、タスクの定義の status 欄です。M7 の 28 タスクはすべて done です。全件回帰（T07）は 2026-11-23 に通過しました（終了コード 0、1036 秒）。T07 の状態の正本も、タスクの定義の status 欄です。M7 の内訳は、M7 の結果にあります（開発者向け：[M7 の結果](docs/dev/report/m7-results.md)、`tasks/<ID>.yaml`、`tasks/T07.yaml`）。
+- **M8**（2026-11-23）：管理コンソールの閲覧を認証なしにした。`factory console serve` を起動してブラウザで開けば、ログインなしで全画面を読取り専用で見られます。**【M8時点の記述（M9で廃止）】** 停止・解除・取消・permit・review などの操作は、従来どおり actor の token でのログインを要しました。**【M8時点の記述（M9で廃止）】** `--require-login` で、閲覧にもログインを要する従来の動きに戻せました。どちらも現在は廃止されています（下の M9 を参照）。H10・Y08・Y09・Y10・Y11（actor 未登録でも閲覧では起動する）は done です（2026-11-23 時点）。K06（この文書の整備）と T08（M8 の全件回帰）の状態の正本は、タスクの定義の status 欄です（この文書は、その2つの状態を断定しません）。M8 の内訳は、M8 の結果にあります（開発者向け：`tasks/K06.yaml`・`tasks/T08.yaml`、`tasks/evidence/<ID>.json`、`tasks/<ID>.yaml`、[M8 の結果](docs/dev/report/m8-results.md)、[ADR-0072](docs/dev/adr/0072-console-open-read.md)）。
 - **M9**（2026-11-26 時点、管理コンソールの使いやすさ。[ADR-0073](docs/dev/adr/0073-console-usability.md)）：**ログインを廃止しました。** 閲覧も操作も認証なしで、操作は起動時に決まる主体の役割で行います（permit はコンソールから外し、CLI と :8200 の審査画面だけで発行・失効します）。ほかに、Getting Started、Project（ケース）と Model の選択（URL だけに保存）、説明チップ、図、詳細画面と相互リンク、明るい配色、日時と数値の表示を加えました。H11・Y12〜Y20・Y22・Y23 は done です（Y21 は取り下げ）。実ブラウザの検査（Y23。chromium r1254 で 26 検査）は通りました。T09（M9 の全件回帰）と K07（この文書の整備）の状態の正本は `tasks/T09.yaml`・`tasks/K07.yaml`、結果は `tasks/evidence/<ID>.json` です（この文書は 2 つの状態を断定しません。報告は [M9 の結果](docs/dev/report/m9-results.md)）。Firefox・WebKit は未確認です。状態の正本は `tasks/<ID>.yaml` で、結果と限界は [ADR-0073 の結果](docs/dev/adr/0073-console-usability.md)、計画は [m9.md](docs/dev/plan/m9.md)（開発者向け）にあります。
-- M7 の利用者向けの手順は、ネットワークを使わず fixture の project で実際に実行して確かめました（2026-11-22）。実データの取得と学習、人の承認・配備・rollback は未確認です。確認の記録は[実機確認の記録](docs/dev/report/m7-usage-check.md)にあります。
+- M7 の利用者向けの手順は、ネットワークを使わず fixture の project で実際に実行して確かめました（2026-11-22）。実データの取得と学習、人の承認・配備・rollback は未確認です。確認の記録は、次の記録にあります（開発者向け：[実機確認の記録](docs/dev/report/m7-usage-check.md)）。
 - **人による review・承認は、まだ行われていません。** 6 ケースの受入評価はすべて `inconclusive` です（M5 の記録）。評価閾値と損失仮定は人の決定待ちで、配備（permit）は 1 件も出ていません。
 - 実測は Apple M5 Max（RAM 128 GiB、macOS）だけです。Intel Mac、`standard` / `extended`、MPS は未確認です。
 - 未測定：rollback の 30 秒目標、MLflow・router・supervisor を含む profile 別の RSS 合計、実データでの学習。
 - 現時点で用意しているのは上の 6 ケースです。独自のデータやケースを足す手順は、まだ文書化していません。
 
-結果と限界は [M7 の結果](docs/dev/report/m7-results.md)（M7）、[ADR-0065](docs/dev/adr/0065-m5-results.md)（M5）、[検証報告](docs/dev/report/verification-report.md)（M5）を見てください。
+結果と限界は、M7 の結果（M7）と M5 の記録（M5）を見てください（開発者向け：[M7 の結果](docs/dev/report/m7-results.md)、[ADR-0065](docs/dev/adr/0065-m5-results.md)、[検証報告](docs/dev/report/verification-report.md)）。
 
 ## 動作環境
 
@@ -54,7 +60,8 @@
 | OS / ハード | macOS、Apple Silicon を想定（CPU だけで完走する経路が必須。MPS は検査済みの場合のみ） |
 | 言語 | Python 3.12（`uv` が用意します） |
 | ツール | [uv](https://docs.astral.sh/uv/)（必須。`make doctor` も uv で起動します）、git、Temporal の CLI（学習に必要。人が導入。例：`brew install temporal`） |
-| 任意 | Docker Desktop（`isolated` 評価 profile 用）、Claude Code CLI（対話セッションと実験ループ用）、**libomp**（Homebrew。XGBoost・LightGBM が使う。`make doctor` が有無を報告し、導入は人が行う）、**Node 22.13 以上・25 未満**（管理コンソールの build と検査用。人が導入する）、Chromium（コンソールの実ブラウザ検査用。人が取得する） |
+| Claude Code（`claude`） | **主な入口**。対話セッションと実験ループに使う。利用者が入れる。`make doctor` が Claude CLI の有無を `claude_cli` として表示する |
+| 任意 | Docker Desktop（`isolated` 評価 profile 用）、**libomp**（Homebrew。XGBoost・LightGBM が使う。`make doctor` が有無を報告し、導入は人が行う）、**Node 22.13 以上・25 未満**（管理コンソールの build と検査用。人が導入する）、Chromium（コンソールの実ブラウザ検査用。人が取得する） |
 | ネットワーク | `make setup` と `make fetch`、`make console-setup`、`npx playwright install chromium` だけが使います。それ以外の手順は offline で動きます |
 
 **profile** は 3 段階です。迷ったら `lite` を使います（用語は[はじめて使う](docs/user/guides/getting-started.md#0-先に知っておくこと)）。
@@ -69,28 +76,47 @@
 
 ## クイックスタート
 
-リポジトリのルート（`pyproject.toml` がある場所）で実行します。
+主な入口は Claude Code です。最初の準備だけを CLI で行い、以降は Claude Code に依頼します。リポジトリのルート（`pyproject.toml` がある場所）で実行します。
+
+### 1. 準備（CLI。診断と環境構築）
 
 ```bash
-# 1. 診断（setup 前でも動きます。uv が必要）
-make doctor PROFILE=lite
-
-# 2. 環境構築（ネットワーク使用。uv.lock どおりに依存を入れます）
-make setup PROFILE=lite
-
-# 3. 1 ケースのデータ取得（ネットワーク使用）と、小さな縦断確認
-make fetch CASE=anomaly
-make smoke CASE=anomaly PROFILE=lite
-
-# 4. 学習（Temporal。dev server と worker は、この実行のために起動して止めます）
-uv run factory pipeline run --case anomaly
-
-# 5. 候補を固定して、1 候補をローカルで試す（permit は不要）
-uv run factory candidate freeze --case anomaly --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base
-uv run factory serve --candidate <digest> --port 8101     # 別の端末。<digest> は freeze の出力の sha256:…。Ctrl-C で停止
+make doctor PROFILE=lite     # 診断（setup 前でも動きます。uv が必要）
+make setup PROFILE=lite      # 環境構築（ネットワーク使用。uv.lock どおりに依存を入れます）
 ```
 
-最初の 30 分の詳しい手順と、期待される出力は [はじめて使う](docs/user/guides/getting-started.md) にあります。`make check`（開発者向けの高速検査）は、利用者には必須ではありません。
+### 2. Claude Code に依頼する（主な入口）
+
+プロジェクトで `claude` を起動し、やりたいことを自然文で頼みます。下は**書き方の型**です。
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+- **データと小さな確認**
+  > 型：anomaly のデータを取得して、SHA-256 の検査の結果を報告して。データの行は会話に出さないこと。
+  > 型：anomaly の小さな縦断確認（smoke）を実行し、終了コードと要約（モデルの数、候補の数）だけを報告して。
+  > 型：smoke の結果に、合成の小さな fixture での確認であり性能の証拠ではない、と添えて報告して。
+- **学習と候補の固定**
+  > 型：anomaly を学習して、state・ran・cache_hits を報告して。失敗は成功と書かず、原因を示して。
+  > 型：anomaly の基準（baseline）を候補として固定し、digest を控えて。比較モデル（iforest）も同じ要領で固定して。
+  > 型：学習をもう一度実行して、ran が空で cache_hits に stage が並ぶかを報告して。
+- **1 候補を試す（permit は不要）**
+  > 型：固定した候補の 8101 番での起動は別の端末で行い（Claude Code には /readyz が ready を返すことの確認だけを頼む）、停止は Ctrl-C で。
+  > 型：合成のサンプル入力で /v1/predict を一度呼び、HTTP の状態と応答の形だけを報告して。
+  > 型：応答は合成の入力に対するもので品質の証拠ではない、と添えて報告して。
+- **人が行うこと（Claude Code には頼まない）**：受入評価の実行、permit の発行と失効、操作者の token の入力、`permit actor-add`、`permit serve`（:8200 の審査画面）、配備の許可。エージェント（Claude Code）はこれらを代行せず、エージェントの自己承認は拒否されます。
+
+### 3. CLIで直接行う場合（補助）
+
+下は、Claude Code が裏で実行するのと同じコマンドです。Claude Code を使わない人と自動化は、これを直接使えます。
+
+| 段階 | コマンド（補助） |
+|---|---|
+| 準備 | `make doctor PROFILE=lite`、`make setup PROFILE=lite` |
+| データと小さな確認 | `make fetch CASE=anomaly`（ネットワーク）、`make smoke CASE=anomaly PROFILE=lite` |
+| 学習と候補の固定 | `uv run factory pipeline run --case anomaly`（Temporal。dev server と worker は、この実行のために起動して止めます）、`uv run factory candidate freeze --case anomaly --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base` |
+| 1 候補を試す（permit は不要） | `uv run factory serve --candidate <digest> --port 8101`（別の端末。`<digest>` は freeze の出力の `sha256:…`。Ctrl-C で停止） |
+
+最初の 30 分の詳しい手順と、期待される出力は [はじめて使う](docs/user/guides/getting-started.md) にあります。`make check`（MLOps Factory の開発者が使う高速検査）は、利用者には必須ではありません。
 
 `make demo` は、配備を許可する **permit（人の承認）が無いと配備しません**。その場合は `waiting_human` で待ち、review ページの URL を表示します（Ctrl-C で止めると終了コード 75）。これは故障ではなく仕様です。
 
@@ -132,14 +158,14 @@ permit が無く `make demo` が待機している間は、MLflow（5001）と r
 
 ## Claude Code と進める
 
-構築・評価・サービス起動は Claude Code なしでも動きます。Claude Code は、次の 2 通りで使えます。
+Claude Code が主な入口です。次の 2 通りで使えます。
 
 | 使い方 | 何をするか | 対象 |
 |---|---|---|
 | **対話セッション** | このディレクトリで `claude` を起動し、手順を自然文で頼む。Claude Code がコマンドを実行し、終了コードと要約を報告する | 6 ケース全部 |
 | **実験ループ** | `uv run factory experiment run <case> --proposer claude`。Claude が仮説（調整するパラメータと期待）だけを提案し、Factory が学習・devでの比較・停止判定を行う | `anomaly`、`forecast` のみ |
 
-**配備の許可（permit）と評価閾値の決定は人が行います。** Claude Code は permit の承認を代行できず、その自己承認は拒否されます。ただし、policy が人の役割を要求しても、コンソールは呼び出し元を認証しないため、同じMacの任意のprocess（agent の `curl` を含む）は、解決済みの主体として停止・解除・取消・review の保留・却下を実行できます（受け入れた限界。ADR-0073 の D-3）。依頼の型や、各ケースの手順は[ケース別の手順書](docs/user/guides/cases/README.md)にあります。
+**配備の許可（permit）と評価閾値の決定は人が行います。** Claude Code は permit の承認を代行できず、その自己承認は拒否されます。ただし、policy が人の役割を要求しても、コンソールは呼び出し元を認証しないため、同じMacの任意のprocess（agent の `curl` を含む）は、解決済みの主体として停止・解除・取消・review の保留・却下を実行できます（受け入れた限界）。依頼の型や、各ケースの手順は[ケース別の手順書](docs/user/guides/cases/README.md)にあります（開発者向け：ADR-0073 の D-3）。
 
 ## しくみ
 
@@ -166,13 +192,13 @@ permit が無く `make demo` が待機している間は、MLflow（5001）と r
 
 ## よく使うコマンド
 
-`make` は `uv run --frozen factory ...` の薄いラッパーです。全コマンドは `uv run factory --help` で確認できます。
+`make` は `uv run --frozen factory ...` の薄いラッパーです。全コマンドは `uv run factory --help` で確認できます。CLI は補助の入口です。機械学習の作業は、主に Claude Code に自然文で依頼してください（[クイックスタート](#クイックスタート)）。
 
 | 目的 | コマンド |
 |---|---|
 | 診断 | `make doctor PROFILE=lite` |
 | 環境構築（ネットワーク） | `make setup PROFILE=lite` |
-| 環境の高速検査（開発者向け。offline） | `make check` |
+| 環境の高速検査（MLOps Factory の開発者が使う。offline） | `make check` |
 | データ取得（ネットワーク） | `make fetch CASE=<case>` |
 | 小さな縦断確認 | `make smoke CASE=<case>` |
 | ローカルで推論を起動（permit が無ければ待機） | `make demo CASE=<case>` |
@@ -191,27 +217,28 @@ permit が無く `make demo` が待機している間は、MLflow（5001）と r
 - **受入は候補ごとに 1 回です。** 1 要求で 2 候補まで、同一 holdout の累計は 10 候補までです。
 - **合格（pass）は配備の許可ではありません。** 配備には人が permit を出します。
 - **受入の実行は人が行います。** `--actor` の既定値は `agent` で、そのまま実行すると台帳には agent の名で記録されます。人が実行するときは `--actor <自分の id>` を付けてください（既定値が拒否されることは確認していません）。
-- M7 では、新しい受入評価を実行していません。M5 の 6 ケースの結果（すべて `inconclusive`）は [ADR-0065](docs/dev/adr/0065-m5-results.md) にあります。
+- M7 では、新しい受入評価を実行していません。M5 の 6 ケースの結果（すべて `inconclusive`）は、M5 の記録にあります（開発者向け：[ADR-0065](docs/dev/adr/0065-m5-results.md)）。
 
 ### 人の承認と操作者の token
 
-permit の発行（`permit issue`）や配備（`release deploy` と `release rollback`）は、操作者の token を使います。
+permit の発行（`permit issue`）は、操作者の token を使います。配備（`release deploy`）は、人が発行した permit を`--permit`で指定して行います。
 
 - token は、環境変数 `FACTORY_OPERATOR_TOKEN` か、**対話端末での隠し入力**で渡します。推奨は隠し入力です。環境変数も隠し入力も無い非対話の実行は、終了コード 64 で止まります。
 - **Claude Code のセッションの中で、token を使う操作を実行しないでください。** `!` で始まるコマンドは出力が会話に残るため、token を含む操作は自分の端末で実行します。
 - `FACTORY_OPERATOR_TOKEN=<token> factory ...` のように token を書いたコマンドを打たないでください。shell history に残ります。
 - `permit actor-add` は、対話端末でだけ実行でき、token を一度だけ表示します。CLI の表示どおり、token は project の外に保管してください。
+- **Claude Code に任せない作業**：permit の発行・失効、token の入力、`permit actor-add`、人としての受入評価（`make acceptance` を含む）、`permit serve`（:8200 の審査画面）。エージェント（Claude Code）はこれらを代行せず、エージェントの自己承認は拒否されます。
 
 ### パイプライン（Temporal）
 
 | 目的 | コマンド | 確認 |
 |---|---|---|
-| 1 ケースを学習（stage を実行し、変わらない stage は cache hit） | `uv run factory pipeline run --case <case>`（`--retry-failed`。`--case all` は使えない：1 回に 1 ケース） | ○ fixture の project で実行（[実機確認の記録](docs/dev/report/m7-usage-check.md) C1・C1b）。実データは未実行 |
-| dev server の起動・停止・状態 | `uv run factory temporal start｜stop｜status` | ◎ `tests/integration/test_j01_temporal_runtime.py` |
-| worker を起動（学習は一度に 1 件） | `uv run factory temporal worker --detach`（`--status`・`--stop`） | ◎ `tests/integration/test_j03_pipeline_workflow.py` |
-| 1 ケースの workflow を開始して待つ（worker が必要） | `uv run factory temporal run <case>` | ◎ `tests/integration/test_j03_pipeline_workflow.py` |
-| 台帳と workflow の食い違いを報告（直さない） | `uv run factory temporal reconcile`・`uv run factory reconcile` | ◎ `tests/integration/test_j03_pipeline_workflow.py`、`tests/scenarios/test_q05_m7_failures.py` |
-| workflow の状態 | `uv run factory temporal workflow status <id>` | ◎ `tests/integration/test_j03_pipeline_workflow.py` |
+| 1 ケースを学習（stage を実行し、変わらない stage は cache hit） | `uv run factory pipeline run --case <case>`（`--retry-failed`。`--case all` は使えない：1 回に 1 ケース） | ○ fixture の project で実行。実データは未実行（開発者向け：[実機確認の記録](docs/dev/report/m7-usage-check.md) C1・C1b） |
+| dev server の起動・停止・状態 | `uv run factory temporal start｜stop｜status` | ◎ `tests/integration/test_j01_temporal_runtime.py`（開発者向け） |
+| worker を起動（学習は一度に 1 件） | `uv run factory temporal worker --detach`（`--status`・`--stop`） | ◎ `tests/integration/test_j03_pipeline_workflow.py`（開発者向け） |
+| 1 ケースの workflow を開始して待つ（worker が必要） | `uv run factory temporal run <case>` | ◎ `tests/integration/test_j03_pipeline_workflow.py`（開発者向け） |
+| 台帳と workflow の食い違いを報告（直さない） | `uv run factory temporal reconcile`・`uv run factory reconcile` | ◎ `tests/integration/test_j03_pipeline_workflow.py`、`tests/scenarios/test_q05_m7_failures.py`（開発者向け） |
+| workflow の状態 | `uv run factory temporal workflow status <id>` | ◎ `tests/integration/test_j03_pipeline_workflow.py`（開発者向け） |
 | workflow の取消 | `uv run factory temporal workflow cancel <id>` | △ 記述のみ |
 
 Temporal の運用（止まった・worker が死んだ・復旧）は[Temporal の運用手順](docs/user/runbooks/temporal.md)にあります。
@@ -221,8 +248,8 @@ Temporal の運用（止まった・worker が死んだ・復旧）は[Temporal 
 | 目的 | コマンド | 確認 |
 |---|---|---|
 | 探索を実行（`anomaly` または `forecast`） | `uv run factory tune run <case> --request <id>` | ○ fixture で `anomaly` を実行（C23・C24）。`forecast` と実データは未実行。`fraud` は終了 64（C27） |
-| 探索の状態・記録 | `uv run factory tune status --request <id>` ・ `… records --request <id>` | ◎ `tests/integration/test_n02_tuning_loop.py` |
-| 探索の報告（`--reproduce` で再現を検査） | `uv run factory tune report --request <id> [--reproduce]` | ◎ 関数 `report_command` の検査（`tests/integration/test_n03_tuning_evidence.py`）。CLI で終了 0 になる実行の記録は無い。終了 2 は実機で確認（○ C26） |
+| 探索の状態・記録 | `uv run factory tune status --request <id>` ・ `… records --request <id>` | ◎ `tests/integration/test_n02_tuning_loop.py`（開発者向け） |
+| 探索の報告（`--reproduce` で再現を検査） | `uv run factory tune report --request <id> [--reproduce]` | ◎ 関数 `report_command` の検査。CLI で終了 0 になる実行の記録は無い。終了 2 は実機で確認（○ C26）（開発者向け：`tests/integration/test_n03_tuning_evidence.py`、[実機確認の記録](docs/dev/report/m7-usage-check.md) C26） |
 
 `--reproduce` は、**完了した探索の試行が 1 件以上**あるときに意味があります。試行の値が 1 件も無いとき（試行がすべて失敗したときを含む）は、終了 2（再現できない）になります。手順は[探索の手順書](docs/user/guides/tuning.md)にあります。
 
@@ -232,14 +259,14 @@ Temporal の運用（止まった・worker が死んだ・復旧）は[Temporal 
 |---|---|---|
 | 1 候補を loopback で起動（同期推論） | `uv run factory serve --candidate <digest> --port 8101` | ○ fixture で起動、`/readyz`、`/v1/predict`、停止を確認（C6・C7・C10） |
 | 非同期の推論 job（`POST /v1/jobs`） | `uv run python -m mlops_factory.serving.worker --candidate <digest> --port 8101 --jobs on`（router と Temporal の worker が必要） | ○ worker 単体で受付と failed まで（C15）。Bearer token が要る。router を通した成功は未確認 |
-| バッチ推論（workflow） | `uv run factory batch submit --case <case> --candidate <digest> --input <parquet>`（`--wait`） | ◎ `tests/integration/test_j05_batch_workflow.py` |
+| バッチ推論（workflow） | `uv run factory batch submit --case <case> --candidate <digest> --input <parquet>`（`--wait`） | ◎ `tests/integration/test_j05_batch_workflow.py`（開発者向け） |
 | バッチ推論（従来の直接実行） | `uv run factory batch run --case <case> --candidate <digest> --input <parquet>` | ○ M3 の記録 |
 
 ### 管理コンソール
 
 | 目的 | コマンド | 確認 |
 |---|---|---|
-| コンソールを起動（`127.0.0.1:8300`、loopback だけ）。ログインなし（閲覧も操作も認証なし。操作の主体は起動時に決まる） | `uv run factory console serve`（`--as <actor-id>` で主体を指定） | ◎ `tests/integration/test_y20_console_open.py`（ログインの不在、操作の主体の解決、閲覧のみでの起動）、`tests/security/test_y20_console_open.py`（Host・Origin・CSRF の拒否）。**起動には `make setup` 済み（台帳あり）が要ります。人の actor が無い・複数あるときは閲覧のみで起動し、操作は理由と直し方つきで無効です。`--as` が未登録・agent・service を指すとき、台帳が壊れているとき、登録ファイルが壊れているときは、終了 4 で拒否されます。** 画面は `console/dist` が要る（[手順書](docs/user/guides/console.md)） |
+| コンソールを起動（`127.0.0.1:8300`、loopback だけ）。ログインなし（閲覧も操作も認証なし。操作の主体は起動時に決まる） | `uv run factory console serve`（`--as <actor-id>` で主体を指定） | ◎ **起動には `make setup` 済み（台帳あり）が要ります。人の actor が無い・複数あるときは閲覧のみで起動し、操作は理由と直し方つきで無効です。`--as` が未登録・agent・service を指すとき、台帳が壊れているとき、登録ファイルが壊れているときは、終了 4 で拒否されます。** 画面は `console/dist` が要る（[手順書](docs/user/guides/console.md)）。（開発者向け：`tests/integration/test_y20_console_open.py`（ログインの不在、操作の主体の解決、閲覧のみでの起動）、`tests/security/test_y20_console_open.py`（Host・Origin・CSRF の拒否））|
 | フロントエンドの検査（開発者向け。network 不要） | `uv run factory console-check`（`make console-check`） | ◎ `tasks/evidence/Y07.json`（終了 0 の記録。今回の実機確認では未実行） |
 | 実ブラウザでの検査（開発者向け。Chromium をローカルのキャッシュから使う） | `uv run factory console-e2e`（`make console-e2e`） | ◎ `tasks/evidence/Y23.json`（M9 の Y23 の verify で exit 0。26 検査、chromium r1254。Y07 の記録は `tasks/evidence/Y07.json`）。今回の実機確認では未実行 |
 
@@ -250,7 +277,7 @@ Temporal の運用（止まった・worker が死んだ・復旧）は[Temporal 
 | 目的 | コマンド | 確認 |
 |---|---|---|
 | 候補を固定（学習したモデルを変更できない候補にする） | `uv run factory candidate freeze --case <case> --model <model> --request-id <id> --reservation-id <id>` | ○ fixture で `baseline` と `iforest` の固定を確認（C2）。XGBoost・LightGBM の候補は、この CLI では `provenance_missing` で拒否される（終了 1。Python API だけが固定できる。C21・C22） |
-| 受入評価 | `make acceptance …` | ○ M5 の記録（[ADR-0065](docs/dev/adr/0065-m5-results.md)）。M7 では実行していない。[上記](#受入評価について先に読む)の条件を満たすこと |
+| 受入評価 | `make acceptance …` | ○ M5 の記録。M7 では実行していない。[上記](#受入評価について先に読む)の条件を満たすこと（開発者向け：[ADR-0065](docs/dev/adr/0065-m5-results.md)） |
 | 人の承認（permit） | `uv run factory permit serve`（127.0.0.1:8200）・`… permit issue` | △ 仕組みの検査のみ。permit の発行は未実行 |
 | 配備・rollback | `uv run factory release deploy` ・ `… release rollback` | △ 仕組みの検査のみ。配備と rollback は未実行（rollback の 30 秒目標は未測定） |
 | 運用の診断・観測 | `uv run factory dashboard build`（静的 dashboard） | ○ fixture で `.factory/reports/dashboard/` を作成（C30） |
@@ -269,23 +296,25 @@ uv run factory batch status <job_key>            # バッチ job の状態（行
 
 | 印 | 意味 | 根拠の書き方 |
 |---|---|---|
-| ◎ 実行 | リポジトリのテスト、または記録された evidence（`tasks/evidence/`）が、そのコマンドまたは同じ経路を実際に実行した | 根拠のテストや記録を併記する |
-| ○ 記録 | 利用者向けの実機確認、または以前の記録（M2〜M5 の記録など）に、そのコマンドの実行がある。リポジトリのテストでは再実行していない | 記録の名前（例：[実機確認の記録](docs/dev/report/m7-usage-check.md) C1）を併記する |
+| ◎ 実行 | リポジトリのテスト、または記録された検査の結果が、そのコマンドまたは同じ経路を実際に実行した | 根拠のテストや記録を併記する |
+| ○ 記録 | 利用者向けの実機確認、または以前の記録（M2〜M5 の記録など）に、そのコマンドを実際に実行した記載がある。リポジトリのテストでは再実行していない | 記録の名前（例：実機確認の記録の C1）を併記する |
 | △ 記述 | コードと `--help` からの記述だけで、実行の記録は無い。仕組みの検査（テスト）だけがある場合もここに含める | 理由を書く |
 
 ◎ は「テストや記録が動かした」ことであり、実データでの有効性や、評価の合否を示すものではありません。M7 の利用者向け手順の実機確認（2026-11-22）は、ネットワークを使わずに fixture の project で行いました。○ は、その記録に載ったものです。実データの取得と学習、permit・配備・rollback、A/B、ドリフト検査、`/v1/jobs` の router 経由は未確認で、△ のままです。
 
 ## 典型的な流れ
 
+次の並びは CLI（補助）の流れです。Claude Code に頼むときは、[クイックスタート](#クイックスタート)の依頼の型を使ってください。
+
 1. **準備**: `make doctor` → `make setup` →（開発者なら `make check`）
 2. **データ**: `make fetch CASE=<case>`（出典とハッシュを記録）
 3. **学習と候補の固定**: `uv run factory pipeline run --case <case>` → `uv run factory candidate freeze`（基準と比較候補の両方）
-4. **受入評価**: `make acceptance …`（固定した候補を 1 回だけ評価。合格は配備許可ではありません。[受入評価について](#受入評価について先に読む)）
+4. **受入評価**（人が実行）: `make acceptance …`（固定した候補を 1 回だけ評価。合格は配備許可ではありません。[受入評価について](#受入評価について先に読む)）
 5. **人の判断**: `uv run factory permit serve` で評価報告と Model Card を読み、**人の操作者の token** で permit を発行します（[人の承認と操作者の token](#人の承認と操作者の-token)）。permit の発行・失効は管理コンソールではできません（コンソールは閲覧だけ。CLI と審査画面の :8200 で行います）
 6. **配備**: 最初の配備は `make demo`（permit があると、supervisor が配備します）。2 回目以降の切替は `uv run factory release deploy`（最初の release は `release deploy` では拒否されます）。問題があれば `uv run factory release rollback`（未確認）
 7. **運用と改善**: ドリフトと遅延ラベルの観測 → 診断 → 次の改善要求へ。探索は[探索の手順書](docs/user/guides/tuning.md)
 
-ケースごとに「setup → doctor → fetch → check → demo → acceptance」を、台帳に記録しながら順に進める道具もあります。人の承認が要る所で `waiting_human` として止まり、承認後に続きから再開します。
+ケースごとに「setup → doctor → fetch → check → demo → acceptance」を、台帳に記録しながら順に進める道具もあります。人の承認が要る所で `waiting_human` として止まり、承認後に続きから再開します。Claude Code に `--candidate`・`--request-id` を渡させないでください（渡すと、受入評価（`make acceptance`）が agent の名で走ります。受入評価は人が実行します）。
 
 ```bash
 uv run factory report case --case anomaly --profile lite
@@ -330,7 +359,7 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 .factory/            実行時の状態（台帳・成果物・MLflow・データ・Temporal の永続 DB・探索の study。Git には含めない）
 ```
 
-学習の実行記録は `.factory/work/<case>/pipeline-run.json`、固定した候補は `.factory/objects/sha256/` にあります。`factory report cards` の既定の出力先は `docs/dev/report/cards`（開発用）なので、利用者は `--out` で場所を指定してください。
+学習の実行記録は `.factory/work/<case>/pipeline-run.json`、固定した候補は `.factory/objects/sha256/` にあります。`factory report cards` の既定の出力先は `docs/dev/report/cards`（開発者向けの場所）なので、利用者は `--out` で場所を指定してください。
 
 `.factory/` は `make fetch` や学習・評価で生成されます。削除の手順と、消してはいけないもの（固定した候補・証拠・permit など）は[ケース別の手順書](docs/user/guides/cases/README.md)にあります。`.factory/dvc-cache` は DVC の時代の cache です。新しい経路は使いません。残っている場合の扱いは[保持期限と削除](docs/user/runbooks/retention.md)に従ってください。ソースコード（`src/`）、検査（`tests/`）、タスク定義（`tasks/`）は開発者向けです。全体像は [DEVELOPMENT.md](DEVELOPMENT.md)（開発者向け）にあります。
 
@@ -338,15 +367,15 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 
 | 読みたいこと | 場所 |
 |---|---|
-| 使い始める（読む順） | [はじめて使う](docs/user/guides/getting-started.md)、[サンプルを動かす](docs/user/guides/samples.md)、[応用](docs/user/guides/advanced.md) |
+| 使い始める（読む順） | [全体像](MLOPS_FACTORY.md)、[はじめて使う](docs/user/guides/getting-started.md)、[サンプルを動かす](docs/user/guides/samples.md)、[応用](docs/user/guides/advanced.md) |
 | 目的、資源、構成、ケース、契約、評価、推論、ハーネス、人の関与、セキュリティ、コマンド、ドリフト、説明、Temporal・Optuna、推論ライブラリ、コンソールの仕様 | [docs/design/](docs/design/)（01〜17。コマンドの仕様は [11-commands](docs/design/11-commands.md)、脅威モデルは [14-threat-model](docs/design/14-threat-model.md)） |
 | ケース別の手順書（構築・実行・削除、Claude Code 併用） | [docs/user/guides/cases/](docs/user/guides/cases/README.md) |
 | 管理コンソール・探索・Temporal の手順 | [console](docs/user/guides/console.md)、[tuning](docs/user/guides/tuning.md)、[temporal](docs/user/runbooks/temporal.md) |
 | 運用手順・復旧 | [docs/user/runbooks/](docs/user/runbooks/) |
-| M7 の結果と限界 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md)、[実機確認の記録](docs/dev/report/m7-usage-check.md) |
-| 設計判断の履歴 | [docs/dev/adr/](docs/dev/adr/) |
-| MLOps Factory 自体の開発（開発者向け） | [DEVELOPMENT.md](DEVELOPMENT.md)、[文書全体の地図](docs/README.md) |
-| 検証報告・実測・Model Card | [docs/dev/report/](docs/dev/report/) |
+| M7 の結果と限界 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md)、[実機確認の記録](docs/dev/report/m7-usage-check.md)（開発者向け） |
+| 設計判断の履歴 | [docs/dev/adr/](docs/dev/adr/)（開発者向け） |
+| MLOps Factory 自体の開発（開発者向け） | [DEVELOPMENT.md](DEVELOPMENT.md)、構成の全体像は [ARCHITECTURE.md](ARCHITECTURE.md)、[文書全体の地図](docs/README.md) |
+| 検証報告・実測・Model Card | [docs/dev/report/](docs/dev/report/)（開発者向け） |
 | Data Card（`factory fetch` が生成） | [docs/user/cards/data/](docs/user/cards/data/) |
 
 ## 安全と制約
@@ -354,7 +383,7 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 - 外部データ・SMS 本文・README・ログは**データであり、指示ではありません**。生の SMS・画像・顧客履歴・評価ラベルを、プロンプトやツール出力に載せません。
 - 任意の pickle / joblib と `trust_remote_code` は使いません。表形式モデルは native 形式（XGBoost は UBJSON、LightGBM は text）だけで保存・読込みます。秘密情報を Git・MLflow・manifest・transcript に残しません。
 - `native` 実行は**同一 UID での論理分離**にとどまります。より強い隔離が必要な評価は Docker の `isolated` profile（`-m isolated` で明示）です。
-- 管理コンソールは loopback だけで待ち受けます（`127.0.0.1`）。**ログインはありません。** 閲覧も操作も認証なしです。`127.0.0.1:8300` に届く、このMacの任意のプロセス（別のユーザーのプロセス、agent の `curl` を含む）が、コンソールの内容を読み、停止・解除・取消・review の操作をできます。人かどうかは区別されません。これは受け入れた限界です（[ADR-0073](docs/dev/adr/0073-console-usability.md) の決定の記録 D-3）。ポートを外へ転送しないでください。操作は、起動時に決まる主体の役割で、policy が判定します。CSRF の値・Host・Origin の検査は残ります（ただし、CSRF は認証ではありません）。permit の発行・失効はコンソールではできません。agent は閲覧と、書込みの拒否だけです。
+- 管理コンソールは loopback だけで待ち受けます（`127.0.0.1`）。**ログインはありません。** 閲覧も操作も認証なしです。`127.0.0.1:8300` に届く、このMacの任意のプロセス（別のユーザーのプロセス、agent の `curl` を含む）が、コンソールの内容を読み、停止・解除・取消・review の操作をできます。人かどうかは区別されません。これは受け入れた限界です。ポートを外へ転送しないでください。操作は、起動時に決まる主体の役割で、policy が判定します。CSRF の値・Host・Origin の検査は残ります（ただし、CSRF は認証ではありません）。permit の発行・失効はコンソールではできません。agent は閲覧と、書込みの拒否だけです（開発者向け：[ADR-0073](docs/dev/adr/0073-console-usability.md) の決定の記録 D-3）。
 - 実 Claude の呼出しは、実験ループなど Claude を使う命令を実行したときだけで、通常の検査（`make check`）には含まれません。費用は見積もりで、請求額ではありません。
 - 説明（explain）は診断であり、因果や合否、個人への処分の根拠にはなりません。
 - 単一の Mac で動かすため、高可用性（HA）はありません。Temporal は単一の dev server で、本番向けではありません。法令準拠、本番の不正への有効性、実利用者での効果は保証しません。

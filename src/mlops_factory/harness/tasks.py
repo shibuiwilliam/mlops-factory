@@ -155,7 +155,9 @@ def select_targets(root: Path, spec: TaskSpec, name: str, args: list[str]) -> tu
 def planned_tasks(root: Path) -> list[tuple[str, str, str]]:
     """(id, title, milestone file) parsed from docs/dev/plan/m*.md headings."""
     rows = []
-    for md in sorted((root / PLAN_DIR).glob("m[0-9].md")):
+    # numeric order (m2 before m10); the pattern also matches the two-digit milestones (M10 and later)
+    plans = [p for p in (root / PLAN_DIR).glob("m[0-9]*.md") if re.fullmatch(r"m[0-9]+\.md", p.name)]
+    for md in sorted(plans, key=lambda p: int(p.stem[1:])):
         for m in TASK_HEADING.finditer(md.read_text(encoding="utf-8")):
             rows.append((m.group(1), m.group(2).strip(), md.name))
     return rows
@@ -237,9 +239,29 @@ def purge_project_bytecode(root: Path) -> int:
     return removed
 
 
-def verify(root: Path, task_id: str, *, timeout: float = 1800) -> VerifyOutcome:
-    """Run the task's verify commands under one deadline of `timeout` seconds for all of them."""
+DEFAULT_VERIFY_TIMEOUT: float = 1800.0
+REGRESSION_VERIFY_TIMEOUT: float = 3600.0
+
+
+def verify_timeout_for(kind: str) -> float:
+    """The shared verify deadline (seconds) of a task kind: a regression task runs the whole suite and
+    the repo-wide check, which together do not fit the feature-task deadline (ADR-0075)."""
+    return REGRESSION_VERIFY_TIMEOUT if kind == "regression" else DEFAULT_VERIFY_TIMEOUT
+
+
+def _seconds_text(seconds: float) -> str:
+    """`3600` for 3600.0 and `2.5` for 2.5: the deadline as the notes and evidence state it."""
+    return str(int(seconds)) if float(seconds).is_integer() else str(seconds)
+
+
+def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyOutcome:
+    """Run the task's verify commands under one deadline of `timeout` seconds for all of them.
+
+    Without `timeout` the deadline follows the task kind (`verify_timeout_for`); an explicit value
+    always wins."""
     spec = load_task(root, task_id)
+    timeout = verify_timeout_for(spec.kind) if timeout is None else timeout
+    limit = _seconds_text(timeout)
     paths = FactoryPaths(root)
     ev_dir = paths.evidence / task_id
     log_dir = ev_dir / "logs"
@@ -273,7 +295,7 @@ def verify(root: Path, task_id: str, *, timeout: float = 1800) -> VerifyOutcome:
             t0 = time.perf_counter()
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                code, out = 124, f"not started: the verify deadline of {timeout}s was reached"
+                code, out = 124, f"not started: the verify deadline of {limit}s was reached"
             else:
                 try:
                     proc = subprocess.run(
@@ -284,8 +306,9 @@ def verify(root: Path, task_id: str, *, timeout: float = 1800) -> VerifyOutcome:
                     partial = (
                         exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else exc.stdout
                     )
-                    note = f"timeout: the verify deadline of {timeout}s was reached"
-                    code, out = 124, f"{note}\n{partial or ''}"
+                    note = f"timeout: the verify deadline of {limit}s was reached"
+                    # the note goes last: the evidence keeps only the tail of a long partial output
+                    code, out = 124, f"{partial}\n{note}" if partial else note
             with log.open("x", encoding="utf-8") as fh:  # never overwrite another run's log
                 fh.write(out)
             commands.append(

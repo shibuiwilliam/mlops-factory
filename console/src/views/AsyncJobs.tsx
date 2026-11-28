@@ -1,5 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useAsyncJobs, useBatchJobs } from "../api/queries";
+import { useT, type MessageKey, type Translate } from "../i18n";
 import type { AsyncJobItem, AsyncJobStatus, AsyncJobs as AsyncJobsAnswer, BatchJobItem, BatchJobStatus } from "../api/client";
 import { CASE_NAMES } from "../components/CaseList";
 import { ResourceLink } from "../links/ResourceLink";
@@ -22,20 +23,21 @@ import { AsyncStatusBars } from "../charts/placed/JobStates";
 const JOB_STATUSES: readonly AsyncJobStatus[] = ["queued", "running", "succeeded", "failed", "cancelled", "expired", "deleted"];
 const BATCH_STATUSES: readonly BatchJobStatus[] = ["running", "failed", "completed", "tolerance_exceeded", "cancelled"];
 
-const STORE_TEXT: Record<AsyncJobsAnswer["store"], string> = {
-  present: "the job store exists",
-  absent: "the job store does not exist: the job API was not used here (this is not an empty list)",
-  unreadable: "the job store cannot be read",
+const STORE_TEXT: Record<AsyncJobsAnswer["store"], MessageKey> = {
+  present: "views.asyncJobs.store.present",
+  absent: "views.asyncJobs.store.absent",
+  unreadable: "views.asyncJobs.store.unreadable",
 };
 
-function optional(text: string | number | null | undefined): string {
-  return text === null || text === undefined ? "not recorded" : String(text);
+function optional(t: Translate, text: string | number | null | undefined): string {
+  return text === null || text === undefined ? t("views.asyncJobs.not_recorded") : String(text);
 }
 
-function Loading({ what, query }: { what: string; query: UseQueryResult }) {
+/** The one line shown while a read is pending (`text` is the whole translated sentence) and the panel of its failure. */
+function Loading({ text, query }: { text: string; query: UseQueryResult }) {
   return (
     <>
-      {query.isPending ? <p role="status">Loading {what}…</p> : null}
+      {query.isPending ? <p role="status">{text}</p> : null}
       {query.isError && query.data === undefined ? (
         <ErrorPanel
           error={query.error}
@@ -50,19 +52,20 @@ function Loading({ what, query }: { what: string; query: UseQueryResult }) {
 
 /** Asynchronous jobs as a table: each job id is a link to the job's own screen (`self`: on that screen it is the page). */
 export function AsyncJobsTable({ items, self = false }: { items: readonly AsyncJobItem[]; self?: boolean }) {
+  const t = useT();
   return (
     <LegendScope>
       <table className="rows" data-async-jobs="true">
-        <caption>Asynchronous inference jobs, newest first</caption>
+        <caption>{t("views.asyncJobs.table.caption")}</caption>
         <thead>
           <tr>
-            <Col term="concept.job">Job</Col>
-            <Col term="field.status">Status</Col>
-            <Col term="metric.record_count">Records</Col>
-            <Col term="field.client_chosen_key">Client-chosen key</Col>
-            <Col term="field.release_and_candidate">Release and candidate</Col>
-            <Col term="field.result_stored">Result</Col>
-            <Col term="field.times">Times</Col>
+            <Col term="concept.job">{t("views.asyncJobs.table.col_job")}</Col>
+            <Col term="field.status">{t("views.asyncJobs.table.col_status")}</Col>
+            <Col term="metric.record_count">{t("views.asyncJobs.table.col_records")}</Col>
+            <Col term="field.client_chosen_key">{t("views.asyncJobs.table.col_client_key")}</Col>
+            <Col term="field.release_and_candidate">{t("views.asyncJobs.table.col_release_candidate")}</Col>
+            <Col term="field.result_stored">{t("views.asyncJobs.table.col_result")}</Col>
+            <Col term="field.times">{t("views.asyncJobs.table.col_times")}</Col>
           </tr>
         </thead>
         <tbody>
@@ -71,53 +74,59 @@ export function AsyncJobsTable({ items, self = false }: { items: readonly AsyncJ
               <th scope="row">
                 {self ? <code>{j.job_id}</code> : <ResourceLink kind="job" id={j.job_id} />}
                 <br />
-                case {j.case === null || j.case === undefined ? "not recorded" : <ResourceLink kind="case" id={j.case} />} · attempt{" "}
-                {optional(j.attempt)}
+                {t("views.asyncJobs.job.case")}{" "}
+                {j.case === null || j.case === undefined ? t("views.asyncJobs.not_recorded") : <ResourceLink kind="case" id={j.case} />} ·{" "}
+                {t("views.asyncJobs.job.attempt")} {optional(t, j.attempt)}
               </th>
               <td>
                 <StatusBadge status={j.status} />
                 {j.reason === null || j.reason === undefined ? null : (
-                  <span className="hint"> {j.reason.replaceAll("_", " ")}</span>
+                  <span className="hint" data-i18n-skip>
+                    {" "}
+                    {j.reason.replaceAll("_", " ")}
+                  </span>
                 )}
                 {j.http_status === null || j.http_status === undefined ? null : (
-                  <span className="hint"> HTTP {String(j.http_status)}</span>
+                  <span className="hint"> {t("views.asyncJobs.table.http", { status: String(j.http_status) })}</span>
                 )}
               </td>
               <td>
                 <MeasureValue measure={j.record_count} />
               </td>
               <td>
-                {j.deduplicated_by_client ? "yes (the key is not shown)" : "no, the console made one"}
+                {j.deduplicated_by_client ? t("views.asyncJobs.table.key_chosen") : t("views.asyncJobs.table.key_not_chosen")}
               </td>
               <td>
                 {j.release_id === null || j.release_id === undefined ? (
-                    "release: not recorded"
+                    t("views.asyncJobs.table.release_not_recorded")
                   ) : (
                     <>
-                      release <ResourceLink kind="release" id={j.release_id} />
+                      {t("views.asyncJobs.table.release")} <ResourceLink kind="release" id={j.release_id} />
                     </>
                   )}
                 <br />
                 {j.candidate === null || j.candidate === undefined ? (
-                  "candidate: not recorded"
+                  t("views.asyncJobs.table.candidate_not_recorded")
                 ) : (
                   <ResourceLink kind="candidate" id={j.candidate} />
                 )}
-                {j.model_version === null || j.model_version === undefined ? null : ` · model version ${String(j.model_version)}`}
+                {j.model_version === null || j.model_version === undefined
+                  ? null
+                  : ` · ${t("views.asyncJobs.table.model_version", { version: String(j.model_version) })}`}
               </td>
               <td>
-                {j.result_available ? "a result is stored" : "no result is stored"}
+                {j.result_available ? t("views.asyncJobs.table.result_stored") : t("views.asyncJobs.table.result_not_stored")}
                 <br />
                 <MeasureValue measure={j.result_bytes} />
               </td>
               <td>
-                created <Time value={j.created_at} />
+                {t("views.asyncJobs.job.created")} <Time value={j.created_at} />
                 <br />
-                started <Time value={j.started_at} />
+                {t("views.asyncJobs.job.started")} <Time value={j.started_at} />
                 <br />
-                finished <Time value={j.finished_at} />
+                {t("views.asyncJobs.job.finished")} <Time value={j.finished_at} />
                 <br />
-                deadline <Time value={j.deadline_at} />
+                {t("views.asyncJobs.job.deadline")} <Time value={j.deadline_at} />
               </td>
             </tr>
           ))}
@@ -129,20 +138,21 @@ export function AsyncJobsTable({ items, self = false }: { items: readonly AsyncJ
 
 /** Batch jobs as a table: each job reference is a link to the job's own screen (`self`: on that screen it is the page). */
 export function BatchJobsTable({ items, self = false }: { items: readonly BatchJobItem[]; self?: boolean }) {
+  const t = useT();
   return (
     <LegendScope>
       <table className="rows" data-batch-jobs="true">
-        <caption>Batch jobs, newest first</caption>
+        <caption>{t("views.asyncJobs.batch_table.caption")}</caption>
         <thead>
           <tr>
-            <Col term="concept.job">Job</Col>
-            <Col term="field.status">Status</Col>
-            <Col term="metric.row_count">Rows</Col>
-            <Col term="metric.chunk_count">Chunks</Col>
-            <Col term="metric.committed_chunk_count">Committed chunks</Col>
-            <Col term="metric.failed_row_count">Failed rows</Col>
-            <Col term="concept.candidate">Candidate</Col>
-            <Col term="field.times">Times</Col>
+            <Col term="concept.job">{t("views.asyncJobs.batch_table.col_job")}</Col>
+            <Col term="field.status">{t("views.asyncJobs.batch_table.col_status")}</Col>
+            <Col term="metric.row_count">{t("views.asyncJobs.batch_table.col_rows")}</Col>
+            <Col term="metric.chunk_count">{t("views.asyncJobs.batch_table.col_chunks")}</Col>
+            <Col term="metric.committed_chunk_count">{t("views.asyncJobs.batch_table.col_committed_chunks")}</Col>
+            <Col term="metric.failed_row_count">{t("views.asyncJobs.batch_table.col_failed_rows")}</Col>
+            <Col term="concept.candidate">{t("views.asyncJobs.batch_table.col_candidate")}</Col>
+            <Col term="field.times">{t("views.asyncJobs.batch_table.col_times")}</Col>
           </tr>
         </thead>
         <tbody>
@@ -151,12 +161,13 @@ export function BatchJobsTable({ items, self = false }: { items: readonly BatchJ
               <th scope="row">
                 {self ? <code>{j.job_id}</code> : <ResourceLink kind="job" id={j.job_id} />}
                 <br />
-                case {j.case === null || j.case === undefined ? "not recorded" : <ResourceLink kind="case" id={j.case} />} · attempt{" "}
-                {optional(j.attempt)}
+                {t("views.asyncJobs.job.case")}{" "}
+                {j.case === null || j.case === undefined ? t("views.asyncJobs.not_recorded") : <ResourceLink kind="case" id={j.case} />} ·{" "}
+                {t("views.asyncJobs.job.attempt")} {optional(t, j.attempt)}
               </th>
               <td>
                 <StatusBadge status={j.status} />
-                {j.cancel_requested ? <span className="flag"> cancel requested</span> : null}
+                {j.cancel_requested ? <span className="flag"> {t("views.asyncJobs.batch_table.cancel_requested")}</span> : null}
               </td>
               <td>
                 <MeasureValue measure={j.row_count} />
@@ -171,12 +182,16 @@ export function BatchJobsTable({ items, self = false }: { items: readonly BatchJ
                 <MeasureValue measure={j.failed_row_count} />
               </td>
               <td>
-                {j.candidate === null || j.candidate === undefined ? "not recorded" : <ResourceLink kind="candidate" id={j.candidate} />}
+                {j.candidate === null || j.candidate === undefined ? (
+                  t("views.asyncJobs.not_recorded")
+                ) : (
+                  <ResourceLink kind="candidate" id={j.candidate} />
+                )}
               </td>
               <td>
-                created <Time value={j.created_at} />
+                {t("views.asyncJobs.job.created")} <Time value={j.created_at} />
                 <br />
-                ended <Time value={j.ended_at} />
+                {t("views.asyncJobs.job.ended")} <Time value={j.ended_at} />
               </td>
             </tr>
           ))}
@@ -187,6 +202,7 @@ export function BatchJobsTable({ items, self = false }: { items: readonly BatchJ
 }
 
 function AsyncPanel() {
+  const t = useT();
   const page = usePageState();
   const { value: caseFilter, set: setCaseFilter, locked: caseLocked, forQuery: caseForQuery } = useCaseFilter();
   const [statusFilter, setStatusFilter] = useFilter("status", JOB_STATUSES);
@@ -195,23 +211,20 @@ function AsyncPanel() {
   return (
     <section aria-labelledby="jobs-async" className="panel" data-panel="async-jobs">
       <Heading level={3} id="jobs-async" term="concept.async_job">
-        Asynchronous inference jobs
+        {t("views.asyncJobs.async.heading")}
       </Heading>
-      <p className="hint">
-        State and counts only. A job&apos;s records, its result, its owner and its idempotency key are never shown,
-        nor anything derived from the key: only whether the client chose one.
-      </p>
+      <p className="hint">{t("views.asyncJobs.async.hint")}</p>
       <div className="filters">
         <label>
-          Case{" "}
+          {t("views.asyncJobs.async.case")}{" "}
           <select
             value={caseFilter ?? ""}
-          disabled={caseLocked}
+            disabled={caseLocked}
             onChange={(event) => {
               setCaseFilter(CASE_NAMES.find((c) => c === event.target.value));
             }}
           >
-            <option value="">all cases</option>
+            <option value="">{t("views.asyncJobs.async.all_cases")}</option>
             {CASE_NAMES.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -221,14 +234,14 @@ function AsyncPanel() {
         </label>
         <InfoChip term="control.case_filter" />{" "}
         <label>
-          Status{" "}
+          {t("views.asyncJobs.async.status")}{" "}
           <select
             value={statusFilter ?? ""}
             onChange={(event) => {
               setStatusFilter(JOB_STATUSES.find((s) => s === event.target.value));
             }}
           >
-            <option value="">all statuses</option>
+            <option value="">{t("views.asyncJobs.async.all_statuses")}</option>
             {JOB_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -243,19 +256,21 @@ function AsyncPanel() {
           {page.invalid}
         </p>
       )}
-      <Loading what="the jobs" query={query} />
+      <Loading text={t("views.asyncJobs.async.loading")} query={query} />
       {data === undefined ? null : (
         <>
           <FreshnessBar query={query} data={data} />
           <p data-job-store={data.store}>
-            Job store:
-            <InfoChip term="concept.job_store" /> <StatusBadge status={data.store} /> <span className="hint">{STORE_TEXT[data.store]}</span>
+            {t("views.asyncJobs.async.job_store")}
+            <InfoChip term="concept.job_store" /> <StatusBadge status={data.store} />{" "}
+            <span className="hint">{t(STORE_TEXT[data.store])}</span>
           </p>
           {data.status_counts === null ? null : (
             <ul className="plain" data-status-counts="true">
               <li className="hint">
-                Counts cover every status of {caseFilter === undefined ? "all cases" : `case ${caseFilter}`}; the status
-                filter does not change them.
+                {caseFilter === undefined
+                  ? t("views.asyncJobs.async.counts_all")
+                  : t("views.asyncJobs.async.counts_case", { case: caseFilter })}
               </li>
               {data.status_counts.map((c) => (
                 <li key={c.status}>
@@ -267,20 +282,20 @@ function AsyncPanel() {
           )}
           <AsyncStatusBars counts={data.status_counts} store={data.store} caseFilter={caseFilter} level={4} />
           <p data-refused-count="true">
-            Jobs that could not be read:
+            {t("views.asyncJobs.async.refused")}
             <InfoChip term="metric.refused" /> <MeasureValue measure={data.refused} />
           </p>
           {data.items === null ? (
-            <UnreadablePanel what="Asynchronous jobs" reason={data.total} />
+            <UnreadablePanel what={t("views.asyncJobs.async.unreadable_what")} reason={data.total} />
           ) : data.items.length === 0 ? (
             <p className="none" data-empty="true">
-              No job on this page.
+              {t("views.asyncJobs.async.empty")}
             </p>
           ) : (
             <AsyncJobsTable items={data.items} />
           )}
           <Pager
-            title="Asynchronous jobs"
+            title={t("views.asyncJobs.async.pager_title")}
             total={data.total}
             page={page}
             maxLimit={data.max_limit}
@@ -294,6 +309,7 @@ function AsyncPanel() {
 }
 
 function BatchPanel() {
+  const t = useT();
   const page = usePageState("batch");
   const [statusFilter, setStatusFilter] = useFilter("batchstatus", BATCH_STATUSES);
   const query = useBatchJobs({ limit: page.limit, offset: page.offset, status: statusFilter });
@@ -301,18 +317,18 @@ function BatchPanel() {
   return (
     <section aria-labelledby="jobs-batch" className="panel" data-panel="batch-jobs">
       <Heading level={3} id="jobs-batch" term="concept.batch_job">
-        Batch jobs
+        {t("views.asyncJobs.batch.heading")}
       </Heading>
-      <p className="hint">State and counts of rows and chunks only: never a row, a score or an error text.</p>
+      <p className="hint">{t("views.asyncJobs.batch.hint")}</p>
       <label>
-        Status{" "}
+        {t("views.asyncJobs.batch.status")}{" "}
         <select
           value={statusFilter ?? ""}
           onChange={(event) => {
             setStatusFilter(BATCH_STATUSES.find((s) => s === event.target.value));
           }}
         >
-          <option value="">all statuses</option>
+          <option value="">{t("views.asyncJobs.batch.all_statuses")}</option>
           {BATCH_STATUSES.map((s) => (
             <option key={s} value={s}>
               {s.replaceAll("_", " ")}
@@ -321,25 +337,25 @@ function BatchPanel() {
         </select>
       </label>
       <InfoChip term="control.status_filter" />
-      <Loading what="the batch jobs" query={query} />
+      <Loading text={t("views.asyncJobs.batch.loading")} query={query} />
       {data === undefined ? null : (
         <>
           <FreshnessBar query={query} data={data} />
           <p data-refused-count="true">
-            Batch jobs that could not be read:
+            {t("views.asyncJobs.batch.refused")}
             <InfoChip term="metric.refused" /> <MeasureValue measure={data.refused} />
           </p>
           {data.items === null ? (
-            <UnreadablePanel what="Batch jobs" reason={data.total} />
+            <UnreadablePanel what={t("views.asyncJobs.batch.unreadable_what")} reason={data.total} />
           ) : data.items.length === 0 ? (
             <p className="none" data-empty="true">
-              No batch job on this page.
+              {t("views.asyncJobs.batch.empty")}
             </p>
           ) : (
             <BatchJobsTable items={data.items} />
           )}
           <Pager
-            title="Batch jobs"
+            title={t("views.asyncJobs.batch.pager_title")}
             total={data.total}
             page={page}
             maxLimit={data.max_limit}
@@ -354,10 +370,11 @@ function BatchPanel() {
 
 /** Inference jobs: the asynchronous job API's jobs and the batch jobs. Read-only. */
 export function AsyncJobs() {
+  const t = useT();
   return (
     <section aria-labelledby="jobs-title">
       <Heading level={2} id="jobs-title" term="screen.jobs">
-        Inference jobs
+        {t("views.asyncJobs.title")}
       </Heading>
       <AsyncPanel />
       <BatchPanel />

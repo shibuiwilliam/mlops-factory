@@ -1,12 +1,18 @@
 import type { LoopItem } from "../../api/client";
+import { useT, type MessageKey } from "../../i18n";
 import { barItemsOf } from "../adapters";
 import { BarCompare } from "../BarCompare";
 import { CapNote, MAX_CHARTS, PageNote } from "./common";
 
+const WHAT: Readonly<Record<LoopItem["kind"], MessageKey>> = { experiment: "charts.cap.what.experiment_loops", development: "charts.cap.what.development_loops" };
+const NONE: Readonly<Record<LoopItem["kind"], MessageKey>> = { experiment: "charts.loops.empty_experiment", development: "charts.loops.empty_development" };
+const AXIS: Readonly<Record<"trials" | "fixes", MessageKey>> = { trials: "charts.loops.axis_trials", fixes: "charts.loops.axis_fixes" };
+
 function Counter({ loops, kind, title, field }: { loops: readonly LoopItem[]; kind: LoopItem["kind"]; title: string; field: "trials" | "fixes" }) {
+  const t = useT();
   const own = loops.filter((loop) => loop.kind === kind);
   const shown = own.slice(0, MAX_CHARTS);
-  const bars = barItemsOf(shown.map((loop) => ({ id: loop.loop_id, label: loop.loop_id, measure: loop[field] })));
+  const bars = barItemsOf(t, shown.map((loop) => ({ id: loop.loop_id, label: loop.loop_id, measure: loop[field] })));
   return (
     <>
       <BarCompare
@@ -15,12 +21,12 @@ function Counter({ loops, kind, title, field }: { loops: readonly LoopItem[]; ki
         level={4}
         items={bars.items}
         direction={null}
-        axisName={field}
+        axisName={t(AXIS[field])}
         unit={bars.unit}
         notDrawn={bars.notDrawn}
-        emptyText={`No ${kind} loop is on this page.`}
+        emptyText={t(NONE[kind])}
       />
-      <CapNote shown={shown.length} total={own.length} what={`${kind} loops`} of="page" />
+      <CapNote shown={shown.length} total={own.length} what={t(WHAT[kind])} kind="page" />
     </>
   );
 }
@@ -30,11 +36,12 @@ function Counter({ loops, kind, title, field }: { loops: readonly LoopItem[]; ki
  * counter that does not apply to a kind is not drawn for it). The values are the ones the loop table prints.
  */
 export function LoopCounters({ loops, total }: { loops: readonly LoopItem[]; total: number | null }) {
+  const t = useT();
   return (
     <div data-placed="loop-counters">
-      <Counter loops={loops} kind="experiment" title="Trials per experiment loop" field="trials" />
-      <Counter loops={loops} kind="development" title="Fixes per development loop" field="fixes" />
-      <PageNote onPage={loops.length} total={total} what="loops" />
+      <Counter loops={loops} kind="experiment" title={t("charts.loops.title_trials")} field="trials" />
+      <Counter loops={loops} kind="development" title={t("charts.loops.title_fixes")} field="fixes" />
+      <PageNote onPage={loops.length} total={total} what={t("charts.page.loops")} />
     </div>
   );
 }

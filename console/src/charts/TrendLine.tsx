@@ -4,6 +4,8 @@ import { CHART_WIDTH, FONT_SMALL, axisOf, extentOf, fitLabel, linear, pathOf, po
 import { gapText, isGap, plot, type Datum, type Direction, type Plotted } from "./types";
 import { HatchBox, IntervalCell, Tip, Txt, ValueCell, shown } from "./ui";
 import { Num, Time, formatDateTime, formatNumber } from "../format";
+import { useT, type Translate } from "../i18n";
+import { el, rich } from "./rich";
 
 export interface TrendPoint {
   readonly id: string;
@@ -64,8 +66,8 @@ function hasInterval(entry: Entry): entry is DrawnEntry & { readonly plotted: { 
   return entry.plotted.kind === "point" && entry.plotted.interval !== null;
 }
 
-function xText(point: TrendPoint, kind: "trial" | "time"): string {
-  return kind === "time" ? formatDateTime(point.x) : formatNumber(point.x);
+function xText(point: TrendPoint, kind: "trial" | "time", t: Translate): string {
+  return kind === "time" ? formatDateTime(point.x, { t }) : formatNumber(point.x);
 }
 
 /** Consecutive entries with a drawn value (a gap ends a run, so a line never crosses a missing value). */
@@ -99,8 +101,9 @@ function diamond(cx: number, cy: number, r: number): string {
  * passes through it as 0. The picture says nothing a table does not: the same numbers are one toggle away.
  */
 export function TrendLine(props: TrendLineProps) {
+  const t = useT();
   const n = props.points.length;
-  const plotted = props.points.map((point) => plot(point.datum));
+  const plotted = props.points.map((point) => plot(point.datum, t));
   const numbers: number[] = [];
   for (const p of plotted) {
     if (p.kind !== "point") continue;
@@ -113,12 +116,12 @@ export function TrendLine(props: TrendLineProps) {
   const X0 = axis === null ? 12 : Math.min(96, Math.max(46, Math.ceil(axis.labels.reduce((most, l) => Math.max(most, textWidth(l, FONT_SMALL)), 0)) + 10));
   const entries: Entry[] = props.points.map((point, index) => ({
     point,
-    plotted: plotted[index] ?? plot(point.datum),
+    plotted: plotted[index] ?? plot(point.datum, t),
     x: n === 1 ? (X0 + X1) / 2 : X0 + PAD + (index / (n - 1)) * (X1 - X0 - 2 * PAD),
   }));
   const y = linear([axis?.lo ?? 0, axis?.hi ?? 1], [TOP + PLOT_H, TOP]);
   const bottom = TOP + PLOT_H;
-  const keptWord = props.keptWord ?? "kept";
+  const keptWord = props.keptWord ?? t("charts.trend.kept");
   const gaps = entries.filter((e) => isGap(e.plotted));
   const kept = entries.filter((e) => e.point.kept === true && e.plotted.kind === "point");
   const invalid = entries.filter((e) => e.plotted.kind === "point" && e.plotted.intervalInvalid);
@@ -130,23 +133,38 @@ export function TrendLine(props: TrendLineProps) {
     stride === 1 ? entries : entries.filter((e, i) => i % stride === 0 || i === n - 1 || (markGaps && isGap(e.plotted)) || e.point.kept === true);
   const shownSet = new Set(shownEntries);
   const thinned = shownEntries.length < n;
-  const unitWords = props.unit === undefined || props.unit === "" ? "" : `, in ${props.unit}`;
+  const unitWords = props.unit === undefined || props.unit === "" ? "" : t("charts.in_unit", { unit: props.unit });
+  const thinnedText = thinned
+    ? t(markGaps ? "charts.trend.thinned_missing" : "charts.trend.thinned", { shown: shownEntries.length, n, word: keptWord })
+    : "";
 
   const desc = [
-    `Line chart of ${props.axisName}${unitWords} over ${props.xName}: ${n} ${n === 1 ? "point" : "points"} in recorded order, ${drawn} with a value.`,
-    axis !== null ? `The value axis runs from ${axis.labels[0] ?? ""} to ${axis.labels[axis.labels.length - 1] ?? ""}.` : "No axis is drawn: no point has a value.",
-    kept.length > 0 ? `${kept.length} ${keptWord} ${kept.length === 1 ? "point is" : "points are"} marked with a diamond.` : "",
-    gaps.length > 0 ? `${gaps.length} with no value (not measured, refused or not numeric): the line is broken there and nothing is drawn as 0.` : "",
-    invalid.length > 0 ? `${invalid.length} 95% ${invalid.length === 1 ? "interval is" : "intervals are"} not drawn because ${invalid.length === 1 ? "it does" : "they do"} not contain the value.` : "",
-    thinned ? `Drawn: ${shownEntries.length} of ${n} points (evenly sampled, plus the first, the last and every ${keptWord}${markGaps ? " and missing" : ""} point). The table has all ${n}.` : "",
+    t("charts.trend.desc.head", {
+      axis: props.axisName,
+      unit: unitWords,
+      x: props.xName,
+      points: t(n === 1 ? "charts.trend.points.one" : "charts.trend.points.other", { n }),
+      drawn,
+    }),
+    axis !== null ? t("charts.trend.desc.axis_runs", { from: axis.labels[0] ?? "", to: axis.labels[axis.labels.length - 1] ?? "" }) : t("charts.trend.desc.no_axis"),
+    kept.length > 0 ? t(kept.length === 1 ? "charts.trend.kept_marked.one" : "charts.trend.kept_marked.other", { n: kept.length, word: keptWord }) : "",
+    gaps.length > 0 ? t("charts.trend.desc.gaps", { n: gaps.length }) : "",
+    invalid.length > 0 ? t(invalid.length === 1 ? "charts.invalid_intervals.one" : "charts.invalid_intervals.other", { n: invalid.length }) : "",
+    thinnedText,
   ]
     .filter((part) => part !== "")
     .join(" ");
 
   const table = (
     <DataTable
-      caption={`${props.title}: the values of the points`}
-      columns={[props.xName, `Value (${props.axisName}${props.unit === undefined || props.unit === "" ? "" : `, ${props.unit}`})`, "95% CI low", "95% CI high", keptWord]}
+      caption={t("charts.trend.caption", { title: props.title })}
+      columns={[
+        props.xName,
+        props.unit === undefined || props.unit === "" ? t("charts.table.amount", { axis: props.axisName }) : t("charts.table.amount_unit", { axis: props.axisName, unit: props.unit }),
+        t("charts.table.ci_low"),
+        t("charts.table.ci_high"),
+        keptWord,
+      ]}
       rows={entries.map(({ point, plotted }) => ({
         key: point.id,
         cells: [
@@ -154,7 +172,7 @@ export function TrendLine(props: TrendLineProps) {
           <ValueCell key="v" plotted={plotted} cellKey={point.id} />,
           <IntervalCell key="lo" plotted={plotted} which="low" cellKey={point.id} />,
           <IntervalCell key="hi" plotted={plotted} which="high" cellKey={point.id} />,
-          <td key="kept">{point.kept === true ? "yes" : "no"}</td>,
+          <td key="kept">{point.kept === true ? t("charts.trend.yes") : t("charts.trend.no")}</td>,
         ],
       }))}
     />
@@ -162,23 +180,28 @@ export function TrendLine(props: TrendLineProps) {
 
   const xWords = (point: TrendPoint) => (props.xKind === "time" ? <Time value={point.x} /> : <Num value={point.x} />);
   const more = (list: readonly unknown[]) =>
-    list.length > LIST_CAP ? <li>and {list.length - LIST_CAP} more: see the table</li> : null;
+    list.length > LIST_CAP ? <li>{t("charts.trend.more", { n: list.length - LIST_CAP })}</li> : null;
   const notes = (
     <>
       <p className="hint chart-key" data-chart-key="true">
-        Dot: a value. {kept.length > 0 ? `Diamond: ${keptWord}. ` : ""}
-        {drawn > 0 && entries.some((e) => e.plotted.kind === "point" && e.plotted.interval !== null) ? "Shaded band: 95% interval. " : ""}
-        {invalid.length > 0 ? "No band or whisker where the interval is not valid (listed below). " : ""}
-        {gaps.length > 0 ? "Hatched column: no value." : ""}
+        {[
+          t("charts.trend.key.dot"),
+          kept.length > 0 ? t("charts.trend.key.diamond", { word: keptWord }) : "",
+          drawn > 0 && entries.some((e) => e.plotted.kind === "point" && e.plotted.interval !== null) ? t("charts.trend.key.band") : "",
+          invalid.length > 0 ? t("charts.trend.key.no_band") : "",
+          gaps.length > 0 ? t("charts.trend.key.hatched") : "",
+        ]
+          .filter((part) => part !== "")
+          .join(" ")}
       </p>
       {axis === null ? (
         <p className="hint" data-chart-allgaps="true">
-          Nothing to draw as a line: no point has a value, so no axis is drawn.
+          {t("charts.trend.nothing_to_draw")}
         </p>
       ) : null}
       {thinned ? (
         <p className="hint" data-chart-thinned="true">
-          Drawn: {shownEntries.length} of {n} points (evenly sampled, plus the first, the last and every {keptWord}{markGaps ? " and missing" : ""} point). The table has all {n}.
+          {thinnedText}
         </p>
       ) : null}
       {kept.length > 0 ? (
@@ -201,7 +224,7 @@ export function TrendLine(props: TrendLineProps) {
         <ul className="plain chart-gaps" data-chart-gaps="true">
           {gaps.slice(0, LIST_CAP).map(({ point, plotted }) => (
             <li key={point.id}>
-              {props.xName} {xWords(point)}: {isGap(plotted) ? gapText(plotted) : ""} (a hatched column, never 0)
+              {rich(t, "charts.trend.gap_item", { x: el(`${props.xName} ${xText(point, props.xKind, t)}`, <>{props.xName} {xWords(point)}</>), gap: isGap(plotted) ? gapText(plotted, t) : "" }).node}
             </li>
           ))}
           {more(gaps)}
@@ -211,7 +234,7 @@ export function TrendLine(props: TrendLineProps) {
         <ul className="plain chart-gaps" data-chart-invalid="true">
           {invalid.slice(0, LIST_CAP).map(({ point }) => (
             <li key={point.id}>
-              {props.xName} {xWords(point)}: the 95% interval does not contain the value, so it is not drawn
+              {rich(t, "charts.interval.invalid_item", { label: el(`${props.xName} ${xText(point, props.xKind, t)}`, <>{props.xName} {xWords(point)}</>) }).node}
             </li>
           ))}
           {more(invalid)}
@@ -265,7 +288,7 @@ export function TrendLine(props: TrendLineProps) {
       <line className="chart-zero" x1={X0} y1={bottom} x2={X1} y2={bottom} />
       {shownEntries.filter((e) => isGap(e.plotted)).map(({ point, plotted, x }) =>
         isGap(plotted) ? (
-          <HatchBox key={point.id} x={x - GAP_COL / 2} y={TOP} width={GAP_COL} height={PLOT_H} label={`${props.xName} ${xText(point, props.xKind)}: ${gapText(plotted)}`} />
+          <HatchBox key={point.id} x={x - GAP_COL / 2} y={TOP} width={GAP_COL} height={PLOT_H} label={`${props.xName} ${xText(point, props.xKind, t)}: ${gapText(plotted, t)}`} />
         ) : null,
       )}
       {bandRuns.map((run) => {
@@ -313,7 +336,7 @@ export function TrendLine(props: TrendLineProps) {
               data-value-text={shown(plotted.amount)}
               data-cy={y(plotted.amount)}
             >
-              <Tip>{`${props.xName} ${xText(point, props.xKind)}: ${shown(plotted.amount)} (${keptWord})`}</Tip>
+              <Tip>{`${props.xName} ${xText(point, props.xKind, t)}: ${shown(plotted.amount)} (${keptWord})`}</Tip>
             </polygon>
           ) : (
             <circle
@@ -326,26 +349,26 @@ export function TrendLine(props: TrendLineProps) {
               data-chart-value={point.id}
               data-value-text={shown(plotted.amount)}
             >
-              <Tip>{`${props.xName} ${xText(point, props.xKind)}: ${shown(plotted.amount)}`}</Tip>
+              <Tip>{`${props.xName} ${xText(point, props.xKind, t)}: ${shown(plotted.amount)}`}</Tip>
             </circle>
           )
         ) : null,
       )}
       {xLabels.map(({ entry, index, last }) => {
         const anchor = props.xKind === "time" ? (index === 0 ? "start" : "end") : last && n > 1 ? "end" : "middle";
-        const fitted = fitLabel(xText(entry.point, props.xKind), 190, FONT_SMALL);
+        const fitted = fitLabel(xText(entry.point, props.xKind, t), 190, FONT_SMALL);
         return (
           <g key={entry.point.id}>
             <line className="chart-tick-mark" x1={entry.x} y1={bottom} x2={entry.x} y2={bottom + 4} />
             <Txt className="chart-axis-text" x={props.xKind === "time" ? (index === 0 ? X0 : X1) : entry.x} y={bottom + 16} textAnchor={anchor}>
-              {fitted.truncated ? <Tip>{xText(entry.point, props.xKind)}</Tip> : null}
+              {fitted.truncated ? <Tip>{xText(entry.point, props.xKind, t)}</Tip> : null}
               {fitted.text}
             </Txt>
           </g>
         );
       })}
       <Txt className="chart-axis-name" x={(X0 + X1) / 2} y={bottom + 32} textAnchor="middle">
-        {`${props.xName}${props.xKind === "time" ? " (evenly spaced, in recorded order)" : ""}`}
+        {props.xKind === "time" ? t("charts.trend.x_time", { x: props.xName }) : props.xName}
       </Txt>
     </ChartFrame>
   );

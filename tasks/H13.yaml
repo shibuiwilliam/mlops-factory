@@ -1,0 +1,48 @@
+# Task H13 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H13
+title: 回帰taskのverify共通期限を3600秒にする（featureは1800秒のまま）
+milestone: M10
+depends_on:
+- K09
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/harness/tasks.py
+- docs/dev/adr/0075-regression-verify-deadline.md
+- tests/unit/test_h13_regression_deadline.py
+inputs:
+- docs/dev/plan/m10.md
+- docs/dev/adr/0033-task-scoped-verification.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- src/mlops_factory/harness/tasks.py
+- tests/integration/test_harness.py
+outputs:
+- 回帰task（kindがregression）のverifyは、全てのverify commandに共通の期限3600秒を使う。feature taskは従来の1800秒のまま。呼び出し側が明示した値（timeout引数）は常にそれが勝つ
+- 期限切れの記録（出力・証拠）が、実際に適用した秒数を述べる。出力が長くても、証拠の`output_tail`（末尾1500文字）にその注記が残る（注記を出力の末尾に置く）
+- 計画の読み取り（`planned_tasks`）が、2桁のmilestone（`m10.md`以降）の見出しを数値順に読む（M10の取りこぼしの修正。`status.md`の生成に使う）
+- ADR-0075（理由：T10はpytestとfactory checkで約1800秒を使い、試験が全て通っても1800秒に収まらなかった）
+acceptance_scenarios:
+- id: H13-S1
+  description: 回帰taskの共通期限は3600秒、feature taskは1800秒、明示したtimeout引数はどちらにも勝つ。期限切れの出力は適用した秒数を述べる。全commandに共通の期限である性質は変わらない
+  checks:
+  - tests/unit/test_h13_regression_deadline.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_h13_regression_deadline.py
+  - tests/integration/test_harness.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-28に追加（ADR-0075）。依頼者が、T10の期限の延長を決定した（2026-11-28）。評価基準・承認policy・予算上限・契約v1・M5の証拠は変えない。期限は候補の合格のためではなく、検査が終わるために要る時間である
+- 状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/H13.json

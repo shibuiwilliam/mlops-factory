@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { entryOf, termId, type GlossaryEntry, type TermId, type TermKind } from "../glossary";
+import { useLocale, useT, type Translate } from "../i18n";
 
 /**
  * Which chip is open, and what was said when it opened. At most one chip is open: opening another closes this one.
@@ -30,17 +31,30 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/**
+ * Marks an IDENTIFIER (the glossary's English name of a term, an id) inside the text the announcer says. The text is
+ * stored as a string with the marks and drawn as nodes: the words around a name are catalog text, the name sits in a
+ * `data-i18n-skip` span; the spoken text (the text content) is the same without the marks.
+ */
+const MARK = "\u0001";
+const named = (name: string): string => `${MARK}${name}${MARK}`;
+
+/** The four facts of an operation: the key of its text in the entry, and the message key of its label. */
 const OPERATION_ROWS = [
-  ["happens", "何が起きるか"],
-  ["who", "誰が実行できるか"],
-  ["undo", "元に戻せるか"],
-  ["audit", "監査に残るもの"],
+  ["happens", "chip.fact.happens"],
+  ["who", "chip.fact.who"],
+  ["undo", "chip.fact.undo"],
+  ["audit", "chip.fact.audit"],
 ] as const;
 
 /** The words of an explanation, as the announcer says them. */
-export function spoken(entry: GlossaryEntry): string {
-  const parts = [`${entry.term}。意味：${entry.meaning}`, `見方：${entry.reading}`, `注意：${entry.caution}`];
-  if (entry.operation !== undefined) parts.push(...OPERATION_ROWS.map(([key, label]) => `${label}：${entry.operation?.[key] ?? ""}`));
+export function spoken(entry: GlossaryEntry, t: Translate): string {
+  const parts = [
+    t("chip.said.head", { term: named(entry.term), meaning: entry.meaning }),
+    t("chip.said.reading", { text: entry.reading }),
+    t("chip.said.caution", { text: entry.caution }),
+  ];
+  if (entry.operation !== undefined) parts.push(...OPERATION_ROWS.map(([key, label]) => t("chip.said.fact", { label: t(label), text: entry.operation?.[key] ?? "" })));
   return parts.join(" ");
 }
 
@@ -50,28 +64,46 @@ export function spoken(entry: GlossaryEntry): string {
  * points at. It is mounted once, by the layout.
  */
 export function ChipAnnouncer() {
+  const t = useT();
   const text = useSyncExternalStore(
     subscribe,
     () => announced,
     () => "",
   );
   return (
-    <div role="status" aria-label="Explanation" className="sr-only" data-info-announcer="true">
-      {text}
+    <div role="status" aria-label={t("chip.announcer")} className="sr-only" data-info-announcer="true">
+      {text.split(MARK).map((part, index) =>
+        index % 2 === 1 ? (
+          <span key={`${String(index)}-${part}`} data-i18n-skip="true">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
     </div>
   );
 }
 
 /** Where the explanation of one entry comes from, as text. */
 function SourceLine({ entry }: { entry: GlossaryEntry }) {
+  const t = useT();
   return (
     <>
       <span className="info-line info-source">
-        <span className="info-key">出典</span> <code>{entry.source.doc}</code> 「{entry.source.heading}」
+        <span className="info-key">{t("chip.key.source")}</span> <code>{entry.source.doc}</code> {t("chip.quote_open")}
+        <span data-i18n-skip="true">{entry.source.heading}</span>
+        {t("chip.quote_close")}
+        {" "}
+        {t("chip.source_note")}
       </span>
       {entry.source.adr === undefined ? null : (
         <span className="info-line info-source" data-info-adr="true">
-          <span className="info-key">現行</span> <code>{entry.source.adr.doc}</code> 「{entry.source.adr.heading}」
+          <span className="info-key">{t("chip.key.current")}</span> <code>{entry.source.adr.doc}</code> {t("chip.quote_open")}
+          <span data-i18n-skip="true">{entry.source.adr.heading}</span>
+          {t("chip.quote_close")}
+          {" "}
+          {t("chip.source_note")}
         </span>
       )}
     </>
@@ -80,29 +112,28 @@ function SourceLine({ entry }: { entry: GlossaryEntry }) {
 
 /** The three fields of an entry (and, for an operation, its four facts). */
 function Fields({ entry }: { entry: GlossaryEntry }) {
+  const t = useT();
   return (
     <>
       <span className="info-line">
-        <span className="info-key">意味</span> {entry.meaning}
+        <span className="info-key">{t("chip.key.meaning")}</span> {entry.meaning}
       </span>
       <span className="info-line">
-        <span className="info-key">見方</span> {entry.reading}
+        <span className="info-key">{t("chip.key.reading")}</span> {entry.reading}
       </span>
       <span className="info-line">
-        <span className="info-key">注意</span> {entry.caution}
+        <span className="info-key">{t("chip.key.caution")}</span> {entry.caution}
       </span>
       {entry.operation === undefined
         ? null
         : OPERATION_ROWS.map(([key, label]) => (
             <span className="info-line" key={key} data-operation-fact={key}>
-              <span className="info-key">{label}</span> {entry.operation?.[key]}
+              <span className="info-key">{t(label)}</span> {entry.operation?.[key]}
             </span>
           ))}
     </>
   );
 }
-
-const FOOTER = "この説明は画面の読み方の記述です。合否・配備可否・原因の根拠にはなりません。";
 
 /** Opens to the left instead when the note would leave the window (the class is set once, when it is mounted). */
 function place(node: HTMLElement | null): void {
@@ -132,6 +163,7 @@ function Chip({
   note: (popoverId: string) => ReactNode;
 }) {
   const uid = useId();
+  const t = useT();
   const popoverId = `${uid}-note`;
   const open = useSyncExternalStore(
     subscribe,
@@ -177,7 +209,7 @@ function Chip({
         className="info-chip-button"
         data-info-chip={dataId}
         data-info-missing={missing ? "true" : "false"}
-        aria-label={`Explain: ${name}`}
+        aria-label={t("chip.explain", { name })}
         aria-expanded={open}
         {...(open ? { "aria-controls": popoverId, "aria-describedby": popoverId } : {})}
         onClick={() => {
@@ -195,27 +227,29 @@ function Chip({
 }
 
 function ChipView({ id }: { id: string }) {
-  const entry = entryOf(id);
+  const t = useT();
+  const { locale } = useLocale();
+  const entry = entryOf(id, locale);
   return (
     <Chip
       dataId={id}
       name={entry === undefined ? id : entry.term}
       missing={entry === undefined}
-      said={() => (entry === undefined ? `${id}。この用語の説明は、用語集にまだありません。` : spoken(entry))}
+      said={() => (entry === undefined ? t("chip.said.missing", { id: named(id) }) : spoken(entry, t))}
       note={(popoverId) =>
         entry === undefined ? (
           <span className="info-popover" role="note" id={popoverId} data-info-popover="true">
-            <span className="info-term">{id}</span>
+            <span className="info-term" data-i18n-skip="true">{id}</span>
             <span className="info-line" data-info-none="true">
-              この用語の説明は、用語集にまだありません。
+              {t("chip.missing")}
             </span>
           </span>
         ) : (
           <span className="info-popover" role="note" id={popoverId} data-info-popover="true" ref={place}>
-            <span className="info-term">{entry.term}</span>
+            <span className="info-term" data-i18n-skip="true">{entry.term}</span>
             <Fields entry={entry} />
             <SourceLine entry={entry} />
-            <span className="info-line info-footer">{FOOTER}</span>
+            <span className="info-line info-footer">{t("chip.footer")}</span>
           </span>
         )
       }
@@ -230,6 +264,8 @@ function ChipView({ id }: { id: string }) {
  * in it, each with the glossary's explanation. A term with no entry is listed as having none.
  */
 function LegendChip({ scope }: { scope: RefObject<HTMLElement | null> }) {
+  const t = useT();
+  const { locale } = useLocale();
   const [ids, setIds] = useState<string[]>([]);
   const read = (): string[] => {
     const all = Array.from(scope.current?.querySelectorAll("[data-legend]") ?? [], (el) => el.getAttribute("data-legend") ?? "");
@@ -238,26 +274,26 @@ function LegendChip({ scope }: { scope: RefObject<HTMLElement | null> }) {
   return (
     <Chip
       dataId="legend"
-      name="the terms in this table"
+      name={t("chip.legend.name")}
       missing={false}
       onOpen={() => {
         setIds(read());
       }}
       said={() => {
         const now = read();
-        return `この表の用語、${String(now.length)}件：${now.map((id) => entryOf(id)?.term ?? id).join("、")}`;
+        return t("chip.said.legend", { count: now.length, terms: now.map((id) => named(entryOf(id, locale)?.term ?? id)).join(t("chip.list_sep")) });
       }}
       note={(popoverId) => (
         <span className="info-popover info-legend" role="note" id={popoverId} data-info-popover="true" data-info-legend-list="true" tabIndex={0} ref={place}>
-          <span className="info-term">この表に出る用語（{ids.length}）</span>
-          {ids.length === 0 ? <span className="info-line">この表に、説明を持つ用語はありません。</span> : null}
+          <span className="info-term">{t("chip.legend.title", { count: ids.length })}</span>
+          {ids.length === 0 ? <span className="info-line">{t("chip.legend.none")}</span> : null}
           {ids.map((id) => {
-            const entry = entryOf(id);
+            const entry = entryOf(id, locale);
             return (
               <span className="info-item" key={id} data-legend-item={id} data-info-missing={entry === undefined ? "true" : "false"}>
-                <span className="info-term">{entry === undefined ? id : entry.term}</span>
+                <span className="info-term" data-i18n-skip="true">{entry === undefined ? id : entry.term}</span>
                 {entry === undefined ? (
-                  <span className="info-line">この用語の説明は、用語集にまだありません。</span>
+                  <span className="info-line">{t("chip.missing")}</span>
                 ) : (
                   <>
                     <Fields entry={entry} />
@@ -267,7 +303,7 @@ function LegendChip({ scope }: { scope: RefObject<HTMLElement | null> }) {
               </span>
             );
           })}
-          <span className="info-line info-footer">{FOOTER}</span>
+          <span className="info-line info-footer">{t("chip.footer")}</span>
         </span>
       )}
     />
@@ -288,12 +324,13 @@ export function legendMark(inLegend: boolean, id: string): { "data-legend"?: str
 
 /** A table (or a list of rows) with ONE legend chip for all the terms in its cells. */
 export function LegendScope({ children }: { children: ReactNode }) {
+  const t = useT();
   const scope = useRef<HTMLDivElement>(null);
   return (
     <LegendContext value={true}>
       <div className="legend-scope" ref={scope} data-legend-scope="true">
         <div className="legend-row">
-          <span className="hint">Terms in this table</span>
+          <span className="hint">{t("chip.legend.hint")}</span>
           <LegendChip scope={scope} />
         </div>
         {children}

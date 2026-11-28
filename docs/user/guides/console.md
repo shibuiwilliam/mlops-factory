@@ -2,6 +2,8 @@
 
 ブラウザで、Getting Started・概要・ケース・モデル・release・推論・監視・台帳・操作・pipeline・探索・開発・非同期 job の進み具合を見ます。**ログインはありません。閲覧も操作も認証なしです。** 停止・解除・取消・review の操作は、起動時に決まる「操作の主体」（登録済みの人の role を持つ actor）の権限で行います。**状態の正本は台帳と証拠であり、コンソールは表示と操作の入口にすぎません。** 既存のダッシュボード（`factory dashboard build`）・審査画面（`factory permit serve`、:8200）・CLI は残っていて、どれも同じ元データを使います。
 
+管理コンソールは、**状態を見るための画面**と、少数の**開いている操作**の入口です。機械学習の作業の主な入口は Claude Code で、コンソールはそれを補助する画面です。画面の言語は英語と日本語を切り替えられます（[4.7](#47-表示の言語英語日本語)）。
+
 > [!CAUTION]
 > **このMacの、`127.0.0.1:8300` に届く任意のプロセスが操作できます。** 別のユーザーのプロセス、Claude Code（agent）が実行する `curl` も含みます。人かどうかは区別されません。これは安全な仕組みではありません。このMacの利用者が、その限界を受け入れて使う検証用の入口です（[3 章](#3-操作の限界必ず読む)）。
 >
@@ -19,7 +21,7 @@
 | 画面の本体（`console/dist`） | `make console-build`（`npm run build`）で作る。`console/dist` は gitignore 対象で、repo に入らない。無いと画面（HTML）は出ない（2 章） | △（`make console-build` の実行の記録は無い） |
 | Chromium | 実ブラウザ検査にだけ要る。`npx playwright install chromium`（ネットワーク使用・一度だけ） | ◎（この環境では r1254 を使用） |
 | 台帳と初期設定 | `make setup PROFILE=lite` が済んでいること（制御台帳 `.factory/control.sqlite` がある） | △（台帳が無いと `console serve` は終了 4 で止まる） |
-| 操作の主体（actor） | **閲覧だけなら登録は要りません。** 操作をするには、**人の role** を持つ actor が 1 件あるか、`--as` で指定できる actor が要ります（2 章）。登録は `uv run factory permit actor-add --actor-id <id> --role <role>`（対話端末で実行。token は一度だけ表示）。**登録は起動時に読まれるので、登録の後はコンソールの再起動が要ります** | △（`permit actor-add` を対話端末で実行した記録は無い）。主体の解決そのもの（登録を読む、`--as`、閲覧のみでの起動）は ◎（`tests/integration/test_y11_open_start.py`、`tests/integration/test_y20_console_open.py`。登録はこれらの試験が `register_actor` で行う） |
+| 操作の主体（actor） | **閲覧だけなら登録は要りません。** 操作をするには、**人の role** を持つ actor が 1 件あるか、`--as` で指定できる actor が要ります（2 章）。登録は `uv run factory permit actor-add --actor-id <id> --role <role>`（対話端末で実行。token は一度だけ表示）。**登録は起動時に読まれるので、登録の後はコンソールの再起動が要ります** | △（`permit actor-add` を対話端末で実行した記録は無い）。主体の解決そのもの（登録を読む、`--as`、閲覧のみでの起動）は ◎（開発者向け：`tests/integration/test_y11_open_start.py`、`tests/integration/test_y20_console_open.py`。登録はこれらの試験が `register_actor` で行う） |
 | actor の token | `/v1/jobs`（非同期の推論）などで使う。**コンソールは token を使わない**（入力欄も無い） | △（コンソールの試験では、token を使わないことを確かめる。`/v1/jobs` の経路の確認は別の手順書） |
 
 依存が無いときは、コンソールの検査が理由つきで止まります（成功を装いません）。例：`console_deps_missing`（`make console-setup` を実行）、`node_missing`（人が Node を導入する）。
@@ -80,7 +82,7 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 - 操作の主体は、登録ファイル（`.factory/operator/tokens/actors.json`）から決まります。同じユーザーのプロセスは、このファイルを編集できます。
 - **防げるもの**：別のサイトのページからの操作（Origin・CSRF・CORS なし）、DNS rebinding（Host の検査）、permit の書込み（コンソールには無い）、生データの表示、監査の欠落（監査の意図行が書けなければ、操作は実行しない。`stop` を除く）。
 - **防げないもの**：このMacの、同じ loopback に届くプロセスによる操作。agent の `curl` による自己承認（policy は人の役割を要求しますが、コンソールは呼び出し元を認証しません。コンソールで実行できるのは停止・解除・取消・review の保留・却下だけで、permit の承認や評価の実行はできません）。ポートの転送（外からも操作できるようになる。コンソールは loopback だけに束縛し、転送は禁止している。起動時に検査できるのは束縛だけで、転送するかどうかは利用者の責任です）。
-- この限界は、決定の記録 **D-3**（2026-11-23。ADR-0073）で、人が受け入れたものです。
+- この限界は、決定の記録 **D-3**（2026-11-23）で、人が受け入れたものです（開発者向け：ADR-0073）。
 
 ## 4. 画面
 
@@ -114,7 +116,7 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 
 ### 4.2 説明チップ（ⓘ）：画面の言葉の意味を読む
 
-見出し、表の列の名前、項目名、フォームの名前、操作の横にある小さな **ⓘ** のボタンが、説明チップです。押すと、その言葉の説明が開きます。説明は日本語で、画面の名前（リソース名・列名・指標名）は英語のままです（CLI と API の名前と同じにするため）。
+見出し、表の列の名前、項目名、フォームの名前、操作の横にある小さな **ⓘ** のボタンが、説明チップです。押すと、その言葉の説明が開きます。説明は、画面の言語（4.7）に従って英語と日本語で示します。リソース名・列のキー・指標名（CLI と API の名前と同じにするため）は、言語に依らず英語のままです。
 
 - **開く**：ⓘ に Tab で移り、**Enter** か **Space** を押します。hover だけでは開きません。
 - **閉じる**：**Esc**（ⓘ にフォーカスが戻ります）、もう一度ⓘを押す、説明の外を押す、Tab でフォーカスを外へ移す、のどれかです。開くのは同時に 1 つだけです。
@@ -124,7 +126,7 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 - **説明が無い言葉は隠しません**：用語集に説明が無い言葉には、「この用語の説明は、用語集にまだありません」と出ます。
 - **説明は記述です。** 合否、配備してよいか、原因の根拠にはなりません。
 
-説明の文言は 1 か所（`console/src/glossary/entries/*.json`）にあり、各項目は設計文書の節を指します。日本語の説明は、人の確認が要ります（[8 章](#8-限界)）。
+説明の文言は 1 か所にあり、各項目は設計文書の節を指します。日本語の説明は、人の確認が要ります（[8 章](#8-限界)）（開発者向け：`console/src/glossary/entries/*.json`）。
 
 ### 4.3 数値と日時の表示
 
@@ -156,6 +158,17 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 ### 4.6 配色
 
 **明るい配色だけ**です（`color-scheme: light`）。OS がダークモードでも、黒い背景にはなりません。kill switch などの状態の帯は、強い色を使いますが、状態は必ず言葉でも示します。
+
+### 4.7 表示の言語（英語・日本語）
+
+- **切替え**：画面の上部の **Language / 言語** のプルダウンで、**English** と **日本語** を選びます。選ぶと、表示の言語が変わり、値・比較・判定は変わりません。
+- **URL に持つ**：選んだ言語は URL の問い合わせだけに入ります。`lang=ja` か `lang=en` の形です（例：`http://127.0.0.1:8300/#/models?lang=ja`。コンソールは `#` の後の経路で動くので、`lang` はその後の問い合わせです）。再読込・戻る・共有した URL で同じ言語になります。`lang` が 2 つ以上あるとき（例：`lang=ja&lang=en`）と、`en`・`ja` と完全に一致しない値（大文字の `JA`、`ja-JP` など）は、無視されます。無視されたときは、ブラウザの言語による既定に戻ります。
+- **既定**：URL に `lang` が無いときは、ブラウザの言語（一覧の先頭）が `ja`、`ja-…`、`ja_…` で始まれば `ja`、それ以外は `en` です（大文字小文字は問いません）。
+- **内部リンク**：リンクで別の画面へ進むとき、`lang` の無い URL に移ると、直前の `lang` が付け直されます（ブラウザの履歴の戻る・進むでは、そのアドレスのまま）。
+- **保存しません**：言語は、サーバーにもブラウザの保存領域にも保存しません。ブラウザに保存するのは、Getting Started の帯を閉じた印だけです。バックエンドへの要求にも `lang` は含みません。
+- **訳すもの**：コンソールが自分で書く文（見出し、項目名、ヒント、空の状態、ボタン、図の題と凡例、Getting Started、説明（ⓘ）と用語集）は、英語と日本語の両方があります。
+- **訳さないもの**：台帳と API の値と識別子（状態名、リソース名、digest、理由の code、CLI のコマンド、ファイルパス）は訳しません。バックエンドが返すエラーの `message` も、バックエンドの文言のまま出ます。だから、言語を替えても、同じ値が同じ形で見えます。
+- 数値と日時の形（4.3）は、言語に依りません。
 
 ## 5. 操作
 
@@ -205,7 +218,7 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 | `uv run factory console-e2e`（`make console-e2e`） | 実ブラウザ（Chromium、headless）で、本物の loopback の HTTP に対して、画面と操作の検査を行う。取得はしない | 不要 |
 
 - `console-check` の終了コード：0 は全部通った。1 は段階の失敗。10 は Node が無い。11 は Node の版が範囲外。12 は npm が無い。13 は依存が無い（`make console-setup`）。14 は依存が lockfile と違う。15 は npm が古い。
-- **現在の実ブラウザの検査（Y23）**：`tasks/evidence/Y23.json` の verify で `factory console-e2e` が exit 0 になった。26 検査（7 つの spec ファイル：`m9.spec.ts` 8・`m9-self.spec.ts` 5・`open.spec.ts` 4・`attack.spec.ts` 3・`agent.spec.ts` 2・`flow.spec.ts` 2・`scan.spec.ts` 2）が、chromium r1254（macOS の arm64）で通った。Y22 時点の「12 spec」の記録は、この検査の数に置き換えられた（現在の数ではない）。
+- **現在の実ブラウザの検査（Y23）**：verify で `factory console-e2e` が exit 0 になった。26 検査（7 つの spec ファイル：`m9.spec.ts` 8・`m9-self.spec.ts` 5・`open.spec.ts` 4・`attack.spec.ts` 3・`agent.spec.ts` 2・`flow.spec.ts` 2・`scan.spec.ts` 2）が、chromium r1254（macOS の arm64）で通った。Y22 時点の「12 spec」の記録は、この検査の数に置き換えられた（現在の数ではない）（開発者向け：`tasks/evidence/Y23.json`）。
 - Y23 の検査が確かめないこと：Release（Blue/Green）、監視・人、非同期 job（Inference jobs）、release の詳細の図は、fixture に系列が無いため、「データが無い」の表示だけを確かめた（図の描画は確かめていない）。ホバーで開くチップが 2 フレームより遅れて開く場合は検出できない。Firefox・WebKit・macOS 以外の環境は確認していない。
 - `console-e2e` の終了コード：0 は全部通った。1 は spec か走査が失敗。16 は `@playwright/test` が無い。**17 は Chromium が無い**（取得は人が `npx playwright install chromium` で行う）。18 は fixture の構築の失敗。19 はコンソールのプロセスが起動しなかった。スキップは成功として数えません。
 - fixture は合成のデータだけを使います。生の SMS・画像・顧客履歴は、検査のための canary（偽の文字列）として入れ、画面とログに出ないことを確かめます。
@@ -218,41 +231,41 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 - ポートをループバックの外へ転送する、リモートから接続する、複数の利用者で使う構成は、範囲外です。
 - 閲覧は監査に記録しません（操作と拒否だけ）。匿名の読取りに速度制限はありません。
 - 別のタブ・別のサイトのページは、読むことも書くこともできません（CORS を出さず、Host を検査する）。
-- 画面の名前（リソース名・列名）は英語です。説明（ⓘ）は日本語です。画面の言語の切替えはありません。
+- 言語の切替えは、英語と日本語だけです（4.7）。ほかの言語はありません。台帳と API の値と識別子は、言語に依らず英語のままです。
 - 説明（用語集）の日本語は、設計文書との照合を行いましたが、人の確認が要ります。出典のうち、設計 05〜11 は見出しまでしか指していません。
 - 一部の API は `limit`・`offset` を受け付けますが、無視します（既知。`/api/cases`・`/api/overview`・`/api/ledger/budget`・`/api/kill-switch`）。
 - Temporal の UI は埋め込まれていません。実行の詳細は、Temporal の UI（loopback）を別に開きます。
 - Y05 の「実行中」は台帳の記録に基づきます。Temporal には問い合わせていないため、プロセスが生きているかは分かりません。
 - `native` 実行は同一 UID の論理分離にとどまります。同じユーザーのプロセスは、登録ファイルを読み、編集できます（[10-security](../../design/10-security.md)）。
 - 監査の記録は application 上の追記専用で、外部の WORM ではありません。
-- npm の監査の記録（`console/AUDIT.md`）は 2026-11-20 のものです。その後に加わった Playwright の packages は監査していません。再作成は `make console-audit`（ネットワーク使用）で、人が行います。
+- npm の監査の記録は 2026-11-20 のものです。その後に加わった Playwright の packages は監査していません。再作成は `make console-audit`（ネットワーク使用）で、人が行います（開発者向け：`console/AUDIT.md`）。
 - 実利用者での使い勝手は確認していません。
 
 ## 9. 確認状況
 
-印の意味：◎ 実行、○ 記録、△ 記述（定義は README の「確認状況の印」。◎ は実行した検査（テストまたは evidence）、○ は手作業の記録、△ は記述のみ、— は未確認）。根拠は `tasks/evidence/<ID>.json` と、この文書の参照先です。
+印の意味：◎ 実行、○ 記録、△ 記述（定義は README の「確認状況の印」。◎ は実行した検査（テストまたは evidence）、○ は手作業の記録、△ は記述のみ、— は未確認）。根拠は、この文書の参照先です（開発者向け：`tasks/evidence/<ID>.json`）。
 
 | 手順・主張 | 印 | 根拠 |
 |---|---|---|
-| 認証なしの閲覧と、ログイン経路の不在（`/api/session`、`--require-login` が無い） | ◎ | Y20 の verify（S1 17/17、S2 46/46、S3 73/73。`tasks/evidence/Y20.json`）。`tests/integration/test_y20_console_open.py::test_there_is_no_login_route_session_cookie_or_me_authentication` |
-| コンソールの起動（`uv run factory console serve`。`--as`、閲覧のみでの起動） | ◎ | `tests/integration/test_y01_console_app.py`、`tests/integration/test_y11_open_start.py`、`tests/integration/test_y20_console_open.py` |
-| 操作の主体の解決（既定、`--as`、閲覧のみでの起動、agent の拒否） | ◎ | `tests/integration/test_y20_console_open.py`、`tests/unit/test_y20_console_open.py` |
-| 5 つの操作（トークンなし・主体として）、監査の意図と結果の行 | ◎ | `tests/integration/test_y20_console_open.py::test_the_five_operations_run_without_a_token_as_the_subject_and_leave_intent_and_outcome_rows` |
-| permit の書込みの経路が無い | ◎ | `tests/integration/test_y20_console_open.py::test_there_is_no_permit_write_route_and_nothing_acts_on_a_permit` |
-| Host・Origin・CSRF・CORS の拒否（security 検査） | ◎ | `tests/security/test_y20_console_open.py`（Y20 の verify に含む） |
-| agent・service の主体を直接渡した場合、停止・解除が `read_only_role` の 403（起動時の解決では起きない防御） | ◎ | `tests/security/test_y20_console_open.py::test_an_agent_or_service_subject_is_refused_by_the_operations_themselves`（主体を直接作って呼ぶ試験）。起動の拒否は `tests/integration/test_y20_console_open.py::test_as_an_agent_a_service_or_an_unregistered_actor_refuses_the_start` |
-| 操作の画面（ログインの無い画面、警告の帯、確認の段）の描画 | ◎ | Y22 の verify（S1 22/22、S2 26/26、S3 22/22）。`factory console-check` exit 0（`tasks/evidence/Y22.json`）。Y23 の審査で `Operations.tsx` の読取り専用時の文言を直した後、`factory task sweep` で Y22 を再検証し、done になった（2026-11-27） |
-| 実ブラウザで、操作の画面の確認（ログインなしで操作が有効。確認のボタンは、確認の段が開いてから待ち時間の後に有効になる。Y23 の計測は、ページの時計で 500 ms 以上） | ◎ | Y23 の verify（`factory console-e2e` exit 0。`open.spec.ts`、`m9.spec.ts` の (9)、`tasks/evidence/Y23.json`）。Y22 時点の手元の「12 spec」の記録は、現在の数ではない |
+| 認証なしの閲覧と、ログイン経路の不在（`/api/session`、`--require-login` が無い） | ◎ | Y20 の verify（S1 17/17、S2 46/46、S3 73/73。`tasks/evidence/Y20.json`）。`tests/integration/test_y20_console_open.py::test_there_is_no_login_route_session_cookie_or_me_authentication`（開発者向け） |
+| コンソールの起動（`uv run factory console serve`。`--as`、閲覧のみでの起動） | ◎ | `tests/integration/test_y01_console_app.py`、`tests/integration/test_y11_open_start.py`、`tests/integration/test_y20_console_open.py`（開発者向け） |
+| 操作の主体の解決（既定、`--as`、閲覧のみでの起動、agent の拒否） | ◎ | `tests/integration/test_y20_console_open.py`、`tests/unit/test_y20_console_open.py`（開発者向け） |
+| 5 つの操作（トークンなし・主体として）、監査の意図と結果の行 | ◎ | `tests/integration/test_y20_console_open.py::test_the_five_operations_run_without_a_token_as_the_subject_and_leave_intent_and_outcome_rows`（開発者向け） |
+| permit の書込みの経路が無い | ◎ | `tests/integration/test_y20_console_open.py::test_there_is_no_permit_write_route_and_nothing_acts_on_a_permit`（開発者向け） |
+| Host・Origin・CSRF・CORS の拒否（security 検査） | ◎ | `tests/security/test_y20_console_open.py`（Y20 の verify に含む）（開発者向け） |
+| agent・service の主体を直接渡した場合、停止・解除が `read_only_role` の 403（起動時の解決では起きない防御） | ◎ | `tests/security/test_y20_console_open.py::test_an_agent_or_service_subject_is_refused_by_the_operations_themselves`（主体を直接作って呼ぶ試験）。起動の拒否は `tests/integration/test_y20_console_open.py::test_as_an_agent_a_service_or_an_unregistered_actor_refuses_the_start`（開発者向け） |
+| 操作の画面（ログインの無い画面、警告の帯、確認の段）の描画 | ◎ | Y22 の verify（S1 22/22、S2 26/26、S3 22/22。`factory console-check` exit 0）。操作の画面の読取り専用時の文言を直した後に Y22 を再検証したことは、証拠から確認できません（開発者向け：`tasks/evidence/Y22.json`、`tasks/evidence/Y23.json`） |
+| 実ブラウザで、操作の画面の確認（ログインなしで操作が有効。確認のボタンは、確認の段が開いてから待ち時間の後に有効になる。Y23 の計測は、ページの時計で 500 ms 以上） | ◎ | Y23 の verify（`factory console-e2e` exit 0）。Y22 時点の手元の「12 spec」の記録は、現在の数ではない。（開発者向け：`open.spec.ts`、`m9.spec.ts` の (9)、`tasks/evidence/Y23.json`） |
 | 数値（4 桁以上は第 3 位で四捨五入、`<0.001`）と日時（`yyyy-mm-dd hh:mm:ss (tz)`）、明るい配色 | ◎ | Y12 の verify（S1 27/27、S2 27/27、S3 39/39） |
 | 説明チップの網羅、用語集が設計文書の節を指す | ◎ | Y13 の verify（S1 40/40、S2 49/49、S3 51/51） |
-| 説明チップの開閉（Enter・Space・Esc）と、hover に頼らないこと | ◎（単体・統合）、○（実ブラウザ） | Y13 の verify。実ブラウザの確認は、検査のための一時的な spec による記録（リポジトリの e2e には含めていない） |
+| 説明チップの開閉（Enter・Space・Esc）と、hover に頼らないこと | ◎ | Y13 の verify（単体・統合）。実ブラウザの確認は、Y23 の verify（`factory console-e2e` exit 0）でリポジトリの e2e として行った（開発者向け：`console/e2e/m9.spec.ts` の (1)、`tasks/evidence/Y23.json`） |
 | Project と Model の選択（URL だけに保存、不正な値の扱い）、絞れない情報の注記 | ◎（単体・統合） | Y14（S1 405/405、S2 445/445、S3 40/40）、Y15（S1 46/46、S2 37/37、S3 37/37） |
-| 実ブラウザで、Project と Model を選んで画面が変わること（再読込・戻る・共有のURLで保たれる。不正な値は All projects に戻して言う） | ◎ | Y23 の verify（`m9.spec.ts` の (2)、`tests/integration/test_y23_console_m9_e2e.py::test_the_project_selection_changes_what_the_screens_show_and_says_when_it_cannot`） |
+| 実ブラウザで、Project と Model を選んで画面が変わること（再読込・戻る・共有のURLで保たれる。不正な値は All projects に戻して言う） | ◎ | Y23 の verify（`m9.spec.ts` の (2)、`tests/integration/test_y23_console_m9_e2e.py::test_the_project_selection_changes_what_the_screens_show_and_says_when_it_cannot`）（開発者向け） |
 | 図の部品と、各画面への図の適用、表への切替え | ◎ | Y16（S1 69/69、S2 69/69、S3 48/48）、Y17（S1 59/59、S2 12/12、S3 47/47） |
 | 詳細画面と相互リンク、リンク切れの検査 | ◎ | Y18（S1 25/25、S2 26/26、S3 26/26） |
 | Getting Started（ナビの先頭、操作の役割と policy の照合） | ◎ | Y19（S1 43/43、S2 61/61、S3 43/43） |
-| 実ブラウザの最終検査（Y23） | ◎ | Y23 は done（`tasks/Y23.yaml`、`tasks/evidence/Y23.json`：S1 10/10、S2 21/21、`console-check` と `console-e2e` は exit 0） |
-| 全件回帰（T09） | — | この手順書は結果を主張しない。状態の正本は `tasks/T09.yaml`、結果は `tasks/evidence/T09.json` |
+| 実ブラウザの最終検査（Y23） | ◎ | Y23 は done（`tasks/Y23.yaml`、`tasks/evidence/Y23.json`：S1 10/10、S2 21/21、`console-check` と `console-e2e` は exit 0）（開発者向け） |
+| 全件回帰（T09） | — | この手順書は結果を主張しない。状態の正本は `tasks/T09.yaml`、結果は `tasks/evidence/T09.json`（開発者向け） |
 | 図：Release（Blue/Green）、監視・人、非同期 job、release の詳細 | — | fixture に系列が無いので、「データが無い」の表示だけを確かめた。図の描画は確かめていない |
 | Firefox・WebKit・Intel Mac・macOS 以外 | — | 未確認 |
 | `make console-build`（dist を作る） | △ | 記述。実行の記録は無い（ネットワークと Node を使う手順） |

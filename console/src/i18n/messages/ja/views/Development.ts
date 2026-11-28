@@ -1,0 +1,36 @@
+import type { development as english } from "../../en/views/Development";
+
+export const development: Record<keyof typeof english, string> = {
+  "views.development.title": "開発ループ",
+  "views.development.hint":
+    "実験ループ（仮説と試行。予算の範囲内）と開発ループ（実装・検査・修正。修正は最大3回）。種別に当てはまらないカウンタは、0ではなく未測定です。ループの停止は「操作」画面で行います。",
+  "views.development.case_filter_note":
+    "ケースで絞り込むと、そのケースの実験ループだけが表示されます。開発ループはケースではなくタスクに属するため、ケースを選んでいる間は隠れます。",
+  "views.development.kind": "種別",
+  "views.development.all_kinds": "すべての種別",
+  "views.development.case": "ケース",
+  "views.development.all_cases": "すべてのケース",
+  "views.development.loading": "ループを読み込み中…",
+  "views.development.refused": "読み取れなかったループ:",
+  "views.development.unreadable_what": "ループ",
+  "views.development.none": "記録されたループはありません。",
+  "views.development.caption": "ループ（新しい順）",
+  "views.development.col_loop": "ループ",
+  "views.development.col_state": "最後に記録された状態",
+  "views.development.col_stop_reason": "停止の理由",
+  "views.development.col_hypotheses": "仮説",
+  "views.development.col_trials": "試行",
+  "views.development.col_attempts": "試み",
+  "views.development.col_fixes": "修正",
+  "views.development.col_stagnation": "改善なしの連続回数",
+  "views.development.col_resumes": "再開",
+  "views.development.col_times": "日時",
+  "views.development.with_search": "パラメータ探索あり",
+  "views.development.case_prefix": "· ケース",
+  "views.development.not_recorded": "記録なし",
+  "views.development.not_stopped": "停止していません",
+  "views.development.incumbent": "現時点の最良は試行 {trial} です",
+  "views.development.started": "開始",
+  "views.development.last_event": "最終イベント",
+  "views.development.pager": "ループ",
+};

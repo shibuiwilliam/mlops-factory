@@ -8,7 +8,9 @@ import { ViewBoundary } from "./components/ViewBoundary";
 import { FirstVisitBanner } from "./gettingStarted/FirstVisitBanner";
 import { ScopeBar } from "./scope/ScopeBar";
 import { useScoped } from "./scope/useScope";
-import { NAV } from "./nav";
+import { LanguageSelect } from "./i18n/LanguageSelect";
+import { useT } from "./i18n/I18nProvider";
+import { NAV, navKey } from "./nav";
 import { VIEW_ROUTES } from "./routes";
 import { Placeholder } from "./views/Placeholder";
 
@@ -19,6 +21,7 @@ import { Placeholder } from "./views/Placeholder";
  */
 export function App() {
   const me = useMe();
+  const t = useT();
   const location = useLocation();
   const main = useRef<HTMLElement>(null);
   // after a navigation the keyboard focus moves to the new view (a hash route does not reload the page)
@@ -31,17 +34,18 @@ export function App() {
     <div className="shell">
       <ChipAnnouncer />
       <header className="topbar">
-        <span className="brand">MLOps Factory console</span>
+        <span className="brand">{t("shell.brand")}</span>
         <span className="who">
           <span data-testid="who">
             {who === undefined
-              ? "operating actor unknown"
+              ? t("shell.who.unknown")
               : who.can_operate
-                ? `operations run as ${who.actor_id ?? ""} · ${who.role ?? ""}`
-                : "read-only · no operating actor"}
+                ? t("shell.who.operating", { actor: who.actor_id ?? "", role: who.role ?? "" })
+                : t("shell.who.read_only")}
           </span>
           <InfoChip term="concept.operating_actor" />
         </span>
+        <LanguageSelect />
       </header>
       <ScopeBar />
       <div className="sticky-status">
@@ -54,18 +58,18 @@ export function App() {
         }}
       />
       <div className="body">
-        <nav aria-label="Views">
+        <nav aria-label={t("shell.nav.aria")}>
           <ul>
             {NAV.map((item) => (
               <li key={item.path}>
                 <NavLink to={scoped(item.path)} end={item.path === "/"}>
-                  {item.label}
+                  {t(navKey(item))}
                 </NavLink>
               </li>
             ))}
           </ul>
         </nav>
-        <main ref={main} tabIndex={-1} aria-label="View">
+        <main ref={main} tabIndex={-1} aria-label={t("shell.main.aria")}>
           <ViewBoundary key={location.pathname}>
             <Routes>
               {VIEW_ROUTES.map(({ path, View }) => (
@@ -75,10 +79,10 @@ export function App() {
                 <Route
                   key={item.path}
                   path={item.path}
-                  element={<Placeholder title={item.label} task={item.task ?? ""} />}
+                  element={<Placeholder title={t(navKey(item))} task={item.task ?? ""} />}
                 />
               ))}
-              <Route path="*" element={<Placeholder title="Not found" task="(none)" />} />
+              <Route path="*" element={<Placeholder title={t("shell.not_found")} task="(none)" />} />
             </Routes>
           </ViewBoundary>
         </main>

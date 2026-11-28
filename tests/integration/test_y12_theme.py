@@ -161,8 +161,8 @@ def test_the_fixtures_really_have_long_decimals_and_raw_times() -> None:
         (
             "the time component shows the raw text",
             "format/Time.tsx",
-            "  const shown = describeDateTime(value);",
-            "  const shown = { ...describeDateTime(value), text: String(value) };",
+            "  const shown = describeDateTime(value, { t });",
+            "  const shown = { ...describeDateTime(value, { t }), text: String(value) };",
         ),
         (
             "a measure of the unit time skips the formatter",
@@ -185,8 +185,8 @@ def test_the_fixtures_really_have_long_decimals_and_raw_times() -> None:
         (
             "the freshness bar shows the raw ISO text of the answer",
             "components/FreshnessBar.tsx",
-            "generated <Time value={data.generated_at} />",
-            "generated {data.generated_at}",
+            '{t("components.freshness.generated")} <Time value={data.generated_at} />',
+            '{t("components.freshness.generated")} {data.generated_at}',
         ),
     ],
 )

@@ -120,5 +120,18 @@
 | Y23 | 実ブラウザ検査・security検査 | [m9.md](m9.md) | done | Y12、Y13、Y14、Y15、Y16、Y17、Y18、Y19、Y20、Y22 | [Y23](../../../tasks/evidence/Y23.json) |
 | K07 | M9の文書の整備 | [m9.md](m9.md) | done | Y17、Y19、Y23 | [K07](../../../tasks/evidence/K07.json) |
 | T09 | M9の全件回帰検査 | [m9.md](m9.md) | done | H11、Y12、Y13、Y14、Y15、Y16、Y17、Y18、Y19、Y20、Y22、Y23、K07 | [T09](../../../tasks/evidence/T09.json) |
+| H12 | M10の土台（milestone M10・planの検査・v1ガードの更新） | [m10.md](m10.md) | done | K07 | [H12](../../../tasks/evidence/H12.json) |
+| Y24 | i18nの基盤と言語のプルダウン（shell） | [m10.md](m10.md) | done | H12 | [Y24](../../../tasks/evidence/Y24.json) |
+| Y25 | 部品（components・links・scope・format・api）の文言 | [m10.md](m10.md) | done | Y24 | [Y25](../../../tasks/evidence/Y25.json) |
+| Y26 | 画面（views）の文言（前半の14画面） | [m10.md](m10.md) | done | Y24 | [Y26](../../../tasks/evidence/Y26.json) |
+| Y27 | Getting Startedと説明チップ・用語集（英日） | [m10.md](m10.md) | done | Y24 | [Y27](../../../tasks/evidence/Y27.json) |
+| Y29 | 画面（views）の文言（後半の6画面） | [m10.md](m10.md) | done | Y24 | [Y29](../../../tasks/evidence/Y29.json) |
+| Y30 | 図（charts）の文言 | [m10.md](m10.md) | done | Y24 | [Y30](../../../tasks/evidence/Y30.json) |
+| Y28 | 実ブラウザ検査・security検査（M10） | [m10.md](m10.md) | done | Y25、Y26、Y27、Y29、Y30 | [Y28](../../../tasks/evidence/Y28.json) |
+| K08 | 利用者向けの文書をClaude Code中心に改める | [m10.md](m10.md) | done | Y28 | [K08](../../../tasks/evidence/K08.json) |
+| K09 | ARCHITECTURE.mdとMLOPS_FACTORY.md | [m10.md](m10.md) | done | K08 | [K09](../../../tasks/evidence/K09.json) |
+| H13 | 回帰taskのverify共通期限を3600秒にする（featureは1800秒のまま） | [m10.md](m10.md) | done | K09 | [H13](../../../tasks/evidence/H13.json) |
+| K10 | 文書の不整合の修正（印・開発者向けタグ・再試行・古いdocstring・用語集の誤記） | [m10.md](m10.md) | done | K09 | [K10](../../../tasks/evidence/K10.json) |
+| T10 | M10の全件回帰検査 | [m10.md](m10.md) | done | H12、Y24、Y25、Y26、Y27、Y28、Y29、Y30、K08、K09、H13、K10 | [T10](../../../tasks/evidence/T10.json) |
 
-集計：done 116
+集計：done 129

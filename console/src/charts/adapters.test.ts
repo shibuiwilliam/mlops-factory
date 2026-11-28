@@ -15,6 +15,8 @@ import {
   unitCheck,
 } from "./adapters";
 import { gapText, isGap, plot } from "./types";
+import { t } from "./testT";
+import { say } from "./words";
 
 describe("adapters never invent a value", () => {
   it("a measured number is a number, a measured 0 stays 0", () => {
@@ -34,8 +36,8 @@ describe("adapters never invent a value", () => {
   it("a measured WORD cannot go on an axis: it is 'not numeric' (it was measured), never 'not measured'", () => {
     const d = datumOfMeasure(measured("verdict", "pass", "status"));
     expect(d).toEqual({ kind: "not_numeric", reason: NOT_A_NUMBER });
-    const p = plot(d);
-    expect(isGap(p) && gapText(p)).toBe("not numeric: the value is not a number");
+    const p = plot(d, t);
+    expect(isGap(p) && gapText(p, t)).toBe("not numeric: the value is not a number");
   });
 
   it("an interval needs the centre and both ends measured; otherwise there is none", () => {
@@ -52,7 +54,7 @@ describe("adapters never invent a value", () => {
     expect(measureOfRow(r, "limit")).toBeNull();
     expect(datumOfRow(r, "used")).toEqual({ kind: "measured", amount: 3 });
     expect(datumOfRow(r, "limit")).toEqual({ kind: "not_measured", reason: "not_recorded" });
-    expect(meterItemOfRow(r, { id: "b", label: "Budget", used: "used", limit: "limit", unit: "USD" })).toEqual({
+    expect(meterItemOfRow(t, r, { id: "b", label: "Budget", used: "used", limit: "limit", unit: "USD" })).toEqual({
       id: "b",
       label: "Budget",
       used: { kind: "measured", amount: 3 },
@@ -69,7 +71,7 @@ describe("adapters never invent a value", () => {
   });
 
   it("bars keep their order, their role and their gaps, and carry the shared unit", () => {
-    const { items, unit, notDrawn } = barItemsOf([
+    const { items, unit, notDrawn } = barItemsOf(t, [
       { id: "a", label: "A", measure: measured("m", 0.8, "ratio"), role: "candidate" },
       { id: "b", label: "B", measure: notMeasured("m", "not_arrived", "seconds") },
     ]);
@@ -92,7 +94,7 @@ describe("adapters never invent a value", () => {
       "cancelled",
       "unknown",
     ]);
-    const flow = flowStagesOf([stage("validate", "hit"), stage("train", "ran"), stage("predict_dev", "pending")]);
+    const flow = flowStagesOf(t, [stage("validate", "hit"), stage("train", "ran"), stage("predict_dev", "pending")]);
     expect(flow.map((s) => [s.id, s.label, s.status])).toEqual([
       ["validate", "validate", "cache_hit"],
       ["train", "train", "ran"],
@@ -104,7 +106,7 @@ describe("adapters never invent a value", () => {
 
   it("trials: one numbering for the x axis, a decision marks the point, a trial that did not complete is a gap with its status", () => {
     const s = search();
-    const { points, xName } = trendPointsOfTrials(s.trials);
+    const { points, xName } = trendPointsOfTrials(t, s.trials);
     expect(xName).toBe("study trial");
     expect(points).toHaveLength(s.trials.length);
     points.forEach((p, i) => {
@@ -115,13 +117,16 @@ describe("adapters never invent a value", () => {
     expect(new Set(points.map((q) => q.id)).size).toBe(points.length);
     expect(points.some((p) => p.kept === true)).toBe(true);
     const failed = s.trials.findIndex((t) => t.status === "failed");
-    expect(points[failed]?.datum).toEqual({ kind: "not_measured", reason: "trial failed" });
+    // the reason is a message of the catalog (translated where it is shown); in English it reads "trial failed"
+    expect(points[failed]?.datum).toEqual({ kind: "not_measured", reason: { key: "charts.reason.trial", params: { status: "failed" }, identifiers: ["status"] } });
+    const failedDatum = points[failed]?.datum;
+    expect(failedDatum !== undefined && failedDatum.kind !== "measured" && failedDatum.reason !== null && typeof failedDatum.reason === "object" ? say(t, failedDatum.reason) : "").toBe("trial failed");
   });
 
   it("trials: a trial without a study number puts EVERY trial on the proposal numbering (never a mix)", () => {
     const base = search().trials;
     const mixed = base.map((t, i) => (i === 0 ? { ...t, study_trial: null } : t));
-    const { points, xName } = trendPointsOfTrials(mixed);
+    const { points, xName } = trendPointsOfTrials(t, mixed);
     expect(xName).toBe("proposal");
     expect(points.map((p) => p.x)).toEqual(mixed.map((t) => t.proposal));
   });
@@ -130,47 +135,47 @@ describe("adapters never invent a value", () => {
     const base = search().trials[0];
     if (base === undefined) throw new Error("no trial");
     for (const status of ["pruned", "running", "cancelled", "not_recorded"] as const) {
-      const { points } = trendPointsOfTrials([{ ...base, status, dev_value: measured("dev_objective_value", 0.9, "dev_metric") }]);
-      expect(points[0]?.datum).toEqual({ kind: "not_measured", reason: `trial ${status.replaceAll("_", " ")}` });
+      const { points } = trendPointsOfTrials(t, [{ ...base, status, dev_value: measured("dev_objective_value", 0.9, "dev_metric") }]);
+      expect(points[0]?.datum).toEqual({ kind: "not_measured", reason: { key: "charts.reason.trial", params: { status }, identifiers: ["status"] } });
     }
-    const { points } = trendPointsOfTrials([{ ...base, status: "failed", dev_value: refused("dev_objective_value", "unreadable", "dev_metric") }]);
-    expect(points[0]?.datum).toEqual({ kind: "refused", reason: "trial failed" });
+    const { points } = trendPointsOfTrials(t, [{ ...base, status: "failed", dev_value: refused("dev_objective_value", "unreadable", "dev_metric") }]);
+    expect(points[0]?.datum).toEqual({ kind: "refused", reason: { key: "charts.reason.trial", params: { status: "failed" }, identifiers: ["status"] } });
   });
 });
 
 describe("adapters carry the unit and never mix units on one axis", () => {
   it("the unit of the measures is printed (a count, a version or a pid says nothing)", () => {
-    expect(unitCheck([measured("a", 1, "usd"), measured("b", 2, "usd")])).toEqual({ unit: "usd", notDrawn: undefined });
-    expect(unitCheck([measured("a", 1, "count"), measured("b", 2, "count")])).toEqual({ unit: undefined, notDrawn: undefined });
-    expect(unitCheck([])).toEqual({ unit: undefined, notDrawn: undefined });
+    expect(unitCheck(t, [measured("a", 1, "usd"), measured("b", 2, "usd")])).toEqual({ unit: "usd", notDrawn: undefined });
+    expect(unitCheck(t, [measured("a", 1, "count"), measured("b", 2, "count")])).toEqual({ unit: undefined, notDrawn: undefined });
+    expect(unitCheck(t, [])).toEqual({ unit: undefined, notDrawn: undefined });
   });
 
   it("different units are refused with a message that names them", () => {
-    const check = unitCheck([measured("a", 1, "ratio"), measured("b", 2, "mib")]);
+    const check = unitCheck(t, [measured("a", 1, "ratio"), measured("b", 2, "mib")]);
     expect(check.unit).toBeUndefined();
     expect(check.notDrawn).toContain("different units (ratio, mib)");
-    expect(barItemsOf([{ id: "a", label: "A", measure: measured("a", 1, "ratio") }, { id: "b", label: "B", measure: measured("b", 2, "seconds") }]).notDrawn).toContain("ratio, seconds");
+    expect(barItemsOf(t, [{ id: "a", label: "A", measure: measured("a", 1, "ratio") }, { id: "b", label: "B", measure: measured("b", 2, "seconds") }]).notDrawn).toContain("ratio, seconds");
   });
 
   it("only measured numbers count: a gap or a word in another unit does not make a conflict", () => {
-    expect(unitCheck([measured("a", 1, "ratio"), notMeasured("b", "unknown", "seconds"), measured("c", "word", "status")]).notDrawn).toBeUndefined();
+    expect(unitCheck(t, [measured("a", 1, "ratio"), notMeasured("b", "unknown", "seconds"), measured("c", "word", "status")]).notDrawn).toBeUndefined();
   });
 
   it("a trend of trials takes the dev value's unit", () => {
-    const { unit, notDrawn } = trendPointsOfTrials(search().trials);
+    const { unit, notDrawn } = trendPointsOfTrials(t, search().trials);
     expect(unit).toBe("dev metric");
     expect(notDrawn).toBeUndefined();
   });
 
   it("a meter whose used and limit differ in unit says so (no share), and a stage time in another unit is not seconds", () => {
     const r = row("b", { values: [measured("used", 3, "usd"), measured("limit", 2000, "mib")] });
-    const item = meterItemOfRow(r, { id: "b", label: "B", used: "used", limit: "limit" });
+    const item = meterItemOfRow(t, r, { id: "b", label: "B", used: "used", limit: "limit" });
     expect(item.unitConflict).toBe("used and limit are in different units");
-    const ok = meterItemOfRow(row("c", { values: [measured("used", 3, "usd"), measured("limit", 5, "usd")] }), { id: "c", label: "C", used: "used", limit: "limit" });
+    const ok = meterItemOfRow(t, row("c", { values: [measured("used", 3, "usd"), measured("limit", 5, "usd")] }), { id: "c", label: "C", used: "used", limit: "limit" });
     expect(ok.unitConflict).toBeUndefined();
     expect(ok.unit).toBe("usd");
-    const flow = flowStagesOf([stage("train", "ran", { wall_seconds: measured("wall_seconds", 12, "mib") }), stage("split", "ran", { wall_seconds: measured("wall_seconds", 3, "seconds") })]);
-    expect(flow[0]?.seconds).toEqual({ kind: "not_numeric", reason: "the unit is mib, not seconds" });
+    const flow = flowStagesOf(t, [stage("train", "ran", { wall_seconds: measured("wall_seconds", 12, "mib") }), stage("split", "ran", { wall_seconds: measured("wall_seconds", 3, "seconds") })]);
+    expect(flow[0]?.seconds).toEqual({ kind: "not_numeric", reason: { key: "charts.reason.not_seconds", params: { unit: "mib" }, identifiers: ["unit"] } });
     expect(flow[1]?.seconds).toEqual({ kind: "measured", amount: 3 });
   });
 });

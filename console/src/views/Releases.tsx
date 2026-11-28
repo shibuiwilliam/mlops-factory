@@ -1,4 +1,5 @@
 import { useExperiments, useOperations, usePermits, useReleases } from "../api/queries";
+import { useT } from "../i18n/I18nProvider";
 import { ErrorPanel } from "../components/ErrorPanel";
 import { FreshnessBar } from "../components/FreshnessBar";
 import { PagedRowsPanel } from "../components/PagedRowsPanel";
@@ -15,6 +16,7 @@ import { RouteDiagrams } from "../charts/placed/Routes";
  * and A/B experiments. Each list has its own page (`rel_`, `op_`, `pm_`, `ex_` in the address).
  */
 export function Releases() {
+  const t = useT();
   const relPage = usePageState("rel_");
   const opPage = usePageState("op_");
   const pmPage = usePageState("pm_");
@@ -27,9 +29,9 @@ export function Releases() {
   return (
     <section aria-labelledby="release-title">
       <Heading level={2} id="release-title" term="screen.release">
-        Release and deployment
+        {t("views.releases.title")}
       </Heading>
-      {releases.isPending ? <p role="status">Loading the releases…</p> : null}
+      {releases.isPending ? <p role="status">{t("views.releases.loading")}</p> : null}
       {releases.isError && data === undefined ? (
         <ErrorPanel
           error={releases.error}
@@ -43,51 +45,63 @@ export function Releases() {
           <FreshnessBar query={releases} data={data} />
           <section aria-labelledby="release-routes" className="panel">
             <Heading level={3} id="release-routes" term="concept.routes">
-              Routes: Blue/Green slots and route generation
+              {t("views.releases.routes_title")}
             </Heading>
             {data.routes.length === 0 ? (
               <p className="none" data-empty="true">
-                The API listed no route.
+                {t("views.releases.routes_none")}
               </p>
             ) : (
-              <RowsTable caption="Routes of each case" rows={data.routes} />
+              <RowsTable caption={t("views.releases.routes_caption")} rows={data.routes} />
             )}
             <RouteDiagrams rows={data.routes} scope={data.scope} />
           </section>
           <section aria-labelledby="release-active" className="panel">
             <Heading level={3} id="release-active" term="concept.release_operations_in_progress">
-              Operations in progress
+              {t("views.releases.active_title")}
             </Heading>
             {data.operations_active === null ? (
-              <UnreadablePanel what="active operations" reason={data.operations_active_total} />
+              <UnreadablePanel what={t("views.releases.active_unreadable_what")} reason={data.operations_active_total} />
             ) : data.operations_active.length === 0 ? (
               <p className="none" data-empty="true">
-                No release operation is in progress.
+                {t("views.releases.active_none")}
               </p>
             ) : (
-              <RowsTable caption="Operations in progress" rows={data.operations_active} />
+              <RowsTable caption={t("views.releases.active_caption")} rows={data.operations_active} />
             )}
           </section>
           <PagedRowsPanel
             id="release-records"
             term="concept.release_record"
-            title="Release records"
+            title={t("views.releases.records")}
             query={releases}
             page={relPage}
             showFreshness={false}
           />
         </>
       )}
-      <PagedRowsPanel id="release-operations" term="concept.deploy_rollback" title="Deploy and rollback operations" query={operations} page={opPage} />
+      <PagedRowsPanel
+        id="release-operations"
+        term="concept.deploy_rollback"
+        title={t("views.releases.operations")}
+        query={operations}
+        page={opPage}
+      />
       <PagedRowsPanel
         id="release-permits"
         term="concept.permit"
-        title="Permits"
+        title={t("views.releases.permits")}
         query={permits}
         page={pmPage}
-        note="A permit whose status cannot be told is shown as unknown, not as valid."
+        note={t("views.releases.permits_note")}
       />
-      <PagedRowsPanel id="release-experiments" term="concept.ab_experiment" title="A/B experiments" query={experiments} page={exPage} />
+      <PagedRowsPanel
+        id="release-experiments"
+        term="concept.ab_experiment"
+        title={t("views.releases.experiments")}
+        query={experiments}
+        page={exPage}
+      />
       {data === undefined ? null : <SourcesPanel sources={data.sources} />}
     </section>
   );

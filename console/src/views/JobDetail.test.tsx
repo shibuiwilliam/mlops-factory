@@ -1,5 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { ASYNC_JOB_A, BATCH_JOB_A, DIGEST_A, JOB_A, REL_A, WORKFLOW_ID, jobDetail, linkWorld, readRoutes, row } from "../testFixtures";
 
@@ -97,4 +99,74 @@ describe("JobDetail", () => {
     await screen.findByText(/Unreadable: the workflow events could not be read/);
     expect(document.querySelector("[data-empty]")).toBeNull();
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const world = (id: string, kind: "ledger" | "async" | "batch", over: Parameters<typeof fx.jobDetail>[1] = {}) => ({
+  ...fx.readRoutes(),
+  ...fx.linkWorld(),
+  [`GET /api/jobs/${id}`]: () => json(200, fx.jobDetail(kind, over)),
+});
+const noCase = fx.row("row-0000000000j2", {
+  dimensions: { job_id: fx.JOB_A, operation: "train", state: "succeeded" },
+  values: [fx.measured("attempt", 1, "count")],
+});
+const states: readonly ScreenState[] = [
+  {
+    name: "a ledger job",
+    routes: world(fx.JOB_A, "ledger"),
+    ready: ["[data-panel='job-ledger']", "[data-panel='job-related']", "a[data-resource-kind='workflow']"],
+    expected: [
+      "views.job_detail.title",
+      "views.job_detail.trail_ledger",
+      "views.job_detail.job_id",
+      "views.job_detail.kind_of_job",
+      "views.job_detail.kind_ledger",
+      "views.job_detail.ledger_title",
+      "views.job_detail.ledger_hint",
+      "views.job_detail.ledger_caption",
+      "views.job_detail.case",
+      "views.job_detail.workflows_label",
+    ],
+  },
+  {
+    name: "an asynchronous inference job that no workflow names",
+    path: `/jobs/${fx.ASYNC_JOB_A}`,
+    routes: world(fx.ASYNC_JOB_A, "async"),
+    ready: ["[data-panel='job-async']", "[data-empty='true']"],
+    expected: [
+      "views.job_detail.trail_async_jobs",
+      "views.job_detail.kind_async",
+      "views.job_detail.async_title",
+      "views.job_detail.workflows_none",
+    ],
+  },
+  {
+    name: "a batch job",
+    path: `/jobs/${fx.BATCH_JOB_A}`,
+    routes: world(fx.BATCH_JOB_A, "batch"),
+    ready: ["[data-panel='job-batch']"],
+    expected: ["views.job_detail.kind_batch", "views.job_detail.batch_title"],
+  },
+  {
+    name: "a ledger job with no case and workflows that could not be read",
+    routes: world(fx.JOB_A, "ledger", { ledger_job: noCase, workflows: null }),
+    ready: ["[data-unreadable='true']"],
+    expected: ["views.job_detail.not_recorded", "views.job_detail.workflows_unreadable"],
+  },
+  {
+    name: "an id that is not a job",
+    path: "/jobs/nowhere",
+    routes: world(fx.JOB_A, "ledger"),
+    ready: ["[data-kind='invalid']"],
+    expected: ["views.job_detail.title", "views.job_detail.trail_async_jobs", "views.job_detail.not_a_job"],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "JobDetail",
+  sources: ["src/views/JobDetail.tsx"],
+  prefix: "views.job_detail.",
+  path: `/jobs/${fx.JOB_A}`,
+  states,
 });

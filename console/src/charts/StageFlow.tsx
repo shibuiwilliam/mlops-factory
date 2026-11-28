@@ -3,6 +3,8 @@ import { ChartFrame, DataTable } from "./ChartFrame";
 import { CHART_WIDTH, FONT, FONT_SMALL, arrowHead, fitLabel, pointsOf, type Point } from "./geometry";
 import { gapText, isGap, plot, type Datum, type Plotted } from "./types";
 import { HatchBox, Tip, Txt, ValueCell, shown } from "./ui";
+import { useT, type MessageKey, type Translate } from "../i18n";
+import { el, rich } from "./rich";
 
 export type StageStatus = "succeeded" | "ran" | "cache_hit" | "failed" | "running" | "pending" | "cancelled" | "unknown";
 
@@ -23,15 +25,16 @@ export interface StageFlowProps {
   emptyText?: string;
 }
 
-export const STAGE_WORD: Readonly<Record<StageStatus, string>> = {
-  succeeded: "succeeded",
-  ran: "ran",
-  cache_hit: "cache hit",
-  failed: "failed",
-  running: "running",
-  pending: "pending",
-  cancelled: "cancelled",
-  unknown: "not recorded",
+/** The message of the word of each status. The ledger's own state names (`succeeded`, `ran`, `failed` ...) read the same in every language. */
+export const STAGE_WORD: Readonly<Record<StageStatus, MessageKey>> = {
+  succeeded: "charts.stage.word.succeeded",
+  ran: "charts.stage.word.ran",
+  cache_hit: "charts.stage.word.cache_hit",
+  failed: "charts.stage.word.failed",
+  running: "charts.stage.word.running",
+  pending: "charts.stage.word.pending",
+  cancelled: "charts.stage.word.cancelled",
+  unknown: "charts.stage.word.unknown",
 };
 
 const BOX_CLASS: Readonly<Record<StageStatus, string>> = {
@@ -100,9 +103,9 @@ interface Placed {
 }
 
 /** The words under a stage's status when it has no drawn duration: a gap's own word, or "time not recorded" (as the table says). */
-function durationLine(plotted: Plotted | null): string {
+function durationLine(plotted: Plotted | null, t: Translate): string {
   if (plotted !== null) return plotted.kind === "point" ? "" : plotted.word;
-  return "time not recorded";
+  return t("charts.stage.time_not_recorded");
 }
 
 /** The connector from one box to the next: straight inside a row, an elbow through the gap between rows when it wraps. */
@@ -143,9 +146,10 @@ function Connector({ from, to }: { from: Placed; to: Placed }) {
  * "duration not recorded"; a duration is never invented or shown as 0. Durations go through the number display.
  */
 export function StageFlow(props: StageFlowProps) {
+  const t = useT();
   const placed: Placed[] = props.stages.map((stage, index) => ({
     stage,
-    plotted: stage.seconds === null || stage.seconds === undefined ? null : plot(stage.seconds),
+    plotted: stage.seconds === null || stage.seconds === undefined ? null : plot(stage.seconds, t),
     x: MARGIN + (index % PER_ROW) * (BOX_W + GAP_X),
     y: Math.floor(index / PER_ROW) * (BOX_H + GAP_Y),
   }));
@@ -153,24 +157,25 @@ export function StageFlow(props: StageFlowProps) {
   const height = rows === 0 ? 0 : rows * BOX_H + (rows - 1) * GAP_Y + 4;
   const gaps = placed.filter((p) => p.plotted !== null && isGap(p.plotted));
 
-  const desc = `Pipeline of ${placed.length} ${placed.length === 1 ? "stage" : "stages"}, in order: ${placed
-    .map((p) => `${p.stage.label} (${STAGE_WORD[p.stage.status]})`)
-    .join(", ")}.`;
+  const desc = t(placed.length === 1 ? "charts.stage.desc.one" : "charts.stage.desc.other", {
+    n: placed.length,
+    list: placed.map((p) => `${p.stage.label} (${t(STAGE_WORD[p.stage.status])})`).join(", "),
+  });
 
   const table = (
     <DataTable
-      caption={`${props.title}: the stages`}
-      columns={["Stage", "Status", "Duration (s)"]}
+      caption={t("charts.stage.caption", { title: props.title })}
+      columns={[t("charts.stage.col.stage"), t("charts.stage.col.status"), t("charts.stage.col.duration")]}
       rows={placed.map((p) => ({
         key: p.stage.id,
         cells: [
           p.stage.label,
           <td key="s" data-stage-status={p.stage.status}>
-            {STAGE_WORD[p.stage.status]}
+            {t(STAGE_WORD[p.stage.status])}
           </td>,
           p.plotted === null ? (
             <td key="d" className="none">
-              not recorded
+              {t("charts.stage.not_recorded")}
             </td>
           ) : (
             <ValueCell key="d" plotted={p.plotted} cellKey={`${p.stage.id}:seconds`} />
@@ -183,14 +188,13 @@ export function StageFlow(props: StageFlowProps) {
   const notes = (
     <>
       <p className="hint chart-key" data-chart-key="true">
-        Check: succeeded or ran. Two squares: cache hit. Cross: failed. Triangle: running. Empty circle: pending. Slash: cancelled. Question mark: not
-        recorded.
+        {t("charts.stage.key")}
       </p>
       {gaps.length > 0 ? (
         <ul className="plain chart-gaps" data-chart-gaps="true">
           {gaps.map((p) => (
             <li key={p.stage.id}>
-              {p.stage.label}: duration {p.plotted !== null && isGap(p.plotted) ? gapText(p.plotted) : ""} (shown as words, never 0)
+              {t("charts.stage.gap_item", { label: p.stage.label, gap: p.plotted !== null && isGap(p.plotted) ? gapText(p.plotted, t) : "" })}
             </li>
           ))}
         </ul>
@@ -217,7 +221,7 @@ export function StageFlow(props: StageFlowProps) {
       })}
       {placed.map((p) => {
         const label = fitLabel(p.stage.label, BOX_W - 32, FONT);
-        const line = durationLine(p.plotted);
+        const line = durationLine(p.plotted, t);
         return (
           <g key={p.stage.id} data-stage={p.stage.id} data-status={p.stage.status}>
             <rect className={BOX_CLASS[p.stage.status]} x={p.x} y={p.y} width={BOX_W} height={BOX_H} rx={4} data-stage-box={p.stage.id} />
@@ -230,19 +234,19 @@ export function StageFlow(props: StageFlowProps) {
               {label.text}
             </Txt>
             <Txt className="chart-stage-word" x={p.x + 8} y={p.y + 38} data-stage-word={p.stage.id}>
-              {STAGE_WORD[p.stage.status]}
+              {t(STAGE_WORD[p.stage.status])}
             </Txt>
             {p.plotted !== null && p.plotted.kind === "point" ? (
               <Txt className="chart-value-small" x={p.x + 8} y={p.y + 54}>
-                <tspan data-chart-value={`${p.stage.id}:seconds`}>{shown(p.plotted.amount)}</tspan> s
+                {rich(t, "charts.stage.seconds", { value: el(shown(p.plotted.amount), <tspan data-chart-value={`${p.stage.id}:seconds`}>{shown(p.plotted.amount)}</tspan>) }).node}
               </Txt>
             ) : line === "" ? null : (
               <>
                 {p.plotted !== null && isGap(p.plotted) ? (
-                  <HatchBox x={p.x + BOX_W - 36} y={p.y + 44} width={28} height={12} label={gapText(p.plotted)} />
+                  <HatchBox x={p.x + BOX_W - 36} y={p.y + 44} width={28} height={12} label={gapText(p.plotted, t)} />
                 ) : null}
               <Txt className={"chart-gap-text"} x={p.x + 8} y={p.y + 54} data-stage-gap={p.stage.id}>
-                {p.plotted !== null && isGap(p.plotted) ? <Tip>{gapText(p.plotted)}</Tip> : null}
+                {p.plotted !== null && isGap(p.plotted) ? <Tip>{gapText(p.plotted, t)}</Tip> : null}
                 {fitLabel(line, BOX_W - 12, FONT_SMALL).text}
               </Txt>
               </>

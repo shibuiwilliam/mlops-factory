@@ -15,6 +15,8 @@ ROOT_FILES_ALLOWED = {
     "README.md",
     "CLAUDE.md",
     "DEVELOPMENT.md",
+    "ARCHITECTURE.md",  # K09: the developers' overview (dev)
+    "MLOPS_FACTORY.md",  # K09: the users' overview (user)
     "LICENSE",
     "Makefile",
     "pyproject.toml",

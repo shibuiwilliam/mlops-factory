@@ -1,7 +1,19 @@
 import { Component, type ReactNode } from "react";
+import { useT } from "../i18n/I18nProvider";
 
 interface State {
   readonly failed: boolean;
+}
+
+/** What a failed view says, in the language of the address (a class component cannot call a hook: this is its function child). */
+function ViewFailed() {
+  const t = useT();
+  return (
+    <div role="alert" className="notice notice-error" data-view-failed="true">
+      <strong>{t("shell.view_failed.title")}</strong>
+      <p>{t("shell.view_failed.body")}</p>
+    </div>
+  );
 }
 
 /**
@@ -19,14 +31,6 @@ export class ViewBoundary extends Component<{ children: ReactNode }, State> {
 
   override render(): ReactNode {
     if (!this.state.failed) return this.props.children;
-    return (
-      <div role="alert" className="notice notice-error" data-view-failed="true">
-        <strong>This screen failed to render.</strong>
-        <p>
-          The rest of the console is unaffected: the bar above still says who operations run as, and the other screens
-          work. Choose another view, or reload this page to try this one again.
-        </p>
-      </div>
-    );
+    return <ViewFailed />;
   }
 }

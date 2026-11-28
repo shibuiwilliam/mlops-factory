@@ -4,9 +4,11 @@
  * nothing here adds, averages or re-counts a value.
  */
 import type { ReactNode } from "react";
-import { Num } from "../../format";
+import { Num, formatNumber } from "../../format";
+import { useT } from "../../i18n";
 import { NO_CHART_FOR, NOT_CHARTED } from "../placement";
 import type { RowLabel } from "../adapters";
+import { el, rich } from "../rich";
 
 /** At most this many charts (or bars) are drawn from one list; the table of the screen still lists every row. */
 export const MAX_CHARTS = 6;
@@ -14,11 +16,18 @@ export const MAX_CHARTS = 6;
 export const MAX_METERS = 8;
 
 /** Said under a list of charts when the list is longer than what is drawn: the rest is in the table. */
-export function CapNote({ shown, total, what, of = "answer" }: { shown: number; total: number; what: string; of?: "answer" | "page" }) {
+export function CapNote({ shown, total, what, kind = "answer" }: { shown: number; total: number; what: string; kind?: "answer" | "page" }) {
+  const t = useT();
   if (total <= shown) return null;
   return (
     <p className="hint" data-chart-cap="true">
-      Charts: the first <Num value={shown} /> of the <Num value={total} /> {what} of this {of} are drawn; the table lists {of === "page" ? "the whole page" : "all of them"}.
+      {
+        rich(t, kind === "page" ? "charts.cap.page" : "charts.cap.answer", {
+          shown: el(formatNumber(shown), <Num value={shown} />),
+          total: el(formatNumber(total), <Num value={total} />),
+          what,
+        }).node
+      }
     </p>
   );
 }
@@ -28,9 +37,18 @@ export function CapNote({ shown, total, what, of = "answer" }: { shown: number; 
  * `total` rows in all (null: the answer does not measure its total, and that is said). A page total is never the answer's.
  */
 export function PageNote({ onPage, total, what }: { onPage: number; total: number | null; what: string }) {
+  const t = useT();
   return (
     <p className="hint" data-chart-page="true">
-      This chart covers this page only: <Num value={onPage} /> {what} of {total === null ? "an unmeasured total" : <Num value={total} />} in all. The other pages are not drawn.
+      {
+        total === null
+          ? rich(t, "charts.page_note_unmeasured", { on_page: el(formatNumber(onPage), <Num value={onPage} />), what }).node
+          : rich(t, "charts.page_note", {
+              on_page: el(formatNumber(onPage), <Num value={onPage} />),
+              what,
+              total: el(formatNumber(total), <Num value={total} />),
+            }).node
+      }
     </p>
   );
 }
@@ -41,11 +59,13 @@ export function PageNote({ onPage, total, what }: { onPage: number; total: numbe
  * drift apart. `children` are for a link to where the series is.
  */
 export function NotChartedNote({ of, children }: { of: string; children?: ReactNode }) {
+  const t = useT();
   const why = NOT_CHARTED[of] ?? NO_CHART_FOR[of];
   if (why === undefined) throw new Error(`no reason is recorded for the screen ${of}`);
   return (
     <p className="hint" data-not-charted={of}>
-      No chart here: {why}.{children === undefined ? null : <> {children}</>}
+      {t("charts.not_charted.note", { why: t(why) })}
+      {children === undefined ? null : <> {children}</>}
     </p>
   );
 }

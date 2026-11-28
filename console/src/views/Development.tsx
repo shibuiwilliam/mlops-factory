@@ -1,4 +1,5 @@
 import { useLoops } from "../api/queries";
+import { useT } from "../i18n/I18nProvider";
 import type { LoopKind } from "../api/client";
 import { CASE_NAMES } from "../components/CaseList";
 import { ErrorPanel } from "../components/ErrorPanel";
@@ -22,8 +23,12 @@ import { totalOf } from "../charts/adapters";
 
 const KINDS: readonly LoopKind[] = ["experiment", "development"];
 
+/** The name of this screen in the inventory of charts (`NOT_CHARTED`): a lookup key, not text. */
+const SCREEN = "Development";
+
 /** Development: experiment loops and development loops (state, counts, stop reason). Read-only. */
 export function Development() {
+  const t = useT();
   const page = usePageState();
   const { value: caseFilter, set: setCaseFilter, locked: caseLocked, forQuery: caseForQuery } = useCaseFilter();
   const [kindFilter, setKindFilter] = useFilter("kind", KINDS);
@@ -32,27 +37,22 @@ export function Development() {
   return (
     <section aria-labelledby="development-title">
       <Heading level={2} id="development-title" term="screen.development">
-        Development loops
+        {t("views.development.title")}
       </Heading>
-      <p className="hint">
-        Experiment loops (hypotheses and trials, bounded by their budget) and development loops (implement, check,
-        fix, at most three fixes). A counter that does not apply to a kind is not measured, not 0. Stopping a loop is
-        done on the Operations screen.
-      </p>
+      <p className="hint">{t("views.development.hint")}</p>
       <p className="hint" data-case-filter-note="true">
-        A case filter shows experiment loops of that case only: development loops belong to a task, not to a case,
-        and are hidden while a case is chosen.
+        {t("views.development.case_filter_note")}
       </p>
       <div className="filters">
         <label>
-          Kind{" "}
+          {t("views.development.kind")}{" "}
           <select
             value={kindFilter ?? ""}
             onChange={(event) => {
               setKindFilter(KINDS.find((k) => k === event.target.value));
             }}
           >
-            <option value="">all kinds</option>
+            <option value="">{t("views.development.all_kinds")}</option>
             {KINDS.map((k) => (
               <option key={k} value={k}>
                 {k}
@@ -62,7 +62,7 @@ export function Development() {
         </label>
         <InfoChip term="control.kind_filter" />{" "}
         <label>
-          Case{" "}
+          {t("views.development.case")}{" "}
           <select
             value={caseFilter ?? ""}
           disabled={caseLocked}
@@ -70,7 +70,7 @@ export function Development() {
               setCaseFilter(CASE_NAMES.find((c) => c === event.target.value));
             }}
           >
-            <option value="">all cases</option>
+            <option value="">{t("views.development.all_cases")}</option>
             {CASE_NAMES.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -85,7 +85,7 @@ export function Development() {
           {page.invalid}
         </p>
       )}
-      {query.isPending ? <p role="status">Loading the loops…</p> : null}
+      {query.isPending ? <p role="status">{t("views.development.loading")}</p> : null}
       {query.isError && data === undefined ? (
         <ErrorPanel
           error={query.error}
@@ -98,31 +98,31 @@ export function Development() {
         <>
           <FreshnessBar query={query} data={data} />
           <p data-refused-count="true">
-            Loops that could not be read:
+            {t("views.development.refused")}
             <InfoChip term="metric.refused" /> <MeasureValue measure={data.refused} />
           </p>
           {data.items === null ? (
-            <UnreadablePanel what="Loops" reason={data.total} />
+            <UnreadablePanel what={t("views.development.unreadable_what")} reason={data.total} />
           ) : data.items.length === 0 ? (
             <p className="none" data-empty="true">
-              No loop has been recorded.
+              {t("views.development.none")}
             </p>
           ) : (
             <LegendScope>
               <table className="rows" data-loops="true">
-                <caption>Loops, newest first</caption>
+                <caption>{t("views.development.caption")}</caption>
                 <thead>
                   <tr>
-                    <Col term="concept.loop">Loop</Col>
-                    <Col term="field.last_recorded_state">Last recorded state</Col>
-                    <Col term="field.stop_reason">Stopped because</Col>
-                    <Col term="metric.hypotheses">Hypotheses</Col>
-                    <Col term="metric.trials">Trials</Col>
-                    <Col term="metric.attempts">Attempts</Col>
-                    <Col term="metric.fixes">Fixes</Col>
-                    <Col term="metric.stagnation">No-improvement streak</Col>
-                    <Col term="metric.resumes">Resumes</Col>
-                    <Col term="field.times">Times</Col>
+                    <Col term="concept.loop">{t("views.development.col_loop")}</Col>
+                    <Col term="field.last_recorded_state">{t("views.development.col_state")}</Col>
+                    <Col term="field.stop_reason">{t("views.development.col_stop_reason")}</Col>
+                    <Col term="metric.hypotheses">{t("views.development.col_hypotheses")}</Col>
+                    <Col term="metric.trials">{t("views.development.col_trials")}</Col>
+                    <Col term="metric.attempts">{t("views.development.col_attempts")}</Col>
+                    <Col term="metric.fixes">{t("views.development.col_fixes")}</Col>
+                    <Col term="metric.stagnation">{t("views.development.col_stagnation")}</Col>
+                    <Col term="metric.resumes">{t("views.development.col_resumes")}</Col>
+                    <Col term="field.times">{t("views.development.col_times")}</Col>
                   </tr>
                 </thead>
                 <tbody>
@@ -132,20 +132,31 @@ export function Development() {
                         <LoopLink loopId={l.loop_id} kind={l.kind} />
                         <br />
                         {l.kind}
-                        {l.searched ? " with a parameter search" : ""} · case{" "}
-                        {l.case === null || l.case === undefined ? "not recorded" : <ResourceLink kind="case" id={l.case} />}
+                        {l.searched ? ` ${t("views.development.with_search")}` : ""} {t("views.development.case_prefix")}{" "}
+                        {l.case === null || l.case === undefined ? (
+                          t("views.development.not_recorded")
+                        ) : (
+                          <ResourceLink kind="case" id={l.case} />
+                        )}
                       </th>
                       <td>
                         <StatusBadge status={l.status} />
                       </td>
-                      <td>{l.stop_reason === null || l.stop_reason === undefined ? "not stopped" : l.stop_reason.replaceAll("_", " ")}</td>
+                      <td>
+                        {l.stop_reason === null || l.stop_reason === undefined
+                          ? t("views.development.not_stopped")
+                          : l.stop_reason.replaceAll("_", " ")}
+                      </td>
                       <td>
                         <MeasureValue measure={l.hypotheses} />
                       </td>
                       <td>
                         <MeasureValue measure={l.trials} />
                         {l.incumbent_trial === null || l.incumbent_trial === undefined ? null : (
-                          <span className="hint"> incumbent: trial {String(l.incumbent_trial)}</span>
+                          <span className="hint">
+                            {" "}
+                            {t("views.development.incumbent", { trial: String(l.incumbent_trial) })}
+                          </span>
                         )}
                       </td>
                       <td>
@@ -161,9 +172,9 @@ export function Development() {
                         <MeasureValue measure={l.resumes} />
                       </td>
                       <td>
-                        started <Time value={l.created_at} />
+                        {t("views.development.started")} <Time value={l.created_at} />
                         <br />
-                        last event <Time value={l.updated_at} />
+                        {t("views.development.last_event")} <Time value={l.updated_at} />
                       </td>
                     </tr>
                   ))}
@@ -172,9 +183,9 @@ export function Development() {
             </LegendScope>
           )}
           {data.items === null ? null : <LoopCounters loops={data.items} total={totalOf(data.total)} />}
-          <NotChartedNote of="Development" />
+          <NotChartedNote of={SCREEN} />
           <Pager
-            title="Loops"
+            title={t("views.development.pager")}
             total={data.total}
             page={page}
             maxLimit={data.max_limit}

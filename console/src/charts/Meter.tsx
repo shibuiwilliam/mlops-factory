@@ -4,6 +4,8 @@ import { CHART_WIDTH, FONT, FONT_SMALL, fitLabel, squeeze, textWidth } from "./g
 import { gapText, isGap, plot, type Datum, type Plotted } from "./types";
 import { HatchBox, Tip, Txt, ValueCell, shown } from "./ui";
 import { Num, formatNumber } from "../format";
+import { useT, type MessageKey, type Translate } from "../i18n";
+import { el, rich } from "./rich";
 
 export interface MeterItem {
   readonly id: string;
@@ -34,11 +36,11 @@ export interface MeterProps {
 
 type Condition = "within" | "near" | "over" | "no_share";
 
-const CONDITION_WORD: Readonly<Record<Condition, string>> = {
-  within: "within the limit",
-  near: "near the limit",
-  over: "over the limit",
-  no_share: "no share of the limit",
+const CONDITION_WORD: Readonly<Record<Condition, MessageKey>> = {
+  within: "charts.meter.condition.within",
+  near: "charts.meter.condition.near",
+  over: "charts.meter.condition.over",
+  no_share: "charts.meter.condition.no_share",
 };
 const FILL_CLASS: Readonly<Record<Condition, string>> = {
   within: "chart-meter-fill chart-meter-within",
@@ -62,17 +64,17 @@ interface Reading {
 }
 
 /** What is held against the limit, as a drawing's value (null: the item has no held amount, the meter is used against the limit only). */
-function heldOf(r: Reading): Plotted | null {
-  return r.item.held === undefined ? null : plot(r.item.held);
+function heldOf(r: Reading, t: Translate): Plotted | null {
+  return r.item.held === undefined ? null : plot(r.item.held, t);
 }
 
-function read(item: MeterItem, nearAt: number): Reading {
-  const used = plot(item.used);
-  const limit = plot(item.limit);
+function read(item: MeterItem, nearAt: number, t: Translate): Reading {
+  const used = plot(item.used, t);
+  const limit = plot(item.limit, t);
   if (item.unitConflict !== undefined) return { item, used, limit, share: null, condition: null };
   if (used.kind !== "point" || limit.kind !== "point") return { item, used, limit, share: null, condition: null };
   // what is held counts against the limit as much as what is committed (the ledger's remaining is limit - committed - held)
-  const held = item.held === undefined ? null : plot(item.held);
+  const held = item.held === undefined ? null : plot(item.held, t);
   if (held !== null && held.kind !== "point") return { item, used, limit, share: null, condition: null };
   const holding = held === null ? 0 : held.amount;
   if (!(limit.amount > 0) || used.amount < 0 || holding < 0) return { item, used, limit, share: null, condition: "no_share" };
@@ -82,8 +84,12 @@ function read(item: MeterItem, nearAt: number): Reading {
 }
 
 /** What the meter says in place of a condition: the unit conflict, or that a value is missing (cut to the room right of the label). */
-function noCondition(r: Reading) {
-  return fitLabel(`no condition: ${r.item.unitConflict ?? "a value is missing"}`, 180, FONT, true);
+function noConditionText(r: Reading, t: Translate): string {
+  return t("charts.meter.no_condition", { why: r.item.unitConflict ?? t("charts.meter.value_missing") });
+}
+
+function noCondition(r: Reading, t: Translate) {
+  return fitLabel(noConditionText(r, t), 180, FONT, true);
 }
 
 function unitSuffix(unit: string | undefined): string {
@@ -116,31 +122,42 @@ function Mark({ condition, x, y }: { condition: Condition; x: number; y: number 
  * no fill is drawn and no share is computed from a missing number. An over-limit fill is full and says so.
  */
 export function Meter(props: MeterProps) {
+  const t = useT();
   const nearAt = props.nearAt !== undefined && props.nearAt > 0 && props.nearAt <= 1 ? props.nearAt : 0.8;
   const readings = props.items.map((item) => {
-    const r = read(item, nearAt);
-    return { ...r, held: heldOf(r) };
+    const r = read(item, nearAt, t);
+    return { ...r, held: heldOf(r, t) };
   });
   const gaps = readings.flatMap((r) => [
-    ...(isGap(r.used) ? [{ key: `${r.item.id}:used`, text: `${r.item.label}, used: ${gapText(r.used)}` }] : []),
-    ...(r.held !== null && isGap(r.held) ? [{ key: `${r.item.id}:held`, text: `${r.item.label}, held: ${gapText(r.held)}` }] : []),
-    ...(isGap(r.limit) ? [{ key: `${r.item.id}:limit`, text: `${r.item.label}, limit: ${gapText(r.limit)}` }] : []),
+    ...(isGap(r.used) ? [{ key: `${r.item.id}:used`, text: t("charts.meter.gap_used", { label: r.item.label, gap: gapText(r.used, t) }) }] : []),
+    ...(r.held !== null && isGap(r.held) ? [{ key: `${r.item.id}:held`, text: t("charts.meter.gap_held", { label: r.item.label, gap: gapText(r.held, t) }) }] : []),
+    ...(isGap(r.limit) ? [{ key: `${r.item.id}:limit`, text: t("charts.meter.gap_limit", { label: r.item.label, gap: gapText(r.limit, t) }) }] : []),
   ]);
 
   const desc = [
-    `Meters of used against a limit: ${readings.length} ${readings.length === 1 ? "meter" : "meters"}.`,
+    t(readings.length === 1 ? "charts.meter.desc.head.one" : "charts.meter.desc.head.other", { n: readings.length }),
     ...readings.map((r) => {
-      if (r.item.unitConflict !== undefined) return `${r.item.label}: not computed, ${r.item.unitConflict}.`;
-      if (r.condition === null) return `${r.item.label}: not computed, a value is missing.`;
-      return `${r.item.label}: ${CONDITION_WORD[r.condition]}${r.share === null ? "" : `, ${formatNumber(r.share * 100)}% of the limit`}.`;
+      if (r.item.unitConflict !== undefined) return t("charts.meter.desc.not_computed", { label: r.item.label, why: r.item.unitConflict });
+      if (r.condition === null) return t("charts.meter.desc.not_computed_missing", { label: r.item.label });
+      return r.share === null
+        ? t("charts.meter.desc.condition", { label: r.item.label, condition: t(CONDITION_WORD[r.condition]) })
+        : t("charts.meter.desc.condition_share", { label: r.item.label, condition: t(CONDITION_WORD[r.condition]), share: formatNumber(r.share * 100) });
     }),
   ].join(" ");
 
   const withHeld = readings.some((r) => r.held !== null);
   const table = (
     <DataTable
-      caption={`${props.title}: used${withHeld ? " and held" : ""} against the limit`}
-      columns={["Item", "Used", ...(withHeld ? ["Held"] : []), "Limit", "Unit", withHeld ? "Share of the limit, used + held (%)" : "Share of the limit (%)", "Condition"]}
+      caption={t(withHeld ? "charts.meter.caption_held" : "charts.meter.caption", { title: props.title })}
+      columns={[
+        t("charts.table.item"),
+        t("charts.meter.col.used"),
+        ...(withHeld ? [t("charts.meter.col.held")] : []),
+        t("charts.meter.col.limit"),
+        t("charts.meter.col.unit"),
+        withHeld ? t("charts.meter.col.share_held") : t("charts.meter.col.share"),
+        t("charts.meter.col.condition"),
+      ]}
       rows={readings.map((r) => ({
         key: r.item.id,
         cells: [
@@ -149,11 +166,11 @@ export function Meter(props: MeterProps) {
           ...(r.held === null ? [] : [<ValueCell key="h" plotted={r.held} cellKey={`${r.item.id}:held`} />]),
           <ValueCell key="l" plotted={r.limit} cellKey={`${r.item.id}:limit`} />,
           <td key="n" className={r.item.unit === undefined || r.item.unit === "" ? "none" : undefined}>
-            {r.item.unit === undefined || r.item.unit === "" ? "no unit" : r.item.unit}
+            {r.item.unit === undefined || r.item.unit === "" ? t("charts.meter.no_unit") : r.item.unit}
           </td>,
           r.share === null ? (
             <td key="s" className="none">
-              not computed
+              {t("charts.meter.not_computed")}
             </td>
           ) : (
             <td key="s" data-table-value={`${r.item.id}:share`}>
@@ -161,7 +178,11 @@ export function Meter(props: MeterProps) {
             </td>
           ),
           <td key="c" data-condition={r.condition ?? "unknown"}>
-            {r.item.unitConflict !== undefined ? `unknown (${r.item.unitConflict})` : r.condition === null ? "unknown (a value is missing)" : CONDITION_WORD[r.condition]}
+            {r.item.unitConflict !== undefined
+              ? t("charts.meter.unknown", { why: r.item.unitConflict })
+              : r.condition === null
+                ? t("charts.meter.unknown_missing")
+                : t(CONDITION_WORD[r.condition])}
           </td>,
         ],
       }))}
@@ -171,13 +192,12 @@ export function Meter(props: MeterProps) {
   const notes = (
     <>
       <p className="hint chart-key" data-chart-key="true">
-        Track: the limit. Fill: the used part.{withHeld ? " Dashed outline: the held part (reserved, not yet settled); the condition counts used plus held, as the ledger's check does." : ""} Check: within the limit. Triangle: near the limit (from {formatNumber(nearAt * 100)}% of it). Cross:
-        over the limit. Dash: no share can be computed.
+        {t(withHeld ? "charts.meter.key_held" : "charts.meter.key", { near: formatNumber(nearAt * 100) })}
       </p>
       {gaps.length > 0 ? (
         <ul className="plain chart-gaps" data-chart-gaps="true">
           {gaps.map((gap) => (
-            <li key={gap.key}>{gap.text} (hatched, never 0)</li>
+            <li key={gap.key}>{t("charts.gap.hatched_never_zero", { text: gap.text })}</li>
           ))}
         </ul>
       ) : null}
@@ -203,13 +223,21 @@ export function Meter(props: MeterProps) {
         const label = fitLabel(r.item.label, 230, FONT);
         const unit = unitSuffix(r.item.unit);
         const numbersY = trackY + TRACK_H + 16;
-        // the text the numbers line prints, to know whether it fits (if not, the browser squeezes it to the track)
-        const numbersText = [
-          r.used.kind === "point" ? `used ${shown(r.used.amount)}` : `used: ${r.used.word}`,
-          r.held === null ? "" : r.held.kind === "point" ? ` + held ${shown(r.held.amount)}` : `; held: ${r.held.word}`,
-          r.limit.kind === "point" ? `${r.used.kind === "point" ? " of " : "; limit "}${shown(r.limit.amount)}${unit}` : `; limit: ${r.limit.word}`,
-          r.share === null ? "" : ` (${formatNumber(r.share * 100)}%)`,
-        ].join("");
+        const value = (name: string, amount: number) => el(shown(amount), <tspan data-chart-value={`${r.item.id}:${name}`}>{shown(amount)}</tspan>);
+        // the pieces of the numbers line, each with its plain text (to know whether the line fits: if not, the browser squeezes it to the track)
+        const usedPart = r.used.kind === "point" ? rich(t, "charts.meter.used", { value: value("used", r.used.amount) }) : { text: t("charts.meter.used_gap", { word: r.used.word }), node: t("charts.meter.used_gap", { word: r.used.word }) };
+        const heldPart =
+          r.held === null
+            ? null
+            : r.held.kind === "point"
+              ? rich(t, "charts.meter.held", { value: value("held", r.held.amount) })
+              : { text: t("charts.meter.held_gap", { word: r.held.word }), node: t("charts.meter.held_gap", { word: r.held.word }) };
+        const limitPart =
+          r.limit.kind === "point"
+            ? rich(t, r.used.kind === "point" ? "charts.meter.of_limit" : "charts.meter.limit_after_gap", { value: value("limit", r.limit.amount), unit })
+            : { text: t("charts.meter.limit_gap", { word: r.limit.word }), node: t("charts.meter.limit_gap", { word: r.limit.word }) };
+        const sharePart = r.share === null ? null : { text: ` (${formatNumber(r.share * 100)}%)`, node: <> (<tspan data-chart-value={`${r.item.id}:share`}>{formatNumber(r.share * 100)}</tspan>%)</> };
+        const numbersText = [usedPart.text, heldPart?.text ?? "", limitPart.text, sharePart?.text ?? ""].join("");
         return (
           <g key={r.item.id} data-meter={r.item.id} data-condition={r.condition ?? "unknown"}>
             <Txt className="chart-label" x={2} y={top + 14} data-label-id={r.item.id}>
@@ -218,14 +246,14 @@ export function Meter(props: MeterProps) {
             </Txt>
             {r.condition === null ? (
               <Txt className="chart-condition" x={CHART_WIDTH - 2} y={top + 14} textAnchor="end" data-no-condition={r.item.id}>
-                {noCondition(r).truncated ? <Tip>{`no condition: ${r.item.unitConflict ?? "a value is missing"}`}</Tip> : null}
-                {noCondition(r).text}
+                {noCondition(r, t).truncated ? <Tip>{noConditionText(r, t)}</Tip> : null}
+                {noCondition(r, t).text}
               </Txt>
             ) : (
               <g>
-                <Mark condition={r.condition} x={CHART_WIDTH - 2 - textWidth(CONDITION_WORD[r.condition], FONT, true) - 17} y={top + 10} />
+                <Mark condition={r.condition} x={CHART_WIDTH - 2 - textWidth(t(CONDITION_WORD[r.condition]), FONT, true) - 17} y={top + 10} />
                 <Txt className="chart-condition" x={CHART_WIDTH - 2} y={top + 14} textAnchor="end" data-condition-word={r.item.id}>
-                  {CONDITION_WORD[r.condition]}
+                  {t(CONDITION_WORD[r.condition])}
                 </Txt>
               </g>
             )}
@@ -263,39 +291,15 @@ export function Meter(props: MeterProps) {
                   y={trackY}
                   width={TRACK_W}
                   height={TRACK_H}
-                  label={`${r.item.label}: ${r.item.unitConflict ?? (isGap(r.used) ? `used ${gapText(r.used)}` : `limit ${isGap(r.limit) ? gapText(r.limit) : ""}`)}`}
+                  label={`${r.item.label}: ${r.item.unitConflict ?? (isGap(r.used) ? t("charts.meter.hatch_used", { gap: gapText(r.used, t) }) : t("charts.meter.hatch_limit", { gap: isGap(r.limit) ? gapText(r.limit, t) : "" }))}`}
                 />
               </>
             )}
             <Txt className="chart-value-small" x={2} y={numbersY} data-meter-numbers={r.item.id} {...squeeze(numbersText, FONT_SMALL, false, TRACK_W)}>
-              {r.used.kind === "point" ? (
-                <>
-                  used <tspan data-chart-value={`${r.item.id}:used`}>{shown(r.used.amount)}</tspan>
-                </>
-              ) : (
-                `used: ${r.used.word}`
-              )}
-              {r.held === null ? null : r.held.kind === "point" ? (
-                <>
-                  {" "}+ held <tspan data-chart-value={`${r.item.id}:held`}>{shown(r.held.amount)}</tspan>
-                </>
-              ) : (
-                `; held: ${r.held.word}`
-              )}
-              {r.limit.kind === "point" ? (
-                <>
-                  {r.used.kind === "point" ? " of " : "; limit "}
-                  <tspan data-chart-value={`${r.item.id}:limit`}>{shown(r.limit.amount)}</tspan>
-                  {unit}
-                </>
-              ) : (
-                `; limit: ${r.limit.word}`
-              )}
-              {r.share === null ? null : (
-                <>
-                  {" "}(<tspan data-chart-value={`${r.item.id}:share`}>{formatNumber(r.share * 100)}</tspan>%)
-                </>
-              )}
+              {usedPart.node}
+              {heldPart?.node ?? null}
+              {limitPart.node}
+              {sharePart?.node ?? null}
             </Txt>
           </g>
         );

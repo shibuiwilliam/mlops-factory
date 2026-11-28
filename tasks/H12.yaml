@@ -1,0 +1,64 @@
+# Task H12 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H12
+title: M10の土台（milestone M10・planの検査・v1ガードの更新）
+milestone: M10
+depends_on:
+- K07
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/contracts/tasks.py
+- src/mlops_factory/contracts/v1_guard.py
+- src/mlops_factory/report/coverage.py
+- contracts/schemas/v1/task.v1.schema.json
+- docs/dev/plan/m10.md
+- docs/dev/PLAN.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- tests/unit/test_h10_m8_foundation.py
+- tests/unit/test_h11_m9_foundation.py
+- tests/unit/test_docs.py
+- tests/integration/test_c03_v1_still_verifies.py
+- tests/unit/test_h12_m10_foundation.py
+- tests/unit/test_m10_plan.py
+inputs:
+- docs/dev/plan/m10.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- docs/design/17-management-console.md
+outputs:
+- taskのmilestoneにM10を許す（モデル・生成したJSON Schema・v1ガードの構造検査・回帰の集計）
+- M10のplanと、planとtaskの一致を確かめる検査
+- ADR-0074
+acceptance_scenarios:
+- id: H12-S1
+  description: M10のtaskが読め、生成したschemaと一致し、v1ガードが契約v1を変更とみなさない
+  checks:
+  - tests/unit/test_h12_m10_foundation.py
+- id: H12-S2
+  description: M10のplanの見出しとtaskが一致し、依存は定義済みで循環せず、回帰taskは全featureに依存する
+  checks:
+  - tests/unit/test_m10_plan.py
+  - tests/unit/test_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_h12_m10_foundation.py
+  - tests/unit/test_m10_plan.py
+  - tests/unit/test_docs.py
+  - tests/unit/test_h11_m9_foundation.py
+  - tests/unit/test_h10_m8_foundation.py
+  - tests/integration/test_c03_v1_still_verifies.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- M6〜M9でmilestoneを足した前例（H11）に従う。契約v1の中身は変えない（変えるのはmilestoneの列挙への追加だけ）
+- 2026-11-27に定義（ADR-0074）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/H12.json

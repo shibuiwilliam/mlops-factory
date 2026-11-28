@@ -1,6 +1,6 @@
 # Runbook：MLflow Tracking server（起動・停止・backup・照合・aliasと固定version）
 
-対象：`.factory/mlflow/`（R01、docs/dev/adr/0015-mlflow-tracking.md）。単一Macのloopback上の手順であり、HAではない。MLflowは**投影**で、jobの正本は制御台帳（`docs/user/runbooks/control-ledger.md`）。
+対象：`.factory/mlflow/`（R01）。単一Macのloopback上の手順であり、HAではない。MLflowは**投影**で、jobの正本は制御台帳（`docs/user/runbooks/control-ledger.md`）。（開発者向け：docs/dev/adr/0015-mlflow-tracking.md）
 
 | path | 内容 |
 |---|---|
@@ -33,7 +33,7 @@ uv run --frozen python -c "from mlops_factory.paths import project_paths as p; f
 - 同じportで既に自分のserverが動いていれば、そのhandleを返す（二重起動しない）。別portで動いていれば`AlreadyRunning`。
 - **portが使用中**なら`PortInUse`で失敗し、相手のプロセスには何もしない。`lsof -nP -iTCP:5001 -sTCP:LISTEN`で持ち主を確認し、他案件のものなら止めずに別portを使う。
 - `stop`はpid・開始時刻・環境変数のtokenが一致するプロセス群だけにSIGTERM→20秒→SIGKILLを送る。一致しない記録（Mac再起動後のpid再利用など）は`stale`として削除するだけで、何も停止しない。
-- 学習・負荷測定と同時に常時起動しておく必要はない（RSSは約520 MiB、ADR-0015）。liteでは使う時だけ起動する。
+- 学習・負荷測定と同時に常時起動しておく必要はない（RSSは約520 MiB）。liteでは使う時だけ起動する。（開発者向け：ADR-0015）
 
 ## MLflowが止まっていた・応答が返らなかった（X05）
 
@@ -92,4 +92,4 @@ curl -s http://127.0.0.1:5001/ajax-api/3.0/mlflow/ui-telemetry     # "disable_ui
 ps -E -p "$(python3 -c 'import json;print(json.load(open(".factory/mlflow/server.json"))["pid"])')" | tr ' ' '\n' | grep -E 'MLFLOW_DISABLE_TELEMETRY|DO_NOT_TRACK'
 ```
 
-serverとclientは`MLFLOW_DISABLE_TELEMETRY=true`・`DO_NOT_TRACK=true`で動く（`tracking/env.py`）。job executionは無効、`--dev`は使わない。パケット観測による無通信の実証はしていない（ADR-0015の限界）。
+serverとclientは`MLFLOW_DISABLE_TELEMETRY=true`・`DO_NOT_TRACK=true`で動く（`tracking/env.py`）。job executionは無効、`--dev`は使わない。パケット観測による無通信の実証はしていない。（開発者向け：ADR-0015）

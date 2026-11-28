@@ -39,6 +39,8 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 | 8 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md) | M7 の結果、測定値、限界、未解決の所見 |
 | 9 | [docs/dev/research/REPORT.md](docs/dev/research/REPORT.md) | 設計の根拠にした調査 |
 
+構成の全体像（層、依存の向き、データと証拠の流れ、状態機械、プロセスとポート、保護 path、拡張の入口、設計判断の索引）は [ARCHITECTURE.md](ARCHITECTURE.md) にあります。コードを読む前に、まずこの文書を読むと全体の地図になります。利用者に説明する全体像は [MLOPS_FACTORY.md](MLOPS_FACTORY.md) にあり、利用者向けの文書と食い違わないように、両方を合わせて直してください。
+
 文書の全体の地図は [docs/README.md](docs/README.md)、全ファイルの分類（利用・開発・共有・実行時）は [docs/dev/materials.md](docs/dev/materials.md) にあります。
 
 ## 現在の状態

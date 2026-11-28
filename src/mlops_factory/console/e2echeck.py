@@ -107,6 +107,9 @@ SPECS: tuple[str, ...] = (
     "scan.spec.ts",
     "m9.spec.ts",
     "m9-self.spec.ts",
+    "m10.spec.ts",
+    "m10-security.spec.ts",
+    "m10-self.spec.ts",
 )
 EXIT_CODES: dict[str, int] = {
     **WEBCHECK_EXIT_CODES,
@@ -181,6 +184,18 @@ LOCKED_OPERATIONS = "/operations (read-only)"
 # record (`m9-<point>`): the Project selection, the chips, the charts, the number and time formats, the light
 # theme, the resource links, Getting Started, and one real write (Y23).
 M9_POINTS: tuple[str, ...] = ("project", "chips", "charts", "format", "theme", "links", "start", "write")
+# The points of the M10 request (the console's English/Japanese switch, Y28), one network record each:
+# `m10.spec.ts` (`m10-<point>`: every screen in en, every screen in ja, the select, the browser's default
+# language, storage) and `m10-security.spec.ts` (`m10s-<point>`: storage, hostile `lang` values, the wire, the
+# screens).
+M10_POINTS: tuple[str, ...] = ("en", "ja", "switch", "default", "storage")
+M10_SECURITY_POINTS: tuple[str, ...] = ("storage", "hostile", "wire", "screens")
+# The screens each M10 spec reads per language (`i18n/<spec>-<lang>-<n>.json`) besides the navigation entries:
+# 4 Project views, one detail screen of each of 7 kinds, the error panel and the unknown route; `m10` also
+# reads the operations confirmation step and the read-only console's `/` and `/operations`; `m10s`
+# reads 2 Project views and the unknown route. A test pins these numbers to the spec files.
+I18N_LANGS: tuple[str, ...] = ("en", "ja")
+I18N_EXTRA_SCREENS: dict[str, int] = {"m10": 4 + 7 + 2 + 1 + 2, "m10s": 2 + 1}
 # The screens `m9.spec.ts` dumps under a Project (besides every view of the navigation); a test pins them.
 M9_PROJECT_ROUTES: tuple[str, ...] = (
     "/models?project=anomaly",
@@ -199,6 +214,9 @@ NET_LABELS: dict[str, tuple[str, ...]] = {
     "scan.spec.ts": tuple(f"scan-{role}" for role in SCAN_ROLES),
     "m9.spec.ts": tuple(f"m9-{point}" for point in M9_POINTS),
     "m9-self.spec.ts": (),  # (checks of the checks, on pages the test writes: no console network to record)
+    "m10.spec.ts": tuple(f"m10-{point}" for point in M10_POINTS),
+    "m10-security.spec.ts": tuple(f"m10s-{point}" for point in M10_SECURITY_POINTS),
+    "m10-self.spec.ts": (),  # (checks of the checks, on pages the test writes: no console network to record)
 }
 NET_RECORDS = sum(len(labels) for labels in NET_LABELS.values())
 # a Playwright annotation that turns a failing or skipped test into an "expected" one in the report
@@ -1188,6 +1206,98 @@ def read_network(out_dir: Path) -> dict[str, str]:
     return seen
 
 
+def read_i18n_dumps(out_dir: Path) -> dict[str, str]:
+    """The screens the M10 specs read in each language (`i18n/*.json`), as text by file name: the console
+    texts, what the browser's rules found and the visible text (scanned for canaries and tokens)."""
+    dumps = {}
+    for f in sorted((out_dir / "i18n").glob("*.json")):
+        dumps[f"i18n/{f.name}"] = f.read_text(encoding="utf-8", errors="replace")
+    return dumps
+
+
+def english_runs(text: str, minimum: int = 3) -> list[str]:
+    """The runs of `minimum` or more ASCII words in a row (a word: letters, with `'` `’` `-` inside) that are
+    separated by whitespace only. Written by walking the words, not by the browser spec's regular expression,
+    so it is a second implementation of the rule of `console/src/i18n/mixed.ts`: three words in a row are an
+    English sentence, one or two are a term."""
+    words = list(re.finditer(r"[A-Za-z][A-Za-z'’-]*", text))
+    runs: list[str] = []
+    start = 0
+    for i in range(1, len(words) + 1):
+        gap = text[words[i - 1].end() : words[i].start()] if i < len(words) else "x"
+        if gap != "" and gap.strip() == "":
+            continue  # the next word follows after whitespace only: the run goes on
+        if i - start >= minimum:
+            runs.append(text[words[start].start() : words[i - 1].end()])
+        start = i
+    return runs
+
+
+def has_japanese(text: str) -> bool:
+    """Hiragana, katakana, CJK ideographs or half-width katakana (the ranges of `mixed.ts`)."""
+    return any(
+        "\u3040" <= ch <= "\u30ff" or "\u3400" <= ch <= "\u9fff" or "\uff66" <= ch <= "\uff9f" for ch in text
+    )
+
+
+def i18n_problems(out_dir: Path) -> list[str]:
+    """The screens the M10 specs read, read again here: each screen's `<html lang>` is its language, it holds
+    text, and the console texts the browser kept hold no English sentence in `ja` (found by `english_runs`)
+    and no Japanese in `en`. The spec's own assertions are the first check; this is the second one."""
+    problems: list[str] = []
+    for f in sorted((out_dir / "i18n").glob("*.json")):
+        try:
+            page = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            problems.append(f"{f.name} is not JSON")
+            continue
+        lang, where = str(page.get("lang")), f"{page.get('spec')} {page.get('lang')} {page.get('route')}"
+        if page.get("html_lang") != lang:
+            problems.append(f"{where}: <html lang> is {page.get('html_lang')!r}")
+        if len(page.get("texts") or []) < 5 or not page.get("text"):
+            problems.append(f"{where}: the screen was read as (almost) empty")
+        for text in page.get("texts") or []:
+            if lang == "ja":
+                problems += [f"{where}: English sentence in ja: {run[:120]!r}" for run in english_runs(text)]
+            elif has_japanese(text):
+                problems.append(f"{where}: Japanese in en: {text[:120]!r}")
+    return problems
+
+
+def required_i18n(console_dir: Path, specs: tuple[str, ...] = SPECS) -> dict[tuple[str, str], int]:
+    """How many screens each (spec, language) of the M10 specs reads: the navigation (from `nav.ts`) plus the
+    extras (`I18N_EXTRA_SCREENS`). `i18n_screen_problems` compares the dumps to this."""
+    nav = len(nav_routes(console_dir))
+    need: dict[tuple[str, str], int] = {}
+    for spec, file in (("m10", "m10.spec.ts"), ("m10s", "m10-security.spec.ts")):
+        if file in specs:
+            for lang in I18N_LANGS:
+                need[(spec, lang)] = nav + I18N_EXTRA_SCREENS[spec]
+    return need
+
+
+def i18n_screen_problems(out_dir: Path, required: dict[tuple[str, str], int]) -> list[str]:
+    """Each (spec, language) in `required` wrote exactly that many screens, and nothing else wrote any."""
+    counts: dict[tuple[str, str], int] = {}
+    for f in (out_dir / "i18n").glob("*.json"):
+        try:
+            page = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        key = (str(page.get("spec")), str(page.get("lang")))
+        counts[key] = counts.get(key, 0) + 1
+    problems = [
+        f"{key[0]} read {counts.get(key, 0)} screens in {key[1]}, not the {n} its address list names"
+        for key, n in sorted(required.items())
+        if counts.get(key, 0) != n
+    ]
+    problems += [
+        f"{key[0]} wrote screens in {key[1]}, which this run does not expect"
+        for key in sorted(set(counts) - set(required))
+    ]
+    return problems
+
+
 def nav_routes(console_dir: Path) -> tuple[str, ...]:
     """The routes of the console's navigation, read from `src/nav.ts` (a view added there is required)."""
     text = (console_dir / "src" / "nav.ts").read_text(encoding="utf-8")
@@ -1463,12 +1573,15 @@ def run_console_e2e(
             forbidden = project.secrets()
             texts = {
                 **read_dumps(out_dir),
+                **read_i18n_dumps(out_dir),
                 **read_network(out_dir),
                 "console.log": console.raw_output(),
                 "console-read-only.log": read_only.raw_output(),
             }
             report.problems += scan_texts(texts, forbidden)
             report.problems += dump_problems(out_dir, required=required_dumps(console_dir, SPECS))
+            report.problems += i18n_problems(out_dir)
+            report.problems += i18n_screen_problems(out_dir, required_i18n(console_dir, SPECS))
             report.problems += network_problems(out_dir, minimum_files=NET_RECORDS, labels=net_labels(SPECS))
         finally:
             if read_only is not None:

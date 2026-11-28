@@ -1,8 +1,15 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
-import { OPTIMISM_NOTICE } from "./Search";
+import { createApiClient, json, QUIET_POLLING, renderApp, scriptedFetch } from "../testing";
+import { describeFindings, scanFiles } from "../i18n/scan";
+import { englishSentences, japaneseTexts } from "../i18n/mixed";
+import { CATALOG_OF, placeholdersOf } from "../i18n/translate";
 import { loops, measured, notMeasured, readRoutes, search, searches } from "../testFixtures";
+
+/** The sentence as the screen shows it in English (written out here, so a change of the message is seen). */
+const OPTIMISM_NOTICE =
+  "The value chosen by the search is optimistic: it is the best of many dev tries, so it overstates what the " +
+  "model will do. It is a dev result, never an acceptance result, and no acceptance (holdout) value is shown here.";
 
 function open(over = {}, path = "/search") {
   const { fetch, calls } = scriptedFetch(readRoutes(over));
@@ -220,5 +227,170 @@ describe("Search", () => {
     expect(notice().textContent).toBe(OPTIMISM_NOTICE);
     expect(document.querySelector("[data-search]")).toBeNull();
     expect(loops()).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------- Y29: both languages
+
+type Language = "en" | "ja";
+
+/** A full search (ranges, trials, a failed trial with a reason, a stopped study that is too large), a bare one (nothing stopped, nothing adopted) and an unreadable one. */
+function answer() {
+  const full = search({
+    trials_truncated: true,
+    adopted_chain: [1, 3],
+    study: { db: "too_large", refusal: "corrupt_db", studies: measured("studies", 1), db_trials: measured("db_trials", 3) },
+  });
+  const bare = search({
+    loop_id: "exploop-req-forecast-2",
+    stop_reason: null,
+    best_trial: null,
+    incumbent_trial: null,
+    adopted_chain: [],
+    ranges: [],
+    trials: [],
+    sampler: null,
+    seed: null,
+  });
+  const unreadable = search({ loop_id: "exploop-req-forecast-3", integrity: "unreadable", status: "unreadable" });
+  return searches([full, bare, unreadable]);
+}
+
+function render(locale: Language, over = {}, path = "/search") {
+  const { fetch } = scriptedFetch(readRoutes({ "GET /api/tuning": () => json(200, answer()), ...over }));
+  return renderApp(createApiClient(fetch), path, QUIET_POLLING, { locale });
+}
+const message = (language: Language, key: string): string => CATALOG_OF[language][key] ?? `MISSING ${key}`;
+/** The answer is on the screen: the trials of the first search are listed. */
+const ready = (container: Element) =>
+  waitFor(() => {
+    expect(container.querySelector("table[data-trials]")).not.toBeNull();
+  });
+const englishOnlyTexts = () =>
+  Object.keys(CATALOG_OF.en)
+    .filter((k) => k.startsWith("views.search."))
+    .filter((k) => placeholdersOf(message("en", k)).length === 0 && message("en", k).split(" ").length >= 3 && message("ja", k) !== message("en", k))
+    .map((k) => message("en", k));
+
+/** What the screen itself writes in this state (the keys of this view that it shows). */
+const SHOWN = [
+  "views.search.optimistic_notice",
+  "views.search.case",
+  "views.search.all_cases",
+  "views.search.count",
+  "views.search.refused",
+  "views.search.ranges.none",
+  "views.search.ranges.col_points",
+  "views.search.trials.none",
+  "views.search.trials.col_dev_value",
+  "views.search.trials.col_marks",
+  "views.search.trials.flag_best",
+  "views.search.trials.flag_adopted",
+  "views.search.card.unreadable",
+  "views.search.card.status_basis_value",
+  "views.search.card.stopped_because",
+  "views.search.card.not_stopped",
+  "views.search.card.trials_truncated",
+  "views.search.card.best_value",
+  "views.search.card.adopted_chain",
+  "views.search.card.none_adopted",
+  "views.search.card.study_not_scanned",
+  "views.search.card.study_refused",
+  "views.search.card.study_studies",
+  "views.search.card.study_trials",
+];
+
+describe("Search in both languages (Y29)", () => {
+  it("English: the existing texts, and no Japanese in the view", async () => {
+    const { container } = render("en");
+    await ready(container);
+    for (const key of SHOWN) expect(container.textContent).toContain(message("en", key));
+    expect(screen.getByRole("heading", { name: "Parameter search" })).toBeTruthy();
+    expect(container.textContent).toContain("Searched ranges of exploop-req-forecast-1");
+    expect(container.textContent).toContain("; the incumbent is trial 3");
+    expect(container.textContent).toContain("trial 1 then trial 3");
+    expect(container.textContent).toContain("proposal 0 (closed)");
+    expect(container.textContent).toContain("(loop trial 1)");
+    expect(japaneseTexts(container.querySelector("main") as HTMLElement)).toEqual([]);
+  });
+
+  it("Japanese: the view's own texts are Japanese and none of its English texts is left", async () => {
+    const { container } = render("ja");
+    await ready(container);
+    for (const key of SHOWN) expect(container.textContent).toContain(message("ja", key));
+    expect(screen.getByRole("heading", { name: "パラメータ探索" })).toBeTruthy();
+    expect(container.textContent).toContain("exploop-req-forecast-1 の探索範囲");
+    expect(container.textContent).toContain("。現時点の最良は試行 3 です");
+    expect(container.textContent).toContain("試行 1 → 試行 3");
+    expect(container.textContent).toContain("提案 0（終了）");
+    for (const english of englishOnlyTexts()) expect(container.textContent).not.toContain(english);
+  });
+
+  it("the notice about optimistic values is in Japanese too, whatever the answer is (loading, failed, empty)", async () => {
+    const notice = message("ja", "views.search.optimistic_notice");
+    const loading = render("ja", { "GET /api/tuning": () => new Promise<Response>(() => undefined) });
+    expect(loading.container.querySelector("[data-testid='optimism-notice']")?.textContent).toBe(notice);
+    expect(loading.container.textContent).toContain(message("ja", "views.search.loading"));
+    loading.unmount();
+    const empty = render("ja", { "GET /api/tuning": () => json(200, searches([])) });
+    await waitFor(() => {
+      expect(empty.container.querySelector("[data-empty]")?.textContent).toBe(message("ja", "views.search.empty"));
+    });
+    expect(empty.container.querySelector("[data-testid='optimism-notice']")?.textContent).toBe(notice);
+    empty.unmount();
+    const failed = render("ja", { "GET /api/tuning": () => json(503, { error: "searches_unavailable", reasons: [] }) });
+    await waitFor(() => {
+      expect(failed.container.querySelector("[role='alert']")).not.toBeNull();
+    });
+    expect(failed.container.querySelector("[data-testid='optimism-notice']")?.textContent).toBe(notice);
+  });
+
+  it("the values are the same in both languages: loop ids, trial numbers, parameter paths, settings, decisions", async () => {
+    const values = async (locale: Language) => {
+      const { container, unmount } = render(locale);
+      await ready(container);
+      const seen = {
+        cards: Array.from(container.querySelectorAll("article[data-search]")).map((c) => c.getAttribute("data-search")),
+        trials: Array.from(container.querySelectorAll("tr[data-trial]")).map((r) => `${r.getAttribute("data-trial")}:${r.getAttribute("data-best")}:${r.getAttribute("data-decision")}`),
+        params: Array.from(container.querySelectorAll("[data-param]")).map((p) => p.getAttribute("data-param")),
+        paramTexts: Array.from(container.querySelectorAll("[data-param]")).map((p) => p.textContent),
+        ranges: Array.from(container.querySelectorAll("table[data-ranges] tbody tr")).map((r) => Array.from(r.querySelectorAll("td")).slice(0, 2).map((c) => c.textContent)),
+        links: Array.from(container.querySelectorAll("a[data-resource-kind]")).map((a) => (a.getAttribute("href") ?? "").replace(/[?&]lang=ja/, "")),
+        stopReason: container.querySelector("[data-stop-reason]")?.textContent,
+        trialCount: container.querySelector("[data-trial-count]")?.getAttribute("data-trial-count"),
+      };
+      unmount();
+      return seen;
+    };
+    const en = await values("en");
+    const ja = await values("ja");
+    expect(en.cards).toHaveLength(3);
+    expect(en.trials).toEqual(["0:false:kept", "1:false:none", "2:true:adopted"]);
+    expect(en.paramTexts[0]).toBe("train.hgb.max_iter = 100");
+    expect(en.stopReason).toBe("trial cap");
+    expect(ja).toEqual(en);
+  });
+
+  // EXPECTED TO HOLD ONLY AFTER Y25 (components), Y26 (the other views) and Y30 (charts) are done: this view puts shared
+  // components (the column heads, facts, status badges, the pager, the sources, the trials chart) on the screen, so an
+  // English sentence from one of them shows here until those tasks have moved their texts. It is the whole-screen check
+  // of ADR-0074 decision 2 (c); the orchestrator runs it at verify time, after all of them finished. Not skipped.
+  it("Japanese: the whole screen has no English sentence outside an identifier", async () => {
+    const { container } = render("ja");
+    await ready(container);
+    expect(englishSentences(container)).toEqual([]);
+  });
+});
+
+describe("Search texts are in the catalog (Y29)", () => {
+  it("no text is written into the source", () => {
+    expect(describeFindings(scanFiles(["src/views/Search.tsx"]))).toBe("");
+  });
+
+  it("English and Japanese have the same keys and the same placeholders", () => {
+    const keys = (language: Language) => Object.keys(CATALOG_OF[language]).filter((k) => k.startsWith("views.search.")).sort();
+    expect(keys("en").length).toBeGreaterThan(50);
+    expect(keys("ja")).toEqual(keys("en"));
+    for (const key of keys("en")) expect([...placeholdersOf(message("ja", key))].sort()).toEqual([...placeholdersOf(message("en", key))].sort());
   });
 });

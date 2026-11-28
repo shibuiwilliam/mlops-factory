@@ -1,0 +1,60 @@
+# Task Y28 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y28
+title: 実ブラウザ検査・security検査（M10：コンソールの英日切替）
+milestone: M10
+depends_on:
+- Y25
+- Y26
+- Y27
+- Y29
+- Y30
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/e2e/**
+- tests/security/test_y28_console_i18n.py
+- tests/integration/test_y28_console_i18n_e2e.py
+- src/mlops_factory/console/e2echeck.py
+inputs:
+- docs/dev/plan/m10.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- docs/design/17-management-console.md
+outputs:
+- 実ブラウザ（chromium）で全画面をen・jaで巡回するe2e（英語の文・日本語の混入、切替、URL、html lang、再読込）
+- securityの検査（保存先、不正なlang、応答・要求にlangが無い、生データ・秘密・tokenが無い）
+acceptance_scenarios:
+- id: Y28-S1
+  description: 全画面をen・jaで巡回し、jaに英語の文が識別子の外に出ず、enに日本語が出ない。プルダウン・再読込・戻る・内部リンクでlangが保たれ、<html lang>が替わる。コンソールのエラー・外部originへの要求が無い。navigator.languageがjaで既定がja
+  checks:
+  - tests/integration/test_y28_console_i18n_e2e.py
+- id: Y28-S2
+  description: 言語の選択がブラウザ保存に書かれない（Getting Startedの帯の印を除く）。不正・長い・markupのlangで画面が壊れず反映されない。backendの応答・APIの要求にlangが無い。生データ・秘密・tokenが無い
+  checks:
+  - tests/security/test_y28_console_i18n.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_y28_console_i18n_e2e.py
+  - tests/security/test_y28_console_i18n.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+- name: factory console-e2e
+  kind: factory
+  args:
+  - console-e2e
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 実行した範囲だけ「確認した」と書く（Firefox・WebKitは未確認）
+evidence_refs:
+- tasks/evidence/Y28.json

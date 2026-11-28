@@ -386,7 +386,7 @@ def break_source(copy: Path, rel: str, old: str, new: str) -> None:
         (
             "an unreadable value is shown as nothing",
             "datetime.ts",
-            'text: `invalid date: ${raw.trim() === "" ? "(empty)" : raw}`',
+            'text: t("format.time.invalid", { raw: shown })',
             'text: ""',
             ("datetime.test.ts", "components.test.tsx"),
         ),

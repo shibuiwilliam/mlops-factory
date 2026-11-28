@@ -8,7 +8,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 対象のケース | **`anomaly` と `forecast` だけ**。他のケースに実行すると、`case_not_supported`（終了 64）で拒否されます（◎ `tests/integration/test_n02_tuning_loop.py`） |
+| 対象のケース | **`anomaly` と `forecast` だけ**。他のケースに実行すると、`case_not_supported`（終了 64）で拒否されます（◎ 試験で確認）（開発者向け：`tests/integration/test_n02_tuning_loop.py`） |
 | 探す範囲 | 各ケースの実験の契約（`contracts/cases/<case>/`）で許された範囲だけ。人が決める値（アラート率の上限、損失の仮定、`ham_fpr_cap` など）、禁止された列、目的変数、ラベル、ID は探せません |
 | 目的の値 | dev の検証分割での主指標（評価器が再計算した値）。**受入データ（holdout）は使いません** |
 | 試行の上限 | 1 つの改善要求あたり、profile ごとの上限：`lite` 3、`standard` 8、`extended` 12。上限は探索のために変えません |
@@ -16,6 +16,10 @@
 | 同時実行 | 学習は一度に 1 件。各試行は 1 つの pipeline（Temporal の workflow）として実行され、その中で workspace ごとの dev server を起動して止めます |
 
 ## 2. 実行
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「anomaly の探索を、決定的な提案者で、試行の上限を小さくして回して。終わったら、終了コードと、現職を維持したか採用があったかを報告して。」
 
 ```bash
 uv run factory tune run anomaly --request req-anomaly-tune-1
@@ -44,6 +48,10 @@ uv run factory tune run forecast --request req-forecast-tune-1 --profile lite --
 
 ## 3. 状態と記録を見る
 
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「その探索の状態と試行の記録を読んで、試行の数、停止の理由、dev の値に『楽観的』と表示されたかを報告して。探索の値を成果として単独で書かないこと。」
+
 ```bash
 uv run factory tune status --request req-anomaly-tune-1      # 最新の loop と study の DB の検査
 uv run factory tune records --request req-anomaly-tune-1     # 型のある試行の記録（台帳から。study は作業用）
@@ -57,6 +65,10 @@ uv run factory tune report --request req-anomaly-tune-1      # 報告（JSON）�
 - 停止の理由（改善の停滞、上限、取消）。
 
 ### 再現の検査
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+型：「探索の再現の検査をして、終了コードと、その意味（一致・不一致・再現できない）を報告して。不一致や再現できないを成功と書かないこと。」
 
 ```bash
 uv run factory tune report --request req-anomaly-tune-1 --reproduce
@@ -78,7 +90,7 @@ uv run factory tune report --request req-anomaly-tune-1 --reproduce
 - 試行がすべて `failed`（例：`evidence_insufficient`）でも、値が無いので終了 2 になります（○：fixture で 3 試行とも failed）。
 - 終了 0（一致）の経路は、関数の呼出しによるテスト（N03・Q05）で確かめました。同じ seed は一致（終了 0）、別の seed は `not_reproducible`（終了 2）でした。**実機の記録では、CLI で終了 0 を出す経路は確かめていません。** 利用者の CLI で、実データの試行に対して一致を確かめた記録もありません（△）。
 
-確認：◎ 同じ seed で一致（終了 0）、別の seed で `not_reproducible`（終了 2）、記録の改竄で不一致（終了 1）を、`tests/integration/test_n03_tuning_evidence.py`（19 件）と Q05 の実測で確認。◎ `tune status` と `tune records` は `test_n02_tuning_loop.py` が CLI の app で実行（loop の要約と study の検査、型付きの試行の記録）。
+確認：◎ 同じ seed で一致（終了 0）、別の seed で `not_reproducible`（終了 2）、記録の改竄で不一致（終了 1）を、試験（19 件）と Q05 の実測で確認。◎ `tune status` と `tune records` は試験が CLI の app で実行（loop の要約と study の検査、型付きの試行の記録）。（開発者向け：`tests/integration/test_n03_tuning_evidence.py`、`tests/integration/test_n02_tuning_loop.py`）
 
 ## 4. 探索の結果を使うときの注意
 

@@ -260,7 +260,7 @@ def test_s2_the_search_screen_shows_the_notice_in_every_state(vitest: list[dict[
 def test_s2_the_search_screen_puts_the_notice_before_and_outside_the_data() -> None:
     """The notice is rendered by the view itself, before the answer is looked at, so no state can hide it."""
     text = (SRC / "views" / "Search.tsx").read_text(encoding="utf-8")
-    notice = text.index("{OPTIMISM_NOTICE}")
+    notice = text.index("{t(OPTIMISM_NOTICE_KEY)}")
     assert notice < text.index("query.isPending") < text.index("data === undefined ? null")
     assert "optimistic" in text[text.index("export const OPTIMISM_NOTICE") : notice]
     # the screen reads no holdout or acceptance value and has no name for one

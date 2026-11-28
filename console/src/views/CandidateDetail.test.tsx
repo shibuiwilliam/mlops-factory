@@ -1,5 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { DIGEST_A, DIGEST_B, candidate, candidateItem, notMeasured, readRoutes } from "../testFixtures";
 
@@ -67,4 +69,62 @@ describe("CandidateDetail", () => {
       expect(document.querySelector("[role='alert'][data-kind='unavailable']")).not.toBeNull();
     });
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const path = `/models/${fx.DIGEST_A}`;
+const answer = (over: Parameters<typeof fx.candidate>[1]) => ({
+  [`GET /api/candidates/${fx.DIGEST_A}`]: () => json(200, fx.candidate(fx.candidateItem(), over)),
+});
+const states: readonly ScreenState[] = [
+  {
+    name: "the candidate with its release records and permits",
+    routes: fx.readRoutes(
+      answer({ releases: [fx.releaseRow()], releases_more: true, permits: [fx.permitRow()], permits_more: true }),
+    ),
+    ready: ["[data-not-charted='CandidateDetail']", "[data-more='true']"],
+    expected: [
+      "views.candidate_detail.title",
+      "views.candidate_detail.trail_models",
+      "views.candidate_detail.trials_link",
+      "views.candidate_detail.releases_title",
+      "views.candidate_detail.releases_caption",
+      "views.candidate_detail.releases_more",
+      "views.candidate_detail.permits_title",
+      "views.candidate_detail.permits_caption",
+      "views.candidate_detail.permits_more",
+    ],
+  },
+  {
+    name: "no release record and no permit",
+    routes: fx.readRoutes(answer({})),
+    ready: ["[data-empty='true']"],
+    expected: ["views.candidate_detail.releases_none", "views.candidate_detail.permits_none"],
+  },
+  {
+    name: "the release records and permits could not be read",
+    routes: fx.readRoutes(answer({ releases: null, permits: null })),
+    ready: ["[data-unreadable='true']"],
+    expected: ["views.candidate_detail.releases_unreadable", "views.candidate_detail.permits_unreadable"],
+  },
+  {
+    name: "an identifier that is not a digest",
+    path: "/models/not-a-digest",
+    routes: fx.readRoutes(),
+    ready: ["[data-kind='invalid']"],
+    expected: [
+      "views.candidate_detail.title",
+      "views.candidate_detail.trail_models",
+      "views.candidate_detail.not_a_digest",
+      "views.candidate_detail.invalid",
+    ],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "CandidateDetail",
+  sources: ["src/views/CandidateDetail.tsx"],
+  prefix: "views.candidate_detail.",
+  path,
+  states,
 });

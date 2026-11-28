@@ -1,4 +1,5 @@
 import { InfoChip } from "../components/InfoChip";
+import { useT } from "../i18n/I18nProvider";
 import { useSelection } from "./useScope";
 
 /**
@@ -8,11 +9,12 @@ import { useSelection } from "./useScope";
  * (An operation never reads the selection: this is only the words, so the person does not take it for a project's own.)
  */
 export function NotProjectScoped({ what }: { what: (project: string) => string }) {
+  const t = useT();
   const { project } = useSelection();
   if (project === undefined) return null;
   return (
     <p className="notice notice-info scope-note scope-global" role="note" data-scope-reach="true" data-project={project}>
-      <strong>全体の情報（Projectで絞られません） / Global: not filtered by Project.</strong> {what(project)}
+      <strong>{t("scope.global_period")}</strong> {what(project)}
       <InfoChip term="concept.scope_global" />
     </p>
   );
@@ -20,11 +22,12 @@ export function NotProjectScoped({ what }: { what: (project: string) => string }
 
 /** The compact form for the banner that is on every page. */
 export function KillSwitchScope() {
+  const t = useT();
   const { project } = useSelection();
   if (project === undefined) return null;
   return (
     <p className="killswitch-scope" data-scope-reach="kill-switch" data-project={project}>
-      Global: the kill switch is not filtered by Project ({project} is selected; it applies to every project).
+      {t("scope.kill_switch", { project })}
       <InfoChip term="concept.scope_global" />
     </p>
   );

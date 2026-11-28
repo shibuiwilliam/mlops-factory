@@ -1,0 +1,69 @@
+# Task K08 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K08
+title: 利用者向けの文書をClaude Code中心に改める（Claude Codeが主、CLIが補助）
+milestone: M10
+depends_on:
+- Y28
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- README.md
+- docs/README.md
+- docs/user/guides/getting-started.md
+- docs/user/guides/samples.md
+- docs/user/guides/advanced.md
+- docs/user/guides/console.md
+- docs/user/guides/tuning.md
+- docs/user/guides/cases/*.md
+- docs/user/runbooks/*.md
+- tests/unit/test_k08_m10_docs.py
+- tests/unit/test_k05_m7_docs.py
+- tests/unit/test_k06_m8_docs.py
+- tests/unit/test_k07_m9_docs.py
+- docs/dev/handoff/**
+inputs:
+- docs/dev/plan/m10.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- docs/design/17-management-console.md
+- docs/user/guides/getting-started.md
+- README.md
+- CLAUDE.md
+- .claude/agents/factory-implementer.md
+outputs:
+- README・getting-started・手順書をADR-0074 決定1に従って改めた版（Claude Codeが主、CLIが補助。人の操作は人が行う。依頼文の例は型と明記）
+- コンソールの言語切替の説明
+acceptance_scenarios:
+- id: K08-S1
+  description: README・getting-startedの冒頭でClaude Codeを主な入口と述べ、CLIを補助と述べる。「Claude Codeは任意」の古い記述が残らない。人の操作（permit・token・actor-add）をClaude
+    Codeに任せない記述が残る。確認の印の定義とCLIの終了コードの表が残る
+  checks:
+  - tests/unit/test_k08_m10_docs.py
+- id: K08-S2
+  description: リンクが解決し、利用者向けの文書は開発者向けの文書を「開発者向け」と書いた行でしか参照しない。件数・所要秒が証拠と一致する（K05〜K07の検査）
+  checks:
+  - tests/unit/test_k08_m10_docs.py
+  - tests/unit/test_k05_m7_docs.py
+  - tests/unit/test_k06_m8_docs.py
+  - tests/unit/test_k07_m9_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k08_m10_docs.py
+  - tests/unit/test_k05_m7_docs.py
+  - tests/unit/test_k06_m8_docs.py
+  - tests/unit/test_k07_m9_docs.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- プロンプトの例は書き方の型で、Claude Codeの応答を保証しない（実Claudeの記録が無い限り確認していない）。確認の印を付けない
+- ADR-0071・0072の原文はSHA-256で固定されている。触れない
+evidence_refs:
+- tasks/evidence/K08.json

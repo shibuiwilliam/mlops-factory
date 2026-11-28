@@ -1,0 +1,398 @@
+{
+  "field.row": {
+    "term": "Row",
+    "meaning": "One pair of a section and a kind (family) of the dashboard. The unit of a value's source.",
+    "reading": "The row heading shows the section, the kind and the provenance (other than live).",
+    "caution": "The order of rows is not importance. A row with a refused mark contains values that could not be verified."
+  },
+  "field.dimensions": {
+    "term": "Dimensions",
+    "meaning": "The dimensions that identify the row (case, release, candidate and so on). A value is one of a digest, a time, an identifier or a word of the vocabulary.",
+    "reading": "The chip beside the name of a dimension lets you read the meaning of each.",
+    "caution": "Sentences written by a person or a client are not included. A word that is not in the vocabulary is shown as a string mark (text-sha256)."
+  },
+  "field.values": {
+    "term": "Values",
+    "meaning": "The measured values that belong to the row. Each has a state (measured, not measured, refused), a unit and a source.",
+    "reading": "The metric name, state, value, sample size (n) and marks of simulated or estimated are lined up.",
+    "caution": "A value that is not measured or refused is not 0. The value column is never empty either (a reason is shown)."
+  },
+  "field.source": {
+    "term": "Source",
+    "meaning": "The identifier of a value's source (beginning with src-). It is decided from the content.",
+    "reading": "The same source is listed only once.",
+    "caution": "The identifier is a short mark of the source's content, not the content itself."
+  },
+  "field.source_kind": {
+    "term": "Source kind",
+    "meaning": "The kind of the source: a ledger row, event or table, file, document, directory.",
+    "reading": "`ledger_event` is one event of the ledger, `document` is a stored document.",
+    "caution": "The kind shows only the form of the source, not the reliability of its content."
+  },
+  "field.table_or_path": {
+    "term": "Table or path",
+    "meaning": "The ledger table name of the source, or a relative path inside the project.",
+    "reading": "A path is limited to directory names of a fixed range, and to files named by digest, contracts and Model Cards.",
+    "caution": "An arbitrary path or an external URL is not included."
+  },
+  "field.digest": {
+    "term": "Digest",
+    "meaning": "An identifier of SHA-256 computed from the content. Only the first few digits are shown, and the whole can be taken with copy.",
+    "reading": "The same content gives the same digest. A different one is a different thing.",
+    "caution": "A digest is used for identification and confirming a match; it does not show the correctness or quality of the content."
+  },
+  "field.rows": {
+    "term": "Rows",
+    "meaning": "The number of rows of the source. The number of rows in the range that was counted.",
+    "reading": "If unknown, the rows have not been counted.",
+    "caution": "A large number of rows does not show that a value is more reliable."
+  },
+  "field.present": {
+    "term": "Present",
+    "meaning": "Whether the source existed when it was looked for.",
+    "reading": "No means it was looked for and not found.",
+    "caution": "A value of a source that does not exist does not become measured; it becomes not measured with a reason."
+  },
+  "field.integrity": {
+    "term": "Integrity",
+    "meaning": "Whether the stored candidate document matches its digest and can be read: verified, digest mismatch, unreadable.",
+    "reading": "If verified, the stored bytes match the digest.",
+    "caution": "It is a confirmation of a match, not the quality of the candidate or an evaluation result. The content of one that does not match is not shown."
+  },
+  "field.case": {
+    "term": "Case",
+    "meaning": "The case the row belongs to (anomaly, fraud, forecast, recommendation, vision, nlp).",
+    "reading": "The contract, split and primary metric differ for each case.",
+    "caution": "Even for the same word, a different case means different data and a different metric."
+  },
+  "field.model_id": {
+    "term": "Model id",
+    "meaning": "The model name of the candidate. The name of the case's baseline model or comparison model.",
+    "reading": "It is in a separate column from the Registry name.",
+    "caution": "A name is an identification and does not necessarily show the kind or performance of the model."
+  },
+  "field.schema_version": {
+    "term": "Schema version",
+    "meaning": "The version of the candidate document (candidate.v1, candidate.v2).",
+    "reading": "v1 is the candidate of M5 and does not record the inference backend. v2 records it.",
+    "caution": "An old version does not show that the candidate cannot be used. A v1 candidate can be verified as v1."
+  },
+  "field.registry": {
+    "term": "Registry",
+    "meaning": "The model name and version in the MLflow Registry.",
+    "reading": "The numeric version and the artifact's digest are fixed and used.",
+    "caution": "A Registry alias is a mutable reference and is not used at deployment."
+  },
+  "field.case_and_model": {
+    "term": "Case and model",
+    "meaning": "A field that gathers the candidate's case, model name and candidate document version.",
+    "reading": "They appear in the order case, model, schema.",
+    "caution": "An empty item appears as not provided."
+  },
+  "field.contract": {
+    "term": "Contract",
+    "meaning": "The kind of contract tied to a case: autonomy, business, data, deployment, evaluation, experiment.",
+    "reading": "Each contract shows its version and digest.",
+    "caution": "A contract is fixed by a person. It cannot be edited from here."
+  },
+  "field.role": {
+    "term": "Role",
+    "meaning": "The role of the operating actor (for example reviewer, model_operator, factory_admin).",
+    "reading": "For each role, the operations it can do are decided by the operation policy.",
+    "caution": "When the actor's role is agent or service, the console disables operations. However, an agent's process calling the API directly is not stopped by this role check."
+  },
+  "field.operations_state": {
+    "term": "Operations (open or read-only)",
+    "meaning": "A field that shows whether operations are open or read-only.",
+    "reading": "If open, operations are run in the name of the operating actor. If disabled, the reason is on the operations screen.",
+    "caution": "Open shows that anyone can operate, with no login. It does not mean that it is protected or approved."
+  },
+  "field.release_operations_active": {
+    "term": "Release operations active",
+    "meaning": "The number of deployment operations in progress.",
+    "reading": "0 means that the ledger has no operation in progress. If it cannot be read, a reason is shown, not 0.",
+    "caution": "The number is the ledger's record."
+  },
+  "field.kill_switch_state": {
+    "term": "State (kill switch)",
+    "meaning": "Whether the kill switch is set now (set) or cleared (clear).",
+    "reading": "When unknown, it is shown as unknown, not as clear.",
+    "caution": "Clear shows only that there is no stop mark; it does not mean that the system is normal."
+  },
+  "field.at": {
+    "term": "At",
+    "meaning": "The time at which the result of an operation was recorded.",
+    "reading": "Shown in the browser's time zone.",
+    "caution": "The recorded time, not necessarily the time at which the operation took effect."
+  },
+  "field.target": {
+    "term": "Target",
+    "meaning": "The target of an operation (the identifier of a job, workflow, item and so on).",
+    "reading": "It appears only when the result row has a target.",
+    "caution": "The content of the target is not shown."
+  },
+  "field.result": {
+    "term": "Result",
+    "meaning": "The kind of result of an operation.",
+    "reading": "Done and already done are different. Already done means it was already in that state.",
+    "caution": "The result is a record of the state at that point. It may change later."
+  },
+  "field.jobs_handled": {
+    "term": "Active jobs handled",
+    "meaning": "For Stop, the number of active jobs it tried to stop.",
+    "reading": "Jobs that the ledger shows as its own are stopped, and the others are recorded as lost.",
+    "caution": "The number is the count handled, not a confirmation that they stopped."
+  },
+  "field.reason_text": {
+    "term": "Reason (free text)",
+    "meaning": "A short single line entered as the reason for an operation. 3 to 200 characters. It is left in the audit log.",
+    "reading": "Write it so that the basis of the judgement can be read later.",
+    "caution": "Do not put in message text, labels or secrets."
+  },
+  "field.job_id": {
+    "term": "Job id",
+    "meaning": "The identifier of a ledger job: job- followed by 16 hexadecimal digits.",
+    "reading": "Look for it under Jobs on the Ledger screen.",
+    "caution": "The id is an identifier, not the content of the job."
+  },
+  "field.workflow_id": {
+    "term": "Workflow id",
+    "meaning": "The identifier of a pipeline workflow: pipeline-case name-number.",
+    "reading": "Look for it on the Pipelines screen.",
+    "caution": "The same id is the same workflow."
+  },
+  "field.item_id": {
+    "term": "Item id",
+    "meaning": "The identifier of a review item: ri- followed by 24 hexadecimal digits.",
+    "reading": "On the review screen (:8200), first open the item and check it.",
+    "caution": "The id is an identifier, not the item's input or label."
+  },
+  "field.expected_revision": {
+    "term": "Revision you saw",
+    "meaning": "The revision of the item that you saw on the screen. A new item is 0.",
+    "reading": "If the revision does not match, the decision is refused.",
+    "caution": "A check to avoid overwriting when someone else decided first."
+  },
+  "field.review_decision": {
+    "term": "Decision",
+    "meaning": "The decision on a review item: hold or reject.",
+    "reading": "Hold leaves it in the queue; reject removes it from the labeling queue.",
+    "caution": "From this console, correcting or assigning labels and approval cannot be done."
+  },
+  "field.review_reason_code": {
+    "term": "Reason code",
+    "meaning": "A fixed reason code attached to a review decision.",
+    "reading": "The codes you can choose differ for hold and reject.",
+    "caution": "A fixed code, not free text."
+  },
+  "field.stage": {
+    "term": "Stage",
+    "meaning": "A step of the pipeline: validate, split, features, train, predict_dev.",
+    "reading": "They run in order from the top.",
+    "caution": "A stage's name is the kind of step, not an outcome."
+  },
+  "field.status": {
+    "term": "Status",
+    "meaning": "A word that shows the state of a target (stage, workflow, job, loop, trial).",
+    "reading": "The chip beside a word lets you read its meaning.",
+    "caution": "The state is the ledger's last record, not a confirmation that it is alive."
+  },
+  "field.trained": {
+    "term": "Trained",
+    "meaning": "Whether new training was done in that stage.",
+    "reading": "Yes is new training. A cache hit is a reuse, and no training is done.",
+    "caution": "A stage other than train that ran is not training."
+  },
+  "field.cache_key": {
+    "term": "Cache key",
+    "meaning": "A key made from the digests of the stage's code, params and inputs. With the same key, the result is reused.",
+    "reading": "The same key is recorded as a cache hit.",
+    "caution": "The same key shows that the result is the same, but not the quality of that result."
+  },
+  "field.reason": {
+    "term": "Reason",
+    "meaning": "A word that shows the reason for a state.",
+    "reading": "For example executed, cache hit, stage failed, cancelled.",
+    "caution": "A reason is a recorded classification, not an explanation of a cause."
+  },
+  "field.status_basis": {
+    "term": "Status basis",
+    "meaning": "What the state being shown is based on.",
+    "reading": "Running is based on the stage's job being active in the ledger. Anything else is the state that the ledger recorded last.",
+    "caution": "Liveness is not checked. It may stay running even if the process has died."
+  },
+  "field.request_digest": {
+    "term": "Request",
+    "meaning": "The digest of the request that started the workflow.",
+    "reading": "The same request gives the same workflow id.",
+    "caution": "The content of the request is not shown."
+  },
+  "field.temporal_ui": {
+    "term": "Temporal UI",
+    "meaning": "The address of the Temporal UI for viewing that workflow (this machine only).",
+    "reading": "Shown as text. The console does not embed it and does not make it a link.",
+    "caution": "Open it in your own browser."
+  },
+  "field.stages_ran": {
+    "term": "Stages that ran",
+    "meaning": "The stages newly run in the last run.",
+    "reading": "A stage that was a cache hit appears in another column.",
+    "caution": "That a stage ran does not show success."
+  },
+  "field.proposal_range": {
+    "term": "Range (proposal)",
+    "meaning": "The range that one proposal of the search allowed. A closed one no longer draws points.",
+    "reading": "The proposal's number and whether it closed are shown.",
+    "caution": "The range is inside the contract's TUNABLES. Widening it needs a new version of the contract."
+  },
+  "field.parameter": {
+    "term": "Parameter",
+    "meaning": "The name of the parameter searched (for example train.hgb.max_iter).",
+    "reading": "For each parameter, the kind and range are shown.",
+    "caution": "Human-owned values, forbidden columns, the target, labels and IDs are not subject to the search."
+  },
+  "field.range_kind": {
+    "term": "Kind (of a parameter)",
+    "meaning": "The kind of the parameter: int, float, choice.",
+    "reading": "Choice picks from the options.",
+    "caution": "With a log scale, the range is drawn logarithmically."
+  },
+  "field.range_bounds": {
+    "term": "Range (bounds)",
+    "meaning": "The lower and upper bounds of the parameter, or the options.",
+    "reading": "A value below 0.001 is shown exactly in exponent form.",
+    "caution": "The range is the freedom of the search; it does not show where good values are."
+  },
+  "field.points_drawn": {
+    "term": "Points drawn",
+    "meaning": "The number of points drawn from that range. How many of the cap were used.",
+    "reading": "For example, 3 of 3 means it was used up to the cap.",
+    "caution": "The trial cap is not changed for the sake of a search."
+  },
+  "field.trial": {
+    "term": "Trial",
+    "meaning": "One trial of the search. One training run, which uses one of the profile's trial cap.",
+    "reading": "The number is the order in which the search gave them. A loop trial's number is the number within the experiment loop.",
+    "caution": "A trial is not a candidate."
+  },
+  "field.parameters": {
+    "term": "Parameters (of a trial)",
+    "meaning": "The parameter settings tried in that trial.",
+    "reading": "In the form path = value. A value below 0.001 is shown in exponent form.",
+    "caution": "It cannot be said from this table that the difference in settings is the cause of the difference in values."
+  },
+  "field.decision": {
+    "term": "Decision (of a trial)",
+    "meaning": "Whether the trial was taken: adopted or kept.",
+    "reading": "Adopted replaced the incumbent.",
+    "caution": "Adoption is a judgement within the search; it is not a judgement to fix a candidate or deploy."
+  },
+  "field.marks": {
+    "term": "Marks",
+    "meaning": "Marks of the trial: the best dev value (optimistic), or adoption.",
+    "reading": "The best dev value mark means the best of many trials.",
+    "caution": "The best mark is an optimistic value, not an acceptance result."
+  },
+  "field.stop_reason": {
+    "term": "Stopped because",
+    "meaning": "The classification of the reason a loop or search stopped.",
+    "reading": "For example trial cap, stagnation, budget, kill switch, max fixes.",
+    "caution": "The reason for stopping is a recorded classification. It does not show whether the result is good or bad."
+  },
+  "field.sampler": {
+    "term": "Sampler",
+    "meaning": "How the search chooses points (for example tpe), the seed, and whether it maximizes or minimizes.",
+    "reading": "The sampler and seed are fixed by the contract, and reproduction of the trial sequence is checked only for sequential runs.",
+    "caution": "Even with the same seed, reproduction is not claimed in parallel. There is no parallel trial."
+  },
+  "field.adopted_chain": {
+    "term": "Adopted chain",
+    "meaning": "The chain of adopted trials and the current incumbent.",
+    "reading": "If nothing was adopted, it reads no trial was adopted.",
+    "caution": "The chain of adoptions is a record within the search."
+  },
+  "field.study_database": {
+    "term": "Study database",
+    "meaning": "The state of the SQLite that holds Optuna's study: present, missing, refused, too large, unreadable.",
+    "reading": "Refused means it was something that must not be read, such as containing a pickle or binary.",
+    "caution": "A study is working data; the source of truth for the result is the ledger's typed JSON."
+  },
+  "field.last_recorded_state": {
+    "term": "Last recorded state",
+    "meaning": "The state the loop last recorded in the ledger.",
+    "reading": "For example observing, proposing, running, stopped, done.",
+    "caution": "The last record; it has not been checked whether the loop is running now."
+  },
+  "field.times": {
+    "term": "Times",
+    "meaning": "Times such as the start, the last event, the end and the deadline.",
+    "reading": "In the browser's time zone, in the form yyyy-mm-dd hh:mm:ss (zone).",
+    "caution": "Recorded times, with no correction for clock skew."
+  },
+  "field.client_chosen_key": {
+    "term": "Client-chosen key",
+    "meaning": "Whether the client chose the idempotency key itself.",
+    "reading": "Yes means the client chose it. No means the console made it.",
+    "caution": "The key itself and anything derived from it are not shown."
+  },
+  "field.release_and_candidate": {
+    "term": "Release and candidate",
+    "meaning": "The release and candidate digest that the job used, and the model version.",
+    "reading": "One job is completed within one release.",
+    "caution": "An item that was not recorded appears as not recorded."
+  },
+  "field.result_stored": {
+    "term": "Result (stored)",
+    "meaning": "Whether the job's result is stored, and its size.",
+    "reading": "The content is not shown. Only the size appears.",
+    "caution": "After the retention period, the result does not remain."
+  },
+  "field.release_id": {
+    "term": "Release id",
+    "meaning": "The identifier of a release. rel- followed by 64 hexadecimal digits. The release record, the route document and the operation point to the same release by this id.",
+    "reading": "An id separate from the candidate's digest. The release record ties the candidate, the permit and the route generation to this id.",
+    "caution": "The id is the name of the release, not a sign of whether its content is good or bad."
+  },
+  "field.permit_id": {
+    "term": "Permit id",
+    "meaning": "The identifier of one release permit (deployment permit). permit- followed by 16 hexadecimal digits. The release record and the operation point to the permit by this id.",
+    "reading": "The status (active, used, expired, revoked, not_yet_valid, unknown) is shown on the permit's row, separately from the id.",
+    "caution": "That the id can be read does not mean that the permit is valid. A permit cannot be reused once it has been used."
+  },
+  "field.route_slot": {
+    "term": "Route slot",
+    "meaning": "How the router treats this release: current (serving now), retained (an old slot kept for an unfinished key), not routed (the route that could be read does not name it), unknown (the route document cannot be read, or there is no current route, so it cannot be decided).",
+    "reading": "Read from the route document's records of current and retained. When the route document cannot be read it is unknown; even if it seems to contradict the release record being current, the route simply could not be read. The explanation of how Blue/Green slots are placed is under the route item.",
+    "caution": "A read of the route document; it does not show whether the release is good or bad or whether deployment is allowed."
+  },
+  "field.request_id": {
+    "term": "Improvement request id",
+    "meaning": "The name of the improvement request, which is the unit of an experiment. It corresponds to the request part of a loop's id (exploop-(request)-(generation)).",
+    "reading": "Experiment loops of the same request are distinguished by generation number and are lined up together on this screen.",
+    "caution": "The name is given by a person. The console shows only those that fit the form of lowercase letters, digits and hyphens, and makes a marker of those that do not."
+  },
+  "field.request_state": {
+    "term": "Request state",
+    "meaning": "The state of the improvement request (Contracted, Exploring, Frozen, Evaluating, Rejected, Inconclusive, WaitingHuman, Deploying, Operating, Restored, Stopped).",
+    "reading": "Read it as the last state recorded in the ledger's requests. Frozen points to the stage at which the candidate was fixed and does not mean acceptance or deployment.",
+    "caution": "The state is a copy of the record, not advice on what to do next. When the ledger has no row for the request, it is shown as not recorded."
+  },
+  "field.job_kind": {
+    "term": "Kind of job",
+    "meaning": "The kind of job: a ledger job (job-...), an asynchronous inference job (ij-...), a batch inference job (bj-...).",
+    "reading": "The items to read differ by kind. A ledger job has operation, state and number of attempts; an inference job has counts and times.",
+    "caution": "Even for the same word job, the records are kept in different places and the state words are a different set. Only a ledger job is tied to a workflow's stage."
+  },
+  "field.stage_jobs": {
+    "term": "Ledger jobs of its stages",
+    "meaning": "The ledger jobs that this workflow's stages ran. Only those whose job row really exists in the ledger are listed.",
+    "reading": "Each id is a link to that job's detail. A stage that was a cache hit does not run a job.",
+    "caution": "A job whose row cannot be read is not listed (to avoid making broken links). Not being listed does not mean it did not run."
+  },
+  "field.workflow_experiments": {
+    "term": "Improvement requests whose trials ran here",
+    "meaning": "The improvement requests that ran trials in this workflow. Only those whose search trial record (tuning_trial) names the workflow id are listed.",
+    "reading": "Each request is a link to that improvement request's detail. An experiment loop that does no search does not name a workflow.",
+    "caution": "A request with no trial record is not listed. Not being listed does not mean it is unrelated to this workflow."
+  }
+}

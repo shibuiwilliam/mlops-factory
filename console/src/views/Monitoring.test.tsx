@@ -1,5 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { dashboardRows, measured, notMeasured, readRoutes, refused, row } from "../testFixtures";
 
@@ -63,4 +65,28 @@ describe("Monitoring", () => {
     await screen.findByRole("table", { name: "Feedback and label quality" });
     expect(panel("Review queue").textContent).toContain("No rows on this page.");
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const states: readonly ScreenState[] = [
+  {
+    name: "drift, feedback and the review queue",
+    routes: fx.readRoutes(),
+    ready: ["table.rows"],
+    expected: [
+      "views.monitoring.title",
+      "views.monitoring.hint",
+      "views.monitoring.drift",
+      "views.monitoring.feedback",
+      "views.monitoring.review",
+    ],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "Monitoring",
+  sources: ["src/views/Monitoring.tsx"],
+  prefix: "views.monitoring.",
+  path: "/monitoring",
+  states,
 });

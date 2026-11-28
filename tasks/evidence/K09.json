@@ -1,0 +1,92 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K09",
+  "kind": "verify",
+  "task_spec_digest": "sha256:7650b379670e5358578691665e89f6720d09e3c2b406148184811be05aaccccf",
+  "source_digest": "sha256:d208de326a08707fd7b07d441ad39cedae08518fd38946cb6bb3596271779260",
+  "code_digest": "sha256:c09d624f03fa680d89be0269c510ba9fc3f2ff054f349d918f0608640bf8d00d",
+  "git_head": "94db067f45a468b9599ec51092abdeb0a40731b1",
+  "git_dirty": true,
+  "started_at": "2026-11-27T15:32:42.944663Z",
+  "ended_at": "2026-11-27T15:32:48.708816Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_docs_layout.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k05_m7_docs.py",
+        "tests/unit/test_k06_m8_docs.py",
+        "tests/unit/test_k07_m9_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpeyizaq1f/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 5.174,
+      "log_ref": ".factory/evidence/K09/logs/20261127T153242944663-6d75cb1a-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K09-S1",
+      "status": "pass",
+      "tests_matched": 145,
+      "tests_passed": 145,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K09-S2",
+      "status": "pass",
+      "tests_matched": 157,
+      "tests_passed": 157,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K08": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 5.534,
+    "cpu_seconds": 12.898,
+    "tests": 896.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_docs_layout.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k05_m7_docs.py",
+        "tests/unit/test_k06_m8_docs.py",
+        "tests/unit/test_k07_m9_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_docs_layout.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k05_m7_docs.py",
+        "tests/unit/test_k06_m8_docs.py",
+        "tests/unit/test_k07_m9_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K09/verify-20261127T153248708816Z-969b0af6.json"
+}

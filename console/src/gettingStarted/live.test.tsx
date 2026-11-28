@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { OPERATION_NAMES } from "../api/operations";
+import { translate, type Locale } from "../i18n";
 import { createApiClient, json, renderApp, scriptedFetch, ME, NO_ACTOR } from "../testing";
 import { readRoutes } from "../testFixtures";
 
@@ -48,11 +49,11 @@ const RECORDED: Facts = {
 const facts = (): Facts => (FILE === undefined ? RECORDED : (JSON.parse(readFileSync(FILE, "utf-8")) as Facts));
 const OPERATION_ROUTES = "/api/operations/";
 
-async function pageWith(who: object) {
+async function pageWith(who: object, locale: Locale = "en") {
   const { fetch, calls } = scriptedFetch(readRoutes({ "GET /api/me": () => json(200, who) }));
-  renderApp(createApiClient(fetch), "/getting-started");
-  await screen.findByRole("heading", { name: "Getting Started", level: 2 });
-  return calls;
+  const rendered = renderApp(createApiClient(fetch), "/getting-started", undefined, { locale });
+  await screen.findByRole("heading", { name: translate(locale, "shell.nav.getting_started"), level: 2 });
+  return { calls, ...rendered };
 }
 const listed = () =>
   [...screen.getByTestId("operation-list").querySelectorAll("li[data-operation]")].map((li) => li.getAttribute("data-operation") ?? "");
@@ -91,14 +92,20 @@ describe("Getting Started against the real backend", () => {
   });
 
   it("live: the backend has no login, session or permit write route, and the page claims none", async () => {
-    await pageWith(facts().me_read_only);
-    await waitFor(() => {
-      expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("disabled");
-    });
     expect(facts().write_paths.filter((path) => /session|login|permit|token/i.test(path))).toEqual([]);
     expect(facts().write_paths.filter((path) => path.startsWith(OPERATION_ROUTES))).toHaveLength(facts().operations.length);
-    const all = screen.getByTestId("getting-started").textContent;
-    expect(all).toContain("ログインはありません");
-    expect(all).toContain("発行も失効もできません");
+    // the claim is the same in both languages
+    for (const [locale, claims] of [
+      ["ja", ["ログインはありません", "発行も失効もできません"]],
+      ["en", ["Nothing asks you to identify yourself", "can be neither issued nor revoked"]],
+    ] as const) {
+      const { unmount } = await pageWith(facts().me_read_only, locale);
+      await waitFor(() => {
+        expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("disabled");
+      });
+      const all = screen.getByTestId("getting-started").textContent;
+      for (const claim of claims) expect(all, `${locale}: ${claim}`).toContain(claim);
+      unmount();
+    }
   });
 });

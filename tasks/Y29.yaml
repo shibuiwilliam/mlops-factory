@@ -1,0 +1,73 @@
+# Task Y29 — see docs/dev/plan/m10.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y29
+title: 画面（views）の文言を英語・日本語のカタログへ移す（後半：AsyncJobs・Operations・Pipelines・Search・WorkflowDetail・Placeholder）
+milestone: M10
+depends_on:
+- Y24
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/src/views/AsyncJobs.ts*
+- console/src/views/Operations.ts*
+- console/src/views/Pipelines.ts*
+- console/src/views/Search.ts*
+- console/src/views/WorkflowDetail.ts*
+- console/src/views/Placeholder.ts*
+- console/src/views/AsyncJobs.test.ts*
+- console/src/views/Operations.test.ts*
+- console/src/views/Pipelines.test.ts*
+- console/src/views/Search.test.ts*
+- console/src/views/WorkflowDetail.test.ts*
+- console/src/views/Placeholder.test.ts*
+- console/src/i18n/messages/en/views/AsyncJobs.ts
+- console/src/i18n/messages/en/views/Operations.ts
+- console/src/i18n/messages/en/views/Pipelines.ts
+- console/src/i18n/messages/en/views/Search.ts
+- console/src/i18n/messages/en/views/WorkflowDetail.ts
+- console/src/i18n/messages/en/views/Placeholder.ts
+- console/src/i18n/messages/ja/views/AsyncJobs.ts
+- console/src/i18n/messages/ja/views/Operations.ts
+- console/src/i18n/messages/ja/views/Pipelines.ts
+- console/src/i18n/messages/ja/views/Search.ts
+- console/src/i18n/messages/ja/views/WorkflowDetail.ts
+- console/src/i18n/messages/ja/views/Placeholder.ts
+- tests/unit/test_y29_view_texts.py
+- tests/integration/test_y29_view_texts.py
+inputs:
+- docs/dev/plan/m10.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- docs/design/17-management-console.md
+outputs:
+- 画面の後半の、書き込まれた文言をカタログ化した版
+acceptance_scenarios:
+- id: Y29-S1
+  description: 領域の走査が空。英日のキーが一致する
+  checks:
+  - tests/unit/test_y29_view_texts.py
+- id: Y29-S2
+  description: 後半の画面をen・jaでfixtureから描画し、enは従来のテストが通り、jaに英語の文が識別子の外に出ず、enに日本語が出ない
+  checks:
+  - tests/integration/test_y29_view_texts.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y29_view_texts.py
+  - tests/integration/test_y29_view_texts.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 画面の前半はY26。トップレベルの試験とtestFixtures.tsはY26が持つので、必要な変更は報告に書く
+evidence_refs:
+- tasks/evidence/Y29.json

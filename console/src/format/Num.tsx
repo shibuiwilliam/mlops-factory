@@ -1,3 +1,4 @@
+import { useT } from "../i18n/I18nProvider";
 import { describeNumber, describeParameter } from "./number";
 
 /**
@@ -7,10 +8,11 @@ import { describeNumber, describeParameter } from "./number";
  * values are shown exactly (`describeParameter`).
  */
 export function Num({ value, parameter = false }: { value: number | string; parameter?: boolean }) {
+  const t = useT();
   const shown = parameter && typeof value === "number" ? describeParameter(value) : describeNumber(value);
   if (!shown.changed) return <>{shown.text}</>;
   return (
-    <span className="num" title={`exact value: ${shown.raw}`} data-raw={shown.raw}>
+    <span className="num" title={t("format.num.exact", { raw: shown.raw })} data-raw={shown.raw}>
       {shown.text}
     </span>
   );

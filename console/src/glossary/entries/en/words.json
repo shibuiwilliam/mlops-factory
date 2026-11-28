@@ -1,0 +1,674 @@
+{
+  "word.planned": {
+    "term": "planned",
+    "meaning": "The state in which the job has been planned. No budget has been reserved yet.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A recorded state; it is not a confirmation that it is actually in that state now."
+  },
+  "word.reserved": {
+    "term": "reserved",
+    "meaning": "The state in which the job's budget has been reserved. It has not started yet.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A recorded state; it is not a confirmation that it is actually in that state now."
+  },
+  "word.queued": {
+    "term": "queued",
+    "meaning": "The state in which an asynchronous job has been accepted and is waiting to run.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A recorded state; it is not a confirmation that it is actually in that state now."
+  },
+  "word.running": {
+    "term": "running",
+    "meaning": "The state recorded in the ledger as running (for a ledger job, an asynchronous job, a workflow and so on, the meaning depends on the target).",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A record in the ledger. It is not a confirmation that the process is alive, and it may stay running even for a dead worker."
+  },
+  "word.succeeded": {
+    "term": "succeeded",
+    "meaning": "The state recorded as having ended normally.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A record of the end, not the quality of the result or an evaluation pass or fail."
+  },
+  "word.completed": {
+    "term": "completed",
+    "meaning": "The state in which processing finished to the end (a batch job, a workflow, a deployment operation).",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Processing having finished does not mean that the result is good."
+  },
+  "word.failed": {
+    "term": "failed",
+    "meaning": "The state recorded as failed (for a ledger job, an asynchronous job, a workflow and so on, the meaning depends on the target).",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A recorded classification. For the cause, look at the reason and the failure class. The same word points to a different failure for each target."
+  },
+  "word.cancelled": {
+    "term": "cancelled",
+    "meaning": "The state of having been cancelled.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A record of cancellation; this console has no operation that resumes it."
+  },
+  "word.lost": {
+    "term": "lost",
+    "meaning": "A job whose process was lost and for which no end record could be obtained.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The budget hold may remain until a person releases it."
+  },
+  "word.expired": {
+    "term": "expired",
+    "meaning": "The state in which the deadline passed (an asynchronous job, a request, a permit).",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Expired is a state separate from failure. For a permit, it cannot be used for deployment."
+  },
+  "word.deleted": {
+    "term": "deleted",
+    "meaning": "An asynchronous job that was deleted, by its owner's operation and so on.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "After deletion, the result does not remain."
+  },
+  "word.tolerance_exceeded": {
+    "term": "tolerance exceeded",
+    "meaning": "The state in which, in a batch job, the failed rows exceeded the tolerance.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Failed rows and the coverage are stated explicitly. Whether the output may be published is decided by the checked manifest."
+  },
+  "word.stopped": {
+    "term": "stopped",
+    "meaning": "The state of having stopped (a run, a workflow, a loop, the Temporal server). It may be due to a cancel or stop operation.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The reason for stopping is in another column. If the Temporal server is stopped, the workflow history is not live."
+  },
+  "word.unfinished": {
+    "term": "unfinished",
+    "meaning": "The state in which a workflow has stopped with no end record.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Whether it is running or has stopped cannot be told from the ledger alone."
+  },
+  "word.pending": {
+    "term": "pending",
+    "meaning": "The state in which a stage has not started yet.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Not started. Not a failure."
+  },
+  "word.ran": {
+    "term": "ran",
+    "meaning": "The state in which a stage was newly run.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "It was run, which does not mean success. For a train stage, it is new training."
+  },
+  "word.hit": {
+    "term": "hit",
+    "meaning": "Cache hit. The state in which the stage cache's result was reused and nothing was run.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Not new training, and no time or memory is used."
+  },
+  "word.unknown": {
+    "term": "unknown",
+    "meaning": "The state cannot be decided. A word that is not recognized, a record that cannot be read.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Not treated as a failure. Nor treated as valid or normal."
+  },
+  "word.complete": {
+    "term": "complete",
+    "meaning": "The state in which a trial finished to the end and a value was obtained.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The value is an optimistic dev value. Not an acceptance result."
+  },
+  "word.pruned": {
+    "term": "pruned",
+    "meaning": "The state in which a trial was cut off midway.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "There is no pruner, so it does not normally appear."
+  },
+  "word.not_recorded": {
+    "term": "not recorded",
+    "meaning": "There is no record of the state.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "An empty record, not that there is no problem."
+  },
+  "word.stale": {
+    "term": "stale",
+    "meaning": "The Temporal server's record is old and the current state cannot be confirmed.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "It cannot be said to be running or to be stopped."
+  },
+  "word.present": {
+    "term": "present",
+    "meaning": "A store that is expected to exist (the study DB, the job store) exists.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "That it exists does not mean that its content is correct."
+  },
+  "word.absent": {
+    "term": "absent",
+    "meaning": "The store does not exist.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "It means that the job API is not used in this project, and is separate from an empty list."
+  },
+  "word.missing": {
+    "term": "missing",
+    "meaning": "A file that is expected to exist is not there.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "There is no record. It does not mean 0 rows."
+  },
+  "word.refused": {
+    "term": "refused",
+    "meaning": "It was something that must not be read (a DB containing a pickle or binary, a symlink and so on), so it was not read.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The content has not been read."
+  },
+  "word.too_large": {
+    "term": "too large",
+    "meaning": "It is larger than the cap, so it was not scanned.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Because it was not scanned, the content is not known."
+  },
+  "word.unreadable": {
+    "term": "unreadable",
+    "meaning": "The record or document cannot be read.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "What cannot be read is not shown by guessing its content. Separate from empty."
+  },
+  "word.verified": {
+    "term": "verified",
+    "meaning": "The bytes of the stored document match the digest.",
+    "reading": "A word that shows the result of the integrity check of the stored document.",
+    "caution": "A confirmation of a match, not a confirmation of quality."
+  },
+  "word.digest_mismatch": {
+    "term": "digest mismatch",
+    "meaning": "The bytes of the stored document do not match the digest.",
+    "reading": "A word that shows the result of the integrity check of the stored document.",
+    "caution": "It becomes refused, and the content is not shown. Whether it is tampering or corruption cannot be told from this table."
+  },
+  "word.observing": {
+    "term": "observing",
+    "meaning": "One of the working stages of an experiment loop (in the order observing, proposing, checking, running, comparing). The first stage.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.proposing": {
+    "term": "proposing",
+    "meaning": "One of the working stages of an experiment loop. The stage concerned with proposing hypotheses or the search range.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.checking": {
+    "term": "checking",
+    "meaning": "One of the working stages of an experiment loop. The stage that checks a proposal.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.comparing": {
+    "term": "comparing",
+    "meaning": "One of the working stages of an experiment loop. The stage that compares a trial's result with the current incumbent.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.frozen": {
+    "term": "frozen",
+    "meaning": "The state in which an experiment loop fixed one candidate and ended.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Fixing is not a judgement of evaluation or deployment."
+  },
+  "word.kept": {
+    "term": "kept",
+    "meaning": "The state in which an improvement was not adopted and the current incumbent was left as it is (the end of an experiment loop, or a trial's decision).",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A record that it was not adopted. It does not mean that the hypothesis was wrong."
+  },
+  "word.halted": {
+    "term": "halted",
+    "meaning": "The state in which an experiment loop reached a stopping condition and ended.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The reason is in the Stopped because column."
+  },
+  "word.selected": {
+    "term": "selected",
+    "meaning": "The stage at which a development loop chose a task.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.implementing": {
+    "term": "implementing",
+    "meaning": "The stage at which a development loop is implementing.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.fast_checks": {
+    "term": "fast checks",
+    "meaning": "The stage at which a development loop is running the fast checks.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.scenarios": {
+    "term": "scenarios",
+    "meaning": "The stage at which a development loop is running the target scenarios.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.diff_checks": {
+    "term": "diff checks",
+    "meaning": "The stage at which a development loop is running the checks on the diff.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.fixing": {
+    "term": "fixing",
+    "meaning": "The stage at which a development loop is fixing a failure of the checks. Up to 3 fixes.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The ledger's last record. It has not been checked whether the loop is running now."
+  },
+  "word.waiting_human": {
+    "term": "waiting human",
+    "meaning": "The state of waiting for a person's judgement.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Waiting is not success. It does not proceed until a person decides."
+  },
+  "word.done": {
+    "term": "done",
+    "meaning": "The state in which a development loop met the completion condition and ended.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A record of completion, not an evaluation of a product."
+  },
+  "word.abandoned": {
+    "term": "abandoned",
+    "meaning": "The state in which a loop or an attempt was abandoned.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The reason for abandoning is in another column."
+  },
+  "word.started": {
+    "term": "started",
+    "meaning": "The stage at which a deployment operation started.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A recorded state; it is not a confirmation that it is actually in that state now."
+  },
+  "word.green_ready": {
+    "term": "green ready",
+    "meaning": "The stage at which the Green slot started and warm-up finished.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A recorded state; it is not a confirmation that it is actually in that state now."
+  },
+  "word.checked": {
+    "term": "checked",
+    "meaning": "The stage at which Green's compatibility checks finished.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The checks having finished is not a judgement that it may be deployed."
+  },
+  "word.shadowed": {
+    "term": "shadowed",
+    "meaning": "The stage at which verification in shadow was done.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A recorded state; it is not a confirmation that it is actually in that state now."
+  },
+  "word.admitted": {
+    "term": "admitted",
+    "meaning": "The stage at which a deployment permit was tied to the operation.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A person issues the permit."
+  },
+  "word.switching": {
+    "term": "switching",
+    "meaning": "The stage at which the route is being switched.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A switch is compare-and-swap, and it may stop midway."
+  },
+  "word.routed": {
+    "term": "routed",
+    "meaning": "The stage at which the route generation was switched.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A recorded state; it is not a confirmation that it is actually in that state now."
+  },
+  "word.recorded": {
+    "term": "recorded",
+    "meaning": "The stage at which the release record was written to the ledger.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A recorded state; it is not a confirmation that it is actually in that state now."
+  },
+  "word.aborted": {
+    "term": "aborted",
+    "meaning": "The state in which a deployment operation was interrupted.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Whether the old slot is kept is checked in the route."
+  },
+  "word.rolled_back": {
+    "term": "rolled back",
+    "meaning": "The state in which the release was returned to the recovery target.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The release bundle, including preprocessing, threshold, schema and route and not only the weights, is returned."
+  },
+  "word.Contracted": {
+    "term": "Contracted",
+    "meaning": "The state in which the improvement request's contract was fixed.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.Exploring": {
+    "term": "Exploring",
+    "meaning": "The state in which an experiment loop is running hypotheses and trials.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.Evaluating": {
+    "term": "Evaluating",
+    "meaning": "The state in which the acceptance evaluation of the fixed candidate is being done.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.Rejected": {
+    "term": "Rejected",
+    "meaning": "The state in which the candidate was not adopted.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.Inconclusive": {
+    "term": "Inconclusive",
+    "meaning": "The state in which there is not enough evidence and no judgement can be made.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.WaitingHuman": {
+    "term": "WaitingHuman",
+    "meaning": "The state of waiting for a person's judgement.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.Deploying": {
+    "term": "Deploying",
+    "meaning": "The state in which a deployment operation is being done.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.Operating": {
+    "term": "Operating",
+    "meaning": "The state in which the deployed candidate is in operation.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.Restored": {
+    "term": "Restored",
+    "meaning": "The state in which it was returned to the recovery target release.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.Stopped": {
+    "term": "Stopped",
+    "meaning": "The state in which the improvement request was stopped.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.Frozen": {
+    "term": "Frozen",
+    "meaning": "The state in which the candidate was fixed.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The state of a request, separate from the state of a job. Being in this state does not mean an evaluation pass or fail or whether deployment is allowed."
+  },
+  "word.active": {
+    "term": "active",
+    "meaning": "The state in which the permit is valid. Within its period, and not yet used.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Even if valid, a deployment may be refused because the candidate, the expected current version or the contract does not match."
+  },
+  "word.used": {
+    "term": "used",
+    "meaning": "The state in which the permit was used for a deployment.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "A permit that was used cannot be used again."
+  },
+  "word.revoked": {
+    "term": "revoked",
+    "meaning": "The state in which the permit was revoked.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "The revoke operation is done only by the CLI and the :8200 screen."
+  },
+  "word.not_yet_valid": {
+    "term": "not yet valid",
+    "meaning": "The state in which the permit's validity period has not started yet.",
+    "reading": "A word that shows a state. Read it as the last recorded state.",
+    "caution": "Until the period starts, it cannot be used for deployment."
+  },
+  "word.set": {
+    "term": "set",
+    "meaning": "The state in which the kill switch is set.",
+    "reading": "A word that shows the state of the kill switch (a value of kill_switch).",
+    "caution": "New work is refused. The operation to clear it is in Operations."
+  },
+  "word.clear": {
+    "term": "clear",
+    "meaning": "The state in which the kill switch is not set.",
+    "reading": "A word that shows the state of the kill switch (a value of kill_switch).",
+    "caution": "Only that there is no stop mark; it does not mean that it is normal."
+  },
+  "word.pass": {
+    "term": "pass",
+    "meaning": "The judgement of an evaluation or a check is pass.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "The judgement is a record of the evaluation report. The word pass is not a judgement that it may be deployed. A permit is separately needed for deployment."
+  },
+  "word.fail": {
+    "term": "fail",
+    "meaning": "The judgement of an evaluation or a check is fail.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "The judgement is a record of the evaluation report."
+  },
+  "word.inconclusive": {
+    "term": "inconclusive",
+    "meaning": "There is not enough evidence and no judgement can be made.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "Not pass. It happens with insufficient samples, a missing required piece of evidence and so on."
+  },
+  "word.native_logical": {
+    "term": "native logical",
+    "meaning": "The isolation of the evaluation is logical separation under the same OS user.",
+    "reading": "A word that shows the kind of isolation of the evaluation (a value of evaluation_isolation).",
+    "caution": "Not prevention of concealment or tampering by a malicious same user."
+  },
+  "word.isolated_vm": {
+    "term": "isolated vm",
+    "meaning": "The isolation of the evaluation was done with a Linux VM and a restricted executing actor.",
+    "reading": "A word that shows the kind of isolation of the evaluation (a value of evaluation_isolation).",
+    "caution": "The host administrator is outside the final trust boundary."
+  },
+  "word.faithful": {
+    "term": "faithful",
+    "meaning": "The state in which the explanation passed the faithfulness checks.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "It means that it passed the checks as a diagnosis; it is neither a proof of causation nor a basis for pass or fail."
+  },
+  "word.unfaithful": {
+    "term": "unfaithful",
+    "meaning": "The state in which the explanation did not pass the deletion check and so on.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "That explanation is not made the basis of the candidate's behaviour."
+  },
+  "word.no_drift": {
+    "term": "no drift",
+    "meaning": "A judgement that drift was not detected.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "A judgement within the range of the window's count and the calibration of the threshold. It does not mean that there is no problem."
+  },
+  "word.drift": {
+    "term": "drift",
+    "meaning": "A judgement that the difference between the reference window and the current window exceeded the threshold.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "Where a diagnosis starts, not a decision about a cause or a response. Retraining or promotion does not start."
+  },
+  "word.ok": {
+    "term": "ok",
+    "meaning": "The report's judgement is ok.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "No anomaly was detected for that signal."
+  },
+  "word.quality_failure": {
+    "term": "quality failure",
+    "meaning": "It was judged to be a data quality failure.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "A separate alarm from drift. Actions such as quarantining data are decided by a person or the operations loop."
+  },
+  "word.winner": {
+    "term": "winner",
+    "meaning": "A judgement in an A/B experiment's analysis that the difference in effect is significant (p < alpha) and the winning arm (winner_arm) was decided.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "For a simulated experiment, it cannot be used to judge a real effect. A winner obtained with many metrics or by peeking midway is not this judgement."
+  },
+  "word.no_detectable_difference": {
+    "term": "no detectable difference",
+    "meaning": "A judgement in an A/B experiment's analysis that, with no reason (a failed check or insufficient evidence), p >= alpha.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "Not a proof that there is no difference. The plan is designed only for power against the minimum detectable difference (MDE)."
+  },
+  "word.invalid": {
+    "term": "invalid",
+    "meaning": "A judgement in an A/B experiment's analysis that it failed the integrity checks (sample ratio mismatch, duplicate outcomes, missing exposures, assignment mismatch and so on).",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "No estimate of the effect is given. It is a problem of the data's record and does not show whether there is an effect."
+  },
+  "word.mechanism_checked": {
+    "term": "mechanism checked",
+    "meaning": "In a plan (forecast) done by mechanism checks and a comparison on past data (backtest), a judgement that the mechanism check passed.",
+    "reading": "A word that shows a judgement. What the judgement is about is decided by the name of the metric that has the value (evaluation_verdict, verdict, analysis_verdict, explanation_status and so on).",
+    "caution": "Not an estimate of causation. Models are compared by backtest."
+  },
+  "word.lite": {
+    "term": "lite",
+    "meaning": "The profile for machines with RAM of 8 GiB or more.",
+    "reading": "The name of a resource profile (a value of profile).",
+    "caution": "The target values are initial design values that have not been measured."
+  },
+  "word.standard": {
+    "term": "standard",
+    "meaning": "The profile for machines with RAM of 16 GiB or more.",
+    "reading": "The name of a resource profile (a value of profile).",
+    "caution": "The target values are initial design values that have not been measured."
+  },
+  "word.extended": {
+    "term": "extended",
+    "meaning": "The profile for machines with RAM of 32 GiB or more.",
+    "reading": "The name of a resource profile (a value of profile).",
+    "caution": "The target values are initial design values that have not been measured."
+  },
+  "word.legacy": {
+    "term": "legacy",
+    "meaning": "A candidate with no record of the inference backend or storage format (fixed before M5).",
+    "reading": "The name of the implementation that does inference (backend) (a value of inference_backend).",
+    "caution": "A v1 candidate runs through the legacy path with its prediction digest unchanged."
+  },
+  "word.sklearn": {
+    "term": "sklearn",
+    "meaning": "Native inference of scikit-learn.",
+    "reading": "The name of the implementation that does inference (backend) (a value of inference_backend).",
+    "caution": "The default for tabular models."
+  },
+  "word.xgboost": {
+    "term": "xgboost",
+    "meaning": "Native inference of XGBoost.",
+    "reading": "The name of the implementation that does inference (backend) (a value of inference_backend).",
+    "caution": "Only native-format storage. Pickle is not used."
+  },
+  "word.lightgbm": {
+    "term": "lightgbm",
+    "meaning": "Native inference of LightGBM.",
+    "reading": "The name of the implementation that does inference (backend) (a value of inference_backend).",
+    "caution": "Only native-format storage. Pickle is not used."
+  },
+  "word.onnxruntime": {
+    "term": "onnxruntime",
+    "meaning": "Inference with ONNX Runtime.",
+    "reading": "The name of the implementation that does inference (backend) (a value of inference_backend).",
+    "caution": "Optional, and not made the default. A check that results match before and after conversion is needed."
+  },
+  "word.torch": {
+    "term": "torch",
+    "meaning": "Inference with PyTorch.",
+    "reading": "The name of the implementation that does inference (backend) (a value of inference_backend).",
+    "caution": "An attempt that failed on MPS is not silently continued on the CPU."
+  },
+  "word.numpy": {
+    "term": "numpy",
+    "meaning": "Inference with numeric arrays.",
+    "reading": "The name of the implementation that does inference (backend) (a value of inference_backend).",
+    "caution": "A model stored as numeric arrays with pickle disabled, such as recommendation."
+  },
+  "word.skops": {
+    "term": "skops",
+    "meaning": "Storage in scikit-learn's skops format.",
+    "reading": "The name of a model's storage format (a value of backend_format).",
+    "caution": "A type allowlist and a hash are not the whole of the countermeasure against executed code."
+  },
+  "word.ubjson": {
+    "term": "ubjson",
+    "meaning": "Storage in XGBoost's UBJSON format.",
+    "reading": "The name of a model's storage format (a value of backend_format).",
+    "caution": "A native format."
+  },
+  "word.json": {
+    "term": "json",
+    "meaning": "Storage in JSON format.",
+    "reading": "The name of a model's storage format (a value of backend_format).",
+    "caution": "A native format."
+  },
+  "word.lightgbm_text": {
+    "term": "lightgbm text",
+    "meaning": "Storage in LightGBM's text format.",
+    "reading": "The name of a model's storage format (a value of backend_format).",
+    "caution": "A native format."
+  },
+  "word.onnx": {
+    "term": "onnx",
+    "meaning": "Storage in ONNX format.",
+    "reading": "The name of a model's storage format (a value of backend_format).",
+    "caution": "Custom ops, external data and pickle are refused."
+  },
+  "word.safetensors": {
+    "term": "safetensors",
+    "meaning": "Storage of weights in the safetensors format.",
+    "reading": "The name of a model's storage format (a value of backend_format).",
+    "caution": "A format of PyTorch weights."
+  },
+  "word.npz": {
+    "term": "npz",
+    "meaning": "Storage in numpy's npz format.",
+    "reading": "The name of a model's storage format (a value of backend_format).",
+    "caution": "Numeric arrays with pickle disabled."
+  },
+  "word.simulated": {
+    "term": "simulated",
+    "meaning": "A record or value that carries a replay or simulation mark.",
+    "reading": "It becomes a separate row from live records.",
+    "caution": "A simulated result is not a proof of a real effect or of effectiveness in real operations."
+  },
+  "word.estimated": {
+    "term": "estimated",
+    "meaning": "An estimated value. Not a settled value such as a billed amount.",
+    "reading": "It is attached to Claude's cost and so on.",
+    "caution": "An estimate on the client side."
+  },
+  "word.live": {
+    "term": "live",
+    "meaning": "A record that has no replay or simulation mark (simulated).",
+    "reading": "A value of provenance. Live rows are counted separately from simulated rows.",
+    "caution": "A category defined by there being no simulated mark. It does not show effectiveness in real operations."
+  },
+  "word.mixed": {
+    "term": "mixed",
+    "meaning": "A cohort in which live and simulated predictions are mixed.",
+    "reading": "A value of provenance.",
+    "caution": "It can be measured as neither, so it is not used for quality values."
+  },
+  "word.current": {
+    "term": "current",
+    "meaning": "The state in which the route is serving this release now (a value of route slot), or the current release record.",
+    "reading": "A word that shows a state. Read it as a record of the route document.",
+    "caution": "A record of the present serving; it does not show whether the release is good or bad or whether deployment is allowed."
+  },
+  "word.retained": {
+    "term": "retained",
+    "meaning": "The state of a release that is kept as the old slot for an unfinished key (a value of route slot).",
+    "reading": "A word that shows a state. In Blue/Green, it points to the side that leaves the old slot after the switch.",
+    "caution": "A record of keeping; it does not mean that the release will be served again."
+  },
+  "word.not_routed": {
+    "term": "not routed",
+    "meaning": "The state in which the route document could be read and that route names this release neither as current nor as retained (a value of route slot).",
+    "reading": "A word that shows a state. It shows that the route document could be read and that this release's id is not in it. When it cannot be read, it becomes unknown.",
+    "caution": "A record that it is not on the route. It does not mean that the release does not exist."
+  }
+}

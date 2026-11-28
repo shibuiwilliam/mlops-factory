@@ -1,6 +1,9 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
+import { createApiClient, json, QUIET_POLLING, renderApp, scriptedFetch } from "../testing";
+import { describeFindings, scanFiles } from "../i18n/scan";
+import { englishSentences, japaneseTexts } from "../i18n/mixed";
+import { CATALOG_OF, placeholdersOf } from "../i18n/translate";
 import { asyncJob, asyncJobs, batchJob, batchJobs, measured, notMeasured, readRoutes } from "../testFixtures";
 
 function open(over = {}, path = "/async-jobs") {
@@ -152,5 +155,185 @@ describe("AsyncJobs", () => {
     await screen.findByRole("table", { name: "Asynchronous inference jobs, newest first" });
     expect(screen.getByLabelText("View").querySelector("img")).toBeNull();
     expect(screen.getByLabelText("View").textContent).toContain(evil);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------- Y29: both languages
+
+type Language = "en" | "ja";
+
+/** A finished job (the client chose the key, a result, a reason and an HTTP status), a running one (no result, no release), and a batch job with a cancel requested. */
+function routes() {
+  const done = asyncJob({ http_status: 200 });
+  const running = asyncJob({
+    job_id: "ij-0000000002-0000000002-000000002",
+    status: "running",
+    reason: null,
+    case: null,
+    attempt: null,
+    release_id: null,
+    candidate: null,
+    model_version: null,
+    result_available: false,
+    result_bytes: notMeasured("result_bytes", "not_recorded", "bytes"),
+    finished_at: null,
+    deduplicated_by_client: false,
+  });
+  return {
+    "GET /api/async-jobs": () => json(200, asyncJobs([done, running])),
+    "GET /api/batch-jobs": () => json(200, batchJobs([batchJob({ cancel_requested: true, candidate: null })])),
+  };
+}
+
+function render(locale: Language, over = {}, path = "/async-jobs") {
+  const { fetch } = scriptedFetch(readRoutes({ ...routes(), ...over }));
+  return renderApp(createApiClient(fetch), path, QUIET_POLLING, { locale });
+}
+const message = (language: Language, key: string): string => CATALOG_OF[language][key] ?? `MISSING ${key}`;
+/** Both tables are on the screen. */
+const ready = (container: Element) =>
+  waitFor(() => {
+    expect(container.querySelector("table[data-async-jobs]")).not.toBeNull();
+    expect(container.querySelector("table[data-batch-jobs]")).not.toBeNull();
+  });
+const englishOnlyTexts = () =>
+  Object.keys(CATALOG_OF.en)
+    .filter((k) => k.startsWith("views.asyncJobs."))
+    .filter((k) => placeholdersOf(message("en", k)).length === 0 && message("en", k).split(" ").length >= 3 && message("ja", k) !== message("en", k))
+    .map((k) => message("en", k));
+
+/** What the screen itself writes in this state (the keys of this view that it shows). */
+const SHOWN = [
+  "views.asyncJobs.store.present",
+  "views.asyncJobs.async.heading",
+  "views.asyncJobs.async.hint",
+  "views.asyncJobs.async.case",
+  "views.asyncJobs.async.all_cases",
+  "views.asyncJobs.async.status",
+  "views.asyncJobs.async.all_statuses",
+  "views.asyncJobs.async.job_store",
+  "views.asyncJobs.async.counts_all",
+  "views.asyncJobs.async.refused",
+  "views.asyncJobs.batch.heading",
+  "views.asyncJobs.batch.hint",
+  "views.asyncJobs.batch.refused",
+  "views.asyncJobs.table.caption",
+  "views.asyncJobs.table.col_client_key",
+  "views.asyncJobs.table.col_release_candidate",
+  "views.asyncJobs.table.key_chosen",
+  "views.asyncJobs.table.key_not_chosen",
+  "views.asyncJobs.table.release",
+  "views.asyncJobs.table.release_not_recorded",
+  "views.asyncJobs.table.candidate_not_recorded",
+  "views.asyncJobs.table.result_stored",
+  "views.asyncJobs.table.result_not_stored",
+  "views.asyncJobs.job.case",
+  "views.asyncJobs.job.attempt",
+  "views.asyncJobs.job.created",
+  "views.asyncJobs.job.started",
+  "views.asyncJobs.job.finished",
+  "views.asyncJobs.job.deadline",
+  "views.asyncJobs.job.ended",
+  "views.asyncJobs.batch_table.caption",
+  "views.asyncJobs.batch_table.col_committed_chunks",
+  "views.asyncJobs.batch_table.col_failed_rows",
+  "views.asyncJobs.batch_table.cancel_requested",
+];
+
+describe("AsyncJobs in both languages (Y29)", () => {
+  it("English: the existing texts, and no Japanese in the view", async () => {
+    const { container } = render("en");
+    await ready(container);
+    for (const key of SHOWN) expect(container.textContent).toContain(message("en", key));
+    expect(container.textContent).toContain("model version 2");
+    expect(container.textContent).toContain("HTTP 200");
+    expect(container.textContent).toContain("case not recorded · attempt not recorded");
+    expect(japaneseTexts(container.querySelector("main") as HTMLElement)).toEqual([]);
+  });
+
+  it("Japanese: the view's own texts are Japanese and none of its English texts is left", async () => {
+    const { container } = render("ja");
+    await ready(container);
+    for (const key of SHOWN) expect(container.textContent).toContain(message("ja", key));
+    expect(container.textContent).toContain("モデルの版 2");
+    expect(container.textContent).toContain("HTTP 200");
+    expect(container.textContent).toContain("ケース 記録なし · 試み 記録なし");
+    for (const english of englishOnlyTexts()) expect(container.textContent).not.toContain(english);
+    expect(screen.getByRole("heading", { name: "推論ジョブ", level: 2 })).toBeTruthy();
+  });
+
+  it("the values are the same in both languages: job ids, states, ids of the release and of the candidate", async () => {
+    const values = async (locale: Language) => {
+      const { container, unmount } = render(locale);
+      await ready(container);
+      const seen = {
+        jobs: Array.from(container.querySelectorAll("tr[data-job]")).map((r) => `${r.getAttribute("data-job")}:${r.getAttribute("data-job-status")}:${r.getAttribute("data-integrity")}`),
+        links: Array.from(container.querySelectorAll("a[data-resource-kind]")).map((a) => (a.getAttribute("href") ?? "").replace(/[?&]lang=ja/, "")),
+        counts: Array.from(container.querySelectorAll("[data-status-counts] li:not(.hint)")).map((li) => li.textContent.replace(/\s+/g, " ").split(":")[0]),
+        reason: container.querySelector("tr[data-job='ij-0000000001-0000000001-000000001'] .hint[data-i18n-skip]")?.textContent.trim(),
+      };
+      unmount();
+      return seen;
+    };
+    const en = await values("en");
+    const ja = await values("ja");
+    expect(en.jobs).toEqual([
+      "ij-0000000001-0000000001-000000001:succeeded:ok",
+      "ij-0000000002-0000000002-000000002:running:ok",
+      `bj-${"a".repeat(16)}:running:ok`,
+    ]);
+    expect(en.reason).toBe("completed");
+    expect(ja).toEqual(en);
+  });
+
+  it("Japanese: the case filter and the counts line name the case, and the store that does not exist is explained", async () => {
+    const withCase = render("ja", {}, "/async-jobs?case=fraud");
+    await ready(withCase.container);
+    expect(withCase.container.querySelector("[data-status-counts] .hint")?.textContent).toBe(
+      "件数はケース fraud の全状態を対象とします。状態の絞り込みでは変わりません。",
+    );
+    withCase.unmount();
+    const absent = render("ja", { "GET /api/async-jobs": () => json(200, asyncJobs(null)) });
+    await waitFor(() => {
+      expect(absent.container.querySelector("[data-job-store='absent']")?.textContent).toContain(message("ja", "views.asyncJobs.store.absent"));
+    });
+    expect(absent.container.querySelector("[data-unreadable]")?.textContent).toContain(message("ja", "views.asyncJobs.async.unreadable_what"));
+  });
+
+  it("Japanese: an empty page says so in Japanese, and the loading line is Japanese", async () => {
+    const empty = render("ja", { "GET /api/async-jobs": () => json(200, asyncJobs([])), "GET /api/batch-jobs": () => json(200, batchJobs([])) });
+    await waitFor(() => {
+      expect(Array.from(empty.container.querySelectorAll("[data-empty]")).map((e) => e.textContent)).toEqual([
+        message("ja", "views.asyncJobs.async.empty"),
+        message("ja", "views.asyncJobs.batch.empty"),
+      ]);
+    });
+    empty.unmount();
+    const loading = render("ja", { "GET /api/async-jobs": () => new Promise<Response>(() => undefined) });
+    expect(loading.container.textContent).toContain(message("ja", "views.asyncJobs.async.loading"));
+  });
+
+  // EXPECTED TO HOLD ONLY AFTER Y25 (components), Y26 (the other views) and Y30 (charts) are done: this view puts shared
+  // components (the column heads, status badges, measure values, times, the pager, the sources, the status bars chart) on
+  // the screen, so an English sentence from one of them shows here until those tasks have moved their texts. It is the
+  // whole-screen check of ADR-0074 decision 2 (c); the orchestrator runs it at verify time, after all of them finished.
+  // Not skipped.
+  it("Japanese: the whole screen has no English sentence outside an identifier", async () => {
+    const { container } = render("ja");
+    await ready(container);
+    expect(englishSentences(container)).toEqual([]);
+  });
+});
+
+describe("AsyncJobs texts are in the catalog (Y29)", () => {
+  it("no text is written into the source", () => {
+    expect(describeFindings(scanFiles(["src/views/AsyncJobs.tsx"]))).toBe("");
+  });
+
+  it("English and Japanese have the same keys and the same placeholders", () => {
+    const keys = (language: Language) => Object.keys(CATALOG_OF[language]).filter((k) => k.startsWith("views.asyncJobs.")).sort();
+    expect(keys("en").length).toBeGreaterThan(50);
+    expect(keys("ja")).toEqual(keys("en"));
+    for (const key of keys("en")) expect([...placeholdersOf(message("ja", key))].sort()).toEqual([...placeholdersOf(message("en", key))].sort());
   });
 });

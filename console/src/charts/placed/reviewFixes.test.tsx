@@ -31,6 +31,7 @@ import {
   type Routes,
 } from "../../testFixtures";
 import { NO_CHART_FOR, NOT_CHARTED } from "../placement";
+import { t } from "../testT";
 import { RouteDiagrams } from "./Routes";
 import { JobStateBars } from "./JobStates";
 import { DriftEvidence } from "./Drift";
@@ -164,7 +165,7 @@ describe("finding 4: a screen or a part with no series says so, in the words of 
       await openScreen(WHERE[key] ?? "/", richWorld());
       const notes = all(`[data-not-charted="${key}"]`);
       expect(notes).toHaveLength(1);
-      expect(text(notes[0])).toContain(why);
+      expect(text(notes[0])).toContain(t(why));
     });
   }
 

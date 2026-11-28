@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { GLOSSARY, entryOf, hasTerm, termId } from "./index";
+import { GLOSSARY_JA, entryOf, hasTerm, termId } from "./index";
 
 const NAMESPACES = ["screen", "concept", "control", "field", "operation", "dimension", "metric", "section", "family", "reason", "state", "word"];
 
 describe("the glossary", () => {
-  const entries = Object.entries(GLOSSARY);
+  // the Japanese entries are the home of every id; the English ones are checked against them in `locale.test.ts`
+  const entries = Object.entries(GLOSSARY_JA);
 
   it("holds many entries, all under a known namespace", () => {
     expect(entries.length).toBeGreaterThan(300);
@@ -39,9 +40,11 @@ describe("the glossary", () => {
   });
 
   it("looks a term up by id, and by kind and name", () => {
-    expect(entryOf("metric.average_precision")?.term).toBe("Average Precision");
+    for (const locale of ["en", "ja"] as const) {
+      expect(entryOf("metric.average_precision", locale)?.term, locale).toBe("Average Precision");
+      expect(entryOf("metric.no_such_metric", locale), locale).toBeUndefined();
+    }
     expect(hasTerm(termId("word", "running"))).toBe(true);
     expect(hasTerm("metric.no_such_metric")).toBe(false);
-    expect(entryOf("metric.no_such_metric")).toBeUndefined();
   });
 });

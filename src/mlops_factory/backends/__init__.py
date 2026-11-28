@@ -1,4 +1,3 @@
-"""Inference backends behind the one Predictor contract (M7).
-
-Skeleton only: no behaviour yet. Plan: docs/dev/adr/0067-m7-plan.md.
+"""Inference backends behind the one Predictor contract: sklearn, numpy, xgboost, lightgbm, torch, onnx
+and the matrix backend, with a closed model-family registry (V01-V03, ADR-0070).
 """

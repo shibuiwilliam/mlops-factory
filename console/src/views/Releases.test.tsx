@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import * as fx from "../testFixtures";
+import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
 import { measured, notMeasured, readRoutes, refused, releases, row, rowsPage } from "../testFixtures";
 
@@ -120,4 +122,78 @@ describe("Releases", () => {
     expect(panel("Permits").querySelector("table.rows")).not.toBeNull(); // the old rows stay, marked
     expect(queryClient).toBeTruthy();
   });
+});
+
+// ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
+const never = () => new Promise<Response>(() => undefined);
+const states: readonly ScreenState[] = [
+  {
+    name: "routes, release records, permits and experiments",
+    routes: fx.readRoutes(),
+    ready: ["#release-routes", "#release-permits-title", "table.rows"],
+    expected: [
+      "views.releases.title",
+      "views.releases.routes_title",
+      "views.releases.routes_caption",
+      "views.releases.active_title",
+      "views.releases.active_none",
+      "views.releases.records",
+      "views.releases.operations",
+      "views.releases.permits",
+      "views.releases.permits_note",
+      "views.releases.experiments",
+    ],
+  },
+  {
+    name: "no route and the active operations unreadable",
+    routes: fx.readRoutes({
+      "GET /api/releases": () =>
+        json(
+          200,
+          fx.releases({
+            routes: [],
+            operations_active: null,
+            operations_active_total: fx.notMeasured("operations_active_total", "unavailable"),
+          }),
+        ),
+    }),
+    ready: ["[data-unreadable='true']", "[data-empty='true']"],
+    expected: ["views.releases.routes_none", "views.releases.active_unreadable_what"],
+  },
+  {
+    name: "an operation in progress",
+    routes: fx.readRoutes({
+      "GET /api/releases": () =>
+        json(
+          200,
+          fx.releases({
+            operations_active: [
+              fx.row("row-0000000000a9", {
+                section: "operations",
+                family: "release",
+                dimensions: { operation: "deploy", state: "switching" },
+                values: [fx.measured("age", 4, "s")],
+              }),
+            ],
+            operations_active_total: fx.measured("operations_active_total", 1),
+          }),
+        ),
+    }),
+    ready: ["section[aria-labelledby='release-active'] table.rows"],
+    expected: ["views.releases.active_caption"],
+  },
+  {
+    name: "nothing has answered yet",
+    routes: fx.readRoutes({ "GET /api/releases": never }),
+    ready: ["[role='status']"],
+    expected: ["views.releases.loading"],
+  },
+];
+
+fx.describeScreenTexts({
+  view: "Releases",
+  sources: ["src/views/Releases.tsx"],
+  prefix: "views.releases.",
+  path: "/release",
+  states,
 });

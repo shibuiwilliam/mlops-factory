@@ -1,6 +1,7 @@
 import { useParams } from "react-router";
 import type { Candidate } from "../api/client";
 import { useCandidate } from "../api/queries";
+import { useT } from "../i18n/I18nProvider";
 import { CandidateFacts } from "../components/CandidateFacts";
 import { RowsTable } from "../components/RowsTable";
 import { Heading } from "../components/Heading";
@@ -15,49 +16,50 @@ import { NotChartedNote } from "../charts/placed/common";
  * before any request is made.
  */
 function Body({ data }: { data: Candidate }) {
+  const t = useT();
   return (
     <>
       <CandidateFacts item={data.item} />
       <CandidateLineage data={data} />
       <NotChartedNote of="CandidateDetail">
         <ListLink path="/search" project={data.item.case ?? undefined}>
-          Trials and their dev values: the Search screen
+          {t("views.candidate_detail.trials_link")}
         </ListLink>
       </NotChartedNote>
       <Related id="candidate-related">
         <section aria-labelledby="candidate-releases" className="panel">
           <Heading level={4} id="candidate-releases" term="concept.release_record">
-            Release records that serve this candidate
+            {t("views.candidate_detail.releases_title")}
           </Heading>
           {data.releases === null ? (
             <p className="notice notice-unreadable" role="note" data-unreadable="true">
-              Unreadable: the release records could not be read, so nothing is said about them (this is not "none").
+              {t("views.candidate_detail.releases_unreadable")}
             </p>
           ) : data.releases.length === 0 ? (
             <p className="none" data-empty="true">
-              No release record names this candidate.
+              {t("views.candidate_detail.releases_none")}
             </p>
           ) : (
-            <RowsTable caption="Release records that serve this candidate, newest first" rows={data.releases} />
+            <RowsTable caption={t("views.candidate_detail.releases_caption")} rows={data.releases} />
           )}
-          <More shown={data.releases_more}>Only the newest 20 release records are listed, newest first.</More>
+          <More shown={data.releases_more}>{t("views.candidate_detail.releases_more")}</More>
         </section>
         <section aria-labelledby="candidate-permits" className="panel">
           <Heading level={4} id="candidate-permits" term="concept.permit">
-            Permits issued for this candidate
+            {t("views.candidate_detail.permits_title")}
           </Heading>
           {data.permits === null ? (
             <p className="notice notice-unreadable" role="note" data-unreadable="true">
-              Unreadable: the permits could not be read, so nothing is said about them (this is not "none").
+              {t("views.candidate_detail.permits_unreadable")}
             </p>
           ) : data.permits.length === 0 ? (
             <p className="none" data-empty="true">
-              No permit was issued for this candidate.
+              {t("views.candidate_detail.permits_none")}
             </p>
           ) : (
-            <RowsTable caption="Permits issued for this candidate, newest first" rows={data.permits} />
+            <RowsTable caption={t("views.candidate_detail.permits_caption")} rows={data.permits} />
           )}
-          <More shown={data.permits_more}>Only the newest 20 permits are listed, newest first.</More>
+          <More shown={data.permits_more}>{t("views.candidate_detail.permits_more")}</More>
         </section>
       </Related>
     </>
@@ -65,17 +67,21 @@ function Body({ data }: { data: Candidate }) {
 }
 
 export function CandidateDetail() {
+  const t = useT();
   const { digest } = useParams();
   return (
     <DetailScreen
       kind="candidate"
       id={digest}
       titleId="candidate-title"
-      title="Candidate"
+      title={t("views.candidate_detail.title")}
       term="screen.candidate"
-      trail={(id) => [{ label: "Models", path: "/models" }, { label: id === "" ? "(not a digest)" : shortId(id) }]}
+      trail={(id) => [
+        { label: t("views.candidate_detail.trail_models"), path: "/models" },
+        { label: id === "" ? t("views.candidate_detail.not_a_digest") : shortId(id) },
+      ]}
       useRead={useCandidate}
-      invalid="The identifier in the address is not a sha256 digest, so nothing was requested."
+      invalid={t("views.candidate_detail.invalid")}
     >
       {(data) => <Body data={data} />}
     </DetailScreen>

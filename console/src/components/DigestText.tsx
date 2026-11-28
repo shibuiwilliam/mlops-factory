@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, type To } from "react-router";
 import { DIGEST } from "../api/client";
+import { useT } from "../i18n/I18nProvider";
 
 const MARKER = /^text-sha256:[0-9a-f]{16}$/;
 const SHOWN_HEX = 12;
@@ -26,6 +27,7 @@ export function shortDigest(digest: string): string | null {
  * control is never inside a link and the link is one tab stop.
  */
 export function DigestText({ digest, to, kind }: { digest: string; to?: To | undefined; kind?: string | undefined }) {
+  const t = useT();
   const [copy, setCopy] = useState<"idle" | "copied" | "unavailable">("idle");
   if (!isDigestLike(digest)) return <span>{digest}</span>;
   const shown = shortDigest(digest) ?? digest;
@@ -58,12 +60,12 @@ export function DigestText({ digest, to, kind }: { digest: string; to?: To | und
           {code}
         </Link>
       )}
-      <button type="button" className="copy" onClick={onCopy} aria-label="Copy the full digest">
-        copy
+      <button type="button" className="copy" onClick={onCopy} aria-label={t("components.digest.copy_aria")}>
+        {t("components.digest.copy")}
       </button>
       {copy === "idle" ? null : (
         <span role="status" className="copy-state">
-          {copy === "copied" ? "copied" : "copy is not available in this browser"}
+          {copy === "copied" ? t("components.digest.copied") : t("components.digest.copy_unavailable")}
         </span>
       )}
     </span>

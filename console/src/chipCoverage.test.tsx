@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NAV } from "./nav";
 import { GLOSSARY } from "./glossary";
+import { translate } from "./i18n/translate";
 import { createApiClient, json, renderApp, scriptedFetch, NO_ACTOR, type Handler } from "./testing";
 import {
   DIGEST_A,
@@ -394,7 +395,8 @@ describe("Y13: every label, heading, state and operation of every screen has a c
     fireEvent.click(scope.querySelector("[data-info-chip='legend']") as HTMLElement);
     const item = scope.querySelector("[data-legend-item='metric.a_metric_with_no_entry']") as HTMLElement;
     expect(item.getAttribute("data-info-missing")).toBe("true");
-    expect(item.textContent).toContain("説明は、用語集にまだありません");
+    // the screen is in English here (the default language): the chip says it from the English catalog
+    expect(item.textContent).toContain(translate("en", "chip.missing"));
   });
 });
 

@@ -53,7 +53,7 @@ SRC = CONSOLE / "src"
 SCOPE = SRC / "scope"
 GENERATED = SRC / "api" / "generated"
 GLOSSARY = SRC / "glossary" / "entries"
-GLOBAL_WORDS = "全体の情報（Projectで絞られません） / Global: not filtered by Project"
+GLOBAL_WORDS = "Global: not filtered by Project"
 Y15_FILES = [
     "src/scope/scope.test.ts",
     "src/scope/ScopeBar.test.tsx",
@@ -243,19 +243,21 @@ def test_every_navigation_keeps_the_selection() -> None:
         if count:
             calls[rel] = count
         assert navigations_that_drop_the_selection(text) == [], rel
-    # the calls that remain: the selector itself (a new history entry with the selection) and the page
-    # offset (the address's own query, replaced in place); every other way to move is a link
-    assert set(calls) == {"scope/useScope.ts", "components/usePage.ts"}, calls
+    # the calls that remain: the selector itself (a new history entry with the selection), the page
+    # offset (the address's own query, replaced in place) and the language (Y24: the `lang` of the address,
+    # replaced in place, every other parameter kept); every other way to move is a link
+    assert set(calls) == {"scope/useScope.ts", "components/usePage.ts", "i18n/I18nProvider.tsx"}, calls
     assert "withSelection(location.search, next)" in source("scope/useScope.ts")
     # links: each carries the selection of the address, or sets it for what it opens
     resources = source("links/resources.ts")
     assert "search: carriedSearch(currentSearch)" in resources  # a detail link keeps the Project and Model
-    assert "search: selectionSearch({ project: owner, model: id })" in resources  # a model link sets them
+    # a model link sets them (and keeps the language of the address, Y24)
+    assert "search: selectionSearch({ project: owner, model: id }, parseLang(currentSearch))" in resources
     assert "const scoped = useScoped();" in source("links/Breadcrumbs.tsx")
     assert "<Link to={scoped(crumb.path)}>" in source("links/Breadcrumbs.tsx")
-    assert "search: selectionSearch({ project })" in source(
+    assert "search: selectionSearch({ project }, parseLang(search))" in source(
         "links/DetailParts.tsx"
-    )  # a list link names its Project
+    )  # a list link names its Project (and keeps the language of the address, Y24)
     link = source("links/ResourceLink.tsx")
     assert "resourceTarget(" in link and "to={to}" in link  # the address comes from the checked target only
     # and no other file makes a link target: the router's Link is imported by these files and no other
@@ -409,7 +411,8 @@ def test_s2_a_global_item_says_it_is_not_filtered_by_project_and_never_looks_fil
     passed(vitest, f, "Overview: the kill switch read is shown as global when a project is selected")
     passed(vitest, f, "has a glossary entry for every section the backend can leave unfiltered")
     note = source("scope/ScopeNote.tsx")
-    assert GLOBAL_WORDS in (SCOPE / "ScopeNote.tsx").read_text(encoding="utf-8")
+    assert '"scope.global"' in (SCOPE / "ScopeNote.tsx").read_text(encoding="utf-8")
+    assert GLOBAL_WORDS in (SRC / "i18n" / "messages" / "en" / "scope.ts").read_text(encoding="utf-8")
     # the global branch is its own element (a bordered notice), the filtered one another
     assert (
         'data-scope="global"' in note and 'data-scope="filtered"' in note and 'data-scope="partial"' in note
@@ -495,7 +498,7 @@ def test_s2_an_answer_that_contradicts_what_was_sent_is_a_warning_and_never_a_fi
     passed(vitest, f, "asked anomaly / iforest, answered fraud")
     note = source("scope/ScopeNote.tsx")
     assert "const asked = sent ?? selection;" in note  # what was sent, the address only when it is not known
-    assert 'role="alert"' in note and "do not trust it" in note and "concept.scope_mismatch" in note
+    assert 'role="alert"' in note and 't("scope.note.mismatch"' in note and "concept.scope_mismatch" in note
     # the answers carry what they were sent with: every scoped read is stamped by the query that made it
     queries = source("api/queries.ts")
     assert len(re.findall(r"sent\(scope, api\.", queries)) == 18
@@ -531,7 +534,7 @@ def test_s2_the_header_of_a_dashboard_answer_is_labelled_as_the_whole_read(
     passed(vitest, f, "a list that is not a dashboard answer (the candidates) has no such label")
     passed(vitest, f, "the label goes with the Project: selecting one adds it")
     bar = source("components/FreshnessBar.tsx")
-    assert "concept.scope_whole_read" in bar and "whole read, not filtered by Project" in bar
+    assert "concept.scope_whole_read" in bar and '"components.freshness.whole_read"' in bar
 
 
 def test_s3_the_address_notices_are_bounded_announced_and_stay_until_the_address_is_corrected(

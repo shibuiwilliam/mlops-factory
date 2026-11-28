@@ -1,31 +1,29 @@
-import { conflictHint, errorTitle, isApiError } from "../api/errors";
+import { isApiError } from "../api/errors";
+import { useT } from "../i18n/I18nProvider";
+import { Reasons, TITLE_KEYS, conflictHintText, statusText } from "./ErrorPanel";
 
 /** An explicit failure: what happened, the machine code and the console's reasons, as plain text. */
 export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const t = useT();
   if (!isApiError(error)) {
     return (
       <div role="alert" className="notice notice-error" data-kind="unexpected">
-        <strong>Unexpected failure</strong>
-        <p>The screen could not interpret the failure.</p>
-        {onRetry ? <button onClick={onRetry}>Try again</button> : null}
+        <strong>{t("components.error.unexpected_title")}</strong>
+        <p>{t("components.error.unexpected_notice")}</p>
+        {onRetry ? <button onClick={onRetry}>{t("components.error.retry")}</button> : null}
       </div>
     );
   }
+  const conflict = error.kind === "conflict" ? conflictHintText(error.code, t) : null;
   return (
     <div role="alert" className="notice notice-error" data-kind={error.kind}>
-      <strong>{errorTitle(error.kind)}</strong>
+      <strong>{t(TITLE_KEYS[error.kind])}</strong>
       <p className="notice-code">
-        {error.status === null ? "no answer" : `HTTP ${String(error.status)}`} · {error.code}
+        {statusText(error.status, t)} · {error.code}
       </p>
-      {error.kind === "conflict" && conflictHint(error.code) !== null ? <p>{conflictHint(error.code)}</p> : null}
-      {error.reasons.length > 0 ? (
-        <ul>
-          {error.reasons.map((reason, index) => (
-            <li key={index}>{reason}</li>
-          ))}
-        </ul>
-      ) : null}
-      {onRetry ? <button onClick={onRetry}>Try again</button> : null}
+      {conflict === null ? null : <p>{conflict}</p>}
+      <Reasons error={error} />
+      {onRetry ? <button onClick={onRetry}>{t("components.error.retry")}</button> : null}
     </div>
   );
 }

@@ -1,11 +1,24 @@
-import { render } from "@testing-library/react";
+import { render as renderBare } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { I18nProvider } from "../i18n/I18nProvider";
 import { MeasureValue } from "../components/MeasureValue";
 import { measuredNumber } from "../components/measure";
 import { RowsTable } from "../components/RowsTable";
 import { TIME_DIMENSION_VALUES, measured, notMeasured, row, timeRow } from "../testFixtures";
 import { renderUi } from "../testing";
 import { Num, Time } from "./index";
+
+/** The components speak in the language of the screen, so they render inside its provider (English here, with nothing else on the page). */
+const render = (ui: ReactNode) =>
+  renderBare(
+    <MemoryRouter>
+      <I18nProvider fallback="en" languages={["en-US"]}>
+        {ui}
+      </I18nProvider>
+    </MemoryRouter>,
+  );
 
 describe("Num", () => {
   it("a rounded value keeps the exact value in the title and in data-raw", () => {
@@ -46,7 +59,7 @@ describe("Num as a tuning parameter", () => {
 
 describe("RowsTable: dimensions", () => {
   it("every time-valued dimension of the backend is shown as a time (with the original in the title)", () => {
-    const { container } = renderUi(<RowsTable caption="t" rows={[timeRow("row-0000000000a1")]} />);
+    const { container } = render(<RowsTable caption="t" rows={[timeRow("row-0000000000a1")]} />);
     const dims = [...container.querySelectorAll(".dims > div")];
     for (const [name, raw] of Object.entries(TIME_DIMENSION_VALUES)) {
       const entry = dims.find((d) => d.querySelector("dt")?.textContent === name.replaceAll("_", " "));
@@ -99,7 +112,7 @@ describe("Time", () => {
 
 describe("MeasureValue: numbers, times and durations", () => {
   const text = (measure: Parameters<typeof MeasureValue>[0]["measure"]) =>
-    renderUi(<MeasureValue measure={measure} />).container.querySelector(".measure-value")?.textContent;
+    render(<MeasureValue measure={measure} />).container.querySelector(".measure-value")?.textContent;
 
   it("rounds a long number for display and keeps its unit", () => {
     expect(text(measured("claude_cost_usd", 0.16569, "usd"))).toBe("0.166 usd");
@@ -130,7 +143,7 @@ describe("MeasureValue: numbers, times and durations", () => {
   });
 
   it("a value that is not measured shows its reason and no number or time", () => {
-    const { container } = renderUi(<MeasureValue measure={notMeasured("since", "not_applicable", "time")} />);
+    const { container } = render(<MeasureValue measure={notMeasured("since", "not_applicable", "time")} />);
     expect(container.querySelector(".measure-value")).toBeNull();
     expect(container.textContent).toContain("not applicable");
   });

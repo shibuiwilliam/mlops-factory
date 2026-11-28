@@ -1,6 +1,6 @@
 # Runbook：運用（起動・停止・再開・rollback・人の承認・kill switch・復旧）
 
-対象：単一Macのloopback上のFactory（HAではない）。設計の根拠は[ADR-0052](../../dev/adr/0052-runtime-release-integration.md)・[ADR-0064](../../dev/adr/0064-final-acceptance-tooling.md)。この文書は手順であり、**人が実施した記録はまだない**（末尾の表を実施時に埋める）。個別の詳細は[control-ledger](control-ledger.md)・[human-review](human-review.md)・[mlflow](mlflow.md)。
+対象：単一Macのloopback上のFactory（HAではない）。この文書は手順であり、**人が実施した記録はまだない**（末尾の表を実施時に埋める）。個別の詳細は[control-ledger](control-ledger.md)・[human-review](human-review.md)・[mlflow](mlflow.md)（開発者向け：設計の根拠は [ADR-0052](../../dev/adr/0052-runtime-release-integration.md)・[ADR-0064](../../dev/adr/0064-final-acceptance-tooling.md)）。
 
 ## 起動
 
@@ -12,14 +12,14 @@ make demo CASE=<case> PROFILE=lite        # MLflow → review → worker → rou
 
 - 配備するrelease（または有効なpermit）が無いと`waiting_human`で止まり、reviewのURLと再開方法を出す。待機は配備ではない。
 - 起動は同時1件（case）。ポートが使用中なら起動しない（他のprocessには触れない）。
-- ケースごとの手順を、状態を記録しながら進めるには`uv run factory report case --case <case>`を使う。状態は`.factory/control.sqlite`に残り、途中で止まっても続きから再開する。`--status`は記録された状態だけを表示する（実行はしない）。受入評価は人が行う（[受入評価の手順](acceptance-walkthrough.md)）。
+- ケースごとの手順を、状態を記録しながら進めるには`uv run factory report case --case <case>`を使う。状態は`.factory/control.sqlite`に残り、途中で止まっても続きから再開する。`--status`は記録された状態だけを表示する（実行はしない）。受入評価は人が行う（[受入評価の手順](acceptance-walkthrough.md)）。Claude Code に `--candidate`・`--request-id` を渡させないでください（渡すと、受入評価（`make acceptance`）が agent の名で走ります）。
 
 ## M7 の操作（Temporal・探索・バッチ・非同期・コンソール）
 
 - **パイプラインの実行**は Temporal の workflow です。`factory pipeline run` は、この実行のために dev server と worker を起動し、終わると止めます。学習中に止まったとき（worker の死亡、server の停止）の手順は[Temporal の運用手順](temporal.md)にあります。自動では再学習しません。
 - **探索**（`factory tune run`、`anomaly` と `forecast` だけ）は、[探索の手順書](../guides/tuning.md)に従います。探索の dev 値は楽観的です。
 - **バッチ推論**（`factory batch submit`）と**非同期の推論 job**（`/v1/jobs`、`--jobs on` の serving worker だけが提供）は、Temporal の workflow で動きます。`/v1/jobs` のすべての経路は `Authorization: Bearer <actor token>` が要ります（無いと 401 `unauthorized`。記録 ○）。job の結果は release 済みの router を通して得るため、router が無いと job は `failed`（`upstream_unavailable`、503）で終わります（記録 ○）。job の取消は `DELETE /v1/jobs/<job_id>` です（実行中の job を取り消す）。成功した job への DELETE は結果を消す操作で、失敗・期限切れの job は取り消せません（409）。
-- **管理コンソール**（`factory console serve`、`127.0.0.1:8300`）は、ブラウザで全画面を見る別の入口です。**ログインはありません。閲覧も操作も認証なしです。** `127.0.0.1:8300` に届く、このMacの任意のプロセス（agent の `curl` を含む）が、停止・解除・取消・review の操作をできます。安全な仕組みではなく、利用者が受け入れた限界です（[ADR-0073](../../dev/adr/0073-console-usability.md) の決定の記録 D-3）。ポートを外へ転送しないでください。操作は、起動時に決まる操作の主体（登録済みの人の role を持つ actor。`--as <actor-id>` で指定できる）の権限で行い、既存の policy が判定します。主体が決まらないときは閲覧のみで起動し、操作は無効になります。起動には `make setup` が要ります。actor の登録は、閲覧だけなら要りません。登録の後は、コンソールの再起動が要ります（主体は起動時に決まるため）。**permit の発行・失効は、コンソールではできません。** `factory permit issue`・`factory permit revoke`（CLI）と、`factory permit serve` の審査画面（:8200）で行います。agent の役割の actor は主体になれません（起動を拒否します）。ただし agent の `curl` を含む任意のローカルプロセスは、解決済みの主体として操作できます。手順は[管理コンソールの手順書](../guides/console.md)にあります。
+- **管理コンソール**（`factory console serve`、`127.0.0.1:8300`）は、ブラウザで全画面を見る別の入口です。**ログインはありません。閲覧も操作も認証なしです。** `127.0.0.1:8300` に届く、このMacの任意のプロセス（agent の `curl` を含む）が、停止・解除・取消・review の操作をできます。安全な仕組みではなく、利用者が受け入れた限界です。ポートを外へ転送しないでください。操作は、起動時に決まる操作の主体（登録済みの人の role を持つ actor。`--as <actor-id>` で指定できる）の権限で行い、既存の policy が判定します。主体が決まらないときは閲覧のみで起動し、操作は無効になります。起動には `make setup` が要ります。actor の登録は、閲覧だけなら要りません。登録の後は、コンソールの再起動が要ります（主体は起動時に決まるため）。**permit の発行・失効は、コンソールではできません。** `factory permit issue`・`factory permit revoke`（CLI）と、`factory permit serve` の審査画面（:8200）で行います。agent の役割の actor は主体になれません（起動を拒否します）。ただし agent の `curl` を含む任意のローカルプロセスは、解決済みの主体として操作できます。手順は[管理コンソールの手順書](../guides/console.md)にあります（開発者向け：[ADR-0073](../../dev/adr/0073-console-usability.md) の決定の記録 D-3）。
 - `make stop` と `factory stop` は、`make demo` の runtime（supervisor・review・MLflow）と進行中の推論 job を止め、状態を保存します。進行中の pipeline workflow の取消は [Temporal の運用手順](temporal.md)の 5.11 です。**常駐の Temporal server と worker は止まりません**（`temporal start`・`temporal worker --detach` で起動したもの。記録 ○）。止めるには次の 2 つを使います。
 
 ## 停止
@@ -36,7 +36,7 @@ uv run factory temporal stop              # 常駐の Temporal server を止め�
 
 - `make demo CASE=<case>`をもう一度：記録済みのreleaseを再び配備する（新しいpermitは不要。permitが失効・撤回されていれば拒否する）。
 - crash・再起動の後は先に`uv run factory reconcile`（[control-ledger](control-ledger.md)の表）。
-- ケースの手順は台帳から続きへ進む：`uv run factory report case --case <case>`。終わったstepは繰り返さず、途中で終わったstepはそのstepからやり直す。失敗したstepは原因を直してから`--retry`（最大3試行）。
+- ケースの手順は台帳から続きへ進む：`uv run factory report case --case <case>`。終わったstepは繰り返さず、途中で終わったstepはそのstepからやり直す。失敗したstepは原因を直してから`--retry`（最大3試行）。`--candidate`・`--request-id` を渡すと、acceptance step が `make acceptance` を agent の名で走らせます。Claude Code にはこの 2 つを渡させず、受入評価は人が実行します。
 
 ## 人の承認
 

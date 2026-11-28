@@ -2,8 +2,24 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CASE_NAMES } from "../components/CaseList";
-import { CASE_MODELS, carriedSearch, isModelOf, isProject, parseSelection, selectionSearch, shown, withSelection } from "./scope";
+import { translate, type Translate } from "../i18n/translate";
+import {
+  CASE_MODELS,
+  carriedSearch,
+  isModelOf,
+  isProject,
+  parseSelection,
+  problemText,
+  selectionSearch,
+  shown,
+  withSelection,
+  type ScopeProblem,
+} from "./scope";
 import { SCOPE_SECTIONS } from "./ScopeNote";
+
+/** The English words: the reasons are checked in the default language (the other language is in `parts.i18n.test.tsx`). */
+const t = ((key, params) => translate("en", key, params)) as Translate;
+const messageOf = (problem: ScopeProblem | undefined): string => (problem === undefined ? "" : problemText(problem, t));
 
 describe("the Project and Model vocabulary", () => {
   const openapi = JSON.parse(readFileSync("openapi.json", "utf-8")) as {
@@ -58,7 +74,7 @@ describe("parseSelection", () => {
   ])("ignores %s and says why (%s)", (search, code, param) => {
     const parsed = parseSelection(search);
     expect(parsed.problems.map((p) => [p.param, p.code])).toContainEqual([param, code]);
-    for (const p of parsed.problems) expect(p.message.length).toBeGreaterThan(20);
+    for (const p of parsed.problems) expect(messageOf(p).length).toBeGreaterThan(20);
     // what is left is valid: a model only with its own project
     if (parsed.model !== undefined) expect(isModelOf(parsed.project ?? "anomaly", parsed.model)).toBe(parsed.project !== undefined);
     if (code === "repeated" && param === "project") expect(parsed.project).toBeUndefined();
@@ -70,14 +86,14 @@ describe("parseSelection", () => {
     expect(parsed.project).toBe("fraud");
     expect(parsed.model).toBeUndefined();
     expect(parsed.problems).toHaveLength(1);
-    expect(parsed.problems[0]?.message).toContain('"iforest"');
-    expect(parsed.problems[0]?.message).toContain("fraud");
+    expect(messageOf(parsed.problems[0])).toContain('"iforest"');
+    expect(messageOf(parsed.problems[0])).toContain("fraud");
   });
 
   it("shows a hostile or long value as bounded text, never as markup that is acted on", () => {
     const hostile = `<img src=x onerror=alert(1)>${"x".repeat(200)}`;
     const parsed = parseSelection(`?project=${encodeURIComponent(hostile)}`);
-    const message = parsed.problems[0]?.message ?? "";
+    const message = messageOf(parsed.problems[0]);
     expect(message.length).toBeLessThan(200);
     expect(message).toContain("…");
   });
@@ -126,22 +142,22 @@ describe("what is shown of an unusable value", () => {
 
   it("lists five values of a repeated parameter and counts the rest, for project and for model", () => {
     const projects = Array.from({ length: 12 }, (_, i) => `project=p${String(i)}`).join("&");
-    const message = parseSelection(`?${projects}`).problems[0]?.message ?? "";
+    const message = messageOf(parseSelection(`?${projects}`).problems[0]);
     expect(message).toContain("project was given 12 times");
     expect(message).toContain("and 7 more");
     expect(message).toContain('"p4"');
     expect(message).not.toContain('"p5"');
     const models = Array.from({ length: 9 }, (_, i) => `model=m${String(i)}`).join("&");
-    const modelMessage = parseSelection(`?project=fraud&${models}`).problems[0]?.message ?? "";
+    const modelMessage = messageOf(parseSelection(`?project=fraud&${models}`).problems[0]);
     expect(modelMessage).toContain("and 4 more");
-    expect(parseSelection(`?project=fraud&project=anomaly`).problems[0]?.message).toContain('("fraud", "anomaly")');
+    expect(messageOf(parseSelection(`?project=fraud&project=anomaly`).problems[0])).toContain('("fraud", "anomaly")');
   });
 });
 
 describe("a Case filter next to a Project", () => {
   it("is ignored, named, when it names another case; not when it agrees; not when no Project is valid", () => {
     expect(parseSelection("?project=fraud&case=anomaly").problems.map((p) => [p.param, p.code])).toEqual([["case", "case_ignored"]]);
-    expect(parseSelection("?project=fraud&case=anomaly").problems[0]?.message).toContain('"anomaly"');
+    expect(messageOf(parseSelection("?project=fraud&case=anomaly").problems[0])).toContain('"anomaly"');
     expect(parseSelection("?project=fraud&case=fraud").problems).toEqual([]);
     expect(parseSelection("?case=anomaly").problems).toEqual([]);
     expect(parseSelection("?project=nowhere&case=anomaly").problems.map((p) => p.param)).toEqual(["project"]);

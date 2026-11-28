@@ -879,7 +879,7 @@
   },
   "word.invalid": {
     "term": "invalid",
-    "meaning": "A/B実験の解析で、整合性の検査（sample ratio mismatch、outcomeの重複、露出の欠落、割付の不一致など）に失敗した判定。",
+    "meaning": "A/B実験の解析で、整合性の検査（サンプル比の不一致（SRM）、outcomeの重複、露出の欠落、割付の不一致など）に失敗した判定。",
     "reading": "判定を示す語。何についての判定かは、その値を持つ指標の名前（evaluation_verdict・verdict・analysis_verdict・explanation_status など）で決まる。",
     "caution": "効果の推定は出さない。データの記録の問題で、効果の有無を示さない。",
     "source": {

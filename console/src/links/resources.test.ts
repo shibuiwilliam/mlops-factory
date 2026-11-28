@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { translate, type Translate } from "../i18n/translate";
 import { VIEW_ROUTES } from "../routes";
 import {
   DETAIL_PATTERNS,
-  KIND_WORDS,
+  KIND_KEYS,
+  kindWord,
   RESOURCE_KINDS,
   detailApiPath,
   detailPath,
@@ -13,6 +15,9 @@ import {
   whyNotALink,
   type ResourceKind,
 } from "./resources";
+
+/** The English words: these tests are about the shape of ids and the reasons, in the default language. */
+const t = ((key, params) => translate("en", key, params)) as Translate;
 
 const DIGEST = `sha256:${"a1".repeat(32)}`;
 const REL = `rel-${"b".repeat(64)}`;
@@ -47,13 +52,13 @@ describe("the route of each kind of resource", () => {
     ["job", ASYNC, `/jobs/${ASYNC}`],
     ["job", BATCH, `/jobs/${BATCH}`],
   ] as const)("%s %s opens %s", (kind, id, path) => {
-    const target = resourceTarget({ kind, id }, "");
+    const target = resourceTarget({ kind, id }, "", t);
     expect(target).toEqual({ ok: true, pathname: path, search: "" });
     expect(detailPath(kind, id)).toBe(path);
   });
 
   it("a model opens the candidate list filtered to it (it is a part of a case)", () => {
-    expect(resourceTarget({ kind: "model", id: "iforest", case: "anomaly" }, "")).toEqual({
+    expect(resourceTarget({ kind: "model", id: "iforest", case: "anomaly" }, "", t)).toEqual({
       ok: true,
       pathname: "/models",
       search: "?project=anomaly&model=iforest",
@@ -69,7 +74,7 @@ describe("the route of each kind of resource", () => {
     }
     expect([...DETAIL_PATTERNS].sort()).toEqual(VIEW_ROUTES.map((r) => r.path).filter((p) => p.includes(":")).sort());
     expect(RESOURCE_KINDS.length).toBe(8);
-    expect(Object.keys(KIND_WORDS).sort()).toEqual([...RESOURCE_KINDS].sort());
+    expect(Object.keys(KIND_KEYS).sort()).toEqual([...RESOURCE_KINDS].sort());
   });
 
   it("the read behind each detail screen is the backend's route", () => {
@@ -86,19 +91,19 @@ describe("the route of each kind of resource", () => {
 describe("the selection of the address", () => {
   it("a link to a detail keeps the Project and the Model (the detail itself is not filtered by them)", () => {
     for (const [kind, id] of GOOD) {
-      const target = resourceTarget({ kind, id }, "?project=fraud&model=xgboost&limit=10&offset=20");
+      const target = resourceTarget({ kind, id }, "?project=fraud&model=xgboost&limit=10&offset=20", t);
       expect(target.ok).toBe(true);
       if (target.ok) expect(target.search, `${kind} ${id}`).toBe("?project=fraud&model=xgboost");
     }
   });
 
   it("keeps nothing when nothing is selected, and does not carry a page offset or another screen's filter", () => {
-    const target = resourceTarget({ kind: "release", id: REL }, "?offset=50&state=failed");
+    const target = resourceTarget({ kind: "release", id: REL }, "?offset=50&state=failed", t);
     expect(target).toEqual({ ok: true, pathname: `/releases/${REL}`, search: "" });
   });
 
   it("a link to a model SETS the selection to that model's case and itself", () => {
-    const target = resourceTarget({ kind: "model", id: "xgboost", case: "fraud" }, "?project=anomaly");
+    const target = resourceTarget({ kind: "model", id: "xgboost", case: "fraud" }, "?project=anomaly", t);
     expect(target).toEqual({ ok: true, pathname: "/models", search: "?project=fraud&model=xgboost" });
   });
 });
@@ -120,15 +125,15 @@ describe("what is not a link, and why", () => {
     ["job", "<img src=x onerror=alert(1)>"],
     ["job", "../../etc/passwd"],
   ] as const)("%s %j has no shape: text with a reason", (kind, id) => {
-    const target = resourceTarget({ kind, id }, "");
+    const target = resourceTarget({ kind, id }, "", t);
     expect(target.ok).toBe(false);
-    if (!target.ok) expect(target.reason).toContain(KIND_WORDS[kind]);
+    if (!target.ok) expect(target.reason).toContain(kindWord(kind, t));
     expect(isResourceId(kind, id)).toBe(false);
   });
 
   it("a marker (what the console shows for a value it could not show) is text, and the reason says so", () => {
     for (const kind of RESOURCE_KINDS.filter((k) => k !== "model")) {
-      const target = resourceTarget({ kind, id: "text-sha256:0123456789abcdef" }, "");
+      const target = resourceTarget({ kind, id: "text-sha256:0123456789abcdef" }, "", t);
       expect(target.ok).toBe(false);
       if (!target.ok) expect(target.reason).toContain("marker");
     }
@@ -136,27 +141,27 @@ describe("what is not a link, and why", () => {
 
   it("a blank is text, and the reason says no id was recorded", () => {
     for (const id of ["", "   "]) {
-      const target = resourceTarget({ kind: "release", id }, "");
+      const target = resourceTarget({ kind: "release", id }, "", t);
       expect(target).toEqual({ ok: false, reason: "no release id was recorded" });
     }
   });
 
   it("a model needs the case it belongs to, and must be a model of it", () => {
-    expect(resourceTarget({ kind: "model", id: "iforest" }, "")).toEqual({
+    expect(resourceTarget({ kind: "model", id: "iforest" }, "", t)).toEqual({
       ok: false,
       reason: "no case names this model, so there is nothing to open",
     });
-    expect(resourceTarget({ kind: "model", id: "iforest", case: "fraud" }, "")).toEqual({
+    expect(resourceTarget({ kind: "model", id: "iforest", case: "fraud" }, "", t)).toEqual({
       ok: false,
       reason: "iforest is not a model of fraud",
     });
-    expect(resourceTarget({ kind: "model", id: "iforest", case: "nowhere" }, "").ok).toBe(false);
-    expect(whyNotALink("model", "iforest", "fraud")).toBe("iforest is not a model of fraud");
+    expect(resourceTarget({ kind: "model", id: "iforest", case: "nowhere" }, "", t).ok).toBe(false);
+    expect(whyNotALink(t, "model", "iforest", "fraud")).toBe("iforest is not a model of fraud");
   });
 
   it("an id with a path or a scheme in it never reaches an address", () => {
     for (const id of ["a/../b", "x?y=1", "x#y", "x y", "/etc", "//evil.example", "http://evil.example"]) {
-      for (const kind of RESOURCE_KINDS.filter((k) => k !== "model")) expect(resourceTarget({ kind, id }, "").ok, `${kind} ${id}`).toBe(false);
+      for (const kind of RESOURCE_KINDS.filter((k) => k !== "model")) expect(resourceTarget({ kind, id }, "", t).ok, `${kind} ${id}`).toBe(false);
     }
   });
 });

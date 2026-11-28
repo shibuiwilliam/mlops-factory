@@ -422,7 +422,7 @@ def test_only_the_frame_draws_an_svg_so_no_component_skips_the_rules() -> None:
         assert re.search(r"\bterm=\{props\.term\}", text), f"{component} gives the frame no chip term"
     frame = strip_comments(source("ChartFrame.tsx"))
     assert 'role="img"' in frame and "aria-labelledby" in frame
-    assert "<desc" in frame and "Show as table" in frame
+    assert "<desc" in frame and '"charts.frame.show_table"' in frame
     assert re.search(r"<Tip id=\{titleId\}>", frame)
 
 
@@ -432,7 +432,11 @@ def test_the_value_of_a_measure_is_read_only_in_the_adapters() -> None:
             continue
         text = strip_comments(path.read_text(encoding="utf-8"))
         assert not re.search(r"(?<!target)\.value\b", text), path.name
-        assert not re.search(r"\.state\b", text), path.name
+        # a property read (`measure.state`); a table key such as `state: "charts.dimension.state"` is not one
+        code_only = re.sub(
+            r'"[^"\n]*"|\'[^\'\n]*\'', '""', text
+        )  # a message key such as "charts.dimension.state" is text
+        assert not re.search(r"[\w\)\]]\.state\b", code_only), path.name
     adapters = strip_comments(source("adapters.ts"))
     assert "measuredNumber(" in adapters  # the guarded read of the value
 
@@ -459,7 +463,7 @@ MUTATIONS: list[tuple[str, str, str, str, tuple[Named, ...]]] = [
     (
         "a gap is drawn as a point at 0",
         "types.ts",
-        'return { kind: "gap", word: STATE_LABEL[datum.kind], reason: reasonText(datum.reason) };',
+        'return { kind: "gap", word: stateWord(t, datum.kind), reason: reasonOf(t, datum.reason) };',
         'return { kind: "point", amount: 0, interval: null, intervalInvalid: false };',
         (
             (CONTRACT, "BarCompare (horizontal) (c) never draws a value that was not measured"),
@@ -501,8 +505,8 @@ MUTATIONS: list[tuple[str, str, str, str, tuple[Named, ...]]] = [
     (
         "two statuses share a word",
         "StageFlow.tsx",
-        'cache_hit: "cache hit",',
-        'cache_hit: "ran",',
+        'cache_hit: "charts.stage.word.cache_hit",',
+        'cache_hit: "charts.stage.word.ran",',
         (("StageFlow.test.tsx", "every status has its own word"),),
     ),
     (
@@ -581,8 +585,8 @@ MUTATIONS: list[tuple[str, str, str, str, tuple[Named, ...]]] = [
     (
         "the table of a node says another reference than the picture",
         "LineageGraph.tsx",
-        '{!l.recorded ? NOT_RECORDED : l.node.ref === null || l.node.ref === undefined || l.node.ref === "" ? "no reference" : l.node.ref}',
-        "{l.node.ref ?? NOT_RECORDED}",
+        '{!l.recorded ? notRecorded : l.node.ref === null || l.node.ref === undefined || l.node.ref === "" ? t("charts.lineage.no_reference") : l.node.ref}',
+        "{l.node.ref ?? notRecorded}",
         (("LineageGraph.test.tsx", "the picture and the table say the same about a node"),),
     ),
     (
@@ -619,7 +623,7 @@ MUTATIONS: list[tuple[str, str, str, str, tuple[Named, ...]]] = [
     (
         "a stage with no duration says nothing",
         "StageFlow.tsx",
-        '  return "time not recorded";',
+        '  return t("charts.stage.time_not_recorded");',
         '  return "";',
         (("StageFlow.test.tsx", "a stage with no recorded duration says so in the picture"),),
     ),
@@ -693,15 +697,15 @@ MUTATIONS: list[tuple[str, str, str, str, tuple[Named, ...]]] = [
     (
         "an invalid interval is dropped without a word in the picture",
         "BarCompare.tsx",
-        "                      interval not valid\n",
+        '                      {t("charts.bar.interval_not_valid")}\n',
         "                      \n",
         (("BarCompare.test.tsx", "horizontal: a visible note in the picture"),),
     ),
     (
         "the direction words are swapped",
         "types.ts",
-        'higher_is_better: "Higher is better.",\n  lower_is_better: "Lower is better.",',
-        'higher_is_better: "Lower is better.",\n  lower_is_better: "Higher is better.",',
+        'higher_is_better: "charts.direction.higher_is_better",\n  lower_is_better: "charts.direction.lower_is_better",',
+        'higher_is_better: "charts.direction.lower_is_better",\n  lower_is_better: "charts.direction.higher_is_better",',
         (("BarCompare.test.tsx", "says which way better lies, in words"),),
     ),
     (

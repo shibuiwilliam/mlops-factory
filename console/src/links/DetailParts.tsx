@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import type { CandidateItem, LoopItem, ScopeQuery, WorkflowItem } from "../api/client";
 import { Col } from "../components/Col";
 import { Heading } from "../components/Heading";
@@ -9,16 +9,19 @@ import { IntegrityText } from "../components/CandidateFacts";
 import { MeasureValue } from "../components/MeasureValue";
 import { StatusBadge } from "../components/StatusBadge";
 import { Time } from "../format";
+import { useT } from "../i18n/I18nProvider";
+import { parseLang } from "../i18n/locale";
 import { selectionSearch } from "../scope/scope";
 import { ResourceLink } from "./ResourceLink";
 import { requestOfLoop } from "./resources";
 
 /** The "Related resources" section of a detail screen: what this resource is connected to, each as a typed link. */
 export function Related({ id, children }: { id: string; children: ReactNode }) {
+  const t = useT();
   return (
     <section aria-labelledby={`${id}-title`} className="panel detail-related" data-panel={id}>
       <Heading level={3} id={`${id}-title`} term="concept.related_resources">
-        Related resources
+        {t("links.related.title")}
       </Heading>
       {children}
     </section>
@@ -48,6 +51,7 @@ export function Part({
   level?: 3 | 4;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <section aria-labelledby={id} className="panel" data-panel={id}>
       <Heading level={level} id={id} term={term}>
@@ -55,7 +59,7 @@ export function Part({
       </Heading>
       {unreadable ? (
         <p className="notice notice-unreadable" role="note" data-unreadable="true">
-          Unreadable: {title.toLowerCase()} could not be read, so nothing is said about them (this is not &quot;none&quot;).
+          {t("links.part.unreadable", { title: title.toLowerCase() })}
         </p>
       ) : empty === null ? (
         children
@@ -73,8 +77,9 @@ export function Part({
  * list, not a resource, so it SETS the Project (the detail it is on is not filtered by one).
  */
 export function ListLink({ path, project, children }: { path: string; project: ScopeQuery["project"]; children: ReactNode }) {
+  const { search } = useLocation();
   return (
-    <Link to={{ pathname: path, search: selectionSearch({ project }) }} className="resource-link" data-list-link={path}>
+    <Link to={{ pathname: path, search: selectionSearch({ project }, parseLang(search)) }} className="resource-link" data-list-link={path}>
       {children}
     </Link>
   );
@@ -92,16 +97,17 @@ export function More({ shown, children }: { shown: boolean; children: ReactNode 
 
 /** The candidates of a case: digest, model, schema, when it was frozen, integrity. */
 export function CandidatesTable({ items, caption }: { items: readonly CandidateItem[]; caption: string }) {
+  const t = useT();
   return (
     <LegendScope>
       <table className="rows">
         <caption>{caption}</caption>
         <thead>
           <tr>
-            <Col term="concept.candidate">Candidate</Col>
-            <Col term="field.model_id">Model</Col>
-            <Col term="dimension.created_at">Frozen at</Col>
-            <Col term="field.integrity">Integrity</Col>
+            <Col term="concept.candidate">{t("links.candidates.col_candidate")}</Col>
+            <Col term="field.model_id">{t("links.candidates.col_model")}</Col>
+            <Col term="dimension.created_at">{t("links.candidates.col_frozen_at")}</Col>
+            <Col term="field.integrity">{t("links.candidates.col_integrity")}</Col>
           </tr>
         </thead>
         <tbody>
@@ -112,13 +118,13 @@ export function CandidatesTable({ items, caption }: { items: readonly CandidateI
               </th>
               <td>
                 {item.model_id === null || item.model_id === undefined ? (
-                  "not provided"
+                  t("links.not_provided")
                 ) : (
                   <ResourceLink kind="model" id={item.model_id} owner={item.case} />
                 )}
               </td>
               <td>
-                <Time value={item.created_at} />
+                <Time value={item.created_at} missing={t("components.status.not_recorded")} />
               </td>
               <td>
                 <IntegrityText item={item} />
@@ -133,17 +139,18 @@ export function CandidatesTable({ items, caption }: { items: readonly CandidateI
 
 /** The pipeline workflows of a case: id (a link), state, new trainings, cache hits, when it started. */
 export function WorkflowsTable({ items, caption }: { items: readonly WorkflowItem[]; caption: string }) {
+  const t = useT();
   return (
     <LegendScope>
       <table className="rows">
         <caption>{caption}</caption>
         <thead>
           <tr>
-            <Col term="concept.workflow">Workflow</Col>
-            <Col term="field.status">Status</Col>
-            <Col term="metric.training_runs">New trainings</Col>
-            <Col term="metric.cache_hits">Cache hits</Col>
-            <Col term="dimension.started_at">Started</Col>
+            <Col term="concept.workflow">{t("links.workflows.col_workflow")}</Col>
+            <Col term="field.status">{t("links.workflows.col_status")}</Col>
+            <Col term="metric.training_runs">{t("links.workflows.col_trainings")}</Col>
+            <Col term="metric.cache_hits">{t("links.workflows.col_cache_hits")}</Col>
+            <Col term="dimension.started_at">{t("links.workflows.col_started")}</Col>
           </tr>
         </thead>
         <tbody>
@@ -162,7 +169,7 @@ export function WorkflowsTable({ items, caption }: { items: readonly WorkflowIte
                 <MeasureValue measure={item.cache_hits} />
               </td>
               <td>
-                <Time value={item.started_at} />
+                <Time value={item.started_at} missing={t("components.status.not_recorded")} />
               </td>
             </tr>
           ))}
@@ -186,16 +193,17 @@ export function LoopsTable({
   /** false on the request's own screen, where the loops are the page and a link would only lead back to it */
   linkLoops?: boolean;
 }) {
+  const t = useT();
   return (
     <LegendScope>
       <table className="rows">
         <caption>{caption}</caption>
         <thead>
           <tr>
-            <Col term="concept.loop">Loop</Col>
-            <Col term="field.last_recorded_state">Last recorded state</Col>
-            <Col term="field.stop_reason">Stopped because</Col>
-            <Col term="metric.trials">Trials</Col>
+            <Col term="concept.loop">{t("links.loops.col_loop")}</Col>
+            <Col term="field.last_recorded_state">{t("links.loops.col_state")}</Col>
+            <Col term="field.stop_reason">{t("links.loops.col_stopped")}</Col>
+            <Col term="metric.trials">{t("links.loops.col_trials")}</Col>
           </tr>
         </thead>
         <tbody>
@@ -207,7 +215,7 @@ export function LoopsTable({
               <td>
                 <StatusBadge status={item.status} />
               </td>
-              <td>{item.stop_reason === null || item.stop_reason === undefined ? "not stopped" : item.stop_reason.replaceAll("_", " ")}</td>
+              <td>{item.stop_reason === null || item.stop_reason === undefined ? t("links.not_stopped") : item.stop_reason.replaceAll("_", " ")}</td>
               <td>
                 <MeasureValue measure={item.trials} />
               </td>

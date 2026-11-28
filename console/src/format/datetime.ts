@@ -5,12 +5,14 @@
  * - The input is epoch seconds (a number, or digits as text) or ISO 8601 text. A time with no zone
  *   (`2026-11-23T07:02:04`) is read as UTC, which is what the ledger writes.
  * - A date with no time (`2026-11-15`) stays a date: no time is invented and no zone is applied.
- * - What cannot be read is `invalid date: <the text>`: never empty, never a guess, never 1970 (an epoch below
+ * - What cannot be read is `invalid date: <the text>` (said with `options.t`, in the language of the screen; with none it throws): never empty, never a guess, never 1970 (an epoch below
  *   a billion seconds, such as 0, is not a time of this system).
  * - The zone is its letter abbreviation when the platform has one (JST, EST, EDT, CET), else `UTC+09:00`;
  *   UTC is `UTC`. Fractions of a second are cut, not rounded, so a time is never shown later than it was.
  * - A duration (seconds, milliseconds) is not a time and does not go through here.
  */
+
+import type { Translate } from "../i18n/translate";
 
 const ISO =
   /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?\s*(Z|z|[+-]\d{2}(?::?\d{2})?)?)?$/;
@@ -28,6 +30,12 @@ const LETTERS = /^[A-Z]{2,5}$/;
 export interface TimeOptions {
   /** an IANA zone name; the browser's zone when omitted */
   readonly timeZone?: string;
+  /**
+   * Says the words of a time that cannot be read ("invalid date: ...") in the language of the screen. A time that is read
+   * needs none (the digits are the same in every language); one that is not, with no `t`, THROWS: there is no English
+   * fallback that could show in the Japanese screen.
+   */
+  readonly t?: Translate;
 }
 
 export interface TimeText {
@@ -133,8 +141,10 @@ export function zoneLabel(seconds: number, timeZone: string, offsetMinutes: numb
   return abbreviation(seconds, timeZone) ?? offsetLabel(offsetMinutes);
 }
 
-function invalid(raw: string): TimeText {
-  return { text: `invalid date: ${raw.trim() === "" ? "(empty)" : raw}`, raw, kind: "invalid", iso: null };
+function invalid(raw: string, t: Translate | undefined): TimeText {
+  if (t === undefined) throw new Error("a time that cannot be read is said with `t` (pass { t } to describeDateTime/formatDateTime)");
+  const shown = raw.trim() === "" ? t("format.time.empty") : raw;
+  return { text: t("format.time.invalid", { raw: shown }), raw, kind: "invalid", iso: null };
 }
 
 /** The shown text of a time, with what it was read as. See the module comment. */
@@ -142,14 +152,14 @@ export function describeDateTime(value: string | number, options: TimeOptions = 
   const raw = String(value);
   let seconds: number;
   if (typeof value === "number") {
-    if (!Number.isFinite(value) || value < MIN_EPOCH || value > MAX_EPOCH) return invalid(raw);
+    if (!Number.isFinite(value) || value < MIN_EPOCH || value > MAX_EPOCH) return invalid(raw, options.t);
     seconds = Math.floor(value);
   } else if (EPOCH_TEXT.test(value.trim())) {
     seconds = Math.floor(Number(value.trim()));
-    if (seconds < MIN_EPOCH || seconds > MAX_EPOCH) return invalid(raw);
+    if (seconds < MIN_EPOCH || seconds > MAX_EPOCH) return invalid(raw, options.t);
   } else {
     const parsed = parseIso(value);
-    if (parsed === null) return invalid(raw);
+    if (parsed === null) return invalid(raw, options.t);
     if ("date" in parsed) return { text: parsed.date, raw, kind: "date", iso: null };
     seconds = parsed.seconds;
   }
@@ -166,7 +176,7 @@ export function describeDateTime(value: string | number, options: TimeOptions = 
     };
   } catch {
     // an unknown zone name: say so instead of showing a time in a zone nobody chose
-    return invalid(raw);
+    return invalid(raw, options.t);
   }
 }
 

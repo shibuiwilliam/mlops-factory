@@ -1,0 +1,224 @@
+{
+  "state.measured": {
+    "term": "measured",
+    "meaning": "The state in which a value was actually computed from a named source. A measured 0 is shown as 0.",
+    "reading": "The value and unit come with the sample size (n). If there is a mark of simulated or estimated, read that too.",
+    "caution": "Measured does not mean that the value is correct or that it is good. It is a description that it could be computed."
+  },
+  "state.not_measured": {
+    "term": "not measured",
+    "meaning": "The state in which a value was not measured. A reason comes with it. It is not shown as 0 or as empty.",
+    "reading": "Read the word of the reason (not arrived, immature, unknown and so on).",
+    "caution": "Not having measured is not the same as there being no problem."
+  },
+  "state.refused": {
+    "term": "refused",
+    "meaning": "The state in which a value was not accepted because what was stored does not match its digest or cannot be read.",
+    "reading": "The reason is integrity mismatch or unreadable.",
+    "caution": "The content is not shown. It is not 0 or empty. It means that it could not be verified."
+  },
+  "section.errors": {
+    "term": "errors",
+    "meaning": "The counts of inference errors, timeouts and refusals. Operational errors.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "A count of operational errors, not the quality of the model. Quality is in the quality section and is not mixed in. The router's rows and the worker's rows count different things."
+  },
+  "section.latency": {
+    "term": "latency",
+    "meaning": "The quantiles of inference latency.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "For the worker, latency is counted only from attempts whose status is ok; for the router, from all recorded requests. The slowness of a failed request does not appear in the worker's values."
+  },
+  "section.records": {
+    "term": "records",
+    "meaning": "The state of inference event records and their export.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "Counts of records and the export position; they do not show that inference was correct. A delay in export is not a judgement of a failure."
+  },
+  "section.releases": {
+    "term": "releases",
+    "meaning": "Release records (which candidate was deployed by which route).",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "A fact of deployment that was recorded; it is not a confirmation that it is running now. Whether it is the latest is seen from current and the route generation."
+  },
+  "section.labels": {
+    "term": "labels",
+    "meaning": "The arrival of labels and the state of cohort maturity.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "A label that has not arrived is not a negative. The counts are material for whether a judgement can be made, not a judgement of quality."
+  },
+  "section.quality": {
+    "term": "quality",
+    "meaning": "The value of the primary metric on a matured cohort.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "Computed one per candidate, only from matured cohorts. When there is no cohort, no value appears. It is not averaged across models."
+  },
+  "section.drift": {
+    "term": "drift",
+    "meaning": "The judgement of a drift report and the judgement of each signal.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "A drift judgement is where a diagnosis starts; it is not a decision to retrain or promote. When the window has too few records, it is inconclusive."
+  },
+  "section.experiments": {
+    "term": "experiments",
+    "meaning": "The assignment, exposure, outcome and analysis of A/B experiments.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "A simulated experiment cannot be used to judge a real effect. Assignment, exposure and outcome are counted separately."
+  },
+  "section.review": {
+    "term": "review",
+    "meaning": "The count and waiting time of the human review queue.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "Only counts and waiting times; the inputs, labels and comments of an item do not appear. The waiting time includes the lower bound for those still waiting."
+  },
+  "section.operations": {
+    "term": "operations",
+    "meaning": "The observations, incidents and improvement cases of the operations loop.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "Counts of the observations, incidents and improvement cases of the operations loop. An open incident is not an assertion of a cause."
+  },
+  "section.queues": {
+    "term": "queues",
+    "meaning": "The ledger's jobs, aggregated per operation, and the waiting time.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "An aggregate of jobs; it does not include inputs or results. The waiting time includes the lower bound for jobs still waiting."
+  },
+  "section.budget": {
+    "term": "budget",
+    "meaning": "The budget's limit, holds, use and remainder, and the estimate of Claude's cost.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "Limit, holds, use and remainder. Claude's cost is an estimate, not a billed amount. The limit values cannot be changed from this screen."
+  },
+  "section.requests": {
+    "term": "requests",
+    "meaning": "An aggregate of the reservations of inference requests (the console counts them directly from the ledger).",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "A count of reservations, not the number of inferences that succeeded. `in_flight` may include some that remain stopped."
+  },
+  "section.processes": {
+    "term": "processes",
+    "meaning": "The processes that the ledger records as running.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "Processes the ledger records as running. Their liveness is not checked, so they can remain even if they have stopped."
+  },
+  "section.jobs": {
+    "term": "jobs",
+    "meaning": "An aggregate of the ledger's jobs.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "The number of the ledger's jobs. It does not include inputs or results. The state is the ledger's last record."
+  },
+  "section.routes": {
+    "term": "routes",
+    "meaning": "The route of each case (slots and route generation).",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "A record of the route (slots and route generation). It is the state of the Blue-Green placement and is separate from A/B assignment. The display is a record, not a query to the router."
+  },
+  "section.permits": {
+    "term": "permits",
+    "meaning": "The list of permits and their states.",
+    "reading": "The section of the row heading 'section · kind'.",
+    "caution": "A view of permit states. Issuing and revoking cannot be done in this console (CLI and :8200). One whose state cannot be decided is unknown and is not treated as valid."
+  },
+  "family.operational": {
+    "term": "operational",
+    "meaning": "Operational values (errors, latency, records).",
+    "reading": "The kind of the row heading 'section · kind'.",
+    "caution": "A kind is a classification, not a degree of importance. Operations and quality are not merged into one alarm."
+  },
+  "family.release": {
+    "term": "release",
+    "meaning": "Deployment values (release, route, permit).",
+    "reading": "The kind of the row heading 'section · kind'.",
+    "caution": "A kind is a classification, not a degree of importance. Operations and quality are not merged into one alarm."
+  },
+  "family.quality": {
+    "term": "quality",
+    "meaning": "Model quality values (labels, matured cohorts, drift).",
+    "reading": "The kind of the row heading 'section · kind'.",
+    "caution": "A kind is a classification, not a degree of importance. Operations and quality are not merged into one alarm."
+  },
+  "family.experiment": {
+    "term": "experiment",
+    "meaning": "A/B experiment values.",
+    "reading": "The kind of the row heading 'section · kind'.",
+    "caution": "A kind is a classification, not a degree of importance. Operations and quality are not merged into one alarm."
+  },
+  "family.human": {
+    "term": "human",
+    "meaning": "Human review values.",
+    "reading": "The kind of the row heading 'section · kind'.",
+    "caution": "A kind is a classification, not a degree of importance. Operations and quality are not merged into one alarm."
+  },
+  "family.budget": {
+    "term": "budget",
+    "meaning": "Budget values.",
+    "reading": "The kind of the row heading 'section · kind'.",
+    "caution": "A kind is a classification, not a degree of importance. Operations and quality are not merged into one alarm."
+  },
+  "family.ledger": {
+    "term": "ledger",
+    "meaning": "Values of the ledger's jobs and processes.",
+    "reading": "The kind of the row heading 'section · kind'.",
+    "caution": "A kind is a classification, not a degree of importance. Operations and quality are not merged into one alarm."
+  },
+  "reason.not_measured": {
+    "term": "not measured",
+    "meaning": "There is a source, but there is not yet anything to measure (no request, no report, no job, and so on).",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: other than waiting, no procedure is defined for this value. When the source's records grow, it becomes measurable."
+  },
+  "reason.not_arrived": {
+    "term": "not arrived",
+    "meaning": "There is a prediction, but its label has not arrived yet.",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: wait for the label to arrive. While it has not arrived, quality is not judged. No other procedure is defined for this value."
+  },
+  "reason.immature": {
+    "term": "immature",
+    "meaning": "A cohort whose label deadline (delay) has not come yet.",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: wait until the label deadline (delay) passes. Until then, it is not used for judging quality or concept drift."
+  },
+  "reason.insufficient": {
+    "term": "insufficient",
+    "meaning": "The deadline has come, but the label coverage is not enough for the policy.",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: wait until the label coverage reaches the policy. Changing the policy itself is a human decision."
+  },
+  "reason.unknown": {
+    "term": "unknown",
+    "meaning": "It is recorded as unknown (the cost is unknown, a metric that cannot be defined, there is no decision, and so on).",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: the cause of the unknown cannot be told from this value. Wait for a decision or a record to appear, and if needed a person checks. No procedure is defined."
+  },
+  "reason.unavailable": {
+    "term": "unavailable",
+    "meaning": "There is no source, or it cannot be read (a table that an old ledger lacks, a missing file, and so on).",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: wait until the source's table or file can be read. If reading it again gives the same result, a person investigates a fault in the record or the read."
+  },
+  "reason.not_recorded": {
+    "term": "not recorded",
+    "meaning": "That record does not have this value (a release is not recorded, and so on).",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: wait for the records to grow. No procedure is defined for this value."
+  },
+  "reason.not_applicable": {
+    "term": "not applicable",
+    "meaning": "This value does not apply to this kind of record (for example, the duration of a cache hit).",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: nothing needs to be done. This value does not apply to that kind of record."
+  },
+  "reason.integrity_mismatch": {
+    "term": "integrity mismatch",
+    "meaning": "The stored bytes do not match the recorded digest. A reason for refused.",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: the stored artifact and the recorded digest differ. Do not use the value. The cause (corruption or tampering) cannot be told from this display, and a person investigates."
+  },
+  "reason.unreadable": {
+    "term": "unreadable",
+    "meaning": "The document cannot be read or interpreted. A reason for refused.",
+    "reading": "This reason is shown in place of a value.",
+    "caution": "It does not mean 0 or normal. Next step: the document cannot be read. Do not use the value. A person examines the document. No automatic procedure is defined."
+  }
+}

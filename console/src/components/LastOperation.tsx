@@ -1,4 +1,5 @@
 import { isApiError } from "../api/errors";
+import { useT } from "../i18n/I18nProvider";
 import { ErrorNotice } from "./ErrorNotice";
 import { Heading } from "./Heading";
 import { ResultSummary, maybeApplied, type OperationOutcome } from "./ActionPanel";
@@ -12,6 +13,7 @@ import { ResultSummary, maybeApplied, type OperationOutcome } from "./ActionPane
  * state before trying again.
  */
 export function LastOperation({ outcome, onDismiss }: { outcome: OperationOutcome; onDismiss: () => void }) {
+  const t = useT();
   const failed = "error" in outcome;
   return (
     <section
@@ -20,17 +22,19 @@ export function LastOperation({ outcome, onDismiss }: { outcome: OperationOutcom
       data-last-operation={failed ? "failed" : "done"}
     >
       <Heading level={3} id="last-operation-title" term="concept.last_operation">
-        Last operation: {outcome.title}
+        {t("components.last.title", { title: outcome.title })}
       </Heading>
       {"error" in outcome ? (
         <>
           <ErrorNotice error={outcome.error} />
           {maybeApplied(outcome.error) ? (
             <p className="notice notice-warn" role="note" data-may-have-applied="true">
-              {isApiError(outcome.error) && outcome.error.status !== null
-                ? "The console answered with a failure, but the operation may nevertheless have been carried out."
-                : "No answer was received, so the operation may nevertheless have been carried out."}{" "}
-              The state may have changed: read the kill switch and the ledger before trying again.
+              {t("components.last.state_changed", {
+                first:
+                  isApiError(outcome.error) && outcome.error.status !== null
+                    ? t("components.last.answered_failure")
+                    : t("components.last.no_answer"),
+              })}
             </p>
           ) : null}
         </>
@@ -38,7 +42,7 @@ export function LastOperation({ outcome, onDismiss }: { outcome: OperationOutcom
         <ResultSummary result={outcome.result} />
       )}
       <button type="button" onClick={onDismiss}>
-        Dismiss
+        {t("components.last.dismiss")}
       </button>
     </section>
   );

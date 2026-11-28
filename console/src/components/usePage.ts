@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from "react-router";
 import { MAX_PAGE_SIZE } from "../api/client";
+import { useT } from "../i18n/I18nProvider";
 
 export const DEFAULT_LIMIT = 50;
 export const MAX_OFFSET = 1_000_000;
@@ -40,6 +41,7 @@ function wholeNumber(text: string): number | null {
  * is not sent: the default page is used and `invalid` says why. The controls never offer more than 100.
  */
 export function usePageState(prefix = ""): PageState {
+  const t = useT();
   const [params, setParams] = useSearch();
   const rawLimit = params.get(`${prefix}limit`);
   const rawOffset = params.get(`${prefix}offset`);
@@ -49,17 +51,17 @@ export function usePageState(prefix = ""): PageState {
   if (rawLimit !== null) {
     const n = wholeNumber(rawLimit);
     if (n !== null && n >= 1 && n <= MAX_PAGE_SIZE) limit = n;
-    else problems.push(`limit must be a whole number from 1 to ${String(MAX_PAGE_SIZE)}`);
+    else problems.push(t("components.page.limit_invalid", { max: String(MAX_PAGE_SIZE) }));
   }
   if (rawOffset !== null) {
     const n = wholeNumber(rawOffset);
     if (n !== null && n <= MAX_OFFSET) offset = n;
-    else problems.push(`offset must be a whole number from 0 to ${String(MAX_OFFSET)}`);
+    else problems.push(t("components.page.offset_invalid", { max: String(MAX_OFFSET) }));
   }
   return {
     limit,
     offset,
-    invalid: problems.length === 0 ? null : `${problems.join("; ")}. The first page is shown instead.`,
+    invalid: problems.length === 0 ? null : t("components.page.invalid", { problems: problems.join("; ") }),
     set(next) {
       setParams((previous) => {
         previous.set(`${prefix}limit`, String(next.limit));

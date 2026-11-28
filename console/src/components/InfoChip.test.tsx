@@ -1,10 +1,11 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { GLOSSARY } from "../glossary";
+import { GLOSSARY, GLOSSARY_JA } from "../glossary";
+import type { Locale } from "../i18n";
 import { renderUi } from "../testing";
 import { ChipAnnouncer, InfoChip, LegendScope, NameChip } from "./InfoChip";
 
-function mount() {
+function mount(locale: Locale = "en") {
   return renderUi(
     <>
       <InfoChip term="metric.average_precision" />
@@ -14,6 +15,7 @@ function mount() {
       <ChipAnnouncer />
       <button type="button">outside</button>
     </>,
+    { locale },
   );
 }
 const chip = (name: string) => screen.getByRole("button", { name });
@@ -52,9 +54,9 @@ describe("InfoChip: a button that explains one term", () => {
   });
 
   it("shows exactly what the glossary holds, and where it comes from, as text (no link, no inline style)", () => {
-    const { container } = mount();
-    fireEvent.click(chip("Explain: Average Precision"));
-    const entry = GLOSSARY["metric.average_precision"];
+    const { container } = mount("ja");
+    fireEvent.click(chip("説明：Average Precision"));
+    const entry = GLOSSARY_JA["metric.average_precision"];
     const text = (note() as HTMLElement).textContent;
     expect(entry).toBeDefined();
     for (const part of [entry?.meaning, entry?.reading, entry?.caution, entry?.source.doc, entry?.source.heading]) {
@@ -135,8 +137,8 @@ describe("InfoChip: a button that explains one term", () => {
   });
 
   it("an operation says what happens, who can run it, whether it can be undone and what is audited", () => {
-    mount();
-    fireEvent.click(chip("Explain: Stop (kill switch)"));
+    mount("ja");
+    fireEvent.click(chip("説明：Stop (kill switch)"));
     const popover = note() as HTMLElement;
     const facts = Array.from(popover.querySelectorAll("[data-operation-fact]"), (el) => el.getAttribute("data-operation-fact"));
     expect(facts).toEqual(["happens", "who", "undo", "audit"]);
@@ -146,9 +148,9 @@ describe("InfoChip: a button that explains one term", () => {
   });
 
   it("an id with no entry is a visible chip that says so (a gap is never hidden)", () => {
-    mount();
+    mount("ja");
     for (const id of ["metric.no_such_metric_name", "word.no_such_word"]) {
-      const gap = screen.getByRole("button", { name: `Explain: ${id}` });
+      const gap = screen.getByRole("button", { name: `説明：${id}` });
       expect(gap.getAttribute("data-info-missing")).toBe("true");
       fireEvent.click(gap);
       expect((note() as HTMLElement).textContent).toContain("説明は、用語集にまだありません");
@@ -204,8 +206,9 @@ describe("LegendScope: one chip for the terms of a table", () => {
           </table>
         </LegendScope>
       </>,
+      { locale: "ja" },
     );
-    const legend = screen.getByRole("button", { name: "Explain: the terms in this table" });
+    const legend = screen.getByRole("button", { name: "説明：この表の用語" });
     expect(legend.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(legend);
     const list = document.querySelector("[data-info-legend-list]") as HTMLElement;
@@ -213,9 +216,9 @@ describe("LegendScope: one chip for the terms of a table", () => {
     expect(legend.getAttribute("aria-describedby")).toBe(list.id);
     const items = Array.from(list.querySelectorAll("[data-legend-item]"), (e) => e.getAttribute("data-legend-item"));
     expect(items).toEqual(["word.running", "metric.profile", "word.no_such_word"]); // each term once, in table order
-    expect(list.textContent).toContain(GLOSSARY["word.running"]?.meaning);
+    expect(list.textContent).toContain(GLOSSARY_JA["word.running"]?.meaning);
     expect(list.textContent).toContain("説明は、用語集にまだありません");
-    expect(screen.getByRole("status", { name: "Explanation" }).textContent).toContain("3件");
+    expect(screen.getByRole("status", { name: "説明" }).textContent).toContain("3件");
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(document.querySelector("[data-info-legend-list]")).toBeNull();
     expect(document.activeElement).toBe(legend);

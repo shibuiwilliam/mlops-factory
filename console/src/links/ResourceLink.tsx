@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { DigestText, isDigestLike } from "../components/DigestText";
-import { KIND_WORDS, kindOfId, resourceTarget, type ResourceKind } from "./resources";
+import { useT } from "../i18n/I18nProvider";
+import { kindOfId, kindWord, resourceTarget, type ResourceKind } from "./resources";
 
 /**
  * An id, digest, case, model, request, workflow, permit or job as a typed link to its detail screen (Y18, ADR-0073
@@ -28,15 +29,16 @@ export function ResourceLink({
   /** What the link shows instead of the id (for example a heading's words). */
   children?: ReactNode;
 }) {
+  const t = useT();
   const { search } = useLocation();
-  const target = unreadable === undefined ? resourceTarget({ kind, id, case: owner }, search) : { ok: false as const, reason: unreadable };
+  const target = unreadable === undefined ? resourceTarget({ kind, id, case: owner }, search, t) : { ok: false as const, reason: unreadable };
   if (!target.ok) {
     return (
       <span className="resource-plain" data-resource-kind={kind} data-resource-link="no">
         {children ?? (isDigestLike(id) ? <DigestText digest={id} /> : id)}
         <span className="hint resource-reason" data-resource-reason="true">
           {" "}
-          (no detail screen opens: {target.reason})
+          {t("links.resource.plain", { reason: target.reason })}
         </span>
       </span>
     );
@@ -47,7 +49,7 @@ export function ResourceLink({
     <Link
       to={to}
       className="resource-link"
-      title={`Open the ${KIND_WORDS[kind]} ${id}`}
+      title={t("links.resource.open", { kind: kindWord(kind, t), id })}
       data-resource-kind={kind}
       data-resource-id={id}
     >

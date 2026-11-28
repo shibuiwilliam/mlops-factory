@@ -1,6 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { en } from "../i18n/messages/en";
+import { ja } from "../i18n/messages/ja";
+import { renderUi } from "../testing";
 import { ViewBoundary } from "./ViewBoundary";
 
 function Thrower(): never {
@@ -16,7 +19,7 @@ describe("ViewBoundary", () => {
   });
 
   it("shows a view that renders", () => {
-    render(
+    renderUi(
       <ViewBoundary>
         <p>the view</p>
       </ViewBoundary>,
@@ -26,7 +29,7 @@ describe("ViewBoundary", () => {
   });
 
   it("says only the view failed, keeps what is around it, and does not show the error's own text", () => {
-    render(
+    renderUi(
       <>
         <p data-testid="bar">Operations are open: they run as alice (reviewer).</p>
         <ViewBoundary>
@@ -58,10 +61,24 @@ describe("ViewBoundary", () => {
         </>
       );
     }
-    render(<Host />);
+    renderUi(<Host />);
     expect(screen.getByRole("alert")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "go" }));
     expect(screen.getByText("the other view")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says it in the language of the address, from the catalog, and still not the error's own text", () => {
+    renderUi(
+      <ViewBoundary>
+        <Thrower />
+      </ViewBoundary>,
+      { path: "/x?lang=ja" },
+    );
+    const failed = screen.getByRole("alert");
+    expect(failed.querySelector("strong")?.textContent).toBe(ja["shell.view_failed.title"]);
+    expect(failed.querySelector("p")?.textContent).toBe(ja["shell.view_failed.body"]);
+    expect(failed.textContent).not.toContain(en["shell.view_failed.title"]);
+    expect(document.body.textContent).not.toContain("SECRET-DETAIL-OF-THE-VIEW");
   });
 });

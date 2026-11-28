@@ -1,14 +1,19 @@
 import { useId, useMemo, useState } from "react";
 import { InfoChip } from "../components/InfoChip";
-import { GLOSSARY } from "../glossary";
+import { glossaryOf } from "../glossary";
 import { Num } from "../format";
+import { useLocale, useT, type Locale } from "../i18n";
 import { GLOSSARY_LIMIT } from "./content";
+import { useRich } from "./rich";
 
-/** The entries whose name, id or meaning holds `query` (case does not matter), in the glossary's own order. Empty query: none. */
-export function lookup(query: string): { readonly id: string; readonly term: string; readonly meaning: string; readonly reading: string; readonly caution: string }[] {
+/**
+ * The entries whose name, id or meaning holds `query` (case does not matter), in the glossary's own order, searched in
+ * the glossary of `locale` (the language of the screen, never the other one). Empty query: none.
+ */
+export function lookup(query: string, locale: Locale): { readonly id: string; readonly term: string; readonly meaning: string; readonly reading: string; readonly caution: string }[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") return [];
-  return Object.entries(GLOSSARY)
+  return Object.entries(glossaryOf(locale))
     .filter(([id, entry]) => `${id}\n${entry.term}\n${entry.meaning}`.toLowerCase().includes(needle))
     .map(([id, entry]) => ({ id, term: entry.term, meaning: entry.meaning, reading: entry.reading, caution: entry.caution }));
 }
@@ -21,21 +26,35 @@ export function lookup(query: string): { readonly id: string; readonly term: str
  */
 export function GlossaryLookup() {
   const inputId = useId();
+  const t = useT();
+  const rich = useRich();
+  const { locale } = useLocale();
   const [query, setQuery] = useState("");
-  const found = useMemo(() => lookup(query), [query]);
+  const found = useMemo(() => lookup(query, locale), [query, locale]);
   const shown = found.slice(0, GLOSSARY_LIMIT);
-  const total = Object.keys(GLOSSARY).length;
+  const total = Object.keys(glossaryOf(locale)).length;
   // the screen reader hears the result when the person asks for it (Enter, or leaving the field), not on every key
   const [announced, setAnnounced] = useState("");
+  const matched = (count: number, said: boolean): string =>
+    t(
+      count === 1
+        ? said
+          ? "gettingStarted.glossary.said_matched_one"
+          : "gettingStarted.glossary.matched_one"
+        : said
+          ? "gettingStarted.glossary.said_matched_other"
+          : "gettingStarted.glossary.matched_other",
+      { count },
+    );
   const summary = () =>
     query.trim() === ""
-      ? `用語集は${String(total)}項目です。`
+      ? t("gettingStarted.glossary.said_total", { total })
       : found.length === 0
-        ? "一致する項目はありません。"
-        : `${String(found.length)}件に一致しました。${found.length > shown.length ? `先頭の${String(shown.length)}件を出しています。` : ""}`;
+        ? t("gettingStarted.glossary.said_none")
+        : `${matched(found.length, true)}${found.length > shown.length ? `${t("gettingStarted.glossary.gap")}${t("gettingStarted.glossary.said_limited", { count: shown.length })}` : ""}`;
   return (
-    <div role="search" aria-label="Glossary" data-testid="glossary-lookup">
-      <label htmlFor={inputId}>Search the glossary</label>
+    <div role="search" aria-label={t("gettingStarted.glossary.region")} data-testid="glossary-lookup">
+      <label htmlFor={inputId}>{t("gettingStarted.glossary.label")}</label>
       <InfoChip term="control.glossary_search" />{" "}
       <input
         id={inputId}
@@ -58,17 +77,16 @@ export function GlossaryLookup() {
       </p>
       <p className="hint" data-testid="glossary-count">
         {query.trim() === "" ? (
-          <>
-            用語集には<Num value={total} />項目あります。名前・id・意味の一部を入れてください。
-          </>
+          rich("gettingStarted.glossary.count_empty", { total: <Num value={total} /> })
         ) : found.length === 0 ? (
-          <>「{query.trim()}」に一致する項目はありません。</>
+          t("gettingStarted.glossary.count_none", { query: query.trim() })
         ) : (
           <>
-            <Num value={found.length} />件に一致しました。
+            {rich(found.length === 1 ? "gettingStarted.glossary.matched_one" : "gettingStarted.glossary.matched_other", { count: <Num value={found.length} /> })}
             {found.length > shown.length ? (
               <>
-                先頭の<Num value={shown.length} />件を出しています。言葉を足して絞ってください。
+                {t("gettingStarted.glossary.gap")}
+                {rich("gettingStarted.glossary.limited", { count: <Num value={shown.length} /> })}
               </>
             ) : null}
           </>
@@ -80,9 +98,9 @@ export function GlossaryLookup() {
             <strong>{entry.term}</strong> <code>{entry.id}</code>
             <p>{entry.meaning}</p>
             <details>
-              <summary>見方と注意</summary>
-              <p>見方：{entry.reading}</p>
-              <p>注意：{entry.caution}</p>
+              <summary>{t("gettingStarted.glossary.more")}</summary>
+              <p>{t("gettingStarted.glossary.reading", { text: entry.reading })}</p>
+              <p>{t("gettingStarted.glossary.caution", { text: entry.caution })}</p>
             </details>
           </li>
         ))}

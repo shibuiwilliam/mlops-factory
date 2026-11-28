@@ -20,7 +20,7 @@ uv run factory temporal stop                  # 自分が起動したものだ�
 - `start` は、既に動いていれば何もせず成功します（冪等）。
 - **`factory stop` と `make stop` は、この server と worker を止めません**（記録 ○：停止の後も `temporal status` は running のままでした）。止めるのは `uv run factory temporal worker --stop` と `uv run factory temporal stop` です。
 
-確認：◎ `start`・`status`・`stop` の統合検査（`tests/integration/test_j01_temporal_runtime.py`、J01 の evidence pass）。
+確認：◎ `start`・`status`・`stop` の統合検査（J01 の evidence pass）。（開発者向け：`tests/integration/test_j01_temporal_runtime.py`）
 
 ## 2. worker（学習の実行者）
 
@@ -35,7 +35,7 @@ uv run factory temporal worker --stop         # 記録された worker だけを
 - worker が無いと、`factory temporal run` は待たずに拒否されます（終了 1、`[worker_not_running]`）。worker を先に起動してください。
 - `factory pipeline run` は、server と worker が無ければ、その実行のために両方を起動し、終わると止めます。常駐させたいときは `temporal start` と `temporal worker --detach` を使います。
 
-確認：◎ `temporal worker --detach` と `temporal run`（`tests/integration/test_j03_pipeline_workflow.py`。worker が無い場合の拒否も同じテストで確認）。
+確認：◎ `temporal worker --detach` と `temporal run`（worker が無い場合の拒否も同じ試験で確認）。（開発者向け：`tests/integration/test_j03_pipeline_workflow.py`）
 
 ## 3. 学習を走らせる
 
@@ -70,11 +70,11 @@ uv run factory temporal workflow status <workflow_id>
 | `orphan_workflow` | 台帳に痕跡が無い workflow | 人が判断 |
 | `workflow_task_failing` | workflow の task が何度も失敗する（コードや payload の誤り） | 人が workflow を終了させる |
 
-確認：◎ 各分類の検査（`tests/integration/test_j03_pipeline_workflow.py`、Q05 の X23〜X29）。
+確認：◎ 各分類の検査（Q05 の X23〜X29）。（開発者向け：`tests/integration/test_j03_pipeline_workflow.py`）
 
 ## 5. 障害別の手順（Q05 で実際に確かめたもの）
 
-以下の結果は、`tests/scenarios/test_q05_m7_failures.py`（実 Temporal server・実 worker）で確認したものです（2026-11-22）。
+以下の結果は、試験（実 Temporal server・実 worker）で確認したものです（2026-11-22）。（開発者向け：`tests/scenarios/test_q05_m7_failures.py`）
 
 ### 5.1 server が止まっている間に学習を開始した（X23a）
 
@@ -139,7 +139,7 @@ uv run factory temporal workflow status <workflow_id>
 - `factory stop --reason "<理由>"` は、進行中の workflow を取り消し、状態を保存します（`stopped`）。ただし、`temporal start`・`temporal worker --detach` で常駐させた server と worker は止めません（記録 ○：C34）。それらは `temporal worker --stop` と `temporal stop` で止めます。
 - 再開は `factory resume --reason "<理由>"` の後に、同じ request で `temporal run` を実行します（cache hit の stage は再実行されません）。
 
-確認：5.1〜5.10 は ◎（`tests/scenarios/test_q05_m7_failures.py`、13 件、2026-11-22 の evidence Q05 S1 13/13）。5.11 は ◎（J03 の S2）。
+確認：5.1〜5.10 は ◎（13 件、2026-11-22 の evidence Q05 S1 13/13）。5.11 は ◎（J03 の S2）。（開発者向け：`tests/scenarios/test_q05_m7_failures.py`）
 
 ## 6. 進まない・止まらないとき
 

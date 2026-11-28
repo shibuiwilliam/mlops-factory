@@ -1,4 +1,3 @@
-"""Backend of the management console: FastAPI routes for the frontend in /console (M7, ADR-0071).
-
-Skeleton only: no behaviour yet. Plan: docs/dev/adr/0067-m7-plan.md.
+"""Backend of the management console: FastAPI app, routes, read models, write actions, security,
+`console-check`/`console-e2e` (ADR-0071, ADR-0073).
 """
