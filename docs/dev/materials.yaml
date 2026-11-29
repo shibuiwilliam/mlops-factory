@@ -60,4 +60,5 @@ rules:
   - {path: "**/__pycache__/**", category: runtime, note: bytecode, optional: true}
   - {path: ".vscode/**", category: personal, note: 端末ごとのeditor設定, optional: true}
   - {path: ".idea/**", category: personal, note: 端末ごとのeditor設定, optional: true}
+  - {path: "blog/**", category: personal, note: 端末ごとの記事の下書き（.gitignore済み。Gitに入れない）, optional: true}
   - {path: "**/.DS_Store", category: personal, note: macOSのFinder, optional: true}

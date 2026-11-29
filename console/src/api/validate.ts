@@ -434,6 +434,96 @@ const isLoop = obj<S["LoopItem"]>({
 });
 export const isLoops = obj<S["LoopsResponse"]>({ ...scoped, ...paged, refused: isMeasure, items: nullable(arr(isLoop)) });
 
+// ----------------------------------------------------------------------------- one experiment loop (Y34)
+
+const loopWithheld = lit("not_tunable", "outside_range", "wrong_type", "seed_not_admitted", "unreadable", "case_unknown");
+const loopSentence = obj<S["LoopSentence"]>({
+  availability: lit("marked", "not_recorded", "unreadable"),
+  part: lit("observation", "change", "mechanism", "refute_if", "proposer_note"),
+  text_digest: opt(word),
+  text_length: opt(num),
+});
+const loopParam = obj<S["LoopParamItem"]>({ path: word, setting: opt(paramValue), withheld: opt(loopWithheld) });
+const loopRange = obj<S["LoopRangeItem"]>({ choices: arr(paramValue), high: opt(num), low: opt(num), path: word, withheld: opt(loopWithheld) });
+const loopHypothesis = obj<S["LoopHypothesis"]>({
+  availability: lit("read", "not_recorded", "unreadable"),
+  expected_direction: opt(lit("increase", "decrease")),
+  expected_metric: opt(word),
+  min_effect: isMeasure,
+  model_name: opt(word),
+  params: arr(loopParam),
+  params_not_listed: num,
+  ranges: arr(loopRange),
+  ranges_not_listed: num,
+  scope_paths: opt(num),
+});
+const loopProposer = lit("deterministic", "claude", "optuna", "other");
+const loopIteration = obj<S["LoopIteration"]>({
+  action: opt(lit("propose", "stop", "invalid", "other")),
+  attempt_count: isMeasure,
+  claim_differs: opt(bool),
+  delta: isMeasure,
+  delta_lower: isMeasure,
+  delta_upper: isMeasure,
+  dev_lower: isMeasure,
+  dev_upper: isMeasure,
+  dev_value: isMeasure,
+  failure_class: opt(code<NonNullable<S["LoopIteration"]["failure_class"]>>()),
+  hypothesis: opt(loopHypothesis),
+  incumbent_trial: opt(num),
+  incumbent_value: isMeasure,
+  integrity: lit("ok", "unreadable"),
+  loop_trial: opt(num),
+  metric_name: opt(word),
+  progress: lit("adopted", "kept", "failed", "refused", "range_admitted", "proposer_stop", "open", "not_checked", "unknown"),
+  proposal: num,
+  proposer: opt(loopProposer),
+  range_closed: opt(bool),
+  range_points: opt(num),
+  range_proposal: opt(num),
+  refusal_codes: arr(code<NonNullable<S["LoopIteration"]["refusal_codes"]>[number]>()),
+  sentences: arr(loopSentence),
+  study_status: opt(lit("complete", "failed", "cancelled", "pruned", "running", "not_recorded")),
+  study_trial: opt(num),
+  threshold: isMeasure,
+  verdict: opt(lit("supported", "refuted", "inconclusive")),
+  workflow_id: opt(word),
+  workflow_recorded: bool,
+});
+const loopStart = obj<S["LoopStart"]>({
+  availability: lit("recorded", "not_recorded", "unreadable"),
+  dev_lower: isMeasure,
+  dev_upper: isMeasure,
+  dev_value: isMeasure,
+  metric_name: opt(word),
+  row_count: isMeasure,
+});
+export const isLoopDetail = obj<S["LoopDetailResponse"]>({
+  ...header,
+  best_trial: opt(num),
+  case: opt(caseName),
+  events_truncated: bool,
+  integrity: lit("ok", "unreadable"),
+  iteration_count: isMeasure,
+  iterations: arr(loopIteration),
+  iterations_not_listed: num,
+  loop_id: word,
+  metric_direction: opt(lit("maximize", "minimize")),
+  model_name: opt(word),
+  optimism_notice: str as Guard<S["LoopDetailResponse"]["optimism_notice"]>,
+  outcome: opt(lit("incumbent_kept", "candidate_frozen", "acceptance_cap", "test_hook_not_frozen", "other")),
+  primary_metric: opt(word),
+  proposer: opt(loopProposer),
+  search: opt(isSearch),
+  search_state: lit("not_a_search", "read", "incomplete", "unreadable", "unknown"),
+  start: loopStart,
+  stop_state: lit("not_stopped", "recorded", "not_recorded", "unreadable"),
+  summary: isLoop,
+  time_refused: bool,
+  unreadable_events: isMeasure,
+  withheld_values: isMeasure,
+});
+
 const jobStatus = lit("queued", "running", "succeeded", "failed", "cancelled", "expired", "deleted");
 const isAsyncJob = obj<S["AsyncJobItem"]>({
   attempt: opt(num),
@@ -569,4 +659,386 @@ export const isJobDetail = obj<S["JobDetailResponse"]>({
   async_job: nullable(isAsyncJob),
   batch_job: nullable(isBatchJob),
   workflows: nullable(arr(str)),
+});
+
+// ----------------------------------------------------------------------------- the Quick screens (Y31)
+
+const quickVerdict = lit("better", "worse", "no_detectable_difference", "inconclusive");
+const quickStep = code<S["QuickStepItem"]["step"]>();
+const quickFamily = code<NonNullable<S["QuickRunDetailResponse"]["best_family"]>>();
+const quickReason = code<NonNullable<S["QuickRunItem"]["reason"]>>();
+const quickMetric = code<NonNullable<S["QuickRunItem"]["primary_metric"]>>();
+
+export const isQuickRunItem = obj<S["QuickRunItem"]>({
+  created_at: opt(str),
+  direction: opt(lit("maximize", "minimize")),
+  integrity: lit("ok", "unreadable"),
+  primary_metric: opt(quickMetric),
+  reason: opt(quickReason),
+  run_id: word,
+  run_state: lit("running", "succeeded", "failed", "stopped", "unreadable"),
+  source_ids: sourceIds,
+  summary_state: lit("present", "absent", "unreadable"),
+  task: opt(lit("binary", "multiclass", "regression")),
+  test_value: isMeasure,
+  updated_at: opt(str),
+  verdict_vs_dummy: opt(quickVerdict),
+  verdict_vs_linear: opt(quickVerdict),
+});
+export const isQuickRuns = obj<S["QuickRunsResponse"]>({
+  ...scoped,
+  ...paged,
+  ...scanned,
+  refused: isMeasure,
+  items: nullable(arr(isQuickRunItem)),
+});
+
+const isQuickStep = obj<S["QuickStepItem"]>({
+  attempt: opt(num),
+  reason: opt(quickReason),
+  step: quickStep,
+  step_state: lit("pending", "done", "failed", "unknown"),
+});
+const isQuickFamilyItem = obj<S["QuickFamilyItem"]>({
+  allocated_trials: opt(num),
+  best_value: isMeasure,
+  completed_trials: opt(num),
+  dropped: opt(bool),
+  failed_trials: opt(num),
+  family: quickFamily,
+  skipped_budget: opt(bool),
+  time_cut: opt(bool),
+});
+const isQuickComparison = obj<S["QuickComparison"]>({
+  baseline: lit("dummy", "linear"),
+  difference: isMeasure,
+  interval_high: isMeasure,
+  interval_low: isMeasure,
+  verdict: quickVerdict,
+});
+const isQuickInterval = obj<S["QuickIntervalItem"]>({
+  bootstrap_count: opt(num),
+  high: isMeasure,
+  low: isMeasure,
+  method: lit("paired_bootstrap", "cluster_bootstrap", "block_bootstrap"),
+});
+const isQuickWarning = obj<S["QuickWarningItem"]>({
+  code: code<S["QuickWarningItem"]["code"]>(),
+  count: opt(num),
+  step: opt(quickStep),
+});
+const isQuickImportance = obj<S["QuickImportanceItem"]>({
+  column_name: word,
+  importance: isMeasure,
+  position: num,
+});
+const isQuickClass = obj<S["QuickClassItem"]>({
+  class_name: word,
+  index: num,
+  predicted: num,
+  support: num,
+  true_positive: num,
+});
+const isQuickEvent = obj<S["QuickEventItem"]>({
+  at: opt(str),
+  attempt: opt(num),
+  catch_up: bool,
+  counts: arr(obj<S["QuickEventCount"]>({ name: code<S["QuickEventCount"]["name"]>(), amount: num })),
+  kind: lit("started", "step_done", "finished", "failed", "stopped"),
+  primary_metric: opt(quickMetric),
+  reason: opt(quickReason),
+  result_digest: opt(str),
+  seq: num,
+  step: opt(quickStep),
+  test_value: opt(isMeasure),
+  verdict_vs_dummy: opt(quickVerdict),
+  verdict_vs_linear: opt(quickVerdict),
+});
+const isQuickCommand = obj<S["QuickCommand"]>({ command: word, kind: lit("run", "resume", "report") });
+
+export const isQuickDetail = obj<S["QuickRunDetailResponse"]>({
+  ...header,
+  attempt: opt(num),
+  best_family: opt(quickFamily),
+  best_search_value: isMeasure,
+  classes: arr(isQuickClass),
+  commands: arr(isQuickCommand),
+  comparisons: arr(isQuickComparison),
+  dummy_value: isMeasure,
+  events: nullable(arr(isQuickEvent)),
+  events_more: bool,
+  experiment: word,
+  tracking_state: lit("found", "not_found", "store_missing", "store_refused", "store_unreadable"),
+  tracking_experiment_id: opt(word),
+  families: arr(isQuickFamilyItem),
+  feature_count: isMeasure,
+  importance_model: opt(lit("search_stage_train_only")),
+  importances: arr(isQuickImportance),
+  interval: opt(isQuickInterval),
+  item: isQuickRunItem,
+  linear_value: isMeasure,
+  model_digest: opt(str),
+  model_family: opt(quickFamily),
+  profile: opt(lit("lite", "standard", "extended")),
+  report_path: opt(str),
+  report_present: bool,
+  run_path: opt(str),
+  small_sample_caution: opt(bool),
+  small_sample_threshold: opt(num),
+  split_strategy: opt(lit("time", "group", "stratified", "random")),
+  steps: arr(isQuickStep),
+  test_count: isMeasure,
+  test_split_used_once: opt(bool),
+  time_cut: opt(bool),
+  train_count: isMeasure,
+  trials_completed: isMeasure,
+  trials_failed: isMeasure,
+  trials_requested: isMeasure,
+  valid_count: isMeasure,
+  valid_value: isMeasure,
+  warnings: arr(isQuickWarning),
+});
+
+// ----------------------------------------------------------------------------- the Tracking screens (Y32)
+
+const trackingStore = lit("present", "missing", "refused", "unreadable");
+const trackingProblem = lit("symlink_in_path", "not_a_file", "not_a_database", "unexpected_schema", "locked", "needs_recovery", "corrupt_db", "unreadable");
+const trackingKind = lit("default", "case", "quick", "other", "unreadable");
+const trackingLifecycle = lit("active", "deleted", "other");
+const trackingRunState = lit("running", "scheduled", "finished", "failed", "killed", "other");
+const trackingValueKind = lit("number", "boolean", "digest", "word", "withheld", "unreadable");
+const trackingRecorded = lit("finite", "nan", "positive_infinity", "negative_infinity", "unreadable");
+
+const isTrackingExperimentItem = obj<S["TrackingExperimentItem"]>({
+  case: opt(lit(...cases)),
+  created_at: opt(str),
+  deleted_run_count: isMeasure,
+  experiment_id: word,
+  experiment_name: opt(word),
+  integrity: lit("ok", "unreadable"),
+  kind: trackingKind,
+  lifecycle: opt(trackingLifecycle),
+  quick_run: opt(word),
+  run_count: isMeasure,
+  source_ids: sourceIds,
+  updated_at: opt(str),
+});
+export const isTrackingExperiments = obj<S["TrackingExperimentsResponse"]>({
+  ...scoped,
+  ...paged,
+  refused: isMeasure,
+  store: trackingStore,
+  problem: opt(trackingProblem),
+  items: nullable(arr(isTrackingExperimentItem)),
+});
+export const isTrackingExperimentDetail = obj<S["TrackingExperimentDetailResponse"]>({ ...header, item: isTrackingExperimentItem });
+
+const isTrackingRunItem = obj<S["TrackingRunItem"]>({
+  ended_at: opt(str),
+  experiment_id: opt(word),
+  experiment_name: opt(word),
+  integrity: lit("ok", "unreadable"),
+  lifecycle: opt(trackingLifecycle),
+  quick_run: opt(word),
+  run_id: word,
+  run_name: opt(word),
+  run_state: opt(trackingRunState),
+  source_ids: sourceIds,
+  started_at: opt(str),
+});
+export const isTrackingRuns = obj<S["TrackingRunsResponse"]>({
+  ...scoped,
+  ...paged,
+  refused: isMeasure,
+  store: trackingStore,
+  problem: opt(trackingProblem),
+  experiment: opt(word),
+  items: nullable(arr(isTrackingRunItem)),
+});
+
+const isTrackingVersionTag = obj<S["TrackingVersionTagItem"]>({ tag_name: word, setting: opt(word), value_kind: trackingValueKind });
+const isTrackingVersion = obj<S["TrackingVersionItem"]>({
+  aliases: nullable(arr(word)),
+  aliases_more: bool,
+  created_at: opt(str),
+  hidden_tag_count: opt(num),
+  integrity: lit("ok", "unreadable"),
+  model_name: word,
+  run_id: opt(word),
+  stage: opt(lit("none", "staging", "production", "archived", "other")),
+  tags: nullable(arr(isTrackingVersionTag)),
+  updated_at: opt(str),
+  version: opt(num),
+  version_state: opt(lit("ready", "pending_registration", "failed_registration", "other")),
+});
+const isTrackingModelItem = obj<S["TrackingModelItem"]>({
+  case: opt(lit(...cases)),
+  created_at: opt(str),
+  integrity: lit("ok", "unreadable"),
+  model_name: word,
+  source_ids: sourceIds,
+  updated_at: opt(str),
+  version_count: isMeasure,
+  versions: nullable(arr(isTrackingVersion)),
+  versions_more: bool,
+});
+export const isTrackingModels = obj<S["TrackingModelsResponse"]>({
+  ...scoped,
+  ...paged,
+  refused: isMeasure,
+  store: trackingStore,
+  problem: opt(trackingProblem),
+  items: nullable(arr(isTrackingModelItem)),
+});
+
+const isTrackingParam = obj<S["TrackingParamItem"]>({ param_name: word, setting: opt(or(num, word)), value_kind: trackingValueKind });
+const isTrackingTag = obj<S["TrackingTagItem"]>({ tag_name: word, setting: opt(word), value_kind: trackingValueKind });
+const isTrackingPoint = obj<S["TrackingPointItem"]>({ at: opt(str), reading: isMeasure, recorded: trackingRecorded, step: opt(num) });
+const isTrackingMetric = obj<S["TrackingMetricItem"]>({
+  latest: isMeasure,
+  metric_name: word,
+  optimistic: bool,
+  point_count: isMeasure,
+  points: arr(isTrackingPoint),
+  points_more: bool,
+  points_state: lit("listed", "too_few", "over_budget", "unreadable"),
+  recorded: trackingRecorded,
+});
+export const isTrackingRunDetail = obj<S["TrackingRunDetailResponse"]>({
+  ...header,
+  experiment: opt(isTrackingExperimentItem),
+  hidden_metrics: isMeasure,
+  hidden_params: isMeasure,
+  hidden_tags: isMeasure,
+  item: isTrackingRunItem,
+  metrics: nullable(arr(isTrackingMetric)),
+  metrics_more: bool,
+  params: nullable(arr(isTrackingParam)),
+  params_more: bool,
+  tags: nullable(arr(isTrackingTag)),
+  tags_more: bool,
+  versions: nullable(arr(isTrackingVersion)),
+  versions_more: bool,
+});
+
+// ----------------------------------------------------------------------------- the Evaluations screens (Y33)
+
+const verdict = lit("pass", "fail", "inconclusive");
+const evaluationStore = lit("present", "missing", "refused", "unreadable");
+const evaluationStoreProblem = lit("symlink_in_path", "not_a_directory", "not_a_file", "unreadable");
+const reasonCode = code<NonNullable<S["EvaluationReportItem"]["reason_codes"]>[number]>();
+const isolation = lit("native_logical", "isolated_vm");
+const contractState = lit("found", "not_found", "unreadable");
+const intakeField = code<S["EvaluationIntakeItem"]["refused_fields"][number]>();
+
+const isEvaluationMetric = obj<S["EvaluationMetricItem"]>({
+  estimate: isMeasure,
+  lower_bound: isMeasure,
+  metric_name: word,
+  metric_role: lit("candidate", "baseline", "delta"),
+  primary: opt(bool),
+  sample_count: opt(num),
+  upper_bound: isMeasure,
+});
+const isEvaluationItem = obj<S["EvaluationReportItem"]>({
+  baseline: opt(word),
+  candidate: opt(word),
+  candidate_state: opt(lit("verified", "digest_mismatch", "unreadable", "not_found", "not_read")),
+  case: opt(lit(...cases)),
+  contract_state: opt(contractState),
+  created_at: opt(str),
+  integrity: lit("verified", "refused"),
+  isolation: opt(isolation),
+  ledger_match: opt(lit("matches", "differs", "not_named", "unavailable")),
+  model_id: opt(word),
+  primary_metric: opt(word),
+  primary_value: opt(isEvaluationMetric),
+  problem: opt(lit("symlink_in_path", "not_a_file", "too_large", "unreadable", "schema_mismatch", "digest_mismatch", "missing")),
+  provenance: opt(lit("ledger_backed", "not_backed", "test_hook")),
+  reason_codes: opt(arr(reasonCode)),
+  report: word,
+  source_ids: sourceIds,
+  verdict: opt(verdict),
+});
+export const isEvaluationReports = obj<S["EvaluationReportsResponse"]>({
+  ...scoped,
+  ...paged,
+  ...scanned,
+  refused: isMeasure,
+  store: evaluationStore,
+  problem: opt(evaluationStoreProblem),
+  items: nullable(arr(isEvaluationItem)),
+  not_listed: opt(num),
+  beyond_window: bool,
+});
+const isEvaluationIntake = obj<S["EvaluationIntakeItem"]>({
+  admitted_at: opt(str),
+  attempts: opt(num),
+  baseline: opt(word),
+  candidate: opt(word),
+  case: opt(lit(...cases)),
+  evaluation_contract: opt(word),
+  evaluator: opt(word),
+  holdout_seq: opt(num),
+  intake_id: opt(word),
+  intake_state: opt(lit("admitted", "running", "completed", "refused", "other")),
+  refusal: opt(code<NonNullable<S["EvaluationIntakeItem"]["refusal"]>>()),
+  refused_fields: arr(intakeField),
+  report: opt(word),
+  request_seq: opt(num),
+  source_ids: sourceIds,
+  updated_at: opt(str),
+  verdict: opt(verdict),
+});
+export const isEvaluationIntakes = obj<S["EvaluationIntakesResponse"]>({
+  ...scoped,
+  ...paged,
+  refused: isMeasure,
+  store: evaluationStore,
+  problem: opt(evaluationStoreProblem),
+  items: nullable(arr(isEvaluationIntake)),
+});
+const isEvaluationContract = obj<S["EvaluationContractRef"]>({
+  ci_method: opt(lit("paired_bootstrap", "cluster_bootstrap", "block_bootstrap")),
+  contract_digest: word,
+  contract_state: contractState,
+  contract_version: opt(num),
+  primary_metric: opt(word),
+});
+const isEvaluationSlice = obj<S["EvaluationSliceItem"]>({ slice_name: word, verdict });
+const isEvaluationPermit = obj<S["EvaluationPermitRef"]>({
+  candidate: opt(word),
+  case: opt(lit(...cases)),
+  issued_at: opt(str),
+  permit_id: word,
+  refused_fields: arr(lit("case", "candidate", "issued_at")),
+});
+export const isEvaluationReport = obj<S["EvaluationReportResponse"]>({
+  ...header,
+  contract: opt(isEvaluationContract),
+  data_manifest_digest: opt(word),
+  evaluator: opt(word),
+  intakes: nullable(arr(isEvaluationIntake)),
+  intakes_more: bool,
+  item: isEvaluationItem,
+  metrics: opt(arr(isEvaluationMetric)),
+  metrics_more: bool,
+  permits: nullable(arr(isEvaluationPermit)),
+  permits_more: bool,
+  slices: opt(arr(isEvaluationSlice)),
+  slices_more: bool,
+});
+/** Every dev metric of a candidate is optimistic: an answer that says otherwise is not accepted. */
+const isTrue = (v: unknown): v is true => v === true;
+const isDevMetric = obj<S["CandidateDevMetricItem"]>({ metric_name: word, optimistic: isTrue, reading: isMeasure, recorded: trackingRecorded });
+export const isCandidateDevMetrics = obj<S["CandidateDevMetricsResponse"]>({
+  ...header,
+  candidate: word,
+  hidden_metrics: isMeasure,
+  items: nullable(arr(isDevMetric)),
+  items_more: bool,
+  problem: opt(trackingProblem),
+  run_deleted: opt(bool),
+  run_id: opt(word),
+  dev_state: lit("recorded", "none_recorded", "candidate_not_verified", "no_run_recorded", "run_id_unusable", "store_missing", "store_refused", "store_unreadable", "run_not_found"),
 });

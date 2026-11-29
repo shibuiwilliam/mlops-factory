@@ -191,7 +191,7 @@ def view_routes() -> dict[str, str]:
 
 def test_s1_the_inventory_lists_every_chart_and_says_where_the_values_come_from() -> None:
     entries = placement()
-    assert len(entries) == 17, [e["marker"] for e in entries]
+    assert len(entries) == 18, [e["marker"] for e in entries]
     for e in entries:
         assert e["screens"] and e["view"], e
         # every chart draws API fields: a "chart" of nothing is not placed (the candidate has no dev metric: it is said, in NO_CHART_FOR)
@@ -256,17 +256,34 @@ def test_s1_the_placement_table_matches_the_views() -> None:
         for screen in e["screens"]:
             assert screen in names, f"{screen} is not a view of routes.tsx"
     # a screen of the table is rendered by the view the table names, or by a part of it that the screen uses
-    shared = {"WorkflowDetail": "views/Pipelines.tsx", "ExperimentDetail": "views/Search.tsx"}
+    shared = {
+        "WorkflowDetail": {"views/Pipelines.tsx"},
+        "ExperimentDetail": {"views/Search.tsx"},
+        "LoopDetail": {"views/Search.tsx"},  # Y34: a loop's search is the Search screen's card
+    }
     for e in entries:
         for screen in e["screens"]:
-            assert f"views/{screen}.tsx" == e["view"] or shared.get(screen) == e["view"], (screen, e["view"])
+            own = f"views/{screen}.tsx" == e["view"]
+            assert own or e["view"] in shared.get(screen, set()), (screen, e["view"])
     # a screen with no chart is named with its reason, and its view draws none
     reasons = not_charted()
-    assert set(reasons) == {"Candidates", "Operations", "PermitDetail", "JobDetail"}, reasons
+    assert set(reasons) == {
+        "Candidates",
+        "Operations",
+        "PermitDetail",
+        "JobDetail",
+        "Quick",
+        "QuickDetail",
+        "Tracking",
+        "TrackingExperiment",
+        "TrackingRun",
+        "Evaluations",
+        "EvaluationDetail",
+    }, reasons
     assert all(len(r) > 20 for r in reasons.values())
     # a part of a charted screen with no series is named with its reason too, and its screen is a screen of the table
     parts = no_chart_for()
-    assert set(parts) == {"Cases", "Overview", "Development", "CandidateDetail"}, parts
+    assert set(parts) == {"Cases", "Overview", "Development", "CandidateDetail", "LoopDetail"}, parts
     assert all(len(r) > 20 for r in parts.values())
     assert set(parts) <= {s for e in entries for s in e["screens"]}, set(parts)
     assert not set(parts) & set(reasons)

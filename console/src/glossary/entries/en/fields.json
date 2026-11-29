@@ -394,5 +394,545 @@
     "meaning": "The improvement requests that ran trials in this workflow. Only those whose search trial record (tuning_trial) names the workflow id are listed.",
     "reading": "Each request is a link to that improvement request's detail. An experiment loop that does no search does not name a workflow.",
     "caution": "A request with no trial record is not listed. Not being listed does not mean it is unrelated to this workflow."
+  },
+  "field.quick_run_id": {
+    "term": "Run id",
+    "meaning": "The identifier of a quick run, of the form {YYYYMMDD}-{UUID}.",
+    "reading": "The date is the day the run started. The id links to its detail screen.",
+    "caution": "The id is a name; it says nothing about the result."
+  },
+  "field.quick_state": {
+    "term": "State",
+    "meaning": "The state the manifest recorded for the run (running, succeeded, failed, stopped); steps use the same words.",
+    "reading": "unreadable means the manifest cannot be read or does not verify.",
+    "caution": "The last recorded state, not a check that the run is alive."
+  },
+  "field.quick_task": {
+    "term": "Task",
+    "meaning": "The kind of task decided from the target (binary, multiclass, regression).",
+    "reading": "The task fixes the metrics and the comparison method.",
+    "caution": "Not measured for a run with no summary (for example while it is running)."
+  },
+  "field.quick_metric": {
+    "term": "Primary metric",
+    "meaning": "The primary metric of the task (for example average_precision, macro_f1, mae); the direction is maximize or minimize.",
+    "reading": "The test value and the verdicts are on this metric.",
+    "caution": "Values of runs with different metrics cannot be compared."
+  },
+  "field.quick_profile": {
+    "term": "Profile",
+    "meaning": "The resource profile of the run (lite, standard, extended).",
+    "reading": "The profile sets the guide for data size and time limits.",
+    "caution": "The profile only sets the resource frame; it says nothing about the quality of the result."
+  },
+  "field.quick_attempt": {
+    "term": "Attempt",
+    "meaning": "The attempt of the run: 1 for the first execution, plus 1 for every resume.",
+    "reading": "A step's count is how many times it was started.",
+    "caution": "A high count does not say the result is poor."
+  },
+  "field.quick_test_value": {
+    "term": "Test value",
+    "meaning": "The final model's value of the primary metric on the test split. The test split is used once.",
+    "reading": "The final model is refitted on train and valid together.",
+    "caution": "A value of one sample; it does not show performance or effect in real use. It is biased with a small sample."
+  },
+  "field.quick_valid_value": {
+    "term": "Valid value (optimistic)",
+    "meaning": "The value of the primary metric on valid for the model the search selected. Optimistic.",
+    "reading": "It is the value the selection used, so it tends to look better than the test value.",
+    "caution": "Do not report it alone as a result."
+  },
+  "field.quick_verdict": {
+    "term": "Verdict",
+    "meaning": "The verdict of the comparison with a baseline (dummy or linear): one of better, worse, no_detectable_difference, inconclusive.",
+    "reading": "It is decided by the interval alone. With fewer than 30 test rows it is always inconclusive.",
+    "caution": "A description of the difference in this sample, not a ruling. With a small sample a better can be said on noise."
+  },
+  "field.quick_step": {
+    "term": "Step",
+    "meaning": "The name of one of the ten steps.",
+    "reading": "They run in order from intake to report.",
+    "caution": "A name identifies the step; it says nothing about duration or weight."
+  },
+  "field.quick_counts": {
+    "term": "Row counts",
+    "meaning": "The row counts of train, valid and test, and the number of features.",
+    "reading": "Counts only; no row is shown.",
+    "caution": "Counts are after intake and can differ from the rows of the original file."
+  },
+  "field.quick_strategy": {
+    "term": "Split method",
+    "meaning": "The split method (time, group, stratified, random).",
+    "reading": "A time column gives a time order, a group column gives groups, classification gives stratified.",
+    "caution": "The method does not remove the chance of the split."
+  },
+  "field.quick_family": {
+    "term": "Model family",
+    "meaning": "The family of models searched (logistic, ridge, hgb, lightgbm, xgboost).",
+    "reading": "The final model's family is the best family of the search (or linear_baseline).",
+    "caution": "A family name is a kind, not a ranking of performance."
+  },
+  "field.quick_trials": {
+    "term": "Trials",
+    "meaning": "The number of search trials (requested, completed, failed).",
+    "reading": "The allocation per family adds up to the requested number.",
+    "caution": "With few trials the search is close to a random search."
+  },
+  "field.quick_interval": {
+    "term": "Interval and method",
+    "meaning": "The confidence interval of the final model's test value and the method that made it (paired, cluster or block bootstrap).",
+    "reading": "The method follows the split (cluster for group splits, block for time order).",
+    "caution": "A bootstrap interval of one sample; the number of resamples is shown."
+  },
+  "field.quick_difference": {
+    "term": "Difference",
+    "meaning": "The paired difference, final minus baseline, with the lower and upper bounds of its interval.",
+    "reading": "The difference on the same resamples. The verdict depends on whether the interval crosses 0.",
+    "caution": "The difference against linear includes the effect of tuning."
+  },
+  "field.quick_warning_code": {
+    "term": "Warning code",
+    "meaning": "The reason code of a warning.",
+    "reading": "The step that raised it, and a count where there is one, are shown.",
+    "caution": "Only a code; it holds no data value."
+  },
+  "field.quick_column": {
+    "term": "Column",
+    "meaning": "The name of the source column an importance is for.",
+    "reading": "Only names that meet the check (letters, digits, _, ., -, spaces; up to 80 characters) are shown.",
+    "caution": "A name of another shape is shown as a marker. A name identifies a column; it is not its content."
+  },
+  "field.quick_importance_value": {
+    "term": "Importance",
+    "meaning": "How much the valid metric drops when a column is permuted, for the search-stage model.",
+    "reading": "A larger value means that model relies more on the column.",
+    "caution": "Not the final model's value, and not an explanation of cause."
+  },
+  "field.quick_class_counts": {
+    "term": "Class counts",
+    "meaning": "Per class: support (actual count), predicted (predicted count), true positive (correct count).",
+    "reading": "Precision is true positive over predicted, recall is true positive over support.",
+    "caution": "Counts only; no row is shown."
+  },
+  "field.quick_digest": {
+    "term": "Model digest",
+    "meaning": "The identifier (sha256) of the final model.",
+    "reading": "It is determined by the saved model's content.",
+    "caution": "A digest is an identifier; it says nothing about quality."
+  },
+  "field.quick_report_path": {
+    "term": "Report location",
+    "meaning": "Where the report (report.md, report.html, summary.json) is kept.",
+    "reading": "Shown as a path relative to the project's .factory.",
+    "caution": "The console reads only the aggregates of summary.json; it does not open the report text."
+  },
+  "field.quick_experiment": {
+    "term": "MLflow experiment",
+    "meaning": "The name of the MLflow experiment that recorded this run (quick/ followed by the run id).",
+    "reading": "Each run has an experiment of its own.",
+    "caution": "Only the name is shown; the contents of MLflow are not read here."
+  },
+  "field.quick_event_kind": {
+    "term": "Event kind",
+    "meaning": "The kind of the audit event (started, step_done, finished, failed, stopped).",
+    "reading": "They are listed in time order.",
+    "caution": "Events are at-least-once, so the same event may appear twice."
+  },
+  "field.quick_event_values": {
+    "term": "Event values",
+    "meaning": "The digest, counts, metric, verdicts and reason code written in the event.",
+    "reading": "A step's counts, and the test value and verdicts of finished, are shown.",
+    "caution": "Aggregates only; no data value is included."
+  },
+  "field.quick_command": {
+    "term": "Command",
+    "meaning": "A command line to run in a terminal.",
+    "reading": "run starts a new run, --resume continues one, report rebuilds the report.",
+    "caution": "The console never runs it; a person runs it in a terminal."
+  },
+  "field.quick_reason": {
+    "term": "Reason code",
+    "meaning": "The reason code of a failure or a stop.",
+    "reading": "One of the fixed words the manifest records.",
+    "caution": "Only a code; no exception text or value is included."
+  },
+  "field.tracking_experiment": {
+    "term": "Experiment",
+    "meaning": "The number of an MLflow experiment.",
+    "reading": "The number leads to the experiment's detail.",
+    "caution": "It is an identifier inside MLflow, not a ledger request."
+  },
+  "field.tracking_experiment_name": {
+    "term": "Experiment name",
+    "meaning": "The name of the experiment: a case, quick/ and a run id, or the default name.",
+    "reading": "Any other name is a marker.",
+    "caution": "A marker only tells names apart; it does not reveal them."
+  },
+  "field.tracking_kind": {
+    "term": "Kind",
+    "meaning": "The kind of experiment (case, quick, default, other).",
+    "reading": "Decided from the shape of the name.",
+    "caution": "other is an experiment whose name the factory does not write."
+  },
+  "field.tracking_lifecycle": {
+    "term": "Lifecycle",
+    "meaning": "Whether MLflow records it as active or deleted.",
+    "reading": "Deleted runs stay in the list.",
+    "caution": "It is the state of the record, not a judgement of the result."
+  },
+  "field.tracking_run_count": {
+    "term": "Run count",
+    "meaning": "The number of runs in an experiment, active and deleted apart.",
+    "reading": "The count is as of the read of the store.",
+    "caution": "When it cannot be read it is refused, not 0."
+  },
+  "field.tracking_run": {
+    "term": "Run",
+    "meaning": "The identifier of an MLflow run (32 hex digits).",
+    "reading": "It leads to the run's detail.",
+    "caution": "It is not a ledger job id."
+  },
+  "field.tracking_run_name": {
+    "term": "Run name",
+    "meaning": "The name of the run, shown only in the form of a factory trial key.",
+    "reading": "It tells a case trial, a quick baseline, trial or final apart.",
+    "caution": "Any other name is a marker."
+  },
+  "field.tracking_run_state": {
+    "term": "Run state",
+    "meaning": "The state of the run as MLflow recorded it.",
+    "reading": "One of running, scheduled, finished, failed, killed; anything else is other.",
+    "caution": "finished only means the record was closed, not that the result is good."
+  },
+  "field.tracking_model": {
+    "term": "Model",
+    "meaning": "The name of a registered model (a case and a model joined).",
+    "reading": "A name of another form is a marker.",
+    "caution": "The same name does not make it a frozen candidate."
+  },
+  "field.tracking_version": {
+    "term": "Version",
+    "meaning": "The number of a registry version.",
+    "reading": "Newer versions come first.",
+    "caution": "It is neither a route generation nor a candidate digest."
+  },
+  "field.tracking_stage": {
+    "term": "Stage",
+    "meaning": "The stage MLflow records for a version.",
+    "reading": "The factory does not use stages, so it is mostly none.",
+    "caution": "A stage does not show a deployment state."
+  },
+  "field.tracking_version_state": {
+    "term": "Registration state",
+    "meaning": "The state MLflow records for the registration of a version.",
+    "reading": "ready means the registration finished.",
+    "caution": "It is about the registration only, not about how good the model is."
+  },
+  "field.tracking_alias": {
+    "term": "Alias",
+    "meaning": "A name that points at a version (for example live).",
+    "reading": "Only the aliases the factory uses are shown; any other is a marker.",
+    "caution": "An alias is a pointer that moves, not a check of which version answers."
+  },
+  "field.tracking_name": {
+    "term": "Name",
+    "meaning": "The name of a parameter or a tag.",
+    "reading": "Only names on the console's list are shown.",
+    "caution": "Names off the list are only counted."
+  },
+  "field.tracking_setting": {
+    "term": "Value",
+    "meaning": "The value of a parameter or a tag.",
+    "reading": "Numbers are rounded for display, digests are shortened with a copy control, and a withheld value is a marker.",
+    "caution": "A marker stands in for a value and is not the value."
+  },
+  "field.tracking_value_kind": {
+    "term": "Value kind",
+    "meaning": "How the value was treated (number, boolean, digest, word, withheld, unreadable).",
+    "reading": "withheld is a value that is not shown (a marker); unreadable is one that cannot be read.",
+    "caution": "The kind is about display, not about whether the value is right."
+  },
+  "field.tracking_metric_name": {
+    "term": "Metric",
+    "meaning": "The name of a metric; only the names the factory records are listed.",
+    "reading": "A performance value starting with dev. or valid_ carries the optimistic mark.",
+    "caution": "The same name can mean different things in another case or task."
+  },
+  "field.tracking_metric_value": {
+    "term": "Metric value",
+    "meaning": "A recorded value of a metric.",
+    "reading": "A value that is not a number, or infinite, is shown as not measured.",
+    "caution": "Not measured is not 0. Read a value together with its interval and sample size."
+  },
+  "field.tracking_point_count": {
+    "term": "Recorded points",
+    "meaning": "How many points were recorded for the metric.",
+    "reading": "With two or more, a table in step order is shown.",
+    "caution": "A single point is not a trend."
+  },
+  "field.tracking_step": {
+    "term": "Step",
+    "meaning": "The step number a metric point was recorded at.",
+    "reading": "Listed from the smallest.",
+    "caution": "What a step means depends on the process that recorded it."
+  },
+  "field.evaluation_report": {
+    "term": "Evaluation report digest",
+    "meaning": "The digest of the content of an evaluation report.",
+    "reading": "It links to the detail screen.",
+    "caution": "The same digest means the same content. It says nothing about quality."
+  },
+  "field.evaluation_integrity": {
+    "term": "Content digest",
+    "meaning": "Whether the content of a report file matches the digest in its name and can be read.",
+    "reading": "Only a matching report shows its content; a refused one shows why.",
+    "caution": "A check of the content digest only: it does not say who made the file, whether the evaluator computed it, or whether it is current evidence."
+  },
+  "field.evaluation_verdict": {
+    "term": "Recorded verdict",
+    "meaning": "The verdict word recorded in a report or an intake row, one of the evaluator's three words.",
+    "reading": "It is shown as recorded; the console neither computes nor rewords it.",
+    "caution": "It is not a decision to deploy. A permit is separately needed."
+  },
+  "field.evaluation_reason_codes": {
+    "term": "Reason codes",
+    "meaning": "The leading code of the recorded reasons.",
+    "reading": "Each code once, in the order of its first occurrence.",
+    "caution": "The text of a reason is not shown, so a code alone does not give the details."
+  },
+  "field.evaluation_primary_metric": {
+    "term": "Primary metric",
+    "meaning": "The primary metric of the evaluation contract that the report names by digest.",
+    "reading": "It is known only when that contract file is found.",
+    "caution": "When it is not found it is not known, and nothing is guessed."
+  },
+  "field.evaluation_ledger_match": {
+    "term": "Ledger record",
+    "meaning": "Whether every intake row that names the report is completed and records the same candidate, verdict, contract, evaluator, baseline and case.",
+    "reading": "Only records are compared. Only a report that agrees and records no test hook is said to be backed by the ledger.",
+    "caution": "When they disagree, the ledger does not back the report. Agreement does not mean the report is still current evidence."
+  },
+  "field.evaluation_intake": {
+    "term": "Intake id",
+    "meaning": "The id of an admitted acceptance evaluation.",
+    "reading": "There is one for each evaluation.",
+    "caution": "It is not the id of an improvement request."
+  },
+  "field.evaluation_intake_state": {
+    "term": "Intake state",
+    "meaning": "The state of an intake row (admitted, running, completed or refused).",
+    "reading": "admitted: accepted into the ledger; running: being evaluated; completed: finished; refused: ended by a refusal.",
+    "caution": "It is the last record of the ledger; whether a process is alive is not checked."
+  },
+  "field.evaluation_refusal": {
+    "term": "Refusal code",
+    "meaning": "The code of why an evaluation ended by a refusal.",
+    "reading": "Only the code is shown; an unknown one is shown as other.",
+    "caution": "The text of the detail is not shown."
+  },
+  "field.evaluation_holdout_seq": {
+    "term": "Holdout use",
+    "meaning": "The ordinal of this acceptance evaluation on its holdout.",
+    "reading": "A holdout serves at most 10 candidates.",
+    "caution": "A holdout used many times can be overfitted."
+  },
+  "field.evaluation_request_seq": {
+    "term": "Request use",
+    "meaning": "The ordinal of this acceptance evaluation within its improvement request.",
+    "reading": "A request has at most 2 candidates.",
+    "caution": "A new request does not reset the history of a holdout."
+  },
+  "field.evaluation_attempts": {
+    "term": "Attempts",
+    "meaning": "How many times the same intake row was run.",
+    "reading": "Running an interrupted evaluation again is not a new query.",
+    "caution": "The number alone does not say why."
+  },
+  "field.evaluation_admitted": {
+    "term": "Admitted",
+    "meaning": "When the acceptance evaluation was admitted.",
+    "reading": "Rows are listed newest first.",
+    "caution": "It is not when the evaluation finished."
+  },
+  "field.evaluation_baseline": {
+    "term": "Baseline candidate",
+    "meaning": "The current candidate that the difference was compared with.",
+    "reading": "A report with none names no baseline.",
+    "caution": "No record says nothing about a comparison."
+  },
+  "field.evaluation_evaluator": {
+    "term": "Evaluator digest",
+    "meaning": "The digest of the evaluator version that the report records.",
+    "reading": "The version is pinned for each holdout.",
+    "caution": "Whether it is the current evaluator is not checked here."
+  },
+  "field.evaluation_data_manifest": {
+    "term": "Split manifest digest",
+    "meaning": "The digest of the split manifest of the candidate.",
+    "reading": "It identifies the version of the data.",
+    "caution": "No row or value is shown."
+  },
+  "field.evaluation_contract": {
+    "term": "Evaluation contract digest",
+    "meaning": "The digest of the evaluation contract the report was judged under.",
+    "reading": "It is looked up in the current and history contract files.",
+    "caution": "Thresholds are not shown."
+  },
+  "field.evaluation_contract_version": {
+    "term": "Contract version",
+    "meaning": "The version number of the evaluation contract that was found.",
+    "reading": "Another version is another contract.",
+    "caution": "When it is not found, nothing is recorded."
+  },
+  "field.evaluation_ci_method": {
+    "term": "Interval method",
+    "meaning": "The method of the intervals fixed by the evaluation contract.",
+    "reading": "Paired, cluster or block bootstrap.",
+    "caution": "The width of an interval depends on the sample count and the method."
+  },
+  "field.evaluation_metric": {
+    "term": "Metric",
+    "meaning": "The name of a metric of the evaluator.",
+    "reading": "A name off the list is shown as a marker.",
+    "caution": "Values of different metrics cannot be compared."
+  },
+  "field.evaluation_role": {
+    "term": "Value of",
+    "meaning": "What a value is of (candidate, baseline or difference).",
+    "reading": "The difference is oriented so that positive means better.",
+    "caution": "When the interval of a difference holds 0, its direction is not decided."
+  },
+  "field.evaluation_estimate": {
+    "term": "Value",
+    "meaning": "The recorded point value of a metric on the acceptance split.",
+    "reading": "Read it with its interval.",
+    "caution": "A point value alone decides nothing."
+  },
+  "field.evaluation_lower": {
+    "term": "Lower bound",
+    "meaning": "The lower end of the recorded interval.",
+    "reading": "When none is recorded it is not measured.",
+    "caution": "The method of the interval is fixed by the contract."
+  },
+  "field.evaluation_upper": {
+    "term": "Upper bound",
+    "meaning": "The upper end of the recorded interval.",
+    "reading": "When none is recorded it is not measured.",
+    "caution": "The method of the interval is fixed by the contract."
+  },
+  "field.evaluation_sample_count": {
+    "term": "Sample count",
+    "meaning": "The number of rows a metric was computed on.",
+    "reading": "Shown as a whole number.",
+    "caution": "The content of the rows is not shown."
+  },
+  "field.evaluation_slice": {
+    "term": "Slice",
+    "meaning": "The name of a part of the rows that the evaluation contract fixes.",
+    "reading": "A name off the list of the contracts is shown as a marker.",
+    "caution": "The name says nothing about the values."
+  },
+  "field.loop_proposer": {
+    "term": "Proposer",
+    "meaning": "The kind of what made a proposal: a fixed list, Claude, or the search.",
+    "reading": "optuna is a point the search drew from an admitted range.",
+    "caution": "A proposer decides nothing: the decision is the loop's record."
+  },
+  "field.loop_primary_metric": {
+    "term": "Dev primary metric",
+    "meaning": "The name of the evaluation contract's primary metric and which direction is better.",
+    "reading": "With maximize a larger value is better; with minimize a smaller one is.",
+    "caution": "It is a dev metric, not an acceptance value."
+  },
+  "field.loop_outcome": {
+    "term": "Loop outcome",
+    "meaning": "The kind of result a finished loop recorded.",
+    "reading": "Even when a trial was frozen, the later steps (freezing a candidate and acceptance) are separate.",
+    "caution": "Freezing is neither an acceptance evaluation nor a permit to deploy."
+  },
+  "field.loop_best_trial": {
+    "term": "Best trial",
+    "meaning": "The number of the trial a finished loop kept as incumbent; 0 is the starting parameters.",
+    "reading": "A loop that has not ended records none.",
+    "caution": "It was chosen by dev values, which are optimistic after the choice."
+  },
+  "field.loop_progress": {
+    "term": "What became of a proposal",
+    "meaning": "What the ledger records happened to the proposal.",
+    "reading": "Admitted, refused, failed, no outcome and unknown are kept apart.",
+    "caution": "\"No outcome recorded\" does not check that anything is still running."
+  },
+  "field.loop_refusal": {
+    "term": "Refusal codes",
+    "meaning": "The names of the reasons a proposal was refused before any trial.",
+    "reading": "Out of range, not tunable, outside the contract and others are kept apart.",
+    "caution": "The detailed text is not shown, as it may hold values of the data."
+  },
+  "field.loop_claim": {
+    "term": "Proposer's differing reading",
+    "meaning": "That a reading of an earlier trial, attached to the proposal, differed from the stored decision.",
+    "reading": "It is shown only when they differ.",
+    "caution": "The decision does not change: a proposer's reading is only a claim."
+  },
+  "field.loop_trial": {
+    "term": "Loop trial",
+    "meaning": "The number of a trial within the experiment loop.",
+    "reading": "A proposal with no trial (refused, or a stop) has none.",
+    "caution": "It differs from the study's trial number."
+  },
+  "field.loop_attempts": {
+    "term": "Attempts",
+    "meaning": "How many times a trial was started or reserved, including retries after a transient failure.",
+    "reading": "More than one means it was retried.",
+    "caution": "It is not a number of successes."
+  },
+  "field.loop_verdict": {
+    "term": "Hypothesis verdict",
+    "meaning": "The predicted minimum effect compared with the dev interval of the difference from the incumbent.",
+    "reading": "One of supported, refuted and inconclusive; refuted means the upper end of the interval does not reach the prediction.",
+    "caution": "It compares dev intervals; it is not an acceptance verdict and shows no cause."
+  },
+  "field.loop_failure": {
+    "term": "Failure class",
+    "meaning": "The name of the class of a failed trial.",
+    "reading": "Timeouts, resource limits, implementation bugs and others are kept apart.",
+    "caution": "No exception text is shown."
+  },
+  "field.loop_setting": {
+    "term": "Proposed value",
+    "meaning": "The value a hypothesis proposed for a parameter as a fixed value.",
+    "reading": "Only a number inside the tunable bounds or one of the choices is shown; anything else is withheld, with the reason.",
+    "caution": "A number inside the bounds is shown without a check of its meaning."
+  },
+  "field.loop_expected": {
+    "term": "Expected change",
+    "meaning": "The metric a hypothesis predicts and the direction of its change.",
+    "reading": "The size of the prediction is in the minimum effect.",
+    "caution": "It is a prediction, not a result."
+  },
+  "field.loop_scope_paths": {
+    "term": "Files proposed",
+    "meaning": "How many files a hypothesis named as targets of a change; their names are not shown.",
+    "reading": "The experiment loop changes parameters only, so a proposal that names files is refused.",
+    "caution": "It is a count and says nothing of their content."
+  },
+  "field.loop_sentence": {
+    "term": "Hypothesis sentence",
+    "meaning": "A free-text field of a hypothesis (observation, change, mechanism, refutation condition) or the proposer's note.",
+    "reading": "The words are never shown.",
+    "caution": "A sentence is a claim; the loop decides nothing from it."
+  },
+  "field.loop_sentence_marker": {
+    "term": "Sentence marker",
+    "meaning": "The first 16 hex digits of the SHA-256 of the stored sentence.",
+    "reading": "The same marker means the same content.",
+    "caution": "A marker is not a way of keeping a secret: a short sentence can be matched by guessing."
+  },
+  "field.loop_sentence_length": {
+    "term": "Sentence length",
+    "meaning": "The number of characters of the stored sentence.",
+    "reading": "A sentence that cannot be read has none.",
+    "caution": "A length says nothing about the quality of the content."
   }
 }

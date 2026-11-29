@@ -14,7 +14,35 @@ import {
   measured,
   notMeasured,
   overview,
+  QUICK_RUN_A,
+  quickDetail,
+  TRACKING_RUN_A,
+  trackingExperiment,
+  trackingExperimentDetail,
+  trackingExperiments,
+  trackingModel,
+  trackingModels,
+  trackingRun,
+  trackingRunDetail,
+  trackingRuns,
+  trackingVersion,
+  trackingMetric,
+  quickRun,
+  quickRuns,
   readRoutes,
+  REPORT_A,
+  devMetrics,
+  evaluationDetail,
+  LOOP_A,
+  loopDetail,
+  loopHypothesis,
+  loopItem,
+  loopIteration,
+  evaluationIntake,
+  evaluationIntakes,
+  evaluationItem,
+  evaluationMetric,
+  evaluationReports,
   releases,
   row,
   rowsPage,
@@ -67,6 +95,96 @@ function hostileRoutes(): Routes {
     "GET /api/ledger/jobs": () => json(200, jobs([hostileRow("row-00000000000b")])),
     "GET /api/ledger/budget": () => json(200, budget({ items: [hostileRow("row-00000000000c")] })),
     "GET /api/kill-switch": () => json(200, { ...killSwitch("set"), set_by: hostileMeasure, since: measured("since", JS, "time") }),
+    // the Quick screens (Y31): a column and a class name, a path, the experiment name, a command and a note that are markup
+    "GET /api/quick": () =>
+      json(200, {
+        ...quickRuns([quickRun({ test_value: measured("test_value", 0.5, "score", { note: JS }), reason: null })], { truncated: true, truncation_note: IMG }),
+        sources: SOURCES,
+      }),
+    [`GET /api/quick/${QUICK_RUN_A}`]: () =>
+      json(200, {
+        ...quickDetail(QUICK_RUN_A, {
+          importances: [{ position: 0, column_name: IMG, importance: measured("importance", 0.5, "score", { note: ATTR }) }],
+          classes: [{ index: 0, class_name: SCRIPT, support: 1, predicted: 1, true_positive: 1 }],
+          run_path: JS,
+          report_path: ATTR,
+          experiment: SVG,
+          commands: [{ kind: "run", command: IMG }],
+        }),
+        sources: SOURCES,
+      }),
+    // the Tracking screens (Y32): names, values, a note and an id that are markup or a script address
+    // one experiment loop (Y34): every string of the answer that is not a fixed word
+    [`GET /api/development/${LOOP_A}`]: () =>
+      json(200, {
+        ...loopDetail(LOOP_A, {
+          summary: loopItem({ loop_id: LOOP_A, stop_reason: IMG as never }),
+          model_name: SCRIPT,
+          primary_metric: ATTR,
+          iterations: [
+            loopIteration({
+              metric_name: SVG,
+              refusal_codes: [IMG as never],
+              failure_class: SCRIPT as never,
+              workflow_id: JS,
+              hypothesis: loopHypothesis({ model_name: IMG, expected_metric: SCRIPT, params: [{ path: ATTR, setting: SVG, withheld: null }], ranges: [{ path: JS, low: null, high: null, choices: [IMG], withheld: null }] }),
+              sentences: [{ part: "observation", availability: "marked", text_digest: JS, text_length: 1 }],
+              dev_value: measured("loop_dev_value", 0.5, "dev_metric", { note: ATTR }),
+            }),
+          ],
+          search: null,
+          search_state: "not_a_search",
+        }),
+        sources: SOURCES,
+      }),
+    "GET /api/tracking": () =>
+      json(200, {
+        ...trackingExperiments([trackingExperiment({ experiment_id: IMG, experiment_name: SCRIPT, quick_run: JS, kind: "other", run_count: measured("run_count", 1, "count", { note: ATTR }) })]),
+        sources: SOURCES,
+      }),
+    "GET /api/tracking/models": () =>
+      json(200, trackingModels([trackingModel({ model_name: IMG, versions: [trackingVersion({ model_name: SCRIPT, run_id: JS, aliases: [ATTR], tags: [{ tag_name: SVG, setting: IMG, value_kind: "word" }] })] })])),
+    "GET /api/tracking/experiments/1": () => json(200, { ...trackingExperimentDetail(trackingExperiment({ experiment_name: IMG })), sources: SOURCES }),
+    "GET /api/tracking/runs": () => json(200, trackingRuns([trackingRun({ run_id: JS, run_name: IMG, experiment_name: SCRIPT })])),
+    [`GET /api/tracking/runs/${TRACKING_RUN_A}`]: () =>
+      json(200, {
+        ...trackingRunDetail({
+          item: trackingRun({ run_name: IMG, experiment_name: SCRIPT }),
+          experiment: trackingExperiment({ experiment_name: SCRIPT }),
+          params: [{ param_name: JS, setting: IMG, value_kind: "word" }],
+          tags: [{ tag_name: ATTR, setting: SVG, value_kind: "word" }],
+          metrics: [trackingMetric({ metric_name: SCRIPT, latest: measured("metric_value", 0.5, "value", { note: ATTR }) })],
+          versions: [trackingVersion({ model_name: IMG })],
+        }),
+        sources: SOURCES,
+      }),
+    // the Evaluations screens (Y33): names, codes, digests, ids and notes that are markup or a script address
+    "GET /api/evaluations": () =>
+      json(200, {
+        ...evaluationReports([
+          evaluationItem({ candidate: IMG, model_id: SCRIPT, baseline: ATTR, primary_metric: SVG, created_at: JS, primary_value: evaluationMetric({ metric_name: IMG, estimate: measured("estimate", 0.5, "value", { note: ATTR }) }) }),
+        ]),
+        sources: SOURCES,
+      }),
+    "GET /api/evaluations/intakes": () => json(200, evaluationIntakes([evaluationIntake({ intake_id: IMG, candidate: SCRIPT, report: JS, evaluator: ATTR, refusal: "other", admitted_at: SVG })])),
+    [`GET /api/evaluations/${REPORT_A}`]: () =>
+      json(200, {
+        ...evaluationDetail({
+          item: evaluationItem({ candidate: IMG, model_id: SCRIPT }),
+          evaluator: SVG,
+          data_manifest_digest: ATTR,
+          metrics: [evaluationMetric({ metric_name: SCRIPT })],
+          slices: [{ slice_name: JS, verdict: "inconclusive" }],
+          intakes: [evaluationIntake({ intake_id: ATTR })],
+          permits: [{ permit_id: JS, case: "anomaly", candidate: IMG, issued_at: SCRIPT, refused_fields: [] }],
+        }),
+        sources: SOURCES,
+      }),
+    [`GET /api/devmetrics/${DIGEST_A}`]: () =>
+      json(200, {
+        ...devMetrics({ run_id: JS, items: [{ metric_name: IMG, optimistic: true, recorded: "finite", reading: measured("metric_value", 0.5, SCRIPT, { note: ATTR }) }] }),
+        sources: SOURCES,
+      }),
   });
 }
 
@@ -101,7 +219,9 @@ function assertInert(path: string) {
           `${path}: a link that is not a resource link`,
         ).toBe(true);
         expect(href, `${path}: not an address of this console`).toMatch(/^\/[a-z]/);
-        expect(href.includes("//") || href.includes(":") && !href.startsWith("/models/sha256:"), `${path}: ${href}`).toBe(false);
+        // the two screens addressed by a digest (a candidate; an evaluation report, Y33) have its colon in the address
+        const digestAddress = href.startsWith("/models/sha256:") || /^\/evaluations\/sha256:[0-9a-f]{64}(?:\?|$)/.test(href);
+        expect(href.includes("//") || href.includes(":") && !digestAddress, `${path}: ${href}`).toBe(false);
       }
     }
   }
@@ -116,6 +236,14 @@ const PAGES: [string, string][] = [
   ["/inference", IMG],
   ["/monitoring", IMG],
   ["/ledger", IMG],
+  ["/quick", IMG],
+  [`/quick/${QUICK_RUN_A}`, IMG],
+  ["/tracking", IMG],
+  ["/tracking/1", IMG],
+  [`/tracking/runs/${TRACKING_RUN_A}`, IMG],
+  ["/evaluations", IMG],
+  [`/evaluations/${REPORT_A}`, IMG],
+  [`/development/${LOOP_A}`, IMG],
 ];
 
 describe("every string the API sends is rendered as text", () => {

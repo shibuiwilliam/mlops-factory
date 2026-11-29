@@ -14,6 +14,8 @@ import type {
   CandidatesQuery,
   Cases,
   DashboardRows,
+  EvaluationIntakes,
+  EvaluationReports,
   JobsQuery,
   Jobs,
   KillSwitchRead,
@@ -23,11 +25,16 @@ import type {
   PageQuery,
   Pipelines,
   PipelinesQuery,
+  QuickRuns,
   Releases,
   RowsPage,
   SearchQuery,
   Searches,
   ScopeQuery,
+  TrackingExperiments,
+  TrackingModels,
+  TrackingRuns,
+  TrackingRunsQuery,
 } from "./client";
 import type { ApiError } from "./errors";
 import { usePolled } from "./polling";
@@ -148,4 +155,34 @@ export function useBatchJobs(q: BatchJobsQuery): Q<BatchJobs> {
   const api = useApi();
   const scope = useScopeQuery();
   return usePolled(["batch-jobs", q.limit, q.offset, q.case ?? "", q.status ?? "", ...scopeKey(scope)], () => sent(scope, api.batchJobs({ ...q, ...scope })));
+}
+export function useQuickRuns(q: PageQuery): Q<QuickRuns> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["quick", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.quickRuns({ ...q, ...scope })));
+}
+export function useTrackingExperiments(q: PageQuery): Q<TrackingExperiments> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["tracking-experiments", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.trackingExperiments({ ...q, ...scope })));
+}
+export function useTrackingRuns(q: TrackingRunsQuery): Q<TrackingRuns> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["tracking-runs", q.limit, q.offset, q.experiment ?? "", ...scopeKey(scope)], () => sent(scope, api.trackingRuns({ ...q, ...scope })));
+}
+export function useTrackingModels(q: PageQuery): Q<TrackingModels> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["tracking-models", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.trackingModels({ ...q, ...scope })));
+}
+export function useEvaluationReports(q: PageQuery): Q<EvaluationReports> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["evaluations", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.evaluationReports({ ...q, ...scope })));
+}
+export function useEvaluationIntakes(q: PageQuery): Q<EvaluationIntakes> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["evaluation-intakes", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.evaluationIntakes({ ...q, ...scope })));
 }

@@ -216,11 +216,11 @@ def test_visible_text_and_wire_of_both_languages_hold_no_raw_data_secret_token_o
     assert stack.run.problems((SPEC,)) == []
     out = stack.run.out_dir
     required = e2e.required_i18n(CONSOLE, (SPEC,))
-    assert required == {("m10s", "en"): 16, ("m10s", "ja"): 16}, required
+    assert required == {("m10s", "en"): 19, ("m10s", "ja"): 19}, required
     assert e2e.i18n_screen_problems(out, required) == []
     log = stack.console.raw_output()
     texts = {**e2e.read_i18n_dumps(out), **e2e.read_network(out), "console.log": log}
-    assert len(texts) == 32 + len(e2e.M10_SECURITY_POINTS) + 1
+    assert len(texts) == 2 * required[("m10s", "en")] + len(e2e.M10_SECURITY_POINTS) + 1  # two languages
     assert e2e.scan_texts(texts, stack.forbidden()) == []
     assert re.findall(r"HTTP/1\.1\" 5\d\d", log) == [] and "Traceback" not in log
     for f in sorted((out / "i18n").glob("m10s-*.json")):
@@ -236,7 +236,7 @@ def test_visible_text_and_wire_of_both_languages_hold_no_raw_data_secret_token_o
         p["route"]: p
         for p in (json.loads(f.read_text("utf-8")) for f in (out / "i18n").glob("m10s-en-*.json"))
     }
-    assert set(ja) == set(en) and len(ja) == 16
+    assert set(ja) == set(en) and len(ja) == 19
     digests = re.compile(r"sha256:[0-9a-f]{12}")
     assert sorted(digests.findall(ja["/models?project=anomaly"]["text"])) == sorted(
         digests.findall(en["/models?project=anomaly"]["text"])

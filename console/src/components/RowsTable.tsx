@@ -17,8 +17,8 @@ export const STATE_DIMENSIONS: ReadonlySet<string> = new Set(["state", "to_state
 /**
  * The dimensions that name a resource with a detail screen (Y18), by the resource they name. A value is a link only
  * when it has the shape of an id of that kind (`ResourceLink` checks): the markers the console shows for what it could
- * not show are text with the reason. `op_id`, `plan_digest`, `permit_digest`, `evaluation_report` and `upstream` name
- * things that have no detail screen: they stay text.
+ * not show are text with the reason. `op_id`, `plan_digest`, `permit_digest` and `upstream` name things that have no
+ * detail screen: they stay text. (`evaluation_report` is a link since Y33: the report has a screen.)
  */
 export const RESOURCE_DIMENSIONS: Readonly<Record<string, Exclude<ResourceKind, "model">>> = {
   case: "case",
@@ -29,6 +29,7 @@ export const RESOURCE_DIMENSIONS: Readonly<Record<string, Exclude<ResourceKind, 
   used_by_release: "release",
   permit_id: "permit",
   job_id: "job",
+  evaluation_report: "evaluation",
 };
 
 function Dimensions({ dimensions, selfId }: { dimensions: Row["dimensions"]; selfId?: string | undefined }) {

@@ -190,7 +190,10 @@ export function LoopsTable({
 }: {
   items: readonly LoopItem[];
   caption: string;
-  /** false on the request's own screen, where the loops are the page and a link would only lead back to it */
+  /**
+   * false on the request's own screen, where a link to the request would only lead back to it: the id then opens the
+   * loop's own screen
+   */
   linkLoops?: boolean;
 }) {
   const t = useT();
@@ -210,7 +213,7 @@ export function LoopsTable({
           {items.map((item) => (
             <tr key={`${item.kind}-${item.loop_id}`} data-loop-kind={item.kind} data-integrity={item.integrity}>
               <th scope="row">
-                {linkLoops ? <LoopLink loopId={item.loop_id} kind={item.kind} /> : <code>{item.loop_id}</code>}
+                {linkLoops ? <LoopLink loopId={item.loop_id} kind={item.kind} /> : <OwnLoopLink loopId={item.loop_id} kind={item.kind} />}
               </th>
               <td>
                 <StatusBadge status={item.status} />
@@ -224,6 +227,16 @@ export function LoopsTable({
         </tbody>
       </table>
     </LegendScope>
+  );
+}
+
+/** An experiment loop's id as a link to the loop's own screen; a development loop has none, so its id is text. */
+export function OwnLoopLink({ loopId, kind }: { loopId: string; kind: "experiment" | "development" }) {
+  if (kind !== "experiment") return <code>{loopId}</code>;
+  return (
+    <ResourceLink kind="loop" id={loopId}>
+      <code>{loopId}</code>
+    </ResourceLink>
   );
 }
 

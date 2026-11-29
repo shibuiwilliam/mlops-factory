@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NAV } from "../nav";
 import { createApiClient, json, renderApp, scriptedFetch, settle, type Call } from "../testing";
-import { DIGEST_A, DIGEST_B, candidateItem, candidates, readRoutes } from "../testFixtures";
+import { DIGEST_A, DIGEST_B, candidateItem, candidates, readRoutes, trackingExperimentDetail } from "../testFixtures";
 
 /**
  * How the backend treats `project` (mlops_factory.console.readmodels.scope.ROUTE_CLASSES; tests/unit/test_y15_project_selector.py
@@ -23,6 +23,18 @@ export const ROUTE_CLASSES: Readonly<Record<string, "scoped" | "global" | "by_id
   "/api/pipelines/{workflow}": "by_id",
   "/api/experiments/{request}": "by_id",
   "/api/jobs/{job}": "by_id",
+  "/api/quick": "global",
+  "/api/quick/{run}": "by_id",
+  "/api/tracking": "global",
+  "/api/tracking/runs": "global",
+  "/api/tracking/models": "global",
+  "/api/tracking/experiments/{experiment}": "by_id",
+  "/api/tracking/runs/{mlrun}": "by_id",
+  "/api/evaluations": "scoped",
+  "/api/evaluations/intakes": "scoped",
+  "/api/evaluations/{report}": "by_id",
+  "/api/devmetrics/{digest}": "by_id",
+  "/api/development/{loop}": "by_id",
   "/api/releases": "scoped",
   "/api/releases/operations": "scoped",
   "/api/releases/permits": "scoped",
@@ -52,12 +64,20 @@ const BY_ID: Readonly<Record<string, string>> = {
   pipelines: "{workflow}",
   experiments: "{request}",
   jobs: "{job}",
+  quick: "{run}",
+  evaluations: "{report}",
+  devmetrics: "{digest}",
+  development: "{loop}",
 };
 const LISTS_UNDER_RELEASES = new Set(["operations", "permits", "experiments"]);
+const TRACKING_BY_ID: Readonly<Record<string, string>> = { experiments: "{experiment}", runs: "{mlrun}" };
 function templateOf(path: string): string {
+  const tracked = /^\/api\/tracking\/(experiments|runs)\/[^/]+$/.exec(path)?.[1];
+  if (tracked !== undefined) return `/api/tracking/${tracked}/${TRACKING_BY_ID[tracked] ?? ""}`;
   const found = /^\/api\/([a-z]+)\/([^/]+)$/.exec(path);
   const placeholder = found?.[1] === undefined ? undefined : BY_ID[found[1]];
   if (found === null || placeholder === undefined || (found[1] === "releases" && LISTS_UNDER_RELEASES.has(found[2] ?? ""))) return path;
+  if (found[1] === "evaluations" && found[2] === "intakes") return path;
   return `/api/${found[1] ?? ""}/${placeholder}`;
 }
 const reads = (calls: Call[]) => calls.filter((c) => c.method === "GET" && c.url.startsWith("/api/"));
@@ -67,8 +87,9 @@ const pathOf = (call: Call) => templateOf(call.url.split("?")[0] ?? "");
 describe("every read carries the Project and Model of the address", () => {
   it("sends project and model once to every route that takes them, and nothing to the kill switch, by-id and not-data routes", async () => {
     const seen = new Set<string>();
-    for (const item of NAV) {
-      const { fetch, calls } = scriptedFetch(readRoutes());
+    // the runs of one experiment are a list of a detail screen (Y32): it is opened too, so that list is read with a selection
+    for (const item of [...NAV, { path: "/tracking/1" }]) {
+      const { fetch, calls } = scriptedFetch(readRoutes({ "GET /api/tracking/experiments/1": () => json(200, trackingExperimentDetail()) }));
       const { unmount } = renderApp(createApiClient(fetch), `${item.path}?project=fraud&model=xgboost`);
       await settle(120);
       const sent = reads(calls);

@@ -9,6 +9,12 @@
 | `/api/releases/operations`, `/permits`, `/experiments` | deploy/rollback operations, permits, A/B plans |
 | `/api/cases/{case}`, `/api/releases/{release}`, `/api/permits/{permit}` | one case, release, permit (Y18) |
 | `/api/pipelines/{workflow}`, `/api/experiments/{request}`, `/api/jobs/{job}` | one workflow, request, job |
+| `/api/quick`, `/api/quick/{run}` | the quick modeling runs (Y31): a page, and one run |
+| `/api/tracking`, `/runs`, `/models` | the MLflow experiments, runs and registered models (Y32): pages |
+| `/api/tracking/experiments/{experiment}`, `/api/tracking/runs/{mlrun}` | one experiment, one run |
+| `/api/evaluations`, `/intakes`, `/{report}` | evaluation reports and acceptance intake rows (Y33) |
+| `/api/devmetrics/{digest}` | the dev metrics recorded for a candidate's tracking run (Y33) |
+| `/api/development/{loop}` | one experiment loop: its proposals, results, stop reason and search (Y34) |
 | `/api/inference` | request, error and latency aggregates |
 | `/api/drift`, `/api/feedback`, `/api/review-queue` | the dashboard's drift, label/quality and review rows |
 | `/api/ledger/jobs`, `/api/ledger/budget`, `/api/kill-switch` | jobs, budget, the stop flag (read now) |
@@ -39,7 +45,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from mlops_factory.paths import FactoryPaths
 
-from ..readmodels import api, details
+from ..readmodels import api, details, evaluations, loop_detail, quick, tracking
 from ..readmodels.dashboard import DashboardUnavailable, ReadModels, StoreUnreadable
 from ..readmodels.detail_models import (
     CaseDetailResponse,
@@ -49,6 +55,14 @@ from ..readmodels.detail_models import (
     ReleaseDetailResponse,
     WorkflowDetailResponse,
 )
+from ..readmodels.evaluations_models import (
+    CandidateDevMetricsResponse,
+    EvaluationIntakesResponse,
+    EvaluationReportResponse,
+    EvaluationReportsResponse,
+    EvaluationsQuery,
+)
+from ..readmodels.loop_detail_models import LOOP_ID_PATTERN, MAX_LOOP_ID, LoopDetailResponse
 from ..readmodels.models import (
     BudgetResponse,
     CandidateResponse,
@@ -65,11 +79,28 @@ from ..readmodels.models import (
     RowsResponse,
     ScopeOnlyQuery,
 )
+from ..readmodels.quick_models import (
+    RUN_ID_PATTERN,
+    QuickRunDetailResponse,
+    QuickRunsQuery,
+    QuickRunsResponse,
+)
+from ..readmodels.tracking_models import (
+    EXPERIMENT_ID_PATTERN,
+    TrackingExperimentDetailResponse,
+    TrackingExperimentsResponse,
+    TrackingModelsResponse,
+    TrackingQuery,
+    TrackingRunDetailResponse,
+    TrackingRunsQuery,
+    TrackingRunsResponse,
+)
+from ..readmodels.tracking_models import RUN_ID_PATTERN as MLFLOW_RUN_PATTERN
 from ..schemas import ErrorResponse
 from ..security import ConsoleError
 
 _LOCK = threading.Lock()
-_SINGLE = ("project", "model", "case")  # named by this code: safe to echo
+_SINGLE = ("project", "model", "case", "experiment")  # named by this code: safe to echo
 READ_ERRORS: dict[int | str, dict[str, Any]] = {
     404: {"model": ErrorResponse, "description": "no such resource"},
     422: {"model": ErrorResponse, "description": "invalid query (field names only)"},
@@ -104,6 +135,28 @@ def _guard(fn: Any, *args: Any) -> Any:
         raise ConsoleError(
             503, "dashboard_unavailable", ["the dashboard read model could not be built"]
         ) from None
+
+
+def _tracking[T](build: Callable[[], T]) -> T:
+    """A Tracking list: an unexpected failure is 503 with a fixed code (the cause is never put in an
+    answer; a store that cannot be read is an answer of its own, not a failure)."""
+    try:
+        return build()
+    except ConsoleError:
+        raise
+    except Exception:  # noqa: BLE001 - the cause is never put in an answer
+        raise ConsoleError(503, "tracking_unavailable", ["the tracking store could not be read"]) from None
+
+
+def _evaluations[T](build: Callable[[], T]) -> T:
+    """An Evaluations list: an unexpected failure is 503 with a fixed code (a report or a ledger that cannot
+    be read is an answer of its own, not a failure)."""
+    try:
+        return build()
+    except ConsoleError:
+        raise
+    except Exception:  # noqa: BLE001 - the cause is never put in an answer
+        raise ConsoleError(503, "evaluations_unavailable", ["the evaluations could not be read"]) from None
 
 
 def _by_id[T](what: str, shape: str, text: str, build: Callable[[], T | None]) -> T:
@@ -227,6 +280,84 @@ def build_read_router() -> APIRouter:
             r"job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}",
             job,
             lambda: details.job_detail(rm, job),
+        )
+
+    # -- the Quick screens (Y31): the runs of `factory quick run`, from two files of each run
+    @router.get("/quick", response_model=QuickRunsResponse)
+    def quick_runs(rm: Models, q: Annotated[QuickRunsQuery, Query()]) -> QuickRunsResponse:
+        try:
+            return quick.quick_runs(rm, q)
+        except ConsoleError:
+            raise
+        except Exception:  # noqa: BLE001 - the cause is never put in an answer
+            raise ConsoleError(503, "quick_unavailable", ["the quick runs could not be read"]) from None
+
+    @router.get("/quick/{run}", response_model=QuickRunDetailResponse, dependencies=[NoQuery])
+    def quick_detail(run: str, rm: Models) -> QuickRunDetailResponse:
+        return _by_id("run", RUN_ID_PATTERN, run, lambda: quick.run_detail(rm, run))
+
+    # -- the Tracking screens (Y32): the MLflow store, read-only (mlflow is not imported)
+    @router.get("/tracking", response_model=TrackingExperimentsResponse)
+    def tracking_experiments(rm: Models, q: Annotated[TrackingQuery, Query()]) -> TrackingExperimentsResponse:
+        return _tracking(lambda: tracking.experiments(rm, q))
+
+    @router.get("/tracking/runs", response_model=TrackingRunsResponse)
+    def tracking_runs(rm: Models, q: Annotated[TrackingRunsQuery, Query()]) -> TrackingRunsResponse:
+        return _tracking(lambda: tracking.runs(rm, q))
+
+    @router.get("/tracking/models", response_model=TrackingModelsResponse)
+    def tracking_models(rm: Models, q: Annotated[TrackingQuery, Query()]) -> TrackingModelsResponse:
+        return _tracking(lambda: tracking.models(rm, q))
+
+    @router.get(
+        "/tracking/experiments/{experiment}",
+        response_model=TrackingExperimentDetailResponse,
+        dependencies=[NoQuery],
+    )
+    def tracking_experiment(experiment: str, rm: Models) -> TrackingExperimentDetailResponse:
+        return _by_id(
+            "mlflow_experiment",
+            EXPERIMENT_ID_PATTERN,
+            experiment,
+            lambda: tracking.experiment_detail(rm, experiment),
+        )
+
+    @router.get("/tracking/runs/{mlrun}", response_model=TrackingRunDetailResponse, dependencies=[NoQuery])
+    def tracking_run(mlrun: str, rm: Models) -> TrackingRunDetailResponse:
+        # (the path parameter has no `_`: the tests find the frontend's routes by `[a-z0-9/{}-]`)
+        return _by_id("mlflow_run", MLFLOW_RUN_PATTERN, mlrun, lambda: tracking.run_detail(rm, mlrun))
+
+    # -- the Evaluations screens (Y33): reports and intake rows, view only (nothing runs or issues anything)
+    @router.get("/evaluations", response_model=EvaluationReportsResponse)
+    def evaluation_reports(rm: Models, q: Annotated[EvaluationsQuery, Query()]) -> EvaluationReportsResponse:
+        return _evaluations(lambda: evaluations.reports(rm, q))
+
+    @router.get("/evaluations/intakes", response_model=EvaluationIntakesResponse)
+    def evaluation_intakes(rm: Models, q: Annotated[EvaluationsQuery, Query()]) -> EvaluationIntakesResponse:
+        return _evaluations(lambda: evaluations.intakes(rm, q))
+
+    # after the literal `/evaluations/intakes`, which it must not shadow
+    @router.get("/evaluations/{report}", response_model=EvaluationReportResponse, dependencies=[NoQuery])
+    def evaluation_report(report: str, rm: Models) -> EvaluationReportResponse:
+        return _by_id("report", r"sha256:[0-9a-f]{64}", report, lambda: evaluations.report_detail(rm, report))
+
+    @router.get("/devmetrics/{digest}", response_model=CandidateDevMetricsResponse, dependencies=[NoQuery])
+    def candidate_dev_metrics(digest: str, rm: Models) -> CandidateDevMetricsResponse:
+        return _by_id(
+            "candidate",
+            r"sha256:[0-9a-f]{64}",
+            digest,
+            lambda: evaluations.candidate_dev_metrics(rm, digest),
+        )
+
+    # -- one experiment loop (Y34): view only; the list of loops is `/api/development` (workflows.py)
+    @router.get("/development/{loop}", response_model=LoopDetailResponse, dependencies=[NoQuery])
+    def development_loop(loop: str, rm: Models) -> LoopDetailResponse:
+        return _by_id(
+            "loop",
+            rf"(?=[a-z0-9-]{{1,{MAX_LOOP_ID}}}$){LOOP_ID_PATTERN}",
+            loop,
+            lambda: loop_detail.loop_detail(rm, loop),
         )
 
     @router.get("/inference", response_model=DashboardRowsResponse)

@@ -1,0 +1,73 @@
+# Task H15 — see docs/dev/plan/m12.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H15
+title: M12の土台（milestone M12・planの検査・v1ガードの更新・ADR-0077・設計17のM12節）
+milestone: M12
+depends_on:
+- K13
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/dev/plan/m12.md
+- docs/dev/PLAN.md
+- docs/dev/adr/0077-console-visibility.md
+- docs/design/17-management-console.md
+- src/mlops_factory/contracts/tasks.py
+- src/mlops_factory/contracts/v1_guard.py
+- src/mlops_factory/report/coverage.py
+- contracts/schemas/v1/task.v1.schema.json
+- tests/unit/test_h15_m12_foundation.py
+- tests/unit/test_m12_plan.py
+- tests/unit/test_docs.py
+- tests/unit/test_h14_m11_foundation.py
+- tests/unit/test_h12_m10_foundation.py
+- tests/unit/test_h11_m9_foundation.py
+- tests/unit/test_h10_m8_foundation.py
+- tests/integration/test_c03_v1_still_verifies.py
+inputs:
+- docs/dev/plan/m12.md
+- docs/dev/adr/0077-console-visibility.md
+- docs/design/17-management-console.md
+- tasks/H14.yaml
+- tests/unit/test_h14_m11_foundation.py
+- tests/unit/test_m11_plan.py
+outputs:
+- taskのmilestoneにM12を許す列挙（生成schema・v1ガード・回帰の集計）。契約v1の中身は変えない
+- M12のplanと、planとtaskの一致を確かめる検査
+- ADR-0077（提案・実装前）と設計17の§8（M12の仕様）
+acceptance_scenarios:
+- id: H15-S1
+  description: M12のtaskが読め、生成したschemaと一致し、v1ガードが契約v1を変更とみなさない。M12のtaskは保護path（評価器・policy・harness・control・契約・tasks）と受入データを触らない
+  checks:
+  - tests/unit/test_h15_m12_foundation.py
+- id: H15-S2
+  description: M12のplanの見出しとtaskが一致し、依存は定義済みで循環せず、回帰taskは全featureに依存し、同時に動くtaskの編集範囲が重ならない。ADR-0077と設計17のM12節が存在し、状態を「提案（実装前）」「仕様」と書いている
+  checks:
+  - tests/unit/test_m12_plan.py
+  - tests/unit/test_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_h15_m12_foundation.py
+  - tests/unit/test_m12_plan.py
+  - tests/unit/test_docs.py
+  - tests/unit/test_h14_m11_foundation.py
+  - tests/unit/test_h12_m10_foundation.py
+  - tests/unit/test_h11_m9_foundation.py
+  - tests/unit/test_h10_m8_foundation.py
+  - tests/integration/test_c03_v1_still_verifies.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- M10のH12・M11のH14の前例に従う。列挙への追加だけで契約v1の中身は変えない。コード側の列挙の拡張（tasks.py・v1_guard.py・coverage.py・schema）は、タスク定義が読めるようにするため、主セッションが先に行った（H15のclaimの前）
+- tests/unit/test_docs.py のtask見出しの総数は、M12の11 taskを足した152にする
+- 2026-11-29に定義（ADR-0077）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/H15.json

@@ -270,17 +270,35 @@ def test_no_english_entry_holds_a_japanese_character() -> None:
 # sentence said a budget whose limit was used up was not read as within the limit; the meter
 # (console/src/charts/Meter.tsx) counts committed + held against the limit, so the sentence now says
 # that a large hold is not read as within the limit even when the committed amount fits.
+# Later (Y31), entries were ADDED (not edited) for the Quick screens: screen.quick, screen.quick_detail,
+# concept.quick_*, field.quick_*, metric.* of a quick run (test_value, train_count ...) and word.better and
+# word.worse; the digests of concepts, fields, metrics, screens and words were re-pinned. No existing entry
+# was changed.
+# Later (Y32), entries were ADDED (not edited) for the Tracking screens: screen.tracking*,
+# concept.tracking_*, field.tracking_*, metric.run_count, deleted_run_count, version_count, metric_value,
+# point_count and hidden_*, and word.finished, scheduled, killed and other; the digests of concepts, fields,
+# metrics, screens and words were re-pinned. No existing entry was changed.
+# Later (Y33), entries were ADDED (not edited) for the Evaluations screens and a candidate's dev metrics:
+# screen.evaluations, screen.evaluation_detail, concept.evaluation_* and concept.candidate_dev_metrics,
+# field.evaluation_*, metric.estimate, lower_bound and upper_bound, and word.<reason code> of the evaluator
+# (threshold_pending ... test_hook); the digests of concepts, fields, metrics, screens and words were
+# re-pinned. No existing entry was changed. The Y33 review then reworded Y33's own new entries (a digest
+# proves content only; reason codes carry no count) and added field.evaluation_integrity.
+# Later (Y34), entries were ADDED (not edited) for the experiment loop screen: screen.loop_detail,
+# concept.loop_proposal and loop_start, field.loop_*, metric.min_effect, metric.loop_*, unreadable_events,
+# iteration_count and withheld_values; the digests of concepts, fields, metrics and screens were re-pinned. No
+# existing entry was changed.
 # Any other edit of a Japanese entry is a decision of its own and must update the digest in the
 # same change.
 JAPANESE_DIGESTS = {
-    "concepts.json": "152ff4056a0d01d4ab60c33a1e2ca575a2fc9036725cc95da6f19b9f48c6cc22",
+    "concepts.json": "32b02c546aa04e431aa18aa5a41f7963087363c3114f8b3bf288c2a953faf59d",
     "dimensions.json": "d121dcc636cf70f4421a7d7e81d3fc442f915ff8bb3cacf46c866e5547b37ac3",
-    "fields.json": "6bee133e55f7867d90c47ec66b7e086549216aed7e00d82b63231991d1d07145",
-    "metrics.json": "757287afbf48ef589a60d66222768030e9311737c1b68286b19171db4c7a013f",
+    "fields.json": "10a7fbea69c5adbe0536e4032454e5c2aee093a18dd48c35378efdf73162a2c1",
+    "metrics.json": "1d81ae66a2e38423de470a7cf93565f7edac38ee74787e58cacbea449f74ea12",
     "operations.json": "923948b1070033e10cb509dff9cbf4e613ec249ca9dc3aa978c95a64b7f29813",
-    "screens.json": "b5fcfb350c596970ae9084a5f57ed67f5fdbb0c3fe16d910087e79ffd7d62d8a",
+    "screens.json": "543bf6968b359f507e9695162865a99e3d0b467f55f2370a82c9b0daa5093b42",
     "vocabulary.json": "1dce10b07c872e290cccaf3635cac43a0d9ef87469f093ccbf6604885dc22fd3",
-    "words.json": "72924f53afd1f98c41b57d14f7a24ce356f5f27ed0d977d6d34dbc8543fa6282",
+    "words.json": "f6d4a08079f071562e6f5122953aa5b0f744885eb6ecc8ec1634c4ebe89b79ec",
 }
 
 

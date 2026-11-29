@@ -140,6 +140,40 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/development/{loop}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Development Loop */
+        readonly get: operations["development_loop_api_development__loop__get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/devmetrics/{digest}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Candidate Dev Metrics */
+        readonly get: operations["candidate_dev_metrics_api_devmetrics__digest__get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/drift": {
         readonly parameters: {
             readonly query?: never;
@@ -149,6 +183,57 @@ export interface paths {
         };
         /** Drift */
         readonly get: operations["drift_api_drift_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/evaluations": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Evaluation Reports */
+        readonly get: operations["evaluation_reports_api_evaluations_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/evaluations/{report}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Evaluation Report */
+        readonly get: operations["evaluation_report_api_evaluations__report__get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/evaluations/intakes": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Evaluation Intakes */
+        readonly get: operations["evaluation_intakes_api_evaluations_intakes_get"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -379,6 +464,40 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/quick": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Quick Runs */
+        readonly get: operations["quick_runs_api_quick_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/quick/{run}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Quick Detail */
+        readonly get: operations["quick_detail_api_quick__run__get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/releases": {
         readonly parameters: {
             readonly query?: never;
@@ -473,6 +592,91 @@ export interface paths {
         };
         /** Review Queue */
         readonly get: operations["review_queue_api_review_queue_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/tracking": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Tracking Experiments */
+        readonly get: operations["tracking_experiments_api_tracking_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/tracking/experiments/{experiment}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Tracking Experiment */
+        readonly get: operations["tracking_experiment_api_tracking_experiments__experiment__get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/tracking/models": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Tracking Models */
+        readonly get: operations["tracking_models_api_tracking_models_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/tracking/runs": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Tracking Runs */
+        readonly get: operations["tracking_runs_api_tracking_runs_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/tracking/runs/{mlrun}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Tracking Run */
+        readonly get: operations["tracking_run_api_tracking_runs__mlrun__get"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -699,6 +903,67 @@ export interface components {
              */
             readonly schema_version: "factory.console.read/v1";
             readonly scope: components["schemas"]["Scope"];
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+        };
+        /**
+         * CandidateDevMetricItem
+         * @description One dev (or valid) metric of the candidate's tracking run, at its latest recorded value. Always
+         *     optimistic: not an acceptance value.
+         */
+        readonly CandidateDevMetricItem: {
+            /** Metric Name */
+            readonly metric_name: string;
+            /**
+             * Optimistic
+             * @default true
+             * @constant
+             */
+            readonly optimistic: true;
+            readonly reading: components["schemas"]["Measure"];
+            /**
+             * Recorded
+             * @enum {string}
+             */
+            readonly recorded: "finite" | "nan" | "positive_infinity" | "negative_infinity" | "unreadable";
+        };
+        /**
+         * CandidateDevMetricsResponse
+         * @description The dev metrics recorded in the tracking store for the MLflow run a verified candidate document names.
+         *     The store is not bound by the candidate's digest. `items` is null unless the run could be read
+         *     (`dev_state` says why); an empty list (`none_recorded`) means the run holds no dev metric of a known
+         *     name.
+         */
+        readonly CandidateDevMetricsResponse: {
+            /** Candidate */
+            readonly candidate: string;
+            /**
+             * Dev State
+             * @enum {string}
+             */
+            readonly dev_state: "recorded" | "none_recorded" | "candidate_not_verified" | "no_run_recorded" | "run_id_unusable" | "store_missing" | "store_refused" | "store_unreadable" | "run_not_found";
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            readonly hidden_metrics: components["schemas"]["Measure"];
+            /** Items */
+            readonly items: readonly components["schemas"]["CandidateDevMetricItem"][] | null;
+            /** Items More */
+            readonly items_more: boolean;
+            /** Problem */
+            readonly problem?: ("symlink_in_path" | "not_a_file" | "not_a_database" | "unexpected_schema" | "locked" | "needs_recovery" | "corrupt_db" | "unreadable") | null;
+            /** Run Deleted */
+            readonly run_deleted?: boolean | null;
+            /** Run Id */
+            readonly run_id?: string | null;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
         };
@@ -996,6 +1261,322 @@ export interface components {
             readonly reasons: readonly string[];
         };
         /**
+         * EvaluationContractRef
+         * @description The evaluation contract a report names by its digest, when a contract file of the project (current or
+         *     history) has that digest: its version, interval method and primary metric. The thresholds are not
+         *     shown.
+         */
+        readonly EvaluationContractRef: {
+            /** Ci Method */
+            readonly ci_method?: ("paired_bootstrap" | "cluster_bootstrap" | "block_bootstrap") | null;
+            /** Contract Digest */
+            readonly contract_digest: string;
+            /**
+             * Contract State
+             * @enum {string}
+             */
+            readonly contract_state: "found" | "not_found" | "unreadable";
+            /** Contract Version */
+            readonly contract_version?: number | null;
+            /** Primary Metric */
+            readonly primary_metric?: string | null;
+        };
+        /**
+         * EvaluationIntakeItem
+         * @description One admitted acceptance evaluation of the ledger (`evaluation_intake`), as recorded: its state, the
+         *     verdict or the refusal code, and the digests. A field that cannot be read (too long, not text, an unknown
+         *     word or shape) is null and named in `refused_fields`; a field with nothing recorded is null and not named.
+         *     The request id, the refusal's detail and the inputs are not read.
+         */
+        readonly EvaluationIntakeItem: {
+            /** Admitted At */
+            readonly admitted_at?: string | null;
+            /** Attempts */
+            readonly attempts?: number | null;
+            /** Baseline */
+            readonly baseline?: string | null;
+            /** Candidate */
+            readonly candidate?: string | null;
+            /** Case */
+            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            /** Evaluation Contract */
+            readonly evaluation_contract?: string | null;
+            /** Evaluator */
+            readonly evaluator?: string | null;
+            /** Holdout Seq */
+            readonly holdout_seq?: number | null;
+            /** Intake Id */
+            readonly intake_id?: string | null;
+            /** Intake State */
+            readonly intake_state?: ("admitted" | "running" | "completed" | "refused" | "other") | null;
+            /** Refusal */
+            readonly refusal?: ("acceptance_data" | "attempts_exhausted" | "baseline_changed" | "baseline_code_changed" | "baseline_invalid" | "baseline_unverified" | "candidate_changed" | "candidate_code_changed" | "candidate_mismatch" | "candidate_unverified" | "case_not_supported" | "conflict" | "contract_changed" | "contract_mismatch" | "contract_unreadable" | "coverage" | "evaluator_bundle" | "evaluator_changed" | "frozen_config" | "gate_error" | "holdout_changed" | "holdout_limit" | "holdout_mismatch" | "in_progress" | "invalid_request_id" | "lease_lost" | "not_a_digest" | "output_schema" | "predictor_error" | "predictor_load" | "repin_denied" | "report_unavailable" | "request_limit" | "request_mismatch" | "request_state" | "request_tainted" | "other") | null;
+            /** Refused Fields */
+            readonly refused_fields: readonly ("intake_id" | "candidate" | "case" | "intake_state" | "verdict" | "refusal" | "report" | "baseline" | "evaluator" | "evaluation_contract" | "holdout_seq" | "request_seq" | "attempts" | "admitted_at" | "updated_at")[];
+            /** Report */
+            readonly report?: string | null;
+            /** Request Seq */
+            readonly request_seq?: number | null;
+            /** Source Ids */
+            readonly source_ids: readonly string[];
+            /** Updated At */
+            readonly updated_at?: string | null;
+            /** Verdict */
+            readonly verdict?: ("pass" | "fail" | "inconclusive") | null;
+        };
+        /**
+         * EvaluationIntakesResponse
+         * @description The acceptance intake rows of the control ledger (newest admission first), also the refused ones that
+         *     have no report. `items` is null when the ledger cannot be read (`store` says why). A row with a field that
+         *     cannot be read is counted in `refused`.
+         */
+        readonly EvaluationIntakesResponse: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Items */
+            readonly items: readonly components["schemas"]["EvaluationIntakeItem"][] | null;
+            /** Limit */
+            readonly limit: number;
+            /**
+             * Max Limit
+             * @default 100
+             * @constant
+             */
+            readonly max_limit: 100;
+            /** Offset */
+            readonly offset: number;
+            /** Problem */
+            readonly problem?: ("symlink_in_path" | "not_a_directory" | "not_a_file" | "unreadable") | null;
+            readonly refused: components["schemas"]["Measure"];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /**
+             * Store
+             * @enum {string}
+             */
+            readonly store: "present" | "missing" | "refused" | "unreadable";
+            readonly total: components["schemas"]["Measure"];
+        };
+        /**
+         * EvaluationMetricItem
+         * @description One recorded metric of a report. Whether it can be said to be the evaluator's computation on the
+         *     acceptance split is the report's `provenance`. `delta` is the candidate minus the baseline, oriented so
+         *     that positive means better. A value or bound the report does not hold is `not_measured`, never 0.
+         *     `primary` is null when the evaluation contract of the report is not found here (then the primary metric
+         *     is not known).
+         */
+        readonly EvaluationMetricItem: {
+            readonly estimate: components["schemas"]["Measure"];
+            readonly lower_bound: components["schemas"]["Measure"];
+            /** Metric Name */
+            readonly metric_name: string;
+            /**
+             * Metric Role
+             * @enum {string}
+             */
+            readonly metric_role: "candidate" | "baseline" | "delta";
+            /** Primary */
+            readonly primary?: boolean | null;
+            /** Sample Count */
+            readonly sample_count?: number | null;
+            readonly upper_bound: components["schemas"]["Measure"];
+        };
+        /**
+         * EvaluationPermitRef
+         * @description A release permit of the ledger that names this report. Shown, never issued or revoked here. A value
+         *     that cannot be read is null and named in `refused_fields`.
+         */
+        readonly EvaluationPermitRef: {
+            /** Candidate */
+            readonly candidate?: string | null;
+            /** Case */
+            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            /** Issued At */
+            readonly issued_at?: string | null;
+            /** Permit Id */
+            readonly permit_id: string;
+            /** Refused Fields */
+            readonly refused_fields: readonly ("case" | "candidate" | "issued_at")[];
+        };
+        /**
+         * EvaluationReportItem
+         * @description One report of the store, verified as its owner verifies it (the canonical digest of its content equals
+         *     its name). That check is about the content only: it does not say who made the file (`provenance` says
+         *     whether the ledger backs it). `reason_codes` holds each code once, in the order of its first occurrence,
+         *     as the owner's development view does. A refused report shows its digest and why, and nothing else of
+         *     it.
+         */
+        readonly EvaluationReportItem: {
+            /** Baseline */
+            readonly baseline?: string | null;
+            /** Candidate */
+            readonly candidate?: string | null;
+            /** Candidate State */
+            readonly candidate_state?: ("verified" | "digest_mismatch" | "unreadable" | "not_found" | "not_read") | null;
+            /** Case */
+            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            /** Contract State */
+            readonly contract_state?: ("found" | "not_found" | "unreadable") | null;
+            /** Created At */
+            readonly created_at?: string | null;
+            /**
+             * Integrity
+             * @enum {string}
+             */
+            readonly integrity: "verified" | "refused";
+            /** Isolation */
+            readonly isolation?: ("native_logical" | "isolated_vm") | null;
+            /** Ledger Match */
+            readonly ledger_match?: ("matches" | "differs" | "not_named" | "unavailable") | null;
+            /** Model Id */
+            readonly model_id?: string | null;
+            /** Primary Metric */
+            readonly primary_metric?: string | null;
+            readonly primary_value?: components["schemas"]["EvaluationMetricItem"] | null;
+            /** Problem */
+            readonly problem?: ("symlink_in_path" | "not_a_file" | "too_large" | "unreadable" | "schema_mismatch" | "digest_mismatch" | "missing") | null;
+            /** Provenance */
+            readonly provenance?: ("ledger_backed" | "not_backed" | "test_hook") | null;
+            /** Reason Codes */
+            readonly reason_codes?: readonly ("threshold_pending" | "class_missing" | "min_samples" | "evidence_missing" | "metric_undefined" | "ci_too_wide" | "slice_too_small" | "slice_undefined" | "slice_inconclusive" | "slice_regression" | "improved" | "regressed" | "no_clear_difference" | "floor_met" | "below_floor" | "floor_uncertain" | "secondary_skipped" | "note" | "recomputed" | "isolation" | "holdout_reuse" | "test_hook" | "other")[] | null;
+            /** Report */
+            readonly report: string;
+            /** Source Ids */
+            readonly source_ids: readonly string[];
+            /** Verdict */
+            readonly verdict?: ("pass" | "fail" | "inconclusive") | null;
+        };
+        /**
+         * EvaluationReportResponse
+         * @description One evaluation report by its digest. Addressed by id: no `scope`. For a refused report the report's own
+         *     parts are null; the intake rows and permits that name the digest are listed when the ledger can be read
+         *     (null: nothing is known).
+         */
+        readonly EvaluationReportResponse: {
+            readonly contract?: components["schemas"]["EvaluationContractRef"] | null;
+            /** Data Manifest Digest */
+            readonly data_manifest_digest?: string | null;
+            /** Evaluator */
+            readonly evaluator?: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Intakes */
+            readonly intakes: readonly components["schemas"]["EvaluationIntakeItem"][] | null;
+            /** Intakes More */
+            readonly intakes_more: boolean;
+            readonly item: components["schemas"]["EvaluationReportItem"];
+            /** Metrics */
+            readonly metrics?: readonly components["schemas"]["EvaluationMetricItem"][] | null;
+            /**
+             * Metrics More
+             * @default false
+             */
+            readonly metrics_more: boolean;
+            /** Permits */
+            readonly permits: readonly components["schemas"]["EvaluationPermitRef"][] | null;
+            /** Permits More */
+            readonly permits_more: boolean;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /** Slices */
+            readonly slices?: readonly components["schemas"]["EvaluationSliceItem"][] | null;
+            /**
+             * Slices More
+             * @default false
+             */
+            readonly slices_more: boolean;
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+        };
+        /**
+         * EvaluationReportsResponse
+         * @description The evaluation reports of `.factory/reports/evaluation/reports` (newest first). `total` is the number
+         *     of report files (of the Project, when one is selected); one that cannot be read is a refused item and
+         *     never hides the others. `items` is null when the store cannot be listed (`store` says why). Only the
+         *     newest files are read: `not_listed` is how many are not (null when the store cannot be listed), and
+         *     `beyond_window` says that this page starts after the last report that can be listed while files were not
+         *     read (its empty list does not say that no report exists).
+         */
+        readonly EvaluationReportsResponse: {
+            /**
+             * Beyond Window
+             * @default false
+             */
+            readonly beyond_window: boolean;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Items */
+            readonly items: readonly components["schemas"]["EvaluationReportItem"][] | null;
+            /** Limit */
+            readonly limit: number;
+            /**
+             * Max Limit
+             * @default 100
+             * @constant
+             */
+            readonly max_limit: 100;
+            /** Not Listed */
+            readonly not_listed?: number | null;
+            /** Offset */
+            readonly offset: number;
+            /** Problem */
+            readonly problem?: ("symlink_in_path" | "not_a_directory" | "not_a_file" | "unreadable") | null;
+            readonly refused: components["schemas"]["Measure"];
+            readonly scanned: components["schemas"]["Measure"];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /**
+             * Store
+             * @enum {string}
+             */
+            readonly store: "present" | "missing" | "refused" | "unreadable";
+            readonly total: components["schemas"]["Measure"];
+            /** Truncated */
+            readonly truncated: boolean;
+            /** Truncation Note */
+            readonly truncation_note?: string | null;
+        };
+        /**
+         * EvaluationSliceItem
+         * @description A slice's recorded verdict. Its values are not shown (the owner's development view shows none).
+         */
+        readonly EvaluationSliceItem: {
+            /** Slice Name */
+            readonly slice_name: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            readonly verdict: "pass" | "fail" | "inconclusive";
+        };
+        /**
          * ExperimentDetailResponse
          * @description One improvement request (addressed by its name): its state, its experiment loops (generations), the
          *     parameter searches among them with their trials (dev values are optimistic), the budget of the request
@@ -1174,6 +1755,130 @@ export interface components {
             readonly taken_at?: string | null;
         };
         /**
+         * LoopDetailResponse
+         * @description One experiment loop by its id. `summary` is its line of the loops list, read from the same events.
+         *     `iterations` holds the newest proposals (`iterations_not_listed` older ones are left out).
+         *     `events_truncated` says the loop has more events than were read: counts that depend on the rest are not
+         *     measured. `search` is the loop's parameter search as the Search screen shows it, with values outside the
+         *     owner's bounds left out (`withheld_values`); it is null unless `search_state` is `read`.
+         */
+        readonly LoopDetailResponse: {
+            /** Best Trial */
+            readonly best_trial?: number | null;
+            /** Case */
+            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            /**
+             * Events Truncated
+             * @default false
+             */
+            readonly events_truncated: boolean;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /**
+             * Integrity
+             * @default ok
+             * @enum {string}
+             */
+            readonly integrity: "ok" | "unreadable";
+            readonly iteration_count: components["schemas"]["Measure"];
+            /** Iterations */
+            readonly iterations: readonly components["schemas"]["LoopIteration"][];
+            /**
+             * Iterations Not Listed
+             * @default 0
+             */
+            readonly iterations_not_listed: number;
+            /** Loop Id */
+            readonly loop_id: string;
+            /** Metric Direction */
+            readonly metric_direction?: ("maximize" | "minimize") | null;
+            /** Model Name */
+            readonly model_name?: string | null;
+            /**
+             * Optimism Notice
+             * @constant
+             */
+            readonly optimism_notice: "The dev value of a trial a search selected from is optimistic: it is a search result, never an acceptance result.";
+            /** Outcome */
+            readonly outcome?: ("incumbent_kept" | "candidate_frozen" | "acceptance_cap" | "test_hook_not_frozen" | "other") | null;
+            /** Primary Metric */
+            readonly primary_metric?: string | null;
+            /** Proposer */
+            readonly proposer?: ("deterministic" | "claude" | "optuna" | "other") | null;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly search?: components["schemas"]["SearchItem"] | null;
+            /**
+             * Search State
+             * @enum {string}
+             */
+            readonly search_state: "not_a_search" | "read" | "incomplete" | "unreadable" | "unknown";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            readonly start: components["schemas"]["LoopStart"];
+            /**
+             * Stop State
+             * @enum {string}
+             */
+            readonly stop_state: "not_stopped" | "recorded" | "not_recorded" | "unreadable";
+            readonly summary: components["schemas"]["LoopItem"];
+            /**
+             * Time Refused
+             * @default false
+             */
+            readonly time_refused: boolean;
+            readonly unreadable_events: components["schemas"]["Measure"];
+            readonly withheld_values: components["schemas"]["Measure"];
+        };
+        /**
+         * LoopHypothesis
+         * @description The machine-readable part of a stored hypothesis. `scope_paths` counts the files it named (they are
+         *     never shown; the loop refuses every one).
+         */
+        readonly LoopHypothesis: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            readonly availability: "read" | "not_recorded" | "unreadable";
+            /** Expected Direction */
+            readonly expected_direction?: ("increase" | "decrease") | null;
+            /** Expected Metric */
+            readonly expected_metric?: string | null;
+            readonly min_effect: components["schemas"]["Measure"];
+            /** Model Name */
+            readonly model_name?: string | null;
+            /**
+             * Params
+             * @default []
+             */
+            readonly params: readonly components["schemas"]["LoopParamItem"][];
+            /**
+             * Params Not Listed
+             * @default 0
+             */
+            readonly params_not_listed: number;
+            /**
+             * Ranges
+             * @default []
+             */
+            readonly ranges: readonly components["schemas"]["LoopRangeItem"][];
+            /**
+             * Ranges Not Listed
+             * @default 0
+             */
+            readonly ranges_not_listed: number;
+            /** Scope Paths */
+            readonly scope_paths?: number | null;
+        };
+        /**
          * LoopItem
          * @description A loop. `status` is the last state the ledger recorded for it, not a check that it is still alive.
          */
@@ -1221,6 +1926,133 @@ export interface components {
             readonly updated_at?: string | null;
         };
         /**
+         * LoopIteration
+         * @description One proposal of the loop, in the order it was stored, and what the ledger records became of it. Every
+         *     value is a value of the dev split: optimistic once the loop selected from it, never an acceptance result.
+         *     `delta` is oriented by the loop (positive is better than the incumbent of that time). A null
+         *     `claim_differs`, `range_points` or `range_closed` is not known (never false or 0).
+         */
+        readonly LoopIteration: {
+            /** Action */
+            readonly action?: ("propose" | "stop" | "invalid" | "other") | null;
+            readonly attempt_count: components["schemas"]["Measure"];
+            /** Claim Differs */
+            readonly claim_differs?: boolean | null;
+            readonly delta: components["schemas"]["Measure"];
+            readonly delta_lower: components["schemas"]["Measure"];
+            readonly delta_upper: components["schemas"]["Measure"];
+            readonly dev_lower: components["schemas"]["Measure"];
+            readonly dev_upper: components["schemas"]["Measure"];
+            readonly dev_value: components["schemas"]["Measure"];
+            /** Failure Class */
+            readonly failure_class?: ("acceptance_access" | "tell_refused" | "bad_ref" | "evidence_insufficient" | "objective_mismatch" | "tuning_contract" | "contract_changed" | "proposal_refused" | "not_run" | "abandoned" | "cancelled" | "timeout" | "policy_denied" | "implementation_bug" | "lost" | "infrastructure_transient" | "compute_resource" | "interrupted" | "runner_error" | "waiting_human" | "nonzero_exit" | "data_error" | "device_error" | "unknown" | "other") | null;
+            readonly hypothesis?: components["schemas"]["LoopHypothesis"] | null;
+            /** Incumbent Trial */
+            readonly incumbent_trial?: number | null;
+            readonly incumbent_value: components["schemas"]["Measure"];
+            /**
+             * Integrity
+             * @default ok
+             * @enum {string}
+             */
+            readonly integrity: "ok" | "unreadable";
+            /** Loop Trial */
+            readonly loop_trial?: number | null;
+            /** Metric Name */
+            readonly metric_name?: string | null;
+            /**
+             * Progress
+             * @enum {string}
+             */
+            readonly progress: "adopted" | "kept" | "failed" | "refused" | "range_admitted" | "proposer_stop" | "open" | "not_checked" | "unknown";
+            /** Proposal */
+            readonly proposal: number;
+            /** Proposer */
+            readonly proposer?: ("deterministic" | "claude" | "optuna" | "other") | null;
+            /** Range Closed */
+            readonly range_closed?: boolean | null;
+            /** Range Points */
+            readonly range_points?: number | null;
+            /** Range Proposal */
+            readonly range_proposal?: number | null;
+            /**
+             * Refusal Codes
+             * @default []
+             */
+            readonly refusal_codes: readonly ("wrong_case" | "unknown_model" | "wrong_metric" | "not_an_improvement" | "evaluation_contract" | "acceptance_data" | "protected_path" | "code_change" | "no_change" | "forbidden_change" | "seed_not_in_contract" | "not_tunable" | "not_in_contract" | "wrong_model" | "tuning_not_enabled" | "range_and_value" | "out_of_range" | "wrong_type" | "human_owned" | "not_selected" | "empty_range" | "bad_narrowing" | "empty_space" | "missing_param" | "not_in_space" | "forged_space" | "invalid_answer" | "not_falsifiable" | "already_tested" | "other")[];
+            /**
+             * Sentences
+             * @default []
+             */
+            readonly sentences: readonly components["schemas"]["LoopSentence"][];
+            /** Study Status */
+            readonly study_status?: ("complete" | "failed" | "cancelled" | "pruned" | "running" | "not_recorded") | null;
+            /** Study Trial */
+            readonly study_trial?: number | null;
+            readonly threshold: components["schemas"]["Measure"];
+            /** Verdict */
+            readonly verdict?: ("supported" | "refuted" | "inconclusive") | null;
+            /** Workflow Id */
+            readonly workflow_id?: string | null;
+            /**
+             * Workflow Recorded
+             * @default false
+             */
+            readonly workflow_recorded: boolean;
+        };
+        /**
+         * LoopParamItem
+         * @description A fixed value a hypothesis proposed. `setting` is null exactly when it is `withheld`.
+         */
+        readonly LoopParamItem: {
+            /** Path */
+            readonly path: string;
+            /** Setting */
+            readonly setting?: number | boolean | string | null;
+            /** Withheld */
+            readonly withheld?: ("not_tunable" | "outside_range" | "wrong_type" | "seed_not_admitted" | "unreadable" | "case_unknown") | null;
+        };
+        /**
+         * LoopRangeItem
+         * @description A search range a hypothesis proposed. A bound that was not given is null (the owner's bound applies);
+         *     when `withheld` is set, nothing of the range is shown.
+         */
+        readonly LoopRangeItem: {
+            /**
+             * Choices
+             * @default []
+             */
+            readonly choices: readonly (number | boolean | string)[];
+            /** High */
+            readonly high?: number | null;
+            /** Low */
+            readonly low?: number | null;
+            /** Path */
+            readonly path: string;
+            /** Withheld */
+            readonly withheld?: ("not_tunable" | "outside_range" | "wrong_type" | "seed_not_admitted" | "unreadable" | "case_unknown") | null;
+        };
+        /**
+         * LoopSentence
+         * @description A sentence of a hypothesis: never its words. `marked` gives the marker of its bytes and its length.
+         */
+        readonly LoopSentence: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            readonly availability: "marked" | "not_recorded" | "unreadable";
+            /**
+             * Part
+             * @enum {string}
+             */
+            readonly part: "observation" | "change" | "mechanism" | "refute_if" | "proposer_note";
+            /** Text Digest */
+            readonly text_digest?: string | null;
+            /** Text Length */
+            readonly text_length?: number | null;
+        };
+        /**
          * LoopsResponse
          * @description Experiment loops and development loops (newest first): state, counts and the stop reason.
          */
@@ -1253,6 +2085,23 @@ export interface components {
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly total: components["schemas"]["Measure"];
+        };
+        /**
+         * LoopStart
+         * @description Trial 0: the dev measurement of the parameters the loop started from.
+         */
+        readonly LoopStart: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            readonly availability: "recorded" | "not_recorded" | "unreadable";
+            readonly dev_lower: components["schemas"]["Measure"];
+            readonly dev_upper: components["schemas"]["Measure"];
+            readonly dev_value: components["schemas"]["Measure"];
+            /** Metric Name */
+            readonly metric_name?: string | null;
+            readonly row_count: components["schemas"]["Measure"];
         };
         /**
          * Measure
@@ -1443,6 +2292,367 @@ export interface components {
             readonly sources: readonly components["schemas"]["SourceItem"][];
             readonly temporal: components["schemas"]["TemporalInfo"];
             readonly total: components["schemas"]["Measure"];
+        };
+        /**
+         * QuickClassItem
+         * @description A target class of a classification test, with counts (precision is true_positive over predicted and
+         *     recall true_positive over support). The name is shown under the design 18 section 5.4.2 condition only.
+         */
+        readonly QuickClassItem: {
+            /** Class Name */
+            readonly class_name: string;
+            /** Index */
+            readonly index: number;
+            /** Predicted */
+            readonly predicted: number;
+            /** Support */
+            readonly support: number;
+            /** True Positive */
+            readonly true_positive: number;
+        };
+        /**
+         * QuickCommand
+         * @description A command line to run in a terminal. The console shows it as text and never runs it.
+         */
+        readonly QuickCommand: {
+            /** Command */
+            readonly command: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            readonly kind: "run" | "resume" | "report";
+        };
+        /**
+         * QuickComparison
+         * @description The tuned final model against one baseline: the paired difference (final minus baseline, on the same
+         *     resamples), its interval and the verdict that the interval alone gives. For `linear` the difference holds
+         *     the tuning as well as the model.
+         */
+        readonly QuickComparison: {
+            /**
+             * Baseline
+             * @enum {string}
+             */
+            readonly baseline: "dummy" | "linear";
+            readonly difference: components["schemas"]["Measure"];
+            readonly interval_high: components["schemas"]["Measure"];
+            readonly interval_low: components["schemas"]["Measure"];
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            readonly verdict: "better" | "worse" | "no_detectable_difference" | "inconclusive";
+        };
+        /** QuickEventCount */
+        readonly QuickEventCount: {
+            /** Amount */
+            readonly amount: number;
+            /**
+             * Name
+             * @enum {string}
+             */
+            readonly name: "file_bytes" | "n_columns_file" | "n_columns_used" | "n_rows" | "n_rows_in" | "target_missing_dropped" | "seed" | "columns_checked" | "n_features" | "expanded_matrix_bytes" | "trials_requested" | "trials_completed" | "trials_failed" | "stale_failed" | "n_test" | "n_valid" | "minority_count" | "importance_repeats" | "test_evaluations" | "n_runs" | "ledger_events" | "n_groups";
+        };
+        /**
+         * QuickEventItem
+         * @description An audit event of the control ledger (entity `quick_run`): the kind, the time and what the run wrote
+         *     into it (a digest, counts, a metric, a reason code). The events are at-least-once: one may appear
+         *     twice.
+         */
+        readonly QuickEventItem: {
+            /** At */
+            readonly at?: string | null;
+            /** Attempt */
+            readonly attempt?: number | null;
+            /**
+             * Catch Up
+             * @default false
+             */
+            readonly catch_up: boolean;
+            /** Counts */
+            readonly counts: readonly components["schemas"]["QuickEventCount"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            readonly kind: "started" | "step_done" | "finished" | "failed" | "stopped";
+            /** Primary Metric */
+            readonly primary_metric?: ("average_precision" | "roc_auc" | "f1" | "log_loss" | "accuracy" | "macro_f1" | "mae" | "rmse" | "r2") | null;
+            /** Reason */
+            readonly reason?: ("path_refused" | "header_missing" | "too_few_rows" | "too_large_for_profile" | "storage_cap_reached" | "encoding_unreadable" | "unreadable_file" | "datetime_unparsed" | "too_many_classes" | "single_class" | "split_too_small" | "class_too_small" | "group_split_unbalanced" | "split_invariant_violated" | "no_model" | "test_already_used" | "run_corrupt" | "code_changed" | "not_resumable" | "kill_switch_unknown" | "internal_error" | "column_not_found" | "metric_not_allowed" | "time_group_conflict" | "resume_with_args" | "run_not_found" | "invalid_argument" | "lease_busy" | "kill_switch_set" | "other") | null;
+            /** Result Digest */
+            readonly result_digest?: string | null;
+            /** Seq */
+            readonly seq: number;
+            /** Step */
+            readonly step?: ("intake" | "profile" | "split" | "screen" | "features" | "baseline" | "tune" | "final" | "record" | "report") | null;
+            readonly test_value?: components["schemas"]["Measure"] | null;
+            /** Verdict Vs Dummy */
+            readonly verdict_vs_dummy?: ("better" | "worse" | "no_detectable_difference" | "inconclusive") | null;
+            /** Verdict Vs Linear */
+            readonly verdict_vs_linear?: ("better" | "worse" | "no_detectable_difference" | "inconclusive") | null;
+        };
+        /**
+         * QuickFamilyItem
+         * @description One model family of the search. `best_value` is the valid value of the family's best trial: the search
+         *     chose by it, so it is optimistic. A count or a flag the summary does not record (absent, or not a number
+         *     or a boolean) is null: not recorded, never 0 or false.
+         */
+        readonly QuickFamilyItem: {
+            /** Allocated Trials */
+            readonly allocated_trials?: number | null;
+            readonly best_value: components["schemas"]["Measure"];
+            /** Completed Trials */
+            readonly completed_trials?: number | null;
+            /** Dropped */
+            readonly dropped?: boolean | null;
+            /** Failed Trials */
+            readonly failed_trials?: number | null;
+            /**
+             * Family
+             * @enum {string}
+             */
+            readonly family: "logistic" | "ridge" | "hgb" | "lightgbm" | "xgboost" | "linear_baseline";
+            /** Skipped Budget */
+            readonly skipped_budget?: boolean | null;
+            /** Time Cut */
+            readonly time_cut?: boolean | null;
+        };
+        /**
+         * QuickImportanceItem
+         * @description A source column's importance (permutation on valid) for the search-stage model, which was fitted on the
+         *     train rows only: a diagnostic of that model, not of the final one, and never a cause.
+         */
+        readonly QuickImportanceItem: {
+            /** Column Name */
+            readonly column_name: string;
+            readonly importance: components["schemas"]["Measure"];
+            /** Position */
+            readonly position: number;
+        };
+        /**
+         * QuickIntervalItem
+         * @description The interval of the final model's test value, with the method that made it.
+         */
+        readonly QuickIntervalItem: {
+            /** Bootstrap Count */
+            readonly bootstrap_count?: number | null;
+            readonly high: components["schemas"]["Measure"];
+            readonly low: components["schemas"]["Measure"];
+            /**
+             * Method
+             * @enum {string}
+             */
+            readonly method: "paired_bootstrap" | "cluster_bootstrap" | "block_bootstrap";
+        };
+        /**
+         * QuickRunDetailResponse
+         * @description One quick run by its id. Addressed by id: no `scope`. Everything but `item` and `commands` is empty
+         *     (null, or an empty list) for a run that is `unreadable`, and the measures say why for a run that has no
+         *     summary (yet). A list read from a store that could not be read is null: nothing is known about it.
+         */
+        readonly QuickRunDetailResponse: {
+            /** Attempt */
+            readonly attempt?: number | null;
+            /** Best Family */
+            readonly best_family?: ("logistic" | "ridge" | "hgb" | "lightgbm" | "xgboost" | "linear_baseline") | null;
+            readonly best_search_value: components["schemas"]["Measure"];
+            /** Classes */
+            readonly classes: readonly components["schemas"]["QuickClassItem"][];
+            /** Commands */
+            readonly commands: readonly components["schemas"]["QuickCommand"][];
+            /** Comparisons */
+            readonly comparisons: readonly components["schemas"]["QuickComparison"][];
+            readonly dummy_value: components["schemas"]["Measure"];
+            /** Events */
+            readonly events: readonly components["schemas"]["QuickEventItem"][] | null;
+            /** Events More */
+            readonly events_more: boolean;
+            /** Experiment */
+            readonly experiment: string;
+            /** Families */
+            readonly families: readonly components["schemas"]["QuickFamilyItem"][];
+            readonly feature_count: components["schemas"]["Measure"];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Importance Model */
+            readonly importance_model?: "search_stage_train_only" | null;
+            /** Importances */
+            readonly importances: readonly components["schemas"]["QuickImportanceItem"][];
+            readonly interval?: components["schemas"]["QuickIntervalItem"] | null;
+            readonly item: components["schemas"]["QuickRunItem"];
+            readonly linear_value: components["schemas"]["Measure"];
+            /** Model Digest */
+            readonly model_digest?: string | null;
+            /** Model Family */
+            readonly model_family?: ("logistic" | "ridge" | "hgb" | "lightgbm" | "xgboost" | "linear_baseline") | null;
+            /** Profile */
+            readonly profile?: ("lite" | "standard" | "extended") | null;
+            /** Report Path */
+            readonly report_path?: string | null;
+            /** Report Present */
+            readonly report_present: boolean;
+            /** Run Path */
+            readonly run_path?: string | null;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /** Small Sample Caution */
+            readonly small_sample_caution?: boolean | null;
+            /** Small Sample Threshold */
+            readonly small_sample_threshold?: number | null;
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /** Split Strategy */
+            readonly split_strategy?: ("time" | "group" | "stratified" | "random") | null;
+            /** Steps */
+            readonly steps: readonly components["schemas"]["QuickStepItem"][];
+            readonly test_count: components["schemas"]["Measure"];
+            /** Test Split Used Once */
+            readonly test_split_used_once?: boolean | null;
+            /** Time Cut */
+            readonly time_cut?: boolean | null;
+            /** Tracking Experiment Id */
+            readonly tracking_experiment_id?: string | null;
+            /**
+             * Tracking State
+             * @enum {string}
+             */
+            readonly tracking_state: "found" | "not_found" | "store_missing" | "store_refused" | "store_unreadable";
+            readonly train_count: components["schemas"]["Measure"];
+            readonly trials_completed: components["schemas"]["Measure"];
+            readonly trials_failed: components["schemas"]["Measure"];
+            readonly trials_requested: components["schemas"]["Measure"];
+            readonly valid_count: components["schemas"]["Measure"];
+            readonly valid_value: components["schemas"]["Measure"];
+            /** Warnings */
+            readonly warnings: readonly components["schemas"]["QuickWarningItem"][];
+        };
+        /**
+         * QuickRunItem
+         * @description One run, as the manifest and the report summary say. `run_state` is the manifest's (`unreadable`: the
+         *     manifest could not be read or does not verify, and then nothing else is shown for the run). A value the
+         *     summary holds is a `Measure`: while a run is `running` (or ended before its report) the summary does not
+         *     exist, and the values are `not_measured` with the reason, never 0. `verdict_vs_dummy` and
+         *     `verdict_vs_linear` are null when there is no summary to say them.
+         */
+        readonly QuickRunItem: {
+            /** Created At */
+            readonly created_at?: string | null;
+            /** Direction */
+            readonly direction?: ("maximize" | "minimize") | null;
+            /**
+             * Integrity
+             * @default ok
+             * @enum {string}
+             */
+            readonly integrity: "ok" | "unreadable";
+            /** Primary Metric */
+            readonly primary_metric?: ("average_precision" | "roc_auc" | "f1" | "log_loss" | "accuracy" | "macro_f1" | "mae" | "rmse" | "r2") | null;
+            /** Reason */
+            readonly reason?: ("path_refused" | "header_missing" | "too_few_rows" | "too_large_for_profile" | "storage_cap_reached" | "encoding_unreadable" | "unreadable_file" | "datetime_unparsed" | "too_many_classes" | "single_class" | "split_too_small" | "class_too_small" | "group_split_unbalanced" | "split_invariant_violated" | "no_model" | "test_already_used" | "run_corrupt" | "code_changed" | "not_resumable" | "kill_switch_unknown" | "internal_error" | "column_not_found" | "metric_not_allowed" | "time_group_conflict" | "resume_with_args" | "run_not_found" | "invalid_argument" | "lease_busy" | "kill_switch_set" | "other") | null;
+            /** Run Id */
+            readonly run_id: string;
+            /**
+             * Run State
+             * @enum {string}
+             */
+            readonly run_state: "running" | "succeeded" | "failed" | "stopped" | "unreadable";
+            /** Source Ids */
+            readonly source_ids: readonly string[];
+            /**
+             * Summary State
+             * @enum {string}
+             */
+            readonly summary_state: "present" | "absent" | "unreadable";
+            /** Task */
+            readonly task?: ("binary" | "multiclass" | "regression") | null;
+            readonly test_value: components["schemas"]["Measure"];
+            /** Updated At */
+            readonly updated_at?: string | null;
+            /** Verdict Vs Dummy */
+            readonly verdict_vs_dummy?: ("better" | "worse" | "no_detectable_difference" | "inconclusive") | null;
+            /** Verdict Vs Linear */
+            readonly verdict_vs_linear?: ("better" | "worse" | "no_detectable_difference" | "inconclusive") | null;
+        };
+        /**
+         * QuickRunsResponse
+         * @description The quick runs (newest first), read from `.factory/quick/<run id>/manifest.json` and
+         *     `.factory/reports/quick/<run id>/summary.json`. `total` is the number of run directories; one that cannot
+         *     be read is a refused item and is counted in `refused`; it never hides the others. `items` is null when
+         *     the directories cannot be listed. The list is about the whole factory: a project or model asked for is
+         *     echoed and filters nothing (`scope` says `global`).
+         */
+        readonly QuickRunsResponse: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Items */
+            readonly items: readonly components["schemas"]["QuickRunItem"][] | null;
+            /** Limit */
+            readonly limit: number;
+            /**
+             * Max Limit
+             * @default 100
+             * @constant
+             */
+            readonly max_limit: 100;
+            /** Offset */
+            readonly offset: number;
+            readonly refused: components["schemas"]["Measure"];
+            readonly scanned: components["schemas"]["Measure"];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            readonly total: components["schemas"]["Measure"];
+            /** Truncated */
+            readonly truncated: boolean;
+            /** Truncation Note */
+            readonly truncation_note?: string | null;
+        };
+        /** QuickStepItem */
+        readonly QuickStepItem: {
+            /** Attempt */
+            readonly attempt?: number | null;
+            /** Reason */
+            readonly reason?: ("path_refused" | "header_missing" | "too_few_rows" | "too_large_for_profile" | "storage_cap_reached" | "encoding_unreadable" | "unreadable_file" | "datetime_unparsed" | "too_many_classes" | "single_class" | "split_too_small" | "class_too_small" | "group_split_unbalanced" | "split_invariant_violated" | "no_model" | "test_already_used" | "run_corrupt" | "code_changed" | "not_resumable" | "kill_switch_unknown" | "internal_error" | "column_not_found" | "metric_not_allowed" | "time_group_conflict" | "resume_with_args" | "run_not_found" | "invalid_argument" | "lease_busy" | "kill_switch_set" | "other") | null;
+            /**
+             * Step
+             * @enum {string}
+             */
+            readonly step: "intake" | "profile" | "split" | "screen" | "features" | "baseline" | "tune" | "final" | "record" | "report";
+            /**
+             * Step State
+             * @enum {string}
+             */
+            readonly step_state: "pending" | "done" | "failed" | "unknown";
+        };
+        /** QuickWarningItem */
+        readonly QuickWarningItem: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            readonly code: "leak_suspect" | "class_imbalance" | "small_data" | "duplicate_rows" | "numeric_as_class" | "many_missing" | "screen_time_cut" | "booster_unavailable" | "family_skipped_budget" | "trial_failed" | "family_failed" | "no_trials_completed" | "other";
+            /** Count */
+            readonly count?: number | null;
+            /** Step */
+            readonly step?: ("intake" | "profile" | "split" | "screen" | "features" | "baseline" | "tune" | "final" | "record" | "report") | null;
         };
         /** RangeItem */
         readonly RangeItem: {
@@ -1907,6 +3117,412 @@ export interface components {
             readonly server: "running" | "stale" | "stopped" | "unknown" | "unreadable";
             /** Ui Url */
             readonly ui_url?: string | null;
+        };
+        /**
+         * TrackingExperimentDetailResponse
+         * @description One experiment by its numeric id. Addressed by id: no `scope`.
+         */
+        readonly TrackingExperimentDetailResponse: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            readonly item: components["schemas"]["TrackingExperimentItem"];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+        };
+        /**
+         * TrackingExperimentItem
+         * @description One experiment. `experiment_name` is `Default`, a case, `quick/<run id>` or a marker; `quick_run` names
+         *     the quick modeling run a `quick/` experiment records (its screen is the Quick detail). The counts are of
+         *     the runs of each lifecycle.
+         */
+        readonly TrackingExperimentItem: {
+            /** Case */
+            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            /** Created At */
+            readonly created_at?: string | null;
+            readonly deleted_run_count: components["schemas"]["Measure"];
+            /** Experiment Id */
+            readonly experiment_id: string;
+            /** Experiment Name */
+            readonly experiment_name?: string | null;
+            /**
+             * Integrity
+             * @default ok
+             * @enum {string}
+             */
+            readonly integrity: "ok" | "unreadable";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            readonly kind: "default" | "case" | "quick" | "other" | "unreadable";
+            /** Lifecycle */
+            readonly lifecycle?: ("active" | "deleted" | "other") | null;
+            /** Quick Run */
+            readonly quick_run?: string | null;
+            readonly run_count: components["schemas"]["Measure"];
+            /** Source Ids */
+            readonly source_ids: readonly string[];
+            /** Updated At */
+            readonly updated_at?: string | null;
+        };
+        /**
+         * TrackingExperimentsResponse
+         * @description The experiments (newest id first). `store` says what the read of the MLflow database found: `missing`
+         *     (nothing was ever recorded), `refused` (it is not read: a link in the path, not a database, another
+         *     schema) or `unreadable` (locked, in need of recovery, corrupt); `items` is null unless it is `present`.
+         */
+        readonly TrackingExperimentsResponse: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Items */
+            readonly items: readonly components["schemas"]["TrackingExperimentItem"][] | null;
+            /** Limit */
+            readonly limit: number;
+            /**
+             * Max Limit
+             * @default 100
+             * @constant
+             */
+            readonly max_limit: 100;
+            /** Offset */
+            readonly offset: number;
+            /** Problem */
+            readonly problem?: ("symlink_in_path" | "not_a_file" | "not_a_database" | "unexpected_schema" | "locked" | "needs_recovery" | "corrupt_db" | "unreadable") | null;
+            readonly refused: components["schemas"]["Measure"];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /**
+             * Store
+             * @enum {string}
+             */
+            readonly store: "present" | "missing" | "refused" | "unreadable";
+            readonly total: components["schemas"]["Measure"];
+        };
+        /**
+         * TrackingMetricItem
+         * @description A listed metric: its latest value (MLflow's own latest), how many points were recorded, and the points
+         *     in step order when there are two or more of them (one point is a value, not a trend). `points_state` says
+         *     why `points` is empty when it is; `points_more` says recorded points are left out. `optimistic` marks a
+         *     value recorded on dev or valid data.
+         */
+        readonly TrackingMetricItem: {
+            readonly latest: components["schemas"]["Measure"];
+            /** Metric Name */
+            readonly metric_name: string;
+            /** Optimistic */
+            readonly optimistic: boolean;
+            readonly point_count: components["schemas"]["Measure"];
+            /** Points */
+            readonly points: readonly components["schemas"]["TrackingPointItem"][];
+            /** Points More */
+            readonly points_more: boolean;
+            /**
+             * Points State
+             * @enum {string}
+             */
+            readonly points_state: "listed" | "too_few" | "over_budget" | "unreadable";
+            /**
+             * Recorded
+             * @enum {string}
+             */
+            readonly recorded: "finite" | "nan" | "positive_infinity" | "negative_infinity" | "unreadable";
+        };
+        /**
+         * TrackingModelItem
+         * @description One registered model and its versions, newest first (at most 20; `versions_more` says older ones were
+         *     left out; null when they cannot be read).
+         */
+        readonly TrackingModelItem: {
+            /** Case */
+            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            /** Created At */
+            readonly created_at?: string | null;
+            /**
+             * Integrity
+             * @default ok
+             * @enum {string}
+             */
+            readonly integrity: "ok" | "unreadable";
+            /** Model Name */
+            readonly model_name: string;
+            /** Source Ids */
+            readonly source_ids: readonly string[];
+            /** Updated At */
+            readonly updated_at?: string | null;
+            readonly version_count: components["schemas"]["Measure"];
+            /** Versions */
+            readonly versions: readonly components["schemas"]["TrackingVersionItem"][] | null;
+            /** Versions More */
+            readonly versions_more: boolean;
+        };
+        /**
+         * TrackingModelsResponse
+         * @description The registered models of the Model Registry (by name), read-only.
+         */
+        readonly TrackingModelsResponse: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Items */
+            readonly items: readonly components["schemas"]["TrackingModelItem"][] | null;
+            /** Limit */
+            readonly limit: number;
+            /**
+             * Max Limit
+             * @default 100
+             * @constant
+             */
+            readonly max_limit: 100;
+            /** Offset */
+            readonly offset: number;
+            /** Problem */
+            readonly problem?: ("symlink_in_path" | "not_a_file" | "not_a_database" | "unexpected_schema" | "locked" | "needs_recovery" | "corrupt_db" | "unreadable") | null;
+            readonly refused: components["schemas"]["Measure"];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /**
+             * Store
+             * @enum {string}
+             */
+            readonly store: "present" | "missing" | "refused" | "unreadable";
+            readonly total: components["schemas"]["Measure"];
+        };
+        /**
+         * TrackingParamItem
+         * @description A listed parameter. `setting` is the value as shown (a number, or a word or digest of the vocabulary,
+         *     or the marker of a value that is withheld); null when the stored value cannot be read.
+         */
+        readonly TrackingParamItem: {
+            /** Param Name */
+            readonly param_name: string;
+            /** Setting */
+            readonly setting?: number | string | null;
+            /**
+             * Value Kind
+             * @enum {string}
+             */
+            readonly value_kind: "number" | "boolean" | "digest" | "word" | "withheld" | "unreadable";
+        };
+        /**
+         * TrackingPointItem
+         * @description One recorded point of a metric. A value that is not a finite number is not measured (never 0).
+         */
+        readonly TrackingPointItem: {
+            /** At */
+            readonly at?: string | null;
+            readonly reading: components["schemas"]["Measure"];
+            /**
+             * Recorded
+             * @enum {string}
+             */
+            readonly recorded: "finite" | "nan" | "positive_infinity" | "negative_infinity" | "unreadable";
+            /** Step */
+            readonly step?: number | null;
+        };
+        /**
+         * TrackingRunDetailResponse
+         * @description One run by its id. Addressed by id: no `scope`. A list is null when it cannot be read; `hidden_*` count
+         *     the stored names that are not on the allowlist (not listed); `*_more` says the list was cut.
+         */
+        readonly TrackingRunDetailResponse: {
+            readonly experiment?: components["schemas"]["TrackingExperimentItem"] | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            readonly hidden_metrics: components["schemas"]["Measure"];
+            readonly hidden_params: components["schemas"]["Measure"];
+            readonly hidden_tags: components["schemas"]["Measure"];
+            readonly item: components["schemas"]["TrackingRunItem"];
+            /** Metrics */
+            readonly metrics: readonly components["schemas"]["TrackingMetricItem"][] | null;
+            /** Metrics More */
+            readonly metrics_more: boolean;
+            /** Params */
+            readonly params: readonly components["schemas"]["TrackingParamItem"][] | null;
+            /** Params More */
+            readonly params_more: boolean;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /** Tags */
+            readonly tags: readonly components["schemas"]["TrackingTagItem"][] | null;
+            /** Tags More */
+            readonly tags_more: boolean;
+            /** Versions */
+            readonly versions: readonly components["schemas"]["TrackingVersionItem"][] | null;
+            /** Versions More */
+            readonly versions_more: boolean;
+        };
+        /**
+         * TrackingRunItem
+         * @description One MLflow run. A run id that is not 32 hex digits is a marker and the row is `unreadable`.
+         */
+        readonly TrackingRunItem: {
+            /** Ended At */
+            readonly ended_at?: string | null;
+            /** Experiment Id */
+            readonly experiment_id?: string | null;
+            /** Experiment Name */
+            readonly experiment_name?: string | null;
+            /**
+             * Integrity
+             * @default ok
+             * @enum {string}
+             */
+            readonly integrity: "ok" | "unreadable";
+            /** Lifecycle */
+            readonly lifecycle?: ("active" | "deleted" | "other") | null;
+            /** Quick Run */
+            readonly quick_run?: string | null;
+            /** Run Id */
+            readonly run_id: string;
+            /** Run Name */
+            readonly run_name?: string | null;
+            /** Run State */
+            readonly run_state?: ("running" | "scheduled" | "finished" | "failed" | "killed" | "other") | null;
+            /** Source Ids */
+            readonly source_ids: readonly string[];
+            /** Started At */
+            readonly started_at?: string | null;
+        };
+        /**
+         * TrackingRunsResponse
+         * @description The runs, newest start first, of every experiment or of the one asked for (`experiment`, echoed).
+         */
+        readonly TrackingRunsResponse: {
+            /** Experiment */
+            readonly experiment?: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Items */
+            readonly items: readonly components["schemas"]["TrackingRunItem"][] | null;
+            /** Limit */
+            readonly limit: number;
+            /**
+             * Max Limit
+             * @default 100
+             * @constant
+             */
+            readonly max_limit: 100;
+            /** Offset */
+            readonly offset: number;
+            /** Problem */
+            readonly problem?: ("symlink_in_path" | "not_a_file" | "not_a_database" | "unexpected_schema" | "locked" | "needs_recovery" | "corrupt_db" | "unreadable") | null;
+            readonly refused: components["schemas"]["Measure"];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /**
+             * Store
+             * @enum {string}
+             */
+            readonly store: "present" | "missing" | "refused" | "unreadable";
+            readonly total: components["schemas"]["Measure"];
+        };
+        /** TrackingTagItem */
+        readonly TrackingTagItem: {
+            /** Setting */
+            readonly setting?: string | null;
+            /** Tag Name */
+            readonly tag_name: string;
+            /**
+             * Value Kind
+             * @enum {string}
+             */
+            readonly value_kind: "number" | "boolean" | "digest" | "word" | "withheld" | "unreadable";
+        };
+        /**
+         * TrackingVersionItem
+         * @description One version of a registered model: its stage, state, aliases (at most 20, the factory's own first;
+         *     `aliases_more` says others were left out), its listed tags and the run it was registered from. Where the
+         *     model files are (the source path and the artifact location) is never read.
+         */
+        readonly TrackingVersionItem: {
+            /** Aliases */
+            readonly aliases: readonly string[] | null;
+            /** Aliases More */
+            readonly aliases_more: boolean;
+            /** Created At */
+            readonly created_at?: string | null;
+            /** Hidden Tag Count */
+            readonly hidden_tag_count?: number | null;
+            /**
+             * Integrity
+             * @default ok
+             * @enum {string}
+             */
+            readonly integrity: "ok" | "unreadable";
+            /** Model Name */
+            readonly model_name: string;
+            /** Run Id */
+            readonly run_id?: string | null;
+            /** Stage */
+            readonly stage?: ("none" | "staging" | "production" | "archived" | "other") | null;
+            /** Tags */
+            readonly tags: readonly components["schemas"]["TrackingVersionTagItem"][] | null;
+            /** Updated At */
+            readonly updated_at?: string | null;
+            /** Version */
+            readonly version?: number | null;
+            /** Version State */
+            readonly version_state?: ("ready" | "pending_registration" | "failed_registration" | "other") | null;
+        };
+        /** TrackingVersionTagItem */
+        readonly TrackingVersionTagItem: {
+            /** Setting */
+            readonly setting?: string | null;
+            /** Tag Name */
+            readonly tag_name: string;
+            /**
+             * Value Kind
+             * @enum {string}
+             */
+            readonly value_kind: "number" | "boolean" | "digest" | "word" | "withheld" | "unreadable";
         };
         /**
          * TrialItem
@@ -2418,6 +4034,104 @@ export interface operations {
             };
         };
     };
+    readonly development_loop_api_development__loop__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loop: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["LoopDetailResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly candidate_dev_metrics_api_devmetrics__digest__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly digest: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CandidateDevMetricsResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     readonly drift_api_drift_get: {
         readonly parameters: {
             readonly query?: {
@@ -2439,6 +4153,159 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DashboardRowsResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly evaluation_reports_api_evaluations_get: {
+        readonly parameters: {
+            readonly query?: {
+                readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["EvaluationReportsResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly evaluation_report_api_evaluations__report__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly report: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["EvaluationReportResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly evaluation_intakes_api_evaluations_intakes_get: {
+        readonly parameters: {
+            readonly query?: {
+                readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["EvaluationIntakesResponse"];
                 };
             };
             /** @description no such resource */
@@ -3154,6 +5021,107 @@ export interface operations {
             };
         };
     };
+    readonly quick_runs_api_quick_get: {
+        readonly parameters: {
+            readonly query?: {
+                readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["QuickRunsResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly quick_detail_api_quick__run__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly run: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["QuickRunDetailResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     readonly releases_api_releases_get: {
         readonly parameters: {
             readonly query?: {
@@ -3432,6 +5400,261 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DashboardRowsResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly tracking_experiments_api_tracking_get: {
+        readonly parameters: {
+            readonly query?: {
+                readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TrackingExperimentsResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly tracking_experiment_api_tracking_experiments__experiment__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly experiment: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TrackingExperimentDetailResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly tracking_models_api_tracking_models_get: {
+        readonly parameters: {
+            readonly query?: {
+                readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TrackingModelsResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly tracking_runs_api_tracking_runs_get: {
+        readonly parameters: {
+            readonly query?: {
+                readonly experiment?: string | null;
+                readonly limit?: number;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                readonly offset?: number;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TrackingRunsResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly tracking_run_api_tracking_runs__mlrun__get: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly mlrun: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TrackingRunDetailResponse"];
                 };
             };
             /** @description no such resource */

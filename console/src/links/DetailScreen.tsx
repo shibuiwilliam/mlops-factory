@@ -55,6 +55,8 @@ interface Props<T extends Answer> {
   readonly children: (data: T) => ReactNode;
   /** What is said for an id of the wrong shape (the default names the kind). */
   readonly invalid?: string;
+  /** A statement about everything the screen shows: it is there in every state of the read (loading, failed, loaded). */
+  readonly notice?: ReactNode;
 }
 
 function Loaded<T extends Answer>({ id, kind, useRead, children }: Pick<Props<T>, "kind" | "useRead" | "children"> & { id: string }) {
@@ -89,7 +91,7 @@ function Loaded<T extends Answer>({ id, kind, useRead, children }: Pick<Props<T>
  * loading, a failure (named, with retry), a resource that does not exist (a clear panel, never a blank page), and the
  * answer with when it is from and where it comes from.
  */
-export function DetailScreen<T extends Answer>({ kind, id, titleId, title, term, trail, useRead, children, invalid }: Props<T>) {
+export function DetailScreen<T extends Answer>({ kind, id, titleId, title, term, trail, useRead, children, invalid, notice }: Props<T>) {
   const t = useT();
   const valid = id !== undefined && isResourceId(kind, id);
   return (
@@ -98,6 +100,7 @@ export function DetailScreen<T extends Answer>({ kind, id, titleId, title, term,
       <Heading level={2} id={titleId} term={term}>
         {title}
       </Heading>
+      {notice}
       {valid ? (
         <Loaded id={id} kind={kind} useRead={useRead}>
           {children}

@@ -207,7 +207,12 @@ def concrete_path(path: str, client: TestClient, project: e2e.FixtureProject) ->
         "{release}": project.release_id,
         "{permit}": project.permits["fresh"],
         "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "{run}": project.quick_run,
+        "{experiment}": project.tracking_experiment,
+        "{mlrun}": project.tracking_run,
+        "{report}": project.reports[0],  # (Y33)
         "{request}": "req-y07-forecast",
+        "{loop}": "exploop-req-y07-forecast-1",  # (Y34)
         "{job}": job,
     }
     for placeholder, value in ids.items():

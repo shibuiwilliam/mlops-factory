@@ -1026,4 +1026,8 @@ def test_reviewed_code_fields_need_an_entry_a_pattern_and_a_length(monkeypatch: 
         "Measure.value",
         "SourceItem.table",
         "CandidateItem.model_id",
+        # Y31, a deliberate exception: strings from the user's data, limited by shape and length
+        # (ADR-0077 decision 3, design 18 section 5.4.2)
+        "QuickImportanceItem.column_name",
+        "QuickClassItem.class_name",
     }

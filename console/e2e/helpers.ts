@@ -218,6 +218,9 @@ export const HEADINGS: Record<string, string> = {
   "/search": "Parameter search",
   "/development": "Development loops",
   "/async-jobs": "Inference jobs",
+  "/quick": "Quick",
+  "/tracking": "Tracking",
+  "/evaluations": "Evaluations",
 };
 
 /** The heading of the view at `route` (a route with no entry is a bug of the spec, not a pass). */

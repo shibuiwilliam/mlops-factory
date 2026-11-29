@@ -4,11 +4,31 @@
  * are test support only (nothing in the application imports this file).
  */
 import type {
+  CandidateDevMetrics,
   CaseDetail,
+  EvaluationIntakeItem,
+  EvaluationIntakes,
+  EvaluationMetricItem,
+  EvaluationReportDetail,
+  EvaluationReportItem,
+  EvaluationReports,
   ExperimentDetail,
   JobDetail,
   PermitDetail,
+  QuickRunDetail,
+  QuickRunItem,
+  QuickRuns,
   ReleaseDetail,
+  TrackingExperimentDetail,
+  TrackingExperimentItem,
+  TrackingExperiments,
+  TrackingMetricItem,
+  TrackingModelItem,
+  TrackingModels,
+  TrackingRunDetail,
+  TrackingRunItem,
+  TrackingRuns,
+  TrackingVersionItem,
   WorkflowDetail,
   AsyncJobItem,
   AsyncJobs,
@@ -23,7 +43,10 @@ import type {
   DashboardRows,
   Jobs,
   KillSwitch,
+  LoopDetail,
+  LoopHypothesis,
   LoopItem,
+  LoopIteration,
   Loops,
   Measure,
   ModelId,
@@ -541,6 +564,13 @@ export function readRoutes(over: Routes = {}, who: object = ME): Routes {
     "GET /api/development": ok(loops()),
     "GET /api/async-jobs": ok(asyncJobs()),
     "GET /api/batch-jobs": ok(batchJobs()),
+    "GET /api/quick": ok(quickRuns()),
+    "GET /api/tracking": ok(trackingExperiments()),
+    "GET /api/tracking/runs": ok(trackingRuns()),
+    "GET /api/tracking/models": ok(trackingModels()),
+    "GET /api/evaluations": ok(evaluationReports()),
+    "GET /api/evaluations/intakes": ok(evaluationIntakes()),
+    [`GET /api/devmetrics/${DIGEST_A}`]: ok(devMetrics()),
     ...over,
   };
 }
@@ -703,6 +733,192 @@ export function experimentDetail(request = REQUEST_A, over: Partial<ExperimentDe
   };
 }
 
+// ----------------------------------------------------------------------------- one experiment loop (Y34)
+
+export const LOOP_A = `exploop-${REQUEST_A}-1`;
+const LOOP_NOTE = "dev value of a loop trial: optimistic after selection, not an acceptance result";
+const loopValue = (metric: string, value: number) => measured(metric, value, "dev_metric", { note: LOOP_NOTE });
+const marked = (part: NonNullable<LoopIteration["sentences"]>[number]["part"], digit: string) =>
+  ({ part, availability: "marked", text_digest: `text-sha256:${digit.repeat(16)}`, text_length: 42 }) as const;
+
+export function loopHypothesis(over: Partial<LoopHypothesis> = {}): LoopHypothesis {
+  return {
+    availability: "read",
+    model_name: "hgb",
+    expected_metric: "mae",
+    expected_direction: "decrease",
+    min_effect: measured("min_effect", 1.5, "dev_metric"),
+    params: [
+      { path: "train.hgb.max_iter", setting: 250, withheld: null },
+      { path: "text-sha256:0123456789abcdef", setting: null, withheld: "not_tunable" },
+    ],
+    params_not_listed: 0,
+    ranges: [],
+    ranges_not_listed: 0,
+    scope_paths: 0,
+    ...over,
+  };
+}
+
+/** A proposal with a trial that ran; `trial: false` gives one with none (refused, a stop ...). */
+export function loopIteration(over: Partial<LoopIteration> = {}, trial = true): LoopIteration {
+  const value = (metric: string, v: number) => (trial ? loopValue(metric, v) : notMeasured(metric, "not_applicable", "dev_metric"));
+  return {
+    proposal: 0,
+    integrity: "ok",
+    proposer: "deterministic",
+    action: "propose",
+    progress: "adopted",
+    refusal_codes: [],
+    claim_differs: false,
+    hypothesis: loopHypothesis(),
+    sentences: [marked("observation", "a"), marked("change", "b"), marked("mechanism", "c"), marked("refute_if", "d")],
+    loop_trial: trial ? 1 : null,
+    attempt_count: trial ? measured("attempts", 1) : notMeasured("attempts", "not_applicable"),
+    verdict: trial ? "supported" : null,
+    failure_class: null,
+    metric_name: trial ? "mae" : null,
+    dev_value: value("loop_dev_value", 40.123456),
+    dev_lower: value("loop_dev_lower_bound", 38.5),
+    dev_upper: value("loop_dev_upper_bound", 41.75),
+    incumbent_value: value("loop_incumbent_value", 45.5),
+    delta: value("loop_delta", 5.376544),
+    delta_lower: value("loop_delta_lower_bound", 2.25),
+    delta_upper: value("loop_delta_upper_bound", 8.5),
+    threshold: value("loop_adopt_threshold", 0),
+    incumbent_trial: trial ? 0 : null,
+    range_proposal: null,
+    range_points: null,
+    range_closed: null,
+    study_trial: null,
+    study_status: null,
+    workflow_id: null,
+    workflow_recorded: false,
+    ...over,
+  };
+}
+
+export function loopDetail(loop = LOOP_A, over: Partial<LoopDetail> = {}): LoopDetail {
+  const point = loopIteration({
+    proposal: 2,
+    proposer: "optuna",
+    progress: "kept",
+    verdict: "refuted",
+    range_proposal: 1,
+    study_trial: 0,
+    study_status: "complete",
+    workflow_id: WORKFLOW_ID,
+    workflow_recorded: true,
+  });
+  const range = loopIteration(
+    {
+      proposal: 1,
+      progress: "range_admitted",
+      range_points: 1,
+      range_closed: true,
+      hypothesis: loopHypothesis({ params: [], ranges: [{ path: "train.hgb.max_iter", low: 50, high: null, choices: [], withheld: null }] }),
+    },
+    false,
+  );
+  const refused = loopIteration({ proposal: 0, progress: "refused", refusal_codes: ["not_tunable", "out_of_range"], claim_differs: true }, false);
+  const stop = loopIteration({ proposal: 3, action: "stop", progress: "proposer_stop", hypothesis: null, sentences: [marked("proposer_note", "e")] }, false);
+  return {
+    ...detailHeader,
+    loop_id: loop,
+    integrity: "ok",
+    summary: loopItem({ loop_id: loop }),
+    case: "forecast",
+    model_name: "hgb",
+    proposer: "deterministic",
+    primary_metric: "mae",
+    metric_direction: "minimize",
+    stop_state: "recorded",
+    outcome: "candidate_frozen",
+    best_trial: 1,
+    time_refused: false,
+    unreadable_events: measured("unreadable_events", 0),
+    events_truncated: false,
+    start: {
+      availability: "recorded",
+      metric_name: "mae",
+      dev_value: loopValue("loop_dev_value", 45.5),
+      dev_lower: loopValue("loop_dev_lower_bound", 43),
+      dev_upper: loopValue("loop_dev_upper_bound", 48),
+      row_count: measured("loop_dev_row_count", 800),
+    },
+    iteration_count: measured("iteration_count", 4),
+    iterations: [refused, range, point, stop],
+    iterations_not_listed: 0,
+    search_state: "read",
+    search: search({ loop_id: loop }),
+    withheld_values: measured("withheld_values", 0),
+    optimism_notice: OPTIMISM,
+    ...over,
+  };
+}
+
+export const LOOP_B = "exploop-req-forecast-9";
+
+/** A loop whose record is partly unreadable: every refusal, withheld reason, failed and unknown proposal, no search. */
+export function damagedLoopDetail(loop = LOOP_B): LoopDetail {
+  const bad = (metric: string, unit = "count") => refused(metric, "unreadable", unit);
+  const unknown = (metric: string) => notMeasured(metric, "unavailable", "dev_metric");
+  const failed = loopIteration(
+    {
+      proposal: 150,
+      progress: "failed",
+      failure_class: "timeout",
+      loop_trial: 4,
+      attempt_count: measured("attempts", 2),
+      dev_value: notMeasured("loop_dev_value", "not_recorded", "dev_metric"),
+      verdict: null,
+      hypothesis: loopHypothesis({
+        availability: "unreadable",
+        min_effect: refused("min_effect", "unreadable", "dev_metric"),
+        params: (["not_tunable", "outside_range", "wrong_type", "seed_not_admitted", "unreadable", "case_unknown"] as const).map((why, i) => ({ path: `text-sha256:${String(i).repeat(16)}`, setting: null, withheld: why })),
+        params_not_listed: 3,
+        ranges: [{ path: "train.hgb.learning_rate", low: null, high: null, choices: [], withheld: "outside_range" }, { path: "train.hgb.loss", low: null, high: null, choices: ["poisson", "squared_error"], withheld: null }],
+        ranges_not_listed: 2,
+        scope_paths: null,
+      }),
+      sentences: [
+        { part: "observation", availability: "unreadable", text_digest: null, text_length: null },
+        { part: "change", availability: "not_recorded", text_digest: null, text_length: null },
+      ],
+    },
+    false,
+  );
+  const dead = loopIteration(
+    { proposal: 151, integrity: "unreadable", progress: "unknown", claim_differs: null, proposer: null, action: null, hypothesis: null, sentences: [], attempt_count: bad("attempts"), dev_value: bad("loop_dev_value", "dev_metric") },
+    false,
+  );
+  const empty = loopIteration({ proposal: 152, progress: "not_checked", hypothesis: loopHypothesis({ availability: "not_recorded", params: [] }), dev_value: unknown("loop_dev_value") }, false);
+  const missing = loopIteration({ proposal: 153, progress: "open", workflow_id: WORKFLOW_ID_B, workflow_recorded: false, study_trial: 2, study_status: "running", hypothesis: null, sentences: [] });
+  const range = loopIteration({ proposal: 154, progress: "range_admitted", claim_differs: null, range_points: null, range_closed: null, hypothesis: null, sentences: [] }, false);
+  return loopDetail(loop, {
+    integrity: "unreadable",
+    summary: loopItem({ loop_id: loop, integrity: "unreadable", status: "unreadable", stop_reason: null, created_at: null, trials: bad("trials"), attempts: bad("attempts"), stagnation: bad("stagnation"), incumbent_trial: null }),
+    case: null,
+    model_name: null,
+    proposer: null,
+    primary_metric: null,
+    metric_direction: null,
+    stop_state: "unreadable",
+    outcome: null,
+    best_trial: null,
+    time_refused: true,
+    unreadable_events: measured("unreadable_events", 3),
+    events_truncated: true,
+    start: { availability: "unreadable", metric_name: null, dev_value: unknown("loop_dev_value"), dev_lower: unknown("loop_dev_lower_bound"), dev_upper: unknown("loop_dev_upper_bound"), row_count: notMeasured("loop_dev_row_count", "unavailable") },
+    iteration_count: notMeasured("iteration_count", "unavailable"),
+    iterations: [failed, dead, empty, missing, range],
+    iterations_not_listed: 150,
+    search_state: "incomplete",
+    search: null,
+    withheld_values: notMeasured("withheld_values", "not_applicable"),
+  });
+}
+
 export function jobDetail(kind: "ledger" | "async" | "batch" = "ledger", over: Partial<JobDetail> = {}): JobDetail {
   const ledger = row("row-0000000000j1", {
     dimensions: { job_id: JOB_A, operation: "train", case: "anomaly", state: "succeeded" },
@@ -717,6 +933,484 @@ export function jobDetail(kind: "ledger" | "async" | "batch" = "ledger", over: P
     workflows: kind === "ledger" ? [WORKFLOW_ID] : [],
     ...over,
   };
+}
+
+// ----------------------------------------------------------------------------- the Quick screens (Y31)
+
+export const QUICK_RUN_A = "20261120-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10";
+export const QUICK_RUN_B = "20261121-0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+export const QUICK_RUN_C = "20261121-00000000-0000-4000-8000-000000000001";
+
+/** A finished quick run as the list shows it: a binary task, a test value with a long decimal part, two verdicts. */
+export function quickRun(over: Partial<QuickRunItem> = {}): QuickRunItem {
+  return {
+    run_id: QUICK_RUN_A,
+    integrity: "ok",
+    run_state: "succeeded",
+    reason: null,
+    summary_state: "present",
+    task: "binary",
+    primary_metric: "average_precision",
+    direction: "maximize",
+    test_value: measured("test_value", 0.6123456, "score", { note: "quick modeling: dev result, the test split was used once" }),
+    verdict_vs_dummy: "inconclusive",
+    verdict_vs_linear: "no_detectable_difference",
+    created_at: NOW,
+    updated_at: NOW,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+/** A run that is still running: it has a manifest and no summary yet, so its values are not measured (never 0). */
+export function runningQuickRun(run = QUICK_RUN_B): QuickRunItem {
+  return quickRun({
+    run_id: run,
+    run_state: "running",
+    summary_state: "absent",
+    task: null,
+    primary_metric: null,
+    direction: null,
+    test_value: notMeasured("test_value", "not_measured", "score"),
+    verdict_vs_dummy: null,
+    verdict_vs_linear: null,
+  });
+}
+
+/** A run whose manifest cannot be read or verified: a refused item that hides no other run. */
+export function unreadableQuickRun(run = QUICK_RUN_C): QuickRunItem {
+  return quickRun({
+    run_id: run,
+    integrity: "unreadable",
+    run_state: "unreadable",
+    reason: "run_corrupt",
+    summary_state: "unreadable",
+    task: null,
+    primary_metric: null,
+    direction: null,
+    test_value: refused("test_value", "unreadable", "score"),
+    verdict_vs_dummy: null,
+    verdict_vs_linear: null,
+    created_at: null,
+    updated_at: null,
+  });
+}
+
+export function quickRuns(items: QuickRunItem[] | null = [quickRun(), runningQuickRun()], over: Partial<QuickRuns> = {}): QuickRuns {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    ...(items === null
+      ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const }
+      : paged(items.length)),
+    scanned: items === null ? notMeasured("scanned", "unavailable") : measured("scanned", items.length),
+    truncated: false,
+    refused: measured("refused", items === null ? 0 : items.filter((i) => i.integrity === "unreadable").length),
+    items,
+    ...over,
+  };
+}
+
+const QUICK_STEPS = ["intake", "profile", "split", "screen", "features", "baseline", "tune", "final", "record", "report"] as const;
+
+/** The detail of a finished run (every step done), with a small test part, hostile names shown as markers and three commands. */
+export function quickDetail(run = QUICK_RUN_A, over: Partial<QuickRunDetail> = {}): QuickRunDetail {
+  const item = quickRun({ run_id: run });
+  const optimistic = "quick modeling: valid value of a search-stage model, optimistic after selection";
+  return {
+    ...detailHeader,
+    item,
+    profile: "lite",
+    attempt: 1,
+    steps: QUICK_STEPS.map((step) => ({ step, step_state: "done" as const, attempt: 1, reason: null })),
+    split_strategy: "stratified",
+    train_count: measured("train_count", 98),
+    valid_count: measured("valid_count", 21),
+    test_count: measured("test_count", 21),
+    feature_count: measured("feature_count", 4),
+    test_split_used_once: true,
+    small_sample_caution: true,
+    small_sample_threshold: 200,
+    time_cut: false,
+    trials_requested: measured("trials_requested", 4),
+    trials_completed: measured("trials_completed", 4),
+    trials_failed: measured("trials_failed", 0),
+    families: [
+      { family: "hgb", allocated_trials: 2, completed_trials: 2, failed_trials: 0, skipped_budget: false, dropped: false, time_cut: false, best_value: measured("best_value", 0.6746032, "score", { note: optimistic }) },
+      { family: "logistic", allocated_trials: 2, completed_trials: 2, failed_trials: 0, skipped_budget: false, dropped: false, time_cut: true, best_value: measured("best_value", 0.8491489, "score", { note: optimistic }) },
+    ],
+    best_family: "logistic",
+    best_search_value: measured("best_search_value", 0.8491489, "score", { note: optimistic }),
+    valid_value: measured("valid_value", 0.8491489, "score", { note: optimistic }),
+    dummy_value: measured("dummy_value", 0.5238095, "score"),
+    linear_value: measured("linear_value", 0.6101234, "score"),
+    interval: { method: "paired_bootstrap", bootstrap_count: 1000, low: measured("interval_low", 0.4012345, "score"), high: measured("interval_high", 0.8123456, "score") },
+    comparisons: [
+      { baseline: "dummy", verdict: "inconclusive", difference: measured("difference", 0.0885361, "score"), interval_low: measured("interval_low", -0.1012345, "score"), interval_high: measured("interval_high", 0.2812345, "score") },
+      { baseline: "linear", verdict: "no_detectable_difference", difference: measured("difference", 0.0022222, "score"), interval_low: measured("interval_low", -0.0123456, "score"), interval_high: measured("interval_high", 0.0212345, "score") },
+    ],
+    warnings: [
+      { code: "small_data", step: "intake", count: null },
+      { code: "booster_unavailable", step: "tune", count: 2 },
+    ],
+    importance_model: "search_stage_train_only",
+    importances: [
+      { position: 0, column_name: "amount", importance: measured("importance", 0.2310626, "score") },
+      { position: 1, column_name: "text-sha256:0123456789abcdef", importance: measured("importance", 0.0207543, "score") },
+    ],
+    classes: [
+      { index: 0, class_name: "legit", support: 10, predicted: 12, true_positive: 10 },
+      { index: 1, class_name: "text-sha256:fedcba9876543210", support: 11, predicted: 9, true_positive: 9 },
+    ],
+    model_family: "logistic",
+    model_digest: DIGEST_B,
+    run_path: `.factory/quick/${run}`,
+    report_path: `.factory/reports/quick/${run}`,
+    report_present: true,
+    experiment: `quick/${run}`,
+    // the MLflow store of the fixtures holds the experiment of the first quick run only (`quickExperiment`)
+    tracking_state: run === QUICK_RUN_A ? ("found" as const) : ("not_found" as const),
+    tracking_experiment_id: run === QUICK_RUN_A ? "2" : null,
+    events: [
+      { seq: 2, at: NOW, kind: "started", attempt: 1, step: null, result_digest: null, reason: null, counts: [], catch_up: false, primary_metric: null, test_value: null, verdict_vs_dummy: null, verdict_vs_linear: null },
+      { seq: 3, at: NOW, kind: "step_done", attempt: 1, step: "intake", result_digest: DIGEST_A, reason: null, counts: [{ name: "n_rows", amount: 140 }], catch_up: false, primary_metric: null, test_value: null, verdict_vs_dummy: null, verdict_vs_linear: null },
+      { seq: 4, at: NOW, kind: "finished", attempt: 1, step: null, result_digest: null, reason: null, counts: [], catch_up: true, primary_metric: "average_precision", test_value: measured("test_value", 0.6123456, "score"), verdict_vs_dummy: "inconclusive", verdict_vs_linear: "no_detectable_difference" },
+    ],
+    events_more: false,
+    commands: [
+      { kind: "run", command: "uv run factory quick run --data <path-to-csv-or-parquet> --target <column>" },
+      { kind: "report", command: `uv run factory quick report ${run}` },
+    ],
+    ...over,
+  };
+}
+
+/** The detail of a run still running: no summary, so every value is not measured (with its reason) and nothing is 0. */
+export function runningQuickDetail(run = QUICK_RUN_B): QuickRunDetail {
+  const item = runningQuickRun(run);
+  const none = (metric: string, unit = "score") => notMeasured(metric, "not_measured", unit);
+  return quickDetail(run, {
+    item,
+    steps: QUICK_STEPS.map((step, i) => ({ step, step_state: i < 3 ? ("done" as const) : ("pending" as const), attempt: i < 3 ? 1 : 0, reason: null })),
+    split_strategy: null,
+    train_count: none("train_count", "count"),
+    valid_count: none("valid_count", "count"),
+    test_count: none("test_count", "count"),
+    feature_count: none("feature_count", "count"),
+    test_split_used_once: false,
+    small_sample_caution: null,
+    small_sample_threshold: null,
+    time_cut: null,
+    trials_requested: none("trials_requested", "count"),
+    trials_completed: none("trials_completed", "count"),
+    trials_failed: none("trials_failed", "count"),
+    families: [],
+    best_family: null,
+    best_search_value: none("best_search_value"),
+    valid_value: none("valid_value"),
+    dummy_value: none("dummy_value"),
+    linear_value: none("linear_value"),
+    interval: null,
+    comparisons: [],
+    warnings: [],
+    importance_model: null,
+    importances: [],
+    classes: [],
+    model_family: null,
+    model_digest: null,
+    report_path: null,
+    report_present: false,
+    events: [],
+    commands: [
+      { kind: "run", command: "uv run factory quick run --data <path-to-csv-or-parquet> --target <column>" },
+      { kind: "resume", command: `uv run factory quick run --resume ${run}` },
+    ],
+  });
+}
+
+/** The detail of a run whose manifest cannot be read: only its id, the reason and the commands; every measure is refused. */
+export function unreadableQuickDetail(run = QUICK_RUN_C): QuickRunDetail {
+  const bad = (metric: string, unit = "score") => refused(metric, "unreadable", unit);
+  const item = unreadableQuickRun(run);
+  return quickDetail(run, {
+    item,
+    profile: null,
+    attempt: null,
+    steps: QUICK_STEPS.map((step) => ({ step, step_state: "unknown" as const, attempt: null, reason: null })),
+    split_strategy: null,
+    train_count: bad("train_count", "count"),
+    valid_count: bad("valid_count", "count"),
+    test_count: bad("test_count", "count"),
+    feature_count: bad("feature_count", "count"),
+    test_split_used_once: null,
+    small_sample_caution: null,
+    small_sample_threshold: null,
+    time_cut: null,
+    trials_requested: bad("trials_requested", "count"),
+    trials_completed: bad("trials_completed", "count"),
+    trials_failed: bad("trials_failed", "count"),
+    families: [],
+    best_family: null,
+    best_search_value: bad("best_search_value"),
+    valid_value: bad("valid_value"),
+    dummy_value: bad("dummy_value"),
+    linear_value: bad("linear_value"),
+    interval: null,
+    comparisons: [],
+    warnings: [],
+    importance_model: null,
+    importances: [],
+    classes: [],
+    model_family: null,
+    model_digest: null,
+    run_path: null,
+    report_path: null,
+    report_present: false,
+    events: [],
+    commands: [{ kind: "run", command: "uv run factory quick run --data <path-to-csv-or-parquet> --target <column>" }],
+  });
+}
+
+// ----------------------------------------------------------------------------- the Tracking screens (Y32)
+
+export const TRACKING_RUN_A = "3f2b1c0d9e8a47b6a5c4d3e2f1a0b9c8";
+export const TRACKING_RUN_B = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";
+export const TRACKING_RUN_Q = "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a40";
+export const TRACKING_TRIAL_A = "anomaly-iforest-0123456789abcdef0123";
+
+/** An experiment of the MLflow store: of the anomaly case, with two active runs and one deleted. */
+export function trackingExperiment(over: Partial<TrackingExperimentItem> = {}): TrackingExperimentItem {
+  return {
+    experiment_id: "1",
+    integrity: "ok",
+    experiment_name: "anomaly",
+    kind: "case",
+    case: "anomaly",
+    quick_run: null,
+    lifecycle: "active",
+    run_count: measured("run_count", 2),
+    deleted_run_count: measured("deleted_run_count", 1),
+    created_at: NOW,
+    updated_at: NOW,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+/** The experiment of a quick run (it links to the Quick detail). */
+export function quickExperiment(over: Partial<TrackingExperimentItem> = {}): TrackingExperimentItem {
+  return trackingExperiment({
+    experiment_id: "2",
+    experiment_name: `quick/${QUICK_RUN_A}`,
+    kind: "quick",
+    case: null,
+    quick_run: QUICK_RUN_A,
+    run_count: measured("run_count", 1),
+    deleted_run_count: measured("deleted_run_count", 0),
+    ...over,
+  });
+}
+
+/** A stored experiment row that cannot be read: refused, its name and counts not shown. */
+export function unreadableExperiment(over: Partial<TrackingExperimentItem> = {}): TrackingExperimentItem {
+  return trackingExperiment({
+    experiment_id: "text-sha256:0123456789abcdef",
+    integrity: "unreadable",
+    experiment_name: null,
+    kind: "unreadable",
+    case: null,
+    lifecycle: null,
+    run_count: refused("run_count", "unreadable", "count"),
+    deleted_run_count: refused("deleted_run_count", "unreadable", "count"),
+    created_at: null,
+    updated_at: null,
+    ...over,
+  });
+}
+
+export function trackingExperiments(
+  items: TrackingExperimentItem[] | null = [quickExperiment(), trackingExperiment()],
+  over: Partial<TrackingExperiments> = {},
+): TrackingExperiments {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    ...(items === null ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const } : paged(items.length)),
+    refused: items === null ? notMeasured("refused", "unavailable") : measured("refused", items.filter((i) => i.integrity !== "ok").length),
+    store: items === null ? "unreadable" : "present",
+    problem: items === null ? "locked" : null,
+    items,
+    ...over,
+  };
+}
+
+export function trackingExperimentDetail(item: TrackingExperimentItem = trackingExperiment()): TrackingExperimentDetail {
+  return { ...detailHeader, item };
+}
+
+export function trackingRun(over: Partial<TrackingRunItem> = {}): TrackingRunItem {
+  return {
+    run_id: TRACKING_RUN_A,
+    integrity: "ok",
+    experiment_id: "1",
+    experiment_name: "anomaly",
+    quick_run: null,
+    run_name: TRACKING_TRIAL_A,
+    run_state: "finished",
+    lifecycle: "active",
+    started_at: NOW,
+    ended_at: NOW,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+export function trackingRuns(
+  items: TrackingRunItem[] | null = [
+    trackingRun(),
+    trackingRun({ run_id: TRACKING_RUN_B, run_name: "text-sha256:fedcba9876543210", run_state: "running", started_at: null, ended_at: null }),
+  ],
+  over: Partial<TrackingRuns> = {},
+): TrackingRuns {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    ...(items === null ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const } : paged(items.length)),
+    refused: items === null ? notMeasured("refused", "unavailable") : measured("refused", items.filter((i) => i.integrity !== "ok").length),
+    store: items === null ? "unreadable" : "present",
+    problem: items === null ? "corrupt_db" : null,
+    experiment: "1",
+    items,
+    ...over,
+  };
+}
+
+export function trackingVersion(over: Partial<TrackingVersionItem> = {}): TrackingVersionItem {
+  return {
+    model_name: "anomaly-iforest",
+    version: 2,
+    integrity: "ok",
+    stage: "none",
+    version_state: "ready",
+    run_id: TRACKING_RUN_A,
+    aliases: ["live"],
+    aliases_more: false,
+    tags: [
+      { tag_name: "factory.candidate_key", setting: TRACKING_TRIAL_A, value_kind: "word" },
+      { tag_name: "model_dir", setting: "iforest", value_kind: "word" },
+    ],
+    hidden_tag_count: 1,
+    created_at: NOW,
+    updated_at: NOW,
+    ...over,
+  };
+}
+
+export function trackingModel(over: Partial<TrackingModelItem> = {}): TrackingModelItem {
+  return {
+    model_name: "anomaly-iforest",
+    integrity: "ok",
+    case: "anomaly",
+    version_count: measured("version_count", 2),
+    versions: [trackingVersion(), trackingVersion({ version: 1, aliases: [], hidden_tag_count: 0, run_id: null })],
+    versions_more: false,
+    created_at: NOW,
+    updated_at: NOW,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+export function trackingModels(items: TrackingModelItem[] | null = [trackingModel()], over: Partial<TrackingModels> = {}): TrackingModels {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    ...(items === null ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const } : paged(items.length)),
+    refused: items === null ? notMeasured("refused", "unavailable") : measured("refused", items.filter((i) => i.integrity !== "ok").length),
+    store: items === null ? "refused" : "present",
+    problem: items === null ? "symlink_in_path" : null,
+    items,
+    ...over,
+  };
+}
+
+const OPTIMISTIC_NOTE = "dev or valid value of the tracking store: optimistic after selection";
+
+/** A metric with one point (a value, never a trend). */
+export function trackingMetric(over: Partial<TrackingMetricItem> = {}): TrackingMetricItem {
+  return {
+    metric_name: "dev.average_precision",
+    optimistic: true,
+    recorded: "finite",
+    latest: measured("metric_value", 0.8123456, "dev_metric", { note: OPTIMISTIC_NOTE }),
+    point_count: measured("point_count", 1),
+    points: [],
+    points_state: "too_few",
+    points_more: false,
+    ...over,
+  };
+}
+
+/** A metric with three recorded points, one of them not a number. */
+export function trackingSeries(over: Partial<TrackingMetricItem> = {}): TrackingMetricItem {
+  return trackingMetric({
+    metric_name: "fit.last_batch_loss",
+    optimistic: false,
+    latest: measured("metric_value", 0.2512345, "value"),
+    point_count: measured("point_count", 3),
+    points: [
+      { step: 0, at: NOW, recorded: "finite", reading: measured("metric_value", 0.7512345, "value") },
+      { step: 1, at: null, recorded: "nan", reading: notMeasured("metric_value", "unknown", "value") },
+      { step: 2, at: NOW, recorded: "finite", reading: measured("metric_value", 0.2512345, "value") },
+    ],
+    points_state: "listed",
+    ...over,
+  });
+}
+
+export function trackingRunDetail(over: Partial<TrackingRunDetail> = {}): TrackingRunDetail {
+  return {
+    ...detailHeader,
+    item: trackingRun(),
+    experiment: trackingExperiment(),
+    params: [
+      { param_name: "hp.learning_rate", setting: 0.00001, value_kind: "number" },
+      { param_name: "family", setting: "isolation_forest", value_kind: "word" },
+      { param_name: "code_digest", setting: DIGEST_A, value_kind: "digest" },
+      { param_name: "training_cutoff", setting: "text-sha256:0123456789abcdef", value_kind: "withheld" },
+      { param_name: "seed", setting: null, value_kind: "unreadable" },
+    ],
+    params_more: false,
+    hidden_params: measured("hidden_params", 2),
+    tags: [
+      { tag_name: "factory.case_id", setting: "anomaly", value_kind: "word" },
+      { tag_name: "factory.trial_key", setting: TRACKING_TRIAL_A, value_kind: "word" },
+    ],
+    tags_more: false,
+    hidden_tags: measured("hidden_tags", 1),
+    metrics: [
+      trackingMetric(),
+      trackingSeries(),
+      trackingMetric({ metric_name: "dev.recall_at_alert_rate", recorded: "positive_infinity", latest: notMeasured("metric_value", "unknown", "dev_metric") }),
+    ],
+    metrics_more: false,
+    hidden_metrics: measured("hidden_metrics", 0),
+    versions: [trackingVersion()],
+    versions_more: false,
+    ...over,
+  };
+}
+
+/** The final run of a quick run: it links back to the Quick detail and says dev only. */
+export function quickTrackingRunDetail(): TrackingRunDetail {
+  return trackingRunDetail({
+    item: trackingRun({ run_id: TRACKING_RUN_Q, experiment_id: "2", experiment_name: `quick/${QUICK_RUN_A}`, quick_run: QUICK_RUN_A, run_name: `quick-${QUICK_RUN_A}-final` }),
+    experiment: quickExperiment(),
+    params: [{ param_name: "model", setting: "final", value_kind: "word" }],
+    tags: [{ tag_name: "quick", setting: "1", value_kind: "number" }],
+    metrics: [trackingMetric({ metric_name: "test_average_precision", optimistic: false, latest: measured("metric_value", 0.6123456, "score") })],
+    versions: [],
+  });
 }
 
 /**
@@ -742,6 +1436,7 @@ export function linkWorld(): Routes {
     "GET /api/development": ok(loops([loopItem(), loopItem({ loop_id: "devloop-K01-1", kind: "development", case: null, searched: false })])),
     "GET /api/async-jobs": ok(asyncJobs([asyncJob({ job_id: ASYNC_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" })])),
     "GET /api/batch-jobs": ok(batchJobs([batchJob({ job_id: BATCH_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" })])),
+    "GET /api/quick": ok(quickRuns([quickRun(), runningQuickRun()])),
     "GET /api/overview": ok(overview({ running: [row("row-000000000003", { section: "processes", dimensions: { job_id: JOB_A, case: "anomaly" }, values: [measured("pid", 4242, "pid")] })] })),
     "GET /api/inference": ok(dashboardRows([row("row-0000000000e1", { section: "latency", family: "operational", dimensions: { case: "anomaly", candidate: DIGEST_A, release_id: REL_A }, values: [measured("inference_latency_p95", 12.5, "ms")] })])),
     "GET /api/drift": ok(dashboardRows([row("row-0000000000e2", { section: "drift", family: "quality", dimensions: { case: "anomaly", candidate: DIGEST_A }, values: [measured("verdict", "no_drift", "status")] })])),
@@ -756,9 +1451,28 @@ export function linkWorld(): Routes {
     [`GET /api/pipelines/${WORKFLOW_ID}`]: ok(workflowDetail(flow)),
     [`GET /api/pipelines/${WORKFLOW_ID_B}`]: ok(workflowDetail(flowB, { experiment_loops: [], stage_jobs: [] })),
     [`GET /api/experiments/${REQUEST_A}`]: ok(experimentDetail(REQUEST_A)),
+    [`GET /api/development/${LOOP_A}`]: ok(loopDetail()),
+    [`GET /api/development/${LOOP_B}`]: ok(damagedLoopDetail()),
     [`GET /api/jobs/${JOB_A}`]: ok(jobDetail("ledger")),
     [`GET /api/jobs/${ASYNC_JOB_A}`]: ok(jobDetail("async")),
     [`GET /api/jobs/${BATCH_JOB_A}`]: ok(jobDetail("batch")),
+    [`GET /api/quick/${QUICK_RUN_A}`]: ok(quickDetail(QUICK_RUN_A)),
+    [`GET /api/quick/${QUICK_RUN_B}`]: ok(runningQuickDetail(QUICK_RUN_B)),
+    "GET /api/tracking": ok(trackingExperiments()),
+    "GET /api/tracking/runs": ok(trackingRuns()),
+    "GET /api/tracking/models": ok(trackingModels()),
+    "GET /api/tracking/experiments/1": ok(trackingExperimentDetail()),
+    "GET /api/tracking/experiments/2": ok(trackingExperimentDetail(quickExperiment())),
+    [`GET /api/tracking/runs/${TRACKING_RUN_A}`]: ok(trackingRunDetail()),
+    [`GET /api/tracking/runs/${TRACKING_RUN_B}`]: ok(trackingRunDetail({ item: trackingRun({ run_id: TRACKING_RUN_B }), versions: [] })),
+    "GET /api/evaluations": ok(evaluationReports()),
+    "GET /api/evaluations/intakes": ok(evaluationIntakes()),
+    [`GET /api/evaluations/${REPORT_A}`]: ok(evaluationDetail()),
+    [`GET /api/evaluations/${REPORT_B}`]: ok(evaluationDetail({ item: evaluationItem({ report: REPORT_B, candidate: DIGEST_C, case: "anomaly", model_id: "robust-distance" }) })),
+    [`GET /api/evaluations/${REPORT_REFUSED}`]: ok(evaluationDetail({ item: refusedReport(), contract: null, evaluator: null, data_manifest_digest: null, metrics: null, slices: null, intakes: [], permits: [] })),
+    [`GET /api/devmetrics/${DIGEST_A}`]: ok(devMetrics()),
+    [`GET /api/devmetrics/${DIGEST_B}`]: ok(devMetrics({ candidate: DIGEST_B, dev_state: "none_recorded", items: [] })),
+    [`GET /api/devmetrics/${DIGEST_C}`]: ok(devMetrics({ candidate: DIGEST_C })),
   };
   return world;
 }
@@ -791,9 +1505,10 @@ export function linkWorldScoped(): Routes {
   for (const [key, handler] of Object.entries(world)) {
     const path = key.replace(/^GET /, "");
     const scoped = /^\/api\/(?:cases|candidates|releases|releases\/operations|releases\/permits|releases\/experiments|inference|drift|feedback|review-queue|ledger\/jobs|pipelines|tuning|development|async-jobs|batch-jobs)$/.test(path);
-    const whole = /^\/api\/(?:overview|ledger\/budget)$/.test(path);
+    const whole = /^\/api\/(?:overview|ledger\/budget|quick|tracking|tracking\/runs|tracking\/models)$/.test(path);
+    const evaluations = /^\/api\/evaluations(?:\/intakes)?$/.test(path);
     out[key] =
-      scoped || whole
+      scoped || whole || evaluations
         ? async (call) => {
             const params = new URLSearchParams(call.url.split("?")[1] ?? "");
             const project = (params.get("project") ?? null) as CaseName | null;
@@ -804,6 +1519,192 @@ export function linkWorldScoped(): Routes {
         : handler;
   }
   return out;
+}
+
+// ----------------------------------------------------------------------------- the Evaluations screens (Y33)
+
+export const REPORT_A = `sha256:${"5e".repeat(32)}`;
+export const REPORT_B = `sha256:${"6f".repeat(32)}`;
+export const REPORT_REFUSED = `sha256:${"7a".repeat(32)}`;
+const ACCEPTANCE_NOTE = "acceptance evaluation value: computed by the evaluator on the acceptance split";
+
+export function evaluationMetric(over: Partial<EvaluationMetricItem> = {}): EvaluationMetricItem {
+  return {
+    metric_name: "average_precision",
+    metric_role: "candidate",
+    primary: true,
+    estimate: measured("estimate", 0.41236789, "value", { note: ACCEPTANCE_NOTE }),
+    lower_bound: measured("lower_bound", 0.2512345, "value", { note: ACCEPTANCE_NOTE }),
+    upper_bound: measured("upper_bound", 0.5798765, "value", { note: ACCEPTANCE_NOTE }),
+    sample_count: 1500,
+    ...over,
+  };
+}
+
+export function evaluationItem(over: Partial<EvaluationReportItem> = {}): EvaluationReportItem {
+  return {
+    report: REPORT_A,
+    integrity: "verified",
+    problem: null,
+    candidate: DIGEST_A,
+    candidate_state: "verified",
+    case: "anomaly",
+    model_id: "iforest",
+    baseline: DIGEST_C,
+    verdict: "inconclusive",
+    reason_codes: ["threshold_pending", "slice_too_small", "recomputed"],
+    isolation: "native_logical",
+    contract_state: "found",
+    primary_metric: "average_precision",
+    primary_value: evaluationMetric(),
+    created_at: NOW,
+    ledger_match: "matches",
+    provenance: "ledger_backed",
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+/** A report the console refuses: nothing of its content, only why. */
+export function refusedReport(over: Partial<EvaluationReportItem> = {}): EvaluationReportItem {
+  return {
+    report: REPORT_REFUSED,
+    integrity: "refused",
+    problem: "digest_mismatch",
+    candidate: null,
+    candidate_state: null,
+    case: null,
+    model_id: null,
+    baseline: null,
+    verdict: null,
+    reason_codes: null,
+    isolation: null,
+    contract_state: null,
+    primary_metric: null,
+    primary_value: null,
+    created_at: null,
+    ledger_match: null,
+    provenance: null,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+export function evaluationReports(items: EvaluationReportItem[] | null = [evaluationItem(), refusedReport()], over: Partial<EvaluationReports> = {}): EvaluationReports {
+  return {
+    ...scoped,
+    ...(items === null ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const } : paged(items.length)),
+    scanned: items === null ? notMeasured("scanned", "unavailable") : measured("scanned", items.length),
+    refused: items === null ? notMeasured("refused", "unavailable") : measured("refused", items.filter((i) => i.integrity === "refused").length),
+    truncated: false,
+    truncation_note: null,
+    not_listed: items === null ? null : 0,
+    beyond_window: false,
+    store: items === null ? "refused" : "present",
+    problem: items === null ? "symlink_in_path" : null,
+    items,
+    ...over,
+  };
+}
+
+export function evaluationIntake(over: Partial<EvaluationIntakeItem> = {}): EvaluationIntakeItem {
+  return {
+    intake_id: "eval-0123456789abcdef",
+    candidate: DIGEST_A,
+    case: "anomaly",
+    intake_state: "completed",
+    verdict: "inconclusive",
+    refusal: null,
+    report: REPORT_A,
+    baseline: DIGEST_C,
+    evaluator: DIGEST_B,
+    evaluation_contract: DIGEST_B,
+    holdout_seq: 2,
+    request_seq: 1,
+    attempts: 1,
+    admitted_at: NOW,
+    updated_at: NOW,
+    refused_fields: [],
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+/** A refused admission (no report) and a row with a value that cannot be shown. */
+export function refusedIntake(): EvaluationIntakeItem {
+  return evaluationIntake({ intake_id: "eval-fedcba9876543210", intake_state: "refused", verdict: null, refusal: "predictor_error", report: null, admitted_at: null, refused_fields: ["updated_at"], updated_at: null });
+}
+
+export function evaluationIntakes(items: EvaluationIntakeItem[] | null = [evaluationIntake(), refusedIntake()], over: Partial<EvaluationIntakes> = {}): EvaluationIntakes {
+  return {
+    ...scoped,
+    ...(items === null ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const } : paged(items.length)),
+    refused: items === null ? notMeasured("refused", "unavailable") : measured("refused", items.filter((i) => i.refused_fields.length > 0).length),
+    store: items === null ? "unreadable" : "present",
+    problem: items === null ? "unreadable" : null,
+    items,
+    ...over,
+  };
+}
+
+export function evaluationDetail(over: Partial<EvaluationReportDetail> = {}): EvaluationReportDetail {
+  const item = over.item ?? evaluationItem();
+  return {
+    ...header,
+    contract: { contract_digest: DIGEST_B, contract_state: "found", contract_version: 2, ci_method: "paired_bootstrap", primary_metric: "average_precision" },
+    evaluator: DIGEST_B,
+    data_manifest_digest: DIGEST_C,
+    metrics: [
+      evaluationMetric(),
+      evaluationMetric({ metric_role: "baseline" }),
+      evaluationMetric({ metric_role: "delta", lower_bound: notMeasured("lower_bound", "not_recorded", "value"), sample_count: null }),
+      evaluationMetric({ metric_name: "recall_at_alert_rate", primary: false, estimate: notMeasured("estimate", "not_recorded", "value") }),
+    ],
+    metrics_more: false,
+    slices: [{ slice_name: "type_h", verdict: "inconclusive" }],
+    slices_more: false,
+    intakes: [evaluationIntake()],
+    intakes_more: false,
+    permits: [{ permit_id: "permit-0123456789abcdef", case: "anomaly", candidate: DIGEST_A, issued_at: NOW, refused_fields: [] }],
+    permits_more: false,
+    ...over,
+    item,
+  };
+}
+
+export function devMetrics(over: Partial<CandidateDevMetrics> = {}): CandidateDevMetrics {
+  return {
+    ...header,
+    candidate: DIGEST_A,
+    dev_state: "recorded",
+    problem: null,
+    run_id: TRACKING_RUN_A,
+    run_deleted: false,
+    items: [
+      { metric_name: "dev.average_precision", optimistic: true, recorded: "finite", reading: measured("metric_value", 0.14419066879, "dev_metric", { note: OPTIMISTIC_NOTE }) },
+      { metric_name: "dev.recall_at_alert_rate", optimistic: true, recorded: "nan", reading: notMeasured("metric_value", "unknown", "dev_metric") },
+    ],
+    items_more: false,
+    hidden_metrics: measured("hidden_metrics", 0),
+    ...over,
+  };
+}
+
+/**
+ * The answer as the backend gives it in each state: the run is named whenever a verified candidate names a usable one
+ * (also when the store or the run could not be read), and the values are there only when the run was read.
+ */
+export function devMetricsIn(dev_state: CandidateDevMetrics["dev_state"]): CandidateDevMetrics {
+  const noRun = dev_state === "candidate_not_verified" || dev_state === "no_run_recorded" || dev_state === "run_id_unusable";
+  const read = dev_state === "recorded" || dev_state === "none_recorded";
+  return devMetrics({
+    dev_state,
+    run_id: noRun ? null : TRACKING_RUN_A,
+    run_deleted: read ? false : null,
+    problem: dev_state === "store_refused" ? "symlink_in_path" : dev_state === "store_unreadable" ? "locked" : null,
+    items: dev_state === "recorded" ? devMetrics().items : dev_state === "none_recorded" ? [] : null,
+    hidden_metrics: read ? measured("hidden_metrics", 0) : notMeasured("hidden_metrics", "unavailable"),
+  });
 }
 
 /** A message the screen is expected to show: its key, and the values of its `{name}` placeholders when it has any. */

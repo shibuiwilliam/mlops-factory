@@ -1,0 +1,80 @@
+# Task Y37 — see docs/dev/plan/m12.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y37
+title: Activity（/activity：全実行の時系列）とOverviewの追加
+milestone: M12
+depends_on:
+- Y36
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/**
+- console/src/**
+- console/e2e/**
+- console/openapi.json
+- docs/design/17-management-console.md
+- docs/user/guides/console.md
+- tests/unit/test_y*.py
+- tests/integration/test_y*.py
+- tests/security/test_y*.py
+- tests/unit/test_k07_m9_docs.py
+inputs:
+- docs/dev/plan/m12.md
+- docs/dev/adr/0077-console-visibility.md
+- docs/design/17-management-console.md
+- docs/design/18-quick-modeling.md
+- docs/dev/adr/0073-console-usability.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- src/mlops_factory/console/readmodels/search.py
+- src/mlops_factory/console/schemas.py
+- console/src/routes.tsx
+outputs:
+- Activity（/activity：全実行の時系列）とOverviewの追加の実装・試験・文言（en・ja）・用語集
+acceptance_scenarios:
+- id: Y37-S1
+  description: quick・pipeline・tuning・実験loop・batch・async job・case run・acceptanceを1つの降順の時系列にし（同時刻は安定）、種類ごとの詳細へ型つきリンクで移れる
+  checks:
+  - tests/unit/test_y37_activity.py
+- id: Y37-S2
+  description: Overviewの最近のquick runとMLflow実験の数は、測れないとき未測定と理由を示し、0で描かない
+  checks:
+  - tests/unit/test_y37_activity.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y37_activity.py
+  - tests/unit/test_y02_readmodels.py
+  - tests/unit/test_y04_views.py
+  - tests/unit/test_y13_glossary_sources.py
+  - tests/unit/test_y13_info_chips.py
+  - tests/unit/test_y14_project_scope.py
+  - tests/unit/test_y17_chart_placement.py
+  - tests/unit/test_y18_resource_links.py
+  - tests/unit/test_y19_getting_started.py
+  - tests/unit/test_y26_view_texts.py
+  - tests/unit/test_y27_getting_started_i18n.py
+  - tests/unit/test_y27_glossary_en.py
+  - tests/unit/test_y29_view_texts.py
+  - tests/unit/test_k07_m9_docs.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- ナビに「Activity」を足す（18項目）。case run・acceptanceの記録の出所はこのtaskで確かめる
+- console の登録ファイル（routes.tsx・nav.ts・api・testFixtures・i18n の index・gettingStarted・glossary・chipCoverage・charts/placement・scope.ROUTE_CLASSES）を触るので、Y31〜Y38
+  は直列に行う
+- 書込みの経路（actions.py・security.py・auth.py・routes/operations.py）は変えない。開始の操作は足さない（ADR-0077 決定1）
+- M12のtaskは保護path（evaluation・policy・harness・control・契約・tasks）と受入データを触らない。生のデータの値を表示・保存しない。mlflowをimportしない
+- 2026-11-29に定義（ADR-0077）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/Y37.json

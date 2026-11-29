@@ -206,6 +206,51 @@ def put_batch(paths: FactoryPaths, key: str, case: str, candidate: str, state: s
     )
 
 
+def put_evaluation(paths: FactoryPaths, n: int, case: str, candidate: str) -> None:
+    """(Y33) A published report of the candidate (the owner's own store) and its completed intake row."""
+    from mlops_factory.contracts.manifests import EvaluationReport
+    from mlops_factory.interfaces.evaluation import save_report
+
+    report = save_report(
+        paths,
+        EvaluationReport(
+            schema_version="factory.evaluation/v1",
+            candidate=candidate,
+            evaluation_contract=D["a"],
+            evaluator=D["b"],
+            data_manifest=D["c"],
+            predictions=D["d"],
+            baseline_candidate=None,
+            metrics=[],
+            verdict="inconclusive",
+            reasons=["threshold_pending: not decided"],
+            isolation="native_logical",
+            created_at=T0 + timedelta(minutes=n),
+        ),
+    )
+    raw(
+        paths,
+        "INSERT INTO evaluation_intake(intake_id, candidate, evaluation_contract, case_id, request_id,"
+        " holdout, holdout_seq, request_seq, evaluator, inputs_json, state, report, verdict, admitted_at,"
+        " updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        f"eval-{n:016x}",
+        candidate,
+        D["a"],
+        case,
+        f"req-y14-{n}",
+        f"sha256:{n:064x}",
+        1,
+        1,
+        D["b"],
+        "{}",
+        "completed",
+        report,
+        "inconclusive",
+        (T0 + timedelta(minutes=n)).isoformat(),
+        (T0 + timedelta(minutes=n)).isoformat(),
+    )
+
+
 def wid(case: str, n: int) -> str:
     return f"pipeline-{case}-{n:010d}-{n:010d}-{n:09d}"
 
@@ -386,6 +431,8 @@ def make_world(root: Path) -> World:
     put_batch(paths, "b", "anomaly", cand[("anomaly", "robust-distance")], "running", 2)
     put_batch(paths, "c", "fraud", cand[("fraud", "hgb-weighted")], "completed", 3)
     put_batch(paths, "e", "nlp", cand[("nlp", "tfidf-logreg")], "running", 4)
+    for n, ((case, _model), digest) in enumerate(cand.items(), start=1):
+        put_evaluation(paths, n, case, digest)
 
     store = JobStore.open(paths, limits=JobLimits(max_active_jobs=20, max_active_per_owner=20))
     jobs: dict[str, str] = {}
@@ -526,6 +573,8 @@ PAGED = tuple(
         *GOLDEN_PATHS,
         "/api/ledger/jobs",
         "/api/async-jobs",
+        "/api/evaluations",  # (Y33: no golden digest: the routes are new)
+        "/api/evaluations/intakes",
     )
     if p not in ("/api/cases", "/api/ledger/budget")
 )
@@ -579,6 +628,8 @@ EXPECTED_SCOPE: dict[str, tuple[str, set[str]]] = {
     "/api/development": ("filtered", set()),
     "/api/async-jobs": ("filtered", set()),
     "/api/batch-jobs": ("filtered", set()),
+    "/api/evaluations": ("filtered", set()),  # (Y33)
+    "/api/evaluations/intakes": ("filtered", set()),
 }
 # the routes whose rows that name no case are the section's own (kept, and the section is named)
 CASELESS_KEPT = ("/api/releases", "/api/inference", "/api/drift", "/api/feedback", "/api/review-queue")

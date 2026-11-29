@@ -25,4 +25,7 @@ export const shell: Record<keyof typeof english, string> = {
   "shell.nav.search": "検索",
   "shell.nav.development": "開発",
   "shell.nav.async_jobs": "推論ジョブ",
+  "shell.nav.quick": "クイック",
+  "shell.nav.tracking": "トラッキング",
+  "shell.nav.evaluations": "評価",
 };

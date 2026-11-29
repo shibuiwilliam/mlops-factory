@@ -874,5 +874,251 @@
     "meaning": "The router's route generation (the generation after the switch) that a deploy or rollback operation switched to.",
     "reading": "If it is larger than from_generation, it shows that the route was switched. For an operation that has not completed, not recorded and the reason are shown.",
     "caution": "The generation number is a record of the order of switches; it does not show whether the release is good or bad or whether deployment is allowed."
+  },
+  "metric.test_value": {
+    "term": "Test value",
+    "meaning": "The final model's value of the primary metric on the test split.",
+    "reading": "The test split is used once. A rounded value is shown; the exact value is in the title.",
+    "caution": "A value of one sample; it is biased with a small sample."
+  },
+  "metric.valid_value": {
+    "term": "Valid value (optimistic)",
+    "meaning": "The primary metric on valid for the search-stage model. Optimistic.",
+    "reading": "It is the value the selection used, so it tends to look better than the test value.",
+    "caution": "Do not report it alone as a result."
+  },
+  "metric.dummy_value": {
+    "term": "Dummy baseline value",
+    "meaning": "The value of the primary metric on the test split for the dummy baseline (a trivial prediction).",
+    "reading": "The reference for the comparison with the final model.",
+    "caution": "If the dummy is weak, a better against it is no evidence of a signal."
+  },
+  "metric.linear_value": {
+    "term": "Linear baseline value",
+    "meaning": "The value of the primary metric on the test split for the untuned linear model.",
+    "reading": "The reference for the comparison with the final model.",
+    "caution": "The difference from the final model includes the effect of tuning."
+  },
+  "metric.best_search_value": {
+    "term": "Best search value (optimistic)",
+    "meaning": "The valid value of the best trial of the whole search. Optimistic.",
+    "reading": "A guide to the search result; separate from the test value.",
+    "caution": "It looks better because it was selected."
+  },
+  "metric.best_value": {
+    "term": "Best value of a family (optimistic)",
+    "meaning": "The valid value of the best trial of one model family. Optimistic.",
+    "reading": "A guide for comparing families.",
+    "caution": "It looks better because it was selected."
+  },
+  "metric.difference": {
+    "term": "Paired difference",
+    "meaning": "The paired difference, final minus baseline, on the same resamples.",
+    "reading": "The verdict depends on whether the interval crosses 0.",
+    "caution": "The difference against linear includes the effect of tuning."
+  },
+  "metric.interval_low": {
+    "term": "Interval, lower bound",
+    "meaning": "The lower bound of the confidence interval.",
+    "reading": "The lower end of the interval made from bootstrap resamples.",
+    "caution": "An interval of one sample; it is wide with a small sample."
+  },
+  "metric.interval_high": {
+    "term": "Interval, upper bound",
+    "meaning": "The upper bound of the confidence interval.",
+    "reading": "The upper end of the interval made from bootstrap resamples.",
+    "caution": "An interval of one sample; it is wide with a small sample."
+  },
+  "metric.importance": {
+    "term": "Importance",
+    "meaning": "How much the valid metric drops when a column is permuted.",
+    "reading": "A value of the search-stage model.",
+    "caution": "Not the final model's value, and not an explanation of cause."
+  },
+  "metric.train_count": {
+    "term": "Train rows",
+    "meaning": "The number of train rows.",
+    "reading": "A count after intake.",
+    "caution": "A count only; no row is shown."
+  },
+  "metric.valid_count": {
+    "term": "Valid rows",
+    "meaning": "The number of valid rows.",
+    "reading": "A count after intake.",
+    "caution": "A count only; no row is shown."
+  },
+  "metric.test_count": {
+    "term": "Test rows",
+    "meaning": "The number of test rows.",
+    "reading": "With fewer than 30 the verdict is always inconclusive; under 200, read with care.",
+    "caution": "A count only; no row is shown."
+  },
+  "metric.feature_count": {
+    "term": "Features",
+    "meaning": "The number of features.",
+    "reading": "The total made from the source columns.",
+    "caution": "No name or value is shown."
+  },
+  "metric.trials_requested": {
+    "term": "Trials requested",
+    "meaning": "The number of trials requested.",
+    "reading": "The total over all families.",
+    "caution": "Separate from the number completed."
+  },
+  "metric.trials_completed": {
+    "term": "Trials completed",
+    "meaning": "The number of trials completed.",
+    "reading": "The total over all families.",
+    "caution": "It can be fewer than requested."
+  },
+  "metric.trials_failed": {
+    "term": "Trials failed",
+    "meaning": "The number of trials that failed.",
+    "reading": "The total over all families.",
+    "caution": "No failure text is shown."
+  },
+  "metric.run_count": {
+    "term": "run count",
+    "meaning": "The number of active runs of an experiment.",
+    "reading": "Read it on the experiment's row.",
+    "caution": "Deleted runs are not included."
+  },
+  "metric.deleted_run_count": {
+    "term": "deleted run count",
+    "meaning": "The number of deleted runs of an experiment.",
+    "reading": "Read it apart from the active runs.",
+    "caution": "A deleted run can still be in the record."
+  },
+  "metric.version_count": {
+    "term": "version count",
+    "meaning": "The number of versions of a registered model.",
+    "reading": "Only the newest versions are listed.",
+    "caution": "It is not a count of deployments."
+  },
+  "metric.metric_value": {
+    "term": "metric value",
+    "meaning": "A metric value recorded in MLflow.",
+    "reading": "Read what it is from the name column.",
+    "caution": "Dev and valid values are optimistic and are not acceptance values."
+  },
+  "metric.point_count": {
+    "term": "point count",
+    "meaning": "The number of recorded points of a metric.",
+    "reading": "With 2 or more there is a table.",
+    "caution": "It is not a sample size."
+  },
+  "metric.hidden_params": {
+    "term": "hidden params",
+    "meaning": "The number of parameter names that are not shown.",
+    "reading": "It counts names off the list.",
+    "caution": "When the read was cut it is not measured."
+  },
+  "metric.hidden_tags": {
+    "term": "hidden tags",
+    "meaning": "The number of tag names that are not shown.",
+    "reading": "Tags that MLflow adds are counted too.",
+    "caution": "When the read was cut it is not measured."
+  },
+  "metric.hidden_metrics": {
+    "term": "hidden metrics",
+    "meaning": "The number of metric names that are not shown.",
+    "reading": "It counts names off the list.",
+    "caution": "When the read was cut it is not measured."
+  },
+  "metric.estimate": {
+    "term": "estimate",
+    "meaning": "A metric value computed on the acceptance split.",
+    "reading": "Read it with its interval.",
+    "caution": "It is not a dev value."
+  },
+  "metric.lower_bound": {
+    "term": "lower bound",
+    "meaning": "The lower end of the recorded interval.",
+    "reading": "Read it with the value.",
+    "caution": "When none is recorded it is not measured."
+  },
+  "metric.upper_bound": {
+    "term": "upper bound",
+    "meaning": "The upper end of the recorded interval.",
+    "reading": "Read it with the value.",
+    "caution": "When none is recorded it is not measured."
+  },
+  "metric.min_effect": {
+    "term": "min_effect",
+    "meaning": "The smallest change of the primary metric a hypothesis predicts, in the metric's unit.",
+    "reading": "Compare it with the interval of the difference. A value outside what the console shows is refused.",
+    "caution": "It is a prediction, not a measurement."
+  },
+  "metric.loop_dev_value": {
+    "term": "loop_dev_value",
+    "meaning": "The dev primary metric of a trial, as the loop recorded it.",
+    "reading": "Read it with its interval.",
+    "caution": "After selection a dev value is optimistic; it is not an acceptance result."
+  },
+  "metric.loop_dev_lower_bound": {
+    "term": "loop_dev_lower_bound",
+    "meaning": "The lower bound of the interval of a dev value.",
+    "reading": "The evaluation contract decides the method and level of the interval.",
+    "caution": "It is a dev interval, not an acceptance interval."
+  },
+  "metric.loop_dev_upper_bound": {
+    "term": "loop_dev_upper_bound",
+    "meaning": "The upper bound of the interval of a dev value.",
+    "reading": "The evaluation contract decides the method and level of the interval.",
+    "caution": "It is a dev interval, not an acceptance interval."
+  },
+  "metric.loop_incumbent_value": {
+    "term": "loop_incumbent_value",
+    "meaning": "The dev value of the incumbent at the time of the comparison.",
+    "reading": "The two are compared on the same resampled rows.",
+    "caution": "It is a dev value, and the incumbent can change with a later trial."
+  },
+  "metric.loop_delta": {
+    "term": "loop_delta",
+    "meaning": "The dev difference from the incumbent; positive means better.",
+    "reading": "Read it with its interval and the adoption threshold.",
+    "caution": "It is a dev difference, not an acceptance value."
+  },
+  "metric.loop_delta_lower_bound": {
+    "term": "loop_delta_lower_bound",
+    "meaning": "The lower bound of the interval of the difference.",
+    "reading": "It is read against the adoption threshold: a trial is adopted when this bound is above it.",
+    "caution": "It is a comparison of dev intervals."
+  },
+  "metric.loop_delta_upper_bound": {
+    "term": "loop_delta_upper_bound",
+    "meaning": "The upper bound of the interval of the difference.",
+    "reading": "When it does not reach the predicted minimum effect, the hypothesis is refuted.",
+    "caution": "It is a comparison of dev intervals."
+  },
+  "metric.loop_adopt_threshold": {
+    "term": "loop_adopt_threshold",
+    "meaning": "A trial is adopted when the lower bound of the difference is above this threshold.",
+    "reading": "It is 0 when the evaluation contract has not decided a minimum improvement.",
+    "caution": "It is a criterion people own; the console does not change it."
+  },
+  "metric.loop_dev_row_count": {
+    "term": "loop_dev_row_count",
+    "meaning": "The number of dev rows of the starting measurement.",
+    "reading": "A count only; no row is shown.",
+    "caution": "A count is not a judgement that it is enough."
+  },
+  "metric.unreadable_events": {
+    "term": "unreadable_events",
+    "meaning": "How many events of this loop cannot be read or used.",
+    "reading": "When it is not 0, the counts that rest on them are refused and a proposal with no outcome is unknown.",
+    "caution": "The reason is not shown."
+  },
+  "metric.iteration_count": {
+    "term": "iteration_count",
+    "meaning": "How many proposals the loop stored, including requests to stop and points of a search.",
+    "reading": "The list holds the newest up to a limit; how many are left out is said.",
+    "caution": "When an event cannot be read the number cannot be trusted and is refused."
+  },
+  "metric.withheld_values": {
+    "term": "withheld_values",
+    "meaning": "How many values, ranges and seeds of the search are left out: a name that is not tunable, a value outside its bounds, or a seed too long to show.",
+    "reading": "0 means nothing was left out.",
+    "caution": "The values left out are not shown."
   }
 }

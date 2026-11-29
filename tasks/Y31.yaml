@@ -1,0 +1,89 @@
+# Task Y31 — see docs/dev/plan/m12.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y31
+title: Quick（/quick・/quick/:run）：backend・views・i18n・用語集・試験
+milestone: M12
+depends_on:
+- H15
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/**
+- console/src/**
+- console/e2e/**
+- console/openapi.json
+- docs/design/17-management-console.md
+- docs/user/guides/console.md
+- tests/unit/test_y*.py
+- tests/integration/test_y*.py
+- tests/security/test_y*.py
+- tests/unit/test_k07_m9_docs.py
+inputs:
+- docs/dev/plan/m12.md
+- docs/dev/adr/0077-console-visibility.md
+- docs/design/17-management-console.md
+- docs/design/18-quick-modeling.md
+- docs/dev/adr/0073-console-usability.md
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+- src/mlops_factory/console/readmodels/search.py
+- src/mlops_factory/console/schemas.py
+- console/src/routes.tsx
+outputs:
+- Quick（/quick・/quick/:run）：backend・views・i18n・用語集・試験の実装・試験・文言（en・ja）・用語集
+acceptance_scenarios:
+- id: Y31-S1
+  description: /api/quick と /api/quick/{run} が、manifest.json と summary.json だけを読み（request.json・steps・frame・モデルを開かない）、run
+    id は {YYYYMMDD}-{UUID} の形だけを受け、未知の項目を拒否する
+  checks:
+  - tests/unit/test_y31_quick_console.py
+- id: Y31-S2
+  description: 表示の規則（丸め・日時・楽観的）。判定は4語で、合格・配備可・因果の語が無く、dev onlyの注記と実行コマンドの文字列（実行はしない）が出る。fixtureのquick runを一覧・詳細で描く
+  checks:
+  - tests/integration/test_y31_quick_console.py
+- id: Y31-S3
+  description: summaryの列名・クラス名はvocabularyの形だけを出し、canaryが応答・画面に出ない
+  checks:
+  - tests/security/test_y31_quick_console_security.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y31_quick_console.py
+  - tests/integration/test_y31_quick_console.py
+  - tests/security/test_y31_quick_console_security.py
+  - tests/unit/test_y02_readmodels.py
+  - tests/unit/test_y04_views.py
+  - tests/unit/test_y13_glossary_sources.py
+  - tests/unit/test_y13_info_chips.py
+  - tests/unit/test_y14_project_scope.py
+  - tests/unit/test_y17_chart_placement.py
+  - tests/unit/test_y18_resource_links.py
+  - tests/unit/test_y19_getting_started.py
+  - tests/unit/test_y26_view_texts.py
+  - tests/unit/test_y27_getting_started_i18n.py
+  - tests/unit/test_y27_glossary_en.py
+  - tests/unit/test_y29_view_texts.py
+  - tests/unit/test_k07_m9_docs.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 最初の画面なので、vocabulary（PATH_WORDS・run idの形・台帳entity quick_run）・scope class（一覧global・詳細by_id）・ナビ13→14とGetting Startedの件数の波及（gettingStarted/i18n.test.tsxの13・test_y19の>=13・console.mdの「ナビは
+  N 項目」）を担当する
+- summary.jsonは検査を通した列名・クラス名だけを表示に渡す。manifestはdigest付きの包みを検査する
+- console の登録ファイル（routes.tsx・nav.ts・api・testFixtures・i18n の index・gettingStarted・glossary・chipCoverage・charts/placement・scope.ROUTE_CLASSES）を触るので、Y31〜Y38
+  は直列に行う
+- 書込みの経路（actions.py・security.py・auth.py・routes/operations.py）は変えない。開始の操作は足さない（ADR-0077 決定1）
+- M12のtaskは保護path（evaluation・policy・harness・control・契約・tasks）と受入データを触らない。生のデータの値を表示・保存しない。mlflowをimportしない
+- 2026-11-29に定義（ADR-0077）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/Y31.json

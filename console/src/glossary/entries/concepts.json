@@ -912,5 +912,275 @@
       "doc": "docs/design/17-management-console.md",
       "heading": "3. 画面"
     }
+  },
+  "concept.quick_run": {
+    "term": "Quick run",
+    "meaning": "quick のコマンド（run）が1回行った実行。専用のディレクトリ、MLflow の実験、台帳の監査イベント、レポートを持つ。",
+    "reading": "idは {YYYYMMDD}-{UUID} の形。実行どうしは互いに独立で、1つを消しても他に影響しない。",
+    "caution": "6ケースの受入評価とは別の、devの評価だけの実行。受入・permit・配備には接続しない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "1. 目的と位置づけ"
+    }
+  },
+  "concept.quick_steps": {
+    "term": "Steps",
+    "meaning": "quick の実行を構成する10の手順（intake・profile・split・screen・features・baseline・tune・final・record・report）と、それぞれの状態。",
+    "reading": "完了した手順は done、失敗は failed、まだなら pending。再開では done の手順を飛ばす。",
+    "caution": "manifest の記録で、いま実行中かどうかの確認ではない。running の run は途中までしか done にならない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.1 全体"
+    }
+  },
+  "concept.quick_split": {
+    "term": "Split and counts",
+    "meaning": "データを train・valid・test に分けた結果と、特徴量の数。件数だけで、行は表示しない。",
+    "reading": "分割の方法（時間順・グループ・層化・無作為）と、各部分の行数が出る。",
+    "caution": "件数は取り込んだ後の行の数。test が小さいと判定は inconclusive になりやすい。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.5 split（分割。quick 専用）"
+    }
+  },
+  "concept.quick_search": {
+    "term": "Search",
+    "meaning": "Optuna による探索の件数と、モデルの族ごとの trial の割当・完了・失敗。",
+    "reading": "族ごとの valid の最良の値は、探索で選んだ値で、楽観的に表示される。",
+    "caution": "valid の値は選んだこと自体で良く見える。成果として単独で報告せず、test の値と区間で読む。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.9 tune（ハイパーパラメータ探索）"
+    }
+  },
+  "concept.quick_comparison": {
+    "term": "Comparison with the baselines",
+    "meaning": "調整した最終モデルと、dummy・linear との対の差（同じ再標本での差）、その区間、区間だけで決まる判定。",
+    "reading": "判定は better・worse・no_detectable_difference・inconclusive の4語。区間が0をまたげば差は検出できない。",
+    "caution": "linear との差は、調整の差も含む。区間は1つの標本の bootstrap で、標本が小さいと偽りの better も起こる。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "6.2 信頼区間と対の差"
+    }
+  },
+  "concept.quick_warnings": {
+    "term": "Warnings",
+    "meaning": "実行を止めない警告の理由コード（例：small_data・booster_unavailable・family_skipped_budget）と、あれば件数。",
+    "reading": "どの手順で出たかが付く。列は残したまま、読む側の注意を促す。",
+    "caution": "警告は結果を取り消すものではない。コードだけを示し、データの値は含まない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.12 理由コードと警告の一覧"
+    }
+  },
+  "concept.quick_importance": {
+    "term": "Feature importance",
+    "meaning": "元の列ごとの重要度（valid での置換）。探索の段階のモデル（train だけで学習）の値。",
+    "reading": "値が大きい列ほど、そのモデルの予測への寄与が大きい。",
+    "caution": "最終のモデルの重要度ではなく、原因を示すものでもない。列名は検査を通した名前だけを出す。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.10 final（最終の評価。test は1回だけ）"
+    }
+  },
+  "concept.quick_classes": {
+    "term": "Target classes",
+    "meaning": "分類の test でのクラスごとの件数（support・予測した数・正しく当てた数）。",
+    "reading": "クラスが20以下、各ラベルが40文字以下で、英数字・_・.・-・空白だけのときにラベルを出す。",
+    "caution": "条件を満たさないラベルは marker で表示する。件数だけで、行は表示しない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.4.2 目的変数のクラスのラベルの出力"
+    }
+  },
+  "concept.quick_model": {
+    "term": "Model and report",
+    "meaning": "最終モデルの族と digest、レポートの場所、MLflow の実験名。",
+    "reading": "digest は保存したモデルの識別子。レポートは .factory/reports/quick/ の下の、run id を名前にしたディレクトリにある。",
+    "caution": "モデルは dev の評価のためのもので、配備や Registry には登録されない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.10 final（最終の評価。test は1回だけ）"
+    }
+  },
+  "concept.quick_events": {
+    "term": "Ledger audit events",
+    "meaning": "台帳の quick_run の監査イベント（started・step_done・finished・failed・stopped）。",
+    "reading": "種類・時刻と、digest・件数・指標・理由コードだけが載る。",
+    "caution": "イベントは at-least-once で、同じものが2度出ることがある。台帳に job や予算の行は作られない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "8.2 台帳（監査イベントだけ。at-least-once）"
+    }
+  },
+  "concept.quick_commands": {
+    "term": "Commands",
+    "meaning": "この run を実行・再開・再生成するためのコマンド。端末で人が実行する。",
+    "reading": "コンソールは文字列として示すだけで、実行しない。",
+    "caution": "コマンドの実行はコンソールからは始められない。再開できるのは stopped または途中の run だけ。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "3.2 `factory quick run`"
+    }
+  },
+  "concept.tracking_store": {
+    "term": "MLflow store",
+    "meaning": "factory の MLflow の専用データベース（SQLite）。コンソールは読み取り専用で開く。",
+    "reading": "無い・拒否・読めないの3つを区別し、理由を示す。読めないときは件数を0にせず、未測定にする。",
+    "caution": "コンソールは MLflow を読み込まず、書き込みもしない。読み取りの途中で書き込みがあると、次の読み込みで反映される。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "concept.tracking_experiments": {
+    "term": "Experiments",
+    "meaning": "MLflow の実験の一覧。ケースの実験、quick の実行ごとの実験、既定の実験がある。",
+    "reading": "有効な run と削除した run の数を分けて示す。",
+    "caution": "実験は台帳の実体ではなく、Project では絞らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "concept.tracking_runs": {
+    "term": "Runs",
+    "meaning": "実験に記録された run の一覧。1つの試行やベースラインが1つの run になる。",
+    "reading": "開始の新しい順で、ページに分けて表示する。",
+    "caution": "状態は MLflow の記録であり、いま動いているかの確認ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "concept.tracking_registry": {
+    "term": "Model Registry",
+    "meaning": "MLflow の登録モデルと版、ステージと別名（alias）。読むだけ。",
+    "reading": "版ごとに、作った run と版のタグを示す。モデルの名前はケースとモデルの形のときだけ表示する。",
+    "caution": "登録簿の版は固定した候補ではなく、配備の状態も示さない。コンソールからは登録も昇格もできない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "concept.tracking_metrics": {
+    "term": "Run metrics",
+    "meaning": "run に記録された指標の最新の値と、記録した点の数。",
+    "reading": "数でない値や無限大は未測定とし、記録のされ方を言葉で示す。表示は丸め、正確な値は title に残る。",
+    "caution": "dev や valid の値は選択に使った値なので楽観的。1点の値は推移ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "concept.tracking_params": {
+    "term": "Run parameters",
+    "meaning": "run のパラメータのうち、コンソールの一覧に名前があるもの。",
+    "reading": "値は数・真偽・digest・factory の語だけを表示し、それ以外は marker にする。",
+    "caution": "一覧に無い名前は表示せず件数だけを示す。marker は値そのものではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "concept.tracking_tags": {
+    "term": "Tags",
+    "meaning": "run や版のタグのうち、コンソールの一覧に名前があるもの。",
+    "reading": "値の形を名前ごとに確かめ、合わないものは marker にする。",
+    "caution": "path や利用者の名前を持つタグは一覧に入れていない。要求の識別子は人が付ける名前なので marker にする。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "concept.tracking_hidden": {
+    "term": "Names not shown",
+    "meaning": "保管庫にあるが、コンソールの一覧に無い名前の数。",
+    "reading": "名前も値も表示しない。読み取りを途中で切ったときは未測定にする。",
+    "caution": "0でないことは誤りではない。MLflow が自動で付けるタグもここに数える。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "concept.evaluation_reports": {
+    "term": "Evaluation reports",
+    "meaning": "評価器の報告の保管場所にある報告のファイルの一覧。",
+    "reading": "ファイルの名前の digest と内容が一致するものだけ内容を示し、台帳の裏づけの有無を併せて示す。",
+    "caution": "digest の一致は内容だけの確認で、誰が作ったかは示さない。拒否した報告は理由だけを示し、値は示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "concept.evaluation_intakes": {
+    "term": "Acceptance intake rows",
+    "meaning": "制御台帳に記録された、受け付けた受入評価の行。",
+    "reading": "状態、判定、拒否コードを記録のまま示す。",
+    "caution": "拒否の詳細と改善要求の識別子は示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "concept.evaluation_acceptance_values": {
+    "term": "Acceptance values",
+    "meaning": "固定した候補を受入評価の分割で評価して、報告に記録する値。評価器は予測から計算し直す。",
+    "reading": "区間と一緒に読む。dev の値とは分けて示す。",
+    "caution": "評価器が計算した値と示すのは、台帳が裏づける報告だけ。それ以外は誰が計算したか分からない。業務の効果を示す値でもない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "concept.evaluation_metrics": {
+    "term": "Recorded acceptance values",
+    "meaning": "報告に記録された指標の値と区間。",
+    "reading": "対象は候補、比較元、差の3種類。差は正の値が良い方向。",
+    "caution": "値の無い欄は未測定で、0ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "concept.evaluation_slices": {
+    "term": "Slices",
+    "meaning": "評価の契約が決めた部分集合ごとの、記録された判定。",
+    "reading": "名前と判定の語だけを示す。",
+    "caution": "slice の値は示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "concept.candidate_dev_metrics": {
+    "term": "Recorded dev metrics",
+    "meaning": "候補が名指しする追跡の run に記録された dev 指標。",
+    "reading": "指標ごとの最新の記録値を表にする。記録が無いときはその理由を示す。",
+    "caution": "選ぶために使った dev データの値で楽観的。受入評価の値ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "concept.loop_proposal": {
+    "term": "Proposal",
+    "meaning": "実験loopが保存した提案の1つ。仮説、停止の申し出、または探索が引いた点。",
+    "reading": "番号は保存した順。結果は台帳の記録から示す。",
+    "caution": "記録を読めないときは不明と示す。無かったという意味ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "concept.loop_start": {
+    "term": "Starting measurement",
+    "meaning": "loopが始めの parameter で行った dev の測定。trial 0。",
+    "reading": "後の提案の差は、その時点の現行との比較で、開始時との比較とは限らない。",
+    "caution": "dev の値で、受入評価の結果ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
   }
 }

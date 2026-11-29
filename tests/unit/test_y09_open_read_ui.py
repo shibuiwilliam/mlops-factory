@@ -59,6 +59,9 @@ SCREENS = (
     "Search",
     "Development",
     "Inference jobs",
+    "Quick",
+    "Tracking",
+    "Evaluations",
 )
 WRITE_METHODS = (
     "stopKillSwitch",

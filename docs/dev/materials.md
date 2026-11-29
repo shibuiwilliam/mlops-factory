@@ -81,4 +81,5 @@
 |---|---|
 | `.vscode/**` | 端末ごとのeditor設定 |
 | `.idea/**` | 端末ごとのeditor設定 |
+| `blog/**` | 端末ごとの記事の下書き（.gitignore済み。Gitに入れない） |
 | `**/.DS_Store` | macOSのFinder |

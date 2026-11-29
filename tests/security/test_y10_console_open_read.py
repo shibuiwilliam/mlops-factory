@@ -257,6 +257,12 @@ DETAIL_ROUTES = (
     "/api/pipelines/{workflow}",
     "/api/experiments/{request}",
     "/api/jobs/{job}",
+    "/api/quick/{run}",  # (Y31)
+    "/api/tracking/experiments/{experiment}",  # (Y32)
+    "/api/tracking/runs/{mlrun}",
+    "/api/evaluations/{report}",  # (Y33)
+    "/api/devmetrics/{digest}",
+    "/api/development/{loop}",  # (Y34)
 )
 
 
@@ -278,6 +284,21 @@ def detail_ids(stack: Stack) -> dict[str, tuple[str, str, str]]:
         ),
         "/api/experiments/{request}": ("req-y07-forecast", "req-nobody", "Not%20A%20Request"),
         "/api/jobs/{job}": (job, "job-" + "0" * 16, "job-xyz"),
+        "/api/quick/{run}": (
+            stack.project.quick_run,
+            "20261120-00000000-0000-4000-8000-000000000000",
+            "20261120-xyz",
+        ),
+        "/api/tracking/experiments/{experiment}": (stack.project.tracking_experiment, "999999", "abc"),
+        "/api/tracking/runs/{mlrun}": (stack.project.tracking_run, "0" * 32, "abc"),
+        # the Evaluations screens (Y33): a report and a candidate's dev metrics, by digest
+        "/api/evaluations/{report}": (stack.project.reports[0], "sha256:" + "0" * 64, "sha256:xyz"),
+        "/api/devmetrics/{digest}": (stack.project.candidates[0], "sha256:" + "0" * 64, "sha256:xyz"),
+        "/api/development/{loop}": (  # (Y34)
+            "exploop-req-y07-forecast-1",
+            "exploop-req-nobody-1",
+            "devloop-Y05-1",
+        ),
     }
 
 

@@ -514,5 +514,167 @@
     "meaning": "A text input field for searching the glossary.",
     "reading": "Enter characters that are contained in a name, an id or a meaning. Upper and lower case are not distinguished. When emptied, only the number of items is shown.",
     "caution": "The characters entered are used only inside this screen; they are not sent anywhere and are not stored."
+  },
+  "concept.quick_run": {
+    "term": "Quick run",
+    "meaning": "One execution of factory quick run. It has its own directory, MLflow experiment, ledger audit events and report.",
+    "reading": "The id has the form {YYYYMMDD}-{UUID}. Runs are independent of each other: removing one does not affect another.",
+    "caution": "A dev-only evaluation, separate from the acceptance evaluation of the six cases. It is not connected to acceptance, permits or deployment."
+  },
+  "concept.quick_steps": {
+    "term": "Steps",
+    "meaning": "The ten steps of a quick run (intake, profile, split, screen, features, baseline, tune, final, record, report) and the state of each.",
+    "reading": "A finished step is done, a failed one is failed, one not reached is pending. A resume skips the done steps.",
+    "caution": "This is what the manifest records, not a check that the run is alive. A running run has only some steps done."
+  },
+  "concept.quick_split": {
+    "term": "Split and counts",
+    "meaning": "How the data was divided into train, valid and test, and the number of features. Counts only; no row is shown.",
+    "reading": "The split method (time, group, stratified or random) and the number of rows of each part are shown.",
+    "caution": "Counts are of the rows after intake. With a small test part the verdict is often inconclusive."
+  },
+  "concept.quick_search": {
+    "term": "Search",
+    "meaning": "The number of trials of the Optuna search, and the allocation, completions and failures per model family.",
+    "reading": "The best valid value of a family is a value the search chose by, and is marked optimistic.",
+    "caution": "A valid value looks better because it was selected. Do not report it alone; read the test value and its interval."
+  },
+  "concept.quick_comparison": {
+    "term": "Comparison with the baselines",
+    "meaning": "The paired difference between the tuned final model and the dummy and linear baselines (on the same resamples), its interval, and the verdict the interval alone gives.",
+    "reading": "The verdict is one of four words: better, worse, no_detectable_difference, inconclusive. An interval across 0 means no detectable difference.",
+    "caution": "The difference against linear includes the effect of tuning. The interval is a bootstrap of one sample; with a small sample a false better can occur."
+  },
+  "concept.quick_warnings": {
+    "term": "Warnings",
+    "meaning": "Reason codes of warnings that do not stop a run (for example small_data, booster_unavailable, family_skipped_budget), with a count when there is one.",
+    "reading": "The step that raised each is shown. The columns stay; the warning asks the reader to take care.",
+    "caution": "A warning does not cancel the result. Only the code is shown; it holds no data value."
+  },
+  "concept.quick_importance": {
+    "term": "Feature importance",
+    "meaning": "The importance of each source column (permutation on valid) for the search-stage model, which was fitted on the train rows only.",
+    "reading": "A column with a larger value contributes more to that model's predictions.",
+    "caution": "It is not the final model's importance and not an explanation of cause. Only column names that meet the check are shown."
+  },
+  "concept.quick_classes": {
+    "term": "Target classes",
+    "meaning": "Per-class counts of a classification test (support, predicted, true positive).",
+    "reading": "The label is shown only when there are at most 20 classes and each label has at most 40 characters of letters, digits, _, ., - and spaces.",
+    "caution": "A label that does not meet the condition is shown as a marker. Counts only; no row is shown."
+  },
+  "concept.quick_model": {
+    "term": "Model and report",
+    "meaning": "The family and digest of the final model, where the report is, and the MLflow experiment name.",
+    "reading": "The digest identifies the saved model. The report is at .factory/reports/quick/ in the directory named by the run id.",
+    "caution": "The model is for the dev evaluation only; it is not deployed or registered."
+  },
+  "concept.quick_events": {
+    "term": "Ledger audit events",
+    "meaning": "The quick_run audit events of the ledger (started, step_done, finished, failed, stopped).",
+    "reading": "Only the kind, the time and a digest, counts, a metric or a reason code are shown.",
+    "caution": "Events are at-least-once, so one may appear twice. No job or budget row is made in the ledger."
+  },
+  "concept.quick_commands": {
+    "term": "Commands",
+    "meaning": "Commands to run, resume or rebuild the report of this run, to be run in a terminal by a person.",
+    "reading": "The console shows them as text only and never runs them.",
+    "caution": "A run cannot be started from the console. Only a stopped or interrupted run can be resumed."
+  },
+  "concept.tracking_store": {
+    "term": "MLflow store",
+    "meaning": "The factory's own MLflow database (SQLite). The console opens it read-only.",
+    "reading": "Missing, refused and unreadable are told apart, with a reason. When it cannot be read, counts are not measured, never 0.",
+    "caution": "The console does not load MLflow and writes nothing. A write made during a read shows at the next read."
+  },
+  "concept.tracking_experiments": {
+    "term": "Experiments",
+    "meaning": "The list of MLflow experiments: one per case, one per quick run, and the default one.",
+    "reading": "The counts of active runs and of deleted runs are shown apart.",
+    "caution": "An experiment is not a ledger entity and is not filtered by Project."
+  },
+  "concept.tracking_runs": {
+    "term": "Runs",
+    "meaning": "The runs recorded in an experiment. A trial or a baseline is one run.",
+    "reading": "Listed newest start first, in pages.",
+    "caution": "The state is what MLflow recorded, not a check that something runs now."
+  },
+  "concept.tracking_registry": {
+    "term": "Model Registry",
+    "meaning": "The registered models of MLflow, their versions, stages and aliases. Read only.",
+    "reading": "Each version shows the run it was made from and its tags. A model name is shown only in the form of a case and a model.",
+    "caution": "A registry version is not a frozen candidate and does not show a deployment state. Nothing can be registered or moved from the console."
+  },
+  "concept.tracking_metrics": {
+    "term": "Run metrics",
+    "meaning": "The latest value of each metric recorded for the run, and how many points were recorded.",
+    "reading": "A value that is not a number, or infinite, is not measured and says how it was recorded. Numbers are rounded, with the exact value in the title.",
+    "caution": "Dev and valid values were used to choose, so they are optimistic. One point is not a trend."
+  },
+  "concept.tracking_params": {
+    "term": "Run parameters",
+    "meaning": "The parameters of the run whose names are on the console's list.",
+    "reading": "A value is shown only if it is a number, a boolean, a digest or a word of the factory; anything else is a marker.",
+    "caution": "A name that is not on the list is not shown, only counted. A marker is not the value."
+  },
+  "concept.tracking_tags": {
+    "term": "Tags",
+    "meaning": "The tags of a run or a version whose names are on the console's list.",
+    "reading": "Each value is checked against the shape its name expects; one that does not fit is a marker.",
+    "caution": "Tags that hold a path or a user are not on the list. A request id is a name a person chose, so it is a marker."
+  },
+  "concept.tracking_hidden": {
+    "term": "Names not shown",
+    "meaning": "How many stored names are not on the console's list.",
+    "reading": "Neither the name nor the value is shown. When the read was cut, the count is not measured.",
+    "caution": "A count above 0 is not an error: tags that MLflow adds by itself are counted here."
+  },
+  "concept.evaluation_reports": {
+    "term": "Evaluation reports",
+    "meaning": "The list of the report files in the evaluator's report store.",
+    "reading": "Only a report whose content matches the digest of its file name shows its content, with whether the ledger backs it.",
+    "caution": "A matching digest checks the content only, not who made the file. A refused report shows only why, and no value."
+  },
+  "concept.evaluation_intakes": {
+    "term": "Acceptance intake rows",
+    "meaning": "The rows of the control ledger for the admitted acceptance evaluations.",
+    "reading": "State, verdict and refusal code are shown as recorded.",
+    "caution": "The detail of a refusal and the id of the improvement request are not shown."
+  },
+  "concept.evaluation_acceptance_values": {
+    "term": "Acceptance values",
+    "meaning": "The values a report records for a frozen candidate on the acceptance split. The evaluator recomputes them from predictions.",
+    "reading": "Read them with their intervals. They are shown apart from dev values.",
+    "caution": "They are said to be the evaluator's values only where the ledger backs the report; otherwise who computed them is not known. They are not a business effect."
+  },
+  "concept.evaluation_metrics": {
+    "term": "Recorded acceptance values",
+    "meaning": "The metric values and intervals recorded in a report.",
+    "reading": "A value is of the candidate, of the baseline, or their difference, where positive means better.",
+    "caution": "A value the report does not hold is not measured, not 0."
+  },
+  "concept.evaluation_slices": {
+    "term": "Slices",
+    "meaning": "The recorded verdict for each part of the rows that the evaluation contract names.",
+    "reading": "Only the name and the verdict word are shown.",
+    "caution": "The values of a slice are not shown."
+  },
+  "concept.candidate_dev_metrics": {
+    "term": "Recorded dev metrics",
+    "meaning": "The dev metrics recorded in the tracking run that a candidate names.",
+    "reading": "The latest recorded value of each metric is in a table. When none is recorded, the reason is shown.",
+    "caution": "They are values on dev data used for choosing, so they are optimistic. They are not acceptance values."
+  },
+  "concept.loop_proposal": {
+    "term": "Proposal",
+    "meaning": "One proposal the experiment loop stored: a hypothesis, a request to stop, or a point drawn by the search.",
+    "reading": "The number is the order of storing. What became of it is shown from the ledger's record.",
+    "caution": "When the record cannot be read it is shown as unknown, which does not mean that nothing happened."
+  },
+  "concept.loop_start": {
+    "term": "Starting measurement",
+    "meaning": "The dev measurement of the parameters the loop started from: trial 0.",
+    "reading": "A later proposal's difference is against the incumbent of that time, which need not be the starting one.",
+    "caution": "It is a dev value, not an acceptance result."
   }
 }

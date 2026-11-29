@@ -13,9 +13,40 @@ import {
   candidateItem,
   candidates,
   dashboardRows,
+  REPORT_A,
+  REPORT_REFUSED,
+  devMetrics,
+  evaluationIntake,
+  evaluationIntakes,
+  evaluationItem,
+  evaluationReports,
+  refusedIntake,
+  refusedReport,
   ASYNC_JOB_A,
   BATCH_JOB_A,
   JOB_A,
+  LOOP_A,
+  LOOP_B,
+  QUICK_RUN_A,
+  QUICK_RUN_B,
+  QUICK_RUN_C,
+  quickRun,
+  quickRuns,
+  runningQuickRun,
+  unreadableQuickDetail,
+  unreadableQuickRun,
+  TRACKING_RUN_A,
+  TRACKING_RUN_Q,
+  quickExperiment,
+  quickTrackingRunDetail,
+  trackingExperimentDetail,
+  trackingExperiments,
+  trackingMetric,
+  trackingModel,
+  trackingModels,
+  trackingRunDetail,
+  trackingVersion,
+  unreadableExperiment,
   PERMIT_A,
   REL_A,
   REL_B,
@@ -188,10 +219,50 @@ const RICH: Routes = {
   "GET /api/development": () => json(200, loops([loopItem(), loopItem({ loop_id: "devloop-1", kind: "development", status: "fixing", case: null, searched: false }), loopItem({ loop_id: "devloop-2", status: "waiting_human" })])),
   "GET /api/async-jobs": () => json(200, asyncJobs([asyncJob(), asyncJob({ job_id: "ij-0000000002-0000000002-000000002", status: "expired" })])),
   "GET /api/batch-jobs": () => json(200, batchJobs([batchJob(), batchJob({ job_id: `bj-${"b".repeat(16)}`, status: "tolerance_exceeded" })])),
+  // every state of a quick run (Y31): finished with verdicts, running, stopped before its report, a refused one
+  "GET /api/quick": () =>
+    json(200, quickRuns([
+      quickRun({ verdict_vs_dummy: "better", verdict_vs_linear: "worse" }),
+      runningQuickRun(),
+      quickRun({ run_id: "20261122-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10", run_state: "stopped", reason: "kill_switch_set", summary_state: "absent", task: null, primary_metric: null, verdict_vs_dummy: null, verdict_vs_linear: null }),
+      unreadableQuickRun(),
+    ])),
+  [`GET /api/quick/${QUICK_RUN_C}`]: () => json(200, unreadableQuickDetail(QUICK_RUN_C)),
+  // the Tracking screens (Y32): every kind of experiment, a refused one, versions with and without aliases and tags
+  "GET /api/tracking": () => json(200, trackingExperiments([quickExperiment(), unreadableExperiment()])),
+  "GET /api/tracking/models": () =>
+    json(200, trackingModels([
+      trackingModel({ versions: [trackingVersion(), trackingVersion({ version: 1, aliases: null, tags: null })], versions_more: true }),
+      trackingModel({ model_name: "fraud-xgboost", case: "fraud", versions: null, version_count: refused("version_count") }),
+    ])),
+  "GET /api/tracking/experiments/9": () => json(200, trackingExperimentDetail(unreadableExperiment())),
+  [`GET /api/tracking/runs/${TRACKING_RUN_A}`]: () =>
+    json(200, trackingRunDetail({
+      metrics: [
+        ...(trackingRunDetail().metrics ?? []),
+        trackingMetric({ metric_name: "dev.f1", recorded: "unreadable", latest: refused("metric_value", "unreadable", "dev_metric") }),
+      ],
+      metrics_more: true,
+    })),
+  [`GET /api/tracking/runs/${TRACKING_RUN_Q}`]: () => json(200, quickTrackingRunDetail()),
+  // the Evaluations screens (Y33): every verdict word, a refused report and intake rows of every state
+  "GET /api/evaluations": () =>
+    json(200, evaluationReports([
+      evaluationItem(),
+      evaluationItem({ report: `sha256:${"1".repeat(64)}`, verdict: "pass", candidate_state: "not_found", ledger_match: "differs", provenance: "not_backed" }),
+      evaluationItem({ report: `sha256:${"2".repeat(64)}`, verdict: "fail", primary_metric: null, primary_value: null, reason_codes: ["other", "test_hook"], provenance: "test_hook" }),
+      refusedReport(),
+    ])),
+  "GET /api/evaluations/intakes": () =>
+    json(200, evaluationIntakes([evaluationIntake(), refusedIntake(), evaluationIntake({ intake_id: "eval-1111111111111111", intake_state: "running", verdict: null, report: null })])),
+  [`GET /api/devmetrics/${DIGEST_A}`]: () =>
+    json(200, devMetrics({ items: [...(devMetrics().items ?? []), { metric_name: "dev.f1", optimistic: true, recorded: "unreadable", reading: refused("metric_value", "unreadable", "dev_metric") }] })),
 };
 
 /** The answers of the detail screens (Y18): the by-id reads of the link world. */
-const DETAILS: Routes = Object.fromEntries(Object.entries(linkWorld()).filter(([key]) => /^GET \/api\/(?:cases|releases|permits|pipelines|experiments|jobs)\/[^/]+$/.test(key)));
+const DETAILS: Routes = Object.fromEntries(
+  Object.entries(linkWorld()).filter(([key]) => /^GET \/api\/(?:cases|releases|permits|pipelines|experiments|jobs|quick|tracking\/experiments|tracking\/runs|evaluations(?!\/intakes$)|development)\/[^/]+$/.test(key)),
+);
 
 function open(path: string, over: Routes = {}, who?: object) {
   const routes = named(readRoutes({ ...DETAILS, ...RICH, ...over }, who));
@@ -222,6 +293,22 @@ const SCREENS: readonly (readonly [string, string])[] = [
   ["Job detail (ledger)", `/jobs/${JOB_A}`],
   ["Job detail (asynchronous)", `/jobs/${ASYNC_JOB_A}`],
   ["Job detail (batch)", `/jobs/${BATCH_JOB_A}`],
+  // the Quick run screen (Y31): finished, still running, unreadable
+  ["Quick run (finished)", `/quick/${QUICK_RUN_A}`],
+  ["Quick run (running)", `/quick/${QUICK_RUN_B}`],
+  ["Quick run (unreadable)", `/quick/${QUICK_RUN_C}`],
+  // the Tracking detail screens (Y32): an experiment, a quick one, an unreadable one; a run and a quick run
+  ["MLflow experiment", "/tracking/1"],
+  ["MLflow experiment (quick)", "/tracking/2"],
+  ["MLflow experiment (unreadable)", "/tracking/9"],
+  ["MLflow run", `/tracking/runs/${TRACKING_RUN_A}`],
+  ["MLflow run (quick)", `/tracking/runs/${TRACKING_RUN_Q}`],
+  // the evaluation report screen (Y33): a verified report and a refused one
+  ["Evaluation report", `/evaluations/${REPORT_A}`],
+  ["Evaluation report (refused)", `/evaluations/${REPORT_REFUSED}`],
+  // one experiment loop (Y34): a finished one with its search, and one whose record is partly unreadable
+  ["Experiment loop", `/development/${LOOP_A}`],
+  ["Experiment loop (partly unreadable)", `/development/${LOOP_B}`],
 ];
 
 // ----------------------------------------------------------------------------- the checker is not blind

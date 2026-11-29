@@ -61,13 +61,18 @@ async function detailHrefs(page: Page): Promise<Record<string, string>> {
     workflow: await first("/pipelines", "workflow"),
     experiment: await first("/search", "experiment"),
     job: await first("/ledger", "job"),
+    quick: await first("/quick", "quick"),
+    tracking_experiment: await first("/tracking", "tracking_experiment"),
+    tracking_run: await first("/tracking", "tracking_run"),
+    evaluation: await first("/evaluations", "evaluation"),
+    loop: await first("/development", "loop"),
   };
 }
 
 /** Every address the walk visits, with and without a Project (`#/...`, with no `lang`). */
 async function allAddresses(page: Page): Promise<{ href: string; name: string }[]> {
   const details = await detailHrefs(page);
-  expect(Object.keys(details)).toHaveLength(7);
+  expect(Object.keys(details)).toHaveLength(12);
   return [
     ...NAV.map((item) => ({ href: `#${item.path}`, name: item.path })),
     ...PROJECT_ROUTES.map((route) => ({ href: `#${route}`, name: `${route} (Project)` })),
@@ -118,7 +123,7 @@ async function walk(page: Page, lang: Lang, addresses: { href: string; name: str
 async function walkEverything(page: Page, browser: Browser, lang: Lang, seen: Watch): Promise<void> {
   const addresses = await allAddresses(page);
   const found = await walk(page, lang, addresses, seen);
-  expect(found.screens, "screens read").toBe(NAV.length + PROJECT_ROUTES.length + 7 + 2 + 1);
+  expect(found.screens, "screens read").toBe(NAV.length + PROJECT_ROUTES.length + 12 + 2 + 1);
   expect(found.notes, "chip notes read").toBeGreaterThanOrEqual(30);
   // the console that resolved nobody (read-only): its bar and its disabled operations are other words
   const { page: ro, context } = await readOnlyPage(browser);
@@ -223,7 +228,7 @@ test("(3) the language select changes the address, <html lang>, the title and th
       await expect.poll(() => page.title()).toBe("MLOps Factory コンソール");
       await expect(select(page)).toHaveValue("ja");
       expect(await page.evaluate(() => history.length), "choosing a language is not a navigation").toBe(entries);
-      await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["はじめに", "概要", "ケース", "モデル", "リリース", "推論", "監視とレビュー", "台帳", "操作", "パイプライン", "検索", "開発", "推論ジョブ"]);
+      await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["はじめに", "概要", "ケース", "モデル", "リリース", "推論", "監視とレビュー", "台帳", "操作", "パイプライン", "検索", "開発", "推論ジョブ", "クイック", "トラッキング", "評価"]);
     });
 
     await test.step("a reload keeps it, and so does a copy of the address opened in a fresh page", async () => {

@@ -44,7 +44,7 @@ export function ResourceLink({
     );
   }
   const to = { pathname: target.pathname, search: target.search };
-  if (children === undefined && kind === "candidate" && isDigestLike(id)) return <DigestText digest={id} to={to} kind={kind} />;
+  if (children === undefined && (kind === "candidate" || kind === "evaluation") && isDigestLike(id)) return <DigestText digest={id} to={to} kind={kind} />;
   return (
     <Link
       to={to}

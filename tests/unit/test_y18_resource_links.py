@@ -53,6 +53,11 @@ DETAIL_ROUTES = {
     "/api/pipelines/{workflow}",
     "/api/experiments/{request}",
     "/api/jobs/{job}",
+    "/api/quick/{run}",
+    "/api/tracking/experiments/{experiment}",
+    "/api/tracking/runs/{mlrun}",
+    "/api/evaluations/{report}",
+    "/api/development/{loop}",  # Y34
 }
 SCREEN_PATTERNS = [
     "/models/:digest",
@@ -62,6 +67,11 @@ SCREEN_PATTERNS = [
     "/pipelines/:workflow",
     "/experiments/:request",
     "/jobs/:job",
+    "/quick/:run",
+    "/tracking/:experiment",
+    "/tracking/runs/:run",
+    "/evaluations/:report",
+    "/development/:loop",
 ]
 Y18_FILES = [
     "src/links/resources.test.ts",
@@ -72,6 +82,7 @@ Y18_FILES = [
     "src/views/PermitDetail.test.tsx",
     "src/views/WorkflowDetail.test.tsx",
     "src/views/ExperimentDetail.test.tsx",
+    "src/views/LoopDetail.test.tsx",  # Y34
     "src/views/JobDetail.test.tsx",
     "src/views/CandidateDetail.test.tsx",
     "src/views/Cases.test.tsx",
@@ -181,7 +192,7 @@ def test_the_router_has_a_screen_for_every_kind_of_detail_and_the_frontends_list
     resources = source("links/resources.ts")
     block = resources[resources.index("export const DETAIL_PATTERNS") :]
     block = block[: block.index("];")]
-    listed = re.findall(r"\"(/[a-z]+/:[a-z]+)\"", block)
+    listed = re.findall(r"\"(/[a-z]+(?:/[a-z]+)*/:[a-z]+)\"", block)
     assert sorted(listed) == sorted(p for p in routed if ":" in p) == sorted(SCREEN_PATTERNS)
     # every detail view has its own file and a test that renders it (also asserted by test_y04_views)
     for pattern in SCREEN_PATTERNS:
@@ -206,6 +217,7 @@ def test_each_kind_of_resource_opens_the_right_route(vitest: list[dict[str, str]
         "opens /jobs/job-0123456789abcdef",
         "opens /jobs/ij-0000000001-0000000001-000000001",
         "opens /jobs/bj-",
+        "opens /development/exploop-req-forecast-1",  # Y34
     ):
         passed(vitest, f, path)
     passed(vitest, f, "a model opens the candidate list filtered to it")
@@ -222,6 +234,7 @@ def test_each_kind_of_resource_opens_the_right_route(vitest: list[dict[str, str]
         ("WorkflowDetail", "shows the stages like the Pipelines screen"),
         ("ExperimentDetail", "shows the request, its loops, its searches and trials"),
         ("JobDetail", "shows a ledger job"),
+        ("LoopDetail", "shows per proposal what became of it"),
     ):
         passed(vitest, f"{view}.test.tsx", heading)
     passed(vitest, "JobDetail.test.tsx", "shows an asynchronous inference job")
@@ -426,6 +439,25 @@ def test_the_frontends_id_shapes_are_the_backends() -> None:
         backend_pattern(detail_models.WorkflowId)
         == f"^pipeline-(?:{cases})-[0-9]{{10}}-[0-9]{{10}}-[0-9]{{9}}$"
     )
+    # a quick modeling run (Y31): `{YYYYMMDD}-{uuid4}`, the pattern of the quick module's own run id
+    from mlops_factory.console.readmodels import quick_models
+    from mlops_factory.quick.ids import RUN_ID_RE
+
+    assert ts_shape("quick") == quick_models.RUN_ID_PATTERN
+    assert re.fullmatch(ts_shape("quick"), "20261120-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10")
+    assert RUN_ID_RE.fullmatch("20261120-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10")
+    # an MLflow experiment and run (Y32): a numeric id and 32 hex digits, as the by-id routes validate them
+    from mlops_factory.console.readmodels import tracking_models
+
+    assert ts_shape("tracking_experiment") == tracking_models.EXPERIMENT_ID_PATTERN
+    assert ts_shape("tracking_run") == tracking_models.RUN_ID_PATTERN
+    # an evaluation report (Y33): the digest of its content, as the by-id route validates it
+    assert ts_shape("evaluation") == "^sha256:[0-9a-f]{64}$"
+    # an experiment loop (Y34): the pattern and the longest id of the by-id route
+    from mlops_factory.console.readmodels import loop_detail_models
+
+    assert ts_shape("loop") == f"^{loop_detail_models.LOOP_ID_PATTERN}$"
+    assert f"const MAX_LOOP_ID = {loop_detail_models.MAX_LOOP_ID};" in text
     job = re.search(r"^\s*job:\s*/(.+)/,\s*$", text, re.MULTILINE)
     assert job is not None
     assert job.group(1) == "^(?:job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16})$"
@@ -440,6 +472,7 @@ def test_the_frontends_id_shapes_are_the_backends() -> None:
 def test_the_detail_routes_are_by_id_take_no_project_and_carry_no_scope() -> None:
     assert {p for p, kind in ROUTE_CLASSES.items() if kind == "by_id"} == {
         "/api/candidates/{digest}",
+        "/api/devmetrics/{digest}",  # Y33: a candidate's dev metrics (a part of its screen, not a screen)
         *DETAIL_ROUTES,
     }
     doc = json.loads((CONSOLE / "openapi.json").read_text(encoding="utf-8"))
@@ -459,7 +492,7 @@ def test_the_detail_routes_are_by_id_take_no_project_and_carry_no_scope() -> Non
         match = re.search(rf'getAt\("{re.escape(path)}",[^\n]*', client)
         assert match is not None, path
         assert "scopeParams" not in match.group(0), path
-    assert client.count("idOr(") == 6  # one use for each detail route
+    assert client.count("idOr(") == 11  # one use for each detail route
     assert "isResourceId(kind, id)" in client
     queries = source("api/detailQueries.ts")
     assert "useScopeQuery" not in queries and "scopeKey" not in queries
@@ -500,6 +533,7 @@ def test_a_detail_address_is_built_in_one_place() -> None:
         r"[\"'`]/pipelines/",
         r"[\"'`]/experiments/",
         r"[\"'`]/jobs/",
+        r"[\"'`]/development/\$\{",  # (the list of loops is `/development`)
         r"[\"'`]/models/\$\{",
     )
     for path in app_files():
@@ -558,9 +592,10 @@ def test_every_id_a_screen_shows_goes_through_the_resource_link() -> None:
         "used_by_release": "release",
         "permit_id": "permit",
         "job_id": "job",
+        "evaluation_report": "evaluation",  # Y33: the report has a screen
     }
     # a dimension that names something with no detail screen stays text: it is not in the table
-    for none in ("op_id", "plan_digest", "permit_digest", "evaluation_report", "upstream", "experiment_id"):
+    for none in ("op_id", "plan_digest", "permit_digest", "upstream", "experiment_id"):
         assert none not in named
 
 

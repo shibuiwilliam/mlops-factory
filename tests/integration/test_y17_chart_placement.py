@@ -65,6 +65,9 @@ IDS: dict[str, re.Pattern[str]] = {
     "/api/permits/": re.compile(r"permit-[0-9a-f]{16}"),
     "/api/pipelines/": re.compile(r"pipeline-(?:" + "|".join(CASES) + r")-[0-9]{10}-[0-9]{10}-[0-9]{9}"),
     "/api/jobs/": re.compile(r"job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}"),
+    "/api/devmetrics/": DIGEST,  # (Y33) the candidate screen reads its recorded dev metrics
+    # (Y34) one experiment loop, by its id
+    "/api/development/": re.compile(r"exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}"),
 }
 LOOP = re.compile(r"exploop-([a-z0-9]+(?:-[a-z0-9]+){0,7})-[0-9]{1,4}")
 MARKERS = {
@@ -80,6 +83,7 @@ MARKERS = {
     "loops-timeline",
     "drift-evidence",
     "loop-counters",
+    "loop-trials",  # (Y34)
     "async-status",
     "inference-latency",
 }
@@ -594,6 +598,23 @@ def expected_cells(
                 out[("stage-flow", item["workflow_id"], f"{stage['stage']}:seconds")] = measure_text(
                     stage["wall_seconds"]
                 )
+    detail = re.fullmatch(r"/development/([^/]+)", path)
+    if detail is not None:  # (Y34) one loop: its trials, and the trend of its search as the Search screen's
+        loop = body(f"/api/development/{detail.group(1)}", selected=False)
+        out[("loop-trials", None, loop["loop_id"])] = measure_text(loop["summary"]["trials"])
+        search = loop["search"]
+        if search is not None:
+            drawn = [
+                t
+                for t in search["trials"]
+                if t["status"] == "complete" and measure_text(t["dev_value"])[0] == "value"
+            ]
+            if len(drawn) >= 2:
+                for i, trial in enumerate(search["trials"]):
+                    shown = (
+                        measure_text(trial["dev_value"]) if trial["status"] == "complete" else ("gap", None)
+                    )
+                    out[("trial-trend", search["loop_id"], f"trial-{i}")] = shown
     if path == "/development":
         loops = body("/api/development")["items"] or []
         for kind, field in (("experiment", "trials"), ("development", "fixes")):
@@ -915,6 +936,9 @@ def test_the_api_has_no_series_that_the_inventory_says_it_lacks(recording: dict[
         if re.search(r"dev|interval|ci_|weight|slot", m)
         and m != "dev_objective_value"
         and m != "best_dev_value"
+        # (Y34) the recorded dev values of one experiment loop, on its own screen: tables, never a charted series
+        # (NO_CHART_FOR.LoopDetail)
+        and not m.startswith("loop_dev_")
     ], metrics
     routes = [
         r for k, a in answers.items() if k.startswith("GET /api/releases|") for r in a["body"]["routes"]

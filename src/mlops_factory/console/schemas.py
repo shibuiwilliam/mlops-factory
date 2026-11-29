@@ -121,6 +121,13 @@ REVIEWED_CODE_FIELDS: dict[str, int] = {
     "Measure.value": 80,
     "SourceItem.table": 64,
     "CandidateItem.model_id": 64,
+    # Y31: a deliberate exception to "code vocabularies": these two strings come from the USER'S DATA (a
+    # column name and a target class label of the table a quick run read). They are limited by shape and
+    # length only (the report's safe-name shape, `quick.shown_column` / `quick.shown_class`; ADR-0077
+    # decision 3, design 18 section 5.4.2), not by meaning: a name made of plain words is shown (design 17
+    # section 8.1).
+    "QuickImportanceItem.column_name": 80,
+    "QuickClassItem.class_name": 40,
 }
 
 # Free-text probes: a pattern counts as "constrained" only if it matches NONE of these (Y02 follow-up):

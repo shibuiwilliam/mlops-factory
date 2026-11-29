@@ -35,7 +35,7 @@ const outFile = process.env["Y17_OUT"];
 const recorded: Recorded | null = file === undefined || file === "" ? null : (JSON.parse(readFileSync(file, "utf-8")) as Recorded);
 
 const NO_SELECTION = /^\/api\/(?:kill-switch|me|csrf|health)$/;
-const BY_ID = /^\/api\/(?:cases|releases|permits|pipelines|experiments|jobs|candidates)\/[^/]+$/;
+const BY_ID = /^\/api\/(?:cases|releases|permits|pipelines|experiments|jobs|candidates|devmetrics|evaluations(?!\/intakes$)|development)\/[^/]+$/;
 const key = (path: string, project: string | null, model: string | null) => `GET ${path}|${project ?? ""}|${model ?? ""}`;
 
 function recordedRoutes(r: Recorded): Routes {
@@ -66,6 +66,7 @@ function pagesOf(): string[] {
     return [
       "/", "/cases", "/cases/anomaly", `/models/${DIGEST_A}`, "/release", `/releases/${REL_A}`, "/pipelines", `/pipelines/${WORKFLOW_ID}`, "/search",
       `/experiments/${REQUEST_A}`, "/monitoring", "/ledger", "/development", "/async-jobs", "/inference", "/models", "/operations",
+      `/development/exploop-${REQUEST_A}-1`,
     ];
   }
   const keys = Object.keys(recorded.answers).filter((k) => recorded.answers[k]?.status === 200);
@@ -75,11 +76,13 @@ function pagesOf(): string[] {
     release: first(/^GET \/api\/releases\/(rel-[0-9a-f]{64})\|/),
     workflow: first(/^GET \/api\/pipelines\/(pipeline-[a-z]+-[0-9-]+)\|/),
     request: first(/^GET \/api\/experiments\/([a-z0-9-]+)\|/),
+    loop: first(/^GET \/api\/development\/(exploop-[a-z0-9-]+)\|/),
   };
   return [
     "/", "/cases", "/cases/anomaly", ...(ids.candidate === undefined ? [] : [`/models/${ids.candidate}`]), "/release",
     ...(ids.release === undefined ? [] : [`/releases/${ids.release}`]), "/pipelines", ...(ids.workflow === undefined ? [] : [`/pipelines/${ids.workflow}`]),
     "/search", ...(ids.request === undefined ? [] : [`/experiments/${ids.request}`]), "/monitoring", "/ledger", "/development", "/async-jobs", "/inference", "/models", "/operations",
+    ...(ids.loop === undefined ? [] : [`/development/${ids.loop}`]),
   ];
 }
 
@@ -313,11 +316,28 @@ async function checkCaseStages(ctx: Ctx, wrappers: HTMLElement[]): Promise<void>
   checkStages(ctx, wrapper, newest.stages, null);
 }
 
+/** The searches the screen at `url` shows: the list, the request's, or the one of a loop. */
+async function searchesOf(url: string): Promise<SearchA[]> {
+  const id = url.split("/")[2]?.split("?")[0] ?? "";
+  if (patternOf(url) === "/experiments/:request") return (await answer<{ searches: SearchA[] }>(`/api/experiments/${id}`, url)).searches;
+  if (patternOf(url) === "/development/:loop") {
+    const one = (await answer<{ search: SearchA | null }>(`/api/development/${id}`, url)).search;
+    return one === null ? [] : [one];
+  }
+  return (await answer<{ items: SearchA[] | null }>("/api/tuning", url)).items ?? [];
+}
+
+/** The trials of one loop, on its own screen: the chart's number is the API's and the one the screen prints. */
+async function checkLoopTrials(ctx: Ctx, wrappers: HTMLElement[]): Promise<void> {
+  const detail = await answer<{ summary: LoopA }>(`/api/development/${ctx.url.split("/")[2]?.split("?")[0] ?? ""}`, ctx.url);
+  const root = wrappers[0];
+  if (root === undefined) return;
+  agree(ctx.ok(), `${ctx.url} trials`, cellOf(root, detail.summary.loop_id), detail.summary.trials);
+  agreeWithTable(ctx.problems, `${ctx.url} trials (facts)`, cellOf(root, detail.summary.loop_id), printed(document.querySelector("[data-loop-counts]"), "trials"));
+}
+
 async function checkTrend(ctx: Ctx, wrappers: HTMLElement[]): Promise<void> {
-  const searches: SearchA[] =
-    patternOf(ctx.url) === "/experiments/:request"
-      ? (await answer<{ searches: SearchA[] }>(`/api/experiments/${ctx.url.split("/")[2]?.split("?")[0] ?? ""}`, ctx.url)).searches
-      : ((await answer<{ items: SearchA[] | null }>("/api/tuning", ctx.url)).items ?? []);
+  const searches = await searchesOf(ctx.url);
   for (const s of searches.filter((x) => x.integrity === "ok")) {
     const wrapper = wrappers.find((el) => el.getAttribute("data-search") === s.loop_id);
     if (wrapper === undefined) {
@@ -612,6 +632,7 @@ const CHECKERS: Readonly<Record<string, Checker>> = {
   "release-timeline": checkTimeline,
   "candidate-lineage": checkLineage,
   "loops-timeline": checkLoopsTimeline,
+  "loop-trials": checkLoopTrials,
 };
 
 // ----------------------------------------------------------------------------- the generic checks of a page
@@ -621,10 +642,7 @@ async function required(marker: string, url: string): Promise<boolean> {
   if (recorded === null) return true;
   const pattern = patternOf(url);
   const id = url.split("/")[2]?.split("?")[0] ?? "";
-  if (marker === "trial-trend") {
-    const list = pattern === "/experiments/:request" ? (await answer<{ searches: SearchA[] }>(`/api/experiments/${id}`, url)).searches : ((await answer<{ items: SearchA[] | null }>("/api/tuning", url)).items ?? []);
-    return list.some((s) => s.integrity === "ok");
-  }
+  if (marker === "trial-trend") return (await searchesOf(url)).some((s) => s.integrity === "ok");
   if (marker === "stage-flow") {
     const list = pattern === "/pipelines/:workflow" ? [(await answer<{ item: WorkflowA }>(`/api/pipelines/${id}`, url)).item] : ((await answer<{ items: WorkflowA[] | null }>("/api/pipelines", url)).items ?? []);
     return list.some((w) => w.integrity === "ok");

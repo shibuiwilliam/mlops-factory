@@ -70,6 +70,9 @@ ROUTES = (
     "/search",
     "/development",
     "/async-jobs",
+    "/quick",
+    "/tracking",
+    "/evaluations",
 )
 TITLES = (
     "every screen is shown at once with no sign-in, the bar says the operations are open",

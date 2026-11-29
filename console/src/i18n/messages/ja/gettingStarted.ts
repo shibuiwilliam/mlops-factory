@@ -99,6 +99,9 @@ export const gettingStarted: Record<keyof typeof english, string> = {
   "gettingStarted.screen.search": "Optunaの探索",
   "gettingStarted.screen.development": "実験・開発のloop",
   "gettingStarted.screen.async_jobs": "非同期・batch推論job",
+  "gettingStarted.screen.quick": "quick の実行の一覧",
+  "gettingStarted.screen.tracking": "MLflow の記録",
+  "gettingStarted.screen.evaluations": "評価報告と受付",
 
   "gettingStarted.map.title": "画面の地図",
   "gettingStarted.map.caption": "画面の地図：画面の一覧",

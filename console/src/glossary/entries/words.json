@@ -1144,5 +1144,285 @@
       "heading": "推論・配備・A/Bテスト",
       "quote": "旧slotはin-flight処理をdrainして保持する"
     }
+  },
+  "word.better": {
+    "term": "better",
+    "meaning": "ベースラインより良いことが示唆される（区間の全体が良い側にある）。",
+    "reading": "区間だけで決まる判定の1つ。",
+    "caution": "この標本での記述で、小標本では偽りに出うる。合否ではない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "6.3 verdict 語（比較ごと）"
+    }
+  },
+  "word.worse": {
+    "term": "worse",
+    "meaning": "ベースラインより悪い（区間の全体が悪い側にある）。",
+    "reading": "区間だけで決まる判定の1つ。",
+    "caution": "この標本での記述で、ベースラインの定義にも左右される。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "6.3 verdict 語（比較ごと）"
+    }
+  },
+  "word.finished": {
+    "term": "finished",
+    "meaning": "MLflow の run の記録が終わりとして閉じられた状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "閉じたことだけを示し、結果の良し悪しは示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "word.scheduled": {
+    "term": "scheduled",
+    "meaning": "MLflow の run が予定として記録された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "実行が始まることを約束しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "word.killed": {
+    "term": "killed",
+    "meaning": "MLflow の run が中断として記録された状態。",
+    "reading": "状態を示す語。記録された最後の状態として読む。",
+    "caution": "中断の理由は、この語だけでは分からない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "word.other": {
+    "term": "other",
+    "meaning": "コンソールの語の一覧に無い状態や理由。",
+    "reading": "一覧に無い語はまとめて other と示す。",
+    "caution": "元の語は表示しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "word.threshold_pending": {
+    "term": "threshold_pending",
+    "meaning": "判定に要るしきい値が未定であることを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "このとき判定は行われない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.class_missing": {
+    "term": "class_missing",
+    "meaning": "一方の class の行が無いことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "必要な証拠が欠けている。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.min_samples": {
+    "term": "min_samples",
+    "meaning": "行や対象の数が契約の最小に足りないことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "数が少ないと値は不安定になる。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.evidence_missing": {
+    "term": "evidence_missing",
+    "meaning": "必要な証拠や値が無いことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "欠けた証拠は成功と扱わない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.metric_undefined": {
+    "term": "metric_undefined",
+    "meaning": "指標が定義できない再標本が多すぎることを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "値は 0 ではなく定義できない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.ci_too_wide": {
+    "term": "ci_too_wide",
+    "meaning": "区間の幅が契約の上限より広いことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "不確実性が大きい。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.slice_too_small": {
+    "term": "slice_too_small",
+    "meaning": "必要な slice の行が足りないことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "その slice は判定できない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.slice_undefined": {
+    "term": "slice_undefined",
+    "meaning": "slice の指標が定義できないことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "値は 0 ではない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.slice_inconclusive": {
+    "term": "slice_inconclusive",
+    "meaning": "slice の差が決められないことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "差が無いという意味ではない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.slice_regression": {
+    "term": "slice_regression",
+    "meaning": "slice の差が許容の幅より悪い側にあることを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "原因はこのコードからは分からない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.improved": {
+    "term": "improved",
+    "meaning": "主指標の差の区間が改善幅を上回ることを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "この holdout についての記録である。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.regressed": {
+    "term": "regressed",
+    "meaning": "主指標の差の区間が非劣性幅より悪い側にあることを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "原因はこのコードからは分からない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.no_clear_difference": {
+    "term": "no_clear_difference",
+    "meaning": "差の区間がどちらの条件にも当てはまらないことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "差が無いという意味ではない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.floor_met": {
+    "term": "floor_met",
+    "meaning": "初回の比較元で、区間が契約の下限（absolute_floor）を満たすことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "下限を満たすことは、改善の証拠ではない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.below_floor": {
+    "term": "below_floor",
+    "meaning": "区間が契約の下限（absolute_floor）より悪い側にあることを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "原因はこのコードからは分からない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.floor_uncertain": {
+    "term": "floor_uncertain",
+    "meaning": "区間が契約の下限（absolute_floor）をまたぐことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "下限を満たすとも満たさないとも言えない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.secondary_skipped": {
+    "term": "secondary_skipped",
+    "meaning": "副指標を計算に要る値が無く省いたことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "副指標は判定に使わない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.note": {
+    "term": "note",
+    "meaning": "評価器が残した補足を示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "補足の文章は示さない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.recomputed": {
+    "term": "recomputed",
+    "meaning": "指標を評価器が予測から計算し直したことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "候補の自己申告値は使っていない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.isolation": {
+    "term": "isolation",
+    "meaning": "評価の分離の方式を述べた理由のコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "分離の方式の限界は分離の項目で読む。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.holdout_reuse": {
+    "term": "holdout_reuse",
+    "meaning": "同じ holdout を何回使ったかを述べた理由のコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "繰り返し使う holdout は過適合の影響を受けうる。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
+  },
+  "word.test_hook": {
+    "term": "test_hook",
+    "meaning": "既定でない読み込み器や評価器で評価したことを示すコード。",
+    "reading": "評価報告の理由の先頭のコード。記録のまま示す。",
+    "caution": "この報告は現在の受入評価の証拠にしない。",
+    "source": {
+      "doc": "docs/design/06-evaluation.md",
+      "heading": "評価の不変条件"
+    }
   }
 }

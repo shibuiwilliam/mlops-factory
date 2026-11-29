@@ -67,6 +67,12 @@ DETAIL_ROUTES = {
     "/api/pipelines/{workflow}": "workflow",
     "/api/experiments/{request}": "request",
     "/api/jobs/{job}": "job",
+    "/api/quick/{run}": "run",
+    "/api/tracking/experiments/{experiment}": "mlflow_experiment",
+    "/api/tracking/runs/{mlrun}": "mlflow_run",
+    "/api/evaluations/{report}": "report",
+    "/api/devmetrics/{digest}": "candidate",
+    "/api/development/{loop}": "loop",
 }
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 IDS: dict[str, re.Pattern[str]] = {
@@ -75,8 +81,19 @@ IDS: dict[str, re.Pattern[str]] = {
     "/api/permits/": re.compile(r"permit-[0-9a-f]{16}"),
     "/api/pipelines/": re.compile(r"pipeline-(?:" + "|".join(CASES) + r")-[0-9]{10}-[0-9]{10}-[0-9]{9}"),
     "/api/jobs/": re.compile(r"job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}"),
+    "/api/quick/": re.compile(r"[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"),
+    # an MLflow experiment or run (Y32) is named by the field that holds it (a bare number or hex is no id)
+    "/api/tracking/experiments/": re.compile(r'(?<="experiment_id": ")[0-9]{1,19}(?=")'),
+    "/api/tracking/runs/": re.compile(r'(?<="run_id": ")[0-9a-f]{32}(?=")'),
+    # the Evaluations screens (Y33): a report and a candidate's dev metrics are named by a digest
+    "/api/evaluations/": DIGEST,
+    "/api/devmetrics/": DIGEST,
+    # one experiment loop (Y34), by its id
+    "/api/development/": re.compile(r"exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}"),
 }
 LOOP = re.compile(r"exploop-([a-z0-9]+(?:-[a-z0-9]+){0,7})-[0-9]{1,4}")
+# an evaluation report (Y33) is named by the `report` field of an answer (any other digest is not a report)
+REPORT_FIELD = re.compile(r'(?<="report": ")sha256:[0-9a-f]{64}(?=")')
 ABSOLUTE_PATH = re.compile(r"(?<![A-Za-z0-9_.\-])/(?:Users|home|private|var|tmp|etc|opt|root)/[^\s\"']*")
 LEAKS = re.compile(
     r"Traceback|Authorization|Bearer |BEGIN [A-Z ]*PRIVATE KEY|api[_-]?key|passw(?:or)?d", re.I
@@ -89,9 +106,15 @@ LIST_UNDER_RELEASES = {"operations", "permits", "experiments"}
 def is_detail_key(key: str, *, candidates: bool = True) -> bool:
     """Whether a recorded key (`GET <path>|<project>|<model>`) is the answer of a detail route (by id)."""
     path = key.removeprefix("GET ").split("|")[0]
-    found = re.fullmatch(r"/api/(cases|releases|permits|pipelines|experiments|jobs|candidates)/([^/]+)", path)
+    found = re.fullmatch(
+        r"/api/(cases|releases|permits|pipelines|experiments|jobs|candidates|quick|tracking/experiments"
+        r"|tracking/runs|evaluations|devmetrics|development)/([^/]+)",
+        path,
+    )
     if found is None or (found.group(1) == "releases" and found.group(2) in LIST_UNDER_RELEASES):
         return False
+    if found.group(1) == "evaluations" and found.group(2) == "intakes":
+        return False  # a list
     return candidates or found.group(1) != "candidates"
 
 
@@ -466,7 +489,13 @@ def test_an_unknown_id_is_a_404_and_a_wrong_shape_a_422_through_the_real_routes(
         ("/api/jobs/{}", "job-xyz", "job-" + "0" * 16),
         ("/api/jobs/{}", "ij-1", "ij-0000000099-0000000099-000000099"),
         ("/api/jobs/{}", "bj-1", "bj-" + "0" * 16),
+        ("/api/quick/{}", "20261120-xyz", "20261120-00000000-0000-4000-8000-000000000000"),
+        ("/api/tracking/experiments/{}", "anomaly", "999999"),
+        ("/api/tracking/runs/{}", "abc", "0" * 32),
         ("/api/candidates/{}", "sha256:abc", "sha256:" + "0" * 64),
+        ("/api/evaluations/{}", "sha256:abc", "sha256:" + "0" * 64),
+        ("/api/devmetrics/{}", "sha256:abc", "sha256:" + "0" * 64),
+        ("/api/development/{}", "devloop-Y05-1", "exploop-req-nobody-1"),
     ):
         refused = client.get(route.format(bad))
         assert refused.status_code == 422, (route, bad, refused.status_code)
@@ -581,6 +610,20 @@ def test_every_key_of_every_detail_answer_passes_the_name_guard(recording: dict[
     assert bad == [], bad
 
 
+def names_beyond_the_lists(list_text: str, detail_text: str) -> dict[str, list[str]]:
+    """The ids the detail answers name that no list answer names, by the route that would resolve them."""
+    out: dict[str, list[str]] = {}
+    for prefix, rx in IDS.items():
+        if prefix in ("/api/candidates/", "/api/devmetrics/"):
+            continue  # a candidate's digest: a digest in a document's own lists is not a resource (a plan
+            # digest is one too)
+        pattern = REPORT_FIELD if prefix == "/api/evaluations/" else rx
+        beyond = sorted(set(pattern.findall(detail_text)) - set(pattern.findall(list_text)))
+        if beyond:
+            out[prefix] = beyond
+    return out
+
+
 def test_a_detail_adds_no_way_to_reach_what_the_lists_did_not_already_name(recording: dict[str, Any]) -> None:
     """Every id a detail answer names is one a list answer names, or a case, or a request of a listed loop:
     the links of the details lead nowhere that a reader of the lists could not already see."""
@@ -592,12 +635,15 @@ def test_a_detail_adds_no_way_to_reach_what_the_lists_did_not_already_name(recor
         [a["body"] for k, a in answers.items() if a["status"] == 200 and is_detail_key(k, candidates=False)]
     )
     assert "pipeline-" in list_text and "permit-" in list_text and "job-" in list_text
-    for prefix, rx in IDS.items():
-        if prefix == "/api/candidates/":
-            continue  # a digest in a document's own lists is not a resource (a plan digest is one too)
-        beyond = sorted(set(rx.findall(detail_text)) - set(rx.findall(list_text)))
-        assert beyond == [], (prefix, beyond)
+    assert REPORT_FIELD.search(list_text) and REPORT_FIELD.search(detail_text)
+    assert names_beyond_the_lists(list_text, detail_text) == {}
     assert set(LOOP.findall(detail_text)) - set(LOOP.findall(list_text)) == set()
+    # the check sees a report that only a detail names, whatever other digest the lists hold
+    unlisted = "sha256:" + "0" * 64
+    named = json.dumps([{"report": unlisted}])
+    assert names_beyond_the_lists(list_text + unlisted, detail_text + named) == {
+        "/api/evaluations/": [unlisted]
+    }
 
 
 def test_reading_needs_no_credential_and_writing_a_detail_route_is_refused(
@@ -617,7 +663,9 @@ def test_reading_needs_no_credential_and_writing_a_detail_route_is_refused(
 
 
 def test_the_error_of_an_unknown_id_does_not_echo_markup(client: TestClient) -> None:
-    for route in ("cases", "releases", "permits", "pipelines", "experiments", "jobs", "candidates"):
+    routes = ("cases", "releases", "permits", "pipelines", "experiments", "jobs", "candidates", "quick")
+    more = ("tracking/experiments", "tracking/runs", "evaluations", "devmetrics", "development")
+    for route in (*routes, *more):
         answer = client.get(f"/api/{route}/%3Cimg%20src=x%20onerror=alert(1)%3E")
         assert answer.status_code in (404, 422), (route, answer.status_code)
         assert "onerror" not in answer.text and "<img" not in answer.text
@@ -1013,7 +1061,13 @@ def test_a_route_addressed_by_an_id_refuses_every_query_parameter(
         "/api/pipelines/{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
         "/api/experiments/{request}": REQUEST,
         "/api/jobs/{job}": made["batch"],
+        "/api/quick/{run}": project.quick_run,
+        "/api/tracking/experiments/{experiment}": project.tracking_experiment,
+        "/api/tracking/runs/{mlrun}": project.tracking_run,
         "/api/candidates/{digest}": project.candidates[0],
+        "/api/evaluations/{report}": project.reports[0],
+        "/api/devmetrics/{digest}": project.candidates[0],
+        "/api/development/{loop}": "exploop-" + REQUEST + "-1",
     }
     assert set(ids) == {p for p, kind in ROUTE_CLASSES.items() if kind == "by_id"}
     for template, value in ids.items():

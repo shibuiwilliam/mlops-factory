@@ -15,7 +15,7 @@ export function StatusBadge({ status }: { status: string | null | undefined }) {
   const word = missing ? "not_recorded" : status;
   return (
     <>
-      <span className="badge" data-status={status ?? "none"} {...legendMark(inLegend, termId("word", word))}>
+      <span className="badge" data-status={status ?? "none"} {...(missing ? {} : { "data-i18n-skip": "true" })} {...legendMark(inLegend, termId("word", word))}>
         {shown}
       </span>
       <NameChip kind="word" name={word} />

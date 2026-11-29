@@ -202,7 +202,8 @@
         "M8",
         "M9",
         "M10",
-        "M11"
+        "M11",
+        "M12"
       ],
       "title": "Milestone",
       "type": "string"

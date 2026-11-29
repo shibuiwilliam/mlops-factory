@@ -215,7 +215,8 @@ def route_paths() -> list[str]:
 
 def test_s1_the_page_is_the_first_entry_of_the_navigation_and_a_route() -> None:
     paths = nav_paths()
-    assert paths[0] == "/getting-started" and len(paths) == len(set(paths)) >= 13
+    assert paths[0] == "/getting-started" and len(paths) == len(set(paths)) >= 16
+    assert {"/quick", "/tracking", "/evaluations"} <= set(paths)
     assert '{ path: "/getting-started", label: "Getting Started", task: null }' in source("nav.ts")
     assert "/getting-started" in route_paths()
     assert re.search(r'\{ path: "/getting-started", View: GettingStarted \}', source("routes.tsx"))

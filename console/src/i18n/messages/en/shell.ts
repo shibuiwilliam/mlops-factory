@@ -24,4 +24,7 @@ export const shell = {
   "shell.nav.search": "Search",
   "shell.nav.development": "Development",
   "shell.nav.async_jobs": "Inference jobs",
+  "shell.nav.quick": "Quick",
+  "shell.nav.tracking": "Tracking",
+  "shell.nav.evaluations": "Evaluations",
 } as const;

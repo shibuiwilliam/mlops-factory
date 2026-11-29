@@ -9,6 +9,11 @@ export const links = {
   "links.kind.experiment": "request",
   "links.kind.permit": "permit",
   "links.kind.job": "job",
+  "links.kind.quick": "quick modeling run",
+  "links.kind.tracking_experiment": "MLflow experiment",
+  "links.kind.tracking_run": "MLflow run",
+  "links.kind.evaluation": "evaluation report",
+  "links.kind.loop": "experiment loop",
 
   // why a value is not a link
   "links.why.no_id": "no {kind} id was recorded",

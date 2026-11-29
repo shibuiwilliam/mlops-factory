@@ -151,7 +151,12 @@ def by_id_paths(client: TestClient, project: e2e.FixtureProject) -> dict[str, st
         "{release}": project.release_id,
         "{permit}": next(iter(project.permits.values())),
         "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "{run}": project.quick_run,
+        "{experiment}": project.tracking_experiment,
+        "{mlrun}": project.tracking_run,
+        "{report}": project.reports[0],  # (Y33)
         "{request}": "req-y07-forecast",
+        "{loop}": "exploop-req-y07-forecast-1",  # (Y34)
         "{job}": job,
     }
     out: dict[str, str] = {}
@@ -253,7 +258,15 @@ def test_the_recorded_answers_say_what_the_selection_did(recording: dict[str, An
         assert scope["project"] == (project or None), key
         assert scope["model"] == (model or None), key
         seen.setdefault(scope["applied"], set()).add(path)
-        if path in ("/api/overview", "/api/ledger/budget", "/api/kill-switch"):
+        if path in (
+            "/api/overview",
+            "/api/ledger/budget",
+            "/api/kill-switch",
+            "/api/quick",
+            "/api/tracking",
+            "/api/tracking/models",
+            "/api/tracking/runs",
+        ):
             assert scope["applied"] == "global", key
         elif not project:
             assert scope["applied"] == "none", key
@@ -289,9 +302,9 @@ def test_the_screens_show_the_real_answers_under_every_selection_and_the_request
         "writes the requests of the screens for the backend to replay",
     ):
         assert any(title in n for n in names), title
-    # every screen under every selection ran (13 views x 5 selections), none skipped
+    # every screen under every selection ran (16 views x 5 selections), none skipped
     screens = [n for n in names if "opened with the selection" in n]
-    assert len(screens) == 13 * len(recording["selections"]), len(screens)
+    assert len(screens) == 16 * len(recording["selections"]), len(screens)
 
     sent = json.loads(requests_out.read_text(encoding="utf-8"))
     assert len(sent) > 20

@@ -299,7 +299,12 @@ def concrete_path(path: str, client: TestClient, project: e2e.FixtureProject) ->
         "{release}": project.release_id,
         "{permit}": project.permits["fresh"],
         "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "{run}": project.quick_run,
+        "{experiment}": project.tracking_experiment,
+        "{mlrun}": project.tracking_run,
+        "{report}": project.reports[0],  # (Y33)
         "{request}": "req-y07-forecast",
+        "{loop}": "exploop-req-y07-forecast-1",  # (Y34)
         "{job}": job,
     }
     for placeholder, value in ids.items():
@@ -352,7 +357,7 @@ def test_every_read_the_frontend_makes_is_200_with_no_login_and_validates_in_the
     assert report["exit_code"] == 0
     assert any("GET /api/me names the operating actor" in n for n in names)
     assert any("every read of the typed client validates the real answer" in n for n in names)
-    assert sum("is shown with no login, the open-operations bar and no canary" in n for n in names) == 13
+    assert sum("is shown with no login, the open-operations bar and no canary" in n for n in names) == 16
     assert any("the operations are enabled on the real answers" in n for n in names)
 
 

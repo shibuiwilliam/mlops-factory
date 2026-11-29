@@ -76,7 +76,7 @@ export function metricText(metric: string): string {
   return metric.replaceAll("_", " ");
 }
 
-const SILENT_UNITS = new Set(["count", "generation", "version", "pid", "digest", "flag", "code", "status"]);
+const SILENT_UNITS = new Set(["count", "generation", "version", "pid", "digest", "flag", "code", "status", "value"]);
 
 /** The unit whose measured text is a point in time (ADR-0073 decision 5); durations are other units (s, ms, seconds). */
 export const TIME_UNIT = "time";

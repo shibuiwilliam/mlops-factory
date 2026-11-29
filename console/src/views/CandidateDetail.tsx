@@ -1,7 +1,14 @@
 import { useParams } from "react-router";
-import type { Candidate } from "../api/client";
+import type { Candidate, CandidateDevMetrics, CandidateItem } from "../api/client";
 import { useCandidate } from "../api/queries";
+import { useCandidateDevMetrics } from "../api/detailQueries";
 import { useT } from "../i18n/I18nProvider";
+import type { MessageKey } from "../i18n";
+import { Col } from "../components/Col";
+import { ErrorPanel } from "../components/ErrorPanel";
+import { InfoChip, LegendScope } from "../components/InfoChip";
+import { MeasureValue } from "../components/MeasureValue";
+import { ResourceLink } from "../links/ResourceLink";
 import { CandidateFacts } from "../components/CandidateFacts";
 import { RowsTable } from "../components/RowsTable";
 import { Heading } from "../components/Heading";
@@ -10,10 +17,157 @@ import { ListLink, More, Related } from "../links/DetailParts";
 import { CandidateLineage } from "../charts/placed/Lineage";
 import { NotChartedNote } from "../charts/placed/common";
 
+/** Why the dev metrics of a candidate are, or are not, listed (a sentence for each state of the read). */
+const DEV_STATES: Readonly<Record<CandidateDevMetrics["dev_state"], MessageKey>> = {
+  recorded: "views.candidate_detail.dev.recorded",
+  none_recorded: "views.candidate_detail.dev.none_recorded",
+  candidate_not_verified: "views.candidate_detail.dev.candidate_not_verified",
+  no_run_recorded: "views.candidate_detail.dev.no_run_recorded",
+  run_id_unusable: "views.candidate_detail.dev.run_id_unusable",
+  store_missing: "views.candidate_detail.dev.store_missing",
+  store_refused: "views.candidate_detail.dev.store_refused",
+  store_unreadable: "views.candidate_detail.dev.store_unreadable",
+  run_not_found: "views.candidate_detail.dev.run_not_found",
+};
+
+/** The states in which the run was read in the tracking store: only then a link to it leads somewhere. */
+const RUN_FOUND: ReadonlySet<CandidateDevMetrics["dev_state"]> = new Set(["recorded", "none_recorded"]);
+
+type DevItem = NonNullable<CandidateDevMetrics["items"]>[number];
+
+/** How a value that is not a finite number was recorded, in words (a finite one needs no word). */
+const DEV_AS: Readonly<Record<Exclude<DevItem["recorded"], "finite">, MessageKey>> = {
+  nan: "views.candidate_detail.dev.nan",
+  positive_infinity: "views.candidate_detail.dev.positive_infinity",
+  negative_infinity: "views.candidate_detail.dev.negative_infinity",
+  unreadable: "views.candidate_detail.dev.unreadable_value",
+};
+
+function DevTable({ items }: { items: readonly DevItem[] }) {
+  const t = useT();
+  return (
+    <LegendScope>
+      <table className="rows" data-dev-metrics="true">
+        <caption>{t("views.candidate_detail.dev.caption")}</caption>
+        <thead>
+          <tr>
+            <Col term="field.tracking_metric_name">{t("views.candidate_detail.dev.col_name")}</Col>
+            <Col term="field.tracking_metric_value">{t("views.candidate_detail.dev.col_value")}</Col>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((m) => (
+            <tr key={m.metric_name} data-dev-metric={m.metric_name} data-recorded-as={m.recorded}>
+              <th scope="row">
+                <code data-i18n-skip="true">{m.metric_name}</code>
+                <span className="flag" data-optimistic="true">
+                  {" "}
+                  {t("views.candidate_detail.dev.optimistic")}
+                </span>
+              </th>
+              <td>
+                <MeasureValue measure={m.reading} />
+                {m.recorded === "finite" ? null : (
+                  <span className="hint" data-recorded={m.recorded}>
+                    {" "}
+                    {t(DEV_AS[m.recorded])}
+                  </span>
+                )}{" "}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </LegendScope>
+  );
+}
+
+function DevAnswer({ data }: { data: CandidateDevMetrics }) {
+  const t = useT();
+  const items = data.items;
+  return (
+    <>
+      <p className={data.dev_state === "recorded" ? "hint" : "notice notice-info"} role="note" data-dev-state={data.dev_state}>
+        {t(DEV_STATES[data.dev_state])}
+      </p>
+      {data.run_id === null || data.run_id === undefined ? null : (
+        <p data-dev-run="true">
+          {t("views.candidate_detail.dev.run")}{" "}
+          {RUN_FOUND.has(data.dev_state) ? <ResourceLink kind="tracking_run" id={data.run_id} /> : <code data-i18n-skip="true">{data.run_id}</code>}
+        </p>
+      )}
+      {data.run_deleted === true ? (
+        <p className="notice notice-warn" role="note" data-dev-run-deleted="true">
+          {t("views.candidate_detail.dev.run_deleted")}
+        </p>
+      ) : null}
+      {items === null || items.length === 0 ? null : <DevTable items={items} />}
+      {data.items_more ? (
+        <p className="hint" data-more="true">
+          {t("views.candidate_detail.dev.more")}
+        </p>
+      ) : null}
+      <p className="hint" data-dev-hidden="true">
+        {t("views.candidate_detail.dev.hidden")}
+        <InfoChip term="concept.tracking_hidden" /> <MeasureValue measure={data.hidden_metrics} />
+      </p>
+    </>
+  );
+}
+
+function DevRead({ digest }: { digest: string }) {
+  const t = useT();
+  const query = useCandidateDevMetrics(digest);
+  return (
+    <>
+      {query.isPending ? <p role="status">{t("views.candidate_detail.dev.loading")}</p> : null}
+      {query.isError && query.data === undefined ? (
+        <ErrorPanel
+          error={query.error}
+          onRetry={() => {
+            void query.refetch();
+          }}
+        />
+      ) : null}
+      {query.data === undefined ? null : <DevAnswer data={query.data} />}
+    </>
+  );
+}
+
+/**
+ * The dev metrics recorded for the candidate's tracking run (Y33): listed only when the record holds them, each marked
+ * optimistic; otherwise it is said why none is. They are read from the tracking store, which the candidate's digest does
+ * not bind, and they are not acceptance values.
+ */
+function DevMetrics({ item }: { item: CandidateItem }) {
+  const t = useT();
+  return (
+    <section aria-labelledby="candidate-dev" className="panel" data-panel="candidate-dev">
+      <Heading level={3} id="candidate-dev" term="concept.candidate_dev_metrics">
+        {t("views.candidate_detail.dev.title")}
+      </Heading>
+      <p data-optimistic-note="true">
+        {t("views.candidate_detail.dev.optimistic_note")}
+        <InfoChip term="concept.optimistic_dev_value" />
+      </p>
+      <p className="hint" data-dev-source="true">
+        {t("views.candidate_detail.dev.source")}
+      </p>
+      {item.integrity === "verified" ? (
+        <DevRead digest={item.candidate} />
+      ) : (
+        <p className="notice notice-unreadable" role="note" data-dev-state="candidate_not_verified">
+          {t("views.candidate_detail.dev.candidate_not_verified")}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /**
  * One candidate by digest (Y18 adds the way back and what names it): the facts of the candidate, its case and model
- * as links, the release records that serve it and the permits issued for it. The identifier in the address is checked
- * before any request is made.
+ * as links, its recorded dev metrics (Y33), the release records that serve it and the permits issued for it. The
+ * identifier in the address is checked before any request is made.
  */
 function Body({ data }: { data: Candidate }) {
   const t = useT();
@@ -21,6 +175,7 @@ function Body({ data }: { data: Candidate }) {
     <>
       <CandidateFacts item={data.item} />
       <CandidateLineage data={data} />
+      <DevMetrics item={data.item} />
       <NotChartedNote of="CandidateDetail">
         <ListLink path="/search" project={data.item.case ?? undefined}>
           {t("views.candidate_detail.trials_link")}

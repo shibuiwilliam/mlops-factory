@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -72,6 +73,7 @@ DEV = "dev_loop"
 MAX_TRIALS_SHOWN = 100
 MAX_DIMENSIONS = 16
 MAX_STUDY_BYTES = 16 * 1024 * 1024  # a larger study database is not scanned (`too_large`), only reported
+STUDY_SIDECARS = ("-journal", "-wal", "-shm")
 UNREADABLE = "the table or the ledger cannot be read"
 OPTIMISM_NOTE = "dev value of a search trial: optimistic after selection, not an acceptance result"
 PICKLE_HEADERS = tuple(bytes([0x80, p]) for p in range(2, 6))
@@ -141,19 +143,36 @@ def _scan_study(db: Path) -> tuple[StudyDb, str | None, int | None, int | None]:
 def inspect_study_db(paths: FactoryPaths, case: str) -> tuple[StudyDb, str | None, int | None, int | None]:
     """The state of the case's study database. It is opened read-only (an Optuna study is journal-mode, so not
     even a sidecar is made; a WAL database would get SQLite's own `-wal`/`-shm` for any reader); a result is
-    cached by (path, mtime, size) so a poll does not scan an unchanged file again."""
-    db = paths.factory / "tuning" / f"{case}.db"
-    chain = [paths.factory, paths.factory / "tuning", db, db.with_name(db.name + ".lock")]
+    cached by (path, mtime, size) so a poll does not scan an unchanged file again. It is opened only below
+    real directories and with regular sidecar files (SQLite opens an existing one: a pipe would block the
+    reader); `missing` means there is no such file, never that it cannot be reached."""
+    directory = paths.factory / "tuning"
+    db = directory / f"{case}.db"
+    sidecars = [db.with_name(db.name + s) for s in STUDY_SIDECARS]
+    chain = [paths.factory, directory, db, db.with_name(db.name + ".lock"), *sidecars]
     # `?`, `#` and `%` in the project path are safe here: the file is opened by a percent-encoded `file:` URI
     # (the search refuses them because it builds an SQLAlchemy URL; this check never does)
     if any(p.is_symlink() for p in chain):
         return "refused", "symlink_in_path", None, None
     try:
-        st = db.stat()
-    except OSError:
+        for parent in (paths.factory, directory):
+            if not stat.S_ISDIR(parent.lstat().st_mode):
+                return "unreadable", None, None, None
+        st = db.lstat()
+    except FileNotFoundError:
         return "missing", None, None, None
-    if not db.is_file():
+    except OSError:
         return "unreadable", None, None, None
+    if not stat.S_ISREG(st.st_mode):
+        return "unreadable", None, None, None
+    for sidecar in sidecars:
+        try:
+            if not stat.S_ISREG(sidecar.lstat().st_mode):
+                return "unreadable", None, None, None
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return "unreadable", None, None, None
     if st.st_size > MAX_STUDY_BYTES:
         return "too_large", None, None, None
     if st.st_size == 0:
@@ -292,6 +311,18 @@ def _trial_item(proposal: int, event: dict[str, Any], view: Any, sid: str, src: 
     )
 
 
+def _safe_trial_item(
+    proposal: int, event: dict[str, Any], view: Any, sid: str, src: Sources
+) -> tuple[TrialItem, bool]:
+    """(the trial, whether it was read): a trial record that cannot be shown refuses that trial only."""
+    try:
+        return _trial_item(proposal, event, view, sid, src), True
+    except Exception:  # noqa: BLE001 - one unreadable trial must not hide the others
+        refused = refused_measure("dev_objective_value", "unreadable", "dev_metric", [sid], src=src)
+        item = TrialItem(proposal=proposal, status="not_recorded", params=[], dev_value=refused)
+        return item, False
+
+
 def _best(
     trials: list[TrialItem], direction: str | None, sid: str, src: Sources
 ) -> tuple[int | None, Measure]:
@@ -314,7 +345,8 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
     tuning = _dict(created.get("tuning"))
     case = word_or_none(view.case, _CASES)
     events = [(i, e) for i, e in sorted(view.tuned.items())]
-    every = [_trial_item(i, e, view, sid, src) for i, e in events]  # the best is over ALL trials
+    read = [_safe_trial_item(i, e, view, sid, src) for i, e in events]  # the best is over ALL trials
+    every = [item for item, _ok in read]
     trials = every[:MAX_TRIALS_SHOWN]
     directions = [
         ((e.get("record") or {}).get("tuning") or {}).get("direction")
@@ -323,6 +355,11 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
     ]
     direction = word_or_none(next((d for d in directions if d in _DIRECTIONS), None), _DIRECTIONS)
     best_trial, best_value = _best(every, direction, sid, src)
+    if not all(ok for _item, ok in read):  # the trial that cannot be read could be the best one
+        best_trial, best_value = (
+            None,
+            refused_measure("best_dev_value", "unreadable", "dev_metric", [sid], src=src),
+        )
     ranges = [
         RangeItem(
             proposal=int(r),

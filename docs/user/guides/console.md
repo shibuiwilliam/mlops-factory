@@ -177,14 +177,14 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 
 ## 4. 画面
 
-ナビは 13 項目です（先頭が Getting Started）。
+ナビは 16 項目です（先頭が Getting Started）。
 
 | 画面 | 見るもの | 操作 |
 |---|---|---|
 | Getting Started（`/getting-started`） | このコンソールで何ができ、何ができないか。3 分の案内、画面の地図、読み方、操作のしかた、用語集への入口 | なし |
 | 概要（Overview） | 状態、予算、kill switch、起動中の process | なし（kill switch の操作は「操作」の画面） |
 | ケース（Cases） | 6 ケースの契約と現在の候補。ケースの詳細（`/cases/:case`）は pipeline の段階と候補への移動 | なし |
-| モデル／候補（Models） | 候補の一覧。詳細（`/models/:digest`）は digest、registry version、Model Card の要約、説明の要約、推論 backend、系統図 | なし |
+| モデル／候補（Models） | 候補の一覧。詳細（`/models/:digest`）は digest、registry version、Model Card の要約、説明の要約、推論 backend、系統図、記録された dev 指標（楽観的。記録が無いときはその理由） | なし |
 | release／配備（Release） | Blue/Green、A/B、permit、route 世代。詳細（`/releases/:release`）は操作の履歴 | なし |
 | 推論（Inference） | 件数・遅延・エラーの集計 | なし |
 | 監視・人（Monitoring and review） | drift、feedback、review queue（件数と状態だけ。入力・ラベルは出ない） | なし |
@@ -192,8 +192,11 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 | 操作（Operations） | kill switch の状態。停止・解除、job の取消、workflow の取消、review の保留・却下。permit の一覧（閲覧のみ） | §5 |
 | pipeline（Pipelines） | Temporal の workflow の stage ごとの状態、cache hit、所要時間、RSS。詳細は `/pipelines/:workflow` | なし |
 | 検索（Search。画面の見出しは「パラメータ探索」） | Optuna の study（trial 表、目的値の推移、範囲、最良 trial）。実験の詳細は `/experiments/:request` | なし |
-| 開発（Development） | 実験 loop・開発 loop の進行（仮説、trial、予算、停止理由） | なし |
+| 開発（Development） | 実験 loop・開発 loop の進行（仮説、trial、予算、停止理由）。実験 loop の詳細（`/development/:loop`）は、提案ごとの結果（採用・維持・失敗・拒否など）と拒否の理由コード、dev の値と区間（楽観的）、停止理由、パラメータ探索の trial と推移。仮説の文は自由記述なので表示せず、内容の marker と文字数だけを示します。パラメータの値は、loop が調整できる範囲の内側のときだけ表示します。読めないイベントがあるときは、件数を拒否し、結果の無い提案を「不明」と示します | なし |
 | 非同期 job（Inference jobs） | 非同期 job（`/v1/jobs`）とバッチ job の状態。詳細は `/jobs/:job` | なし |
+| クイック（Quick） | `factory quick run` の実行（run）の一覧（`/quick`）と詳細（`/quick/:run`）。10の手順の状態、分割と探索の件数、ダミー・線形との比較の判定（better・worse・no_detectable_difference・inconclusive の4語）と区間、警告、重要度、台帳の監査イベント、実行のコマンド（文字列だけで、コンソールは実行しません）。dev の評価だけで、受入・permit・配備・Registry には接続しません。MLflow に同じ名前の実験があれば、詳細からトラッキングの実験の画面へ移れます（無い・読めないときは、その状態を示します） | なし |
+| トラッキング（Tracking） | MLflow に記録された実験の一覧と Model Registry（`/tracking`）、実験ごとの run（`/tracking/:experiment`）、run の詳細（`/tracking/runs/:run`。指標の最新の値と記録点、パラメータ、タグ）。quick の実験は quick の詳細へリンクします。知っている名前と値だけを表示し、path や artifact の場所は出しません（それ以外は marker か件数だけ）。dev と valid の値は「楽観的」と示します。MLflow の保管庫を読み取り専用で開き、書き換えません | なし |
+| 評価（Evaluations） | 評価器の報告の保管場所にある評価報告と、受入評価の受付の行（`/evaluations`）、報告の詳細（`/evaluations/:report`）。記録された判定の語（pass・fail・inconclusive）と理由コード（同じコードは1回）、指標と区間、slice の判定、受付の行、その報告を名指しする permit を示します。報告は digest が内容と一致するものだけ内容を示します。ただし digest の一致は内容だけの確認で、誰が作ったかは分かりません。受付の行がすべて一致し、test hook の記録が無い報告だけを、評価器が受入の分割で計算した値と示し、それ以外には警告を出します。理由の文章、slice の値、保存された予測と評価ラベルは出しません。受入評価の実行も permit の発行・失効もしません | なし |
 
 値には状態（測定済み／未測定とその理由／拒否）と出所が付きます。**未測定の値は 0 や空欄では表示しません。** 全画面を走査して、生のデータが無いことを確かめています（[7 章](#7-検査開発者と人が行う確認)）。
 
@@ -241,16 +244,18 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 - **どの図にも「表で表示」の切替えがあります。** 同じ値の表が出ます。色だけに頼らず、形とラベルで読めます。
 - **測っていない値は 0 として描きません。** 欠けとして示します。
 - 図が描けない場所には、その旨が画面に書いてあります。例：
-  - 候補の詳細の dev 指標の棒：候補の記録に dev 指標も信頼区間も実験の id も無いため、描きません。探索の画面（試行の推移）へのリンクを置きます。
+  - 候補の詳細の dev 指標の棒：候補の記録に dev 指標も信頼区間も実験の id も無いため、描きません。候補が名指しする追跡の run に記録された dev 指標があれば、表にします（楽観的な値で、受入評価の値ではありません）。探索の画面（試行の推移）へのリンクを置きます。
+  - 評価の画面：図は描きません。ケースも指標も単位も異なる記録値を表にします。
   - release の A/B の割合：記録に無いので、描きません。
   - モデル一覧、操作、permit、ジョブの詳細、kill switch：数値の系列が無い、または 1 つの印なので、図は無いと書いています。
+  - Tracking の画面：図は描きません。指標の記録点が 2 つ以上あるときは、step の順の表に並べます。
 - 探索の試行の推移は、**楽観的な値**の表示を保ちます。試行が 2 つ未満のときは、推移とは言いません。
 
 図の例は、[クイックツアー](#画面を見ながら使うクイックツアー)の手順 7（表への切替え）と手順 10（データなし）にあります。
 
 ### 4.5 リンクと詳細画面
 
-- ID・digest・ケース名・モデル名・request・workflow・permit・job は、対応する詳細画面へのリンクです。詳細画面は、`/cases/:case`、`/models/:digest`、`/releases/:release`、`/permits/:permit`、`/pipelines/:workflow`、`/experiments/:request`、`/jobs/:job` です。
+- ID・digest・ケース名・モデル名・request・workflow・permit・job は、対応する詳細画面へのリンクです。詳細画面は、`/cases/:case`、`/models/:digest`、`/releases/:release`、`/permits/:permit`、`/pipelines/:workflow`、`/experiments/:request`、`/jobs/:job`、`/quick/:run`、`/tracking/:experiment`、`/tracking/runs/:run`、`/evaluations/:report` です。
 - 詳細画面のパンくずで、上位の一覧へ戻れます。リンクは `?project=` を保ちます。
 - 移動先が無い、または読めないものは、リンクにせず、理由を示します。
 

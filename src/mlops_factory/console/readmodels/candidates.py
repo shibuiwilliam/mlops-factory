@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +55,7 @@ class CandidateRecord:
     card_digest: str | None = None
     card_path: str | None = None
     explanations: dict[str, int] = field(default_factory=dict)
+    mlflow_run: str | None = None  # the tracking run the document names (Y33: its recorded dev metrics)
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,53 @@ def _listing(directory: Path) -> list[tuple[str, int]]:
     except OSError:
         return []
     return out
+
+
+@dataclass(frozen=True)
+class Access:
+    """What of the candidate document directories cannot be read. `scan` itself leaves such a document out
+    (or a whole directory), which a reader must not take for "there is no such candidate"."""
+
+    failed: bool = False  # a directory, or an entry of it, cannot be looked at (an operating system error)
+    refused: bool = False  # a link or a non-directory is on the way to a directory of documents
+    odd: frozenset[str] = frozenset()  # digests whose only entry is not a regular file (a link, a pipe ...)
+
+
+def access(paths: FactoryPaths) -> Access:
+    """Look at the document directories without opening any document and without following a link."""
+    docs = paths.lineage / "docs"
+    failed = refused = False
+    regular: set[str] = set()
+    odd: set[str] = set()
+    for kind in KINDS:
+        directory = docs / kind
+        for path in (paths.factory, paths.lineage, docs, directory):
+            try:
+                mode = path.lstat().st_mode
+            except (FileNotFoundError, NotADirectoryError):
+                break  # nothing was written here
+            except OSError:
+                failed = True
+                break
+            if not stat.S_ISDIR(mode):
+                refused = True
+                break
+        else:
+            try:
+                with os.scandir(directory) as it:
+                    for e in it:
+                        stem, ext = os.path.splitext(e.name)
+                        if ext != ".json" or not _HEX.fullmatch(stem):
+                            continue
+                        try:
+                            mode = e.stat(follow_symlinks=False).st_mode
+                        except OSError:
+                            failed = True
+                            continue
+                        (regular if stat.S_ISREG(mode) else odd).add("sha256:" + stem)
+            except OSError:
+                failed = True
+    return Access(failed, refused, frozenset(odd - regular))
 
 
 def _newest(listing: list[tuple[str, int]], limit: int) -> list[tuple[str, int]]:
@@ -214,6 +263,7 @@ def _record(
         card_digest=card,
         card_path=card_path,
         explanations=dict(expl.get(digest, {})),
+        mlflow_run=run.get("mlflow_run_id") if isinstance(run.get("mlflow_run_id"), str) else None,
     )
 
 
@@ -277,6 +327,8 @@ def find(paths: FactoryPaths, digest: str, limit: int = MAX_SCANNED) -> Candidat
         try:
             st = p.stat(follow_symlinks=False)
         except OSError:
+            continue
+        if not stat.S_ISREG(st.st_mode):  # a link, a pipe or a directory is not a document: never opened
             continue
         # one document: the explanation statuses of its reports are read from the (cached) scan
         result = scan(paths, limit)

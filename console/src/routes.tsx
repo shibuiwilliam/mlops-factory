@@ -3,6 +3,7 @@ import { CandidateDetail } from "./views/CandidateDetail";
 import { CaseDetail } from "./views/CaseDetail";
 import { ExperimentDetail } from "./views/ExperimentDetail";
 import { JobDetail } from "./views/JobDetail";
+import { QuickDetail } from "./views/QuickDetail";
 import { PermitDetail } from "./views/PermitDetail";
 import { ReleaseDetail } from "./views/ReleaseDetail";
 import { WorkflowDetail } from "./views/WorkflowDetail";
@@ -10,12 +11,19 @@ import { Candidates } from "./views/Candidates";
 import { AsyncJobs } from "./views/AsyncJobs";
 import { Cases } from "./views/Cases";
 import { Development } from "./views/Development";
+import { EvaluationDetail } from "./views/EvaluationDetail";
+import { Evaluations } from "./views/Evaluations";
 import { Inference } from "./views/Inference";
+import { LoopDetail } from "./views/LoopDetail";
 import { Ledger } from "./views/Ledger";
 import { Monitoring } from "./views/Monitoring";
 import { Operations } from "./views/Operations";
 import { Overview } from "./views/Overview";
 import { Pipelines } from "./views/Pipelines";
+import { Quick } from "./views/Quick";
+import { Tracking } from "./views/Tracking";
+import { TrackingExperiment } from "./views/TrackingExperiment";
+import { TrackingRun } from "./views/TrackingRun";
 import { Releases } from "./views/Releases";
 import { Search } from "./views/Search";
 import { GettingStarted } from "./views/GettingStarted";
@@ -43,6 +51,11 @@ export const VIEW_ROUTES: readonly ViewRoute[] = [
   { path: "/pipelines/:workflow", View: WorkflowDetail },
   { path: "/experiments/:request", View: ExperimentDetail },
   { path: "/jobs/:job", View: JobDetail },
+  { path: "/quick/:run", View: QuickDetail },
+  { path: "/tracking/:experiment", View: TrackingExperiment },
+  { path: "/tracking/runs/:run", View: TrackingRun },
+  { path: "/evaluations/:report", View: EvaluationDetail },
+  { path: "/development/:loop", View: LoopDetail },
   { path: "/release", View: Releases },
   { path: "/inference", View: Inference },
   { path: "/monitoring", View: Monitoring },
@@ -52,4 +65,7 @@ export const VIEW_ROUTES: readonly ViewRoute[] = [
   { path: "/search", View: Search },
   { path: "/development", View: Development },
   { path: "/async-jobs", View: AsyncJobs },
+  { path: "/quick", View: Quick },
+  { path: "/tracking", View: Tracking },
+  { path: "/evaluations", View: Evaluations },
 ];

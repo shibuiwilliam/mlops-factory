@@ -45,3 +45,16 @@ export function LoopCounters({ loops, total }: { loops: readonly LoopItem[]; tot
     </div>
   );
 }
+
+/**
+ * The trials of one experiment loop, on its own screen: the counter the loop list charts. Fixes are a development
+ * loop's counter, so this screen has none (it says so).
+ */
+export function LoopTrials({ loop }: { loop: LoopItem }) {
+  const t = useT();
+  return (
+    <div data-placed="loop-trials">
+      <Counter loops={[loop]} kind="experiment" title={t("charts.loops.title_trials")} field="trials" />
+    </div>
+  );
+}

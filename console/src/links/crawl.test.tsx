@@ -30,7 +30,7 @@ const recorded: Recorded | null = file === undefined || file === "" ? null : (JS
 
 /** The routes of the screens (a splat is not a screen: an address only it matches is a dead link). */
 const PATTERNS = VIEW_ROUTES.map((r) => r.path);
-const KINDS: readonly string[] = ["case", "model", "candidate", "release", "workflow", "experiment", "permit", "job"];
+const KINDS: readonly string[] = ["case", "model", "candidate", "release", "workflow", "experiment", "permit", "job", "quick", "tracking_experiment", "tracking_run", "evaluation", "loop"];
 
 export function routeOf(pathname: string): string | null {
   return PATTERNS.find((pattern) => matchPath(pattern, pathname) !== null) ?? null;
@@ -159,7 +159,7 @@ function recordedRoutes(r: Recorded): Routes {
         if (call.method !== "GET") throw new Error(`a write: ${call.method} ${call.url}`);
         const [path = "", query = ""] = call.url.split("?");
         const params = new URLSearchParams(query);
-        const byId = /^\/api\/(?:cases|releases|permits|pipelines|experiments|jobs|candidates)\/[^/]+$/.test(path);
+        const byId = /^\/api\/(?:cases|releases|permits|pipelines|experiments|jobs|candidates|quick|tracking\/experiments|tracking\/runs|evaluations(?!\/intakes$)|devmetrics|development)\/[^/]+$/.test(path);
         const sel = NO_SELECTION.test(path) || byId ? [null, null] : [params.get("project"), params.get("model")];
         const found = r.answers[key(path, sel[0] ?? null, sel[1] ?? null)];
         if (found === undefined) throw new Error(`a request the recording does not have: ${call.url}`);

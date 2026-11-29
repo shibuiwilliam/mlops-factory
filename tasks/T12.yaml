@@ -1,0 +1,69 @@
+# Task T12 — see docs/dev/plan/m12.md. Status is canonical here.
+schema_version: factory.task/v1
+id: T12
+title: M12の全件回帰検査
+milestone: M12
+depends_on:
+- H15
+- Y31
+- Y32
+- Y33
+- Y34
+- Y35
+- Y36
+- Y37
+- Y38
+- K14
+status: todo
+kind: regression
+owner_role: agent
+allowed_paths: []
+inputs:
+- docs/dev/adr/0033-task-scoped-verification.md
+- docs/dev/adr/0075-regression-verify-deadline.md
+- docs/dev/adr/0077-console-visibility.md
+- docs/dev/plan/m12.md
+- docs/dev/runbooks/parallel-development.md
+outputs:
+- オフラインの全件検査と静的検査の証拠（tasks/evidence/T12.json）
+acceptance_scenarios:
+- id: T12-S1
+  description: 単体・性質検査がすべて通る
+  checks:
+  - tests/unit/
+  - tests/property/
+- id: T12-S2
+  description: 統合検査がすべて通る
+  checks:
+  - tests/integration/
+- id: T12-S3
+  description: 故障注入シナリオがすべて通る
+  checks:
+  - tests/scenarios/
+- id: T12-S4
+  description: security検査がすべて通る
+  checks:
+  - tests/security/
+verify_commands:
+- name: pytest (offline, all tiers)
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests
+- name: factory check (format, lint, types, schema drift)
+  kind: factory
+  args:
+  - check
+  - --workers
+  - '8'
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 編集が止まった状態で、負荷の低いときに、caffeinateの下で単独で実行する（ADR-0064・ADR-0075。回帰taskの共通期限は3600秒。T10は約2626秒だった）
+- 2026-11-29に定義（ADR-0077）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/T12.json

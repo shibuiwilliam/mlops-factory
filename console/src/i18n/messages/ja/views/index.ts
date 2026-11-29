@@ -13,6 +13,14 @@ import { releases } from "./Releases";
 import { releaseDetail } from "./ReleaseDetail";
 import { permitDetail } from "./PermitDetail";
 import { jobDetail } from "./JobDetail";
+import { quick } from "./Quick";
+import { quickDetail } from "./QuickDetail";
+import { tracking } from "./Tracking";
+import { trackingExperiment } from "./TrackingExperiment";
+import { trackingRun } from "./TrackingRun";
+import { evaluations } from "./Evaluations";
+import { evaluationDetail } from "./EvaluationDetail";
+import { loopDetail } from "./LoopDetail";
 import { asyncJobs } from "./AsyncJobs";
 import { operations } from "./Operations";
 import { pipelines } from "./Pipelines";
@@ -36,6 +44,14 @@ export const views: Record<keyof typeof english, string> = {
   ...releaseDetail,
   ...permitDetail,
   ...jobDetail,
+  ...quick,
+  ...quickDetail,
+  ...tracking,
+  ...trackingExperiment,
+  ...trackingRun,
+  ...evaluations,
+  ...evaluationDetail,
+  ...loopDetail,
   ...asyncJobs,
   ...operations,
   ...pipelines,

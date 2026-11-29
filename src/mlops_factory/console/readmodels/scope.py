@@ -71,9 +71,21 @@ scoped (what the project filters; what stays, in `unfiltered_sections`):
   case); `model` (a pipeline trains every model of the case);
 * `/api/tuning`, `/api/development`: searches and experiment loops by `case` (a development loop names no case
   and is left out). Stays: `model`;
-* `/api/async-jobs`, `/api/batch-jobs`: jobs by `case_id` and `candidate`, and the status counts.
+* `/api/async-jobs`, `/api/batch-jobs`: jobs by `case_id` and `candidate`, and the status counts;
+* `/api/evaluations` (Y33): reports by the case and model of their candidate's document. Stays:
+  `unattributed_candidates` (a report that cannot be read, or whose candidate has no verified document);
+* `/api/evaluations/intakes` (Y33): intake rows by `case_id` and `candidate`. Nothing stays.
 
-by_id: `/api/candidates/{digest}` (a candidate is addressed by its digest; it takes no project) and the
+global, too: `/api/quick` (Y31): a quick run has no case; the list is about the whole factory and echoes a
+`project` or `model` it is given. So are the Tracking lists (Y32: `/api/tracking`, `/api/tracking/runs`,
+`/api/tracking/models`): an MLflow experiment or registered model is not a ledger project, and the console
+does not filter the tracking store by Project.
+
+by_id: `/api/development/{loop}` (Y34), `/api/evaluations/{report}` and `/api/devmetrics/{digest}` (Y33),
+`/api/quick/{run}` (Y31),
+`/api/tracking/experiments/{experiment}` and
+`/api/tracking/runs/{mlrun}` (Y32), `/api/candidates/{digest}` (a candidate is addressed by its digest;
+it takes no project) and the
 detail routes of Y18 (`/api/cases/{case}`, `/api/releases/{release}`, `/api/permits/{permit}`,
 `/api/pipelines/{workflow}`, `/api/experiments/{request}`, `/api/jobs/{job}`): a resource is addressed by its
 id, which can belong to any project, so the answer carries no `scope` and the screen says it is not filtered
@@ -107,6 +119,22 @@ ROUTE_CLASSES: dict[str, str] = {
     "/api/pipelines/{workflow}": "by_id",
     "/api/experiments/{request}": "by_id",
     "/api/jobs/{job}": "by_id",
+    # the Quick screens (Y31): the runs belong to no case, so the list is global and a run is by_id
+    "/api/quick": "global",
+    "/api/quick/{run}": "by_id",
+    # the Tracking screens (Y32): the MLflow store is the whole factory's, so the lists are global
+    "/api/tracking": "global",
+    "/api/tracking/runs": "global",
+    "/api/tracking/models": "global",
+    "/api/tracking/experiments/{experiment}": "by_id",
+    "/api/tracking/runs/{mlrun}": "by_id",
+    # the Evaluations screens (Y33): a report belongs to its candidate's case, an intake row names its case
+    "/api/evaluations": "scoped",
+    "/api/evaluations/intakes": "scoped",
+    "/api/evaluations/{report}": "by_id",
+    "/api/devmetrics/{digest}": "by_id",
+    # one experiment loop (Y34): addressed by its id
+    "/api/development/{loop}": "by_id",
     "/api/releases": "scoped",
     "/api/releases/operations": "scoped",
     "/api/releases/permits": "scoped",
@@ -132,12 +160,14 @@ class Selector:
     """What one request selected: the project, the model and, for a model, the digests of its candidates.
 
     `digests` is None when no model was asked for. `complete` is false when the candidate scan was cut, so the
-    digests may lack candidates and a total computed with them would be wrong."""
+    digests may lack candidates and a total computed with them would be wrong. With the document guard of
+    `select` it is also false, and `unreadable` true, when a candidate document cannot be read."""
 
     project: str | None = None
     model: str | None = None
     digests: tuple[str, ...] | None = None
     complete: bool = True
+    unreadable: bool = False
 
     @property
     def active(self) -> bool:
@@ -147,21 +177,33 @@ class Selector:
 NONE = Selector()
 
 
-def select(rm: ReadModels, q: ScopeQuery | None) -> Selector:
-    """The selector of a request (the candidate documents are read only when a model was asked for)."""
+def select(rm: ReadModels, q: ScopeQuery | None, *, guard_documents: bool = False) -> Selector:
+    """The selector of a request (the candidate documents are read only when a model was asked for).
+
+    `guard_documents` (Y33, the evaluation intake list): no document is read through a link or a
+    non-directory, and when a document or its directory cannot be read, or an entry is not a regular file,
+    the selector says it is not complete and `unreadable`, so that no total is shown as measured."""
     project = None if q is None else q.selected_project()
     if project is None:
         return NONE
     model = None if q is None else q.model
     if model is None:
         return Selector(project)
+    found = cand.access(rm.paths) if guard_documents else cand.Access()
+    if found.refused:
+        return Selector(project, model, (), complete=False, unreadable=True)
     result = cand.scan(rm.paths, rm.scan_limit)
     digests = tuple(
         r.digest
         for r in result.records
         if r.integrity == "verified" and r.case == project and r.model_id == model
     )
-    return Selector(project, model, digests, complete=not result.truncated)
+    unreadable = guard_documents and (
+        found.failed or bool(found.odd) or any(r.integrity == "unreadable" for r in result.records)
+    )
+    return Selector(
+        project, model, digests, complete=not (result.truncated or unreadable), unreadable=unreadable
+    )
 
 
 def scope_of(sel: Selector, unfiltered: Iterable[str] = (), *, model_attributed: bool = True) -> Scope:

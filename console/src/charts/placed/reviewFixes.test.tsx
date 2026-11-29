@@ -16,6 +16,7 @@ import type { Row, Scope } from "../../api/client";
 import { ME, createApiClient, json, renderApp, renderUi, scriptedFetch, settle } from "../../testing";
 import {
   DIGEST_A,
+  QUICK_RUN_A, REPORT_A, TRACKING_RUN_A,
   JOB_A,
   PERMIT_A,
   REL_A,
@@ -153,6 +154,14 @@ const WHERE: Readonly<Record<string, string>> = {
   Overview: "/",
   Development: "/development",
   CandidateDetail: `/models/${DIGEST_A}`,
+  Quick: "/quick",
+  QuickDetail: `/quick/${QUICK_RUN_A}`,
+  Tracking: "/tracking",
+  TrackingExperiment: "/tracking/1",
+  TrackingRun: `/tracking/runs/${TRACKING_RUN_A}`,
+  Evaluations: "/evaluations",
+  EvaluationDetail: `/evaluations/${REPORT_A}`,
+  LoopDetail: "/development/exploop-req-forecast-1",
 };
 
 describe("finding 4: a screen or a part with no series says so, in the words of the one record", () => {

@@ -66,6 +66,29 @@ export type PermitDetail = Schemas["PermitDetailResponse"];
 export type WorkflowDetail = Schemas["WorkflowDetailResponse"];
 export type ExperimentDetail = Schemas["ExperimentDetailResponse"];
 export type JobDetail = Schemas["JobDetailResponse"];
+export type LoopDetail = Schemas["LoopDetailResponse"];
+export type LoopIteration = Schemas["LoopIteration"];
+export type LoopHypothesis = Schemas["LoopHypothesis"];
+export type QuickRuns = Schemas["QuickRunsResponse"];
+export type QuickRunItem = Schemas["QuickRunItem"];
+export type QuickRunDetail = Schemas["QuickRunDetailResponse"];
+export type TrackingExperiments = Schemas["TrackingExperimentsResponse"];
+export type TrackingExperimentItem = Schemas["TrackingExperimentItem"];
+export type TrackingExperimentDetail = Schemas["TrackingExperimentDetailResponse"];
+export type TrackingRuns = Schemas["TrackingRunsResponse"];
+export type TrackingRunItem = Schemas["TrackingRunItem"];
+export type TrackingRunDetail = Schemas["TrackingRunDetailResponse"];
+export type TrackingMetricItem = Schemas["TrackingMetricItem"];
+export type TrackingModels = Schemas["TrackingModelsResponse"];
+export type TrackingModelItem = Schemas["TrackingModelItem"];
+export type TrackingVersionItem = Schemas["TrackingVersionItem"];
+export type EvaluationReports = Schemas["EvaluationReportsResponse"];
+export type EvaluationReportItem = Schemas["EvaluationReportItem"];
+export type EvaluationMetricItem = Schemas["EvaluationMetricItem"];
+export type EvaluationIntakes = Schemas["EvaluationIntakesResponse"];
+export type EvaluationIntakeItem = Schemas["EvaluationIntakeItem"];
+export type EvaluationReportDetail = Schemas["EvaluationReportResponse"];
+export type CandidateDevMetrics = Schemas["CandidateDevMetricsResponse"];
 export type KillSwitch = Schemas["KillSwitchResponse"];
 /**
  * What the screens get of `/api/kill-switch`. `full` is the validated answer; it is null when some other
@@ -111,6 +134,10 @@ export interface BatchJobsQuery extends PageQuery {
   readonly case?: CaseName | undefined;
   readonly status?: BatchJobStatus | undefined;
 }
+export interface TrackingRunsQuery extends PageQuery {
+  /** the numeric id of one experiment; absent: the runs of every experiment */
+  readonly experiment?: string | undefined;
+}
 export interface JobsQuery extends PageQuery {
   readonly case?: CaseName | undefined;
   readonly state?: JobState | undefined;
@@ -145,7 +172,24 @@ export interface ApiClient {
   permitDetail(id: string): Promise<PermitDetail>;
   workflowDetail(id: string): Promise<WorkflowDetail>;
   experimentDetail(request: string): Promise<ExperimentDetail>;
+  /** One experiment loop (Y34): its proposals, results, stop reason and search. */
+  loopDetail(loop: string): Promise<LoopDetail>;
   jobDetail(id: string): Promise<JobDetail>;
+  /** The Quick screens (Y31): the runs of `factory quick run` (a global list; a run is read by its id). */
+  quickRuns(q: PageQuery): Promise<QuickRuns>;
+  quickDetail(id: string): Promise<QuickRunDetail>;
+  /** The Tracking screens (Y32): the MLflow store, read-only (global lists; an experiment and a run by their id). */
+  trackingExperiments(q: PageQuery): Promise<TrackingExperiments>;
+  trackingRuns(q: TrackingRunsQuery): Promise<TrackingRuns>;
+  trackingModels(q: PageQuery): Promise<TrackingModels>;
+  trackingExperimentDetail(id: string): Promise<TrackingExperimentDetail>;
+  trackingRunDetail(id: string): Promise<TrackingRunDetail>;
+  /** The Evaluations screens (Y33): published reports and intake rows, view only (a report is read by its digest). */
+  evaluationReports(q: PageQuery): Promise<EvaluationReports>;
+  evaluationIntakes(q: PageQuery): Promise<EvaluationIntakes>;
+  evaluationReport(id: string): Promise<EvaluationReportDetail>;
+  /** The dev metrics recorded for a candidate's tracking run (Y33): shown on the candidate screen. */
+  candidateDevMetrics(digest: string): Promise<CandidateDevMetrics>;
   releases(q: PageQuery): Promise<Releases>;
   operations(q: PageQuery): Promise<RowsPage>;
   permits(q: PageQuery): Promise<RowsPage>;
@@ -407,6 +451,31 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
     experimentDetail: (request) =>
       idOr("experiment", request, () => getAt("/api/experiments/{request}", `/api/experiments/${request}`, shape.isExperimentDetail)),
     jobDetail: (id) => idOr("job", id, () => getAt("/api/jobs/{job}", `/api/jobs/${id}`, shape.isJobDetail)),
+    loopDetail: (loop) => idOr("loop", loop, () => getAt("/api/development/{loop}", `/api/development/${loop}`, shape.isLoopDetail)),
+    quickRuns: (q) =>
+      paged(q, () => getAt("/api/quick", `/api/quick${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isQuickRuns)),
+    quickDetail: (id) => idOr("quick", id, () => getAt("/api/quick/{run}", `/api/quick/${id}`, shape.isQuickDetail)),
+    trackingExperiments: (q) =>
+      paged(q, () => getAt("/api/tracking", `/api/tracking${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isTrackingExperiments)),
+    trackingRuns: (q) =>
+      q.experiment !== undefined && !isResourceId("tracking_experiment", q.experiment)
+        ? Promise.reject(clientError("invalid", 422, "invalid_id", [{ key: "components.error.client.id_shape", params: { kind: { key: KIND_KEYS.tracking_experiment } } }]))
+        : paged(q, () => getAt("/api/tracking/runs", `/api/tracking/runs${queryString({ limit: q.limit, offset: q.offset, experiment: q.experiment, ...scopeParams(q) })}`, shape.isTrackingRuns)),
+    trackingModels: (q) =>
+      paged(q, () => getAt("/api/tracking/models", `/api/tracking/models${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isTrackingModels)),
+    trackingExperimentDetail: (id) =>
+      idOr("tracking_experiment", id, () => getAt("/api/tracking/experiments/{experiment}", `/api/tracking/experiments/${id}`, shape.isTrackingExperimentDetail)),
+    trackingRunDetail: (id) =>
+      idOr("tracking_run", id, () => getAt("/api/tracking/runs/{mlrun}", `/api/tracking/runs/${id}`, shape.isTrackingRunDetail)),
+    evaluationReports: (q) =>
+      paged(q, () => getAt("/api/evaluations", `/api/evaluations${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isEvaluationReports)),
+    evaluationIntakes: (q) =>
+      paged(q, () => getAt("/api/evaluations/intakes", `/api/evaluations/intakes${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isEvaluationIntakes)),
+    evaluationReport: (id) => idOr("evaluation", id, () => getAt("/api/evaluations/{report}", `/api/evaluations/${id}`, shape.isEvaluationReport)),
+    candidateDevMetrics: (digest) =>
+      DIGEST.test(digest)
+        ? getAt("/api/devmetrics/{digest}", `/api/devmetrics/${digest}`, shape.isCandidateDevMetrics)
+        : Promise.reject(clientError("invalid", 422, "invalid_digest", [{ key: "components.error.client.digest_shape" }])),
     releases: (q) => paged(q, () => getAt("/api/releases", `/api/releases${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isReleases)),
     operations: (q) => paged(q, () => getAt("/api/releases/operations", `/api/releases/operations${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isRowsPage)),
     permits: (q) => paged(q, () => getAt("/api/releases/permits", `/api/releases/permits${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isRowsPage)),

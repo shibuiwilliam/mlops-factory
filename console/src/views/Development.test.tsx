@@ -33,6 +33,10 @@ describe("Development", () => {
     const rows = [...table.querySelectorAll("tbody tr")] as HTMLElement[];
     expect(rows.map((r) => r.getAttribute("data-loop-kind"))).toEqual(["experiment", "development"]);
     expect(rows[0]?.textContent).toContain("exploop-req-forecast-1");
+    // the experiment loop opens its own screen (Y34) and its improvement request's; a development loop opens neither
+    expect(rows[0]?.querySelector("a[data-resource-kind='loop']")?.getAttribute("href")).toBe("/development/exploop-req-forecast-1");
+    expect(rows[0]?.querySelector("a[data-resource-kind='experiment']")?.getAttribute("href")).toBe("/experiments/req-forecast");
+    expect(rows[1]?.querySelector("a[data-resource-kind='loop'], a[data-resource-kind='experiment']")).toBeNull();
     expect(rows[0]?.textContent).toContain("with a parameter search");
     expect(rows[0]?.textContent).toContain("trial cap");
     expect(rows[0]?.querySelector("[data-metric='trials'] .measure-value")?.textContent).toBe("3");

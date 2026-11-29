@@ -18,9 +18,36 @@ import type { MessageKey, Translate } from "../i18n/translate";
 import { parseLang } from "../i18n/locale";
 import { carriedSearch, isModelOf, isProject, selectionSearch } from "../scope/scope";
 
-export type ResourceKind = "case" | "model" | "candidate" | "release" | "workflow" | "experiment" | "permit" | "job";
+export type ResourceKind =
+  | "case"
+  | "model"
+  | "candidate"
+  | "release"
+  | "workflow"
+  | "experiment"
+  | "permit"
+  | "job"
+  | "quick"
+  | "tracking_experiment"
+  | "tracking_run"
+  | "evaluation"
+  | "loop";
 
-export const RESOURCE_KINDS: readonly ResourceKind[] = ["case", "model", "candidate", "release", "workflow", "experiment", "permit", "job"];
+export const RESOURCE_KINDS: readonly ResourceKind[] = [
+  "case",
+  "model",
+  "candidate",
+  "release",
+  "workflow",
+  "experiment",
+  "permit",
+  "job",
+  "quick",
+  "tracking_experiment",
+  "tracking_run",
+  "evaluation",
+  "loop",
+];
 
 /** The catalog message that says what each kind is called in a sentence. An `experiment` is addressed by its improvement request (said as "request"). */
 export const KIND_KEYS: Readonly<Record<ResourceKind, MessageKey>> = {
@@ -32,6 +59,11 @@ export const KIND_KEYS: Readonly<Record<ResourceKind, MessageKey>> = {
   experiment: "links.kind.experiment",
   permit: "links.kind.permit",
   job: "links.kind.job",
+  quick: "links.kind.quick",
+  tracking_experiment: "links.kind.tracking_experiment",
+  tracking_run: "links.kind.tracking_run",
+  evaluation: "links.kind.evaluation",
+  loop: "links.kind.loop",
 };
 
 /** What a kind is called in a sentence, in the language of `t`. */
@@ -50,20 +82,31 @@ const SHAPES: Readonly<Record<Exclude<ResourceKind, "case" | "model">, RegExp>> 
   experiment: /^[a-z0-9]+(?:-[a-z0-9]+){0,7}$/,
   // a ledger job, an asynchronous inference job, a batch job (the reference the console shows for its key)
   job: /^(?:job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16})$/,
+  // a quick modeling run: `{YYYYMMDD}-{uuid4}` (Y31)
+  quick: /^[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+  // an MLflow experiment (its numeric id) and an MLflow run (32 hex); never guessed from an id alone (Y32)
+  tracking_experiment: /^[0-9]{1,19}$/,
+  tracking_run: /^[0-9a-f]{32}$/,
+  // an evaluation report, named by the digest of its content (Y33); never guessed (a candidate has the same shape)
+  evaluation: /^sha256:[0-9a-f]{64}$/,
+  // an experiment loop (`exploop-<request>-<generation>`, Y34); a development loop has no screen
+  loop: /^exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}$/,
 };
 const MARKER = /^text-sha256:[0-9a-f]{16}$/;
 const MAX_REQUEST = 64;
+const MAX_LOOP_ID = 96;
 
 export function isResourceId(kind: ResourceKind, id: string): boolean {
   if (kind === "case") return isProject(id);
   if (kind === "model") return /^[a-z0-9]+(?:-[a-z0-9]+){0,7}$/.test(id);
   if (kind === "experiment") return id.length <= MAX_REQUEST && SHAPES.experiment.test(id);
+  if (kind === "loop") return id.length <= MAX_LOOP_ID && SHAPES.loop.test(id);
   return SHAPES[kind].test(id);
 }
 
 /** The kind an id's own shape names, or null (an id of the other shapes, a marker, a plain word). A model and a case are never guessed. */
-export function kindOfId(id: string): Exclude<ResourceKind, "case" | "model" | "experiment"> | null {
-  for (const kind of ["candidate", "release", "permit", "workflow", "job"] as const) if (SHAPES[kind].test(id)) return kind;
+export function kindOfId(id: string): Exclude<ResourceKind, "case" | "model" | "experiment" | "tracking_experiment" | "tracking_run" | "evaluation" | "loop"> | null {
+  for (const kind of ["candidate", "release", "permit", "workflow", "job", "quick"] as const) if (SHAPES[kind].test(id)) return kind;
   return null;
 }
 
@@ -82,6 +125,11 @@ export const DETAIL_PATTERNS: readonly string[] = [
   "/pipelines/:workflow",
   "/experiments/:request",
   "/jobs/:job",
+  "/quick/:run",
+  "/tracking/:experiment",
+  "/tracking/runs/:run",
+  "/evaluations/:report",
+  "/development/:loop",
 ];
 
 export interface ResourceRef {
@@ -115,6 +163,16 @@ export function detailPath(kind: Exclude<ResourceKind, "model">, id: string): st
       return `/experiments/${id}`;
     case "job":
       return `/jobs/${id}`;
+    case "quick":
+      return `/quick/${id}`;
+    case "tracking_experiment":
+      return `/tracking/${id}`;
+    case "tracking_run":
+      return `/tracking/runs/${id}`;
+    case "evaluation":
+      return `/evaluations/${id}`;
+    case "loop":
+      return `/development/${id}`;
   }
 }
 
@@ -138,6 +196,16 @@ export function detailApiPath(kind: Exclude<ResourceKind, "model">, id: string):
       return `/api/experiments/${id}`;
     case "job":
       return `/api/jobs/${id}`;
+    case "quick":
+      return `/api/quick/${id}`;
+    case "tracking_experiment":
+      return `/api/tracking/experiments/${id}`;
+    case "tracking_run":
+      return `/api/tracking/runs/${id}`;
+    case "evaluation":
+      return `/api/evaluations/${id}`;
+    case "loop":
+      return `/api/development/${id}`;
   }
 }
 

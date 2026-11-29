@@ -175,6 +175,29 @@ OWN_PHRASES: tuple[str, ...] = (
     "dev value of a search trial: optimistic after selection, not an acceptance result",
     "asynchronous job store",
     "the job store does not exist: the job API was not used here",
+    # quick modeling runs (Y31)
+    "quick run manifest",
+    "quick run report summary",
+    "quick modeling: valid value of a search-stage model, optimistic after selection",
+    "quick modeling: dev result, the test split was used once",
+    # the MLflow tracking store (Y32)
+    "MLflow tracking store (read only)",
+    "the MLflow store does not exist: nothing was recorded here",
+    "the MLflow store cannot be read",
+    "dev or valid value of the tracking store: optimistic after selection",
+    "recorded value is not a number (NaN)",
+    "recorded value is infinite",
+    # evaluation reports (Y33)
+    "acceptance evaluation value: computed by the evaluator on the acceptance split",
+    "recorded value of a report that no matching ledger row backs: who computed it is not known",
+    "recorded value of a report that records a test hook: not current acceptance evidence",
+    "the candidate documents cannot be read",
+    "the evaluation report holds no value",
+    # one experiment loop (Y34)
+    "dev value of a loop trial: optimistic after selection, not an acceptance result",
+    "the loop has more events than were read",
+    "an event of this loop cannot be read: this number may be incomplete",
+    "a stored value outside what the console shows",
 )
 NOTE_PHRASES: tuple[str, ...] = tuple(dict.fromkeys(DASHBOARD_PHRASES + OWN_PHRASES))
 NOTE_TEMPLATES: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -414,6 +437,22 @@ SHAPED_METRICS: dict[str, tuple[re.Pattern[str], ...]] = {
 }
 
 
+_DIGIT_RUN = re.compile(r"[0-9]{6,}")
+_LONG_DIGIT_RUN = re.compile(r"[0-9]{9,}")
+
+
+def digit_heavy(text: str) -> bool:
+    """Whether a name that could come from data holds an identifier, a card or a phone number: a run of
+    six or more digits, also when spaces, dots or dashes split it (`4111 1111 1111 1111`), or nine or more
+    digits when underscores split it too (`090_1234_5678`). A date such as `sales_2023_12_31` (eight
+    digits) is not one."""
+    return (
+        _DIGIT_RUN.search(text) is not None
+        or _DIGIT_RUN.search(re.sub(r"[ .\-]", "", text)) is not None
+        or _LONG_DIGIT_RUN.search(re.sub(r"[ .\-_]", "", text)) is not None
+    )
+
+
 def is_name(text: str) -> bool:
     """A strict name (lower-case words joined by `-`, at most 64 characters) that is not secret-shaped."""
     return len(text) <= 64 and STRICT_NAME.fullmatch(text) is not None and SECRET_SHAPE.search(text) is None
@@ -448,6 +487,8 @@ PATH_WORDS: tuple[str, ...] = (
     "routes",
     "cases",
     "history",
+    "quick",  # Y31: `.factory/quick/<run id>/manifest.json`, `.factory/reports/quick/<run id>/summary.json`
+    "mlflow",  # Y32: `.factory/mlflow/mlflow.db`
     *CASES,
 )
 CONTRACT_KINDS = ("autonomy", "business", "data", "deployment", "evaluation", "experiment")
@@ -456,6 +497,9 @@ _PATH_FILE = (
     "(?:" + "|".join(CONTRACT_KINDS) + r")(?:\.v[0-9]{1,2})?\.yaml",  # a contract of a case
     r"[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9a-f]{16}\.md",  # a Model Card (model name, 16 hex of the digest)
     "(?:" + "|".join(CASES) + r")\.json",  # a route document
+    r"[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",  # a quick run's directory
+    r"(?:manifest|summary)\.json",  # a quick run's manifest and report summary
+    r"mlflow\.db",  # the MLflow tracking store (Y32)
 )
 
 

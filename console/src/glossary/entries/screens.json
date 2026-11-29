@@ -216,5 +216,85 @@
       "doc": "docs/design/17-management-console.md",
       "heading": "3. 画面"
     }
+  },
+  "screen.quick": {
+    "term": "Quick",
+    "meaning": "手元の表形式データを素早く検証する quick modeling の実行（run）を一覧で見る画面。",
+    "reading": "run ごとに状態・課題・主指標・testの値・ベースライン（dummy・linear）への判定・作成時刻が出る。runのidから詳細へ移れる。",
+    "caution": "dev の評価だけで、受入・permit・配備・Registry には接続しない。ここから実行は始められない（コマンドは文字列で示すだけ）。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.1 Quick（`/quick`、`/quick/:run`）"
+    }
+  },
+  "screen.quick_detail": {
+    "term": "Quick run",
+    "meaning": "1回の quick modeling の実行について、10の手順の状態、分割と探索の件数、ベースラインとの比較、警告、重要度、台帳の記録を見る画面。",
+    "reading": "manifest.json と summary.json だけから作る。手順ごとの状態、判定（4語）と区間、モデルの族と digest、レポートの場所が出る。",
+    "caution": "dev の評価だけで、test は1回だけ使われる。探索の値は楽観的で、標本が小さいときの better は偽りに出うる。データの値は表示しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.1 Quick（`/quick`、`/quick/:run`）"
+    }
+  },
+  "screen.tracking": {
+    "term": "Tracking",
+    "meaning": "MLflow の保管庫に記録された実験と Model Registry を一覧で見る画面。",
+    "reading": "実験は新しい順。実験の識別子から run の一覧へ、版の run から run の詳細へ移れる。",
+    "caution": "読み取り専用。表示できない名前と値は marker にするか件数だけを示す。受入の結果は出さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "screen.tracking_experiment": {
+    "term": "MLflow experiment",
+    "meaning": "1つの MLflow の実験と、その run の一覧を見る画面。",
+    "reading": "名前が quick/ の実験は、quick の実行の詳細へ移れる。run は開始の新しい順。",
+    "caution": "実験の名前は、factory が付ける形のときだけ表示し、それ以外は marker にする。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "screen.tracking_run": {
+    "term": "MLflow run",
+    "meaning": "1つの MLflow の run の指標・パラメータ・タグと、その run から作った登録簿の版を見る画面。",
+    "reading": "指標は最新の値を表にし、記録点が2つ以上あるときは step の順の表も出す。",
+    "caution": "dev や valid の値は楽観的と表示する。一覧に無い名前は件数だけを示す。成果の判断には使わない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "screen.evaluations": {
+    "term": "Evaluations",
+    "meaning": "評価報告のファイルと、受入評価の受付の行を見る画面。",
+    "reading": "報告の表と受付の行の表に分かれる。",
+    "caution": "閲覧だけで、受入評価の実行も permit の操作もしない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "screen.evaluation_detail": {
+    "term": "Evaluation report",
+    "meaning": "1つの評価報告の記録を見る画面。",
+    "reading": "判定、理由コード、指標と区間、slice の判定、受付の行、permit を示す。",
+    "caution": "報告が現在も有効な証拠かどうかは確かめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "screen.loop_detail": {
+    "term": "Experiment loop",
+    "meaning": "1つの実験loopを見る画面。提案ごとの記録、停止理由、parameter の探索を示す。",
+    "reading": "提案ごとに、受け付けたか、拒否したか、trial の dev の値と現行との差を読む。仮説の文は表示せず、marker と長さを示す。",
+    "caution": "読むだけの画面で、loopの開始・停止はできない。dev の値は楽観的で、受入評価の結果ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
   }
 }

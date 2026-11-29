@@ -145,5 +145,16 @@
 | A07 | Quick modeling：シナリオ・セキュリティ・品質の評価（正解のある合成データ） | [m11.md](m11.md) | done | A06 | [A07](../../../tasks/evidence/A07.json) |
 | K13 | Quick modeling：文書（利用者の手順書・README・全体像・構成・開発の地図） | [m11.md](m11.md) | done | A07 | [K13](../../../tasks/evidence/K13.json) |
 | T11 | M11の全件回帰検査 | [m11.md](m11.md) | done | H14、A01、A02、A03、A04、A05、A06、A07、K13 | [T11](../../../tasks/evidence/T11.json) |
+| H15 | M12の土台（milestone M12・planの検査・v1ガードの更新・ADR-0077・設計17のM12節） | [m12.md](m12.md) | done | K13 | [H15](../../../tasks/evidence/H15.json) |
+| Y31 | Quick（/quick・/quick/:run）：backend・views・i18n・用語集・試験 | [m12.md](m12.md) | done | H15 | [Y31](../../../tasks/evidence/Y31.json) |
+| Y32 | Tracking（MLflowの読取り：/tracking・/tracking/:experiment・/tracking/runs/:run） | [m12.md](m12.md) | done | Y31 | [Y32](../../../tasks/evidence/Y32.json) |
+| Y33 | Evaluations（/evaluations・/evaluations/:report）：評価報告と受入の結果の閲覧 | [m12.md](m12.md) | done | Y32 | [Y33](../../../tasks/evidence/Y33.json) |
+| Y34 | Developmentの深さ（/development/:loop・Optunaの試行の詳細） | [m12.md](m12.md) | todo | Y33 |  |
+| Y35 | Data & Reports（/data）：データのmanifest・Data Card・Model Card・報告の状態 | [m12.md](m12.md) | todo | Y34 |  |
+| Y36 | Inferenceの補完（候補・release・backend別の内訳、job結果の要約、説明の状態） | [m12.md](m12.md) | todo | Y35 |  |
+| Y37 | Activity（/activity：全実行の時系列）とOverviewの追加 | [m12.md](m12.md) | todo | Y36 |  |
+| Y38 | M12のe2e・fixture project・security試験 | [m12.md](m12.md) | todo | Y37 |  |
+| K14 | M12の文書（console.md・設計17・README・MLOPS_FACTORY・ARCHITECTURE・DEVELOPMENT・quick-modeling.md） | [m12.md](m12.md) | todo | Y38 |  |
+| T12 | M12の全件回帰検査 | [m12.md](m12.md) | todo | H15、Y31、Y32、Y33、Y34、Y35、Y36、Y37、Y38、K14 |  |
 
-集計：done 141
+集計：done 145、todo 7

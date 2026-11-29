@@ -407,6 +407,10 @@ def test_s2_every_read_route_is_classified_and_the_class_matches_its_parameters_
         "/api/overview",
         "/api/ledger/budget",
         "/api/kill-switch",
+        "/api/quick",  # Y31: a quick run has no case: the list is about the whole factory
+        "/api/tracking",  # Y32: the MLflow store is the whole factory's, not a project's
+        "/api/tracking/runs",
+        "/api/tracking/models",
     }
 
 

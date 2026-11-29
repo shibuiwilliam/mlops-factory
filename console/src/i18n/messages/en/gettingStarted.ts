@@ -108,6 +108,9 @@ export const gettingStarted = {
   "gettingStarted.screen.search": "Optuna searches",
   "gettingStarted.screen.development": "Experiments, dev loops",
   "gettingStarted.screen.async_jobs": "Async and batch jobs",
+  "gettingStarted.screen.quick": "Quick modeling runs",
+  "gettingStarted.screen.tracking": "MLflow runs and models",
+  "gettingStarted.screen.evaluations": "Reports and acceptance rows",
 
   "gettingStarted.map.title": "Screen map",
   "gettingStarted.map.caption": "Screen map: the screens",

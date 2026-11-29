@@ -51,6 +51,7 @@ LOCAL_DIRS = {
     ".ruff_cache",
     ".hypothesis",
     ".pytest_cache",
+    "blog",  # git-ignored local article drafts (.gitignore); classified as personal in materials.yaml
 }
 OLD_REF = re.compile(r"(?<![\w.\-])docs/(adr|plan|handoff|report|cards|guides|runbooks)(?![\w\-])")
 # these two discuss the old locations on purpose (the move table)

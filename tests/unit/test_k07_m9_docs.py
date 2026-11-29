@@ -1226,7 +1226,12 @@ def nav_paths() -> list[str]:
 
 def test_the_getting_started_facts_in_the_documents_are_the_nav_and_the_routes() -> None:
     labels, paths = nav_labels(), nav_paths()
-    assert labels[0] == "Getting Started" and paths[0] == "/getting-started" and len(labels) == 13
+    assert (
+        labels[0] == "Getting Started"
+        and paths[0] == "/getting-started"
+        and len(labels) == 16
+        and {"Quick", "Tracking", "Evaluations"} <= set(labels)
+    )
     guide = text(GUIDE)
     assert re.search(rf"ナビは\s*{len(labels)}\s*項目", guide), "the guide gives the number of nav entries"
     assert re.search(r"先頭が\s*Getting Started", guide)
@@ -1254,7 +1259,7 @@ def test_the_getting_started_facts_in_the_documents_are_the_nav_and_the_routes()
         for x in section_of(guide, "4. 画面").splitlines()
         if x.startswith("| ") and not x.startswith("| 画面") and "---" not in x
     ]
-    head = [row.split("|")[1].strip().split("（")[0].split(" ")[0] for row in table[:13]]
+    head = [row.split("|")[1].strip().split("（")[0].split(" ")[0] for row in table[:16]]
     assert head[0] == "Getting", head
 
 

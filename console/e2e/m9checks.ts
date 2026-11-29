@@ -202,6 +202,10 @@ const API_OF_KIND: Record<string, string> = {
   pipelines: "pipelines",
   experiments: "experiments",
   jobs: "jobs",
+  quick: "quick",
+  tracking: "tracking",
+  evaluations: "evaluations",
+  development: "development",
 };
 
 /** The API path that the screen at `href` (`#/cases/anomaly?project=..`) reads for itself: its own resource or its list. */
@@ -210,6 +214,8 @@ export function apiPathOf(href: string): string {
   const [, kind = "", ...rest] = path.split("/");
   const api = API_OF_KIND[kind];
   if (api === undefined) throw new Error(`no API is known for ${href}`);
+  // an MLflow experiment's screen reads `/api/tracking/experiments/<id>`; a run's `/api/tracking/runs/<id>` (Y32)
+  if (kind === "tracking" && rest.length === 1 && rest[0] !== "runs") return ["/api", api, "experiments", decodeURIComponent(rest[0] ?? "")].join("/");
   return ["/api", api, ...rest.map(decodeURIComponent)].join("/");
 }
 

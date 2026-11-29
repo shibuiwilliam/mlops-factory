@@ -118,5 +118,53 @@
     "meaning": "A guide to using the console. A screen that gathers what you can and cannot do, a 3-minute walkthrough, a map of the screens, how to read the Project, the chips and the numbers and times, how to operate, and the entrance to the glossary.",
     "reading": "It is at the top of the navigation. It is static text and does not read ledger or dashboard values. A guide banner appears above every page except this one until it is closed.",
     "caution": "It is an explanation of how to read the screens and does not indicate an evaluation pass or fail or whether deployment is allowed. The text of this page describes only what is implemented."
+  },
+  "screen.quick": {
+    "term": "Quick",
+    "meaning": "A screen listing the runs of quick modeling, a quick check of a table on your own machine.",
+    "reading": "Each run shows its state, task, primary metric, test value, the verdicts against the baselines (dummy and linear) and when it was created. The run id leads to its detail.",
+    "caution": "A dev evaluation only: it is not connected to acceptance, permits, deployment or the Registry. No run can be started here (the command is shown as text only)."
+  },
+  "screen.quick_detail": {
+    "term": "Quick run",
+    "meaning": "A screen for one quick modeling run: the state of its ten steps, the split and search counts, the comparison with the baselines, warnings, importances and its ledger records.",
+    "reading": "It is built from manifest.json and summary.json only. It shows each step's state, the verdict (four words) and interval, the model family and digest, and where the report is.",
+    "caution": "A dev evaluation only; the test split is used once. Searched values are optimistic, and with a small sample a better can be said on noise. No data value is shown."
+  },
+  "screen.tracking": {
+    "term": "Tracking",
+    "meaning": "A screen listing the experiments and the Model Registry recorded in the MLflow store.",
+    "reading": "Experiments are listed newest first. An experiment id leads to its runs, and the run of a version leads to that run.",
+    "caution": "Read-only. A name or value that cannot be shown is a marker or only counted. No acceptance result is shown."
+  },
+  "screen.tracking_experiment": {
+    "term": "MLflow experiment",
+    "meaning": "A screen for one MLflow experiment and the list of its runs.",
+    "reading": "An experiment named quick/ leads to the detail of that quick run. Runs are listed newest start first.",
+    "caution": "An experiment name is shown only in a form the factory writes; any other is a marker."
+  },
+  "screen.tracking_run": {
+    "term": "MLflow run",
+    "meaning": "A screen for the metrics, parameters and tags of one MLflow run, and the registry versions made from it.",
+    "reading": "The latest value of each metric is in a table; a metric with two or more points also has a table in step order.",
+    "caution": "Dev and valid values are marked optimistic. Names that are not on the list are only counted. It is not a judgement of the result."
+  },
+  "screen.evaluations": {
+    "term": "Evaluations",
+    "meaning": "A screen for the evaluation report files and the acceptance intake rows.",
+    "reading": "One table lists the reports and another the intake rows.",
+    "caution": "View only: it runs no acceptance evaluation and changes no permit."
+  },
+  "screen.evaluation_detail": {
+    "term": "Evaluation report",
+    "meaning": "A screen for the record of one evaluation report.",
+    "reading": "It shows the verdict, reason codes, metrics with intervals, slice verdicts, intake rows and permits.",
+    "caution": "It does not check whether the report is still current evidence."
+  },
+  "screen.loop_detail": {
+    "term": "Experiment loop",
+    "meaning": "A screen for one experiment loop: what is recorded for each proposal, why it stopped, and its parameter search.",
+    "reading": "For each proposal, read whether it was admitted or refused, and the dev value of its trial against the incumbent. Hypothesis sentences are not shown; a marker and a length are.",
+    "caution": "The screen is read only: it starts and stops no loop. Dev values are optimistic and are not acceptance results."
   }
 }

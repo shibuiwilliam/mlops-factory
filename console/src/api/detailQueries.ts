@@ -5,7 +5,20 @@
  */
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useApi } from "./context";
-import type { CaseDetail, ExperimentDetail, JobDetail, PermitDetail, ReleaseDetail, WorkflowDetail } from "./client";
+import type {
+  CandidateDevMetrics,
+  CaseDetail,
+  EvaluationReportDetail,
+  ExperimentDetail,
+  JobDetail,
+  LoopDetail,
+  PermitDetail,
+  QuickRunDetail,
+  ReleaseDetail,
+  TrackingExperimentDetail,
+  TrackingRunDetail,
+  WorkflowDetail,
+} from "./client";
 import type { ApiError } from "./errors";
 import { usePolled } from "./polling";
 
@@ -31,7 +44,31 @@ export function useExperimentDetail(request: string): Q<ExperimentDetail> {
   const api = useApi();
   return usePolled(["experiment-detail", request], () => api.experimentDetail(request));
 }
+export function useLoopDetail(loop: string): Q<LoopDetail> {
+  const api = useApi();
+  return usePolled(["loop-detail", loop], () => api.loopDetail(loop));
+}
 export function useJobDetail(id: string): Q<JobDetail> {
   const api = useApi();
   return usePolled(["job-detail", id], () => api.jobDetail(id));
+}
+export function useQuickDetail(id: string): Q<QuickRunDetail> {
+  const api = useApi();
+  return usePolled(["quick-detail", id], () => api.quickDetail(id));
+}
+export function useTrackingExperimentDetail(id: string): Q<TrackingExperimentDetail> {
+  const api = useApi();
+  return usePolled(["tracking-experiment-detail", id], () => api.trackingExperimentDetail(id));
+}
+export function useTrackingRunDetail(id: string): Q<TrackingRunDetail> {
+  const api = useApi();
+  return usePolled(["tracking-run-detail", id], () => api.trackingRunDetail(id));
+}
+export function useEvaluationReport(id: string): Q<EvaluationReportDetail> {
+  const api = useApi();
+  return usePolled(["evaluation-report", id], () => api.evaluationReport(id));
+}
+export function useCandidateDevMetrics(digest: string): Q<CandidateDevMetrics> {
+  const api = useApi();
+  return usePolled(["candidate-dev-metrics", digest], () => api.candidateDevMetrics(digest));
 }

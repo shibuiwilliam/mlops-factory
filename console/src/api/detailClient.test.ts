@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createApiClient } from "./client";
 import { ApiError } from "./errors";
 import { json, scriptedFetch } from "../testing";
-import { ASYNC_JOB_A, DIGEST_A, JOB_A, PERMIT_A, REL_A, REQUEST_A, WORKFLOW_ID, linkWorld } from "../testFixtures";
+import { ASYNC_JOB_A, DIGEST_A, JOB_A, PERMIT_A, QUICK_RUN_A, REL_A, REQUEST_A, TRACKING_RUN_A, WORKFLOW_ID, linkWorld } from "../testFixtures";
 
 describe("the reads by id (Y18)", () => {
   it("send nothing but the path: no project, no model, no case, no page, whatever was selected", async () => {
@@ -16,7 +16,10 @@ describe("the reads by id (Y18)", () => {
     await api.experimentDetail(REQUEST_A);
     await api.jobDetail(JOB_A);
     await api.jobDetail(ASYNC_JOB_A);
-    expect(calls).toHaveLength(8);
+    await api.quickDetail(QUICK_RUN_A);
+    await api.trackingExperimentDetail("1");
+    await api.trackingRunDetail(TRACKING_RUN_A);
+    expect(calls).toHaveLength(11);
     for (const call of calls) {
       expect(call.method).toBe("GET");
       expect(call.url, call.url).not.toContain("?");
@@ -26,7 +29,7 @@ describe("the reads by id (Y18)", () => {
   it("refuse an id of the wrong shape without a request", async () => {
     const { fetch, calls } = scriptedFetch(linkWorld());
     const api = createApiClient(fetch);
-    for (const call of [() => api.releaseDetail("rel-1"), () => api.jobDetail("x"), () => api.caseDetail("nowhere"), () => api.permitDetail("../x")]) {
+    for (const call of [() => api.releaseDetail("rel-1"), () => api.jobDetail("x"), () => api.caseDetail("nowhere"), () => api.permitDetail("../x"), () => api.quickDetail("20261120-xyz"), () => api.trackingExperimentDetail("x"), () => api.trackingRunDetail("abc"), () => api.trackingRuns({ limit: 10, offset: 0, experiment: "1 or 2" })]) {
       await expect(call()).rejects.toBeInstanceOf(ApiError);
     }
     expect(calls).toHaveLength(0);

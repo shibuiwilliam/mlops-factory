@@ -66,6 +66,7 @@ class World:
     revoked: str
     plan_digest: str
     card_digest: str
+    reports: tuple[str, ...] = ()  # (Y33) the evaluation reports of the approval fixture's intake
 
 
 def _drift_report(case: str, release_id: str, candidate: str) -> Any:
@@ -274,6 +275,7 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> Iterator[World]:
             permits["for_c"],
             plan_digest,
             card_digest,
+            tuple(rw.approval.reports),
         )
     finally:
         rw.close()
@@ -667,10 +669,15 @@ def by_id_sample(client: TestClient, world: World, path: str) -> tuple[str, int]
         "{release}": world.release_id,
         "{permit}": world.permits["fresh"],
         "{job}": job,
+        "{report}": world.reports[0],
     }
     unknown = {
         "{workflow}": "pipeline-anomaly-0000000099-0000000099-000000099",
         "{request}": "req-nobody",
+        "{loop}": "exploop-req-nobody-1",  # (Y34)
+        "{run}": "20261120-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10",  # (this world has no quick run)
+        "{experiment}": "999999",  # (this world's MLflow store holds neither id)
+        "{mlrun}": "0" * 32,
     }
     for placeholder, value in real.items():
         if placeholder in path:

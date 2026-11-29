@@ -512,6 +512,9 @@ def test_vitest_runs_every_view_test_and_none_is_skipped_except_the_recorded_ans
         "operationsLive.test.tsx",
         "projectSelectorLive.test.tsx",
         "i18n/selectLive.test.tsx",
+        "quickLive.test.tsx",  # Y31: runs on the real quick run's answers (its integration test)
+        "trackingLive.test.tsx",  # Y32: runs on the real MLflow store's answers (its integration test)
+        "evaluationsLive.test.tsx",  # Y33: runs on the real reports and dev metrics (its integration test)
     }, skipped[:5]
 
 
@@ -519,7 +522,10 @@ def test_y04_s2_hostile_strings_are_rendered_as_text_on_every_view(vitest: list[
     hits = passed(
         vitest, "xss.test.tsx", "markup, script, javascript: and attribute breakouts stay text", at_least=8
     )
-    assert len(hits) == 8, "one test per view (overview, cases, models, candidate, release, inference, ...)"
+    assert len(hits) == 16, (
+        "one test per view (overview, cases, models, candidate, release, inference, ..., quick, quick run,"
+        " tracking, MLflow experiment, MLflow run, evaluations, evaluation report, experiment loop)"
+    )
     passed(vitest, "xss.test.tsx", "the kill switch banner shows a hostile actor name as text")
     passed(vitest, "xss.test.tsx", "the failure to read who operations run as shows a hostile reason as text")
     passed(vitest, "xss.test.tsx", "each hostile literal appears as text where it was put")

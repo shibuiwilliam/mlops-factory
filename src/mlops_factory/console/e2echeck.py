@@ -191,11 +191,12 @@ M9_POINTS: tuple[str, ...] = ("project", "chips", "charts", "format", "theme", "
 M10_POINTS: tuple[str, ...] = ("en", "ja", "switch", "default", "storage")
 M10_SECURITY_POINTS: tuple[str, ...] = ("storage", "hostile", "wire", "screens")
 # The screens each M10 spec reads per language (`i18n/<spec>-<lang>-<n>.json`) besides the navigation entries:
-# 4 Project views, one detail screen of each of 7 kinds, the error panel and the unknown route; `m10` also
-# reads the operations confirmation step and the read-only console's `/` and `/operations`; `m10s`
-# reads 2 Project views and the unknown route. A test pins these numbers to the spec files.
+# 4 Project views, one detail screen of each of 12 kinds (Y31 added the quick run, Y32 the MLflow experiment
+# and run, Y33 the evaluation report, Y34 the experiment loop), the error panel and the unknown route; `m10`
+# also reads the operations confirmation step and the read-only console's `/` and `/operations`; `m10s` reads
+# 2 Project views and the unknown route. A test pins these numbers to the spec files.
 I18N_LANGS: tuple[str, ...] = ("en", "ja")
-I18N_EXTRA_SCREENS: dict[str, int] = {"m10": 4 + 7 + 2 + 1 + 2, "m10s": 2 + 1}
+I18N_EXTRA_SCREENS: dict[str, int] = {"m10": 4 + 12 + 2 + 1 + 2, "m10s": 2 + 1}
 # The screens `m9.spec.ts` dumps under a Project (besides every view of the navigation); a test pins them.
 M9_PROJECT_ROUTES: tuple[str, ...] = (
     "/models?project=anomaly",
@@ -283,6 +284,9 @@ class FixtureProject:
     release_id: str
     permits: dict[str, str]
     close: Callable[[], None] = field(default=lambda: None, repr=False)
+    quick_run: str = ""  # the id of the planted quick modeling run (Y31)
+    tracking_experiment: str = ""  # the planted MLflow experiment and run (Y32)
+    tracking_run: str = ""
 
     @property
     def root(self) -> Path:
@@ -409,6 +413,407 @@ def _workflow_events(paths: FactoryPaths) -> None:
             evil = f"pipeline-{CASE}-{name}"
             start(led, evil)
             stage(led, evil, f"stage{n}", "hit")
+
+
+QUICK_RUN_ID = "20261120-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10"
+_QUICK_STEPS = (
+    "intake",
+    "profile",
+    "split",
+    "screen",
+    "features",
+    "baseline",
+    "tune",
+    "final",
+    "record",
+    "report",
+)
+
+
+def quick_facts(run_id: str, **override: Any) -> dict[str, Any]:
+    """The `facts` of a quick report summary as `quick.report` writes them (a binary task, a small test
+    split). The console shows a name only when it has the safe shape: the column `<script>...` and the class
+    `<img ...>` here are hostile ones, which it must show as markers."""
+    facts: dict[str, Any] = {
+        "run_id": run_id,
+        "date": run_id[:4] + "-" + run_id[4:6] + "-" + run_id[6:8],
+        "task": "binary",
+        "primary_metric": "average_precision",
+        "direction": "maximize",
+        "seed": 42,
+        "profile": "lite",
+        "time_cut": False,
+        "test_evaluations": 1,
+        "test_split_used_once": True,
+        "n_test": 21,
+        "small_sample_caution": True,
+        "small_sample_caution_n": 200,
+        "best_family": "logistic",
+        "test_value": 0.6123456,
+        "dummy_value": 0.5238095,
+        "linear_value": 0.6101234,
+        "valid_value": 0.8491489,
+        "valid_value_optimistic": True,
+        "interval": {
+            "metric": "average_precision",
+            "value": 0.6123456,
+            "lo": 0.4012345,
+            "hi": 0.8123456,
+            "method": "paired_bootstrap",
+            "n_boot": 1000,
+            "undefined": False,
+        },
+        "verdict_vs_dummy": "inconclusive",
+        "verdict_vs_linear": "no_detectable_difference",
+        "differences": [
+            {
+                "baseline": "dummy",
+                "diff": 0.0885361,
+                "lo": -0.1012345,
+                "hi": 0.2812345,
+                "verdict": "inconclusive",
+            },
+            {
+                "baseline": "linear",
+                "diff": 0.0022222,
+                "lo": -0.0123456,
+                "hi": 0.0212345,
+                "verdict": "no_detectable_difference",
+            },
+        ],
+        "importances": [
+            {"position": 0, "name": "amount", "importance": 0.2310626},
+            {"position": 1, "name": HOSTILE["script"], "importance": 0.0207543},
+        ],
+        "importance_model": "search_stage_train_only",
+        "class_report": [
+            {"index": 0, "label": "legit", "support": 10, "predicted": 12, "true_positive": 10},
+            {"index": 1, "label": HOSTILE["img"], "support": 11, "predicted": 9, "true_positive": 9},
+        ],
+        "model_digests": {"final": f"sha256:{'b' * 64}", "dummy": f"sha256:{'c' * 64}"},
+        "split": {"strategy": "stratified", "counts": {"n_train": 98, "n_valid": 21, "n_test": 21}},
+        "search": {
+            "optimistic": True,
+            "trials_requested": 4,
+            "trials_completed": 4,
+            "trials_failed": 0,
+            "best_family": "logistic",
+            "best_value": 0.8491489,
+            "families": [
+                {
+                    "family": "hgb",
+                    "allocated_trials": 2,
+                    "completed": 2,
+                    "failed": 0,
+                    "best_value": 0.6746032,
+                    "skipped_budget": False,
+                    "dropped": False,
+                    "time_cut": False,
+                },
+                {
+                    "family": "logistic",
+                    "allocated_trials": 2,
+                    "completed": 2,
+                    "failed": 0,
+                    "best_value": 0.8491489,
+                    "skipped_budget": False,
+                    "dropped": False,
+                    "time_cut": False,
+                },
+            ],
+        },
+        "n_features": 4,
+        "warnings": [
+            {"code": "small_data", "step": "intake", "count": None},
+            {"code": "booster_unavailable", "step": "tune", "count": None},
+        ],
+    }
+    facts.update(override)
+    return facts
+
+
+def write_quick_run(
+    paths: FactoryPaths,
+    run_id: str,
+    *,
+    state: str = "succeeded",
+    facts: dict[str, Any] | None = None,
+    with_summary: bool = True,
+    reason: str | None = None,
+    done: int | None = None,
+    events: bool = True,
+) -> None:
+    """A quick modeling run as `factory quick run` leaves it, written by hand for the console's tests: the
+    manifest envelope (its digest is the canonical digest of the body), the report summary, and the audit
+    events in the ledger. `request.json` and a `steps/` file are written too, holding a canary, so that a
+    test can show the console opens neither. `done` is how many of the ten steps are `done` (all of them for
+    a run that succeeded)."""
+    from mlops_factory.canonical import canonical_bytes, digest_json
+    from mlops_factory.control.ledger import Ledger
+
+    run_dir = paths.factory / "quick" / run_id
+    (run_dir / "steps").mkdir(parents=True, exist_ok=True)
+    n_done = len(_QUICK_STEPS) if done is None and state == "succeeded" else (done or 0)
+    steps = {
+        name: {
+            "state": "done" if i < n_done else ("failed" if state == "failed" and i == n_done else "pending"),
+            "attempt": 1 if i <= n_done else 0,
+            "reason": reason if state == "failed" and i == n_done else None,
+            "result_digest": f"sha256:{'a' * 64}" if i < n_done else None,
+        }
+        for i, name in enumerate(_QUICK_STEPS)
+    }
+    body = {
+        "quick_format": 1,
+        "run_id": run_id,
+        "request_digest": f"sha256:{'d' * 64}",
+        "profile": "lite",
+        "libraries": {"numpy": "2.0.0"},
+        "data_sha256": f"sha256:{'e' * 64}",
+        "state": state,
+        "steps": steps,
+        "attempt": 1,
+        "test_claim": None,
+        "test_evaluations": 1 if state == "succeeded" else 0,
+        "artifacts": {},
+        "ledger_emitted": [],
+        "reason": reason if state in ("failed", "stopped") else None,
+        "exit_code": 0 if state == "succeeded" else None,
+        "exception": None,
+        "created_at": "2026-11-20T09:30:00.123456Z",
+        "updated_at": "2026-11-20T09:31:10.654321Z",
+    }
+    envelope = canonical_bytes({"digest": digest_json(body), "body": body}) + b"\n"
+    (run_dir / "manifest.json").write_bytes(envelope)
+    (run_dir / "request.json").write_text(
+        json.dumps({"data": f"/home/x/{CANARIES['sms']}.csv", "target": CANARIES["label"]}), encoding="utf-8"
+    )
+    (run_dir / "steps" / "intake.json").write_text(
+        json.dumps({"canary": CANARIES["history"]}), encoding="utf-8"
+    )
+    if with_summary:
+        report = paths.reports / "quick" / run_id
+        report.mkdir(parents=True, exist_ok=True)
+        doc = {
+            "schema": "factory.quick.report/v1",
+            "run_id": run_id,
+            "title": f"Quick modeling report ({run_id})",
+            "facts": facts if facts is not None else quick_facts(run_id),
+            "sections": [],
+            "charts": [],
+            "skipped_charts": [],
+        }
+        (report / "summary.json").write_text(json.dumps(doc, sort_keys=True), encoding="utf-8")
+    if events:
+        with Ledger(paths.control_db) as led:
+            led.record(
+                "quick_run", run_id, "started", "quick", attempt=1, request_digest=f"sha256:{'d' * 64}"
+            )
+            for i, name in enumerate(_QUICK_STEPS[:n_done]):
+                led.record(
+                    "quick_run",
+                    run_id,
+                    "step_done",
+                    "quick",
+                    attempt=1,
+                    step=name,
+                    result_digest=f"sha256:{'a' * 64}",
+                    counts={"n_rows": 140} if i == 0 else {},
+                )
+            if state == "succeeded":
+                led.record(
+                    "quick_run",
+                    run_id,
+                    "finished",
+                    "quick",
+                    attempt=1,
+                    primary_metric="average_precision",
+                    test_value=0.6123456,
+                    verdict_vs_dummy="inconclusive",
+                    verdict_vs_linear="no_detectable_difference",
+                )
+            elif state in ("failed", "stopped"):
+                led.record("quick_run", run_id, state, "quick", attempt=1, reason=reason, step=None)
+
+
+TRACKING_RUN_ID = "3f2b1c0d9e8a47b6a5c4d3e2f1a0b9c8"
+TRACKING_QUICK_RUN_ID = "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a40"
+TRACKING_DELETED_RUN_ID = "0a1b2c3d4e5f60718293a4b5c6d7e8f9"
+# the tables and columns of MLflow's SQLite store that the console reads, and the ones it must never read
+# (paths, users, free text) so that a test can plant a canary in them
+_MLFLOW_SCHEMA = """
+CREATE TABLE experiments (experiment_id INTEGER PRIMARY KEY, name VARCHAR(256),
+    artifact_location VARCHAR(256), lifecycle_stage VARCHAR(32), creation_time BIGINT,
+    last_update_time BIGINT, workspace VARCHAR(63));
+CREATE TABLE runs (run_uuid VARCHAR(32) PRIMARY KEY, name VARCHAR(250), source_type VARCHAR(20),
+    source_name VARCHAR(500), entry_point_name VARCHAR(50), user_id VARCHAR(256), status VARCHAR(9),
+    start_time BIGINT, end_time BIGINT, source_version VARCHAR(50), lifecycle_stage VARCHAR(20),
+    artifact_uri VARCHAR(200), experiment_id INTEGER, deleted_time BIGINT);
+CREATE TABLE tags ("key" VARCHAR(250), value VARCHAR(8000), run_uuid VARCHAR(32));
+CREATE TABLE params ("key" VARCHAR(250), value VARCHAR(8000), run_uuid VARCHAR(32));
+CREATE TABLE metrics ("key" VARCHAR(250), value FLOAT, timestamp BIGINT, run_uuid VARCHAR(32), step BIGINT,
+    is_nan BOOLEAN);
+CREATE TABLE latest_metrics ("key" VARCHAR(250), value FLOAT, timestamp BIGINT, step BIGINT, is_nan BOOLEAN,
+    run_uuid VARCHAR(32));
+CREATE TABLE registered_models (name VARCHAR(256), creation_time BIGINT, last_updated_time BIGINT,
+    description VARCHAR(5000), workspace VARCHAR(63));
+CREATE TABLE model_versions (name VARCHAR(256), version INTEGER, creation_time BIGINT,
+    last_updated_time BIGINT, description VARCHAR(5000), user_id VARCHAR(256), current_stage VARCHAR(20),
+    source VARCHAR(500), run_id VARCHAR(32), status VARCHAR(20), status_message VARCHAR(500),
+    run_link VARCHAR(500), storage_location VARCHAR(500), workspace VARCHAR(63));
+CREATE TABLE model_version_tags ("key" VARCHAR(250), value TEXT, name VARCHAR(256), version INTEGER,
+    workspace VARCHAR(63));
+CREATE TABLE registered_model_aliases (alias VARCHAR(256), version INTEGER, name VARCHAR(256),
+    workspace VARCHAR(63));
+"""
+
+
+def write_mlflow_store(paths: FactoryPaths, *, quick_run: str = QUICK_RUN_ID) -> str:
+    """Hostile rows in the MLflow tracking database, written with plain SQLite (the console package does not
+    import mlflow): experiments of a case, of the quick run and one with a hostile name; three runs (one
+    deleted); a registered model with a version, an alias and tags (`anomaly-robust-distance`) and one with a
+    hostile name; a metric with three points (one NaN). The columns the console must not read hold canaries
+    and absolute paths. A fixture project may already have a real store (the approval template registers its
+    candidates): the rows are then added to it, to its anomaly experiment; without one, the tables are made
+    here with the columns the console reads. Returns the id of the anomaly experiment."""
+    import sqlite3
+
+    db = paths.mlflow / "mlflow.db"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    fresh = not db.exists()
+    secret_path = f"file:///Users/someone/{CANARIES['secret']}/artifacts"
+    t0 = 1795000000000  # an epoch in milliseconds
+    trial = "anomaly-iforest-0123456789abcdef0123"
+    digest = "sha256:" + "d" * 64
+    model = "anomaly-robust-distance"
+    conn = sqlite3.connect(db)
+    try:
+        if fresh:
+            conn.executescript(_MLFLOW_SCHEMA)
+
+        def experiment(name: str) -> int:
+            found = conn.execute("SELECT experiment_id FROM experiments WHERE name = ?", (name,)).fetchone()
+            if found is not None:
+                return int(found[0])
+            highest = conn.execute("SELECT COALESCE(MAX(experiment_id), 0) FROM experiments").fetchone()[0]
+            new = int(highest) + 1
+            conn.execute(
+                "INSERT INTO experiments (experiment_id, name, artifact_location, lifecycle_stage,"
+                " creation_time, last_update_time, workspace) VALUES (?,?,?,'active',?,?,'default')",
+                (new, name, secret_path, t0 + new * 1000, t0 + new * 1000 + 5000),
+            )
+            return new
+
+        anomaly = experiment("anomaly")
+        quick = experiment(f"quick/{quick_run}")
+        experiment(HOSTILE["script"])
+        runs = [
+            (TRACKING_RUN_ID, trial, "FINISHED", t0, t0 + 900, "active", anomaly),
+            (
+                TRACKING_QUICK_RUN_ID,
+                f"quick-{quick_run}-final",
+                "FINISHED",
+                t0 + 10,
+                t0 + 800,
+                "active",
+                quick,
+            ),
+            (TRACKING_DELETED_RUN_ID, HOSTILE["img"], "FAILED", t0 + 20, None, "deleted", anomaly),
+        ]
+        conn.executemany(
+            "INSERT INTO runs (run_uuid, name, source_type, source_name, entry_point_name, user_id, status,"
+            " start_time, end_time, source_version, lifecycle_stage, artifact_uri, experiment_id)"
+            " VALUES (?,?,'LOCAL',?,'',?,?,?,?,'',?,?,?)",
+            [
+                (rid, name, secret_path, CANARIES["secret"], state, start, end, stage, secret_path, exp)
+                for rid, name, state, start, end, stage, exp in runs
+            ],
+        )
+        conn.executemany(
+            "INSERT INTO params (key, value, run_uuid) VALUES (?,?,?)",
+            [
+                ("model_id", "iforest", TRACKING_RUN_ID),
+                ("seed", "42", TRACKING_RUN_ID),
+                ("hp.learning_rate", "0.0123456", TRACKING_RUN_ID),
+                ("code_digest", digest, TRACKING_RUN_ID),
+                ("training_cutoff", CANARIES["history"], TRACKING_RUN_ID),
+                (CANARIES["label"], CANARIES["sms"], TRACKING_RUN_ID),
+                ("model", "final", TRACKING_QUICK_RUN_ID),
+            ],
+        )
+        conn.executemany(
+            "INSERT INTO tags (key, value, run_uuid) VALUES (?,?,?)",
+            [
+                ("factory.case_id", "anomaly", TRACKING_RUN_ID),
+                ("factory.trial_key", trial, TRACKING_RUN_ID),
+                ("loss_assumption.status", CANARIES["label"], TRACKING_RUN_ID),
+                ("mlflow.source.name", secret_path, TRACKING_RUN_ID),
+                (HOSTILE["attr"], CANARIES["payload"], TRACKING_RUN_ID),
+                ("quick", "1", TRACKING_QUICK_RUN_ID),
+            ],
+        )
+        points = [
+            ("fit.last_batch_loss", 0.7512345, t0, TRACKING_RUN_ID, 0, 0),
+            ("fit.last_batch_loss", 0.0, t0 + 1, TRACKING_RUN_ID, 1, 1),
+            ("fit.last_batch_loss", 0.2512345, t0 + 2, TRACKING_RUN_ID, 2, 0),
+            ("dev.average_precision", LONG_DECIMAL_VALUE, t0 + 3, TRACKING_RUN_ID, 0, 0),
+            ("test_average_precision", LONG_DECIMAL_VALUE, t0 + 4, TRACKING_QUICK_RUN_ID, 0, 0),
+        ]
+        conn.executemany(
+            "INSERT INTO metrics (key, value, timestamp, run_uuid, step, is_nan) VALUES (?,?,?,?,?,?)", points
+        )
+        latest = [
+            ("fit.last_batch_loss", 0.2512345, t0 + 2, 2, 0, TRACKING_RUN_ID),
+            ("dev.average_precision", LONG_DECIMAL_VALUE, t0 + 3, 0, 0, TRACKING_RUN_ID),
+            (HOSTILE["svg"], float(FLOAT_CANARY), t0 + 3, 0, 0, TRACKING_RUN_ID),
+            ("test_average_precision", LONG_DECIMAL_VALUE, t0 + 4, 0, 0, TRACKING_QUICK_RUN_ID),
+        ]
+        conn.executemany(
+            "INSERT INTO latest_metrics (key, value, timestamp, step, is_nan, run_uuid) VALUES (?,?,?,?,?,?)",
+            latest,
+        )
+        conn.executemany(
+            "INSERT INTO registered_models (name, creation_time, last_updated_time, description, workspace)"
+            " VALUES (?,?,?,?,'default')",
+            [
+                (model, t0, t0 + 100, CANARIES["exception"]),
+                (HOSTILE["img"], t0, t0 + 100, CANARIES["exception"]),
+            ],
+        )
+        conn.execute(
+            "INSERT INTO model_versions (name, version, creation_time, last_updated_time, description,"
+            " user_id, current_stage, source, run_id, status, status_message, run_link, storage_location,"
+            " workspace) VALUES (?,1,?,?,?,?,'None',?,?,'READY',?,?,?,'default')",
+            (
+                model,
+                t0,
+                t0 + 100,
+                CANARIES["exception"],
+                CANARIES["secret"],
+                secret_path,
+                TRACKING_RUN_ID,
+                CANARIES["exception"],
+                secret_path,
+                secret_path,
+            ),
+        )
+        conn.executemany(
+            "INSERT INTO model_version_tags (key, value, name, version, workspace)"
+            " VALUES (?,?,?,1,'default')",
+            [
+                ("model_dir", "baseline", model),
+                ("factory.candidate_key", trial, model),
+                (CANARIES["output"], CANARIES["output"], model),
+            ],
+        )
+        conn.executemany(
+            "INSERT INTO registered_model_aliases (alias, version, name, workspace) VALUES (?,1,?,'default')",
+            [("live", model), (HOSTILE["url"], model)],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return str(anomaly)
 
 
 def _search_world(paths: FactoryPaths) -> None:
@@ -651,6 +1056,8 @@ def build_fixture_project(dest: Path, *, template: Any = None, kill_switch: bool
         _ledger_world(paths, kill_switch=kill_switch)
         _workflow_events(paths)
         _search_world(paths)
+        write_quick_run(paths, QUICK_RUN_ID)
+        tracking_experiment = write_mlflow_store(paths)
 
         # raw data on disk, where the factory keeps (or must never expose) it
         for rel, data in (
@@ -680,6 +1087,9 @@ def build_fixture_project(dest: Path, *, template: Any = None, kill_switch: bool
         release_id=record.release_id,
         permits=permits,
         close=rw.close,
+        quick_run=QUICK_RUN_ID,
+        tracking_experiment=tracking_experiment,
+        tracking_run=TRACKING_RUN_ID,
     )
 
 

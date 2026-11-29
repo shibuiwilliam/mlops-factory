@@ -120,7 +120,49 @@ cd /path/to/mlops-factory    # リポジトリのルート。取得方法は管�
 
 ### Claude Code に頼む（主な入口）
 
-Claude Code に頼むときの型は、段階ごとに次のとおりです。下の手順の CLI を、Claude Code が裏で実行します。
+**まず quick modeling で、サンプルの表からモデルを作ってみる（任意。6 ケースの手順とは別。下の手順 1〜2 の診断と環境構築が済んでいること）**
+
+quick modeling は、CSV と目的変数の列名だけで、データの理解・分割・特徴量・ベースライン・探索・評価・記録・レポートまでを自動で行います。サンプルの実行は約 16 秒でした。結果は **dev の評価だけ**の記述で、受入評価・permit・配備には接続しません（[quick の手順書](quick-modeling.md)）。
+
+1. サンプルの CSV を作ります（合成データ。2,000 行・5 列。ネットワーク不要。`.factory` の外に置きます）。
+
+   ```bash
+   mkdir -p /tmp/quick-sample
+   uv run python - <<'EOF'
+   import numpy as np, pandas as pd
+   rng = np.random.default_rng(0)
+   n = 2000
+   df = pd.DataFrame({
+       "tenure_months": rng.integers(1, 72, n),
+       "monthly_charge": rng.normal(70, 20, n).round(2),
+       "support_calls": rng.poisson(2, n),
+       "plan": rng.choice(["basic", "standard", "premium"], n),
+   })
+   z = 0.8 * df["support_calls"] - 0.04 * df["tenure_months"] + 0.02 * df["monthly_charge"] - 0.5 + rng.normal(0, 1, n)
+   df["churned"] = (z > 0.3).astype(int)
+   df.to_csv("/tmp/quick-sample/churn.csv", index=False)
+   EOF
+   ```
+
+2. Claude Code に頼みます。
+
+   **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+   > 型：`/tmp/quick-sample/churn.csv` の `churned` を目的変数にして、quick で検証して。終了コード、state、dummy と linear に対する判定、test の値を報告して。データの行や列の値は会話に出さないこと。
+   > 型：実行した run id の要約（`quick show`）を読んで、主指標、判定、レポートの場所を報告して。結論は dev の標本内の記述だと添えて。
+
+   Claude Code が裏で実行する CLI は、次のとおりです。Claude Code を使わない人は、そのまま実行できます。
+
+   ```bash
+   uv run factory quick run --data /tmp/quick-sample/churn.csv --target churned --trials 10 --minutes 2
+   uv run factory quick show <run id>
+   ```
+
+3. 出力を読みます。1 行の JSON と終了コード 0 が返ります。このサンプルでは、`"state": "succeeded"`、`"task": "binary"`、`"primary_metric": "average_precision"`、10 手順がすべて `done`、`verdict_vs_dummy` と `verdict_vs_linear` が `better` でした。`dummy_value` は約 0.63、最終モデルの test の値は約 0.92 です（値は seed と版で変わりえます）。`<run id>` は出力の `run_id` です。レポートは `.factory/reports/quick/<run id>/report.md` の「結論」の節から読みます。○（筆者が 2026-11-29 にこの Mac で 1 回実行した出力の抜粋。リポジトリの試験が動かした記録ではありません。実データでの実行と Claude Code の応答は未確認）。
+
+判定の `better` は、**この標本での dev の記述**で、合格や配備してよいことの判定ではありません。自分の表で試すときは、`--data` と `--target` を替えます（データの行や列の値を会話に出さないでください）。
+
+次に、6 ケースを Claude Code に頼むときの型は、段階ごとに次のとおりです。下の手順の CLI を、Claude Code が裏で実行します。
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 

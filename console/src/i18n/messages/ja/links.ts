@@ -10,6 +10,11 @@ export const links: Record<keyof typeof english, string> = {
   "links.kind.experiment": "改善要求",
   "links.kind.permit": "permit",
   "links.kind.job": "ジョブ",
+  "links.kind.quick": "quick modeling の実行",
+  "links.kind.tracking_experiment": "MLflow の実験",
+  "links.kind.tracking_run": "MLflow の run",
+  "links.kind.evaluation": "評価報告",
+  "links.kind.loop": "実験loop",
 
   "links.why.no_id": "{kind}のidが記録されていません",
   "links.why.marker": "コンソールはここにマーカーだけを表示しています。値は{kind}のidの形ではありません",

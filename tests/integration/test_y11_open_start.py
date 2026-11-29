@@ -184,7 +184,12 @@ def read_paths(c: httpx.Client, world: e2e.FixtureProject) -> list[str]:
                 "{release}": world.release_id,
                 "{permit}": world.permits["fresh"],
                 "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+                "{run}": world.quick_run,
+                "{experiment}": world.tracking_experiment,
+                "{mlrun}": world.tracking_run,
+                "{report}": world.reports[0],  # (Y33)
                 "{request}": "req-y07-forecast",
+                "{loop}": "exploop-req-y07-forecast-1",  # (Y34)
                 "{job}": job,
             }
             for placeholder, value in ids.items():

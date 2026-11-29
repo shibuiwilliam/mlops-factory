@@ -670,5 +670,173 @@
     "meaning": "The state in which the route document could be read and that route names this release neither as current nor as retained (a value of route slot).",
     "reading": "A word that shows a state. It shows that the route document could be read and that this release's id is not in it. When it cannot be read, it becomes unknown.",
     "caution": "A record that it is not on the route. It does not mean that the release does not exist."
+  },
+  "word.better": {
+    "term": "better",
+    "meaning": "It is suggested to be better than the baseline (the whole interval is on the better side).",
+    "reading": "One verdict, decided by the interval alone.",
+    "caution": "A description of this sample; with a small sample it can be said on noise. Not a ruling."
+  },
+  "word.worse": {
+    "term": "worse",
+    "meaning": "It is worse than the baseline (the whole interval is on the worse side).",
+    "reading": "One verdict, decided by the interval alone.",
+    "caution": "A description of this sample; it also depends on how the baseline is defined."
+  },
+  "word.finished": {
+    "term": "finished",
+    "meaning": "The record of an MLflow run was closed as ended.",
+    "reading": "A state word. Read it as the last recorded state.",
+    "caution": "It only says the record was closed, not that the result is good."
+  },
+  "word.scheduled": {
+    "term": "scheduled",
+    "meaning": "An MLflow run recorded as scheduled.",
+    "reading": "A state word. Read it as the last recorded state.",
+    "caution": "It does not promise that the run starts."
+  },
+  "word.killed": {
+    "term": "killed",
+    "meaning": "An MLflow run recorded as killed.",
+    "reading": "A state word. Read it as the last recorded state.",
+    "caution": "The word alone does not say why it was interrupted."
+  },
+  "word.other": {
+    "term": "other",
+    "meaning": "A state or reason that is not in the console's list of words.",
+    "reading": "Words off the list are shown together as other.",
+    "caution": "The original word is not shown."
+  },
+  "word.threshold_pending": {
+    "term": "threshold_pending",
+    "meaning": "A code saying a threshold the decision needs is not yet decided.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "No decision is made in that case."
+  },
+  "word.class_missing": {
+    "term": "class_missing",
+    "meaning": "A code saying rows of a class are absent.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "A needed piece of evidence is missing."
+  },
+  "word.min_samples": {
+    "term": "min_samples",
+    "meaning": "A code saying the rows or subjects are below the minimum of the contract.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "With few samples a value is unstable."
+  },
+  "word.evidence_missing": {
+    "term": "evidence_missing",
+    "meaning": "A code saying a required piece of evidence or value is missing.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "Missing evidence is not counted as success."
+  },
+  "word.metric_undefined": {
+    "term": "metric_undefined",
+    "meaning": "A code saying the metric is undefined on too many resamples.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "The value is undefined, not 0."
+  },
+  "word.ci_too_wide": {
+    "term": "ci_too_wide",
+    "meaning": "A code saying the interval is wider than the contract allows.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "The uncertainty is large."
+  },
+  "word.slice_too_small": {
+    "term": "slice_too_small",
+    "meaning": "A code saying a slice has too few rows.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "That slice cannot be decided."
+  },
+  "word.slice_undefined": {
+    "term": "slice_undefined",
+    "meaning": "A code saying the metric of a slice is undefined.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "The value is not 0."
+  },
+  "word.slice_inconclusive": {
+    "term": "slice_inconclusive",
+    "meaning": "A code saying the difference of a slice is undecided.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "It does not mean there is no difference."
+  },
+  "word.slice_regression": {
+    "term": "slice_regression",
+    "meaning": "A code saying the difference of a slice is worse than the margin allows.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "The code does not say why."
+  },
+  "word.improved": {
+    "term": "improved",
+    "meaning": "A code saying the interval of the primary difference is above the improvement margin.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "It is a record about this holdout."
+  },
+  "word.regressed": {
+    "term": "regressed",
+    "meaning": "A code saying the interval of the primary difference is worse than the non-inferiority margin.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "The code does not say why."
+  },
+  "word.no_clear_difference": {
+    "term": "no_clear_difference",
+    "meaning": "A code saying the interval of the difference meets neither condition.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "It does not mean there is no difference."
+  },
+  "word.floor_met": {
+    "term": "floor_met",
+    "meaning": "A code saying the interval of a first baseline meets the absolute floor.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "Meeting a floor is not evidence of an improvement."
+  },
+  "word.below_floor": {
+    "term": "below_floor",
+    "meaning": "A code saying the interval is entirely worse than the absolute floor.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "The code does not say why."
+  },
+  "word.floor_uncertain": {
+    "term": "floor_uncertain",
+    "meaning": "A code saying the interval holds the absolute floor.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "Neither meeting nor missing the floor can be said."
+  },
+  "word.secondary_skipped": {
+    "term": "secondary_skipped",
+    "meaning": "A code saying a secondary metric was left out for lack of a needed value.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "Secondary metrics do not decide."
+  },
+  "word.note": {
+    "term": "note",
+    "meaning": "A code of a note the evaluator left.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "The text of the note is not shown."
+  },
+  "word.recomputed": {
+    "term": "recomputed",
+    "meaning": "A code saying the evaluator recomputed the metrics from the predictions.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "Values a candidate reports about itself are not used."
+  },
+  "word.isolation": {
+    "term": "isolation",
+    "meaning": "A code of the reason that states how the evaluation was isolated.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "Read the limits of the mode with the isolation item."
+  },
+  "word.holdout_reuse": {
+    "term": "holdout_reuse",
+    "meaning": "A code of the reason that states how often the holdout was used.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "A reused holdout can be overfitted."
+  },
+  "word.test_hook": {
+    "term": "test_hook",
+    "meaning": "A code saying a non-default loader or evaluator source was used.",
+    "reading": "The leading code of a reason of an evaluation report, shown as recorded.",
+    "caution": "Such a report is not current acceptance evidence."
   }
 }

@@ -195,7 +195,7 @@ test("(1) the explanation chips open with Enter and with Space, are named by ari
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-info-popover]")).toHaveCount(0);
 
-  // one chip on each of the 13 screens: the first of the screen (its heading's), exercised by keyboard
+  // one chip on each screen of the navigation: the first of the screen (its heading's), exercised by keyboard
   for (const item of NAV) {
     await go(page, item.path, heading(item.path));
     const first = page.locator("main button[data-info-chip]").first();
@@ -440,6 +440,8 @@ test("(7) every resource link goes to its own page, with the Project kept, and n
     ["/pipelines", "workflow"],
     ["/search", "experiment"],
     ["/ledger", "job"],
+    ["/evaluations", "evaluation"],
+    ["/development", "loop"],
   ];
 
   await test.step("a click on a link of each kind opens that resource's page (an address and a heading), and the breadcrumb leads back", async () => {
@@ -468,7 +470,7 @@ test("(7) every resource link goes to its own page, with the Project kept, and n
     }
     expect(hrefs.size).toBeGreaterThanOrEqual(20);
     const kinds = new Set([...hrefs].map((h) => h.split("/")[1]?.split("?")[0]));
-    for (const kind of ["cases", "models", "releases", "permits", "pipelines", "experiments", "jobs"]) expect(kinds, `no link of kind ${kind}`).toContain(kind);
+    for (const kind of ["cases", "models", "releases", "permits", "pipelines", "experiments", "jobs", "evaluations", "development"]) expect(kinds, `no link of kind ${kind}`).toContain(kind);
   });
 
   await test.step("on a Project's screen the links keep the Project", async () => {

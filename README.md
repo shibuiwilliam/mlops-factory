@@ -182,16 +182,71 @@ flowchart TB
 
 ## クイックスタート
 
-主な入口は Claude Code です。最初の準備だけを CLI で行い、以降は Claude Code に依頼します。リポジトリのルート（`pyproject.toml` がある場所）で実行します。
+主な入口は Claude Code です。まず **quick modeling** で、CSV と目的変数の列を渡すだけでモデルを作る流れを試せます（1）。6 ケースの流れは、準備（2）のあとに Claude Code へ依頼します（3）。CLI は補助です（4）。リポジトリのルート（`pyproject.toml` がある場所）で実行します。
 
-### 1. 準備（CLI。診断と環境構築）
+### 1. quick modeling で、手元の表から素早くモデルを作る（サンプル）
+
+**CSV と目的変数の列名だけで、データの理解・分割・特徴量・ベースライン・探索・評価・記録・レポートまでを自動で行います。** 1 回の実行は、下のサンプルで約 16 秒でした。結果は **dev の評価だけ**の記述です（受入評価・permit・配備には接続しません。[quick の手順書](docs/user/guides/quick-modeling.md)）。準備（次の 2）が済んでいる前提です。未実施なら先に実行してください。
+
+**(1) サンプルの CSV を作る**（合成データ。2,000 行・5 列。ネットワーク不要。ファイルは `.factory` の外に置きます）
+
+```bash
+mkdir -p /tmp/quick-sample
+uv run python - <<'EOF'
+import numpy as np, pandas as pd
+rng = np.random.default_rng(0)
+n = 2000
+df = pd.DataFrame({
+    "tenure_months": rng.integers(1, 72, n),
+    "monthly_charge": rng.normal(70, 20, n).round(2),
+    "support_calls": rng.poisson(2, n),
+    "plan": rng.choice(["basic", "standard", "premium"], n),
+})
+z = 0.8 * df["support_calls"] - 0.04 * df["tenure_months"] + 0.02 * df["monthly_charge"] - 0.5 + rng.normal(0, 1, n)
+df["churned"] = (z > 0.3).astype(int)
+df.to_csv("/tmp/quick-sample/churn.csv", index=False)
+EOF
+```
+
+**(2) Claude Code に頼む**（主な入口）
+
+**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+
+> 型：`/tmp/quick-sample/churn.csv` の `churned` を目的変数にして、quick で検証して。終了コード、state、dummy と linear に対する判定、test の値を報告して。データの行や列の値は会話に出さないこと。
+> 型：実行した run id の要約（`quick show`）を読んで、主指標、判定、レポートの場所を報告して。結論は dev の標本内の記述だと添えて。
+
+**(3) CLI で直接行う場合**（Claude Code が裏で実行するのと同じコマンドです）
+
+```bash
+uv run factory quick run --data /tmp/quick-sample/churn.csv --target churned --trials 10 --minutes 2
+```
+
+- **期待される出力**：1 行の JSON と終了コード 0 です。このサンプルでは、`"state": "succeeded"`、`"task": "binary"`、`"primary_metric": "average_precision"`、10 手順（`intake` から `report`）がすべて `done`、`verdict_vs_dummy` と `verdict_vs_linear` が `better` でした。`dummy_value` は約 0.63、最終モデルの test の値は約 0.92 でした。`warnings` は 1 件で、`numeric_as_class`（0 と 1 の列を分類として扱った）という注記です。値は、乱数の seed と版で変わりえます。
+- **確認の印**：○。筆者が 2026-11-29 にこの Mac で 1 回実行した出力の抜粋です。リポジトリの試験が動かした記録ではありません。実データでの実行と、Claude Code への依頼の応答は未確認です。
+
+**(4) 結果を読む**
+
+```bash
+uv run factory quick list --limit 5          # 最近の実行（新しい順）
+uv run factory quick show <run id>           # 1 つの実行の要約（読むだけ）
+```
+
+`<run id>` は、`run` の出力の `run_id`（`{YYYYMMDD}-{UUID}` の形）です。レポートは、出力の `report` の場所（`.factory/reports/quick/<run id>/report.md`。同じ場所に `report.html`・`summary.json`・図）にあります。**13 の節の最初の「結論」**を読んでください。ベースライン（`dummy`、調整しない `linear`）との差と区間が書かれています。
+
+- 判定（`better` など）は、**この標本での dev の記述**です。合格や、配備してよいことの判定ではありません。探索の値は楽観的で、test は 1 回だけ使います。test が 200 行未満のときは、信号の無いデータでも `better` と述べることがあります（[限界](docs/user/guides/quick-modeling.md#8-限界と確認していないこと)）。
+- 自分の表で試すときは、`--data` に CSV・TSV・Parquet のパス、`--target` に予測する列を指定します。**データの行や列の値は、Claude Code との会話に出さないでください。**
+- 止まった実行は `--resume <run id>`、ほかの学習が実行中なら終了 73、kill switch なら終了 75 です（[手順書の 6 章](docs/user/guides/quick-modeling.md#6-結果の場所と再開)）。
+
+### 2. 準備（CLI。診断と環境構築）
 
 ```bash
 make doctor PROFILE=lite     # 診断（setup 前でも動きます。uv が必要）
 make setup PROFILE=lite      # 環境構築（ネットワーク使用。uv.lock どおりに依存を入れます）
 ```
 
-### 2. Claude Code に依頼する（主な入口）
+以降の 3 と 4 は、6 ケースの流れです。
+
+### 3. Claude Code に依頼する（主な入口）
 
 プロジェクトで `claude` を起動し、やりたいことを自然文で頼みます。下は**書き方の型**です。
 
@@ -211,7 +266,7 @@ make setup PROFILE=lite      # 環境構築（ネットワーク使用。uv.lock
   > 型：応答は合成の入力に対するもので品質の証拠ではない、と添えて報告して。
 - **人が行うこと（Claude Code には頼まない）**：受入評価の実行、permit の発行と失効、操作者の token の入力、`permit actor-add`、`permit serve`（:8200 の審査画面）、配備の許可。エージェント（Claude Code）はこれらを代行せず、エージェントの自己承認は拒否されます。
 
-### 3. CLIで直接行う場合（補助）
+### 4. CLIで直接行う場合（補助）
 
 下は、Claude Code が裏で実行するのと同じコマンドです。Claude Code を使わない人と自動化は、これを直接使えます。
 

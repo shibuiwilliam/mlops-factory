@@ -501,7 +501,8 @@ def test_s2_an_answer_that_contradicts_what_was_sent_is_a_warning_and_never_a_fi
     assert 'role="alert"' in note and 't("scope.note.mismatch"' in note and "concept.scope_mismatch" in note
     # the answers carry what they were sent with: every scoped read is stamped by the query that made it
     queries = source("api/queries.ts")
-    assert len(re.findall(r"sent\(scope, api\.", queries)) == 18
+    # Y31: quick runs; Y32: three Tracking lists; Y33: two Evaluations lists
+    assert len(re.findall(r"sent\(scope, api\.", queries)) == 24
 
 
 def test_s2_what_is_not_limited_by_the_project_says_so_where_it_is_acted_on(

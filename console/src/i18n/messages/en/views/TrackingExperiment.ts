@@ -1,0 +1,20 @@
+/** The `TrackingExperiment` view's messages (keys `views.tracking_experiment.<name>`). English is the type of record. */
+export const trackingExperiment = {
+  "views.tracking_experiment.title": "MLflow experiment",
+  "views.tracking_experiment.trail_tracking": "Tracking",
+  "views.tracking_experiment.not_an_experiment": "not an experiment id",
+  "views.tracking_experiment.unreadable": "This stored experiment row could not be read in full.",
+  "views.tracking_experiment.experiment_id": "Experiment id",
+  "views.tracking_experiment.experiment_name": "Experiment name",
+  "views.tracking_experiment.kind": "Kind",
+  "views.tracking_experiment.lifecycle": "Lifecycle",
+  "views.tracking_experiment.run_count": "Active runs",
+  "views.tracking_experiment.deleted_run_count": "Deleted runs",
+  "views.tracking_experiment.created": "Created",
+  "views.tracking_experiment.updated": "Updated",
+  "views.tracking_experiment.runs_title": "Runs of this experiment",
+  "views.tracking_experiment.runs_loading": "Reading the runs…",
+  "views.tracking_experiment.runs_unreadable_what": "the runs of this experiment",
+  "views.tracking_experiment.runs_empty": "This experiment has no run.",
+  "views.tracking_experiment.pager_title": "Runs",
+} as const;

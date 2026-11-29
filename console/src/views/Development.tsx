@@ -15,8 +15,9 @@ import { Heading } from "../components/Heading";
 import { useCaseFilter } from "../scope/useScope";
 import { InfoChip, LegendScope } from "../components/InfoChip";
 import { Col } from "../components/Col";
-import { LoopLink } from "../links/DetailParts";
+import { OwnLoopLink } from "../links/DetailParts";
 import { ResourceLink } from "../links/ResourceLink";
+import { kindWord, requestOfLoop, type ResourceKind } from "../links/resources";
 import { LoopCounters } from "../charts/placed/Loops";
 import { NotChartedNote } from "../charts/placed/common";
 import { totalOf } from "../charts/adapters";
@@ -25,6 +26,21 @@ const KINDS: readonly LoopKind[] = ["experiment", "development"];
 
 /** The name of this screen in the inventory of charts (`NOT_CHARTED`): a lookup key, not text. */
 const SCREEN = "Development";
+/** The kind of resource a loop's request is (what `kindWord` and the link are asked by): a lookup key, not text. */
+const REQUEST_KIND = "experiment" satisfies ResourceKind;
+
+/** The improvement request an experiment loop belongs to, as a link to its screen (its searches and budget). */
+function RequestOfLoop({ loopId, kind }: { loopId: string; kind: LoopKind }) {
+  const t = useT();
+  const request = kind === "experiment" ? requestOfLoop(loopId) : null;
+  if (request === null) return null;
+  return (
+    <>
+      <br />
+      {kindWord(REQUEST_KIND, t)} <ResourceLink kind={REQUEST_KIND} id={request} />
+    </>
+  );
+}
 
 /** Development: experiment loops and development loops (state, counts, stop reason). Read-only. */
 export function Development() {
@@ -129,7 +145,8 @@ export function Development() {
                   {data.items.map((l) => (
                     <tr key={`${l.kind}-${l.loop_id}`} data-loop-kind={l.kind} data-integrity={l.integrity}>
                       <th scope="row">
-                        <LoopLink loopId={l.loop_id} kind={l.kind} />
+                        <OwnLoopLink loopId={l.loop_id} kind={l.kind} />
+                        <RequestOfLoop loopId={l.loop_id} kind={l.kind} />
                         <br />
                         {l.kind}
                         {l.searched ? ` ${t("views.development.with_search")}` : ""} {t("views.development.case_prefix")}{" "}

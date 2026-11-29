@@ -158,7 +158,13 @@ def by_id_path(path: str, project: e2e.FixtureProject) -> str:
         "{release}": project.release_id,
         "{permit}": project.permits["fresh"],
         "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "{run}": project.quick_run,
+        "{experiment}": project.tracking_experiment,
+        "{mlrun}": project.tracking_run,
+        "{report}": project.reports[0],  # (Y33)
+        "{digest}": project.candidates[0],  # (Y33: the dev metrics of a candidate)
         "{request}": "req-y07-forecast",
+        "{loop}": "exploop-req-y07-forecast-1",  # (Y34)
         "{job}": job,
     }
     for placeholder, value in ids.items():
@@ -181,7 +187,8 @@ def is_by_id_path(path: str) -> bool:
     from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
 
     lists_under_releases = {"/api/releases/operations", "/api/releases/permits", "/api/releases/experiments"}
-    return path not in lists_under_releases and any(
+    lists = lists_under_releases | {"/api/evaluations/intakes"}  # (Y33: a list beside a report's route)
+    return path not in lists and any(
         kind == "by_id" and re.fullmatch(re.sub(r"\{[a-z]+\}", "[^/]+", template), path) is not None
         for template, kind in ROUTE_CLASSES.items()
     )
@@ -420,6 +427,18 @@ REVIEWED_GET_ROUTES = frozenset(
         "/api/releases/experiments",
         "/api/releases/operations",
         "/api/releases/permits",
+        "/api/development/{loop}",  # (Y34)
+        "/api/devmetrics/{digest}",  # (Y33)
+        "/api/evaluations",
+        "/api/evaluations/intakes",
+        "/api/evaluations/{report}",
+        "/api/quick",
+        "/api/quick/{run}",
+        "/api/tracking",
+        "/api/tracking/experiments/{experiment}",
+        "/api/tracking/models",
+        "/api/tracking/runs",
+        "/api/tracking/runs/{mlrun}",
         "/api/review-queue",
         "/api/tuning",
     }

@@ -1501,5 +1501,415 @@
       "heading": "推論・配備・A/Bテスト",
       "quote": "routerのroute世代をcompare-and-swapで切り替える"
     }
+  },
+  "metric.test_value": {
+    "term": "Test value",
+    "meaning": "最終モデルの test での主指標の値。",
+    "reading": "testは1回だけ使われる。丸めた値が表示され、正確な値はtitleにある。",
+    "caution": "1つの標本の値で、標本が小さいと偏る。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.10 final（最終の評価。test は1回だけ）"
+    }
+  },
+  "metric.valid_value": {
+    "term": "Valid value (optimistic)",
+    "meaning": "探索の段階のモデルの valid での主指標の値。楽観的。",
+    "reading": "選ぶ基準にした値で、testより良く出やすい。",
+    "caution": "成果として単独で報告しない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.9 tune（ハイパーパラメータ探索）"
+    }
+  },
+  "metric.dummy_value": {
+    "term": "Dummy baseline value",
+    "meaning": "dummy（最頻値などの単純な予測）の test での主指標の値。",
+    "reading": "最終モデルとの比較の基準。",
+    "caution": "dummyの定義が弱いと、dummyへの better は信号の根拠にならない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.10 final（最終の評価。test は1回だけ）"
+    }
+  },
+  "metric.linear_value": {
+    "term": "Linear baseline value",
+    "meaning": "調整しない linear モデルの test での主指標の値。",
+    "reading": "最終モデルとの比較の基準。",
+    "caution": "最終モデルとの差には、調整の効果も含まれる。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.10 final（最終の評価。test は1回だけ）"
+    }
+  },
+  "metric.best_search_value": {
+    "term": "Best search value (optimistic)",
+    "meaning": "探索全体で最良だった trial の valid の値。楽観的。",
+    "reading": "探索の結果の目安で、test の値とは別。",
+    "caution": "選んだこと自体で良く見える。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.9 tune（ハイパーパラメータ探索）"
+    }
+  },
+  "metric.best_value": {
+    "term": "Best value of a family (optimistic)",
+    "meaning": "1つのモデルの族の最良の trial の valid の値。楽観的。",
+    "reading": "族どうしを比べる目安。",
+    "caution": "選んだこと自体で良く見える。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.9 tune（ハイパーパラメータ探索）"
+    }
+  },
+  "metric.difference": {
+    "term": "Paired difference",
+    "meaning": "最終モデルからベースラインを引いた対の差（同じ再標本での差）。",
+    "reading": "区間が0をまたぐかで判定が決まる。",
+    "caution": "linear との差は調整の効果も含む。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "6.2 信頼区間と対の差"
+    }
+  },
+  "metric.interval_low": {
+    "term": "Interval, lower bound",
+    "meaning": "信頼区間の下限。",
+    "reading": "bootstrap の再標本から作った区間の下の端。",
+    "caution": "1つの標本の区間で、標本が小さいと広い。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "6.2 信頼区間と対の差"
+    }
+  },
+  "metric.interval_high": {
+    "term": "Interval, upper bound",
+    "meaning": "信頼区間の上限。",
+    "reading": "bootstrap の再標本から作った区間の上の端。",
+    "caution": "1つの標本の区間で、標本が小さいと広い。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "6.2 信頼区間と対の差"
+    }
+  },
+  "metric.importance": {
+    "term": "Importance",
+    "meaning": "列を入れ替えたときの valid の指標の下がり方。",
+    "reading": "探索の段階のモデルの値。",
+    "caution": "最終のモデルの値ではなく、原因を示さない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.10 final（最終の評価。test は1回だけ）"
+    }
+  },
+  "metric.train_count": {
+    "term": "Train rows",
+    "meaning": "train の行数。",
+    "reading": "取り込み後の件数。",
+    "caution": "件数だけで、行は出ない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.5 split（分割。quick 専用）"
+    }
+  },
+  "metric.valid_count": {
+    "term": "Valid rows",
+    "meaning": "valid の行数。",
+    "reading": "取り込み後の件数。",
+    "caution": "件数だけで、行は出ない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.5 split（分割。quick 専用）"
+    }
+  },
+  "metric.test_count": {
+    "term": "Test rows",
+    "meaning": "test の行数。",
+    "reading": "30行未満なら判定は常に inconclusive、200行未満は注意して読む。",
+    "caution": "件数だけで、行は出ない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.5 split（分割。quick 専用）"
+    }
+  },
+  "metric.feature_count": {
+    "term": "Features",
+    "meaning": "特徴量の数。",
+    "reading": "元の列から作られた特徴量の総数。",
+    "caution": "名前や値は出さない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "5.5 split（分割。quick 専用）"
+    }
+  },
+  "metric.trials_requested": {
+    "term": "Trials requested",
+    "meaning": "要求した trial の数。",
+    "reading": "全族の合計。",
+    "caution": "完了した数とは別。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "7.2 trial の割当"
+    }
+  },
+  "metric.trials_completed": {
+    "term": "Trials completed",
+    "meaning": "完了した trial の数。",
+    "reading": "全族の合計。",
+    "caution": "要求した数より少ないことがある。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "7.2 trial の割当"
+    }
+  },
+  "metric.trials_failed": {
+    "term": "Trials failed",
+    "meaning": "失敗した trial の数。",
+    "reading": "全族の合計。",
+    "caution": "失敗の理由の文は出さない。",
+    "source": {
+      "doc": "docs/design/18-quick-modeling.md",
+      "heading": "7.2 trial の割当"
+    }
+  },
+  "metric.run_count": {
+    "term": "run count",
+    "meaning": "実験の有効な run の数。",
+    "reading": "実験の行で読む。",
+    "caution": "削除した run は含まない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "metric.deleted_run_count": {
+    "term": "deleted run count",
+    "meaning": "実験の削除した run の数。",
+    "reading": "有効な run の数と分けて読む。",
+    "caution": "削除した run の中身も記録には残りうる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "metric.version_count": {
+    "term": "version count",
+    "meaning": "登録モデルの版の数。",
+    "reading": "一覧には新しい版だけを載せる。",
+    "caution": "版の数は配備の回数ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "metric.metric_value": {
+    "term": "metric value",
+    "meaning": "MLflow に記録された指標の値。",
+    "reading": "名前の列で何の値かを読む。",
+    "caution": "dev や valid の値は楽観的。受入の値ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "metric.point_count": {
+    "term": "point count",
+    "meaning": "指標に記録された点の数。",
+    "reading": "2以上なら表がある。",
+    "caution": "点の数は標本の大きさではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "metric.hidden_params": {
+    "term": "hidden params",
+    "meaning": "表示しないパラメータの名前の数。",
+    "reading": "一覧に無い名前を数える。",
+    "caution": "読み取りを切ったときは未測定。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "metric.hidden_tags": {
+    "term": "hidden tags",
+    "meaning": "表示しないタグの名前の数。",
+    "reading": "MLflow が付けるタグも数える。",
+    "caution": "読み取りを切ったときは未測定。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "metric.hidden_metrics": {
+    "term": "hidden metrics",
+    "meaning": "表示しない指標の名前の数。",
+    "reading": "一覧に無い名前を数える。",
+    "caution": "読み取りを切ったときは未測定。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.2 Tracking（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）"
+    }
+  },
+  "metric.estimate": {
+    "term": "estimate",
+    "meaning": "受入評価の分割で計算した指標の値。",
+    "reading": "区間と一緒に読む。",
+    "caution": "dev の値ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "metric.lower_bound": {
+    "term": "lower bound",
+    "meaning": "記録された区間の下の端。",
+    "reading": "値と一緒に読む。",
+    "caution": "記録が無いときは未測定。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "metric.upper_bound": {
+    "term": "upper bound",
+    "meaning": "記録された区間の上の端。",
+    "reading": "値と一緒に読む。",
+    "caution": "記録が無いときは未測定。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.3 Evaluations（`/evaluations`、`/evaluations/:report`）"
+    }
+  },
+  "metric.min_effect": {
+    "term": "min_effect",
+    "meaning": "仮説が予測した、主指標の最小の変化。指標の単位。",
+    "reading": "差の区間と比べる。表示する範囲の外の値は拒否する。",
+    "caution": "予測であり、測定値ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.loop_dev_value": {
+    "term": "loop_dev_value",
+    "meaning": "loop が記録した、trial の dev の主指標の値。",
+    "reading": "区間と一緒に読む。",
+    "caution": "選んだ後の dev の値は楽観的で、受入評価の結果ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.loop_dev_lower_bound": {
+    "term": "loop_dev_lower_bound",
+    "meaning": "dev の値の区間の下限。",
+    "reading": "区間の方法と水準は評価の契約が決める。",
+    "caution": "dev の区間で、受入評価の区間ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.loop_dev_upper_bound": {
+    "term": "loop_dev_upper_bound",
+    "meaning": "dev の値の区間の上限。",
+    "reading": "区間の方法と水準は評価の契約が決める。",
+    "caution": "dev の区間で、受入評価の区間ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.loop_incumbent_value": {
+    "term": "loop_incumbent_value",
+    "meaning": "比較した時点の現行の dev の値。",
+    "reading": "同じ行の再標本で比べる。",
+    "caution": "dev の値で、現行は後の trial で変わりうる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.loop_delta": {
+    "term": "loop_delta",
+    "meaning": "現行との dev の差。正なら良い向き。",
+    "reading": "差の区間と採用の閾値と一緒に読む。",
+    "caution": "dev の差で、受入評価の値ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.loop_delta_lower_bound": {
+    "term": "loop_delta_lower_bound",
+    "meaning": "差の区間の下限。",
+    "reading": "下限が採用の閾値を超えると、現行として採用する。",
+    "caution": "dev の区間の比較である。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.loop_delta_upper_bound": {
+    "term": "loop_delta_upper_bound",
+    "meaning": "差の区間の上限。",
+    "reading": "上限が予測した最小の効果に届かないと、仮説は refuted になる。",
+    "caution": "dev の区間の比較である。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.loop_adopt_threshold": {
+    "term": "loop_adopt_threshold",
+    "meaning": "trial を現行として採用するための、差の下限の閾値。",
+    "reading": "評価の契約が最小の改善を決めていなければ 0。",
+    "caution": "人が決める基準で、コンソールは変えない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.loop_dev_row_count": {
+    "term": "loop_dev_row_count",
+    "meaning": "開始時の測定に使った dev の行の数。",
+    "reading": "件数だけで、行は表示しない。",
+    "caution": "件数は十分さの判断ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.unreadable_events": {
+    "term": "unreadable_events",
+    "meaning": "この loop のイベントのうち、読めないか使えないものの数。",
+    "reading": "0 でなければ、それに依る件数は拒否し、結果の無い提案は不明と示す。",
+    "caution": "読めない理由は表示しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.iteration_count": {
+    "term": "iteration_count",
+    "meaning": "loopが保存した提案の数。停止の申し出と探索の点を含む。",
+    "reading": "一覧は新しいものから上限の数まで。省いた数は別に示す。",
+    "caution": "読めないイベントがあれば、数は信頼できないので拒否する。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.withheld_values": {
+    "term": "withheld_values",
+    "meaning": "探索の表示から省いた値・範囲・seed の数（調整できない名前、範囲の外、長すぎる seed）。",
+    "reading": "0 は、省いたものが無いこと。",
+    "caution": "省いた値そのものは表示しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
   }
 }

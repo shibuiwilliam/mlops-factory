@@ -384,11 +384,22 @@ def openapi_words() -> set[str]:
         ("AsyncJobsResponse", "store"),
         ("WorkflowItem", "status"),
         ("CandidateItem", "integrity"),
+        # the Quick screens (Y31): the run and step states and the four verdict words are shown as badges
+        ("QuickRunItem", "run_state"),
+        ("QuickRunItem", "verdict_vs_dummy"),
+        ("QuickStepItem", "step_state"),
+        # the Tracking screens (Y32): the state of an MLflow run is a badge
+        ("TrackingRunItem", "run_state"),
+        # the Evaluations screens (Y33): the verdict is a badge, a reason code a word with its chip
+        ("EvaluationReportItem", "verdict"),
+        ("EvaluationReportItem", "reason_codes"),
     }
     words: set[str] = set()
     for schema, field in wanted:
         prop = doc["components"]["schemas"][schema]["properties"][field]
-        options = prop.get("enum") or next(a["enum"] for a in prop["anyOf"] if "enum" in a)
+        shapes = [prop, *prop.get("anyOf", [])]
+        shapes += [a["items"] for a in shapes if "items" in a]  # a list of words (the reason codes)
+        options = next(a["enum"] for a in shapes if "enum" in a)
         words |= set(options)
     return words
 

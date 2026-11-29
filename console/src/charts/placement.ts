@@ -25,9 +25,10 @@
  *  Candidate     LineageGraph          /api/candidates/{digest} item.case, item.model_id, item.candidate, permits[], releases[]
  *                                      -> unreadable permits or releases: a notice and no node for them; data, split and
  *                                         evaluation are NOT in the read model: not drawn.
- *                (dev metrics)         the read model carries NO dev metric and NO confidence interval of a candidate, and no id of an
- *                                      experiment either (the dev values live in per-run files and the MLflow store, which the console
- *                                      does not read): NOT charted. The screen says so in words and links to the Search screen, where
+ *                (dev metrics)         the candidate record (its read model) carries NO dev metric and NO confidence interval. Since Y33
+ *                                      the screen lists the dev metrics that the MLflow store records for the run the document names
+ *                                      (/api/devmetrics/{digest}), as a table, each marked optimistic: NOT charted (different units, no
+ *                                      series, no interval for most). The screen says so in words and links to the Search screen, where
  *                                      the trials (with their optimistic dev values) are (NO_CHART_FOR.CandidateDetail). Nothing is
  *                                      estimated, and no empty frame stands in for the chart.
  *  Release       BlueGreenDiagram      /api/releases routes[] role, release_id, candidate, upstream, route_generation
@@ -59,11 +60,29 @@
  *                BarCompare (jobs)     /api/ledger/jobs aggregates[].values  (as on Overview)
  *  Development   BarCompare            /api/development items[] trials (experiment loops), fixes (development loops)
  *                                      -> a counter that does not apply to a kind is not drawn for it (the table says not measured).
+ *  Loop detail   BarCompare            /api/development/{loop} summary.trials -> not measured: a gap with its reason. Fixes are a
+ *  (Y34)                               development loop's counter: none here. The dev values of the proposals are a table, NOT a
+ *                                      trend (different parameters, no series of one quantity): the screen says so
+ *                                      (NO_CHART_FOR.LoopDetail).
+ *                TrendLine (optimistic) /api/development/{loop} search.trials (the same card as the Search screen); fewer than
+ *                                      2 trials with a value: not a trend. A loop without a search, or whose record is
+ *                                      incomplete or unreadable, has no search card and says why.
  *  Inference jobs BarCompare           /api/async-jobs status_counts[] status, count
  *                                      -> an absent or unreadable store: the frame says so (it is not an empty list).
  *  Inference     BarCompare            /api/inference items[].values inference_latency_p50, inference_latency_p95 (ms), with the n of ok attempts:
  *                                      the latency covers answered (status ok) requests only, and this page only; both are said
  *  Operations, Permit detail, Job detail: no chart (operations and single values; nothing to compare).
+ *  Quick, Quick run (Y31): no chart. A list of runs with single values, and one run with single numbers and counts: no series is
+ *                                      in /api/quick or /api/quick/{run}. The report's own figures are PNG files the console does not
+ *                                      read; the screens say so (NOT_CHARTED.Quick, NOT_CHARTED.QuickDetail).
+ *  Tracking, MLflow experiment, MLflow run (Y32): no chart. Lists of experiments, runs and registry versions, and one run's
+ *                                      latest metric values; the recorded points of a metric with two or more are a table in step
+ *                                      order (most metrics hold one point); the screens say so (NOT_CHARTED.Tracking,
+ *                                      NOT_CHARTED.TrackingExperiment, NOT_CHARTED.TrackingRun).
+ *  Evaluations, Evaluation detail (Y33): no chart. Published reports and intake rows, and one report's recorded values with their
+ *                                      intervals: different cases, metrics and units, and no series; the screens list them in tables and say
+ *                                      so (NOT_CHARTED.Evaluations, NOT_CHARTED.EvaluationDetail). The candidate screen lists the dev
+ *                                      metrics recorded for its tracking run as a table too (not a chart; NO_CHART_FOR.CandidateDetail).
  *
  * A screen, or a part of a screen, that has no chart SAYS so on the screen (S3), in the words of `NOT_CHARTED` and `NO_CHART_FOR`
  * below (`NotChartedNote` reads them: one source, so what the screen says cannot drift from this inventory).
@@ -117,12 +136,13 @@ export const PLACEMENT: readonly Placement[] = [
   p(["ReleaseDetail"], "views/ReleaseDetail.tsx", "RouteDiagrams", "BlueGreenDiagram", "route-diagrams", ["/api/releases/{release} routes[]"], "as on Release"),
   p(["ReleaseDetail"], "views/ReleaseDetail.tsx", "ReleaseTimeline", "StateTimeline", "release-timeline", ["/api/releases/{release} operations[] state,started_at,kind"], "unreadable or none: the frame says so"),
   p(["Pipelines", "WorkflowDetail"], "views/Pipelines.tsx", "StageFlowOf", "StageFlow", "stage-flow", ["/api/pipelines items[].stages[].status,wall_seconds"], "a time not measured is a hatched gap; no stage: No data frame"),
-  p(["Search", "ExperimentDetail"], "views/Search.tsx", "TrialsTrend", "TrendLine", "trial-trend", ["/api/tuning items[].trials[].study_trial,dev_value,decision,status"], "a trial without a value breaks the line; fewer than 2 values: not a trend, nothing connected; no trial: No data frame"),
+  p(["Search", "ExperimentDetail", "LoopDetail"], "views/Search.tsx", "TrialsTrend", "TrendLine", "trial-trend", ["/api/tuning items[].trials[].study_trial,dev_value,decision,status"], "a trial without a value breaks the line; fewer than 2 values: not a trend, nothing connected; no trial: No data frame"),
   p(["ExperimentDetail"], "views/ExperimentDetail.tsx", "LoopsTimeline", "StateTimeline", "loops-timeline", ["/api/experiments/{request} loops[].status,updated_at,stop_reason"], "no loop: the screen sentence replaces it"),
   p(["Monitoring"], "views/Monitoring.tsx", "DriftEvidence", "BarCompare", "drift-evidence", ["/api/drift items[].values verdict,*_signal (word and n)"], "a row with no report is counted and not drawn; no report: No data frame"),
   p(["Ledger"], "views/Ledger.tsx", "BudgetMeter", "Meter", "budget-meter", ["/api/ledger/budget items[].values committed,limit"], "as on Overview"),
   p(["Ledger"], "views/Ledger.tsx", "JobStateBars", "BarCompare", "job-states", ["/api/ledger/jobs aggregates[].values waiting,running,succeeded,failed,lost"], "as on Overview"),
   p(["Development"], "views/Development.tsx", "LoopCounters", "BarCompare", "loop-counters", ["/api/development items[].trials,fixes"], "a counter that does not apply to a kind is not drawn for it; none of a kind: No data frame"),
+  p(["LoopDetail"], "views/LoopDetail.tsx", "LoopTrials", "BarCompare", "loop-trials", ["/api/development/{loop} summary.trials"], "a number of trials that was not measured is a gap with its reason"),
   p(["AsyncJobs"], "views/AsyncJobs.tsx", "AsyncStatusBars", "BarCompare", "async-status", ["/api/async-jobs status_counts[].status,count"], "an absent or unreadable store: No data frame that says which"),
   p(["Inference"], "views/Inference.tsx", "InferenceLatency", "BarCompare", "inference-latency", ["/api/inference items[].values inference_latency_p50,inference_latency_p95"], "a latency not measured is a gap; no row with a latency: No data frame"),
 ];
@@ -137,6 +157,7 @@ export const NO_CHART_FOR: Readonly<Record<string, MessageKey>> = {
   Overview: "charts.no_chart_for.overview",
   Development: "charts.no_chart_for.development",
   CandidateDetail: "charts.no_chart_for.candidate_detail",
+  LoopDetail: "charts.no_chart_for.loop_detail",
 };
 
 /** Screens (by the name of their view component) that have no chart, and why (a test checks that none of their views draws one). The value is the message of the sentence (`charts.not_charted.*`). */
@@ -145,4 +166,11 @@ export const NOT_CHARTED: Readonly<Record<string, MessageKey>> = {
   Operations: "charts.not_charted.operations",
   PermitDetail: "charts.not_charted.permit_detail",
   JobDetail: "charts.not_charted.job_detail",
+  Quick: "charts.not_charted.quick",
+  QuickDetail: "charts.not_charted.quick_detail",
+  Tracking: "charts.not_charted.tracking",
+  TrackingExperiment: "charts.not_charted.tracking_experiment",
+  TrackingRun: "charts.not_charted.tracking_run",
+  Evaluations: "charts.not_charted.evaluations",
+  EvaluationDetail: "charts.not_charted.evaluation_detail",
 };
