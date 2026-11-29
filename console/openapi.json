@@ -1522,7 +1522,7 @@
       },
       "DimensionItem": {
         "additionalProperties": false,
-        "description": "One searched parameter and the range the search was admitted to draw from.",
+        "description": "One searched parameter and the range the search was admitted to draw from. When `withheld` is set,\nnothing of its range is shown (`kind` is null when the record of it cannot be read).",
         "properties": {
           "choices": {
             "default": [],
@@ -1546,6 +1546,11 @@
             "title": "Choices",
             "type": "array"
           },
+          "choices_not_listed": {
+            "default": 0,
+            "title": "Choices Not Listed",
+            "type": "integer"
+          },
           "high": {
             "anyOf": [
               {
@@ -1561,13 +1566,20 @@
             "title": "High"
           },
           "kind": {
-            "enum": [
-              "int",
-              "float",
-              "choice"
+            "anyOf": [
+              {
+                "enum": [
+                  "int",
+                  "float",
+                  "choice"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Kind",
-            "type": "string"
+            "title": "Kind"
           },
           "log": {
             "default": false,
@@ -1592,11 +1604,30 @@
             "pattern": "^(?:train(?:\\.[A-Za-z0-9_]{1,32}){1,3}|text-sha256:[0-9a-f]{16})$",
             "title": "Path",
             "type": "string"
+          },
+          "withheld": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_tunable",
+                  "outside_range",
+                  "wrong_type",
+                  "seed_not_admitted",
+                  "unreadable",
+                  "case_unknown",
+                  "too_long"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withheld"
           }
         },
         "required": [
-          "path",
-          "kind"
+          "path"
         ],
         "title": "DimensionItem",
         "type": "object"
@@ -3315,7 +3346,7 @@
       },
       "LoopDetailResponse": {
         "additionalProperties": false,
-        "description": "One experiment loop by its id. `summary` is its line of the loops list, read from the same events.\n`iterations` holds the newest proposals (`iterations_not_listed` older ones are left out).\n`events_truncated` says the loop has more events than were read: counts that depend on the rest are not\nmeasured. `search` is the loop's parameter search as the Search screen shows it, with values outside the\nowner's bounds left out (`withheld_values`); it is null unless `search_state` is `read`.",
+        "description": "One experiment loop by its id. `summary` is its line of the loops list, read from the same events.\n`iterations` holds the newest proposals (`iterations_not_listed` older ones are left out).\n`events_truncated` says the loop has more events than were read: counts that depend on the rest are not\nmeasured. `unreadable_events` counts the events that cannot be read, wholly or in a part; the facts that\nare stored but cannot be read are named in `unreadable_fields` (here and in a proposal), so that they are\nnever taken for \"not recorded\". `search` is the loop's parameter search as the Search screen shows it,\nwith every value outside the owner's bounds listed as withheld (`withheld_values` counts them among the\nlisted trials and ranges; `not_listed_values` the parameters and dimensions cut off by the list bounds);\nits state and stop reason are the loop's. It is null unless `search_state` is `read`.",
         "properties": {
           "best_trial": {
             "anyOf": [
@@ -3413,6 +3444,9 @@
               }
             ],
             "title": "Model Name"
+          },
+          "not_listed_values": {
+            "$ref": "#/components/schemas/Measure"
           },
           "optimism_notice": {
             "const": "The dev value of a trial a search selected from is optimistic: it is a search result, never an acceptance result.",
@@ -3524,6 +3558,25 @@
           "unreadable_events": {
             "$ref": "#/components/schemas/Measure"
           },
+          "unreadable_fields": {
+            "default": [],
+            "items": {
+              "enum": [
+                "case",
+                "model_name",
+                "proposer",
+                "primary_metric",
+                "metric_direction",
+                "search_setting",
+                "stop_reason",
+                "outcome",
+                "best_trial"
+              ],
+              "type": "string"
+            },
+            "title": "Unreadable Fields",
+            "type": "array"
+          },
           "withheld_values": {
             "$ref": "#/components/schemas/Measure"
           }
@@ -3540,6 +3593,7 @@
           "iterations",
           "search_state",
           "withheld_values",
+          "not_listed_values",
           "optimism_notice"
         ],
         "title": "LoopDetailResponse",
@@ -3636,6 +3690,22 @@
               }
             ],
             "title": "Scope Paths"
+          },
+          "unreadable_fields": {
+            "default": [],
+            "items": {
+              "enum": [
+                "model_name",
+                "expected_metric",
+                "expected_direction",
+                "params",
+                "ranges",
+                "scope_paths"
+              ],
+              "type": "string"
+            },
+            "title": "Unreadable Fields",
+            "type": "array"
           }
         },
         "required": [
@@ -3726,9 +3796,16 @@
             "$ref": "#/components/schemas/Measure"
           },
           "searched": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "default": false,
-            "title": "Searched",
-            "type": "boolean"
+            "title": "Searched"
           },
           "source_ids": {
             "items": {
@@ -3810,6 +3887,23 @@
               }
             ],
             "title": "Stop Reason"
+          },
+          "stop_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_stopped",
+                  "recorded",
+                  "not_recorded",
+                  "unreadable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop State"
           },
           "trials": {
             "$ref": "#/components/schemas/Measure"
@@ -4139,6 +4233,27 @@
           "threshold": {
             "$ref": "#/components/schemas/Measure"
           },
+          "unreadable_fields": {
+            "default": [],
+            "items": {
+              "enum": [
+                "proposer",
+                "action",
+                "refusal_codes",
+                "verdict",
+                "metric_name",
+                "incumbent_trial",
+                "failure_class",
+                "range_point",
+                "study_trial",
+                "study_status",
+                "workflow"
+              ],
+              "type": "string"
+            },
+            "title": "Unreadable Fields",
+            "type": "array"
+          },
           "verdict": {
             "anyOf": [
               {
@@ -4228,7 +4343,8 @@
                   "wrong_type",
                   "seed_not_admitted",
                   "unreadable",
-                  "case_unknown"
+                  "case_unknown",
+                  "too_long"
                 ],
                 "type": "string"
               },
@@ -4270,6 +4386,11 @@
             },
             "title": "Choices",
             "type": "array"
+          },
+          "choices_not_listed": {
+            "default": 0,
+            "title": "Choices Not Listed",
+            "type": "integer"
           },
           "high": {
             "anyOf": [
@@ -4313,7 +4434,8 @@
                   "wrong_type",
                   "seed_not_admitted",
                   "unreadable",
-                  "case_unknown"
+                  "case_unknown",
+                  "too_long"
                 ],
                 "type": "string"
               },
@@ -4421,6 +4543,15 @@
           },
           "row_count": {
             "$ref": "#/components/schemas/Measure"
+          },
+          "unreadable_fields": {
+            "default": [],
+            "items": {
+              "const": "metric_name",
+              "type": "string"
+            },
+            "title": "Unreadable Fields",
+            "type": "array"
           }
         },
         "required": [
@@ -4847,6 +4978,7 @@
       },
       "ParamItem": {
         "additionalProperties": false,
+        "description": "A parameter of a trial. `setting` is null exactly when it is `withheld`.",
         "properties": {
           "path": {
             "pattern": "^(?:train(?:\\.[A-Za-z0-9_]{1,32}){1,3}|text-sha256:[0-9a-f]{16})$",
@@ -4867,14 +4999,36 @@
               {
                 "pattern": "^(?:balanced|squared_error|absolute_error|poisson|log1p_invoices|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Setting"
+          },
+          "withheld": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_tunable",
+                  "outside_range",
+                  "wrong_type",
+                  "seed_not_admitted",
+                  "unreadable",
+                  "case_unknown",
+                  "too_long"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withheld"
           }
         },
         "required": [
-          "path",
-          "setting"
+          "path"
         ],
         "title": "ParamItem",
         "type": "object"
@@ -6448,6 +6602,16 @@
             "title": "Dimensions",
             "type": "array"
           },
+          "dimensions_not_listed": {
+            "default": 0,
+            "title": "Dimensions Not Listed",
+            "type": "integer"
+          },
+          "limit_unreadable": {
+            "default": false,
+            "title": "Limit Unreadable",
+            "type": "boolean"
+          },
           "points": {
             "title": "Points",
             "type": "integer"
@@ -7379,6 +7543,11 @@
             "title": "Ranges",
             "type": "array"
           },
+          "ranges_not_listed": {
+            "default": 0,
+            "title": "Ranges Not Listed",
+            "type": "integer"
+          },
           "sampler": {
             "anyOf": [
               {
@@ -7401,6 +7570,11 @@
               }
             ],
             "title": "Seed"
+          },
+          "seed_withheld": {
+            "default": false,
+            "title": "Seed Withheld",
+            "type": "boolean"
           },
           "source_ids": {
             "items": {
@@ -7480,6 +7654,23 @@
             ],
             "title": "Stop Reason"
           },
+          "stop_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_stopped",
+                  "recorded",
+                  "not_recorded",
+                  "unreadable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop State"
+          },
           "study": {
             "$ref": "#/components/schemas/StudyInfo"
           },
@@ -7508,6 +7699,19 @@
             "default": false,
             "title": "Trials Truncated",
             "type": "boolean"
+          },
+          "unreadable_fields": {
+            "default": [],
+            "items": {
+              "enum": [
+                "sampler",
+                "seed",
+                "trials_per_range"
+              ],
+              "type": "string"
+            },
+            "title": "Unreadable Fields",
+            "type": "array"
           }
         },
         "required": [
@@ -9395,7 +9599,7 @@
       },
       "TrialItem": {
         "additionalProperties": false,
-        "description": "One study trial. `dev_value` is the dev primary metric the evaluator recomputed from stored\npredictions: optimistic once a best trial is picked, never an acceptance result.",
+        "description": "One study trial. `dev_value` is the dev primary metric the evaluator recomputed from stored\npredictions: optimistic once a best trial is picked, never an acceptance result. A trial whose record\ncannot be read (`integrity`) shows no value of it, and the search then names no best trial.",
         "properties": {
           "decision": {
             "anyOf": [
@@ -9415,6 +9619,15 @@
           "dev_value": {
             "$ref": "#/components/schemas/Measure"
           },
+          "integrity": {
+            "default": "ok",
+            "enum": [
+              "ok",
+              "unreadable"
+            ],
+            "title": "Integrity",
+            "type": "string"
+          },
           "loop_trial": {
             "anyOf": [
               {
@@ -9432,6 +9645,21 @@
             },
             "title": "Params",
             "type": "array"
+          },
+          "params_not_listed": {
+            "default": 0,
+            "title": "Params Not Listed",
+            "type": "integer"
+          },
+          "params_state": {
+            "default": "read",
+            "enum": [
+              "read",
+              "not_recorded",
+              "unreadable"
+            ],
+            "title": "Params State",
+            "type": "string"
           },
           "proposal": {
             "title": "Proposal",

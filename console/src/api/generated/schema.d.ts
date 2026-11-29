@@ -1225,7 +1225,8 @@ export interface components {
         };
         /**
          * DimensionItem
-         * @description One searched parameter and the range the search was admitted to draw from.
+         * @description One searched parameter and the range the search was admitted to draw from. When `withheld` is set,
+         *     nothing of its range is shown (`kind` is null when the record of it cannot be read).
          */
         readonly DimensionItem: {
             /**
@@ -1233,13 +1234,15 @@ export interface components {
              * @default []
              */
             readonly choices: readonly (number | boolean | string)[];
+            /**
+             * Choices Not Listed
+             * @default 0
+             */
+            readonly choices_not_listed: number;
             /** High */
             readonly high?: number | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            readonly kind: "int" | "float" | "choice";
+            /** Kind */
+            readonly kind?: ("int" | "float" | "choice") | null;
             /**
              * Log
              * @default false
@@ -1249,6 +1252,8 @@ export interface components {
             readonly low?: number | null;
             /** Path */
             readonly path: string;
+            /** Withheld */
+            readonly withheld?: ("not_tunable" | "outside_range" | "wrong_type" | "seed_not_admitted" | "unreadable" | "case_unknown" | "too_long") | null;
         };
         /**
          * ErrorResponse
@@ -1759,8 +1764,12 @@ export interface components {
          * @description One experiment loop by its id. `summary` is its line of the loops list, read from the same events.
          *     `iterations` holds the newest proposals (`iterations_not_listed` older ones are left out).
          *     `events_truncated` says the loop has more events than were read: counts that depend on the rest are not
-         *     measured. `search` is the loop's parameter search as the Search screen shows it, with values outside the
-         *     owner's bounds left out (`withheld_values`); it is null unless `search_state` is `read`.
+         *     measured. `unreadable_events` counts the events that cannot be read, wholly or in a part; the facts that
+         *     are stored but cannot be read are named in `unreadable_fields` (here and in a proposal), so that they are
+         *     never taken for "not recorded". `search` is the loop's parameter search as the Search screen shows it,
+         *     with every value outside the owner's bounds listed as withheld (`withheld_values` counts them among the
+         *     listed trials and ranges; `not_listed_values` the parameters and dimensions cut off by the list bounds);
+         *     its state and stop reason are the loop's. It is null unless `search_state` is `read`.
          */
         readonly LoopDetailResponse: {
             /** Best Trial */
@@ -1797,6 +1806,7 @@ export interface components {
             readonly metric_direction?: ("maximize" | "minimize") | null;
             /** Model Name */
             readonly model_name?: string | null;
+            readonly not_listed_values: components["schemas"]["Measure"];
             /**
              * Optimism Notice
              * @constant
@@ -1835,6 +1845,11 @@ export interface components {
              */
             readonly time_refused: boolean;
             readonly unreadable_events: components["schemas"]["Measure"];
+            /**
+             * Unreadable Fields
+             * @default []
+             */
+            readonly unreadable_fields: readonly ("case" | "model_name" | "proposer" | "primary_metric" | "metric_direction" | "search_setting" | "stop_reason" | "outcome" | "best_trial")[];
             readonly withheld_values: components["schemas"]["Measure"];
         };
         /**
@@ -1877,6 +1892,11 @@ export interface components {
             readonly ranges_not_listed: number;
             /** Scope Paths */
             readonly scope_paths?: number | null;
+            /**
+             * Unreadable Fields
+             * @default []
+             */
+            readonly unreadable_fields: readonly ("model_name" | "expected_metric" | "expected_direction" | "params" | "ranges" | "scope_paths")[];
         };
         /**
          * LoopItem
@@ -1910,7 +1930,7 @@ export interface components {
              * Searched
              * @default false
              */
-            readonly searched: boolean;
+            readonly searched: boolean | null;
             /** Source Ids */
             readonly source_ids: readonly string[];
             readonly stagnation: components["schemas"]["Measure"];
@@ -1921,6 +1941,8 @@ export interface components {
             readonly status: "observing" | "proposing" | "checking" | "running" | "comparing" | "stopped" | "frozen" | "kept" | "halted" | "selected" | "implementing" | "fast_checks" | "scenarios" | "diff_checks" | "fixing" | "waiting_human" | "done" | "abandoned" | "unreadable";
             /** Stop Reason */
             readonly stop_reason?: ("acceptance_access" | "acceptance_cap" | "budget" | "checkpoint_tampered" | "claude_unavailable" | "code_isolation_failed" | "kill_switch" | "proposals_refused" | "proposer_done" | "protected_changed" | "spec_unclear" | "stagnation" | "step_error" | "storage_cap" | "study_cap" | "study_refused" | "training_failed" | "trial_cap" | "completion_refused" | "cost_budget" | "cost_unknown" | "evidence_tampered" | "harness_error" | "max_fixes" | "new_acceptance_tests" | "same_failure_twice" | "step_cap" | "stray_processes" | "time_budget" | "other") | null;
+            /** Stop State */
+            readonly stop_state?: ("not_stopped" | "recorded" | "not_recorded" | "unreadable") | null;
             readonly trials: components["schemas"]["Measure"];
             /** Updated At */
             readonly updated_at?: string | null;
@@ -1990,6 +2012,11 @@ export interface components {
             /** Study Trial */
             readonly study_trial?: number | null;
             readonly threshold: components["schemas"]["Measure"];
+            /**
+             * Unreadable Fields
+             * @default []
+             */
+            readonly unreadable_fields: readonly ("proposer" | "action" | "refusal_codes" | "verdict" | "metric_name" | "incumbent_trial" | "failure_class" | "range_point" | "study_trial" | "study_status" | "workflow")[];
             /** Verdict */
             readonly verdict?: ("supported" | "refuted" | "inconclusive") | null;
             /** Workflow Id */
@@ -2010,7 +2037,7 @@ export interface components {
             /** Setting */
             readonly setting?: number | boolean | string | null;
             /** Withheld */
-            readonly withheld?: ("not_tunable" | "outside_range" | "wrong_type" | "seed_not_admitted" | "unreadable" | "case_unknown") | null;
+            readonly withheld?: ("not_tunable" | "outside_range" | "wrong_type" | "seed_not_admitted" | "unreadable" | "case_unknown" | "too_long") | null;
         };
         /**
          * LoopRangeItem
@@ -2023,6 +2050,11 @@ export interface components {
              * @default []
              */
             readonly choices: readonly (number | boolean | string)[];
+            /**
+             * Choices Not Listed
+             * @default 0
+             */
+            readonly choices_not_listed: number;
             /** High */
             readonly high?: number | null;
             /** Low */
@@ -2030,7 +2062,7 @@ export interface components {
             /** Path */
             readonly path: string;
             /** Withheld */
-            readonly withheld?: ("not_tunable" | "outside_range" | "wrong_type" | "seed_not_admitted" | "unreadable" | "case_unknown") | null;
+            readonly withheld?: ("not_tunable" | "outside_range" | "wrong_type" | "seed_not_admitted" | "unreadable" | "case_unknown" | "too_long") | null;
         };
         /**
          * LoopSentence
@@ -2102,6 +2134,11 @@ export interface components {
             /** Metric Name */
             readonly metric_name?: string | null;
             readonly row_count: components["schemas"]["Measure"];
+            /**
+             * Unreadable Fields
+             * @default []
+             */
+            readonly unreadable_fields: readonly "metric_name"[];
         };
         /**
          * Measure
@@ -2212,12 +2249,17 @@ export interface components {
             /** Sources */
             readonly sources: readonly components["schemas"]["SourceItem"][];
         };
-        /** ParamItem */
+        /**
+         * ParamItem
+         * @description A parameter of a trial. `setting` is null exactly when it is `withheld`.
+         */
         readonly ParamItem: {
             /** Path */
             readonly path: string;
             /** Setting */
-            readonly setting: number | boolean | string;
+            readonly setting?: number | boolean | string | null;
+            /** Withheld */
+            readonly withheld?: ("not_tunable" | "outside_range" | "wrong_type" | "seed_not_admitted" | "unreadable" | "case_unknown" | "too_long") | null;
         };
         /**
          * PermitDetailResponse
@@ -2660,6 +2702,16 @@ export interface components {
             readonly closed: boolean;
             /** Dimensions */
             readonly dimensions: readonly components["schemas"]["DimensionItem"][];
+            /**
+             * Dimensions Not Listed
+             * @default 0
+             */
+            readonly dimensions_not_listed: number;
+            /**
+             * Limit Unreadable
+             * @default false
+             */
+            readonly limit_unreadable: boolean;
             /** Points */
             readonly points: number;
             /** Proposal */
@@ -2978,10 +3030,20 @@ export interface components {
             readonly loop_id: string;
             /** Ranges */
             readonly ranges: readonly components["schemas"]["RangeItem"][];
+            /**
+             * Ranges Not Listed
+             * @default 0
+             */
+            readonly ranges_not_listed: number;
             /** Sampler */
             readonly sampler?: "tpe" | null;
             /** Seed */
             readonly seed?: number | null;
+            /**
+             * Seed Withheld
+             * @default false
+             */
+            readonly seed_withheld: boolean;
             /** Source Ids */
             readonly source_ids: readonly string[];
             /**
@@ -2991,6 +3053,8 @@ export interface components {
             readonly status: "observing" | "proposing" | "checking" | "running" | "comparing" | "stopped" | "frozen" | "kept" | "halted" | "selected" | "implementing" | "fast_checks" | "scenarios" | "diff_checks" | "fixing" | "waiting_human" | "done" | "abandoned" | "unreadable";
             /** Stop Reason */
             readonly stop_reason?: ("acceptance_access" | "acceptance_cap" | "budget" | "checkpoint_tampered" | "claude_unavailable" | "code_isolation_failed" | "kill_switch" | "proposals_refused" | "proposer_done" | "protected_changed" | "spec_unclear" | "stagnation" | "step_error" | "storage_cap" | "study_cap" | "study_refused" | "training_failed" | "trial_cap" | "completion_refused" | "cost_budget" | "cost_unknown" | "evidence_tampered" | "harness_error" | "max_fixes" | "new_acceptance_tests" | "same_failure_twice" | "step_cap" | "stray_processes" | "time_budget" | "other") | null;
+            /** Stop State */
+            readonly stop_state?: ("not_stopped" | "recorded" | "not_recorded" | "unreadable") | null;
             readonly study: components["schemas"]["StudyInfo"];
             readonly trial_count: components["schemas"]["Measure"];
             /** Trials */
@@ -3002,6 +3066,11 @@ export interface components {
              * @default false
              */
             readonly trials_truncated: boolean;
+            /**
+             * Unreadable Fields
+             * @default []
+             */
+            readonly unreadable_fields: readonly ("sampler" | "seed" | "trials_per_range")[];
         };
         /**
          * SourceItem
@@ -3527,16 +3596,34 @@ export interface components {
         /**
          * TrialItem
          * @description One study trial. `dev_value` is the dev primary metric the evaluator recomputed from stored
-         *     predictions: optimistic once a best trial is picked, never an acceptance result.
+         *     predictions: optimistic once a best trial is picked, never an acceptance result. A trial whose record
+         *     cannot be read (`integrity`) shows no value of it, and the search then names no best trial.
          */
         readonly TrialItem: {
             /** Decision */
             readonly decision?: ("adopted" | "kept") | null;
             readonly dev_value: components["schemas"]["Measure"];
+            /**
+             * Integrity
+             * @default ok
+             * @enum {string}
+             */
+            readonly integrity: "ok" | "unreadable";
             /** Loop Trial */
             readonly loop_trial?: number | null;
             /** Params */
             readonly params: readonly components["schemas"]["ParamItem"][];
+            /**
+             * Params Not Listed
+             * @default 0
+             */
+            readonly params_not_listed: number;
+            /**
+             * Params State
+             * @default read
+             * @enum {string}
+             */
+            readonly params_state: "read" | "not_recorded" | "unreadable";
             /** Proposal */
             readonly proposal: number;
             /** Reason */

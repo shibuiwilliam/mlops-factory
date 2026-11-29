@@ -15,6 +15,9 @@ import { selectionSearch } from "../scope/scope";
 import { ResourceLink } from "./ResourceLink";
 import { requestOfLoop } from "./resources";
 
+/** The state shown when a record cannot be read: a code of the API, not text. */
+const UNREADABLE = "unreadable";
+
 /** The "Related resources" section of a detail screen: what this resource is connected to, each as a typed link. */
 export function Related({ id, children }: { id: string; children: ReactNode }) {
   const t = useT();
@@ -218,7 +221,17 @@ export function LoopsTable({
               <td>
                 <StatusBadge status={item.status} />
               </td>
-              <td>{item.stop_reason === null || item.stop_reason === undefined ? t("links.not_stopped") : item.stop_reason.replaceAll("_", " ")}</td>
+              <td data-stop-state={item.stop_state ?? "none"}>
+                {item.status === "unreadable" || item.stop_state === "unreadable" ? (
+                  <StatusBadge status={UNREADABLE} />
+                ) : item.stop_state === "not_recorded" ? (
+                  t("components.status.not_recorded")
+                ) : item.stop_reason === null || item.stop_reason === undefined ? (
+                  t("links.not_stopped")
+                ) : (
+                  item.stop_reason.replaceAll("_", " ")
+                )}
+              </td>
               <td>
                 <MeasureValue measure={item.trials} />
               </td>

@@ -346,28 +346,36 @@ export const isPipelines = obj<S["PipelinesResponse"]>({
 });
 
 const paramValue = or(or(num, bool), word);
+const withheldWord = lit("not_tunable", "outside_range", "wrong_type", "seed_not_admitted", "unreadable", "case_unknown", "too_long");
 const isDimension = obj<S["DimensionItem"]>({
   choices: arr(paramValue),
+  choices_not_listed: num,
   high: opt(num),
-  kind: lit("int", "float", "choice"),
+  kind: opt(lit("int", "float", "choice")),
   log: bool,
   low: opt(num),
   path: word,
+  withheld: opt(withheldWord),
 });
 const isRange = obj<S["RangeItem"]>({
   closed: bool,
   dimensions: arr(isDimension),
+  dimensions_not_listed: num,
+  limit_unreadable: bool,
   points: num,
   proposal: num,
   space_digest: opt(str),
   trials_per_range: opt(num),
 });
-const isParam = obj<S["ParamItem"]>({ path: word, setting: paramValue });
+const isParam = obj<S["ParamItem"]>({ path: word, setting: opt(paramValue), withheld: opt(withheldWord) });
 const isTrial = obj<S["TrialItem"]>({
   decision: opt(lit("adopted", "kept")),
   dev_value: isMeasure,
+  integrity: lit("ok", "unreadable"),
   loop_trial: opt(num),
   params: arr(isParam),
+  params_not_listed: num,
+  params_state: lit("read", "not_recorded", "unreadable"),
   proposal: num,
   reason: opt(code<NonNullable<S["TrialItem"]["reason"]>>()),
   status: lit("complete", "failed", "cancelled", "pruned", "running", "not_recorded"),
@@ -393,11 +401,15 @@ const isSearch = obj<S["SearchItem"]>({
   integrity: lit("ok", "unreadable"),
   loop_id: word,
   ranges: arr(isRange),
+  ranges_not_listed: num,
   sampler: opt(lit("tpe")),
   seed: opt(num),
+  seed_withheld: bool,
   source_ids: sourceIds,
   status: loopStatus,
   stop_reason: loopReason,
+  stop_state: opt(lit("not_stopped", "recorded", "not_recorded", "unreadable")),
+  unreadable_fields: arr(lit("sampler", "seed", "trials_per_range")),
   study: isStudy,
   trial_count: isMeasure,
   trials: arr(isTrial),
@@ -424,11 +436,12 @@ const isLoop = obj<S["LoopItem"]>({
   kind: lit("experiment", "development"),
   loop_id: word,
   resumes: isMeasure,
-  searched: bool,
+  searched: nullable(bool),
   source_ids: sourceIds,
   stagnation: isMeasure,
   status: code<S["LoopItem"]["status"]>(),
   stop_reason: opt(code<NonNullable<S["LoopItem"]["stop_reason"]>>()),
+  stop_state: opt(lit("not_stopped", "recorded", "not_recorded", "unreadable")),
   trials: isMeasure,
   updated_at: opt(str),
 });
@@ -436,7 +449,7 @@ export const isLoops = obj<S["LoopsResponse"]>({ ...scoped, ...paged, refused: i
 
 // ----------------------------------------------------------------------------- one experiment loop (Y34)
 
-const loopWithheld = lit("not_tunable", "outside_range", "wrong_type", "seed_not_admitted", "unreadable", "case_unknown");
+const loopWithheld = withheldWord;
 const loopSentence = obj<S["LoopSentence"]>({
   availability: lit("marked", "not_recorded", "unreadable"),
   part: lit("observation", "change", "mechanism", "refute_if", "proposer_note"),
@@ -444,7 +457,7 @@ const loopSentence = obj<S["LoopSentence"]>({
   text_length: opt(num),
 });
 const loopParam = obj<S["LoopParamItem"]>({ path: word, setting: opt(paramValue), withheld: opt(loopWithheld) });
-const loopRange = obj<S["LoopRangeItem"]>({ choices: arr(paramValue), high: opt(num), low: opt(num), path: word, withheld: opt(loopWithheld) });
+const loopRange = obj<S["LoopRangeItem"]>({ choices: arr(paramValue), choices_not_listed: num, high: opt(num), low: opt(num), path: word, withheld: opt(loopWithheld) });
 const loopHypothesis = obj<S["LoopHypothesis"]>({
   availability: lit("read", "not_recorded", "unreadable"),
   expected_direction: opt(lit("increase", "decrease")),
@@ -456,6 +469,7 @@ const loopHypothesis = obj<S["LoopHypothesis"]>({
   ranges: arr(loopRange),
   ranges_not_listed: num,
   scope_paths: opt(num),
+  unreadable_fields: arr(lit("model_name", "expected_metric", "expected_direction", "params", "ranges", "scope_paths")),
 });
 const loopProposer = lit("deterministic", "claude", "optuna", "other");
 const loopIteration = obj<S["LoopIteration"]>({
@@ -486,6 +500,7 @@ const loopIteration = obj<S["LoopIteration"]>({
   study_status: opt(lit("complete", "failed", "cancelled", "pruned", "running", "not_recorded")),
   study_trial: opt(num),
   threshold: isMeasure,
+  unreadable_fields: arr(lit("proposer", "action", "refusal_codes", "verdict", "metric_name", "incumbent_trial", "failure_class", "range_point", "study_trial", "study_status", "workflow")),
   verdict: opt(lit("supported", "refuted", "inconclusive")),
   workflow_id: opt(word),
   workflow_recorded: bool,
@@ -497,6 +512,7 @@ const loopStart = obj<S["LoopStart"]>({
   dev_value: isMeasure,
   metric_name: opt(word),
   row_count: isMeasure,
+  unreadable_fields: arr(lit("metric_name")),
 });
 export const isLoopDetail = obj<S["LoopDetailResponse"]>({
   ...header,
@@ -510,6 +526,7 @@ export const isLoopDetail = obj<S["LoopDetailResponse"]>({
   loop_id: word,
   metric_direction: opt(lit("maximize", "minimize")),
   model_name: opt(word),
+  not_listed_values: isMeasure,
   optimism_notice: str as Guard<S["LoopDetailResponse"]["optimism_notice"]>,
   outcome: opt(lit("incumbent_kept", "candidate_frozen", "acceptance_cap", "test_hook_not_frozen", "other")),
   primary_metric: opt(word),
@@ -520,6 +537,7 @@ export const isLoopDetail = obj<S["LoopDetailResponse"]>({
   stop_state: lit("not_stopped", "recorded", "not_recorded", "unreadable"),
   summary: isLoop,
   time_refused: bool,
+  unreadable_fields: arr(lit("case", "model_name", "proposer", "primary_metric", "metric_direction", "search_setting", "stop_reason", "outcome", "best_trial")),
   unreadable_events: isMeasure,
   withheld_values: isMeasure,
 });

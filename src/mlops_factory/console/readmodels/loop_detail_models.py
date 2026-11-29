@@ -27,11 +27,13 @@ from .wf_models import (
     Direction,
     Integrity,
     LoopItem,
+    LoopStopState,
     MarkerRef,
     Optimism,
     ParamPath,
     ParamValue,
     SearchItem,
+    SearchWithheld,
     TrialReason,
     TrialStatus,
     WorkflowRef,
@@ -111,12 +113,43 @@ LoopRefusalCode = Literal[
     "other",
 ]
 LoopOutcome = Literal["incumbent_kept", "candidate_frozen", "acceptance_cap", "test_hook_not_frozen", "other"]
-LoopStopState = Literal["not_stopped", "recorded", "not_recorded", "unreadable"]
 LoopSentencePart = Literal["observation", "change", "mechanism", "refute_if", "proposer_note"]
 LoopSentenceState = Literal["marked", "not_recorded", "unreadable"]
-LoopWithheld = Literal[
-    "not_tunable", "outside_range", "wrong_type", "seed_not_admitted", "unreadable", "case_unknown"
-]  # `case_unknown`: the loop's case cannot be read, so no owner's bounds apply
+LoopWithheld = SearchWithheld  # the same reasons as in the search's card
+# the facts that are stored with a value that cannot be read (present, and not what the owner writes)
+LoopField = Literal[
+    "case",
+    "model_name",
+    "proposer",
+    "primary_metric",
+    "metric_direction",
+    "search_setting",
+    "stop_reason",
+    "outcome",
+    "best_trial",
+]
+LoopIterationField = Literal[
+    "proposer",
+    "action",
+    "refusal_codes",
+    "verdict",
+    "metric_name",
+    "incumbent_trial",
+    "failure_class",
+    "range_point",
+    "study_trial",
+    "study_status",
+    "workflow",
+]
+LoopHypothesisField = Literal[
+    "model_name",
+    "expected_metric",
+    "expected_direction",
+    "params",
+    "ranges",
+    "scope_paths",
+]
+LoopStartField = Literal["metric_name"]
 LoopHypothesisState = Literal["read", "not_recorded", "unreadable"]
 LoopStartState = Literal["recorded", "not_recorded", "unreadable"]
 LoopSearchState = Literal["not_a_search", "read", "incomplete", "unreadable", "unknown"]
@@ -148,6 +181,7 @@ class LoopRangeItem(ConsoleResponse):
     high: int | float | None = None
     choices: list[ParamValue] = []
     withheld: LoopWithheld | None = None
+    choices_not_listed: int = 0
 
 
 class LoopHypothesis(ConsoleResponse):
@@ -155,6 +189,7 @@ class LoopHypothesis(ConsoleResponse):
     never shown; the loop refuses every one)."""
 
     availability: LoopHypothesisState
+    unreadable_fields: list[LoopHypothesisField] = []
     model_name: LoopModelName | None = None
     expected_metric: LoopMetricName | None = None
     expected_direction: Literal["increase", "decrease"] | None = None
@@ -174,6 +209,7 @@ class LoopIteration(ConsoleResponse):
 
     proposal: int
     integrity: Integrity = "ok"
+    unreadable_fields: list[LoopIterationField] = []
     proposer: LoopProposer | None = None
     action: LoopAction | None = None
     progress: LoopProgress
@@ -208,6 +244,7 @@ class LoopStart(ConsoleResponse):
     """Trial 0: the dev measurement of the parameters the loop started from."""
 
     availability: LoopStartState
+    unreadable_fields: list[LoopStartField] = []
     metric_name: LoopMetricName | None = None
     dev_value: Measure
     dev_lower: Measure
@@ -219,11 +256,16 @@ class LoopDetailResponse(BareHeader):
     """One experiment loop by its id. `summary` is its line of the loops list, read from the same events.
     `iterations` holds the newest proposals (`iterations_not_listed` older ones are left out).
     `events_truncated` says the loop has more events than were read: counts that depend on the rest are not
-    measured. `search` is the loop's parameter search as the Search screen shows it, with values outside the
-    owner's bounds left out (`withheld_values`); it is null unless `search_state` is `read`."""
+    measured. `unreadable_events` counts the events that cannot be read, wholly or in a part; the facts that
+    are stored but cannot be read are named in `unreadable_fields` (here and in a proposal), so that they are
+    never taken for "not recorded". `search` is the loop's parameter search as the Search screen shows it,
+    with every value outside the owner's bounds listed as withheld (`withheld_values` counts them among the
+    listed trials and ranges; `not_listed_values` the parameters and dimensions cut off by the list bounds);
+    its state and stop reason are the loop's. It is null unless `search_state` is `read`."""
 
     loop_id: LoopPageRef
     integrity: Integrity = "ok"
+    unreadable_fields: list[LoopField] = []
     summary: LoopItem
     case: CaseName | None = None
     model_name: LoopModelName | None = None
@@ -243,6 +285,7 @@ class LoopDetailResponse(BareHeader):
     search_state: LoopSearchState
     search: SearchItem | None = None
     withheld_values: Measure
+    not_listed_values: Measure
     optimism_notice: Optimism
 
 

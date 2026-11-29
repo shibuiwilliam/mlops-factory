@@ -365,9 +365,12 @@ export function search(over: Partial<SearchItem> = {}): SearchItem {
     status: value === null ? ("failed" as const) : ("complete" as const),
     reason: value === null ? ("tell_refused" as const) : null,
     params: [
-      { path: "train.hgb.max_iter", setting: 100 + n },
-      { path: "train.hgb.loss", setting: "poisson" },
+      { path: "train.hgb.max_iter", setting: 100 + n, withheld: null },
+      { path: "train.hgb.loss", setting: "poisson", withheld: null },
     ],
+    integrity: "ok" as const,
+    params_state: "read" as const,
+    params_not_listed: 0,
     dev_value:
       value === null
         ? notMeasured("dev_objective_value", "not_applicable", "dev_metric")
@@ -381,6 +384,10 @@ export function search(over: Partial<SearchItem> = {}): SearchItem {
     case: "forecast",
     status: "kept",
     stop_reason: "trial_cap",
+    stop_state: "recorded",
+    seed_withheld: false,
+    unreadable_fields: [],
+    ranges_not_listed: 0,
     sampler: "tpe",
     seed: 0,
     direction: "maximize",
@@ -394,9 +401,11 @@ export function search(over: Partial<SearchItem> = {}): SearchItem {
         proposal: 0,
         space_digest: DIGEST_C,
         dimensions: [
-          { path: "train.hgb.max_iter", kind: "int", low: 50, high: 400, choices: [], log: false },
-          { path: "train.hgb.loss", kind: "choice", low: null, high: null, choices: ["squared_error", "poisson"], log: false },
+          { path: "train.hgb.max_iter", kind: "int", low: 50, high: 400, choices: [], log: false, withheld: null, choices_not_listed: 0 },
+          { path: "train.hgb.loss", kind: "choice", low: null, high: null, choices: ["squared_error", "poisson"], log: false, withheld: null, choices_not_listed: 0 },
         ],
+        dimensions_not_listed: 0,
+        limit_unreadable: false,
         points: 3,
         closed: true,
         trials_per_range: 3,
@@ -756,6 +765,7 @@ export function loopHypothesis(over: Partial<LoopHypothesis> = {}): LoopHypothes
     ranges: [],
     ranges_not_listed: 0,
     scope_paths: 0,
+    unreadable_fields: [],
     ...over,
   };
 }
@@ -766,6 +776,7 @@ export function loopIteration(over: Partial<LoopIteration> = {}, trial = true): 
   return {
     proposal: 0,
     integrity: "ok",
+    unreadable_fields: [],
     proposer: "deterministic",
     action: "propose",
     progress: "adopted",
@@ -816,7 +827,7 @@ export function loopDetail(loop = LOOP_A, over: Partial<LoopDetail> = {}): LoopD
       progress: "range_admitted",
       range_points: 1,
       range_closed: true,
-      hypothesis: loopHypothesis({ params: [], ranges: [{ path: "train.hgb.max_iter", low: 50, high: null, choices: [], withheld: null }] }),
+      hypothesis: loopHypothesis({ params: [], ranges: [{ path: "train.hgb.max_iter", low: 50, high: null, choices: [], withheld: null, choices_not_listed: 0 }] }),
     },
     false,
   );
@@ -838,8 +849,10 @@ export function loopDetail(loop = LOOP_A, over: Partial<LoopDetail> = {}): LoopD
     time_refused: false,
     unreadable_events: measured("unreadable_events", 0),
     events_truncated: false,
+    unreadable_fields: [],
     start: {
       availability: "recorded",
+      unreadable_fields: [],
       metric_name: "mae",
       dev_value: loopValue("loop_dev_value", 45.5),
       dev_lower: loopValue("loop_dev_lower_bound", 43),
@@ -852,6 +865,7 @@ export function loopDetail(loop = LOOP_A, over: Partial<LoopDetail> = {}): LoopD
     search_state: "read",
     search: search({ loop_id: loop }),
     withheld_values: measured("withheld_values", 0),
+    not_listed_values: measured("not_listed_values", 0),
     optimism_notice: OPTIMISM,
     ...over,
   };
@@ -877,7 +891,11 @@ export function damagedLoopDetail(loop = LOOP_B): LoopDetail {
         min_effect: refused("min_effect", "unreadable", "dev_metric"),
         params: (["not_tunable", "outside_range", "wrong_type", "seed_not_admitted", "unreadable", "case_unknown"] as const).map((why, i) => ({ path: `text-sha256:${String(i).repeat(16)}`, setting: null, withheld: why })),
         params_not_listed: 3,
-        ranges: [{ path: "train.hgb.learning_rate", low: null, high: null, choices: [], withheld: "outside_range" }, { path: "train.hgb.loss", low: null, high: null, choices: ["poisson", "squared_error"], withheld: null }],
+        ranges: [
+          { path: "train.hgb.learning_rate", low: null, high: null, choices: [], withheld: "outside_range", choices_not_listed: 0 },
+          { path: "train.hgb.loss", low: null, high: null, choices: ["poisson", "squared_error"], withheld: null, choices_not_listed: 0 },
+          { path: "train.hgb.class_weight", low: null, high: null, choices: [], withheld: "too_long", choices_not_listed: 18000 },
+        ],
         ranges_not_listed: 2,
         scope_paths: null,
       }),
@@ -893,6 +911,28 @@ export function damagedLoopDetail(loop = LOOP_B): LoopDetail {
     false,
   );
   const empty = loopIteration({ proposal: 152, progress: "not_checked", hypothesis: loopHypothesis({ availability: "not_recorded", params: [] }), dev_value: unknown("loop_dev_value") }, false);
+  // every stored fact of this proposal is present and is not what the loop writes
+  const wrong = loopIteration({
+    proposal: 155,
+    progress: "unknown",
+    unreadable_fields: ["proposer", "action", "refusal_codes", "verdict", "metric_name", "incumbent_trial", "failure_class", "range_point", "study_trial", "study_status", "workflow"],
+    proposer: null,
+    action: null,
+    verdict: null,
+    metric_name: null,
+    incumbent_trial: null,
+    hypothesis: loopHypothesis({
+      availability: "unreadable",
+      unreadable_fields: ["model_name", "expected_metric", "expected_direction", "params", "ranges", "scope_paths"],
+      model_name: null,
+      expected_metric: null,
+      expected_direction: null,
+      params: [],
+      scope_paths: null,
+      min_effect: refused("min_effect", "unreadable", "dev_metric"),
+    }),
+    sentences: [],
+  });
   const missing = loopIteration({ proposal: 153, progress: "open", workflow_id: WORKFLOW_ID_B, workflow_recorded: false, study_trial: 2, study_status: "running", hypothesis: null, sentences: [] });
   const range = loopIteration({ proposal: 154, progress: "range_admitted", claim_differs: null, range_points: null, range_closed: null, hypothesis: null, sentences: [] }, false);
   return loopDetail(loop, {
@@ -909,13 +949,15 @@ export function damagedLoopDetail(loop = LOOP_B): LoopDetail {
     time_refused: true,
     unreadable_events: measured("unreadable_events", 3),
     events_truncated: true,
-    start: { availability: "unreadable", metric_name: null, dev_value: unknown("loop_dev_value"), dev_lower: unknown("loop_dev_lower_bound"), dev_upper: unknown("loop_dev_upper_bound"), row_count: notMeasured("loop_dev_row_count", "unavailable") },
+    unreadable_fields: ["case", "model_name", "proposer", "primary_metric", "metric_direction", "search_setting", "stop_reason", "outcome", "best_trial"],
+    start: { availability: "unreadable", unreadable_fields: ["metric_name"], metric_name: null, dev_value: unknown("loop_dev_value"), dev_lower: unknown("loop_dev_lower_bound"), dev_upper: unknown("loop_dev_upper_bound"), row_count: notMeasured("loop_dev_row_count", "unavailable") },
     iteration_count: notMeasured("iteration_count", "unavailable"),
-    iterations: [failed, dead, empty, missing, range],
+    iterations: [failed, dead, empty, missing, range, wrong],
     iterations_not_listed: 150,
     search_state: "incomplete",
     search: null,
     withheld_values: notMeasured("withheld_values", "not_applicable"),
+    not_listed_values: notMeasured("not_listed_values", "not_applicable"),
   });
 }
 

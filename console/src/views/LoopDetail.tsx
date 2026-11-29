@@ -20,6 +20,12 @@ import { OPTIMISM_NOTICE_KEY, SearchCard } from "./Search";
 /** The name of this screen in the inventory of charts (`NO_CHART_FOR`): a lookup key, not text. */
 const SCREEN = "LoopDetail";
 
+/** Names of stored facts as the answer lists them in `unreadable_fields`: lookup keys, not text. */
+const FIELD = {
+  case: "case",
+  proposer: "proposer",
+} as const;
+
 type Hypothesis = LoopHypothesis;
 type Sentence = LoopIteration["sentences"][number];
 type Withheld = NonNullable<Hypothesis["params"][number]["withheld"]>;
@@ -55,6 +61,7 @@ const WITHHELD: Readonly<Record<Withheld, MessageKey>> = {
   seed_not_admitted: "views.loop_detail.withheld.seed_not_admitted",
   unreadable: "views.loop_detail.withheld.unreadable",
   case_unknown: "views.loop_detail.withheld.case_unknown",
+  too_long: "views.loop_detail.withheld.too_long",
 };
 const PARTS: Readonly<Record<Sentence["part"], MessageKey>> = {
   observation: "views.loop_detail.part.observation",
@@ -96,6 +103,11 @@ function CannotRead() {
 
 function Count({ n }: { n: number | null | undefined }) {
   return n === null || n === undefined ? <NotRecorded /> : <>{String(n)}</>;
+}
+
+/** A stored fact: `cannot be read` when the answer names it as unreadable, else what is recorded. */
+function Stored({ unreadable, text }: { unreadable: boolean; text: string | null | undefined }) {
+  return unreadable ? <CannotRead /> : <Identifier text={text} />;
 }
 
 function SettingText({ setting }: { setting: Setting }) {
@@ -161,8 +173,11 @@ function Facts({ data }: { data: LoopDetailAnswer }) {
   const t = useT();
   const loop = data.summary;
   const request = requestOfLoop(data.loop_id);
-  // what the loop's first event holds: when it cannot be read, its settings are unknown
-  const setting = (text: string | null | undefined) => (data.integrity === "unreadable" && (text === null || text === undefined) ? <CannotRead /> : <Identifier text={text} />);
+  const cannot = (name: LoopDetailAnswer["unreadable_fields"][number]) => data.unreadable_fields.includes(name);
+  // what the loop's first event holds: when it, or one of its fields, cannot be read, that setting is unknown
+  const setting = (name: LoopDetailAnswer["unreadable_fields"][number], text: string | null | undefined) => (
+    <Stored unreadable={cannot(name) || (data.integrity === "unreadable" && (text === null || text === undefined))} text={text} />
+  );
   return (
     <dl className="facts" data-loop-facts="true">
       <Fact label={t("views.loop_detail.loop")} term="concept.loop">
@@ -172,16 +187,16 @@ function Facts({ data }: { data: LoopDetailAnswer }) {
         {request === null ? <NotRecorded /> : <ResourceLink kind="experiment" id={request} />}
       </Fact>
       <Fact label={t("views.loop_detail.case")} term="field.case">
-        {data.case === null || data.case === undefined ? setting(data.case) : <ResourceLink kind="case" id={data.case} />}
+        {data.case === null || data.case === undefined ? setting(FIELD.case, data.case) : <ResourceLink kind="case" id={data.case} />}
       </Fact>
       <Fact label={t("views.loop_detail.model")} term="field.model_id">
-        {setting(data.model_name)}
+        {setting("model_name", data.model_name)}
       </Fact>
       <Fact label={t("views.loop_detail.proposer")} term="field.loop_proposer">
-        {setting(data.proposer)}
+        {setting(FIELD.proposer, data.proposer)}
       </Fact>
       <Fact label={t("views.loop_detail.primary_metric")} term="field.loop_primary_metric">
-        {setting(data.primary_metric)} {setting(data.metric_direction)}
+        {setting("primary_metric", data.primary_metric)} {setting("metric_direction", data.metric_direction)}
       </Fact>
       <Fact label={t("views.loop_detail.state")} term="field.last_recorded_state">
         <StatusBadge status={loop.status} />
@@ -190,7 +205,7 @@ function Facts({ data }: { data: LoopDetailAnswer }) {
         <StopReason data={data} />
       </Fact>
       <Fact label={t("views.loop_detail.outcome_label")} term="field.loop_outcome">
-        {data.stop_state === "unreadable" && (data.outcome === null || data.outcome === undefined) ? (
+        {cannot("outcome") || (data.stop_state === "unreadable" && (data.outcome === null || data.outcome === undefined)) ? (
           <span className="notice notice-unreadable" data-outcome="unreadable">
             {t("views.loop_detail.outcome.unreadable")}
           </span>
@@ -201,7 +216,7 @@ function Facts({ data }: { data: LoopDetailAnswer }) {
         )}
       </Fact>
       <Fact label={t("views.loop_detail.best_trial")} term="field.loop_best_trial">
-        {data.stop_state === "unreadable" && (data.best_trial === null || data.best_trial === undefined) ? <CannotRead /> : <Count n={data.best_trial} />}
+        {cannot("best_trial") || (data.stop_state === "unreadable" && (data.best_trial === null || data.best_trial === undefined)) ? <CannotRead /> : <Count n={data.best_trial} />}
       </Fact>
       <Fact label={t("views.loop_detail.created")} term="dimension.created_at">
         <Time value={loop.created_at} missing={t(data.time_refused ? "views.loop_detail.cannot_read" : "components.status.not_recorded")} />
@@ -256,7 +271,7 @@ function Start({ data }: { data: LoopDetailAnswer }) {
       )}
       <dl className="facts" data-loop-start="true">
         <Fact label={t("views.loop_detail.values.metric")} term="field.loop_primary_metric">
-          <Identifier text={start.metric_name} />
+          <Stored unreadable={start.unreadable_fields.includes("metric_name")} text={start.metric_name} />
         </Fact>
         <Fact label={t("views.loop_detail.values.dev_value")} term="metric.loop_dev_value">
           <MeasureValue measure={start.dev_value} />
@@ -275,14 +290,17 @@ function Start({ data }: { data: LoopDetailAnswer }) {
   );
 }
 
+type ProposalField = LoopIteration["unreadable_fields"][number];
+
 function Values({ item }: { item: LoopIteration }) {
   const t = useT();
+  const cannot = (name: ProposalField) => item.unreadable_fields.includes(name);
   return (
     <>
       <p className="hint">{t("views.loop_detail.values.hint")}</p>
       <dl className="facts" data-loop-values="true">
         <Fact label={t("views.loop_detail.values.metric")} term="field.loop_primary_metric">
-          <Identifier text={item.metric_name} />
+          <Stored unreadable={cannot("metric_name")} text={item.metric_name} />
         </Fact>
         <Fact label={t("views.loop_detail.values.dev_value")} term="metric.loop_dev_value">
           <MeasureValue measure={item.dev_value} />
@@ -295,7 +313,12 @@ function Values({ item }: { item: LoopIteration }) {
         </Fact>
         <Fact label={t("views.loop_detail.values.incumbent")} term="metric.loop_incumbent_value">
           <MeasureValue measure={item.incumbent_value} />
-          {item.incumbent_trial === null || item.incumbent_trial === undefined ? null : (
+          {cannot("incumbent_trial") ? (
+            <span className="hint" data-field="incumbent_trial">
+              {" "}
+              {t("views.loop_detail.values.incumbent_unreadable")} <CannotRead />
+            </span>
+          ) : item.incumbent_trial === null || item.incumbent_trial === undefined ? null : (
             <span className="hint"> {t("views.loop_detail.values.incumbent_trial", { n: String(item.incumbent_trial) })}</span>
           )}
         </Fact>
@@ -373,7 +396,12 @@ function Params({ hypothesis, n }: { hypothesis: Hypothesis; n: number }) {
                 </th>
                 <td>
                   {r.withheld !== null && r.withheld !== undefined ? (
-                    <WithheldText why={r.withheld} />
+                    <>
+                      <WithheldText why={r.withheld} />
+                      {r.choices_not_listed === 0 ? null : (
+                        <span data-choices-not-listed={String(r.choices_not_listed)}> {t("views.loop_detail.ranges.choices_count", { count: String(r.choices_not_listed) })}</span>
+                      )}
+                    </>
                   ) : r.choices.length > 0 ? (
                     r.choices.map((c, i) => (
                       <span key={`${String(c)}-${String(i)}`}>
@@ -394,6 +422,16 @@ function Params({ hypothesis, n }: { hypothesis: Hypothesis; n: number }) {
           </tbody>
         </table>
       )}
+      {hypothesis.unreadable_fields.includes("params") ? (
+        <p data-field="params">
+          {t("views.loop_detail.params.unreadable")} <CannotRead />
+        </p>
+      ) : null}
+      {hypothesis.unreadable_fields.includes("ranges") ? (
+        <p data-field="ranges">
+          {t("views.loop_detail.ranges.unreadable")} <CannotRead />
+        </p>
+      ) : null}
       {hypothesis.ranges_not_listed === 0 ? null : (
         <p className="hint" data-ranges-more="true">
           {t("views.loop_detail.ranges.more", { count: String(hypothesis.ranges_not_listed) })}
@@ -412,8 +450,7 @@ function HypothesisPart({ hypothesis, n }: { hypothesis: Hypothesis; n: number }
       </p>
     );
   }
-  const part = (text: string | null | undefined) =>
-    hypothesis.availability === "unreadable" && (text === null || text === undefined) ? <CannotRead /> : <Identifier text={text} />;
+  const cannot = (name: Hypothesis["unreadable_fields"][number]) => hypothesis.unreadable_fields.includes(name);
   return (
     <div data-hypothesis={hypothesis.availability}>
       {hypothesis.availability === "unreadable" ? (
@@ -423,16 +460,17 @@ function HypothesisPart({ hypothesis, n }: { hypothesis: Hypothesis; n: number }
       ) : null}
       <dl className="facts">
         <Fact label={t("views.loop_detail.hypothesis.model")} term="field.model_id">
-          {part(hypothesis.model_name)}
+          <Stored unreadable={cannot("model_name")} text={hypothesis.model_name} />
         </Fact>
         <Fact label={t("views.loop_detail.hypothesis.expected")} term="field.loop_expected">
-          {part(hypothesis.expected_metric)} {part(hypothesis.expected_direction)}
+          <Stored unreadable={cannot("expected_metric")} text={hypothesis.expected_metric} />{" "}
+          <Stored unreadable={cannot("expected_direction")} text={hypothesis.expected_direction} />
         </Fact>
         <Fact label={t("views.loop_detail.hypothesis.min_effect")} term="metric.min_effect">
           <MeasureValue measure={hypothesis.min_effect} />
         </Fact>
         <Fact label={t("views.loop_detail.hypothesis.scope_paths")} term="field.loop_scope_paths">
-          {hypothesis.availability === "unreadable" && (hypothesis.scope_paths === null || hypothesis.scope_paths === undefined) ? <CannotRead /> : <Count n={hypothesis.scope_paths} />}
+          {cannot("scope_paths") ? <CannotRead /> : <Count n={hypothesis.scope_paths} />}
         </Fact>
       </dl>
       <Params hypothesis={hypothesis} n={n} />
@@ -471,6 +509,7 @@ function Point({ item }: { item: LoopIteration }) {
   const t = useT();
   const points = item.range_points;
   const closed = item.range_closed;
+  const cannot = (name: ProposalField) => item.unreadable_fields.includes(name);
   return (
     <>
       {item.progress !== "range_admitted" ? null : (
@@ -485,22 +524,38 @@ function Point({ item }: { item: LoopIteration }) {
           </span>
         </Fact>
       )}
-      {item.range_proposal === null || item.range_proposal === undefined ? null : (
+      {cannot("range_point") ? (
+        <Fact label={t("views.loop_detail.proposal.range")} term="field.proposal_range">
+          <CannotRead />
+        </Fact>
+      ) : item.range_proposal === null || item.range_proposal === undefined ? null : (
         <Fact label={t("views.loop_detail.proposal.range")} term="field.proposal_range">
           {t("views.loop_detail.proposal.range_of", { n: String(item.range_proposal) })}
         </Fact>
       )}
-      {item.study_trial === null || item.study_trial === undefined ? null : (
+      {cannot("study_trial") ? (
+        <Fact label={t("views.loop_detail.proposal.study_trial")} term="field.trial">
+          <CannotRead />
+        </Fact>
+      ) : item.study_trial === null || item.study_trial === undefined ? null : (
         <Fact label={t("views.loop_detail.proposal.study_trial")} term="field.trial">
           {String(item.study_trial)}
         </Fact>
       )}
-      {item.study_status === null || item.study_status === undefined ? null : (
+      {cannot("study_status") ? (
+        <Fact label={t("views.loop_detail.proposal.study_status")} term="field.status">
+          <CannotRead />
+        </Fact>
+      ) : item.study_status === null || item.study_status === undefined ? null : (
         <Fact label={t("views.loop_detail.proposal.study_status")} term="field.status">
           <StatusBadge status={item.study_status} />
         </Fact>
       )}
-      {item.workflow_id === null || item.workflow_id === undefined ? null : (
+      {cannot("workflow") ? (
+        <Fact label={t("views.loop_detail.proposal.workflow")} term="concept.workflow">
+          <CannotRead />
+        </Fact>
+      ) : item.workflow_id === null || item.workflow_id === undefined ? null : (
         <Fact label={t("views.loop_detail.proposal.workflow")} term="concept.workflow">
           <ResourceLink kind="workflow" id={item.workflow_id} unreadable={item.workflow_recorded ? undefined : t("views.loop_detail.proposal.workflow_missing")} />
         </Fact>
@@ -514,6 +569,7 @@ function Proposal({ item }: { item: LoopIteration }) {
   const n = item.proposal;
   const codes = item.refusal_codes;
   const hasTrial = item.loop_trial !== null && item.loop_trial !== undefined;
+  const cannot = (name: ProposalField) => item.unreadable_fields.includes(name);
   return (
     <article className="panel" data-proposal={String(n)} data-progress={item.progress} data-integrity={item.integrity}>
       <Heading level={4} term="concept.loop_proposal">
@@ -527,15 +583,22 @@ function Proposal({ item }: { item: LoopIteration }) {
       <dl className="facts">
         <Fact label={t("views.loop_detail.proposal.progress")} term="field.loop_progress">
           <span data-progress-text="true">{t(PROGRESS[item.progress])}</span>
+          {cannot("action") ? (
+            <span data-field="action">
+              {" "}
+              {t("views.loop_detail.proposal.action_unreadable")} <CannotRead />
+            </span>
+          ) : null}
         </Fact>
         <Fact label={t("views.loop_detail.proposal.proposer")} term="field.loop_proposer">
-          <Identifier text={item.proposer} />
+          <Stored unreadable={cannot(FIELD.proposer)} text={item.proposer} />
         </Fact>
-        {codes.length === 0 ? null : (
+        {codes.length === 0 && !cannot("refusal_codes") ? null : (
           <Fact label={t("views.loop_detail.proposal.refusals")} term="field.loop_refusal">
+            {cannot("refusal_codes") ? <CannotRead /> : null}
             <ul className="plain" data-refusals="true">
-              {codes.map((c) => (
-                <li key={c}>
+              {codes.map((c, i) => (
+                <li key={`${c}-${String(i)}`}>
                   <code data-i18n-skip="true">{c}</code>
                 </li>
               ))}
@@ -559,16 +622,22 @@ function Proposal({ item }: { item: LoopIteration }) {
         <Fact label={t("views.loop_detail.proposal.attempts")} term="field.loop_attempts">
           <MeasureValue measure={item.attempt_count} />
         </Fact>
-        {item.progress === "adopted" || item.progress === "kept" ? (
+        {item.progress === "adopted" || item.progress === "kept" || cannot("verdict") ? (
           <Fact label={t("views.loop_detail.proposal.verdict")} term="field.loop_verdict">
-            {item.verdict === null || item.verdict === undefined ? (
+            {cannot("verdict") ? (
+              <CannotRead />
+            ) : item.verdict === null || item.verdict === undefined ? (
               <NotRecorded />
             ) : (
               <span data-verdict={item.verdict}>{t(VERDICTS[item.verdict])}</span>
             )}
           </Fact>
         ) : null}
-        {item.failure_class === null || item.failure_class === undefined ? null : (
+        {cannot("failure_class") ? (
+          <Fact label={t("views.loop_detail.proposal.failure")} term="field.loop_failure">
+            <CannotRead />
+          </Fact>
+        ) : item.failure_class === null || item.failure_class === undefined ? null : (
           <Fact label={t("views.loop_detail.proposal.failure")} term="field.loop_failure">
             <code data-i18n-skip="true">{item.failure_class}</code>
           </Fact>
@@ -632,6 +701,10 @@ function ParameterSearch({ data }: { data: LoopDetailAnswer }) {
           <p data-withheld-values="true">
             {t("views.loop_detail.search.withheld")}
             <InfoChip term="metric.withheld_values" /> <MeasureValue measure={data.withheld_values} />
+          </p>
+          <p data-not-listed-values="true">
+            {t("views.loop_detail.search.not_listed")}
+            <InfoChip term="metric.not_listed_values" /> <MeasureValue measure={data.not_listed_values} />
           </p>
           <SearchCard search={search} self />
         </>

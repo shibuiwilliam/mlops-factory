@@ -29,6 +29,9 @@ const SCREEN = "Development";
 /** The kind of resource a loop's request is (what `kindWord` and the link are asked by): a lookup key, not text. */
 const REQUEST_KIND = "experiment" satisfies ResourceKind;
 
+/** The state shown when a record cannot be read: a code of the API, not text. */
+const UNREADABLE = "unreadable";
+
 /** The improvement request an experiment loop belongs to, as a link to its screen (its searches and budget). */
 function RequestOfLoop({ loopId, kind }: { loopId: string; kind: LoopKind }) {
   const t = useT();
@@ -155,14 +158,26 @@ export function Development() {
                         ) : (
                           <ResourceLink kind="case" id={l.case} />
                         )}
+                        {l.searched === null && l.integrity === "ok" ? (
+                          <span className="hint" data-searched="unknown">
+                            {" "}
+                            {t("views.loop_detail.search.unknown")}
+                          </span>
+                        ) : null}
                       </th>
                       <td>
                         <StatusBadge status={l.status} />
                       </td>
-                      <td>
-                        {l.stop_reason === null || l.stop_reason === undefined
-                          ? t("views.development.not_stopped")
-                          : l.stop_reason.replaceAll("_", " ")}
+                      <td data-stop-state={l.stop_state ?? "none"}>
+                        {l.status === "unreadable" || l.stop_state === "unreadable" ? (
+                          <StatusBadge status={UNREADABLE} />
+                        ) : l.stop_state === "not_recorded" ? (
+                          t("views.development.not_recorded")
+                        ) : l.stop_reason === null || l.stop_reason === undefined ? (
+                          t("views.development.not_stopped")
+                        ) : (
+                          l.stop_reason.replaceAll("_", " ")
+                        )}
                       </td>
                       <td>
                         <MeasureValue measure={l.hypotheses} />

@@ -1105,8 +1105,8 @@
   },
   "metric.unreadable_events": {
     "term": "unreadable_events",
-    "meaning": "How many events of this loop cannot be read or used.",
-    "reading": "When it is not 0, the counts that rest on them are refused and a proposal with no outcome is unknown.",
+    "meaning": "How many events of this loop cannot be read or used, wholly or in a stored field.",
+    "reading": "When it is not 0, the facts that rest on them are said to be unreadable; counts that rest on an event that cannot be used are refused.",
     "caution": "The reason is not shown."
   },
   "metric.iteration_count": {
@@ -1117,8 +1117,14 @@
   },
   "metric.withheld_values": {
     "term": "withheld_values",
-    "meaning": "How many values, ranges and seeds of the search are left out: a name that is not tunable, a value outside its bounds, or a seed too long to show.",
-    "reading": "0 means nothing was left out.",
-    "caution": "The values left out are not shown."
+    "meaning": "How many parameter values, searched dimensions and seeds of the search are listed as withheld: a name that is not tunable, a value outside its bounds or that cannot be read, a list too long, or a seed too long to show.",
+    "reading": "0 means none of the listed ones is withheld. What the list bounds cut off is counted apart.",
+    "caution": "The values withheld are not shown."
+  },
+  "metric.not_listed_values": {
+    "term": "not_listed_values",
+    "meaning": "How many parameters of the listed trials and dimensions of the listed ranges are beyond the list bounds, so they are not listed at all.",
+    "reading": "0 means every one of them is listed, shown or withheld.",
+    "caution": "Whether a value that is not listed is inside its bounds is not checked."
   }
 }

@@ -236,6 +236,20 @@ StudyDb = Literal["present", "missing", "refused", "too_large", "unreadable"]
 StudyRefusal = Literal["corrupt_db", "not_a_study_db", "pickle_in_db", "binary_in_db", "symlink_in_path"]
 DimensionKind = Literal["int", "float", "choice"]
 LoopKind = Literal["experiment", "development"]
+# whether a loop stopped and why: `not_recorded` (it stopped and records no reason) and `unreadable` are apart
+LoopStopState = Literal["not_stopped", "recorded", "not_recorded", "unreadable"]
+# why a stored value of a hypothesis or a search is not shown (`too_long`: a list longer than what is listed)
+SearchWithheld = Literal[
+    "not_tunable",
+    "outside_range",
+    "wrong_type",
+    "seed_not_admitted",
+    "unreadable",
+    "case_unknown",
+    "too_long",
+]
+SearchUnreadableField = Literal["sampler", "seed", "trials_per_range"]
+ParamsState = Literal["read", "not_recorded", "unreadable"]  # the parameters of a trial as a whole
 AsyncJobStatus = Literal["queued", "running", "succeeded", "failed", "cancelled", "expired", "deleted"]
 AsyncJobReason = Literal[
     "completed",
@@ -365,40 +379,52 @@ class PipelinesResponse(Header, Paged, Refusals):
 
 
 class DimensionItem(ConsoleResponse):
-    """One searched parameter and the range the search was admitted to draw from."""
+    """One searched parameter and the range the search was admitted to draw from. When `withheld` is set,
+    nothing of its range is shown (`kind` is null when the record of it cannot be read)."""
 
     path: ParamPath
-    kind: DimensionKind
+    kind: DimensionKind | None = None
     low: int | float | None = None
     high: int | float | None = None
     choices: list[ParamValue] = []
     log: bool = False
+    withheld: SearchWithheld | None = None
+    choices_not_listed: int = 0
 
 
 class RangeItem(ConsoleResponse):
     proposal: int
     space_digest: Digest | None = None
     dimensions: list[DimensionItem]
+    dimensions_not_listed: int = 0
     points: int
     closed: bool
     trials_per_range: int | None = None
+    limit_unreadable: bool = False  # the stored points per range cannot be read
 
 
 class ParamItem(ConsoleResponse):
+    """A parameter of a trial. `setting` is null exactly when it is `withheld`."""
+
     path: ParamPath
-    setting: ParamValue
+    setting: ParamValue | None = None
+    withheld: SearchWithheld | None = None
 
 
 class TrialItem(ConsoleResponse):
     """One study trial. `dev_value` is the dev primary metric the evaluator recomputed from stored
-    predictions: optimistic once a best trial is picked, never an acceptance result."""
+    predictions: optimistic once a best trial is picked, never an acceptance result. A trial whose record
+    cannot be read (`integrity`) shows no value of it, and the search then names no best trial."""
 
     study_trial: int | None = None
     loop_trial: int | None = None
     proposal: int
+    integrity: Integrity = "ok"
     status: TrialStatus
     reason: TrialReason | None = None
     params: list[ParamItem]
+    params_state: ParamsState = "read"
+    params_not_listed: int = 0
     dev_value: Measure
     decision: TrialDecision | None = None
     workflow_id: WorkflowRef | None = None
@@ -422,8 +448,11 @@ class SearchItem(ConsoleResponse):
     case: CaseName | None = None
     status: LoopStatus
     stop_reason: LoopReason | None = None
+    stop_state: LoopStopState | None = None
     sampler: Literal["tpe"] | None = None
     seed: int | None = None
+    seed_withheld: bool = False
+    unreadable_fields: list[SearchUnreadableField] = []
     direction: Direction | None = None
     trials_per_range: int | None = None
     trial_count: Measure
@@ -431,6 +460,7 @@ class SearchItem(ConsoleResponse):
     dev_values_optimistic: Literal[True] = True
     study: StudyInfo
     ranges: list[RangeItem]
+    ranges_not_listed: int = 0
     trials: list[TrialItem]
     best_trial: int | None = None
     best_dev_value: Measure
@@ -468,6 +498,8 @@ class LoopItem(ConsoleResponse):
     case: CaseName | None = None
     status: LoopStatus
     stop_reason: LoopReason | None = None
+    # of an experiment loop: whether the missing reason means "not stopped", "not recorded" or "unreadable"
+    stop_state: LoopStopState | None = None
     created_at: dt.datetime | None = None
     updated_at: dt.datetime | None = None
     trials: Measure
@@ -477,7 +509,7 @@ class LoopItem(ConsoleResponse):
     stagnation: Measure
     resumes: Measure
     incumbent_trial: int | None = None
-    searched: bool = False
+    searched: bool | None = False  # null: whether the loop searches parameters cannot be read
     source_ids: SourceIds
 
 

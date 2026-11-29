@@ -14,6 +14,7 @@ a best trial is picked. No acceptance (holdout) value is read, and no field coul
 
 from __future__ import annotations
 
+import contextlib
 import re
 import sqlite3
 import stat
@@ -25,6 +26,7 @@ from typing import Any, get_args
 from mlops_factory.contracts.base import CASES
 from mlops_factory.paths import FactoryPaths
 
+from . import loop_fields
 from .build import Sources, marker, measured_value, missing_value, refused_measure, utcnow
 from .dashboard import ReadModels
 from .ledger import LedgerReader, open_reader
@@ -71,7 +73,8 @@ from .wf_models import (
 EXPERIMENT = "experiment_loop"
 DEV = "dev_loop"
 MAX_TRIALS_SHOWN = 100
-MAX_DIMENSIONS = 16
+MAX_DIMENSIONS = 16  # parameters of a trial, dimensions of a range and choices of a dimension listed
+MAX_RANGES = 100  # the newest search ranges listed
 MAX_STUDY_BYTES = 16 * 1024 * 1024  # a larger study database is not scanned (`too_large`), only reported
 STUDY_SIDECARS = ("-journal", "-wal", "-shm")
 UNREADABLE = "the table or the ledger cannot be read"
@@ -81,7 +84,7 @@ PARAM_PATH_RX = re.compile(r"train(?:\.[A-Za-z0-9_]{1,32}){1,3}")
 DIGEST_RX = re.compile(r"sha256:[0-9a-f]{64}")
 EXP_LOOP_RX = re.compile(r"exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}")
 DEV_LOOP_RX = re.compile(r"devloop-[A-Z][0-9]{2}-[0-9]{1,4}")
-WORKFLOW_RX = re.compile(r"pipeline-(?:" + "|".join(CASES) + r")-[0-9]{10}-[0-9]{10}-[0-9]{9}")
+WORKFLOW_RX = loop_fields.WORKFLOW_RX
 _CASES = frozenset(CASES)
 _STATUSES = frozenset(literal_words(LoopStatus)) - {"unreadable"}
 _LOOP_REASONS = literal_words(LoopReason)
@@ -217,48 +220,57 @@ def _study_info(paths: FactoryPaths, case: str | None, sid: str, src: Sources) -
 def _param_value(v: object) -> int | float | bool | str | None:
     if isinstance(v, bool):
         return v
-    n = as_number(v)
-    if n is not None:
-        return n
+    if loop_fields.number(v):
+        return as_number(v)
     if isinstance(v, str):
         return v if v in PARAM_CHOICES else marker(v)
     return None
 
 
-def _params(raw: object) -> list[ParamItem]:
+def _path_ref(path: object) -> str:
+    return shaped(str(path), [PARAM_PATH_RX]) or marker(str(path))
+
+
+def _params(raw: object) -> tuple[list[ParamItem], int]:
+    """(the parameters of a trial, how many are not listed): a value that cannot be shown stays listed as
+    withheld, never dropped."""
     out: list[ParamItem] = []
-    if isinstance(raw, dict):
-        for path, value in list(raw.items())[:MAX_DIMENSIONS]:
-            shown = _param_value(value)
-            if shown is not None:
-                out.append(
-                    ParamItem(path=shaped(str(path), [PARAM_PATH_RX]) or marker(str(path)), setting=shown)
-                )
-    return out
-
-
-def _dimensions(raw: object) -> list[DimensionItem]:
-    out: list[DimensionItem] = []
-    for d in (raw if isinstance(raw, list) else [])[:MAX_DIMENSIONS]:
-        if not isinstance(d, dict):
-            continue
-        kind = word_or_none(d.get("kind"), _KINDS)
-        if kind is None:
-            continue
-        choices = [
-            c for c in (_param_value(c) for c in (d.get("choices") or [])[:MAX_DIMENSIONS]) if c is not None
-        ]
+    if not isinstance(raw, dict):
+        return out, 0
+    for path, value in list(raw.items())[:MAX_DIMENSIONS]:
+        shown = _param_value(value)
         out.append(
-            DimensionItem(
-                path=shaped(str(d.get("path")), [PARAM_PATH_RX]) or marker(str(d.get("path"))),
-                kind=kind,  # type: ignore[arg-type]
-                low=as_number(d.get("low")),
-                high=as_number(d.get("high")),
-                choices=choices,
-                log=d.get("log") is True,
-            )
+            ParamItem(path=_path_ref(path), setting=shown, withheld="unreadable" if shown is None else None)
         )
-    return out
+    return out, max(0, len(raw) - MAX_DIMENSIONS)
+
+
+def _dimension(d: object) -> DimensionItem:
+    raw = d if isinstance(d, dict) else {}
+    path = _path_ref(raw.get("path"))
+    if not loop_fields.dimension_ok(d):
+        return DimensionItem(path=path, withheld="unreadable")
+    choices = raw.get("choices") or []
+    if len(choices) > MAX_DIMENSIONS:
+        return DimensionItem(
+            path=path, kind=raw["kind"], withheld="too_long", choices_not_listed=len(choices)
+        )
+    shown = [_param_value(c) for c in choices]
+    if any(c is None for c in shown):
+        return DimensionItem(path=path, kind=raw["kind"], withheld="unreadable")
+    return DimensionItem(
+        path=path,
+        kind=raw["kind"],
+        low=as_number(raw.get("low")),
+        high=as_number(raw.get("high")),
+        choices=[c for c in shown if c is not None],
+        log=raw.get("log") is True,
+    )
+
+
+def _dimensions(raw: object) -> tuple[list[DimensionItem], int]:
+    every = raw if isinstance(raw, list) else []
+    return [_dimension(d) for d in every[:MAX_DIMENSIONS]], max(0, len(every) - MAX_DIMENSIONS)
 
 
 def _stop_reason(view: Any) -> str | None:
@@ -268,12 +280,30 @@ def _stop_reason(view: Any) -> str | None:
     return None
 
 
-# ----------------------------------------------------------------------------- one search
+def _searched(created: dict[str, Any]) -> bool | None:
+    """Whether the loop searches parameters; None when that cannot be read."""
+    if loop_fields.flaws("created", {"tuning": created.get("tuning")}) & {"tuning", "tuning.enabled"}:
+        return None
+    return _dict(created.get("tuning")).get("enabled") is True
+
+
+def stop_state(view: Any) -> str:
+    """Whether the loop stopped and records why; `unreadable` when its state or its reason cannot be read."""
+    if view.state not in _STATUSES:
+        return "unreadable"
+    if view.state not in ("stopped", "frozen", "kept", "halted"):
+        return "not_stopped"
+    if view.reason is None:
+        return "not_recorded"
+    return "recorded" if isinstance(view.reason, str) else "unreadable"
 
 
 def _dict(value: object) -> dict[str, Any]:
     """`value` when it is a JSON object, else an empty one (a stored document has no promised shape)."""
     return value if isinstance(value, dict) else {}
+
+
+# ----------------------------------------------------------------------------- one search
 
 
 def _trial_item(proposal: int, event: dict[str, Any], view: Any, sid: str, src: Sources) -> TrialItem:
@@ -298,13 +328,18 @@ def _trial_item(proposal: int, event: dict[str, Any], view: Any, sid: str, src: 
         )
     else:
         dev = measured_value("dev_objective_value", value, "dev_metric", [sid], src, note=OPTIMISM_NOTE)
+    stored = rec.get("params")
+    params, params_more = _params(stored)
+    params_state = "read" if isinstance(stored, dict) else "not_recorded" if stored is None else "unreadable"
     return TrialItem(
         study_trial=as_int(tuning.get("trial_number"), 0, 10**6),  # None when the record has no number
         loop_trial=loop_trial,
         proposal=proposal,
         status=status,  # type: ignore[arg-type]
         reason=None if reason is None else word_or(reason, _TRIAL_REASONS),  # type: ignore[arg-type]
-        params=_params(rec.get("params")),
+        params=params,
+        params_state=params_state,  # type: ignore[arg-type]
+        params_not_listed=params_more,
         dev_value=dev,
         decision=word_or_none(outcome, ("adopted", "kept")),  # type: ignore[arg-type]
         workflow_id=shaped(link.get("workflow_id"), [WORKFLOW_RX]),
@@ -314,13 +349,27 @@ def _trial_item(proposal: int, event: dict[str, Any], view: Any, sid: str, src: 
 def _safe_trial_item(
     proposal: int, event: dict[str, Any], view: Any, sid: str, src: Sources
 ) -> tuple[TrialItem, bool]:
-    """(the trial, whether it was read): a trial record that cannot be shown refuses that trial only."""
-    try:
-        return _trial_item(proposal, event, view, sid, src), True
-    except Exception:  # noqa: BLE001 - one unreadable trial must not hide the others
-        refused = refused_measure("dev_objective_value", "unreadable", "dev_metric", [sid], src=src)
-        item = TrialItem(proposal=proposal, status="not_recorded", params=[], dev_value=refused)
-        return item, False
+    """(the trial, whether it was read): a record with an unreadable part, or one that cannot be shown,
+    refuses that trial only."""
+    if not loop_fields.trial_flaws(event):
+        with contextlib.suppress(Exception):  # one trial that cannot be shown must not hide the others
+            return _trial_item(proposal, event, view, sid, src), True
+    number = _dict(_dict(event.get("record")).get("tuning")).get("trial_number")
+    item = TrialItem(
+        study_trial=as_int(number, 0, 10**6),
+        proposal=proposal,
+        integrity="unreadable",
+        status="not_recorded",
+        params=[],
+        params_state="unreadable",
+        dev_value=refused_measure("dev_objective_value", "unreadable", "dev_metric", [sid], src=src),
+    )
+    return item, False
+
+
+def _could_be_best(t: TrialItem) -> bool:
+    """Whether a trial that has no value here may have had one: its state, or a completed one's value."""
+    return t.status == "not_recorded" or (t.status == "complete" and t.dev_value.value is None)
 
 
 def _best(
@@ -348,11 +397,7 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
     read = [_safe_trial_item(i, e, view, sid, src) for i, e in events]  # the best is over ALL trials
     every = [item for item, _ok in read]
     trials = every[:MAX_TRIALS_SHOWN]
-    directions = [
-        ((e.get("record") or {}).get("tuning") or {}).get("direction")
-        for _i, e in events
-        if isinstance(e.get("record"), dict)
-    ]
+    directions = [_dict(_dict(e.get("record")).get("tuning")).get("direction") for _i, e in events]
     direction = word_or_none(next((d for d in directions if d in _DIRECTIONS), None), _DIRECTIONS)
     best_trial, best_value = _best(every, direction, sid, src)
     if not all(ok for _item, ok in read):  # the trial that cannot be read could be the best one
@@ -360,17 +405,29 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
             None,
             refused_measure("best_dev_value", "unreadable", "dev_metric", [sid], src=src),
         )
-    ranges = [
-        RangeItem(
-            proposal=int(r),
-            space_digest=shaped_or_none(info.get("space_digest"), [DIGEST_RX]),
-            dimensions=_dimensions(info.get("dimensions")),
-            points=len(info.get("points", [])),
-            closed=bool(info.get("closed")),
-            trials_per_range=as_int(info.get("trials_per_range"), 1, 10**4),
+    elif any(_could_be_best(t) for t in every):
+        # a trial whose state or value is not recorded could be the best one: none is named
+        best_trial = None
+        best_value = missing_value("best_dev_value", "not_recorded", "dev_metric", [sid], src)
+    admitted = sorted(view.ranges.items())
+    ranges = []
+    for r, info in admitted[-MAX_RANGES:]:
+        dimensions, more = _dimensions(info.get("dimensions"))
+        limit = info.get("trials_per_range")
+        ranges.append(
+            RangeItem(
+                proposal=int(r),
+                space_digest=shaped_or_none(info.get("space_digest"), [DIGEST_RX]),
+                dimensions=dimensions,
+                dimensions_not_listed=more,
+                points=len(info.get("points", [])),
+                closed=bool(info.get("closed")),
+                trials_per_range=as_int(limit, 1, 10**4),
+                limit_unreadable=limit is not None and as_int(limit, 1, 10**4) is None,
+            )
         )
-        for r, info in sorted(view.ranges.items())
-    ]
+    flawed = loop_fields.flaws("created", {"tuning": view.created.get("tuning")})
+    unreadable = [name for name in ("sampler", "seed", "trials_per_range") if f"tuning.{name}" in flawed]
     chain = [
         t.n
         for t in sorted(view.trials.values(), key=lambda t: t.n)
@@ -380,7 +437,9 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
         loop_id=shaped(view.loop_id, [EXP_LOOP_RX]) or marker(view.loop_id),
         case=case,  # type: ignore[arg-type]
         status=word_or(view.state, _STATUSES, "unreadable"),  # type: ignore[arg-type]
-        stop_reason=_stop_reason(view),  # type: ignore[arg-type]
+        stop_reason=None if stop_state(view) == "unreadable" else _stop_reason(view),  # type: ignore[arg-type]
+        stop_state=stop_state(view),  # type: ignore[arg-type]
+        unreadable_fields=unreadable,  # type: ignore[arg-type]
         sampler="tpe" if tuning.get("sampler") == "tpe" else None,
         seed=as_int(tuning.get("seed"), 0, 2**63),
         direction=direction,  # type: ignore[arg-type]
@@ -389,6 +448,7 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
         trials_truncated=len(events) > MAX_TRIALS_SHOWN,
         study=_study_info(paths, case, sid, src),
         ranges=ranges,
+        ranges_not_listed=len(admitted) - len(ranges),
         trials=trials,
         best_trial=best_trial,
         best_dev_value=best_value,
@@ -406,6 +466,7 @@ def _refused_search(loop_id: str, src: Sources) -> SearchItem:
         loop_id=shaped(loop_id, [EXP_LOOP_RX]) or marker(loop_id),
         integrity="unreadable",
         status="unreadable",
+        stop_state="unreadable",
         trial_count=bad,
         study=StudyInfo(
             db="unreadable",
@@ -548,13 +609,14 @@ def _loop_item(
     if entity == EXPERIMENT:
         view = exp_store.fold(_ledger(led), lid)
         created = _dict(view.created)
-        tuning = _dict(created.get("tuning"))
+        state = stop_state(view)
         return LoopItem(
             loop_id=shaped(lid, [EXP_LOOP_RX]) or marker(lid),
             kind="experiment",
             case=word_or_none(view.case, _CASES),  # type: ignore[arg-type]
             status=word_or(view.state, _STATUSES, "unreadable"),  # type: ignore[arg-type]
-            stop_reason=_stop_reason(view),  # type: ignore[arg-type]
+            stop_reason=None if state == "unreadable" else _stop_reason(view),  # type: ignore[arg-type]
+            stop_state=state,  # type: ignore[arg-type]
             created_at=as_time(first),
             updated_at=as_time(last),
             trials=count("trials", view.trial_count),
@@ -564,7 +626,7 @@ def _loop_item(
             stagnation=count("stagnation", view.stagnation),
             resumes=count("resumes", view.resumes),
             incumbent_trial=as_int((view.incumbent or {}).get("trial"), 0, 10**6),
-            searched=tuning.get("enabled") is True,
+            searched=_searched(created),
             source_ids=[sid],
         )
     dview = fold_dev_loop(led, lid)
@@ -602,6 +664,7 @@ def _refused_loop(entity: str, lid: str, src: Sources) -> LoopItem:
         kind="experiment" if entity == EXPERIMENT else "development",
         integrity="unreadable",
         status="unreadable",
+        stop_state="unreadable",
         trials=bad("trials"),
         hypotheses=bad("hypotheses"),
         attempts=bad("attempts"),

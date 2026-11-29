@@ -394,3 +394,104 @@ describe("Search texts are in the catalog (Y29)", () => {
     for (const key of keys("en")) expect([...placeholdersOf(message("ja", key))].sort()).toEqual([...placeholdersOf(message("en", key))].sort());
   });
 });
+
+// ---- Y34: what a search card cannot read, withholds or leaves out is said, never shown as absent --------------
+
+/** A search with every kind of damaged, withheld and cut part, and one that stopped without a recorded reason. */
+function damagedSearches() {
+  const [first] = search().trials;
+  if (first === undefined) throw new Error("fixture has no trial");
+  const reasons = ["not_tunable", "outside_range", "wrong_type", "seed_not_admitted", "unreadable", "case_unknown", "too_long"] as const;
+  const [range] = search().ranges;
+  const [dimension] = range?.dimensions ?? [];
+  if (range === undefined || dimension === undefined) throw new Error("fixture has no range");
+  const damaged = search({
+    status: "unreadable",
+    stop_reason: null,
+    stop_state: "unreadable",
+    seed: null,
+    seed_withheld: true,
+    sampler: null,
+    unreadable_fields: ["sampler", "trials_per_range"],
+    ranges_not_listed: 4,
+    ranges: [
+      {
+        ...range,
+        limit_unreadable: true,
+        trials_per_range: null,
+        dimensions_not_listed: 3,
+        dimensions: [
+          { ...dimension, path: "train.hgb.loss", kind: null, low: null, high: null, withheld: "unreadable" },
+          { ...dimension, path: "train.hgb.class_weight", kind: "choice", low: null, high: null, withheld: "too_long", choices_not_listed: 18000 },
+        ],
+      },
+    ],
+    trials: [
+      { ...first, study_trial: 0, params_not_listed: 2, params: reasons.map((why, i) => ({ path: `train.hgb.p${String(i)}`, setting: null, withheld: why })) },
+      { ...first, study_trial: 1, proposal: 1, integrity: "unreadable", status: "not_recorded", decision: null, params: [], params_state: "unreadable" },
+      { ...first, study_trial: 2, proposal: 2, params: [], params_state: "not_recorded" },
+    ],
+  });
+  const unrecorded = search({ loop_id: "exploop-req-forecast-2", status: "halted", stop_reason: null, stop_state: "not_recorded", seed: null, unreadable_fields: ["seed"] });
+  return searches([damaged, unrecorded]);
+}
+
+const Y34_MESSAGES: readonly (readonly [string, Record<string, string>?])[] = [
+  ["views.search.cannot_read"],
+  ["views.search.withheld_word"],
+  ["views.search.withheld.not_tunable"],
+  ["views.search.withheld.outside_range"],
+  ["views.search.withheld.wrong_type"],
+  ["views.search.withheld.seed_not_admitted"],
+  ["views.search.withheld.unreadable"],
+  ["views.search.withheld.case_unknown"],
+  ["views.search.withheld.too_long"],
+  ["views.search.trials.params_more", { count: "2" }],
+  ["views.search.ranges.choices_count", { count: "18000" }],
+  ["views.search.ranges.more", { count: "4" }],
+  ["views.search.ranges.dimensions_more", { n: "0", count: "3" }],
+  ["views.search.not_recorded"],
+];
+
+describe("Search says what it cannot read, withholds or leaves out (Y34)", () => {
+  const filled = (language: Language, key: string, values: Record<string, string> = {}) =>
+    Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, value), message(language, key));
+
+  for (const language of ["en", "ja"] as const) {
+    it(`${language}: every damaged, withheld and cut part is said`, async () => {
+      const { container } = render(language, { "GET /api/tuning": () => json(200, damagedSearches()) });
+      await ready(container);
+      for (const [key, values] of Y34_MESSAGES) expect(container.textContent, key).toContain(filled(language, key, values));
+    });
+  }
+
+  it("a stop that cannot be read, or is not recorded, is never shown as not stopped", async () => {
+    const { container } = render("en", { "GET /api/tuning": () => json(200, damagedSearches()) });
+    await ready(container);
+    const stop = (id: string) => card(id).querySelector("[data-stop-state]")?.textContent;
+    expect(stop("exploop-req-forecast-1")).toBe("cannot be read");
+    expect(stop("exploop-req-forecast-2")).toBe("not recorded");
+    expect(container.textContent).not.toContain(message("en", "views.search.card.not_stopped"));
+  });
+
+  it("an unreadable trial, seed, sampler and range limit are said where the value would be", async () => {
+    const { container } = render("en", { "GET /api/tuning": () => json(200, damagedSearches()) });
+    await ready(container);
+    const damaged = card("exploop-req-forecast-1");
+    expect(damaged.querySelector("[data-sampler]")?.textContent).toBe("cannot be read, seed withheld, maximize");
+    expect(card("exploop-req-forecast-2").querySelector("[data-sampler]")?.textContent).toContain("seed cannot be read");
+    const cells = (trial: string) => Array.from(damaged.querySelectorAll(`tr[data-trial='${trial}'] td`)).map((c) => c.textContent);
+    expect(cells("1")[0]).toBe("cannot be read");
+    expect(cells("1")[1]).toBe("cannot be read");
+    expect(cells("1")[3]).toBe("cannot be read");
+    expect(cells("2")[1]).toBe("not recorded");
+    expect(cells("0")[1]).toContain("(2 more parameters not listed)");
+    const rows = Array.from(damaged.querySelectorAll("table[data-ranges] tbody tr")).map((r) => Array.from(r.querySelectorAll("td")).map((c) => c.textContent));
+    expect(rows).toEqual([
+      ["train.hgb.loss", "cannot be read", "withheld: it cannot be read", "3 cannot be read"],
+      ["train.hgb.class_weight", "choice", "withheld: a list longer than what is listed (18000 choices)", "3 cannot be read"],
+    ]);
+    expect(damaged.querySelector("[data-dimensions-not-listed]")?.getAttribute("data-dimensions-not-listed")).toBe("3");
+    expect(damaged.querySelector("[data-ranges-not-listed]")?.getAttribute("data-ranges-not-listed")).toBe("4");
+  });
+});

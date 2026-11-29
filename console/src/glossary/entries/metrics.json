@@ -1884,8 +1884,8 @@
   },
   "metric.unreadable_events": {
     "term": "unreadable_events",
-    "meaning": "この loop のイベントのうち、読めないか使えないものの数。",
-    "reading": "0 でなければ、それに依る件数は拒否し、結果の無い提案は不明と示す。",
+    "meaning": "この loop のイベントのうち、全体または保存された項目が読めないか使えないものの数。",
+    "reading": "0 でなければ、それに依る事実は読めないと示し、使えないイベントに依る件数は拒否する。",
     "caution": "読めない理由は表示しない。",
     "source": {
       "doc": "docs/design/17-management-console.md",
@@ -1904,9 +1904,19 @@
   },
   "metric.withheld_values": {
     "term": "withheld_values",
-    "meaning": "探索の表示から省いた値・範囲・seed の数（調整できない名前、範囲の外、長すぎる seed）。",
-    "reading": "0 は、省いたものが無いこと。",
-    "caution": "省いた値そのものは表示しない。",
+    "meaning": "探索の表示で非表示にしたパラメータの値・探索の次元・seed の数（調整できない名前、範囲の外か読めない値、長すぎる一覧、長すぎる seed）。",
+    "reading": "0 は、一覧にしたものに非表示が無いこと。一覧の上限で切ったものは別に数える。",
+    "caution": "非表示にした値そのものは表示しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "metric.not_listed_values": {
+    "term": "not_listed_values",
+    "meaning": "一覧にした試行のパラメータと範囲の次元のうち、一覧の上限を超えて一覧にしていないものの数。",
+    "reading": "0 は、すべてを値または非表示として一覧にしたこと。",
+    "caution": "一覧にしていない値が範囲の内かどうかは調べていない。",
     "source": {
       "doc": "docs/design/17-management-console.md",
       "heading": "8.4 Development の深さ（`/development/:loop`）"

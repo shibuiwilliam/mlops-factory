@@ -97,12 +97,14 @@ const FRACTIONAL_SEARCH = search({
       proposal: 0,
       space_digest: DIGEST_A,
       dimensions: [
-        { path: "train.hgb.learning_rate", kind: "float", low: 0.00012345, high: 0.98765432, choices: [], log: true },
-        { path: "train.hgb.l2", kind: "choice", low: null, high: null, choices: [0.123456789, 1, "x", 0.0001, 0.0004], log: false },
+        { path: "train.hgb.learning_rate", kind: "float", low: 0.00012345, high: 0.98765432, choices: [], log: true, withheld: null, choices_not_listed: 0 },
+        { path: "train.hgb.l2", kind: "choice", low: null, high: null, choices: [0.123456789, 1, "x", 0.0001, 0.0004], log: false, withheld: null, choices_not_listed: 0 },
       ],
       points: 3,
       closed: true,
       trials_per_range: 3,
+      dimensions_not_listed: 0,
+      limit_unreadable: false,
     },
   ],
 });

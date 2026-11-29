@@ -281,6 +281,7 @@ const states: readonly ScreenState[] = [
         "part.proposer_note",
         "search.title",
         "search.withheld",
+        "search.not_listed",
         "related.request",
       ]),
       ["views.loop_detail.proposal.title", { n: "0" }],
@@ -326,7 +327,13 @@ const states: readonly ScreenState[] = [
         "withheld.unreadable",
         "cannot_read",
         "search.incomplete",
+        "withheld.too_long",
+        "values.incumbent_unreadable",
+        "params.unreadable",
+        "ranges.unreadable",
+        "proposal.action_unreadable",
       ]).filter((k) => k !== "views.loop_detail.proposal.range_closed"),
+      ["views.loop_detail.ranges.choices_count", { count: "18000" }],
       ["views.loop_detail.proposals.not_listed", { count: "150" }],
       ["views.loop_detail.params.more", { count: "3" }],
       ["views.loop_detail.ranges.more", { count: "2" }],
@@ -391,4 +398,57 @@ fx.describeScreenTexts({
   prefix: "views.loop_detail.",
   path,
   states,
+});
+
+// ---- review findings: a stored fact that cannot be read is said where it would be shown -----------------------
+
+describe("LoopDetail names every stored fact that cannot be read (Y34)", () => {
+  const damaged = async () => {
+    const { fetch } = scriptedFetch(readRoutes({ [`GET /api/development/${LOOP_B}`]: () => json(200, damagedLoopDetail()) }));
+    const view = renderApp(createApiClient(fetch), `/development/${LOOP_B}`);
+    await waitFor(() => {
+      expect(view.container.querySelector("article[data-proposal='155']")).not.toBeNull();
+    });
+    return view.container;
+  };
+  const facts = (root: Element) => {
+    const out: Record<string, string> = {};
+    for (const term of Array.from(root.querySelectorAll("dt"))) out[term.textContent.trim()] = term.nextElementSibling?.textContent.trim() ?? "";
+    return out;
+  };
+
+  it("the facts of the loop", async () => {
+    const root = await damaged();
+    const shown = facts(root.querySelector("[data-loop-facts]") as Element);
+    for (const label of ["Case", "Model of the loop", "Proposer", "Outcome", "Best trial"]) {
+      const text = Object.entries(shown).find(([name]) => name.startsWith(label))?.[1] ?? "";
+      expect(text, label).toContain("cannot be read");
+      expect(text, label).not.toContain("not recorded");
+    }
+  });
+
+  it("the facts of a proposal whose stored fields cannot be read", async () => {
+    const root = await damaged();
+    const article = root.querySelector("article[data-proposal='155']") as HTMLElement;
+    const list = article.querySelector("dl.facts") as Element;
+    const shown = facts(list);
+    for (const label of ["What became of it", "Proposed by", "Refusal codes", "Hypothesis against the dev interval", "Failure class", "Point of a search range", "Study trial", "Study trial status", "Workflow"]) {
+      const text = Object.entries(shown).find(([name]) => name.startsWith(label))?.[1] ?? "";
+      expect(text, label).toContain("cannot be read");
+    }
+    expect(article.querySelector("[data-field='incumbent_trial']")?.textContent).toContain("cannot be read");
+    expect(article.querySelector("[data-field='params']")?.textContent).toContain("cannot be read");
+    expect(article.querySelector("[data-field='ranges']")?.textContent).toContain("cannot be read");
+    const hypothesis = article.querySelector("[data-hypothesis='unreadable'] dl") as Element;
+    for (const text of Object.values(facts(hypothesis))) expect(text).not.toContain("not recorded");
+  });
+
+  it("how many values are withheld and how many are not listed are two measures", async () => {
+    const { fetch } = scriptedFetch(world({ withheld_values: measured("withheld_values", 3), not_listed_values: measured("not_listed_values", 24) }));
+    renderApp(createApiClient(fetch), `/development/${LOOP_A}`);
+    await ready();
+    const root = main();
+    expect(root.querySelector("[data-withheld-values] .measure-value")?.textContent).toBe("3");
+    expect(root.querySelector("[data-not-listed-values] .measure-value")?.textContent).toBe("24");
+  });
 });

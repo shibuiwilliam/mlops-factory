@@ -127,7 +127,7 @@ function hostileRoutes(): Routes {
               refusal_codes: [IMG as never],
               failure_class: SCRIPT as never,
               workflow_id: JS,
-              hypothesis: loopHypothesis({ model_name: IMG, expected_metric: SCRIPT, params: [{ path: ATTR, setting: SVG, withheld: null }], ranges: [{ path: JS, low: null, high: null, choices: [IMG], withheld: null }] }),
+              hypothesis: loopHypothesis({ model_name: IMG, expected_metric: SCRIPT, params: [{ path: ATTR, setting: SVG, withheld: null }], ranges: [{ path: JS, low: null, high: null, choices: [IMG], withheld: null, choices_not_listed: 0 }] }),
               sentences: [{ part: "observation", availability: "marked", text_digest: JS, text_length: 1 }],
               dev_value: measured("loop_dev_value", 0.5, "dev_metric", { note: ATTR }),
             }),
