@@ -1,0 +1,83 @@
+# Task G14 — see docs/dev/plan/m15.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G14
+title: 提案役・開発loop・工場改善loopのagentの指定と、表示・文書の中立化
+milestone: M15
+depends_on:
+- G13
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/loops/**
+- src/mlops_factory/report/**
+- src/mlops_factory/doctor.py
+- src/mlops_factory/console/**
+- console/src/**
+- docs/user/guides/agents/**
+- docs/user/guides/getting-started.md
+- docs/user/guides/advanced.md
+- docs/user/guides/console.md
+- docs/user/guides/cases/**
+- docs/user/runbooks/**
+- docs/design/08-harness-loops.md
+- docs/design/10-security.md
+- docs/design/11-commands.md
+- MLOPS_FACTORY.md
+- README.md
+- tests/unit/test_g14_agent_selection.py
+- tests/integration/test_g14_agent_loops.py
+- src/mlops_factory/cli/main.py
+- docs/dev/adr/0082-*.md
+- tests/unit/test_k08_m10_docs.py
+- tests/unit/test_k09_overview_docs.py
+- tests/unit/test_k11_doc_diagrams.py
+- tests/unit/test_k13_quick_docs.py
+inputs:
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/design/20-agent-interfaces.md
+- src/mlops_factory/loops/experiment/proposers.py
+- docs/dev/adr/0074-claude-code-first-and-console-i18n.md
+outputs:
+- loopと提案役でagentを選ぶ指定と、agentを含む比較の記録
+- 「Claude Code」を前提にした表示と文書の改訂（ADR-0074の範囲を改めるADR）
+acceptance_scenarios:
+- id: G14-S1
+  description: agentを指定したloopが偽のCLIで最後まで動き、記録にagentと版が残る。既存の`claude`の指定と過去の記録は読める
+  checks:
+  - tests/integration/test_g14_agent_loops.py
+- id: G14-S2
+  description: 利用者向けの文書と画面が、支えるagentと段、できないことを正しく述べる
+  checks:
+  - tests/unit/test_g14_agent_selection.py
+  - tests/unit/test_k08_m10_docs.py
+  - tests/unit/test_k09_overview_docs.py
+  - tests/unit/test_k11_doc_diagrams.py
+  - tests/unit/test_k13_quick_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_g14_agent_loops.py
+  - tests/unit/test_g14_agent_selection.py
+  - tests/unit/test_k08_m10_docs.py
+  - tests/unit/test_k09_overview_docs.py
+  - tests/unit/test_k11_doc_diagrams.py
+  - tests/unit/test_k13_quick_docs.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 480
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/G14.json

@@ -1,0 +1,57 @@
+# Task G11 — see docs/dev/plan/m15.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G11
+title: 指示の正本と、各agent向けのfileの生成（factory agents render）
+milestone: M15
+depends_on:
+- G10
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/agents/**
+- src/mlops_factory/cli/main.py
+- AGENTS.md
+- CLAUDE.md
+- .codex/**
+- .opencode/**
+- .agents/**
+- docs/dev/materials.yaml
+- tests/unit/test_g11_agent_render.py
+- opencode.json
+- tests/unit/test_docs.py
+- tests/unit/test_docs_layout.py
+inputs:
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/design/20-agent-interfaces.md
+- CLAUDE.md
+outputs:
+- agentに依存しない契約の正本と、`render`・`render --check`
+acceptance_scenarios:
+- id: G11-S1
+  description: 生成したfileが正本と一致し、手で変えると--checkが失敗する。AGENTS.mdの大きさとCLAUDE.mdの行数の上限を守る
+  checks:
+  - tests/unit/test_g11_agent_render.py
+  - tests/unit/test_docs.py
+  - tests/unit/test_docs_layout.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_g11_agent_render.py
+  - tests/unit/test_docs.py
+  - tests/unit/test_docs_layout.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- '`.claude/settings.json`などの権限の設定は人が変える'
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/G11.json

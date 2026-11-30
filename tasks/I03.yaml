@@ -1,0 +1,50 @@
+# Task I03 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: I03
+title: 変異試験を分け、持ち主の変更がある検証と回帰で実行する
+milestone: M13
+depends_on:
+- I02
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- tests/unit/test_y*.py
+- tests/integration/test_y*.py
+- tests/unit/test_i03_mutation_split.py
+- tests/security/test_y*.py
+inputs:
+- docs/dev/adr/0078-development-speed-and-ty.md
+- tests/unit/test_y04_views.py
+outputs:
+- コンソールを壊してVitestを走らせる試験を、別のfileに分ける
+- 分けた前後で実行される件数が同じであることの検査
+acceptance_scenarios:
+- id: I03-S1
+  description: 回帰の全件で実行される変異試験の数が、分割の前と同じである
+  checks:
+  - tests/unit/test_i03_mutation_split.py
+- id: I03-S2
+  description: 分けた変異試験のfileと、その対象のソースの対応を一覧で持ち、対応の無い変異試験が無い
+  checks:
+  - tests/unit/test_i03_mutation_split.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_i03_mutation_split.py
+  - tests/unit
+  - tests/integration
+  - tests/security
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 古いtaskの`verify_commands`へ分けたfileを足すかは人の決定（`tasks/**`は保護path）。足さなければ、古いtaskの再検証の範囲は狭くなることを記録する
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/I03.json

@@ -21,7 +21,7 @@ from mlops_factory.harness.tasks import all_tasks
 from mlops_factory.report.coverage import MILESTONES
 
 ROOT = Path(__file__).resolve().parents[2]
-EVERY = tuple(f"M{i}" for i in range(13))
+EVERY = tuple(f"M{i}" for i in range(19))
 M12_IDS = {"H15", "Y31", "Y32", "Y33", "Y34", "Y35", "Y36", "Y37", "Y38", "K14", "T12"}
 SCREEN_TASKS = ("Y31", "Y32", "Y33", "Y34", "Y35", "Y36", "Y37", "Y38")
 SHARED_FILES = (

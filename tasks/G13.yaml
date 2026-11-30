@@ -1,0 +1,58 @@
+# Task G13 — see docs/dev/plan/m15.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G13
+title: OpenCodeのadapter・translator・設定・偽のCLI（OSの境界を必須にする）
+milestone: M15
+depends_on:
+- G12
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/agents/**
+- .opencode/**
+- tests/unit/test_g13_opencode_adapter.py
+- tests/security/test_g13_opencode_guard.py
+- docs/user/guides/agents/opencode.md
+- opencode.json
+inputs:
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/design/20-agent-interfaces.md
+outputs:
+- OpenCodeのadapterとplugin（guardの呼び出し）
+- OSの境界が無ければ実行しない確認
+- 利用の手順書と限界
+acceptance_scenarios:
+- id: G13-S1
+  description: 偽のCLIの適合試験が通り、OSの境界が無い実行は拒否される
+  checks:
+  - tests/unit/test_g13_opencode_adapter.py
+- id: G13-S2
+  description: 版つきの入力の例で拒否が働き、pluginの読込み失敗は拒否になる。共有の機能は無効にする
+  checks:
+  - tests/security/test_g13_opencode_guard.py
+- id: G13-S3
+  description: 利用の手順書は、人が記録した実agentの実行があるまで、その動作を「未確認」と述べる
+  checks:
+  - tests/unit/test_g13_opencode_adapter.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_g13_opencode_adapter.py
+  - tests/security/test_g13_opencode_guard.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- OpenCodeは自身がsandboxではない
+- 版の系列（V1とV2）で設定とpluginの形が違う。支える版を固定する
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/G13.json

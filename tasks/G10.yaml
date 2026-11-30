@@ -1,0 +1,63 @@
+# Task G10 — see docs/dev/plan/m15.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G10
+title: 隔離した作業treeとOSの境界（開発loop）
+milestone: M15
+depends_on:
+- G09
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/agents/**
+- src/mlops_factory/loops/dev.py
+- src/mlops_factory/isolation/**
+- tests/integration/test_g10_agent_isolation.py
+- tests/security/test_g10_agent_isolation.py
+- tests/integration/test_dev_loop.py
+inputs:
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/design/20-agent-interfaces.md
+- src/mlops_factory/loops/dev.py
+outputs:
+- 使い捨てのworktreeと、許可の中の差分だけの取り込み
+- OSの境界（sandboxかcontainer）の確かめ
+acceptance_scenarios:
+- id: G10-S1
+  description: 許可の外・保護pathの差分は取り込まれない
+  checks:
+  - tests/integration/test_g10_agent_isolation.py
+  - tests/integration/test_dev_loop.py
+- id: G10-S2
+  description: 境界の中から、操作者の領域・holdout・資格情報が読めず、許可していない先へ接続できないことをcanaryで確かめる（明示のmarker。skipは成功にしない）
+  checks:
+  - tests/security/test_g10_agent_isolation.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_g10_agent_isolation.py
+  - tests/integration/test_dev_loop.py
+  - tests/security/test_g10_agent_isolation.py
+- name: pytest (isolated)
+  kind: pytest
+  args:
+  - -n
+  - '1'
+  - tests/security/test_g10_agent_isolation.py
+  explicit_markers:
+  - isolated
+budget:
+  max_minutes: 480
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 入れ子のsandbox、sandbox内のloopbackと`uv`のcacheは未確認。最初に小さな調査で確かめる
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/G10.json

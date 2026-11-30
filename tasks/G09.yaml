@@ -1,0 +1,49 @@
+# Task G09 — see docs/dev/plan/m15.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G09
+title: 使用量と費用の記録、agent別の予算
+milestone: M15
+depends_on:
+- G08
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/agents/**
+- src/mlops_factory/control/budget.py
+- src/mlops_factory/report/claude_spend.py
+- tests/unit/test_g09_usage_budget.py
+- tests/integration/test_budget.py
+inputs:
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/design/20-agent-interfaces.md
+- src/mlops_factory/control/budget.py
+outputs:
+- UsageRecordと、費用の出所（CLIの推定・価格表・不明）
+- agent別と全体の上限
+acceptance_scenarios:
+- id: G09-S1
+  description: 費用が不明な呼び出しの後は有料の操作を拒み、価格表の値は版つきで記録される。既存の予算の記録は読める
+  checks:
+  - tests/unit/test_g09_usage_budget.py
+  - tests/integration/test_budget.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_g09_usage_budget.py
+  - tests/integration/test_budget.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 価格表と上限は人が持つ。予算の上限の変更は人の決定
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/G09.json

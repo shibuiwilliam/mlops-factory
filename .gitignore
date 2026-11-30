@@ -4,8 +4,10 @@
 /mlartifacts/
 # DVC was retired in M7 (J04); a stale local .dvc/ is runtime state, never committed
 /.dvc/
-# Claude Code: personal settings stay local; project settings are committed
+# Claude Code: personal settings, local notes and worktrees stay local; project settings are committed
 /.claude/settings.local.json
+/.claude/worktrees/
+CLAUDE.local.md
 
 # --- secrets ---
 .env
@@ -13,7 +15,11 @@
 .envrc
 *.pem
 *.key
+*.p12
+*.pfx
 .pypirc
+.netrc
+credentials.json
 
 # --- Python bytecode / build ---
 __pycache__/
@@ -22,11 +28,15 @@ __pycache__/
 *.so
 build/
 /dist/
-# M7 frontend (console/): dependencies and build output are never committed (ADR-0071)
-/console/node_modules/
+# JavaScript dependencies (and the tool caches inside them) are never committed, wherever they are
+node_modules/
+*.tsbuildinfo
+# M7 frontend (console/): build and test output are never committed (ADR-0071)
 /console/dist/
+/console/coverage/
 /console/test-results/
 /console/playwright-report/
+/console/blob-report/
 *.egg-info/
 .eggs/
 wheels/
@@ -54,25 +64,42 @@ coverage.xml
 *.sqlite
 *.sqlite3
 *.db
+# SQLite side files hold the same rows as the database
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.db-wal
+*.db-shm
+*.db-journal
 *.log
 *.pkl
+*.pickle
 *.joblib
+*.skops
 *.pt
 *.onnx
 
 # --- OS ---
 .DS_Store
+._*
 
 # Note: the GitHub Python template previously ignored *.manifest, *.spec, lib/
 # and lib64/. They were removed because they would silently hide project files
 # (e.g. data manifests).
 
-# --- editor settings (personal) ---
+# --- editor settings and swap files (personal) ---
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
 
 # --- not published: the research report (design rationale, 114 KB) is kept local by the owner.
 # docs/dev/research/README.md says so; published documents link to that note, not to the report.
 /docs/dev/research/REPORT.md
 
-blog/
+# --- local article drafts, personal to each machine (docs/dev/materials.yaml) ---
+/blog/

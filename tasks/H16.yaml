@@ -1,0 +1,89 @@
+# Task H16 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H16
+title: M13〜M18の土台（milestoneの追加・planの検査・v1ガードの更新・ADR-0078〜0081・設計19・20）
+milestone: M13
+depends_on:
+- K14
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/dev/PLAN.md
+- docs/README.md
+- ARCHITECTURE.md
+- docs/dev/adr/0078-*.md
+- docs/dev/adr/0079-*.md
+- docs/dev/adr/0080-*.md
+- docs/dev/adr/0081-*.md
+- docs/design/19-ports-and-plugins.md
+- docs/design/20-agent-interfaces.md
+- src/mlops_factory/contracts/tasks.py
+- src/mlops_factory/contracts/v1_guard.py
+- src/mlops_factory/report/coverage.py
+- contracts/schemas/v1/task.v1.schema.json
+- tests/unit/test_h16_m13_foundation.py
+- tests/unit/test_m13_m18_plan.py
+- tests/unit/test_docs.py
+- tests/unit/test_h15_m12_foundation.py
+- tests/unit/test_h14_m11_foundation.py
+- tests/unit/test_h12_m10_foundation.py
+- tests/unit/test_h11_m9_foundation.py
+- tests/unit/test_h10_m8_foundation.py
+- tests/integration/test_c03_v1_still_verifies.py
+- docs/dev/plan/m13.md
+- docs/dev/plan/m14.md
+- docs/dev/plan/m15.md
+- docs/dev/plan/m16.md
+- docs/dev/plan/m17.md
+- docs/dev/plan/m18.md
+inputs:
+- docs/dev/plan/m13.md
+- docs/dev/adr/0078-development-speed-and-ty.md
+- docs/dev/adr/0079-ports-adapters-plugins.md
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/dev/adr/0081-english-documents-and-comments.md
+- docs/design/19-ports-and-plugins.md
+- docs/design/20-agent-interfaces.md
+- tasks/H15.yaml
+- tests/unit/test_h15_m12_foundation.py
+outputs:
+- taskのmilestoneにM13〜M18を許す列挙（生成schema・v1ガード・回帰の集計）。契約v1の中身は変えない
+- M13〜M18のplanと、planとtaskの一致を確かめる検査
+- ADR-0078〜0081（提案・実装前）と設計19・20（仕様）
+acceptance_scenarios:
+- id: H16-S1
+  description: M13〜M18のtaskが読め、生成したschemaと一致し、v1ガードが契約v1を変更とみなさない
+  checks:
+  - tests/unit/test_h16_m13_foundation.py
+- id: H16-S2
+  description: planの見出しとtaskが一致し、依存は定義済みで循環せず、回帰taskは同じmilestoneの全featureに依存し、同時に動くtaskの共有でない編集範囲が重ならず、保護pathを触るtaskは人の承認の注記を持つ。ADR-0078〜0081と設計19・20は状態を「提案（実装前）」「仕様」と書いている
+  checks:
+  - tests/unit/test_m13_m18_plan.py
+  - tests/unit/test_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_h16_m13_foundation.py
+  - tests/unit/test_m13_m18_plan.py
+  - tests/unit/test_docs.py
+  - tests/unit/test_h15_m12_foundation.py
+  - tests/unit/test_h14_m11_foundation.py
+  - tests/unit/test_h12_m10_foundation.py
+  - tests/unit/test_h11_m9_foundation.py
+  - tests/unit/test_h10_m8_foundation.py
+  - tests/integration/test_c03_v1_still_verifies.py
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- M12のH15の前例に従う。列挙への追加だけで、契約v1の中身は変えない。計画の起草（2026-11-30）で列挙・schema・試験の更新は主セッションが先に行った（task定義が読めるようにするため）
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/H16.json

@@ -1,0 +1,61 @@
+# Task T16 — see docs/dev/plan/m16.md. Status is canonical here.
+schema_version: factory.task/v1
+id: T16
+title: M16の全件回帰検査
+milestone: M16
+depends_on:
+- V05
+- V06
+- V07
+status: todo
+kind: regression
+owner_role: agent
+allowed_paths: []
+inputs:
+- docs/dev/adr/0079-ports-adapters-plugins.md
+- docs/design/19-ports-and-plugins.md
+outputs:
+- オフラインの全件検査と静的検査の証拠（tasks/evidence/T16.json）
+acceptance_scenarios:
+- id: T16-S1
+  description: 単体・性質検査がすべて通る
+  checks:
+  - tests/unit/
+  - tests/property/
+- id: T16-S2
+  description: 統合検査がすべて通る
+  checks:
+  - tests/integration/
+- id: T16-S3
+  description: 故障注入シナリオがすべて通る
+  checks:
+  - tests/scenarios/
+- id: T16-S4
+  description: security検査がすべて通る
+  checks:
+  - tests/security/
+verify_commands:
+- name: pytest (offline, all tiers)
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests
+- name: factory check (static)
+  kind: factory
+  args:
+  - check
+  - --static
+  - --workers
+  - '8'
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 編集が止まった状態で、負荷の低いときに、caffeinateの下で単独で実行する（ADR-0064・ADR-0075。回帰taskの共通期限は3600秒）
+- 静的検査は、I05で足す静的検査だけのflagを使い、pytestを重ねて走らせない（検査の範囲は減らさない）
+- 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/T16.json

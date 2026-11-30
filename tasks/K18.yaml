@@ -1,0 +1,42 @@
+# Task K18 — see docs/dev/plan/m18.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K18
+title: 利用者向けの手順書とrunbookの英語版
+milestone: M18
+depends_on:
+- K17
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/en/user/**
+- tests/unit/test_k18_english_user_docs.py
+- docs/en/docs-map.md
+inputs:
+- docs/dev/adr/0081-english-documents-and-comments.md
+- docs/user/guides/quick-modeling.md
+- docs/user/runbooks/operations.md
+outputs:
+- '`docs/user/`の英語版'
+- '`docs/README.md`の英語版（`docs/en/docs-map.md`）'
+acceptance_scenarios:
+- id: K18-S1
+  description: 対象の全fileに英語版があり、鮮度と対応の検査を通り、開発者向けの文書への必須の参照が無い
+  checks:
+  - tests/unit/test_k18_english_user_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k18_english_user_docs.py
+budget:
+  max_minutes: 480
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-30に定義（ADR-0081）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/K18.json

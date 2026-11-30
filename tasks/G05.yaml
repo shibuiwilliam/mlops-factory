@@ -1,0 +1,72 @@
+# Task G05 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G05
+title: 人の操作の認証（permit actor-add・resume・human-resume・abandon・acceptance）とagent実行の印の一般化
+milestone: M13
+depends_on:
+- H16
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cli/main.py
+- src/mlops_factory/approval/cli.py
+- src/mlops_factory/approval/tokens.py
+- src/mlops_factory/loops/refusals.py
+- docs/user/runbooks/operations.md
+- tests/security/test_g05_human_operations.py
+- tests/unit/test_g05_agent_markers.py
+- src/mlops_factory/loops/dev.py
+- src/mlops_factory/report/casedriver.py
+- README.md
+- docs/user/guides/cases/**
+- tests/integration/test_acceptance_cli.py
+- tests/integration/test_approval.py
+- tests/integration/test_dev_loop.py
+inputs:
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/design/20-agent-interfaces.md
+- src/mlops_factory/approval/cli.py
+- src/mlops_factory/loops/refusals.py
+outputs:
+- 認証の無かった人の操作に、人の主体の認証を足す設計と実装（初回の登録の扱いを含む）
+- agentの実行を表す印をagentに依存しない形にする
+acceptance_scenarios:
+- id: G05-S1
+  description: 操作者がいる状態では、permit actor-add・resume・human-resume・abandon・acceptanceは、承認policy上の人の役割の主体を認証できない呼び出しを理由つきで拒む。初回の登録の手順は明示され監査に残り、コンソールの操作は認証しないまま（ADR-0073）という限界が文書に書かれる
+  checks:
+  - tests/security/test_g05_human_operations.py
+  - tests/integration/test_acceptance_cli.py
+  - tests/integration/test_approval.py
+- id: G05-S2
+  description: agentの子processの印（agentに依存しない印と今の印）がある環境では、人の操作とloopは拒む
+  checks:
+  - tests/unit/test_g05_agent_markers.py
+  - tests/integration/test_dev_loop.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/security/test_g05_human_operations.py
+  - tests/integration/test_acceptance_cli.py
+  - tests/integration/test_approval.py
+  - tests/unit/test_g05_agent_markers.py
+  - tests/integration/test_dev_loop.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 運用の手順が変わる。既定の振る舞いの変更は人が承認する
+- 同じOSのユーザーで動くagentへの限界は残る。限界を手順書に書く
+- 調査（2026-11-30）で、permit actor-addは対話端末と確認だけを要求し認証が無いことを、コードで確認した（実行はしていない）
+- この決定が遅れると、I09・I10とM14以降が待つ。最初に人の決定を取る
+- '`make acceptance`と`report/casedriver.py`の呼び出しには、認証の渡し方（環境の変数等）が要る。Makefileの変更が要る場合はI06と順を決める'
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/G05.json

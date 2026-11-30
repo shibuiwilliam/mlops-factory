@@ -1,0 +1,50 @@
+# Task V10 — see docs/dev/plan/m17.md. Status is canonical here.
+schema_version: factory.task/v1
+id: V10
+title: caseを記述子とpluginにする
+milestone: M17
+depends_on:
+- V09
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cases/**
+- src/mlops_factory/interfaces/**
+- src/mlops_factory/data/**
+- contracts/cases/**
+- tests/unit/test_v10_case_descriptors.py
+- src/mlops_factory/contracts/**
+- src/mlops_factory/console/readmodels/models.py
+- src/mlops_factory/obs/dashboard/frames.py
+- src/mlops_factory/harness/trace.py
+inputs:
+- docs/dev/adr/0079-ports-adapters-plugins.md
+- docs/design/19-ports-and-plugins.md
+- src/mlops_factory/cases/__init__.py
+outputs:
+- 重複するcaseの登録を1つの記述子にする
+acceptance_scenarios:
+- id: V10-S1
+  description: 今の6caseの結果が変わらず、架空の7つ目のcaseが本体の列挙を直さずに登録できる
+  checks:
+  - tests/unit/test_v10_case_descriptors.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_v10_case_descriptors.py
+budget:
+  max_minutes: 480
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- stage cache・試行の鍵・recommendationの読込みが無効になる
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/V10.json

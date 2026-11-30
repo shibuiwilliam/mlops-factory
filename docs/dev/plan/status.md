@@ -156,5 +156,57 @@
 | Y38 | M12のe2e・fixture project・security試験 | [m12.md](m12.md) | todo | Y37 |  |
 | K14 | M12の文書（console.md・設計17・README・MLOPS_FACTORY・ARCHITECTURE・DEVELOPMENT・quick-modeling.md） | [m12.md](m12.md) | todo | Y38 |  |
 | T12 | M12の全件回帰検査 | [m12.md](m12.md) | todo | H15、Y31、Y32、Y33、Y34、Y35、Y36、Y37、Y38、K14 |  |
+| H16 | M13〜M18の土台（milestoneの追加・planの検査・v1ガードの更新・ADR-0078〜0081・設計19・20） | [m13.md](m13.md) | todo | K14 |  |
+| G05 | 人の操作の認証（permit actor-add・resume・human-resume・abandon・acceptance）とagent実行の印の一般化 | [m13.md](m13.md) | todo | H16 |  |
+| I12 | 開発の待ち時間の測定の道具と、変更前の基準値 | [m13.md](m13.md) | todo | H16 |  |
+| I01 | Vitestのキャッシュと並列数の上限 | [m13.md](m13.md) | todo | I12 |  |
+| I02 | コンソールのbuildとブラウザの巡回を、1回の実行につき1回にする | [m13.md](m13.md) | todo | I01 |  |
+| I03 | 変異試験を分け、持ち主の変更がある検証と回帰で実行する | [m13.md](m13.md) | todo | I02 |  |
+| I04 | lintの断片の試験とVitestの二重実行をまとめる | [m13.md](m13.md) | todo | I03 |  |
+| I05 | 回帰の静的検査だけのflagと、単体の試験の分配の見直し | [m13.md](m13.md) | todo | I12 |  |
+| I06 | 長い検査の前の1分のpreflight（静的検査と文書の試験） | [m13.md](m13.md) | todo | I05 |  |
+| I07 | 検証中の記録（handoff・report・status）の書き込みで不合格にしない | [m13.md](m13.md) | todo | I12 |  |
+| I08 | コンソールの画面の登録を1か所の宣言にする | [m13.md](m13.md) | todo | I04 |  |
+| I09 | 文書の試験の固定した件数・digest・数値を、コードからの導出にする | [m13.md](m13.md) | todo | I08、G05 |  |
+| I10 | tyを併用で導入し、指摘を直す | [m13.md](m13.md) | todo | I06、I07、I09 |  |
+| I11 | 型検査のゲートをtyへ切り替え、mypyを外す | [m13.md](m13.md) | todo | I10 |  |
+| K15 | コードのコメントとdocstringを英語にし、日本語が戻らない検査を置く | [m13.md](m13.md) | todo | I11 |  |
+| T13 | M13の全件回帰検査と、時間の目標の測定 | [m13.md](m13.md) | todo | H16、G05、I01、I02、I03、I04、I05、I06、I07、I08、I09、I10、I11、K15、I12 |  |
+| P02 | 層と依存の境界の検査（理由つき許可一覧と、循環の上限を下げる一方向の検査） | [m14.md](m14.md) | todo | I11、K15 |  |
+| P03 | 口（ports）のpackage・偽の実装・適合試験のkit | [m14.md](m14.md) | todo | P02 |  |
+| P04 | composition rootと、ObjectStore・DataSource・SecretProviderのlocal実装 | [m14.md](m14.md) | todo | P03 |  |
+| P05 | packageの循環の解消（固定されたfileを除く） | [m14.md](m14.md) | todo | P02 |  |
+| P06 | ComputeRunnerの口（今のexecutorを包む） | [m14.md](m14.md) | todo | P04、P05 |  |
+| P07 | ExperimentTrackerとModelRegistryの口 | [m14.md](m14.md) | todo | P06 |  |
+| P08 | OrchestratorとServingTargetの口 | [m14.md](m14.md) | todo | P07 |  |
+| P09 | pluginのmanifest・host・合成のtoy plugin・許可一覧 | [m14.md](m14.md) | todo | P03 |  |
+| T14 | M14の全件回帰検査 | [m14.md](m14.md) | todo | P02、P03、P04、P05、P06、P07、P08、P09 |  |
+| G06 | 他のagentの設定とguard・pluginのコードの保護と、実agentの試験を通常の検査から外す登録 | [m15.md](m15.md) | todo | P08、P09 |  |
+| G07 | guard protocol（factory.guard/v1）とClaude Codeのtranslator | [m15.md](m15.md) | todo | G06 |  |
+| G08 | agent adapterの口とsupervisorの分離（Claude Codeだけ） | [m15.md](m15.md) | todo | G07 |  |
+| G09 | 使用量と費用の記録、agent別の予算 | [m15.md](m15.md) | todo | G08 |  |
+| G10 | 隔離した作業treeとOSの境界（開発loop） | [m15.md](m15.md) | todo | G09 |  |
+| G11 | 指示の正本と、各agent向けのfileの生成（factory agents render） | [m15.md](m15.md) | todo | G10 |  |
+| G12 | OpenAI Codexのadapter・translator・設定・偽のCLI | [m15.md](m15.md) | todo | G11 |  |
+| G13 | OpenCodeのadapter・translator・設定・偽のCLI（OSの境界を必須にする） | [m15.md](m15.md) | todo | G12 |  |
+| G14 | 提案役・開発loop・工場改善loopのagentの指定と、表示・文書の中立化 | [m15.md](m15.md) | todo | G13 |  |
+| G15 | 型つき操作のbrokerと、agentをまたぐ並列開発 | [m15.md](m15.md) | todo | G14 |  |
+| T15 | M15の全件回帰検査 | [m15.md](m15.md) | todo | G06、G07、G08、G09、G10、G11、G12、G13、G14、G15 |  |
+| V05 | quickのモデル族を記述子にする | [m16.md](m16.md) | todo | G15 |  |
+| V06 | torchの表形式モデルを別processのpluginとしてquickに足す（ライブラリの実証） | [m16.md](m16.md) | todo | V05 |  |
+| V07 | S3互換のObjectStoreのplugin（cloudの実証、偽の転送で試験） | [m16.md](m16.md) | todo | P08、P09 |  |
+| T16 | M16の全件回帰検査 | [m16.md](m16.md) | todo | V05、V06、V07 |  |
+| V08 | 契約の新しい版（caseの開いたID・device・実行先・pluginを含むcandidate） | [m17.md](m17.md) | todo | V06、V07 |  |
+| V09 | Linuxの依存の固定、containerのComputeRunner、cacheの環境の事実の拡張 | [m17.md](m17.md) | todo | V08 |  |
+| V10 | caseを記述子とpluginにする | [m17.md](m17.md) | todo | V09 |  |
+| V11 | 評価器をservingと固定の表から分け、固定されたPythonのコメントを新しい版で英語にする | [m17.md](m17.md) | todo | V10 |  |
+| V12 | cloudの実行基盤（remoteのComputeRunner）の実証 | [m17.md](m17.md) | todo | V11 |  |
+| T17 | M17の全件回帰検査 | [m17.md](m17.md) | todo | V08、V09、V10、V11、V12 |  |
+| K16 | 英語版の置き場・鮮度の検査・翻訳の規則 | [m18.md](m18.md) | todo | H16 |  |
+| K17 | 利用者の入口の英語版（README・getting-started・全体像） | [m18.md](m18.md) | todo | K16 |  |
+| K18 | 利用者向けの手順書とrunbookの英語版 | [m18.md](m18.md) | todo | K17 |  |
+| K19 | 設計文書の英語版 | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
+| K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
+| T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 149、todo 3
+集計：done 149、todo 55

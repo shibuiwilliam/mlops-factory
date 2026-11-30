@@ -1,0 +1,52 @@
+# Task I07 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: I07
+title: 検証中の記録（handoff・report・status）の書き込みで不合格にしない
+milestone: M13
+depends_on:
+- I12
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/harness/tasks.py
+- tests/unit/test_i07_verify_bookkeeping.py
+- src/mlops_factory/harness/hooks.py
+- tests/unit/test_hooks.py
+inputs:
+- docs/dev/adr/0078-development-speed-and-ty.md
+- src/mlops_factory/harness/tasks.py
+- src/mlops_factory/layout.py
+outputs:
+- 検証の前後の比較で`layout.BOOKKEEPING`だけの変更を許し、証拠に記録する
+acceptance_scenarios:
+- id: I07-S1
+  description: 検証中と検証の後の変更がhandoff・report・status.md・tasks/evidenceだけなら、検証は合格のままで、その後の`done`とStop hookも拒否せず、変わったfileが証拠に残る
+  checks:
+  - tests/unit/test_i07_verify_bookkeeping.py
+- id: I07-S2
+  description: コード・文書・設定・`tasks/*.yaml`の定義の変更は、従来どおり検証・`done`・Stop hookのいずれでも拒否される
+  checks:
+  - tests/unit/test_i07_verify_bookkeeping.py
+  - tests/unit/test_hooks.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_i07_verify_bookkeeping.py
+  - tests/unit/test_hooks.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 保護path`harness/`の変更。新しい検査を独立して置き、既存の証拠は書き換えない
+- '`tasks/**`の変更を許すかは、範囲を絞って決める（task定義の書換えは許さない）'
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/I07.json

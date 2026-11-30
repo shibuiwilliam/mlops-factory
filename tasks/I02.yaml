@@ -1,0 +1,57 @@
+# Task I02 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: I02
+title: コンソールのbuildとブラウザの巡回を、1回の実行につき1回にする
+milestone: M13
+depends_on:
+- I01
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- tests/integration/conftest.py
+- tests/support/**
+- tests/integration/test_y*.py
+- tests/unit/test_i02_shared_console_build.py
+- pyproject.toml
+inputs:
+- docs/dev/adr/0078-development-speed-and-ty.md
+- tests/integration/test_y03_web_build.py
+- tests/integration/test_y09_open_read_ui.py
+outputs:
+- workerをまたいで1回だけ作る共有のfixture（fileの排他）
+- '`xdist_group`が効かない原因の再現と対処'
+acceptance_scenarios:
+- id: I02-S1
+  description: 並列の実行でconsole buildと巡回の準備が1回だけ行われ、各検査は全て実行される（件数が減らない）
+  checks:
+  - tests/unit/test_i02_shared_console_build.py
+- id: I02-S2
+  description: xdist_groupの扱いを、小さな再現の試験で固定する
+  checks:
+  - tests/unit/test_i02_shared_console_build.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - --dist
+  - loadgroup
+  - tests/unit/test_i02_shared_console_build.py
+  - tests/integration/test_y03_web_build.py
+  - tests/integration/test_y09_open_read_ui.py
+  - tests/unit
+  - tests/integration
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 実測ではbuildのfixtureが18回・合計4,548秒、巡回が20回・1,536秒だった（2026-11-30、1回の測定）
+- 共有した成果物は試験が書き換えない
+- 今のverifyとMakefileは`--dist loadgroup`を渡さないと`xdist_group`が無視される。対処は`pyproject.toml`の既定かtask定義の引数に置く
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/I02.json

@@ -1,0 +1,61 @@
+# Task I10 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: I10
+title: tyを併用で導入し、指摘を直す
+milestone: M13
+depends_on:
+- I06
+- I07
+- I09
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/**
+- pyproject.toml
+- uv.lock
+- tests/unit/test_i10_ty_advisory.py
+- scripts/dev/typecheck/**
+inputs:
+- docs/dev/adr/0078-development-speed-and-ty.md
+- pyproject.toml
+outputs:
+- 版を固定したtyと`[tool.ty]`の設定（`src`）。本体の`uv.lock`を変えない入れ方（別のlock）を先に検討する
+- '指摘の修正、使われていない`type: ignore`の削除、残すものの`ty: ignore[rule]`への書換え'
+- 注釈の必須を補うruffの`ANN001`〜`ANN003`と`ANN2xx`（`ANN401`は入れない）
+acceptance_scenarios:
+- id: I10-S1
+  description: 固定した版のtyが`src`で指摘0件で、ruffの`ANN001`〜`ANN003`と`ANN2xx`の指摘も0件である
+  checks:
+  - tests/unit/test_i10_ty_advisory.py
+- id: I10-S2
+  description: 厳しさの比較の小さな例（mypy strictが捕まえるもの・tyが捕まえるもの）を固定し、tyで捕まらない項目を列挙する
+  checks:
+  - tests/unit/test_i10_ty_advisory.py
+- id: I10-S3
+  description: '`pipeline.yaml`の`code_deps`のfileと評価器の構成fileのbyteが変わらないことをgolden digestで確かめる（変える場合は人の決定と無効化の記録が要る）'
+  checks:
+  - tests/unit/test_i10_ty_advisory.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_i10_ty_advisory.py
+budget:
+  max_minutes: 480
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-30の試算：ty 0.0.114で`src`の指摘503件、設定の調整で203件（不要になったignore 141と要確認62）。版で変わる
+- tyはbetaで安定APIが宣言されていない。版は完全一致で固定する
+- 保護pathのfile（`harness/`のignore）は人の承認の後に直す
+- stage cacheの鍵や評価器のdigestに入るfileは、型の注記だけでも無効化が起きるので直さず一覧に残す（M17で扱う）
+- '`uv.lock`は`code_deps`に入るので、依存を足すだけでstage cacheと固定した候補の由来の照合が無効になる'
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/I10.json

@@ -1,0 +1,57 @@
+# Task I01 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: I01
+title: Vitestのキャッシュと並列数の上限
+milestone: M13
+depends_on:
+- I12
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- console/vite.config.ts
+- tests/integration/test_y03_web_build.py
+- tests/integration/test_y04_views.py
+- tests/integration/test_y09_open_read_ui.py
+- tests/integration/test_y12_theme.py
+- tests/integration/test_y13_info_chips.py
+- tests/unit/test_i01_vitest_cache.py
+inputs:
+- docs/dev/adr/0078-development-speed-and-ty.md
+- console/vite.config.ts
+outputs:
+- 複製したコンソールでも`node_modules/.vitest-cache`が増えない設定
+- Vitestの並列数の上限
+acceptance_scenarios:
+- id: I01-S1
+  description: テストの実行（複製したコンソールを含む）で、console/node_modulesのキャッシュが増えないことを確かめる
+  checks:
+  - tests/unit/test_i01_vitest_cache.py
+- id: I01-S2
+  description: Vitestの並列数に上限があり、console-checkの検査の項目と件数は変わらない
+  checks:
+  - tests/unit/test_i01_vitest_cache.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_i01_vitest_cache.py
+  - tests/integration/test_y03_web_build.py
+  - tests/integration/test_y04_views.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-30に、キャッシュ約125GBを手動で削除した。対策が無いと増え続ける
+- '`--no-isolate`は分離の性質が変わるので、このtaskでは入れず別に評価する'
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/I01.json

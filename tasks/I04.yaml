@@ -1,0 +1,49 @@
+# Task I04 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: I04
+title: lintの断片の試験とVitestの二重実行をまとめる
+milestone: M13
+depends_on:
+- I03
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- tests/unit/test_y03_web_scaffold.py
+- tests/unit/test_i04_lint_batching.py
+inputs:
+- docs/dev/adr/0078-development-speed-and-ty.md
+- tests/unit/test_y03_web_scaffold.py
+outputs:
+- lintの断片を1回の実行で調べる形
+- 全体のVitestを2回走らせる確認の置き換え
+acceptance_scenarios:
+- id: I04-S1
+  description: 断片ごとの合否と、必ず失敗する対照が保たれる
+  checks:
+  - tests/unit/test_i04_lint_batching.py
+- id: I04-S2
+  description: 除外の確認が、全体の試験を2回走らせずに行われる
+  checks:
+  - tests/unit/test_i04_lint_batching.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_i04_lint_batching.py
+  - tests/unit/test_y03_web_scaffold.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/I04.json

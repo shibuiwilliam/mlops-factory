@@ -1,0 +1,44 @@
+# Task K17 — see docs/dev/plan/m18.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K17
+title: 利用者の入口の英語版（README・getting-started・全体像）
+milestone: M18
+depends_on:
+- K16
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- README.en.md
+- docs/en/MLOPS_FACTORY.md
+- docs/en/user/guides/getting-started.md
+- tests/unit/test_k17_english_entry_docs.py
+inputs:
+- docs/dev/adr/0081-english-documents-and-comments.md
+- README.md
+- docs/user/guides/getting-started.md
+- MLOPS_FACTORY.md
+outputs:
+- 3つの入口の英語版と、日本語版との相互の案内
+acceptance_scenarios:
+- id: K17-S1
+  description: 英語版が鮮度と対応の検査を通り、書いたコマンドとpathが実在する
+  checks:
+  - tests/unit/test_k17_english_entry_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k17_english_entry_docs.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- '`README.md`に英語版への案内を1行足す必要がある場合は、主セッションが行う'
+- 2026-11-30に定義（ADR-0081）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/K17.json

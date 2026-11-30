@@ -1,0 +1,57 @@
+# Task G12 — see docs/dev/plan/m15.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G12
+title: OpenAI Codexのadapter・translator・設定・偽のCLI
+milestone: M15
+depends_on:
+- G11
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/agents/**
+- .codex/**
+- tests/unit/test_g12_codex_adapter.py
+- tests/security/test_g12_codex_guard.py
+- docs/user/guides/agents/codex.md
+inputs:
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/design/20-agent-interfaces.md
+outputs:
+- Codexのadapterとguardのtranslator（`apply_patch`の解析を含む）
+- 利用の手順書と限界
+acceptance_scenarios:
+- id: G12-S1
+  description: 偽のCLIの適合試験が通り、許す段は能力の申告で決まる
+  checks:
+  - tests/unit/test_g12_codex_adapter.py
+- id: G12-S2
+  description: 版つきのhook入力の例で、保護pathの書込みと禁止の命令を拒否し、hookが働いていないと分かる状態ではその段を許さない
+  checks:
+  - tests/security/test_g12_codex_guard.py
+- id: G12-S3
+  description: 利用の手順書は、人が記録した実agentの実行があるまで、その動作を「未確認」と述べる
+  checks:
+  - tests/unit/test_g12_codex_adapter.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_g12_codex_adapter.py
+  - tests/security/test_g12_codex_guard.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 支える版・認証・費用の上限・送ってよいsourceは人が決める
+- 子の環境変数へ鍵が渡らないことを確かめる（Codexの既定は秘密らしい名前の変数も渡す）
+- 実agentの確認は`real_codex`の明示だけ
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/G12.json

@@ -25,7 +25,7 @@
 
 1. [DEVELOPMENT.md](../DEVELOPMENT.md)：開発者向けREADME（入口）。タスクの`verify`→`done`、検査の階層、並列開発、コードと資料の地図。
 2. [CLAUDE.md](../CLAUDE.md)：常に守る開発契約（Claude Codeがルートから読む）。
-3. [PLAN.md](dev/PLAN.md)：計画の索引。[タスク一覧](dev/plan/status.md)（生成物）、[M7の計画](dev/plan/m7.md)、[M11の計画](dev/plan/m11.md)（quick）、[M12の計画](dev/plan/m12.md)（コンソールの記録の表示）。
+3. [PLAN.md](dev/PLAN.md)：計画の索引。[タスク一覧](dev/plan/status.md)（生成物）、[M7の計画](dev/plan/m7.md)、[M11の計画](dev/plan/m11.md)（quick）、[M12の計画](dev/plan/m12.md)（コンソールの記録の表示）、[M13の計画](dev/plan/m13.md)（高速化・ty）から[M18の計画](dev/plan/m18.md)（英語版）まで（再設計と多agent対応を含む。未実装）。
 4. [最新の引継ぎ](dev/handoff/)：状態・未解決・次の操作。
 5. [ADR](dev/adr/)・[開発のrunbook](dev/runbooks/parallel-development.md)・[調査](dev/research/README.md)（設計の根拠。調査レポートは非公開）。
 

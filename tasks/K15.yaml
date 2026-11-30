@@ -1,0 +1,80 @@
+# Task K15 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K15
+title: コードのコメントとdocstringを英語にし、日本語が戻らない検査を置く
+milestone: M13
+depends_on:
+- I11
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- tests/unit/test_k0*.py
+- tests/unit/test_k10_doc_consistency.py
+- tests/unit/test_k11_doc_diagrams.py
+- tests/unit/test_k12_console_screenshots.py
+- tests/unit/test_k13_quick_docs.py
+- tests/unit/test_k14_m12_docs.py
+- tests/unit/test_y*.py
+- tests/unit/test_q04_coverage.py
+- tests/unit/test_m03_forecast_boosters.py
+- tests/unit/test_h1*.py
+- tests/unit/test_a05_quick_report.py
+- tests/integration/test_a07_quick_evaluation.py
+- tests/integration/test_z01_spike.py
+- tests/integration/test_y31_quick_console.py
+- tests/integration/test_q04_report.py
+- tests/integration/test_explain_display.py
+- tests/integration/test_acceptance*.py
+- src/mlops_factory/feedback/rules.py
+- src/mlops_factory/obs/dashboard/render.py
+- src/mlops_factory/lineage/model_card.py
+- src/mlops_factory/report/render.py
+- src/mlops_factory/report/limits.py
+- src/mlops_factory/report/coverage.py
+- src/mlops_factory/report/cli.py
+- src/mlops_factory/loops/experiment/scope.py
+- src/mlops_factory/approval/app.py
+- console/src/**
+- console/e2e/**
+- tests/unit/test_k15_comment_language.py
+inputs:
+- docs/dev/adr/0081-english-documents-and-comments.md
+- src/mlops_factory/feedback/rules.py
+outputs:
+- 固定されていないfileのcommentとdocstringの英語化
+- commentとdocstringに日本語が入らない検査（理由つきの許可一覧）
+acceptance_scenarios:
+- id: K15-S1
+  description: 追跡しているPython・TypeScriptのcommentとdocstringに、許可一覧の外の日本語が無い
+  checks:
+  - tests/unit/test_k15_comment_language.py
+- id: K15-S2
+  description: 画面と利用者向けの文言、試験の期待値は変わらない（英語化の対象はcommentとdocstringだけ）
+  checks:
+  - tests/unit/test_k15_comment_language.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k15_comment_language.py
+  - tests/unit
+  - tests/integration
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-30の走査：日本語を含むcomment・docstringは47 file・約167行（引用語を含む上限の目安）
+- digestで固定したfile（`contracts/`のyaml、`evaluation/case_adapters.py`、`cases/nlp/evaldata.py`など）は書き換えず、許可一覧に理由つきで残してM17で扱う
+- '`report/coverage.py`などstage cacheや評価器の鍵に入るかを、書き換える前に確かめる'
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/K15.json

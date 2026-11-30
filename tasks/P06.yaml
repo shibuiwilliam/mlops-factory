@@ -1,0 +1,52 @@
+# Task P06 — see docs/dev/plan/m14.md. Status is canonical here.
+schema_version: factory.task/v1
+id: P06
+title: ComputeRunnerの口（今のexecutorを包む）
+milestone: M14
+depends_on:
+- P04
+- P05
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/adapters/**
+- src/mlops_factory/orchestration/**
+- tests/unit/test_p06_compute_runner.py
+- src/mlops_factory/composition.py
+- src/mlops_factory/ports/**
+- tests/integration/test_j02_activities.py
+- tests/integration/test_j03_pipeline_workflow.py
+inputs:
+- docs/dev/adr/0079-ports-adapters-plugins.md
+- docs/design/19-ports-and-plugins.md
+- src/mlops_factory/control/executor.py
+- src/mlops_factory/orchestration/stagecache.py
+outputs:
+- executorを編集せずに包むlocalのComputeRunner
+- local以外の実行だけに環境のdigestを鍵へ足す形
+acceptance_scenarios:
+- id: P06-S1
+  description: local adapterが適合試験を通り、localのstage cacheの鍵は変更前と同じである（golden）
+  checks:
+  - tests/unit/test_p06_compute_runner.py
+  - tests/integration/test_j02_activities.py
+  - tests/integration/test_j03_pipeline_workflow.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_p06_compute_runner.py
+  - tests/integration/test_j02_activities.py
+  - tests/integration/test_j03_pipeline_workflow.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/P06.json

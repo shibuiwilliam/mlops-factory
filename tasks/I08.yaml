@@ -1,0 +1,61 @@
+# Task I08 — see docs/dev/plan/m13.md. Status is canonical here.
+schema_version: factory.task/v1
+id: I08
+title: コンソールの画面の登録を1か所の宣言にする
+milestone: M13
+depends_on:
+- I04
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/**
+- console/src/**
+- console/e2e/**
+- console/openapi.json
+- tests/unit/test_y*.py
+- tests/integration/test_y*.py
+- tests/security/test_y*.py
+- tests/unit/test_i08_screen_registry.py
+inputs:
+- docs/dev/adr/0078-development-speed-and-ty.md
+- console/src/nav.ts
+- console/src/routes.tsx
+- docs/design/17-management-console.md
+outputs:
+- 画面ごとの1つの宣言から、ナビ・経路・Getting Started・件数・scopeの分類を導く
+- 件数を固定している試験を、宣言からの導出に置き換える
+acceptance_scenarios:
+- id: I08-S1
+  description: 画面を1つ足すときに直すfileが宣言と画面の実装に限られることを、架空の画面で確かめる
+  checks:
+  - tests/unit/test_i08_screen_registry.py
+- id: I08-S2
+  description: 今の18画面の経路・ナビ・英日の文言・試験の対象が変わらない
+  checks:
+  - tests/unit/test_i08_screen_registry.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_i08_screen_registry.py
+  - tests/unit
+  - tests/integration
+  - tests/security
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 480
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 言語の対応の検査と、過大な主張の検査は残す
+- 大きいので、必要なら分割する
+- 2026-11-30に定義（ADR-0078）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/I08.json

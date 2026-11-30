@@ -1,0 +1,54 @@
+# Task G15 — see docs/dev/plan/m15.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G15
+title: 型つき操作のbrokerと、agentをまたぐ並列開発
+milestone: M15
+depends_on:
+- G14
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/agents/**
+- src/mlops_factory/harness/parallel.py
+- tests/integration/test_g15_broker.py
+- tests/security/test_g15_broker.py
+- src/mlops_factory/harness/tasks.py
+- src/mlops_factory/cli/main.py
+- pyproject.toml
+inputs:
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/design/20-agent-interfaces.md
+- src/mlops_factory/harness/parallel.py
+outputs:
+- agentが台帳を直接書かないための操作の口（MCPかsocket）
+- claimの範囲と実際の変更の照合
+acceptance_scenarios:
+- id: G15-S1
+  description: brokerは型つきの操作だけを受け、人の操作を提供しない
+  checks:
+  - tests/security/test_g15_broker.py
+- id: G15-S2
+  description: 宣言した範囲の外の変更は、完了の前にcontrollerが見つけて拒む
+  checks:
+  - tests/integration/test_g15_broker.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/security/test_g15_broker.py
+  - tests/integration/test_g15_broker.py
+budget:
+  max_minutes: 480
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- MCPなどの依存の追加は`uv.lock`を変える。無効になるものを確かめ、人が決める
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
+- 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/G15.json

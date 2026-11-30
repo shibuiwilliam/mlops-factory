@@ -53,7 +53,27 @@ OUT_OF_SCOPE_ROWS: tuple[tuple[str, str], ...] = (
     ("高可用性（HA）", "single_mac_no_ha"),
 )
 
-MILESTONES = ("M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12")
+MILESTONES = (
+    "M0",
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5",
+    "M6",
+    "M7",
+    "M8",
+    "M9",
+    "M10",
+    "M11",
+    "M12",
+    "M13",
+    "M14",
+    "M15",
+    "M16",
+    "M17",
+    "M18",
+)
 
 _ITEM = re.compile(r"^([A-Z])(\d{2})(?:[–\-]([A-Z])?(\d{2}))?$")
 

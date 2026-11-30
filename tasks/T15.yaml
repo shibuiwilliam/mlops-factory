@@ -1,0 +1,69 @@
+# Task T15 — see docs/dev/plan/m15.md. Status is canonical here.
+schema_version: factory.task/v1
+id: T15
+title: M15の全件回帰検査
+milestone: M15
+depends_on:
+- G06
+- G07
+- G08
+- G09
+- G10
+- G11
+- G12
+- G13
+- G14
+- G15
+status: todo
+kind: regression
+owner_role: agent
+allowed_paths: []
+inputs:
+- docs/dev/adr/0080-agent-neutral-operation.md
+- docs/design/20-agent-interfaces.md
+outputs:
+- オフラインの全件検査と静的検査の証拠（tasks/evidence/T15.json）
+acceptance_scenarios:
+- id: T15-S1
+  description: 単体・性質検査がすべて通る
+  checks:
+  - tests/unit/
+  - tests/property/
+- id: T15-S2
+  description: 統合検査がすべて通る
+  checks:
+  - tests/integration/
+- id: T15-S3
+  description: 故障注入シナリオがすべて通る
+  checks:
+  - tests/scenarios/
+- id: T15-S4
+  description: security検査がすべて通る
+  checks:
+  - tests/security/
+verify_commands:
+- name: pytest (offline, all tiers)
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests
+- name: factory check (static)
+  kind: factory
+  args:
+  - check
+  - --static
+  - --workers
+  - '8'
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 編集が止まった状態で、負荷の低いときに、caffeinateの下で単独で実行する（ADR-0064・ADR-0075。回帰taskの共通期限は3600秒）
+- 静的検査は、I05で足す静的検査だけのflagを使い、pytestを重ねて走らせない（検査の範囲は減らさない）
+- 実agentの呼び出しは含めない。実agentでの確認は人が別に実行し、結果を分けて記録する
+- 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/T15.json

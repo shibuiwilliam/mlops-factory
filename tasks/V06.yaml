@@ -1,0 +1,50 @@
+# Task V06 — see docs/dev/plan/m16.md. Status is canonical here.
+schema_version: factory.task/v1
+id: V06
+title: torchの表形式モデルを別processのpluginとしてquickに足す（ライブラリの実証）
+milestone: M16
+depends_on:
+- V05
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- plugins/torch_tabular/**
+- src/mlops_factory/quick/**
+- src/mlops_factory/console/readmodels/vocab.py
+- console/src/glossary/entries/**
+- docs/design/18-quick-modeling.md
+- tests/integration/test_v06_torch_plugin.py
+inputs:
+- docs/dev/adr/0079-ports-adapters-plugins.md
+- docs/design/19-ports-and-plugins.md
+- docs/design/18-quick-modeling.md
+outputs:
+- torchの小さな表形式モデルのplugin
+- quickからの利用と、画面の語彙
+acceptance_scenarios:
+- id: V06-S1
+  description: 合成のdataでpluginの族が学習・評価・記録され、boosterとtorchのprocessの衝突が起きない。受入・配備には接続しない
+  checks:
+  - tests/integration/test_v06_torch_plugin.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_v06_torch_plugin.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- torchは固定済みの依存で、本体の`uv.lock`を変えない
+- 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/V06.json

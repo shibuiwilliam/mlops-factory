@@ -1,0 +1,43 @@
+# Task K16 — see docs/dev/plan/m18.md. Status is canonical here.
+schema_version: factory.task/v1
+id: K16
+title: 英語版の置き場・鮮度の検査・翻訳の規則
+milestone: M18
+depends_on:
+- H16
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- scripts/dev/doc_i18n.py
+- docs/en/README.md
+- docs/dev/materials.yaml
+- tests/unit/test_k16_doc_i18n.py
+inputs:
+- docs/dev/adr/0081-english-documents-and-comments.md
+- docs/dev/materials.yaml
+outputs:
+- '`README.en.md`と`docs/en/`の配置の規則'
+- 元のfileのdigestを持ち、元が変わると分かる一覧（`README.en.md`と`docs/en/**`の分類の規則を含む）
+- 用語の対訳表（コンソールの用語集に合わせる）
+acceptance_scenarios:
+- id: K16-S1
+  description: 英語版は元のfileとの対応とdigestを持ち、元の変更は「古い」と一覧に出る（通常の検査は失敗にせず、公開前の確認では失敗にできる）。コマンド・path・数値・確認の印が元と一致する
+  checks:
+  - tests/unit/test_k16_doc_i18n.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_k16_doc_i18n.py
+budget:
+  max_minutes: 180
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-11-30に定義（ADR-0081）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/K16.json
