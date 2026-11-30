@@ -13,6 +13,7 @@ import { ScopeNote } from "../scope/ScopeNote";
 import { BudgetMeter } from "../charts/placed/Budget";
 import { JobStateBars } from "../charts/placed/JobStates";
 import { NotChartedNote } from "../charts/placed/common";
+import { RecentActivity } from "./RecentActivity";
 
 /** The name of this screen in the inventory of charts (`NOT_CHARTED`): a lookup key, not text. */
 const SCREEN = "Overview";
@@ -162,6 +163,7 @@ export function Overview() {
           <SourcesPanel sources={data.sources} />
         </>
       )}
+      <RecentActivity />
       <section aria-labelledby="overview-kill" className="panel">
         <Heading level={3} id="overview-kill" term="concept.kill_switch_read_now">
           {t("views.overview.kill_read_now")}

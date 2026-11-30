@@ -5,7 +5,8 @@ import { CASE_NAMES } from "../components/CaseList";
 import { ErrorPanel } from "../components/ErrorPanel";
 import { FreshnessBar } from "../components/FreshnessBar";
 import { MeasureValue } from "../components/MeasureValue";
-import { providedText } from "../components/measure";
+import { measuredNumber, providedText } from "../components/measure";
+import { EmptyUnknown } from "../components/SelectionUnknown";
 import { Pager } from "../components/Pager";
 import { SourcesPanel } from "../components/SourcesPanel";
 import { usePageState } from "../components/usePage";
@@ -80,9 +81,14 @@ export function Candidates() {
             </p>
           ) : null}
           {data.items.length === 0 ? (
-            <p className="none" data-empty="true">
-              {t("views.candidates.none")}
-            </p>
+            // none: a measured size, or no candidate store at all (`not_recorded`); any other unmeasured size is not "none"
+            measuredNumber(data.total) !== null || data.total.reason === "not_recorded" ? (
+              <p className="none" data-empty="true">
+                {t("views.candidates.none")}
+              </p>
+            ) : (
+              <EmptyUnknown total={data.total} />
+            )
           ) : (
             <LegendScope>
               <table className="rows">

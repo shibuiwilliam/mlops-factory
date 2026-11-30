@@ -28,6 +28,8 @@ export const NAV: readonly NavItem[] = [
   { path: "/quick", label: "Quick", task: null },
   { path: "/tracking", label: "Tracking", task: null },
   { path: "/evaluations", label: "Evaluations", task: null },
+  { path: "/data", label: "Data & Reports", task: null },
+  { path: "/activity", label: "Activity", task: null },
 ];
 
 /** The catalog key of the label of each view (`shell.nav.*`), by path. */
@@ -48,6 +50,8 @@ export const NAV_KEYS: Readonly<Record<string, MessageKey>> = {
   "/quick": "shell.nav.quick",
   "/tracking": "shell.nav.tracking",
   "/evaluations": "shell.nav.evaluations",
+  "/data": "shell.nav.data",
+  "/activity": "shell.nav.activity",
 };
 
 /** The key of a navigation item's label; an item with no key is a bug (the test of the navigation lists every path). */

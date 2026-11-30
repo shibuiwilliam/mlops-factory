@@ -4,7 +4,25 @@
  * are test support only (nothing in the application imports this file).
  */
 import type {
+  Activity,
+  ActivityItem,
+  ActivityRecent,
+  ActivityStoreItem,
   CandidateDevMetrics,
+  CaseRunItem,
+  CaseRuns,
+  CaseStepItem,
+  ExplanationItem,
+  ExplanationState,
+  InferenceGroupItem,
+  InferenceGroups,
+  JobSummary,
+  JobSummaryItem,
+  DataCardItem,
+  DataCards,
+  DataManifestItem,
+  DataManifests,
+  LocalCardStore,
   CaseDetail,
   EvaluationIntakeItem,
   EvaluationIntakes,
@@ -371,6 +389,7 @@ export function search(over: Partial<SearchItem> = {}): SearchItem {
     integrity: "ok" as const,
     params_state: "read" as const,
     params_not_listed: 0,
+    decision_unreadable: false,
     dev_value:
       value === null
         ? notMeasured("dev_objective_value", "not_applicable", "dev_metric")
@@ -385,6 +404,8 @@ export function search(over: Partial<SearchItem> = {}): SearchItem {
     status: "kept",
     stop_reason: "trial_cap",
     stop_state: "recorded",
+    searched: true,
+    decisions_unreadable: false,
     seed_withheld: false,
     unreadable_fields: [],
     ranges_not_listed: 0,
@@ -451,6 +472,7 @@ export function loopItem(over: Partial<LoopItem> = {}): LoopItem {
     fixes: notMeasured("fixes", "not_applicable"),
     stagnation: measured("stagnation", 1),
     resumes: measured("resumes", 0),
+    incumbent_unreadable: false,
     incumbent_trial: 3,
     searched: true,
     source_ids: ["src-000000000001"],
@@ -545,6 +567,340 @@ export function batchJobs(items: BatchJobItem[] | null = [batchJob()], over: Par
   };
 }
 
+// ----------------------------------------------------------------------------- Data & Reports (Y35)
+
+const CASE_NAMES = ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"] as const;
+
+/** A read manifest of the anomaly dataset as the backend answers it. */
+export function manifestItem(over: Partial<DataManifestItem> = {}): DataManifestItem {
+  return {
+    file_asset_id: "ai4i2020",
+    file_asset_id_length: null,
+    manifest_state: "read",
+    problem: null,
+    asset_id: "ai4i2020",
+    asset_id_length: null,
+    name_matches: true,
+    contract_check: "valid",
+    manifest_digest: DIGEST_A,
+    file_digest: DIGEST_B,
+    kind: "raw",
+    case: "anomaly",
+    publisher: "UCI Machine Learning Repository",
+    publisher_length: null,
+    license_name: "CC BY 4.0",
+    license_length: null,
+    source_kind: "https",
+    source_url: "https://archive.ics.uci.edu/static/public/601/ai4i+2020+predictive+maintenance+dataset.zip",
+    source_url_length: null,
+    retrieved_at: NOW,
+    created_at: NOW,
+    row_count: 10000,
+    split_counts: [{ split_name: "train", split_name_length: null, row_count: 6000 }, { split_name: "<NA>", split_name_length: null, row_count: 0 }],
+    split_counts_not_listed: 0,
+    exclusion_count: 1,
+    excluded_row_count: 203,
+    file_count: 2,
+    files: [
+      { file_state: "listed", file_digest: DIGEST_C, size_bytes: 1234 },
+      { file_state: "operator_area", file_digest: null, size_bytes: null },
+    ],
+    files_not_listed: 0,
+    operator_file_count: 1,
+    parent_count: 1,
+    note_count: 3,
+    invalid_fields: [],
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+/** A manifest file the console refuses: the id of its file name, why, and nothing of its content. */
+export function refusedManifest(over: Partial<DataManifestItem> = {}): DataManifestItem {
+  const nothing = {
+    asset_id: null, name_matches: null, contract_check: null, manifest_digest: null, file_digest: null, kind: null, case: null,
+    publisher: null, license_name: null, source_kind: null, source_url: null, retrieved_at: null, created_at: null, row_count: null,
+    split_counts: null, exclusion_count: null, excluded_row_count: null, file_count: null, files: null, operator_file_count: null,
+    parent_count: null, note_count: null,
+  } as const;
+  return manifestItem({ ...nothing, file_asset_id: "text-sha256:1111111111111111", file_asset_id_length: 21, manifest_state: "refused", problem: "symlink_in_path", ...over });
+}
+
+export function dataManifests(items: DataManifestItem[] | null = [manifestItem(), refusedManifest()], over: Partial<DataManifests> = {}): DataManifests {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    ...(items === null ? { total: notMeasured("total", "unavailable"), offset: 0, limit: 50, max_limit: 100 as const } : paged(items.length)),
+    refused: items === null ? notMeasured("refused", "unavailable") : measured("refused", items.filter((i) => i.manifest_state === "refused").length),
+    store: items === null ? "refused" : "present",
+    problem: items === null ? "symlink_in_path" : null,
+    items,
+    not_listed: items === null ? null : 0,
+    beyond_window: false,
+    ...over,
+  };
+}
+
+/** A card that is there, naming a candidate whose document verifies. */
+export function cardItem(over: Partial<DataCardItem> = {}): DataCardItem {
+  return {
+    card_kind: "model_card",
+    place: "report_card",
+    case: "anomaly",
+    card_state: "present",
+    problem: null,
+    card_path: "docs/dev/report/cards/anomaly/model-card.md",
+    name_digest_prefix: null,
+    size_bytes: 4096,
+    file_digest: DIGEST_B,
+    modified_at: NOW,
+    title_state: "as_generated",
+    model_id: "iforest",
+    model_id_length: null,
+    section_ids: ["identity", "data", "data_limits"],
+    other_heading_count: 0,
+    candidate_line: "one",
+    candidate: DIGEST_A,
+    candidate_state: "verified",
+    name_matches_candidate: null,
+    source_ids: ["src-000000000001"],
+    ...over,
+  };
+}
+
+/** A card with a fixed place and no file. */
+export function missingCard(over: Partial<DataCardItem> = {}): DataCardItem {
+  return cardItem({
+    card_state: "not_generated", size_bytes: null, file_digest: null, modified_at: null, title_state: null, model_id: null,
+    section_ids: null, other_heading_count: null, candidate_line: null, candidate: null, candidate_state: null, ...over,
+  });
+}
+
+export function localCardStore(name: LocalCardStore["case"] = "anomaly", over: Partial<LocalCardStore> = {}): LocalCardStore {
+  return { case: name, store: "present", problem: null, card_count: 1, not_listed: 0, unrecognised_count: 0, ...over };
+}
+
+export function dataCards(over: Partial<DataCards> = {}): DataCards {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    slots: [
+      cardItem(),
+      cardItem({ card_kind: "data_card", place: "split_card", card_path: "docs/user/cards/data/anomaly.md", model_id: null, candidate_line: "none", candidate: null, candidate_state: null, section_ids: ["facts", "known_limits"], other_heading_count: 2 }),
+      missingCard({ card_kind: "data_card", case: "fraud", card_path: "docs/dev/report/cards/fraud/data-card.md" }),
+    ],
+    local_stores: CASE_NAMES.map((name) => localCardStore(name, name === "anomaly" ? {} : { store: "missing", card_count: null, not_listed: null, unrecognised_count: null })),
+    local_cards: [cardItem({ place: "local_card", card_path: `.factory/reports/model-cards/anomaly/iforest-${"a".repeat(16)}.md`, name_digest_prefix: "a".repeat(16), name_matches_candidate: true })],
+    ...over,
+  };
+}
+
+export function caseStep(step: CaseStepItem["step"], over: Partial<CaseStepItem> = {}): CaseStepItem {
+  return { step, step_state: "not_run", attempt_count: 0, exit_code: null, duration_seconds: null, peak_rss_mib: null, output_digest: null, updated_at: null, invalid_fields: [], ...over };
+}
+
+export function doneStep(step: CaseStepItem["step"], over: Partial<CaseStepItem> = {}): CaseStepItem {
+  return caseStep(step, { step_state: "done", attempt_count: 1, exit_code: 0, duration_seconds: 12.3456, peak_rss_mib: 256.5, output_digest: DIGEST_C, updated_at: NOW, ...over });
+}
+
+export function caseRun(over: Partial<CaseRunItem> = {}): CaseRunItem {
+  const steps = [doneStep("setup"), doneStep("doctor"), caseStep("fetch", { step_state: "failed", attempt_count: 2, exit_code: 1, updated_at: NOW }), caseStep("check"), caseStep("demo"), caseStep("acceptance")];
+  return { run_kind: "case_run", case: "anomaly", profile: "lite", profile_basis: "recorded", run_state: "partial", done_count: 2, step_total: 6, steps, ...over };
+}
+
+export function caseRuns(items: CaseRunItem[] | null = [caseRun(), caseRun({ run_kind: "offline_replay", case: "fraud", profile: null, profile_basis: "none", run_state: "not_run", done_count: 0, step_total: 2, steps: [caseStep("smoke"), caseStep("demo")] })], over: Partial<CaseRuns> = {}): CaseRuns {
+  const count = (metric: string, n: number) => (items === null ? notMeasured(metric, "unavailable") : measured(metric, n));
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    store: items === null ? "unreadable" : "present",
+    problem: items === null ? "unreadable" : null,
+    items,
+    record_count: count("case_record_count", 5),
+    unattributed: count("unattributed_records", 0),
+    unlisted: count("unlisted_records", 0),
+    truncated: false,
+    complete: items !== null,
+    ...over,
+  };
+}
+
+// ----------------------------------------------------------------------------- Activity (Y37)
+
+export function activityItem(over: Partial<ActivityItem> = {}): ActivityItem {
+  return { kind: "batch", run_state: "completed", integrity: "ok", time: NOW, time_state: "usable", case: "anomaly", ref: "bj-0123456789abcdef", link: "job", search_established: true, source_ids: ["src-000000000001"], ...over };
+}
+
+export function activityStore(origin: ActivityStoreItem["origin"], over: Partial<ActivityStoreItem> = {}): ActivityStoreItem {
+  return { origin, store: "present", problem: null, bound: 2000, run_count: measured("recorded_run_count", 1), listed_count: 1, cut_count: 0, unreadable_count: 0, ...over };
+}
+
+const ACTIVITY_ORIGINS: readonly ActivityStoreItem["origin"][] = ["quick", "pipeline", "experiment_loops", "batch", "async_job", "case_run", "acceptance"];
+const ACTIVITY_KINDS: readonly ActivityItem["kind"][] = ["quick", "pipeline", "tuning", "experiment_loop", "batch", "async_job", "case_run", "acceptance"];
+
+/** One row of every kind, as the backend orders them; `items` null: no source could be read. */
+export function activity(
+  items: ActivityItem[] | null = [
+    activityItem({ kind: "quick", run_state: "succeeded", case: null, ref: QUICK_RUN_A, link: "quick" }),
+    activityItem({ kind: "pipeline", run_state: "unfinished", ref: WORKFLOW_ID, link: "workflow" }),
+    activityItem({ kind: "tuning", run_state: "frozen", ref: LOOP_A, link: "loop" }),
+    activityItem({ kind: "experiment_loop", run_state: "unreadable", integrity: "unreadable", ref: LOOP_B, link: "loop", search_established: false, time: null, time_state: "not_usable", case: null }),
+    activityItem({ ref: BATCH_JOB_A }),
+    activityItem({ kind: "async_job", run_state: "queued", ref: ASYNC_JOB_A }),
+    activityItem({ kind: "case_run", run_state: "waiting_human", ref: JOB_A }),
+    activityItem({ kind: "acceptance", run_state: "admitted", ref: "eval-0123456789abcdef", link: null }),
+  ],
+  over: Partial<Activity> = {},
+): Activity {
+  const read = items !== null;
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    total: read ? measured("total", items.length) : notMeasured("total", "unavailable"),
+    offset: 0,
+    limit: 50,
+    max_limit: 100,
+    items,
+    listed_count: items?.length ?? 0,
+    untimed_count: items?.filter((i) => i.time === null).length ?? 0,
+    complete: read,
+    stores: ACTIVITY_ORIGINS.map((origin) =>
+      read ? activityStore(origin) : activityStore(origin, { store: "unreadable", problem: "unreadable", run_count: notMeasured("recorded_run_count", "unavailable"), listed_count: null, cut_count: null, unreadable_count: null }),
+    ),
+    kinds: ACTIVITY_KINDS.map((kind) => ({ kind, run_count: read ? measured("recorded_run_count", 1) : notMeasured("recorded_run_count", "unavailable") })),
+    ...over,
+  };
+}
+
+export function activityRecent(over: Partial<ActivityRecent> = {}): ActivityRecent {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    window_days: 7,
+    quick_store: "present",
+    recent_quick: measured("recent_quick_run_count", 2),
+    tracking_store: "present",
+    tracking_experiments: measured("mlflow_experiment_count", 3),
+    ...over,
+  };
+}
+
+// ----------------------------------------------------------------------------- the Inference supplement (Y36)
+
+export function inferenceGroup(over: Partial<InferenceGroupItem> = {}): InferenceGroupItem {
+  return {
+    id: "row-0000000000b1",
+    case: "anomaly",
+    provenance: "live",
+    candidate: DIGEST_A,
+    candidate_document: "verified",
+    release_id: null,
+    release_page: null,
+    backend: measured("inference_backend", "legacy", "backend"),
+    served_candidates: measured("served_candidates", 1),
+    served_releases: measured("served_releases", 1),
+    attempts: measured("attempts", 24),
+    ok_responses: measured("ok_responses", 21),
+    inference_errors: measured("inference_errors", 1),
+    timeouts: measured("timeouts", 2),
+    rejected: measured("rejected", 0),
+    error_rate: measured("error_rate", 0.125, "ratio", { n: 24 }),
+    latency_p50: measured("inference_latency_p50", 4.5, "ms", { n: 21 }),
+    latency_p95: measured("inference_latency_p95", 12.123456, "ms", { n: 21 }),
+    complete: true,
+    ...over,
+  };
+}
+
+export function inferenceGroups(by: InferenceGroups["by"] = "candidate", items: InferenceGroupItem[] | null = [inferenceGroup(by === "release" ? { release_id: `rel-${"a".repeat(64)}`, release_page: "recorded" } : by === "backend" ? { candidate: null, candidate_document: null } : {})], over: Partial<InferenceGroups> = {}): InferenceGroups {
+  const read = items !== null;
+  const count = (metric: string, n: number) => (read ? measured(metric, n) : refused(metric, "unreadable"));
+  return {
+    ...scoped,
+    ...paged(items?.length ?? 0),
+    total: read ? measured("total", items.length) : notMeasured("total", "unavailable"),
+    by,
+    store: read ? "present" : "unreadable",
+    problem: read ? null : "unreadable",
+    attempt_bound: 100000,
+    recorded_attempts: notMeasured("recorded_attempts", "not_applicable"),
+    grouped_attempts: count("grouped_attempts", 24),
+    unassigned_attempts: count("unassigned_attempts", 0),
+    complete: read,
+    items,
+    ...over,
+  };
+}
+
+export function jobSummaryItem(over: Partial<JobSummaryItem> = {}): JobSummaryItem {
+  return {
+    id: "row-0000000000c1",
+    kind: "batch",
+    case: "anomaly",
+    status: "completed",
+    attribution: "not_applied",
+    jobs: measured("summary_jobs", 2),
+    item_count: measured("summary_items", 200),
+    failed_count: measured("summary_failed", 0),
+    complete: true,
+    ...over,
+  };
+}
+
+export function jobSummary(items: JobSummaryItem[] | null = [jobSummaryItem(), jobSummaryItem({ id: "row-0000000000c2", kind: "async", case: "fraud", status: "failed", failed_count: notMeasured("summary_failed", "not_applicable") })], over: Partial<JobSummary> = {}): JobSummary {
+  const read = items !== null;
+  const store = read ? "present" : "unreadable";
+  const count = (metric: string, n: number) => (read ? measured(metric, n) : refused(metric, "unreadable"));
+  return {
+    ...scoped,
+    ...paged(items?.length ?? 0),
+    total: read ? measured("total", items.length) : notMeasured("total", "unavailable"),
+    job_bound: 100000,
+    batch_recorded: notMeasured("recorded_jobs", "not_applicable"),
+    async_recorded: notMeasured("recorded_jobs", "not_applicable"),
+    batch_store: store,
+    batch_problem: read ? null : "unreadable",
+    batch_unassigned: count("unassigned_jobs", 0),
+    async_store: store,
+    async_problem: read ? null : "unreadable",
+    async_unassigned: count("unassigned_jobs", 0),
+    items,
+    ...over,
+  };
+}
+
+export function explanationItem(over: Partial<ExplanationItem> = {}): ExplanationItem {
+  return {
+    id: "row-0000000000d9",
+    candidate: DIGEST_A,
+    case: "anomaly",
+    candidate_document: "verified",
+    explanation: measured("explanation_status", "unfaithful", "status"),
+    explanation_reports: measured("explanation_reports", 2),
+    online_requests: measured("online_explanation_requests", 3),
+    online_explanations: measured("online_explanations", 5),
+    online_truncated: measured("online_truncated", 0),
+    ...over,
+  };
+}
+
+export function explanationState(items: ExplanationItem[] | null = [explanationItem()], over: Partial<ExplanationState> = {}): ExplanationState {
+  const read = items !== null;
+  return {
+    ...scoped,
+    ...paged(items?.length ?? 0),
+    total: read ? measured("total", items.length) : notMeasured("total", "unavailable"),
+    candidate_store: read ? "present" : "unreadable",
+    online_store: read ? "present" : "unreadable",
+    online_problem: read ? null : "unreadable",
+    online_files: read ? measured("online_files", 1) : refused("online_files", "unreadable"),
+    online_files_unread: read ? measured("online_files_unread", 0) : refused("online_files_unread", "unreadable"),
+    online_unreadable_lines: read ? measured("online_unreadable_lines", 0) : refused("online_unreadable_lines", "unreadable"),
+    items,
+    ...over,
+  };
+}
+
 export type Routes = Record<string, Handler>;
 
 /** A scripted API that answers every read endpoint with a healthy fixture; `over` replaces some of them. */
@@ -580,6 +936,16 @@ export function readRoutes(over: Routes = {}, who: object = ME): Routes {
     "GET /api/evaluations": ok(evaluationReports()),
     "GET /api/evaluations/intakes": ok(evaluationIntakes()),
     [`GET /api/devmetrics/${DIGEST_A}`]: ok(devMetrics()),
+    "GET /api/data/manifests": ok(dataManifests()),
+    "GET /api/data/cards": ok(dataCards()),
+    "GET /api/data/runs": ok(caseRuns()),
+    "GET /api/activity": ok(activity()),
+    "GET /api/activity/recent": ok(activityRecent()),
+    "GET /api/inference/by-candidate": ok(inferenceGroups("candidate")),
+    "GET /api/inference/by-release": ok(inferenceGroups("release")),
+    "GET /api/inference/by-backend": ok(inferenceGroups("backend")),
+    "GET /api/inference/job-summary": ok(jobSummary()),
+    "GET /api/inference/explanations": ok(explanationState()),
     ...over,
   };
 }
@@ -766,6 +1132,8 @@ export function loopHypothesis(over: Partial<LoopHypothesis> = {}): LoopHypothes
     ranges_not_listed: 0,
     scope_paths: 0,
     unreadable_fields: [],
+    invalid_fields: [],
+    min_effect_withheld: false,
     ...over,
   };
 }
@@ -871,6 +1239,49 @@ export function loopDetail(loop = LOOP_A, over: Partial<LoopDetail> = {}): LoopD
   };
 }
 
+/** A search with every kind of damaged, withheld and cut part, and one that stopped without a recorded reason. */
+export function damagedSearches() {
+  const [first] = search().trials;
+  if (first === undefined) throw new Error("fixture has no trial");
+  const reasons = ["not_tunable", "outside_range", "wrong_type", "seed_not_admitted", "unreadable", "case_unknown", "too_long"] as const;
+  const [range] = search().ranges;
+  const [dimension] = range?.dimensions ?? [];
+  if (range === undefined || dimension === undefined) throw new Error("fixture has no range");
+  const damaged = search({
+    status: "unreadable",
+    stop_reason: null,
+    stop_state: "unreadable",
+    seed: null,
+    seed_withheld: true,
+    sampler: null,
+    unreadable_fields: ["sampler", "trials_per_range"],
+    ranges_not_listed: 4,
+    decisions_unreadable: true,
+    adopted_chain: [],
+    incumbent_trial: null,
+    ranges: [
+      {
+        ...range,
+        limit_unreadable: true,
+        trials_per_range: null,
+        dimensions_not_listed: 3,
+        dimensions: [
+          { ...dimension, path: "train.hgb.loss", kind: null, low: null, high: null, withheld: "unreadable" },
+          { ...dimension, path: "train.hgb.class_weight", kind: "choice", low: null, high: null, withheld: "too_long", choices_not_listed: 18000 },
+        ],
+      },
+    ],
+    trials: [
+      { ...first, study_trial: 0, params_not_listed: 2, params: reasons.map((why, i) => ({ path: `train.hgb.p${String(i)}`, setting: null, withheld: why })) },
+      { ...first, study_trial: 1, proposal: 1, integrity: "unreadable", status: "not_recorded", decision: null, params: [], params_state: "unreadable" },
+      { ...first, study_trial: 2, proposal: 2, params: [], params_state: "not_recorded", decision: null, decision_unreadable: true },
+    ],
+  });
+  const unsure = search({ loop_id: "exploop-req-forecast-3", integrity: "unreadable", searched: null, status: "unreadable", ranges: [], trials: [] });
+  const unrecorded = search({ loop_id: "exploop-req-forecast-2", status: "halted", stop_reason: null, stop_state: "not_recorded", seed: null, unreadable_fields: ["seed"] });
+  return searches([damaged, unrecorded, unsure]);
+}
+
 export const LOOP_B = "exploop-req-forecast-9";
 
 /** A loop whose record is partly unreadable: every refusal, withheld reason, failed and unknown proposal, no search. */
@@ -933,6 +1344,30 @@ export function damagedLoopDetail(loop = LOOP_B): LoopDetail {
     }),
     sentences: [],
   });
+  // read, and holding values a hypothesis may not hold; and a predicted effect too large to show
+  const bad_values = loopIteration(
+    {
+      proposal: 156,
+      progress: "refused",
+      refusal_codes: ["not_falsifiable"],
+      hypothesis: loopHypothesis({
+        availability: "invalid",
+        invalid_fields: ["model_name", "expected_metric", "expected_direction", "params", "ranges", "scope_paths", "min_effect"],
+        model_name: null,
+        expected_metric: null,
+        expected_direction: null,
+        params: [],
+        scope_paths: null,
+        min_effect: notMeasured("min_effect", "not_applicable", "dev_metric"),
+      }),
+      sentences: [{ part: "observation", availability: "invalid", text_digest: null, text_length: null }],
+    },
+    false,
+  );
+  const large = loopIteration(
+    { proposal: 157, progress: "refused", hypothesis: loopHypothesis({ min_effect_withheld: true, min_effect: notMeasured("min_effect", "not_applicable", "dev_metric") }) },
+    false,
+  );
   const missing = loopIteration({ proposal: 153, progress: "open", workflow_id: WORKFLOW_ID_B, workflow_recorded: false, study_trial: 2, study_status: "running", hypothesis: null, sentences: [] });
   const range = loopIteration({ proposal: 154, progress: "range_admitted", claim_differs: null, range_points: null, range_closed: null, hypothesis: null, sentences: [] }, false);
   return loopDetail(loop, {
@@ -952,7 +1387,7 @@ export function damagedLoopDetail(loop = LOOP_B): LoopDetail {
     unreadable_fields: ["case", "model_name", "proposer", "primary_metric", "metric_direction", "search_setting", "stop_reason", "outcome", "best_trial"],
     start: { availability: "unreadable", unreadable_fields: ["metric_name"], metric_name: null, dev_value: unknown("loop_dev_value"), dev_lower: unknown("loop_dev_lower_bound"), dev_upper: unknown("loop_dev_upper_bound"), row_count: notMeasured("loop_dev_row_count", "unavailable") },
     iteration_count: notMeasured("iteration_count", "unavailable"),
-    iterations: [failed, dead, empty, missing, range, wrong],
+    iterations: [failed, dead, empty, missing, range, wrong, bad_values, large],
     iterations_not_listed: 150,
     search_state: "incomplete",
     search: null,
@@ -1515,6 +1950,16 @@ export function linkWorld(): Routes {
     [`GET /api/devmetrics/${DIGEST_A}`]: ok(devMetrics()),
     [`GET /api/devmetrics/${DIGEST_B}`]: ok(devMetrics({ candidate: DIGEST_B, dev_state: "none_recorded", items: [] })),
     [`GET /api/devmetrics/${DIGEST_C}`]: ok(devMetrics({ candidate: DIGEST_C })),
+    "GET /api/data/manifests": ok(dataManifests()),
+    "GET /api/data/cards": ok(dataCards()),
+    "GET /api/data/runs": ok(caseRuns()),
+    "GET /api/activity": ok(activity()),
+    "GET /api/activity/recent": ok(activityRecent()),
+    "GET /api/inference/by-candidate": ok(inferenceGroups("candidate")),
+    "GET /api/inference/by-release": ok(inferenceGroups("release", [inferenceGroup({ release_id: REL_A, release_page: "recorded" })])),
+    "GET /api/inference/by-backend": ok(inferenceGroups("backend")),
+    "GET /api/inference/job-summary": ok(jobSummary()),
+    "GET /api/inference/explanations": ok(explanationState()),
   };
   return world;
 }
@@ -1546,8 +1991,8 @@ export function linkWorldScoped(): Routes {
   const out: Routes = {};
   for (const [key, handler] of Object.entries(world)) {
     const path = key.replace(/^GET /, "");
-    const scoped = /^\/api\/(?:cases|candidates|releases|releases\/operations|releases\/permits|releases\/experiments|inference|drift|feedback|review-queue|ledger\/jobs|pipelines|tuning|development|async-jobs|batch-jobs)$/.test(path);
-    const whole = /^\/api\/(?:overview|ledger\/budget|quick|tracking|tracking\/runs|tracking\/models)$/.test(path);
+    const scoped = /^\/api\/(?:cases|candidates|releases|releases\/operations|releases\/permits|releases\/experiments|inference|inference\/(?:by-candidate|by-release|by-backend|job-summary|explanations)|drift|feedback|review-queue|ledger\/jobs|pipelines|tuning|development|async-jobs|batch-jobs)$/.test(path);
+    const whole = /^\/api\/(?:overview|ledger\/budget|quick|tracking|tracking\/runs|tracking\/models|data\/manifests|data\/cards|data\/runs|activity|activity\/recent)$/.test(path);
     const evaluations = /^\/api\/evaluations(?:\/intakes)?$/.test(path);
     out[key] =
       scoped || whole || evaluations

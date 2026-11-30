@@ -15,6 +15,7 @@ measures, the same closed vocabularies.
 
 from __future__ import annotations
 
+import contextlib
 import re
 from typing import get_args
 
@@ -102,8 +103,11 @@ def case_detail(rm: ReadModels, case: str) -> CaseDetailResponse | None:
         routes=rel.routes,
         releases=[dash_row(r, src) for r in newest[:DETAIL_CAP]],
         releases_more=len(newest) > DETAIL_CAP,
-        # (a candidate list is read newest first; no store at all is "could not be read", not "none")
-        candidates=news.items[:DETAIL_CAP] if news.scanned.state == "measured" else None,
+        # (a candidate list is read newest first; an empty one is "none" when its size is measured or there is
+        # no candidate store at all, `not_recorded`; else a document is not read: "could not be read")
+        candidates=news.items[:DETAIL_CAP]
+        if news.items or news.total.state == "measured" or news.total.reason == "not_recorded"
+        else None,
         candidates_more=len(news.items) > DETAIL_CAP,
         workflows=None if flows.items is None else flows.items[:DETAIL_CAP],
         workflows_more=len(flows.items or []) > DETAIL_CAP,
@@ -396,13 +400,15 @@ def experiment_detail(rm: ReadModels, request: str) -> ExperimentDetailResponse 
             try:
                 item = search._loop_item(search.EXPERIMENT, lid, first, last, led, src)
             except Exception:  # noqa: BLE001 - one unreadable loop must not hide the others
-                item = search._refused_loop(search.EXPERIMENT, lid, src)
+                recorded = search.recorded_search(led, search.EXPERIMENT, lid)
+                item = search._refused_loop(search.EXPERIMENT, lid, src, recorded)
             loops_out.append(item)
-            if item.searched and item.integrity == "ok":
-                try:
-                    searched = search._search_item(exp_store.fold(ledger, lid), rm.paths, src)
-                except Exception:  # noqa: BLE001
-                    searched = search._refused_search(lid, src)
+            # a search, or a loop of which it cannot be told: never left out as if there were none
+            if item.searched is not False:
+                searched = search._refused_search(lid, src, item.searched)
+                if item.searched and item.integrity == "ok":
+                    with contextlib.suppress(Exception):  # (it stays listed as unreadable)
+                        searched = search._search_item(exp_store.fold(ledger, lid), rm.paths, src)
                 searches_out.append(searched)
                 trial_workflows += [t.workflow_id for t in searched.trials if t.workflow_id]
             if item.case is not None:

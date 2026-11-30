@@ -1184,6 +1184,30 @@ def test_the_todo_branch_really_applies_when_t07_is_todo(monkeypatch: pytest.Mon
     )
 
 
+# the views of the console, in the order of the navigation (M9 put Getting Started first; M12, ADR-0077,
+# added the last five). A view added, removed, renamed or moved is a change of this list and of the guide.
+CONSOLE_SCREENS = (
+    "Getting Started",
+    "Overview",
+    "Cases",
+    "Models",
+    "Release",
+    "Inference",
+    "Monitoring and review",
+    "Ledger",
+    "Operations",
+    "Pipelines",
+    "Search",
+    "Development",
+    "Inference jobs",
+    "Quick",
+    "Tracking",
+    "Evaluations",
+    "Data & Reports",
+    "Activity",
+)
+
+
 # --- the documents agree with the code on the facts the review found wrong or easy to get wrong ---
 def test_the_documented_ports_exit_codes_and_node_range_are_the_codes() -> None:
     from mlops_factory.console.app import DEFAULT_PORT
@@ -1209,7 +1233,7 @@ def test_the_documented_ports_exit_codes_and_node_range_are_the_codes() -> None:
 def test_the_console_screens_and_operations_in_the_guide_are_the_ones_in_the_code() -> None:
     guide = text(GUIDES[0])
     nav = re.findall(r'label: "([^"]+)"', text(ROOT / "console/src/nav.ts"))
-    assert len(nav) == 13 and nav[0] == "Getting Started"  # M9 (Y19): Getting Started is the first entry
+    assert tuple(nav) == CONSOLE_SCREENS and len(nav) == 18
     for label in nav:
         assert label in guide, f"console.md does not name the screen {label!r}"
     actions = text(ROOT / "src/mlops_factory/console/actions.py")

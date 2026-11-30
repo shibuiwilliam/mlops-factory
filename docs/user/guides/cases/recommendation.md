@@ -21,6 +21,7 @@
 make doctor PROFILE=lite
 make setup PROFILE=lite        # ネットワーク
 make fetch CASE=recommendation         # ネットワーク：UCI から取得（約 45 MB の xlsx）
+uv run factory data split --case recommendation   # offline：生データを検査して分割し、manifest を書く（学習に必要）
 make check
 make smoke CASE=recommendation
 ```
@@ -35,7 +36,7 @@ make smoke CASE=recommendation
 
 **構築**
 
-> 型：このプロジェクトの作業ルールに従って、`recommendation` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=recommendation`、`make check`、`make smoke CASE=recommendation` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。顧客の購買履歴の行は会話に出さないこと。
+> 型：このプロジェクトの作業ルールに従って、`recommendation` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=recommendation`、`uv run factory data split --case recommendation`、`make check`、`make smoke CASE=recommendation` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。顧客の購買履歴の行は会話に出さないこと。
 
 **学習から評価まで**
 

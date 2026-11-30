@@ -288,15 +288,40 @@ def test_no_english_entry_holds_a_japanese_character() -> None:
 # concept.loop_proposal and loop_start, field.loop_*, metric.min_effect, metric.loop_*, unreadable_events,
 # iteration_count and withheld_values; the digests of concepts, fields, metrics and screens were re-pinned. No
 # existing entry was changed.
+# The Y34 review then reworded Y34's own new entries metric.unreadable_events and metric.withheld_values and
+# added metric.not_listed_values; the digest of metrics was re-pinned.
+# Later (Y35), entries were ADDED (not edited) for the Data & Reports screen: screen.data_reports,
+# concept.data_manifests, report_cards, local_model_cards and case_run_records, field.manifest_*, card_*,
+# local_card_* and run_*, metric.case_record_count, unattributed_records and unlisted_records; the digests of
+# concepts, fields, metrics and screens were re-pinned. No existing entry was changed.
+# The Y35 review then reworded Y35's own new entries concept.case_run_records (no step record, not no
+# record), field.run_profile and metric.unlisted_records; the digests of concepts, fields and metrics were
+# re-pinned. Then the meaning of one existing entry, concept.unfiltered_candidate_scan (and nothing else),
+# was reworded: the word now also stands for a candidate file that cannot be read, and for the count of
+# candidates, not only for a scan cut off at the limit; the digest of concepts was re-pinned.
+# Later (Y36), entries were ADDED for the Inference supplement: concept.inference_groups,
+# inference_job_results, inference_explanations and chart_inference_groups, field.inference_*,
+# metric.ok_responses, served_candidates, served_releases, recorded_attempts, grouped_attempts,
+# unassigned_attempts, summary_jobs, summary_items, summary_failed, unassigned_jobs, recorded_jobs and
+# online_*. One existing entry, screen.inference (and nothing else), was reworded because the screen now
+# covers more: its meaning also names the breakdown by candidate, release and backend, the job result
+# counts and the explanation state, and its caution says that no record of one request is shown and that an
+# explanation state is a diagnostic. The digests of concepts, fields, metrics and screens were re-pinned.
+# Later (Y37), entries were ADDED for the Activity time series and the two Overview counts:
+# screen.activity, concept.activity_sources, activity_series and activity_recent, field.activity_*,
+# metric.recorded_run_count, recent_quick_run_count and mlflow_experiment_count. No existing entry was
+# changed. The digests of concepts, fields, metrics and screens were re-pinned.
+# The Y37 review then reworded Y37's own new entry field.activity_time (one row per pipeline run); the
+# digest of fields was re-pinned.
 # Any other edit of a Japanese entry is a decision of its own and must update the digest in the
 # same change.
 JAPANESE_DIGESTS = {
-    "concepts.json": "32b02c546aa04e431aa18aa5a41f7963087363c3114f8b3bf288c2a953faf59d",
+    "concepts.json": "48d79229e93163fee47ca3941746c43796d4fa0f4558fad01d00516c02966b08",
     "dimensions.json": "d121dcc636cf70f4421a7d7e81d3fc442f915ff8bb3cacf46c866e5547b37ac3",
-    "fields.json": "10a7fbea69c5adbe0536e4032454e5c2aee093a18dd48c35378efdf73162a2c1",
-    "metrics.json": "1d81ae66a2e38423de470a7cf93565f7edac38ee74787e58cacbea449f74ea12",
+    "fields.json": "f763fc3cc26abf1656d836e499f7f37afa5bb6abad8693979e59f48a62c6d7d0",
+    "metrics.json": "8b1ba897a45c3b8e229cb23a4ef65e0d1a843ba1acda4b777bc3344829aba86b",
     "operations.json": "923948b1070033e10cb509dff9cbf4e613ec249ca9dc3aa978c95a64b7f29813",
-    "screens.json": "543bf6968b359f507e9695162865a99e3d0b467f55f2370a82c9b0daa5093b42",
+    "screens.json": "23a61d3811e6f8b02c80366ff392ffe24467259056317351f544bd7335462aca",
     "vocabulary.json": "1dce10b07c872e290cccaf3635cac43a0d9ef87469f093ccbf6604885dc22fd3",
     "words.json": "f6d4a08079f071562e6f5122953aa5b0f744885eb6ecc8ec1634c4ebe89b79ec",
 }

@@ -62,12 +62,12 @@
 
 | case | 採否の結論 | Model Card | Data Card |
 |---|---|---|---|
-| anomaly | `inconclusive_keep_current` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/anomaly/model-card.md` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/anomaly/data-card.md` |
-| fraud | `inconclusive_keep_current` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/fraud/model-card.md` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/fraud/data-card.md` |
-| forecast | `inconclusive_keep_current` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/forecast/model-card.md` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/forecast/data-card.md` |
-| recommendation | `inconclusive_keep_current` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/recommendation/model-card.md` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/recommendation/data-card.md` |
-| vision | `inconclusive_keep_current` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/vision/model-card.md` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/vision/data-card.md` |
-| nlp | `inconclusive_keep_current` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/nlp/model-card.md` | `/Users/shibuiyusuke/tmp/mlops-factory/docs/dev/report/cards/nlp/data-card.md` |
+| anomaly | `inconclusive_keep_current` | `cards/anomaly/model-card.md` | `cards/anomaly/data-card.md` |
+| fraud | `inconclusive_keep_current` | `cards/fraud/model-card.md` | `cards/fraud/data-card.md` |
+| forecast | `inconclusive_keep_current` | `cards/forecast/model-card.md` | `cards/forecast/data-card.md` |
+| recommendation | `inconclusive_keep_current` | `cards/recommendation/model-card.md` | `cards/recommendation/data-card.md` |
+| vision | `inconclusive_keep_current` | `cards/vision/model-card.md` | `cards/vision/data-card.md` |
+| nlp | `inconclusive_keep_current` | `cards/nlp/model-card.md` | `cards/nlp/data-card.md` |
 
 ## 2. 実測
 

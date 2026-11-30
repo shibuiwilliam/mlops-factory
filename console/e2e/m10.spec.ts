@@ -228,7 +228,7 @@ test("(3) the language select changes the address, <html lang>, the title and th
       await expect.poll(() => page.title()).toBe("MLOps Factory コンソール");
       await expect(select(page)).toHaveValue("ja");
       expect(await page.evaluate(() => history.length), "choosing a language is not a navigation").toBe(entries);
-      await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["はじめに", "概要", "ケース", "モデル", "リリース", "推論", "監視とレビュー", "台帳", "操作", "パイプライン", "検索", "開発", "推論ジョブ", "クイック", "トラッキング", "評価"]);
+      await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["はじめに", "概要", "ケース", "モデル", "リリース", "推論", "監視とレビュー", "台帳", "操作", "パイプライン", "検索", "開発", "推論ジョブ", "クイック", "トラッキング", "評価", "データとレポート", "活動"]);
     });
 
     await test.step("a reload keeps it, and so does a copy of the address opened in a fresh page", async () => {

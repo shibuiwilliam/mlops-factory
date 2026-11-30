@@ -73,6 +73,7 @@ NOTE_VALUE = "dev value of a loop trial: optimistic after selection, not an acce
 NOTE_CUT = "the loop has more events than were read"
 NOTE_BAD = "an event of this loop cannot be read: this number may be incomplete"
 NOTE_BOUND = "a stored value outside what the console shows"
+NOTE_INVALID = "the proposal holds a value that a hypothesis may not hold"
 
 # event kinds whose loss makes a fact of the loop uncertain
 OUTCOME_KINDS = frozenset(
@@ -604,7 +605,7 @@ def judge(table: dict[str, Any], path: str, value: object, *, admitted: bool) ->
     try:
         problem = tunable.problem(value)
     except Exception:  # noqa: BLE001 - a value the owner cannot even compare
-        return None, "unreadable"
+        return None, "wrong_type"
     if problem is not None:
         return None, "wrong_type" if problem[0] == "wrong_type" else "outside_range"
     if tunable.kind == "choice":
@@ -624,7 +625,7 @@ def _param(table: dict[str, Any], path: str, value: object, admitted: bool) -> l
         shown, why = judge(table, path, value, admitted=admitted)
         return lm.LoopParamItem(path=name, setting=shown, withheld=why)
     except Exception:  # noqa: BLE001 - one parameter that cannot be shown is withheld alone
-        return lm.LoopParamItem(path=name, withheld="unreadable")
+        return lm.LoopParamItem(path=name, withheld="wrong_type")
 
 
 def _range(table: dict[str, Any], path: str, spec: object, admitted: bool) -> lm.LoopRangeItem:
@@ -634,7 +635,7 @@ def _range(table: dict[str, Any], path: str, spec: object, admitted: bool) -> lm
         return lm.LoopRangeItem(path=name, withheld=why)  # type: ignore[arg-type]
 
     if not isinstance(spec, dict):
-        return withheld("unreadable")
+        return withheld("wrong_type")
     tunable = table.get(path)
     if tunable is None and path != SEED:
         return withheld("not_tunable")
@@ -653,14 +654,16 @@ def _range(table: dict[str, Any], path: str, spec: object, admitted: bool) -> lm
                 return withheld(why)
         return lm.LoopRangeItem(path=name, low=low, high=high, choices=list(choices or []))
     except Exception:  # noqa: BLE001
-        return withheld("unreadable")
+        return withheld("wrong_type")
 
 
-def _sentence(part: str, value: object) -> lm.LoopSentence:
+def _sentence(part: str, value: object, wrong: str = "invalid") -> lm.LoopSentence:
+    """`wrong`: what a stored value that is no text means: a hypothesis may not hold it (`invalid`), or the
+    controller, which writes its own note as a text, did not write it (`unreadable`)."""
     if value is None:
         return lm.LoopSentence(part=part, availability="not_recorded")  # type: ignore[arg-type]
     if not isinstance(value, str):
-        return lm.LoopSentence(part=part, availability="unreadable")  # type: ignore[arg-type]
+        return lm.LoopSentence(part=part, availability=wrong)  # type: ignore[arg-type]
     return lm.LoopSentence(
         part=part,  # type: ignore[arg-type]
         availability="marked",
@@ -677,11 +680,28 @@ _HYPOTHESIS_PARTS = (
     ("params", "scope.params"),
     ("ranges", "scope.ranges"),
     ("scope_paths", "scope.paths"),
+    ("min_effect", "expected.min_effect"),
 )
 
 
 def _object(value: object) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
+
+
+def _unreadable_hypothesis(values: _Values) -> lm.LoopHypothesis:
+    """Of a proposal whose record cannot be read: every part of its hypothesis cannot be read."""
+    return lm.LoopHypothesis(
+        availability="unreadable",
+        unreadable_fields=list(literal_words(lm.LoopHypothesisField)),
+        min_effect=_loop_refused("min_effect", values, "dev_metric"),
+    )
+
+
+def _unreadable_sentences() -> list[lm.LoopSentence]:
+    return [
+        lm.LoopSentence(part=part, availability="unreadable")  # type: ignore[arg-type]
+        for part in literal_words(lm.LoopSentencePart)
+    ]
 
 
 def _hypothesis(
@@ -692,12 +712,12 @@ def _hypothesis(
         if action != "propose":
             return None, []
         return lm.LoopHypothesis(availability="not_recorded", min_effect=absent), []
-    if not isinstance(raw, dict):
-        bad = _loop_refused("min_effect", values, "dev_metric")
+    if not isinstance(raw, dict):  # read, and no hypothesis at all
+        absent = _loop_missing("min_effect", values, "not_applicable", "dev_metric", NOTE_INVALID)
         every = list(literal_words(lm.LoopHypothesisField))
-        return lm.LoopHypothesis(availability="unreadable", unreadable_fields=every, min_effect=bad), []
-    found = loop_fields.flaws("proposal", {"hypothesis": raw})
-    unreadable = [name for name, path in _HYPOTHESIS_PARTS if loop_fields.under(found, f"hypothesis.{path}")]
+        return lm.LoopHypothesis(availability="invalid", invalid_fields=every, min_effect=absent), []
+    found = loop_fields.hypothesis_invalid(raw)
+    invalid = [name for name, path in _HYPOTHESIS_PARTS if loop_fields.under(found, path)]
     sentences = [_sentence(part, raw.get(part)) for part in _SENTENCES]
     expected = _object(raw.get("expected"))
     scope_part = raw.get("scope")
@@ -726,21 +746,21 @@ def _hypothesis(
         ]
         ranges_more = max(0, len(entries) - MAX_PARAMS)
     effect = expected.get("min_effect")
-    if loop_fields.under(found, "hypothesis.expected.min_effect"):
-        min_effect = _loop_refused("min_effect", values, "dev_metric")
-    elif effect is None:
+    number = None if "min_effect" in invalid else _number(effect)
+    too_large = "min_effect" not in invalid and effect is not None and (number is None or number > MAX_EFFECT)
+    if "min_effect" in invalid:
+        min_effect = _loop_missing("min_effect", values, "not_applicable", "dev_metric", NOTE_INVALID)
+    elif too_large:
+        min_effect = _loop_missing("min_effect", values, "not_applicable", "dev_metric", NOTE_BOUND)
+    elif number is None:
         min_effect = absent
     else:
-        n = _number(effect)
-        min_effect = (
-            _loop_measured("min_effect", values, n, "dev_metric")
-            if n is not None and 0 < n <= MAX_EFFECT
-            else _loop_refused("min_effect", values, "dev_metric", NOTE_BOUND)
-        )
+        min_effect = _loop_measured("min_effect", values, number, "dev_metric")
     named_paths = 0 if paths is None else len(paths) if isinstance(paths, list) else None
     hypothesis = lm.LoopHypothesis(
-        availability="unreadable" if found else "read",
-        unreadable_fields=unreadable,  # type: ignore[arg-type]
+        availability="invalid" if found else "read",
+        invalid_fields=invalid,  # type: ignore[arg-type]
+        min_effect_withheld=too_large,
         model_name=_model_name(case, raw.get("model")),
         expected_metric=_metric_name(expected.get("metric")),
         expected_direction=word_or_none(expected.get("direction"), loop_fields.EFFECT_DIRECTIONS),  # type: ignore[arg-type]
@@ -749,7 +769,7 @@ def _hypothesis(
         params_not_listed=params_more,
         ranges=shown_ranges,
         ranges_not_listed=ranges_more,
-        scope_paths=None if "scope_paths" in unreadable else named_paths,
+        scope_paths=None if "scope_paths" in invalid else named_paths,
     )
     return hypothesis, sentences
 
@@ -792,7 +812,10 @@ def _refused_iteration(index: int, values: _Values) -> lm.LoopIteration:
     return lm.LoopIteration(
         proposal=index,
         integrity="unreadable",
+        unreadable_fields=list(literal_words(lm.LoopIterationField)),
         progress="unknown",
+        hypothesis=_unreadable_hypothesis(values),
+        sentences=_unreadable_sentences(),
         attempt_count=_loop_refused("attempts", values, "count"),
         **{name: _loop_refused(metric, values, "dev_metric") for name, metric in _VALUE_FIELDS},
     )
@@ -818,6 +841,10 @@ _ITERATION_PARTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("study_status", "tuning_trial", ("record.state",)),
     ("workflow", "tuning_trial", ("workflow.workflow_id",)),
 )
+
+
+# the facts of an iteration that are read from the proposal's own record
+_PROPOSAL_FIELDS = tuple(name for name, kind, _paths in _ITERATION_PARTS if kind == "proposal")
 
 
 def _unreadable_parts(found: set[str]) -> list[str]:
@@ -861,6 +888,10 @@ def _iteration(f: Folded, index: int, workflows: set[str], values: _Values) -> l
         progress = "open"
     else:
         progress = "not_checked"
+    if progress == "unknown" and trial is not None and decision is None:
+        # the metric is named by the decision, which may be in an event that cannot be read
+        own = {*unreadable, "metric_name"}
+        unreadable = [name for name in literal_words(lm.LoopIterationField) if name in own]
     absent: Reason = (
         "unavailable"
         if progress == "unknown"
@@ -868,15 +899,17 @@ def _iteration(f: Folded, index: int, workflows: set[str], values: _Values) -> l
         if progress in ("open", "not_checked")
         else "not_applicable"
     )
-    hypothesis, sentences = _hypothesis(
-        None if prop is None else prop.get("hypothesis"),
-        action,
-        case,
-        trial is not None or index in view.ranges,
-        values,
-    )
-    if prop is not None and prop.get("reason") not in (None, ""):
-        sentences = [*sentences, _sentence("proposer_note", prop.get("reason"))]
+    hypothesis: lm.LoopHypothesis | None
+    if prop is None:  # the proposal's own record cannot be read: nothing of it is "not recorded"
+        hypothesis, sentences = _unreadable_hypothesis(values), _unreadable_sentences()
+        own = {*unreadable, *_PROPOSAL_FIELDS}
+        unreadable = [name for name in literal_words(lm.LoopIterationField) if name in own]
+    else:
+        hypothesis, sentences = _hypothesis(
+            prop.get("hypothesis"), action, case, trial is not None or index in view.ranges, values
+        )
+        if prop.get("reason") not in (None, ""):
+            sentences = [*sentences, _sentence("proposer_note", prop.get("reason"), "unreadable")]
     if trial is None:
         attempts = _loop_missing(
             "attempts", values, "unavailable" if uncertain else "not_applicable", "count"
@@ -940,9 +973,11 @@ def _start(f: Folded, values: _Values) -> lm.LoopStart:
     else:
         availability, absent = "not_recorded", "not_recorded"
     rows = None if not isinstance(metric, dict) else metric.get("rows")
+    # the name of the metric is in the same record as the values: unreadable with it, never "not recorded"
+    unnamed = availability == "unreadable" or loop_fields.under(f.start_flaws, "metric.name")
     return lm.LoopStart(
         availability=availability,  # type: ignore[arg-type]
-        unreadable_fields=["metric_name"] if loop_fields.under(f.start_flaws, "metric.name") else [],
+        unreadable_fields=["metric_name"] if unnamed else [],
         metric_name=_metric_name(metric.get("name")) if isinstance(metric, dict) else None,
         dev_value=_loop_recorded("loop_dev_value", values, metric, "value", absent),
         dev_lower=_loop_recorded("loop_dev_lower_bound", values, metric, "low", absent),
@@ -974,13 +1009,12 @@ def _bounded_search(item: SearchItem, case: str | None) -> tuple[SearchItem, int
         params: list[ParamItem] = []
         for p in trial.params:
             why = p.withheld
-            if why is None:
-                why = "case_unknown" if case is None else judge(table, p.path, p.setting, admitted=True)[1]  # type: ignore[assignment]
-            if why is None:
-                params.append(p)
-            else:
+            if why is None:  # a name the search card writes out: only a value inside its bounds is shown
+                why = judge(table, p.path, p.setting, admitted=True)[1]  # type: ignore[assignment]
+            if why is not None:
                 withheld += 1
-                params.append(ParamItem(path=p.path, withheld=why))
+                p = ParamItem(path=p.path, withheld=why)
+            params.append(p)
         cut += trial.params_not_listed
         trials.append(trial.model_copy(update={"params": params}))
     ranges = []
@@ -996,16 +1030,13 @@ def _bounded_search(item: SearchItem, case: str | None) -> tuple[SearchItem, int
                     spec["high"] = d.high
                 if d.choices:
                     spec["choices"] = list(d.choices)
-                why = "case_unknown" if case is None else _range(table, d.path, spec, True).withheld
-            if why is None:
-                dims.append(d)
-            else:
+                why = _range(table, d.path, spec, True).withheld
+            if why is not None:
                 withheld += 1
-                dims.append(
-                    DimensionItem(
-                        path=d.path, kind=d.kind, withheld=why, choices_not_listed=d.choices_not_listed
-                    )
+                d = DimensionItem(
+                    path=d.path, kind=d.kind, withheld=why, choices_not_listed=d.choices_not_listed
                 )
+            dims.append(d)
         cut += r.dimensions_not_listed
         ranges.append(r.model_copy(update={"dimensions": dims}))
     update = {"trials": trials, "ranges": ranges, "seed": seed, "seed_withheld": seed_withheld}
@@ -1127,6 +1158,7 @@ def loop_detail(rm: ReadModels, loop: str) -> lm.LoopDetailResponse | None:
         stagnation=_loop_count("stagnation", values, view.stagnation, f, STAGNATION_KINDS),
         resumes=_loop_count("resumes", values, view.resumes, f, frozenset()),
         incumbent_trial=incumbent,
+        incumbent_unreadable=not stagnation_known,
         searched=search._searched(created) if f.created_readable else None,
         source_ids=[values.sid],
     )

@@ -427,6 +427,16 @@ REVIEWED_GET_ROUTES = frozenset(
         "/api/releases/experiments",
         "/api/releases/operations",
         "/api/releases/permits",
+        "/api/activity",  # (Y37; read only: no file, row or process)
+        "/api/activity/recent",
+        "/api/data/cards",  # (Y35)
+        "/api/data/manifests",
+        "/api/data/runs",
+        "/api/inference/by-backend",  # (Y36)
+        "/api/inference/by-candidate",
+        "/api/inference/by-release",
+        "/api/inference/explanations",
+        "/api/inference/job-summary",
         "/api/development/{loop}",  # (Y34)
         "/api/devmetrics/{digest}",  # (Y33)
         "/api/evaluations",

@@ -21,6 +21,7 @@
 make doctor PROFILE=lite
 make setup PROFILE=lite        # ネットワーク
 make fetch CASE=forecast         # ネットワーク：UCI から取得（約 1 MB）
+uv run factory data split --case forecast   # offline：生データを検査して分割し、manifest を書く（学習に必要）
 make check
 make smoke CASE=forecast
 ```
@@ -35,7 +36,7 @@ make smoke CASE=forecast
 
 **構築**
 
-> 型：このプロジェクトの作業ルールに従って、`forecast` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=forecast`、`make check`、`make smoke CASE=forecast` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。
+> 型：このプロジェクトの作業ルールに従って、`forecast` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=forecast`、`uv run factory data split --case forecast`、`make check`、`make smoke CASE=forecast` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。
 
 **学習から評価まで**
 

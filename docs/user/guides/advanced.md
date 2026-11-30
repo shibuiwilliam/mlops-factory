@@ -260,7 +260,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 型：「管理コンソールは別の端末で起動し（Claude Code には、起動の行に出る操作の主体、または Read-only の表示の確認だけを頼む）、止めるときは Ctrl-C。」
 
-**目的**：ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・pipeline・探索を見ます。停止・解除・取消・review の操作を、起動時に決まる操作の主体の権限で行えます。permit の発行・失効は、コンソールではなく CLI と審査画面（:8200）で行います。**状態の正本は台帳と証拠で、コンソールは表示と操作の入口にすぎません。**
+**目的**：ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・pipeline・探索を見ます。quick の実行、MLflow の記録、評価の報告、データと記録、実行の時系列も読めます（これらは読み取りだけです）。停止・解除・取消・review の操作を、起動時に決まる操作の主体の権限で行えます。permit の発行・失効は、コンソールではなく CLI と審査画面（:8200）で行います。**状態の正本は台帳と証拠で、コンソールは表示と操作の入口にすぎません。**
 
 > [!CAUTION]
 > **ログインはありません。閲覧も操作も認証なしです。** `127.0.0.1:8300` に届く、このMacの任意のプロセス（agent の `curl` を含む）が操作できます。安全な仕組みではなく、受け入れた限界です（[管理コンソールの手順書](console.md) の 3 章（操作の限界））。ポートを外へ転送しないでください。（開発者向け：[ADR-0073](../../dev/adr/0073-console-usability.md) の決定の記録 D-3）
@@ -292,7 +292,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 - 操作の主体の役割：停止・解除・取消は `model_operator` または `factory_admin`、review の保留・却下は `reviewer`。役割の表（`contracts/policy/operations.yaml`）は変えていません。
 - **`--role business_owner` で登録した actor は、コンソールの主体として解決されますが、5 つの操作はすべて 403 になります**（`business_owner` は permit の審査の役割です）。コンソールで操作するには、`model_operator`・`factory_admin`（停止・解除・取消）または `reviewer`（review）の人の actor を登録してください。
 
-**画面**：Getting Started、概要、ケース、モデル／候補、release／配備、推論、非同期 job（Inference jobs）、監視・人（Monitoring and review）、台帳、pipeline、探索、開発、操作（Operations）の 13 画面です。操作は「操作」の画面だけにあります。Project（ケース）と Model の選択は、画面の上部にあり、URL の問い合わせだけに保存されます。
+**画面**：ナビの順に、はじめに（Getting Started）、概要（Overview）、ケース（Cases）、モデル／候補（Models）、release／配備（Release）、推論（Inference）、監視・人（Monitoring and review）、台帳（Ledger）、操作（Operations）、pipeline（Pipelines）、探索（Search）、開発（Development）、非同期 job（Inference jobs）、クイック（Quick）、トラッキング（Tracking）、評価（Evaluations）、データとレポート（Data & Reports）、活動（Activity）の 18 画面です。操作は「操作」の画面だけにあります。Project（ケース）と Model の選択は、画面の上部にあり、URL の問い合わせだけに保存されます。クイックから活動までの 5 画面の使い方は、[管理コンソールの手順書の 4.9](console.md#49-開発実験推論の記録を読む)にあります。
 
 **表示する・表示しないもの**：
 
@@ -301,6 +301,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 | 状態、件数、digest、時間、RSS、停止・拒否の理由コード | SMS の本文、画像、顧客の履歴、評価のラベル |
 | 未測定の値（理由つき）。未測定を 0 と表示しない | 秘密、token |
 | 探索の dev 値（「楽観的」と常に表示） | 受入データ（holdout） |
+| quick の判定と値、記録された評価の判定、manifest の SHA-256 と件数 | データの行と特徴量の値、仮説の文、カードの本文、要求ごとの推論の記録 |
 
 **操作**：kill switch の停止と解除、job の取消、workflow の取消、review の保留・却下。操作の前に確認の段があり、確認の段の説明は操作ごとのチップで読めます。permit の発行・失効は、コンソールに無く、`uv run factory permit issue`・`uv run factory permit revoke`（CLI）と、`uv run factory permit serve` の審査画面（:8200）で行います。
 
@@ -454,7 +455,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 | console に人の actor が無い | `uv run factory console serve` | 0（閲覧のみで起動） | 起動の行に `READ-ONLY: no operating subject` と出る。操作の画面の部品は無効で、理由と直し方が出る | 操作したいなら `uv run factory permit actor-add --actor-id <id> --role <role>`（対話端末で）を実行し、`uv run factory console serve --as <id>` で起動し直す |
 | console の `--as` が未登録（または agent） | `uv run factory console serve --as <id>` | 4 | `subject_unknown`（または `subject_not_human`）。起動を拒否する | 登録済みの人の actor の id を指定する |
 | console の台帳が無い | `uv run factory console serve` | 4 | `ledger_missing`（台帳が無い）（△：コードの記述） | `make setup PROFILE=lite` を実行してから、もう一度 |
-| 取得していないデータ | `uv run factory pipeline run --case nlp` | 1 | `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist` | `make fetch CASE=nlp`（ネットワーク） |
+| 取得していないデータ | `uv run factory pipeline run --case nlp` | 1 | `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist` | `make fetch CASE=nlp`（ネットワーク）の後に `uv run factory data split --case nlp` |
 | `--case all` | `uv run factory pipeline run` に `--case all` を渡す | 1 | `pipeline request invalid: PipelineSpecError: case 'all' has no default params; give a params file` | 1 ケースずつ実行する（`--help` の `all` という表記は誤解を招く） |
 | booster の CLI 固定 | `uv run factory candidate freeze --case fraud --model xgboost --request-id <request-id> --reservation-id <reservation-id>` | 1 | `{"refused": "provenance_missing", ...}` | §3 の Python の呼出し |
 | 綴りの誤り | `make smoke CASE=foo` | 2 | `factory smoke --case foo is not implemented yet (planned in task U02–U06)`（未知のケースなのに未実装と出る） | ケースの綴りを直す |

@@ -27,7 +27,7 @@ from .build import (
     refused_measure,
 )
 from .models import CaseItem, ContractEntry, Measure, Reason
-from .scope import NONE, Selector
+from .scope import NONE, NOTE_DOCUMENTS, Selector
 
 EXPERIMENT_DOCS = ("experiment.v2", "experiment")  # the newest version first
 
@@ -154,13 +154,16 @@ def case_items(
     result: cand.ScanResult,
     src: Sources,
     sel: Selector = NONE,
+    *,
+    unread: bool = False,
 ) -> list[CaseItem]:
     """The case items; with a selection only the project's, and with a model only what belongs to that
     model: its comparison model, its candidates (newest, counted), and the current candidate when the
-    newest release serves it (else the current candidate is `not_recorded` with the note that says why)."""
+    newest release serves it (else the current candidate is `not_recorded` with the note that says why).
+    `unread`: a candidate document is not read, so which case it belongs to is not known and no case's count
+    or newest candidate is."""
     dash_sid = dash_source(src)
-    stores = [paths.lineage / "docs" / k for k in cand.KINDS]
-    store_present = any(d.is_dir() for d in stores)
+    store_present = cand.stored(paths)
     store_sid = src.book.file(
         _rel(paths, paths.lineage / "docs"),
         None,
@@ -229,7 +232,11 @@ def case_items(
         mine = [
             r for r in result.records if r.case == case and (sel.model is None or r.model_id == sel.model)
         ]
-        if sel.model is not None and result.truncated:  # the model's newest may be unread
+        if unread:  # the newest may be the document that is not read
+            newest_candidate = refused_measure(
+                "newest_candidate", "unreadable", "digest", [store_sid], note=NOTE_DOCUMENTS, src=src
+            )
+        elif sel.model is not None and result.truncated:  # the model's newest may be unread
             newest_candidate = missing_value(
                 "newest_candidate",
                 "unavailable",
@@ -246,7 +253,11 @@ def case_items(
             newest_candidate = missing_value(
                 "newest_candidate", "not_measured", "digest", [store_sid], src, note="no candidate frozen"
             )
-        if store_present and result.truncated:  # a case's size is only known from the documents read
+        if unread:
+            candidate_count = refused_measure(
+                "candidate_count", "unreadable", "count", [store_sid], note=NOTE_DOCUMENTS, src=src
+            )
+        elif store_present and result.truncated:  # a case's size is only known from the documents read
             candidate_count = missing_value(
                 "candidate_count",
                 "unavailable",

@@ -89,6 +89,8 @@ export const SCREEN_NOTES: Readonly<Record<string, ScreenNote>> = {
   "/quick": { group: "develop", purpose: "gettingStarted.screen.quick" },
   "/tracking": { group: "develop", purpose: "gettingStarted.screen.tracking" },
   "/evaluations": { group: "develop", purpose: "gettingStarted.screen.evaluations" },
+  "/data": { group: "develop", purpose: "gettingStarted.screen.data" },
+  "/activity": { group: "develop", purpose: "gettingStarted.screen.activity" },
 };
 
 export interface Step {

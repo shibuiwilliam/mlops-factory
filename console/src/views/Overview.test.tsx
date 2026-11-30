@@ -87,7 +87,8 @@ describe("Overview", () => {
     const asOf = await screen.findAllByText(
       (_, element) => element?.tagName === "SPAN" && /^as of 2026-11-21 07:30:00 \(UTC\)$/.test(element.textContent),
     );
-    expect(asOf).toHaveLength(2);
+    // the overview, the budget and (Y37) the recent runs and experiments are each read and dated on their own
+    expect(asOf).toHaveLength(3);
     expect(screen.getByText(/ledger busy/)).toBeTruthy();
     expect(screen.getByText(/ledger: not present/)).toBeTruthy();
     expect(screen.getByText(/replay project/)).toBeTruthy();

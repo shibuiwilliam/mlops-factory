@@ -287,6 +287,7 @@ flowchart TB
 
 - 台帳（`.factory/control.sqlite`）が、予算、承認、状態、監査の**正本**です。Temporal の履歴は実行の記録で、監査の正本ではありません。
 - 管理コンソール（`factory console serve` で起動し、`http://127.0.0.1:8300` を開く）は、主に状態を見る画面です。ログインなしで、停止・解除、ジョブと workflow の取消、review の保留・却下も操作できます。ただし、起動時に操作者が解決できた場合だけです。解決できない場合は閲覧だけで起動し、操作はすべて 403 で拒否されます（6.3 を見てください）。コンソールに permit の発行や失効はありません。
+- コンソールでは、quick の実行、MLflow の実験と run、評価の報告と受付の行、データの manifest とカード、推論の内訳、記録された実行の時系列も読めます。これらは読み取りだけで、コンソールから学習・探索・quick・バッチは始めません（[管理コンソールの手順書](docs/user/guides/console.md)の 4 章）。
 - 証拠を消すと、あとから検証できなくなります。`.factory/` の削除は、検証用の環境を捨てるときだけにしてください（[ケース別の手順書の削除の章](docs/user/guides/cases/README.md)）。
 
 ## 5 6つのケース
@@ -311,7 +312,7 @@ flowchart TB
 
 ケースごとの手順は、[ケース別の手順書](docs/user/guides/cases/README.md) と、各ケースの手順書（[anomaly](docs/user/guides/cases/anomaly.md)、[fraud](docs/user/guides/cases/fraud.md)、[forecast](docs/user/guides/cases/forecast.md)、[recommendation](docs/user/guides/cases/recommendation.md)、[vision](docs/user/guides/cases/vision.md)、[nlp](docs/user/guides/cases/nlp.md)）にあります。
 
-表形式データの素早い検証（quick）は、この 6 ケースとは別の砂場です。手元の CSV の目的変数を、ベースラインと比べて dev の評価として見ます。受入評価、permit、配備には接続しません（[quick の手順書](docs/user/guides/quick-modeling.md)）。
+表形式データの素早い検証（quick）は、この 6 ケースとは別の砂場です。手元の CSV の目的変数を、ベースラインと比べて dev の評価として見ます。受入評価、permit、配備には接続しません（[quick の手順書](docs/user/guides/quick-modeling.md)）。実行の一覧と詳細は、管理コンソールでも読めます。
 
 ## 6 できないこと・確認していないこと
 
@@ -335,6 +336,7 @@ flowchart TB
 - **Claude Code の応答。** この文書の依頼の型は、書き方の例です。実際の Claude Code の応答は、確認していません。
 - **ブラウザの確認。** 管理コンソールの実ブラウザの確認は chromium だけです。Firefox と WebKit は未確認です。
 - **日本語の訳。** 管理コンソールの英語と日本語の表示は、機械的な検査を通しています。訳文の自然さは、人が確認する項目です。
+- **コンソールの記録の画面。** quick、トラッキング、評価、データとレポート、活動の画面は、利用者の実データでの表示を確かめていません。
 
 ### 6.3 制約として知っておくこと
 
@@ -354,7 +356,7 @@ flowchart TB
 - [サンプルを動かす](docs/user/guides/samples.md)：6 ケースの小さな確認と、結果の読み方。
 - [ケース別の手順書](docs/user/guides/cases/README.md)：構築、学習、評価、配備、停止、削除の手順。
 - [応用](docs/user/guides/advanced.md)：探索、実験ループ、バッチ推論、非同期の推論。
-- [管理コンソール](docs/user/guides/console.md)：画面の見方、英語と日本語の切替。
+- [管理コンソール](docs/user/guides/console.md)：画面の見方、開発・実験・推論の記録の読み方、英語と日本語の切替。
 - [探索（Optuna）](docs/user/guides/tuning.md)：パラメータ探索の使い方と、楽観的な値の読み方。
 - [表形式データの素早い検証（quick）](docs/user/guides/quick-modeling.md)：手元の表で目的変数を素早く見る dev の評価。6 ケースとは別です。
 - [運用の runbook](docs/user/runbooks/operations.md)：承認、配備の切替と rollback、停止と復旧。

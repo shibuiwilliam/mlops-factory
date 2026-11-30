@@ -62,6 +62,8 @@ SCREENS = (
     "Quick",
     "Tracking",
     "Evaluations",
+    "Data & Reports",
+    "Activity",
 )
 WRITE_METHODS = (
     "stopKillSwitch",

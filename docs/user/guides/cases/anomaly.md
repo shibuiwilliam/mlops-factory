@@ -21,6 +21,7 @@
 make doctor PROFILE=lite
 make setup PROFILE=lite        # ネットワーク
 make fetch CASE=anomaly         # ネットワーク：UCI から取得（約 1 MB）
+uv run factory data split --case anomaly   # offline：生データを検査して分割し、manifest を書く（学習に必要）
 make check
 make smoke CASE=anomaly
 ```
@@ -35,7 +36,7 @@ make smoke CASE=anomaly
 
 **構築**
 
-> 型：このプロジェクトの作業ルールに従って、`anomaly` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=anomaly`、`make check`、`make smoke CASE=anomaly` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。データ行は会話に出さず、EDA の報告と manifest だけを読むこと。
+> 型：このプロジェクトの作業ルールに従って、`anomaly` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=anomaly`、`uv run factory data split --case anomaly`、`make check`、`make smoke CASE=anomaly` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。データ行は会話に出さず、EDA の報告と manifest だけを読むこと。
 
 **学習から評価まで**
 

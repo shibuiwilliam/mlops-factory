@@ -1,0 +1,128 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y36",
+  "kind": "verify",
+  "task_spec_digest": "sha256:c80c556f45395f7419a13a86be6801dbfc5dba83182d0980e8ba60d4bf612299",
+  "source_digest": "sha256:6bebc442c71bb5d660ac025b1d3e267208204b0c504a3450fd2a8c896bf33977",
+  "code_digest": "sha256:2f427caa9e1a5fd8615cfbbbe073cc83b84c99463502ea93f179f50cbe609525",
+  "git_head": "649c4b0188474665e28c0b3b12464446af44033d",
+  "git_dirty": true,
+  "started_at": "2026-11-30T09:22:48.889240Z",
+  "ended_at": "2026-11-30T09:30:20.597592Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y36_inference_supplement.py",
+        "tests/unit/test_y02_readmodels.py",
+        "tests/unit/test_y04_views.py",
+        "tests/unit/test_y13_glossary_sources.py",
+        "tests/unit/test_y13_info_chips.py",
+        "tests/unit/test_y14_project_scope.py",
+        "tests/unit/test_y17_chart_placement.py",
+        "tests/unit/test_y18_resource_links.py",
+        "tests/unit/test_y19_getting_started.py",
+        "tests/unit/test_y26_view_texts.py",
+        "tests/unit/test_y27_getting_started_i18n.py",
+        "tests/unit/test_y27_glossary_en.py",
+        "tests/unit/test_y29_view_texts.py",
+        "tests/unit/test_k07_m9_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpxh2thjzo/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 370.458,
+      "log_ref": ".factory/evidence/Y36/logs/20261130T092248889240-c0837a6c-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 80.42,
+      "log_ref": ".factory/evidence/Y36/logs/20261130T092248889240-c0837a6c-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y36-S1",
+      "status": "pass",
+      "tests_matched": 162,
+      "tests_passed": 162,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y36-S2",
+      "status": "pass",
+      "tests_matched": 162,
+      "tests_passed": 162,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y35": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 451.515,
+    "cpu_seconds": 1698.601,
+    "tests": 990.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y36_inference_supplement.py",
+        "tests/unit/test_y02_readmodels.py",
+        "tests/unit/test_y04_views.py",
+        "tests/unit/test_y13_glossary_sources.py",
+        "tests/unit/test_y13_info_chips.py",
+        "tests/unit/test_y14_project_scope.py",
+        "tests/unit/test_y17_chart_placement.py",
+        "tests/unit/test_y18_resource_links.py",
+        "tests/unit/test_y19_getting_started.py",
+        "tests/unit/test_y26_view_texts.py",
+        "tests/unit/test_y27_getting_started_i18n.py",
+        "tests/unit/test_y27_glossary_en.py",
+        "tests/unit/test_y29_view_texts.py",
+        "tests/unit/test_k07_m9_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_y36_inference_supplement.py",
+        "tests/unit/test_y02_readmodels.py",
+        "tests/unit/test_y04_views.py",
+        "tests/unit/test_y13_glossary_sources.py",
+        "tests/unit/test_y13_info_chips.py",
+        "tests/unit/test_y14_project_scope.py",
+        "tests/unit/test_y17_chart_placement.py",
+        "tests/unit/test_y18_resource_links.py",
+        "tests/unit/test_y19_getting_started.py",
+        "tests/unit/test_y26_view_texts.py",
+        "tests/unit/test_y27_getting_started_i18n.py",
+        "tests/unit/test_y27_glossary_en.py",
+        "tests/unit/test_y29_view_texts.py",
+        "tests/unit/test_k07_m9_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y36/verify-20261130T093020597592Z-4c3a7208.json"
+}

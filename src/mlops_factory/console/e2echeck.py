@@ -20,7 +20,9 @@ What it runs, with no network (every address is `127.0.0.1`):
    disk), `m9` (what M9 added, point by point: Project selection, chips, charts, number and time formats, the
    light theme, resource links, Getting Started, one real write) and `m9-self` (those checks run on pages that
    are broken on purpose, to show each can fail: Y23). There is no sign-in in any of them (Y22);
-5. a scan of everything the browser rendered and of the console processes' output for the canaries and
+5. then the M12 records are added to the same project (`plant_m12`, `e2efixture`), a console is started over
+   it again and `m12` runs: every screen M12 added or extended, its links, and that it only reads (Y38);
+6. a scan of everything the browser rendered and of the console processes' output for the canaries and
    the actor tokens (`scan_texts`).
 
 A pass means every spec ran and passed (a skipped or missing spec fails) and the scan found nothing.
@@ -94,6 +96,8 @@ from .webcheck import (
 if TYPE_CHECKING:
     from mlops_factory.paths import FactoryPaths
 
+    from .e2efixture import M12Data
+
 LOOPBACK = "127.0.0.1"
 CASE = "anomaly"
 OPERATOR = "operator"  # the fixture's human whose role the policy lets stop and cancel: the console's `--as`
@@ -110,6 +114,32 @@ SPECS: tuple[str, ...] = (
     "m10.spec.ts",
     "m10-security.spec.ts",
     "m10-self.spec.ts",
+    "m12.spec.ts",
+)
+# The specs of M12 (Y38): they run after the other specs, over the same project with the M12 records added
+# (`plant_m12`) and a console started after that, so what the earlier specs expect of the project is
+# unchanged.
+M12_SPECS: tuple[str, ...] = ("m12.spec.ts",)
+# the screens M12 added or extended that `m12.spec.ts` renders and dumps (a test compares them with the spec)
+M12_SCREENS: tuple[str, ...] = (
+    "/",
+    "/quick",
+    "/tracking",
+    "/evaluations",
+    "/development",
+    "/data",
+    "/inference",
+    "/async-jobs",
+    "/search",
+    "/activity",
+)
+M12_DETAILS: tuple[str, ...] = (
+    "/quick/:run",
+    "/tracking/:experiment",
+    "/tracking/runs/:run",
+    "/evaluations/:report",
+    "/development/:loop",
+    "/models/:digest",
 )
 EXIT_CODES: dict[str, int] = {
     **WEBCHECK_EXIT_CODES,
@@ -174,7 +204,12 @@ SCAN_ROLES: tuple[str, ...] = ("operator", "read_only")
 # the candidate pages (`/models/sha256:...`) each role's browser must have shown
 CANDIDATE_PAGES = 3
 # the specs that write page dumps (`dom/<spec>-<n>-<role>.json`) and the roles each renders
-DUMP_SPECS: dict[str, tuple[str, ...]] = {"scan": SCAN_ROLES, "open": SCAN_ROLES, "m9": ("operator",)}
+DUMP_SPECS: dict[str, tuple[str, ...]] = {
+    "scan": SCAN_ROLES,
+    "open": SCAN_ROLES,
+    "m9": ("operator",),
+    "m12": ("operator",),
+}
 # the pages that are not navigation views: an unknown route, the operations screen in its confirmation step
 # (the operating console) and the operations screen of the read-only console, shown disabled (`open.spec.ts`)
 NOT_FOUND_ROUTE = "/no-such-view"
@@ -218,6 +253,7 @@ NET_LABELS: dict[str, tuple[str, ...]] = {
     "m10.spec.ts": tuple(f"m10-{point}" for point in M10_POINTS),
     "m10-security.spec.ts": tuple(f"m10s-{point}" for point in M10_SECURITY_POINTS),
     "m10-self.spec.ts": (),  # (checks of the checks, on pages the test writes: no console network to record)
+    "m12.spec.ts": ("m12-screens", "m12-links", "m12-controls"),
 }
 NET_RECORDS = sum(len(labels) for labels in NET_LABELS.values())
 # a Playwright annotation that turns a failing or skipped test into an "expected" one in the report
@@ -287,6 +323,7 @@ class FixtureProject:
     quick_run: str = ""  # the id of the planted quick modeling run (Y31)
     tracking_experiment: str = ""  # the planted MLflow experiment and run (Y32)
     tracking_run: str = ""
+    planted: dict[str, str] = field(default_factory=dict)  # the canaries `plant_m12` added
 
     @property
     def root(self) -> Path:
@@ -304,6 +341,7 @@ class FixtureProject:
         out.update(GENERIC_FORBIDDEN)
         out["path:project"] = str(self.paths.root)
         out["path:project_parent"] = str(self.paths.root.parent)
+        out.update(self.planted)
         return out
 
 
@@ -1093,6 +1131,16 @@ def build_fixture_project(dest: Path, *, template: Any = None, kill_switch: bool
     )
 
 
+def plant_m12(project: FixtureProject) -> M12Data:
+    """Add the M12 records (`e2efixture`) to a fixture project, and their canaries to what the scans look for.
+    A console that reads them is started after this."""
+    from . import e2efixture
+
+    data = e2efixture.add_m12_data(project.paths, project.release_candidate, project.release_id)
+    project.planted.update(e2efixture.secrets())
+    return data
+
+
 # --------------------------------------------------------------------------------------- the console process
 
 
@@ -1741,6 +1789,8 @@ def required_dumps(console_dir: Path, specs: tuple[str, ...] = SPECS) -> dict[tu
                 need[(spec, role)] = DumpNeed(frozenset({LOCKED_OPERATIONS}), candidates=0)
             elif spec == "open":
                 need[(spec, role)] = DumpNeed(views | {CONFIRMATION_STEP})
+            elif spec == "m12":  # the screens of M12 and one pattern per kind of detail screen
+                need[(spec, role)] = DumpNeed(frozenset((*M12_SCREENS, *M12_DETAILS)), candidates=0)
             elif spec == "m9":  # every view and the screens under a Project; no candidate pages
                 need[(spec, role)] = DumpNeed(
                     frozenset((*nav_routes(console_dir), *M9_PROJECT_ROUTES)), candidates=0
@@ -1931,6 +1981,51 @@ def start_console(
     raise RuntimeError(f"no free port was kept for the {name} console: {last}")
 
 
+def _browser_run(
+    report: E2EReport,
+    console_dir: Path,
+    project: FixtureProject,
+    out_dir: Path,
+    specs: tuple[str, ...],
+    *,
+    console: ConsoleProcess,
+    read_only: ConsoleProcess,
+    base_env: Mapping[str, str],
+    timeout_s: float,
+    logs: Mapping[str, ConsoleProcess],
+) -> None:
+    """One browser run of `specs`, and the scan of what it rendered, saw and made the consoles in `logs`
+    print; the results and the problems are added to `report`."""
+    run = run_playwright(
+        console_dir,
+        base_url=console.base_url,
+        tokens=project.tokens,
+        out_dir=out_dir,
+        specs=specs,
+        base_env=base_env,
+        timeout_s=timeout_s,
+        secrets=project.secrets(),
+        read_only_base_url=read_only.base_url,
+    )
+    report.results += run.results
+    found = run.problems(specs)
+    if found:
+        report.output_tail = _tail(run.output)
+    report.problems += found
+    texts = {
+        **read_dumps(out_dir),
+        **read_i18n_dumps(out_dir),
+        **read_network(out_dir),
+        **{name: process.raw_output() for name, process in logs.items()},
+    }
+    report.problems += scan_texts(texts, project.secrets())
+    report.problems += dump_problems(out_dir, required=required_dumps(console_dir, specs))
+    report.problems += i18n_problems(out_dir)
+    report.problems += i18n_screen_problems(out_dir, required_i18n(console_dir, specs))
+    labels = net_labels(specs)
+    report.problems += network_problems(out_dir, minimum_files=len(labels), labels=labels)
+
+
 def run_console_e2e(
     console_dir: Path, *, base_env: Mapping[str, str] | None = None, timeout_s: float = 600.0
 ) -> E2EReport:
@@ -1952,7 +2047,6 @@ def run_console_e2e(
             report.refusal = stack
             return report
         project, console = stack
-        out_dir = work / "playwright"
         read_only: ConsoleProcess | None = None
         try:
             try:
@@ -1965,34 +2059,40 @@ def run_console_e2e(
                 )
                 return report
             mark = time.monotonic()
-            run = run_playwright(
+            first = tuple(name for name in SPECS if name not in M12_SPECS)
+            _browser_run(
+                report,
                 console_dir,
-                base_url=console.base_url,
-                tokens=project.tokens,
-                out_dir=out_dir,
+                project,
+                work / "playwright",
+                first,
+                console=console,
+                read_only=read_only,
                 base_env=base,
                 timeout_s=timeout_s,
-                secrets=project.secrets(),
-                read_only_base_url=read_only.base_url,
+                logs={"console.log": console, "console-read-only.log": read_only},
             )
+            # the second run: the M12 records are added to the project and a console started after that
+            console.stop()
+            try:
+                plant_m12(project)
+                console = start_console(project, work, name="console-m12")
+            except Exception as exc:  # noqa: BLE001 - reported with its type, never its text
+                report.problems.append(f"the M12 records or their console failed ({type(exc).__name__})")
+            else:
+                _browser_run(
+                    report,
+                    console_dir,
+                    project,
+                    work / "playwright-m12",
+                    M12_SPECS,
+                    console=console,
+                    read_only=read_only,
+                    base_env=base,
+                    timeout_s=timeout_s,
+                    logs={"console-m12.log": console},
+                )
             report.seconds["playwright"] = time.monotonic() - mark
-            report.results = run.results
-            report.problems += run.problems(SPECS)
-            if report.problems:
-                report.output_tail = _tail(run.output)
-            forbidden = project.secrets()
-            texts = {
-                **read_dumps(out_dir),
-                **read_i18n_dumps(out_dir),
-                **read_network(out_dir),
-                "console.log": console.raw_output(),
-                "console-read-only.log": read_only.raw_output(),
-            }
-            report.problems += scan_texts(texts, forbidden)
-            report.problems += dump_problems(out_dir, required=required_dumps(console_dir, SPECS))
-            report.problems += i18n_problems(out_dir)
-            report.problems += i18n_screen_problems(out_dir, required_i18n(console_dir, SPECS))
-            report.problems += network_problems(out_dir, minimum_files=NET_RECORDS, labels=net_labels(SPECS))
         finally:
             if read_only is not None:
                 read_only.stop()

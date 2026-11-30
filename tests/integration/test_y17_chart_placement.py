@@ -86,6 +86,7 @@ MARKERS = {
     "loop-trials",  # (Y34)
     "async-status",
     "inference-latency",
+    "inference-group-latency",  # (Y36) the successful responses of each breakdown of the Inference screen
 }
 
 
@@ -929,17 +930,21 @@ def test_the_api_has_no_series_that_the_inventory_says_it_lacks(recording: dict[
     assert found == [], (
         found
     )  # `metric` is the name of a measure; its values are the registry's, not a dev metric
-    metrics = {m["metric"] for a in answers.values() if a["status"] == 200 for m in _measures(a["body"])}
-    assert not [
-        m
-        for m in metrics
+    metrics = {
+        (m["metric"], k) for k, a in answers.items() if a["status"] == 200 for m in _measures(a["body"])
+    }
+    # (Y34) the recorded dev values of one experiment loop: exactly these names, and only in the answer of that
+    # loop's own screen, which draws them as tables, never a charted series (NO_CHART_FOR.LoopDetail)
+    of_one_loop = {"loop_dev_value", "loop_dev_lower_bound", "loop_dev_upper_bound", "loop_dev_row_count"}
+    one_loop = re.compile(r"GET /api/development/exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}\|\|")
+    assert {m for m, k in metrics if one_loop.fullmatch(k)} >= of_one_loop  # the exception is in use
+    assert not sorted(
+        (m, k)
+        for m, k in metrics
         if re.search(r"dev|interval|ci_|weight|slot", m)
-        and m != "dev_objective_value"
-        and m != "best_dev_value"
-        # (Y34) the recorded dev values of one experiment loop, on its own screen: tables, never a charted series
-        # (NO_CHART_FOR.LoopDetail)
-        and not m.startswith("loop_dev_")
-    ], metrics
+        and m not in ("dev_objective_value", "best_dev_value")
+        and not (m in of_one_loop and one_loop.fullmatch(k))
+    )
     routes = [
         r for k, a in answers.items() if k.startswith("GET /api/releases|") for r in a["body"]["routes"]
     ]

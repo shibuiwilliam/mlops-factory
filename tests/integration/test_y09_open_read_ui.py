@@ -357,7 +357,7 @@ def test_every_read_the_frontend_makes_is_200_with_no_login_and_validates_in_the
     assert report["exit_code"] == 0
     assert any("GET /api/me names the operating actor" in n for n in names)
     assert any("every read of the typed client validates the real answer" in n for n in names)
-    assert sum("is shown with no login, the open-operations bar and no canary" in n for n in names) == 16
+    assert sum("is shown with no login, the open-operations bar and no canary" in n for n in names) == 18
     assert any("the operations are enabled on the real answers" in n for n in names)
 
 

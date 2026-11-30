@@ -121,15 +121,28 @@ def read_regular_file(path: Path, limit: int = MAX_FILE_BYTES) -> bytes | None:
     return data if len(data) <= limit else None
 
 
+def _plain_sidecars(path: Path) -> bool:
+    """Whether every journal file that is beside the database is a plain file (not a link, not a pipe)."""
+    for suffix in ("-journal", "-wal", "-shm"):
+        try:
+            mode = path.with_name(path.name + suffix).lstat().st_mode
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(mode):
+            return False
+    return True
+
+
 @contextlib.contextmanager
 def open_sqlite_ro(path: Path) -> Iterator[sqlite3.Connection | None]:
-    """A read-only connection to an SQLite file that exists, or None (missing, not a file, a symlink, not
-    SQLite, locked). No table is created, migrated or written; for a WAL database SQLite itself may make the
-    `-wal` and `-shm` sidecars of any reader (harmless; the main file is not changed)."""
+    """A read-only connection to an SQLite file that exists, or None (missing, not a file, a symlink, a
+    journal file beside it that is not a plain file, not SQLite, locked). No table is created, migrated or
+    written; for a WAL database SQLite itself may make the `-wal` and `-shm` sidecars of any reader
+    (harmless; the main file is not changed)."""
     conn: sqlite3.Connection | None = None
     try:
         st = path.lstat()
-        if stat.S_ISREG(st.st_mode) and not stat.S_ISLNK(st.st_mode):
+        if stat.S_ISREG(st.st_mode) and not stat.S_ISLNK(st.st_mode) and _plain_sidecars(path):
             with path.open("rb") as fh:
                 head = fh.read(len(SQLITE_MAGIC))
             if head == SQLITE_MAGIC:

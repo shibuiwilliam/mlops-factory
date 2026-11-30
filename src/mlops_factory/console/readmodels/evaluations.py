@@ -79,7 +79,6 @@ NOTE_ACCEPTANCE = "acceptance evaluation value: computed by the evaluator on the
 NOTE_UNBACKED = "recorded value of a report that no matching ledger row backs: who computed it is not known"
 NOTE_HOOK = "recorded value of a report that records a test hook: not current acceptance evidence"
 VALUE_NOTES = {"ledger_backed": NOTE_ACCEPTANCE, "not_backed": NOTE_UNBACKED, "test_hook": NOTE_HOOK}
-NOTE_DOCUMENTS = "the candidate documents cannot be read"
 NOTE_NO_VALUE = "the evaluation report holds no value"
 NOTE_UNREADABLE = "the table or the ledger cannot be read"
 
@@ -276,7 +275,7 @@ class Candidates:
     def __init__(self, rm: ReadModels) -> None:
         self.rm = rm
         self.records: dict[str, cand.CandidateRecord] = {}
-        self.cut, self.failed = False, True
+        self.cut, self.failed, self.unlisted = False, True, False
         self.access = cand.access(rm.paths)
         if self.access.refused:  # a link or a non-directory on the way to the documents: none of them is read
             return
@@ -285,7 +284,7 @@ class Candidates:
         except Exception:  # noqa: BLE001 - the documents cannot be scanned: nothing is attributed
             return
         self.records = {r.digest: r for r in result.records}
-        self.cut, self.failed = result.truncated, False
+        self.cut, self.failed, self.unlisted = result.truncated, False, result.unlisted
 
     def get(self, digest: str) -> tuple[cand.CandidateRecord | None, str]:
         """(the record, its state: verified, digest_mismatch, unreadable, not_found or not_read). A
@@ -300,7 +299,7 @@ class Candidates:
             return record, record.integrity
         if self.access.refused or digest in self.access.odd:
             return None, "not_read"
-        if self.access.failed:  # it may be in the directory that cannot be read
+        if self.access.failed or self.unlisted:  # it may be in the directory that cannot be read
             return None, "unreadable"
         return None, "not_read" if self.failed else "not_found"
 
@@ -710,7 +709,7 @@ def reports(rm: ReadModels, q: em.EvaluationsQuery) -> em.EvaluationReportsRespo
 
 def intakes(rm: ReadModels, q: em.EvaluationsQuery) -> em.EvaluationIntakesResponse:
     src = Sources()
-    sel = select(rm, q, guard_documents=True)
+    sel = select(rm, q)
     tsid = src.book.rows("evaluation_intake")
     src.use([tsid])
     items: list[em.EvaluationIntakeItem] | None = None
@@ -736,9 +735,7 @@ def intakes(rm: ReadModels, q: em.EvaluationsQuery) -> em.EvaluationIntakesRespo
         total_m = (
             measured_value("total", total or 0, "count", [tsid], src)
             if sel.complete
-            else missing_value(
-                "total", "unavailable", "count", [tsid], src, note=NOTE_DOCUMENTS if sel.unreadable else CUT
-            )
+            else missing_value("total", "unavailable", "count", [tsid], src, note=sel.why_incomplete)
         )
         refused = count_of("refused", sum(bool(i.refused_fields) for i in items), tsid, src)
     return em.EvaluationIntakesResponse(
@@ -901,6 +898,8 @@ def candidate_dev_metrics(rm: ReadModels, digest: str) -> em.CandidateDevMetrics
     if ok and run is None:
         reason = "no_run_recorded"
     elif ok and run is not None and _RUN_ID.fullmatch(run) is None:
+        reason = "run_id_unusable"
+    if ok and "mlflow_run" in record.invalid:  # a run id is recorded and is no text: never "none recorded"
         reason = "run_id_unusable"
     if reason is not None or run is None:
         return em.CandidateDevMetricsResponse(

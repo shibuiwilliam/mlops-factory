@@ -297,10 +297,10 @@ def test_every_screen_was_read_in_both_languages_and_holds_the_right_words(visit
     clean_apart_from_point_2(visit.run)
     out = visit.run.out_dir
     required = e2e.required_i18n(CONSOLE, ("m10.spec.ts",))
-    assert required == {("m10", "en"): 37, ("m10", "ja"): 37}, required  # (Y34: the loop screen)
+    assert required == {("m10", "en"): 39, ("m10", "ja"): 39}, required  # (Y37: Activity)
     assert e2e.i18n_screen_problems(out, required) == []
     pages = i18n_pages(visit)
-    assert len(pages) == 74
+    assert len(pages) == 78  # (39 per language; Y37 added the Activity view)
     by_lang = {lang: [p for p in pages if p["lang"] == lang] for lang in ("en", "ja")}
     # the two languages read the same screens
     assert sorted(p["route"] for p in by_lang["en"]) == sorted(p["route"] for p in by_lang["ja"])

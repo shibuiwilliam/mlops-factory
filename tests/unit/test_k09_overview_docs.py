@@ -1098,6 +1098,7 @@ CHAPTER_WORDS: dict[tuple[str, int], str] = {
     ("15-orchestration-and-tuning", 7): "owner_dead",
     ("17-management-console", 4): "policy",
     ("17-management-console", 6): "curl",
+    ("17-management-console", 8): "`mlflow` は import しない",
 }
 
 

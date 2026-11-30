@@ -28,4 +28,6 @@ export const shell: Record<keyof typeof english, string> = {
   "shell.nav.quick": "クイック",
   "shell.nav.tracking": "トラッキング",
   "shell.nav.evaluations": "評価",
+  "shell.nav.data": "データとレポート",
+  "shell.nav.activity": "活動",
 };

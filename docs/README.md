@@ -14,9 +14,10 @@
 4. [ケース別の手順書](user/guides/cases/README.md)：6ケースの構築・学習・評価・実行・停止・削除（Claude Code 併用）。
 5. [応用](user/guides/advanced.md)：探索、実験ループ、バッチ推論、非同期の推論、管理コンソール。
 6. [表形式データの素早い検証（quick）](user/guides/quick-modeling.md)：手元の CSV の目的変数を、dev の評価として素早く見る。6 ケースとは別の砂場です。
-7. [運用のrunbook](user/runbooks/operations.md)：起動・停止・再開・rollback・人の承認・kill switch・復旧。ほかのrunbookは`docs/user/runbooks/`。
-8. [Data Card](user/cards/data/)：ケースごとのデータの出典・分割・EDAの要約。
-9. 結果と限界（開発者向けの記録）：[M7 の結果](dev/report/m7-results.md)、[実機確認の記録](dev/report/m7-usage-check.md)、[検証報告](dev/report/verification-report.md)（M5）、[ADR-0065](dev/adr/0065-m5-results.md)（M5）。
+7. [管理コンソール](user/guides/console.md)：状態の閲覧に加えて、quick・MLflow の記録・評価の報告・データと記録・推論・実行の時系列を読む。
+8. [運用のrunbook](user/runbooks/operations.md)：起動・停止・再開・rollback・人の承認・kill switch・復旧。ほかのrunbookは`docs/user/runbooks/`。
+9. [Data Card](user/cards/data/)：ケースごとのデータの出典・分割・EDAの要約。
+10. 結果と限界（開発者向けの記録）：[M7 の結果](dev/report/m7-results.md)、[実機確認の記録](dev/report/m7-usage-check.md)、[検証報告](dev/report/verification-report.md)（M5）、[ADR-0065](dev/adr/0065-m5-results.md)（M5）。
 
 ## 開発者
 
@@ -24,9 +25,9 @@
 
 1. [DEVELOPMENT.md](../DEVELOPMENT.md)：開発者向けREADME（入口）。タスクの`verify`→`done`、検査の階層、並列開発、コードと資料の地図。
 2. [CLAUDE.md](../CLAUDE.md)：常に守る開発契約（Claude Codeがルートから読む）。
-3. [PLAN.md](dev/PLAN.md)：計画の索引。[タスク一覧](dev/plan/status.md)（生成物）、[M7の計画](dev/plan/m7.md)、[M11の計画](dev/plan/m11.md)（quick）。
+3. [PLAN.md](dev/PLAN.md)：計画の索引。[タスク一覧](dev/plan/status.md)（生成物）、[M7の計画](dev/plan/m7.md)、[M11の計画](dev/plan/m11.md)（quick）、[M12の計画](dev/plan/m12.md)（コンソールの記録の表示）。
 4. [最新の引継ぎ](dev/handoff/)：状態・未解決・次の操作。
-5. [ADR](dev/adr/)・[開発のrunbook](dev/runbooks/parallel-development.md)・調査（`docs/dev/research/REPORT.md`、設計の根拠）。
+5. [ADR](dev/adr/)・[開発のrunbook](dev/runbooks/parallel-development.md)・[調査](dev/research/README.md)（設計の根拠。調査レポートは非公開）。
 
 ## 両方が参照する
 

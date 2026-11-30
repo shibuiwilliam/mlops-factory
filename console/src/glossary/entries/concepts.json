@@ -608,7 +608,7 @@
   },
   "concept.unfiltered_candidate_scan": {
     "term": "candidate_scan",
-    "meaning": "候補ファイルの走査が上限で打ち切られたため、Modelでの絞り込みが不完全かもしれないことを示す語。",
+    "meaning": "候補ファイルの走査が上限で打ち切られたか、読めない候補ファイルがあるため、Modelでの絞り込みや候補の数が不完全かもしれないことを示す語。",
     "reading": "走査できた候補だけで絞っている。その集合から作れない合計は、測っていないと示される。",
     "caution": "表示の候補が、そのモデルの候補のすべてとは限らない。",
     "source": {
@@ -1181,6 +1181,116 @@
     "source": {
       "doc": "docs/design/17-management-console.md",
       "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "concept.data_manifests": {
+    "term": "Data manifest",
+    "meaning": "取得・生成・分割したデータごとの記録。出典、ライセンス、fileのSHA-256、件数を持つ。",
+    "reading": "file名の順に並ぶ。manifestの契約を満たさないものと、拒否したfileは区別して示す。",
+    "caution": "fileのSHA-256はmanifestに記録された値で、コンソールはデータのfileを開いて照合しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "concept.report_cards": {
+    "term": "Data Card and Model Card",
+    "meaning": "データとモデルの説明を書いたテキストのfile。置き場所はデータの分割、レポートのコマンド、ローカルのレポートの3つ。",
+    "reading": "画面は、あるかどうか、題名の形、節の見出し、名指しする候補のdigest、fileのdigestと大きさを示す。本文は示さない。",
+    "caution": "見出しがあることは、その節の中身が正しいことを意味しない。fileは書き換えられる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "concept.local_model_cards": {
+    "term": "Local Model Card",
+    "meaning": "候補ごとに、このプロジェクトのレポートのディレクトリに書かれたModel Card。",
+    "reading": "ケースごとに新しい順で一部を一覧にし、一覧にしない数とカードの名前でないfileの数を示す。",
+    "caution": "file名の候補の指定とカードの中の指定は、別々の記録で、違えば画面に示す。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "concept.case_run_records": {
+    "term": "Case run records",
+    "meaning": "report case と report replay のコマンドが制御台帳に残す、手順ごとの実行の記録。",
+    "reading": "ケースとprofileごとに、手順の状態と、成功の記録がある手順の数を示す。",
+    "caution": "factory smoke と factory demo を直接実行しても手順の記録は残らない。手順の記録が無いことは、直接の実行が無いことを意味しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "concept.inference_groups": {
+    "term": "Inference breakdown",
+    "meaning": "予約された推論の要求の、応答した試行を、候補・release・backendのどれかでまとめた件数と遅延。ケースと、live・simulatedごとに別の行になる。",
+    "reading": "試行は状態がok・error・rejectedのどれか。正常応答はokの件数で、遅延はその遅延だけから数える。backendは候補の文書の記録で、試行の記録には無い。",
+    "caution": "予約の前に拒否された要求は記録が無く、数えない。割り当てられない記録があるときは、件数は下限で、割合と遅延は示さない。要求ごとの記録は表示しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "concept.inference_job_results": {
+    "term": "Job results",
+    "meaning": "バッチと非同期の推論jobを、ケースと状態ごとに数えた件数。バッチは入力の行数と失敗した行数、非同期は入力のrecord数も数える。",
+    "reading": "状態は保存されたままの語。Modelを選ぶと、まだ候補を名指ししない非同期jobは別の行になる。",
+    "caution": "件数と状態だけで、結果の中身、jobのid、行は表示しない。非同期のjobは、時間がたつと保存先から削除される。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "concept.inference_explanations": {
+    "term": "Explanation state",
+    "meaning": "固定した候補ごとの、添付された説明報告の状態と件数、およびオンラインの説明ログに記録された件数。",
+    "reading": "複数の報告があるときは最も悪い状態を示す。オンラインの件数は、応答した説明の要求の数と、返した説明の数。",
+    "caution": "説明は診断で、因果でも合否の基準でもない。unfaithfulの説明はunfaithfulと示す。拒否や失敗した要求は、ログに記録が無い。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "concept.chart_inference_groups": {
+    "term": "Latency of successful responses",
+    "meaning": "内訳のグループごとの、正常応答の遅延のp50とp95（ミリ秒）の棒の図。このページのグループだけを描く。",
+    "reading": "棒の名前のnと、図の下の件数は、そのグループの正常応答の数。小さいほど良い。観測が20件未満のときのp95は最大値（nearest-rank）。",
+    "caution": "遅延が測定されていないグループは描かない。どのグループにも無ければ、データが無いと示す。エラー・タイムアウト・拒否は含まれない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "concept.activity_sources": {
+    "term": "Sources of the time series",
+    "meaning": "時系列の行を読む7つの出所と、出所ごとの読み取りの結果。",
+    "reading": "出所は別々に読む。読めない出所は読めないと示し、件数を0にしない。存在しない保存先は記録なし。",
+    "caution": "出所は新しい順に上限まで並べる。上限を超えた分は数だけを示し、その出所の中身は完全ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "concept.activity_series": {
+    "term": "Time series of runs",
+    "meaning": "種類の異なる実行を、作成・開始・受付の時刻の新しい順に並べた一覧。",
+    "reading": "時刻が同じ行は種類とIDの順で、読むたびに変わらない。使える時刻の無い行は最後に並ぶ。",
+    "caution": "時刻の意味は種類で異なる。ケースの実行の行は1つの手順の1回の試行で、実行全体ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "concept.activity_recent": {
+    "term": "Recent runs and experiments",
+    "meaning": "直近7日に作成されたquickの実行の数と、MLflowの実験の数。",
+    "reading": "測れないときは未測定と理由を示す。読めない実行が1件でもあれば、直近の数は未測定。",
+    "caution": "件数は活動の量で、良し悪しを示さない。実験の数は削除済みと既定の実験を含む。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
     }
   }
 }

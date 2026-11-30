@@ -5,7 +5,7 @@ title: Data & Reports（/data）：データのmanifest・Data Card・Model Card
 milestone: M12
 depends_on:
 - Y34
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

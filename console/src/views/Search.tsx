@@ -40,18 +40,23 @@ function Setting({ value }: { value: number | boolean | string }) {
 const words = (t: Translate, v: string | null | undefined): string =>
   v === null || v === undefined ? t("views.search.none") : v.replaceAll("_", " ");
 
+/** The name of a stored setting in `unreadable_fields`: a lookup key, not text. */
+const CASE_FIELD = "case";
+
 type Param = SearchItem["trials"][number]["params"][number];
 type Dimension = SearchItem["ranges"][number]["dimensions"][number];
 type Withheld = NonNullable<Param["withheld"]>;
 
+// The words for what cannot be read, is withheld or is left out are the loop screen's: one wording for both
+// (the Search view's own messages are the English the screen had before the catalogs).
 const WITHHELD: Readonly<Record<Withheld, MessageKey>> = {
-  not_tunable: "views.search.withheld.not_tunable",
-  outside_range: "views.search.withheld.outside_range",
-  wrong_type: "views.search.withheld.wrong_type",
-  seed_not_admitted: "views.search.withheld.seed_not_admitted",
-  unreadable: "views.search.withheld.unreadable",
-  case_unknown: "views.search.withheld.case_unknown",
-  too_long: "views.search.withheld.too_long",
+  not_tunable: "views.loop_detail.withheld.not_tunable",
+  outside_range: "views.loop_detail.withheld.outside_range",
+  wrong_type: "views.loop_detail.withheld.wrong_type",
+  seed_not_admitted: "views.loop_detail.withheld.seed_not_admitted",
+  unreadable: "views.loop_detail.withheld.unreadable",
+  case_unknown: "views.loop_detail.withheld.case_unknown",
+  too_long: "views.loop_detail.withheld.too_long",
 };
 
 /** A value that is stored and cannot be read: said so, never "not recorded" or "none". */
@@ -59,7 +64,7 @@ function CannotRead() {
   const t = useT();
   return (
     <span className="notice notice-unreadable" data-cannot-read="true">
-      {t("views.search.cannot_read")}
+      {t("views.loop_detail.cannot_read")}
     </span>
   );
 }
@@ -93,7 +98,7 @@ function Params({ trial }: { trial: SearchItem["trials"][number] }) {
       {trial.params_not_listed === 0 ? null : (
         <span className="flag" data-params-more={String(trial.params_not_listed)}>
           {" "}
-          {t("views.search.trials.params_more", { count: String(trial.params_not_listed) })}
+          {t("views.loop_detail.params.more", { count: String(trial.params_not_listed) })}
         </span>
       )}
     </>
@@ -107,7 +112,7 @@ function Bounds({ dimension: d }: { dimension: Dimension }) {
       <>
         <WithheldText why={d.withheld} />
         {d.choices_not_listed === 0 ? null : (
-          <span data-choices-not-listed={String(d.choices_not_listed)}> {t("views.search.ranges.choices_count", { count: String(d.choices_not_listed) })}</span>
+          <span data-choices-not-listed={String(d.choices_not_listed)}> {t("views.loop_detail.ranges.choices_count", { count: String(d.choices_not_listed) })}</span>
         )}
       </>
     );
@@ -141,14 +146,14 @@ function RangesCut({ search }: { search: SearchItem }) {
     <>
       {search.ranges_not_listed === 0 ? null : (
         <p className="hint" data-ranges-not-listed={String(search.ranges_not_listed)}>
-          {t("views.search.ranges.more", { count: String(search.ranges_not_listed) })}
+          {t("views.loop_detail.search.ranges_more", { count: String(search.ranges_not_listed) })}
         </p>
       )}
       {search.ranges
         .filter((r) => r.dimensions_not_listed > 0)
         .map((r) => (
           <p className="hint" key={r.proposal} data-dimensions-not-listed={String(r.dimensions_not_listed)}>
-            {t("views.search.ranges.dimensions_more", { n: String(r.proposal), count: String(r.dimensions_not_listed) })}
+            {t("views.loop_detail.search.dimensions_more", { n: String(r.proposal), count: String(r.dimensions_not_listed) })}
           </p>
         ))}
     </>
@@ -265,7 +270,7 @@ function Trials({ search }: { search: SearchItem }) {
                   <MeasureValue measure={trial.dev_value} />
                 </td>
                 <td>
-                  {trial.integrity === "unreadable" ? <CannotRead /> : trial.decision === null || trial.decision === undefined ? t("views.search.none") : trial.decision}
+                  {trial.integrity === "unreadable" || trial.decision_unreadable ? <CannotRead /> : trial.decision === null || trial.decision === undefined ? t("views.search.none") : trial.decision}
                 </td>
                 <td>
                   {best ? <span className="flag"> {t("views.search.trials.flag_best")}</span> : null}
@@ -293,9 +298,15 @@ export function SearchCard({ search, self = false }: { search: SearchItem; self?
         <Heading level={4} term="concept.search">
           {self ? search.loop_id : name}
         </Heading>
-        <p className="notice notice-unreadable" role="note">
-          {t("views.search.card.unreadable")}
-        </p>
+        {search.searched === null ? (
+          <p className="notice notice-unreadable" role="note" data-searched="unknown">
+            {t("views.loop_detail.search.unknown")}
+          </p>
+        ) : (
+          <p className="notice notice-unreadable" role="note">
+            {t("views.search.card.unreadable")}
+          </p>
+        )}
       </article>
     );
   }
@@ -309,7 +320,13 @@ export function SearchCard({ search, self = false }: { search: SearchItem; self?
           {t("views.search.card.status_basis_value")}
         </Fact>
         <Fact label={t("views.search.card.case")} term="field.case">
-          {search.case === null || search.case === undefined ? t("views.search.not_recorded") : <ResourceLink kind="case" id={search.case} />}
+          {search.unreadable_fields.includes(CASE_FIELD) ? (
+            <CannotRead />
+          ) : search.case === null || search.case === undefined ? (
+            t("views.search.not_recorded")
+          ) : (
+            <ResourceLink kind="case" id={search.case} />
+          )}
         </Fact>
         <Fact label={t("views.search.card.stopped_because")} term="field.stop_reason">
           <span data-stop-reason={search.stop_reason ?? "none"} data-stop-state={search.stop_state ?? "none"}>
@@ -327,9 +344,9 @@ export function SearchCard({ search, self = false }: { search: SearchItem; self?
         <Fact label={t("views.search.card.sampler")} term="field.sampler">
           <span data-sampler="true">
             {t("views.search.card.sampler_value", {
-              sampler: search.unreadable_fields.includes("sampler") ? t("views.search.cannot_read") : text(t, search.sampler),
-              seed: search.seed_withheld ? t("views.search.withheld_word") : search.unreadable_fields.includes("seed") ? t("views.search.cannot_read") : text(t, search.seed),
-              direction: text(t, search.direction),
+              sampler: search.unreadable_fields.includes("sampler") ? t("views.loop_detail.cannot_read") : text(t, search.sampler),
+              seed: search.seed_withheld ? t("views.loop_detail.search.withheld_word") : search.unreadable_fields.includes("seed") ? t("views.loop_detail.cannot_read") : text(t, search.seed),
+              direction: search.unreadable_fields.includes("direction") ? t("views.loop_detail.cannot_read") : text(t, search.direction),
             })}
           </span>
         </Fact>
@@ -349,14 +366,20 @@ export function SearchCard({ search, self = false }: { search: SearchItem; self?
         </Fact>
         <Fact label={t("views.search.card.adopted_chain")} term="field.adopted_chain">
           <span data-adopted-chain="true">
-            {search.adopted_chain.length === 0
-              ? t("views.search.card.none_adopted")
-              : search.adopted_chain
-                  .map((n) => t("views.search.card.adopted_trial", { n: String(n) }))
-                  .join(t("views.search.card.adopted_then"))}
-            {search.incumbent_trial === null || search.incumbent_trial === undefined
-              ? ""
-              : t("views.search.card.incumbent", { n: String(search.incumbent_trial) })}
+            {search.decisions_unreadable ? (
+              <CannotRead />
+            ) : (
+              <>
+                {search.adopted_chain.length === 0
+                  ? t("views.search.card.none_adopted")
+                  : search.adopted_chain
+                      .map((n) => t("views.search.card.adopted_trial", { n: String(n) }))
+                      .join(t("views.search.card.adopted_then"))}
+                {search.incumbent_trial === null || search.incumbent_trial === undefined
+                  ? ""
+                  : t("views.search.card.incumbent", { n: String(search.incumbent_trial) })}
+              </>
+            )}
           </span>
         </Fact>
         <Fact label={t("views.search.card.study_db")} term="field.study_database">
@@ -444,6 +467,11 @@ export function Search() {
           </p>
           {data.items === null ? (
             <UnreadablePanel what={t("views.search.unreadable_what")} reason={data.total} />
+          ) : data.items.length === 0 && data.search_count.reason !== null && data.search_count.reason !== undefined ? (
+            // a number of searches that cannot be told is never said as "none recorded"
+            <p className="notice notice-unreadable" data-count-unknown="true">
+              {t("views.loop_detail.search.count_unknown")}
+            </p>
           ) : data.items.length === 0 ? (
             <p className="none" data-empty="true">
               {t("views.search.empty")}

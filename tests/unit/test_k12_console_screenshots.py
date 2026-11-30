@@ -513,6 +513,29 @@ def test_selfcheck_tour_order_fails_on_a_swapped_or_missing_image() -> None:
 
 
 NAV_LABELS_NAMED_IN_THE_TOUR = ("はじめに", "操作", "検索")
+NAV_SOURCE = ROOT / "console" / "src" / "nav.ts"
+# the Japanese catalog's navigation labels, by the name of the key, in the order of the navigation (M12, ADR-0077,
+# added the last five; the images of the tour were taken before them and show none of the five)
+JA_NAV_LABELS = (
+    ("getting_started", "はじめに"),
+    ("overview", "概要"),
+    ("cases", "ケース"),
+    ("models", "モデル"),
+    ("release", "リリース"),
+    ("inference", "推論"),
+    ("monitoring", "監視とレビュー"),
+    ("ledger", "台帳"),
+    ("operations", "操作"),
+    ("pipelines", "パイプライン"),
+    ("search", "検索"),
+    ("development", "開発"),
+    ("async_jobs", "推論ジョブ"),
+    ("quick", "クイック"),
+    ("tracking", "トラッキング"),
+    ("evaluations", "評価"),
+    ("data", "データとレポート"),
+    ("activity", "活動"),
+)
 
 
 def nav_labels(source: str) -> dict[str, str]:
@@ -535,12 +558,10 @@ def nav_problems(tour: str, source: str) -> list[str]:
 def test_the_navigation_labels_the_tour_names_exist_in_the_japanese_catalog() -> None:
     source = SHELL_JA.read_text(encoding="utf-8")
     labels = nav_labels(source)
-    assert len(labels) == 13, "the catalog has 13 navigation items (Getting Started and 12 views)"
-    assert (
-        labels["getting_started"] == "はじめに"
-        and labels["operations"] == "操作"
-        and labels["search"] == "検索"
-    )
+    assert list(labels.items()) == list(JA_NAV_LABELS), "the 18 navigation items of the catalog, in order"
+    assert len(labels) == 18
+    keys = re.findall(r'^\s*"/[a-z-]*": "shell\.nav\.(\w+)",$', NAV_SOURCE.read_text(encoding="utf-8"), re.M)
+    assert keys == [name for name, _label in JA_NAV_LABELS], "nav.ts names the same items, in the same order"
     tour = tour_section(CONSOLE_DOC.read_text(encoding="utf-8"))
     assert tour is not None
     assert nav_problems(tour, source) == []

@@ -1604,5 +1604,435 @@
       "doc": "docs/design/17-management-console.md",
       "heading": "8.4 Development の深さ（`/development/:loop`）"
     }
+  },
+  "field.manifest_asset": {
+    "term": "Dataset",
+    "meaning": "manifestのfile名が示すデータセットのid。",
+    "reading": "工場が書くidはそのまま、それ以外の名前はmarkerと文字数で示す。",
+    "caution": "idは名前で、データの内容を示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.manifest_state": {
+    "term": "Manifest state",
+    "meaning": "manifestのfileを読めたか、拒否したか、その理由。",
+    "reading": "読めたfileでも、契約を満たさないことや、表示しない項目があることを併記する。",
+    "caution": "読めたことは、記録の内容が正しいことを意味しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.manifest_origin": {
+    "term": "Kind and case",
+    "meaning": "manifestに記録された種類（raw・splitなど）とケース。",
+    "reading": "記録の語のまま示す。",
+    "caution": "種類は記録の分類である。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.manifest_source": {
+    "term": "Source",
+    "meaning": "公開元と、データを得たアドレス。",
+    "reading": "工場が宣言する公開元とアドレスはそのまま、それ以外はmarkerと文字数で示す。",
+    "caution": "アドレスは記録の値で、画面から接続しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.manifest_license": {
+    "term": "License",
+    "meaning": "manifestに記録されたライセンス。",
+    "reading": "公開元が宣言した語をそのまま示し、それ以外はmarkerと文字数で示す。",
+    "caution": "宣言の記録であり、利用の権利の確認ではない。データの所有者の確認は別である。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.manifest_counts": {
+    "term": "Counts",
+    "meaning": "行数、分割ごとの行数、除外の数、親のmanifestと注記の数。",
+    "reading": "記録が無い数は「記録なし」、数でない値は有効でないと示し、0にしない。",
+    "caution": "件数は記録の値で、データを数え直したものではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.manifest_files": {
+    "term": "Files",
+    "meaning": "manifestが挙げるfileの数と、各fileのSHA-256と大きさ。",
+    "reading": "fileのpathは示さない。操作者の領域のfileは数だけを示す。",
+    "caution": "コンソールはfileを開かないので、SHA-256は照合していない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.manifest_digests": {
+    "term": "Manifest SHA-256",
+    "meaning": "manifestの内容のdigestと、manifestのfileそのもののdigest。",
+    "reading": "内容のdigestは、他の記録がmanifestを指す値で、契約を満たすときだけ示す。",
+    "caution": "digestは識別の値で、内容の正しさを示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.manifest_times": {
+    "term": "Times",
+    "meaning": "manifestの作成と、データを取得した日時。",
+    "reading": "日時は画面の時間帯で示し、記録が無ければ「記録なし」と示す。",
+    "caution": "記録の日時で、fileの更新の日時ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.card_file_place": {
+    "term": "Card",
+    "meaning": "カードの種類と置き場所。",
+    "reading": "決まった場所のカードはfileが無くても行を出し、未生成と示す。",
+    "caution": "同じケースに複数の場所のカードがあり、内容が一致するとは限らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.card_state": {
+    "term": "Card state",
+    "meaning": "カードのfileがあるか、未生成か、拒否したか、読めないか。",
+    "reading": "未生成はfileが無いこと。読めないfileは未生成と区別する。",
+    "caution": "あることは、内容が最新であることを意味しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.card_title": {
+    "term": "Title form",
+    "meaning": "1行目の題名が、生成器が書く形かどうか。",
+    "reading": "題名の文字は示さず、形だけを示す。",
+    "caution": "生成器の形であることは、生成器が書いたことの証明ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.card_model": {
+    "term": "Model",
+    "meaning": "Model Cardの題名やfile名が名指しするモデル。",
+    "reading": "ケースの契約にあるモデルのidはそのまま、それ以外はmarkerと文字数で示す。",
+    "caution": "カードの記述で、候補の記録との一致は確かめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.card_sections": {
+    "term": "Section headings",
+    "meaning": "生成器が書く節の見出しのうち、カードにあるもの。",
+    "reading": "一覧に無い見出しは数だけを示す。本文は示さない。",
+    "caution": "見出しがあることは、中身があることを意味しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.card_candidate": {
+    "term": "Candidate named",
+    "meaning": "カードの識別情報の行が名指しする候補のdigestと、その候補の文書の状態。",
+    "reading": "文書が検証できる候補だけをリンクにする。",
+    "caution": "カードが名指しすることは、そのカードが候補の記録から作られたことの証明ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.card_file_facts": {
+    "term": "File facts",
+    "meaning": "カードのfileのSHA-256、大きさ、fileシステムの変更日時。",
+    "reading": "版の番号は無いので、SHA-256が版の識別になる。",
+    "caution": "変更日時はfileシステムの値で、カードが記録する作成日時ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.local_card_directory": {
+    "term": "Local card directory",
+    "meaning": "ケースごとのローカルのModel Cardのディレクトリの状態。",
+    "reading": "無いディレクトリと、拒否・読めないディレクトリを区別する。",
+    "caution": "無いことは、今そのディレクトリにそのケースのカードが無いことだけを示す。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.local_card_files": {
+    "term": "Card files",
+    "meaning": "ディレクトリにある、カードの名前の形のfileの数。",
+    "reading": "一覧にできないディレクトリは数を示さない。",
+    "caution": "数はfileの数で、候補の数ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.local_card_not_listed": {
+    "term": "Cards not listed",
+    "meaning": "一覧の上限で、一覧にしていないカードの数。",
+    "reading": "新しい順に一覧にする。",
+    "caution": "一覧に無いカードが無いことを意味しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.local_card_other_files": {
+    "term": "Other files",
+    "meaning": "カードの名前の形でないfileの数。",
+    "reading": "読まずに数だけを示す。",
+    "caution": "数えるだけで、中身は確かめない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.run_profile": {
+    "term": "Run profile",
+    "meaning": "記録の名前が示すprofile（lite・standard・extended）。",
+    "reading": "記録があるprofileを行にする。読めていないか割り当てられない記録があるときは、一覧の全profileを行にする。",
+    "caution": "profileの記録が無いことは、直接のコマンドの実行が無いことを意味しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.run_summary": {
+    "term": "Steps done",
+    "meaning": "成功の記録がある手順の数と、全体の状態。",
+    "reading": "不明の手順があるときは数を示さない。",
+    "caution": "手順の成功は実行の終了コードの記録で、モデルの評価ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.run_step": {
+    "term": "Step",
+    "meaning": "手順の状態と、記録された試行数・終了コード・時間・メモリ・出力のdigest。",
+    "reading": "成功した試行があればその値、無ければ最後の試行の値を示す。出力の本文は示さない。",
+    "caution": "「試行の記録があり未完了」は、processが動いているかを確かめていない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "field.inference_group": {
+    "term": "Group",
+    "meaning": "内訳の1行が数える範囲。ケース、live・simulated、release、候補。",
+    "reading": "候補は、その候補の文書が見つかるときだけリンクになる。releaseは、releaseの記録が名指しするときだけリンクになる。",
+    "caution": "行の並びは重要度ではない。グループが完全でないときは、その行にそう書く。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_serving": {
+    "term": "Serves",
+    "meaning": "そのグループの試行が名指しする、候補の数とreleaseの数。",
+    "reading": "候補別ではreleaseの数、release別では候補の数、backend別では両方を示す。",
+    "caution": "試行の記録に現れたものだけを数える。配備の状態ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_responses": {
+    "term": "Attempts and successful responses",
+    "meaning": "そのグループの応答した試行の数と、そのうち状態がokの数。",
+    "reading": "正常応答（ok）は、遅延の分位数の元になる件数。",
+    "caution": "試行は要求の再試行も1回ずつ数えるので、要求の数と同じとは限らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_failures": {
+    "term": "Failures",
+    "meaning": "エラー（timeoutを除く）、timeout、拒否の件数と、エラーとtimeoutの割合。",
+    "reading": "割合の分母は、そのグループの試行の数（n）。拒否は割合に含まれない。",
+    "caution": "記録された失敗だけを数える。予約の前の拒否は、記録が無い。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_latency": {
+    "term": "Latency of successful responses",
+    "meaning": "状態がokの試行の遅延のp50とp95（ミリ秒）。",
+    "reading": "nは分位数の元になった件数。",
+    "caution": "遅くて失敗した試行は含まれない。モデルの品質ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_job_store": {
+    "term": "Job store",
+    "meaning": "jobの記録の保存先の種類。バッチ（制御台帳）か非同期（非同期jobの保存先）。",
+    "reading": "2つは別々に読むので、片方が読めなくても、もう片方は出る。",
+    "caution": "読めない保存先は、jobが無いことと区別して示す。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_job_status": {
+    "term": "Job state",
+    "meaning": "保存されたjobの状態の語。バッチと非同期で語の集合が違う。",
+    "reading": "状態を読めないjobは、状態の欄にそう書いた行にまとまる。",
+    "caution": "非同期の状態は、期限や保持の適用の前のものでありうる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_attribution": {
+    "term": "Model attribution",
+    "meaning": "そのjobの行と、選んだModelとの関係。",
+    "reading": "Modelを選んでいないとき、選んだModelの候補を名指しするとき、まだ候補が無いときのどれか。",
+    "caution": "候補の無いjobは、どのModelのものかを言えないので、別の行になる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_candidate": {
+    "term": "Candidate",
+    "meaning": "説明の状態を示す候補のdigest。",
+    "reading": "候補の文書が見つかるときは、候補の画面へのリンクになる。",
+    "caution": "文書が読めない候補は、digestだけを示し、中身を表示しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_reports": {
+    "term": "Explanation reports",
+    "meaning": "候補に添付された説明報告の状態と件数。",
+    "reading": "報告が無いときは、添付されていないと示す。0と読めないは区別する。",
+    "caution": "状態は診断で、合否の基準ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.inference_online": {
+    "term": "Online explanations",
+    "meaning": "オンラインの説明ログに記録された、その候補の件数。",
+    "reading": "応答した要求の数、返した説明の数、単位を打ち切った要求の数。",
+    "caution": "説明の数値や入力は表示しない。ログに無い失敗は数えられない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "field.activity_source": {
+    "term": "Source",
+    "meaning": "時系列の行を読んだ保存先の種類。",
+    "reading": "制御台帳の出所はそれぞれ別に読む。",
+    "caution": "出所の名前で、中身の正しさは示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "field.activity_source_state": {
+    "term": "Source state",
+    "meaning": "出所を読めたか。読んだ、存在しない、拒否、読めない、のいずれか。",
+    "reading": "拒否と読めないは理由を併記する。どちらのときも、その出所の実行が無いとは分からない。",
+    "caution": "読んだ出所にも、読めない行がありうる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "field.activity_listed": {
+    "term": "Listed",
+    "meaning": "時系列に並べた実行の数。",
+    "reading": "ページ送りはこの数の範囲をたどる。",
+    "caution": "記録された実行の数より少ないことがある。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "field.activity_cut": {
+    "term": "Older, not listed",
+    "meaning": "記録されているが、上限を超えたので並べていない実行の数。",
+    "reading": "0より大きければ、その出所は新しい分だけを並べている。",
+    "caution": "未読は、読んでいないので数が分からないことを示す。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "field.activity_unreadable_rows": {
+    "term": "Unreadable rows",
+    "meaning": "並べた行のうち、記録を読み取れない行の数。",
+    "reading": "読めない行は、状態を読めないとして一覧に残す。",
+    "caution": "0でも、記録の内容が正しいことは意味しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "field.activity_kind": {
+    "term": "Kind of run",
+    "meaning": "実行の種類。quick、pipeline、tuning、実験loop、batch、非同期job、ケースの実行の手順、受入評価の受付。",
+    "reading": "パラメータ探索を記録した実験loopはtuningとして1回だけ並ぶ。探索かどうか読めないloopは実験loopとして並べ、そう書く。",
+    "caution": "読めないloopがあると、tuningと実験loopの数は未測定になる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "field.activity_time": {
+    "term": "Time of a run",
+    "meaning": "実行が作成・開始・受付された、記録された時刻。",
+    "reading": "pipelineは1回の実行ごとの開始時刻、受入評価は受付の時刻。pipelineのリンクはworkflowの画面で、最新の実行を表示する。",
+    "caution": "使える時刻が無い行は時刻を作らず、最後に並べる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "field.activity_state": {
+    "term": "State of a run",
+    "meaning": "書き手が記録した状態の語。",
+    "reading": "不明は記録から分からないこと、読めないは記録を読み取れないこと。受入評価は受付の状態だけで、判定は示さない。",
+    "caution": "状態の語は種類ごとに意味が異なる。完了や成功は、結果の良し悪しを示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "field.activity_run": {
+    "term": "Run",
+    "meaning": "実行のIDと、その詳細画面へのリンク。",
+    "reading": "詳細画面の無い行は、IDを文字だけで示す。形の違うIDはmarkerで示す。",
+    "caution": "引数、パス、値、イベントの中身は示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
   }
 }

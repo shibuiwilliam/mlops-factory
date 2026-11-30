@@ -137,5 +137,12 @@ export const loopDetail: Record<keyof typeof english, string> = {
   "views.loop_detail.ranges.choices_count": "（選択肢 {count} 個）",
   "views.loop_detail.proposal.action_unreadable": "提案が求めた操作:",
   "views.loop_detail.search.not_listed": "一覧の上限により一覧にしていない、探索のパラメータと探索の次元: ",
+  "views.loop_detail.search.withheld_word": "非表示",
+  "views.loop_detail.search.ranges_more": "以前の探索範囲 {count} 件は一覧にしていません。",
+  "views.loop_detail.search.dimensions_more": "提案 {n} の範囲: ほかに {count} 個のパラメータは一覧にしていません。",
+  "views.loop_detail.invalid": "有効な値ではないため表示しません",
+  "views.loop_detail.hypothesis.invalid": "この仮説の一部は仮説として持てる値ではないため、その部分は表示しません。記録は読み取れています。",
+  "views.loop_detail.hypothesis.min_effect_withheld": "非表示: 表示する範囲を超える値です",
+  "views.loop_detail.search.count_unknown": "パラメータ探索があるかどうかを読み取れません。",
   "views.loop_detail.related.request": "この改善要求の探索・予算・workflow：",
 };

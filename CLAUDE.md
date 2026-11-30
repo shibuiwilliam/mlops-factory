@@ -67,7 +67,7 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 | [MLOPS_FACTORY.md](MLOPS_FACTORY.md) | 利用者向けの機械学習・MLOps開発の全体像（自動と人の決定・Claude Codeと進める流れ・各段階の証拠・できないこと。M10・K09） |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | 開発者向けREADME（開発のしかた、検査の階層、並列開発、コードと資料の地図） |
 | [docs/dev/materials.md](docs/dev/materials.md) | 全ファイルの分類（利用・開発・共有・実行時）。新しいファイルは`materials.yaml`に規則が要る |
-| [REPORT.md](docs/dev/research/REPORT.md) | 調査レポート（設計の根拠） |
+| [調査](docs/dev/research/README.md) | 調査レポート`docs/dev/research/REPORT.md`（設計の根拠。非公開） |
 
 引継ぎにはtask ID、変更、実行コマンド、終了コード、evidence参照、未解決事項、次の操作を残す。
 
@@ -98,7 +98,6 @@ M9のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.
 - **人の決定が要るもの**：用語集の日本語の確認、設計05〜11を出典とする用語集項目の節への付け替え（現状は見出しのみ）、T09の期限、commit（作業ツリーは未コミット）。
 
 ## 9. M10（Claude Codeを主な入口にする・コンソールの英日切替・全体像の2文書）：（[ADR-0074](docs/dev/adr/0074-claude-code-first-and-console-i18n.md)、[m10.md](docs/dev/plan/m10.md)、[結果](docs/dev/report/m10-results.md)）
-
 M10のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`（H12、Y24〜Y30、K08、K09、H13、K10、K11、K12、T10）。この文書は状態を主張しない（実装した範囲・しなかった範囲・限界は[m10-results.md](docs/dev/report/m10-results.md)、引継ぎは[2026-11-27-m10.md](docs/dev/handoff/2026-11-27-m10.md)）。
 
 - **方針**：機械学習・MLOps開発の主な入口は**Claude Code**（自然文で依頼し、Claude Codeが契約に従って`factory`を道具として実行する）。CLI（`make`・`uv run factory …`）は**補助**（Claude Codeが呼ぶ決定的な層／Claude Codeを使わない人・自動化の入口／**Claude Codeに任せない人の操作**）。permitの発行・失効、操作者のtokenの入力、`permit actor-add`、人としての受入評価、:8200の審査は人が行う（技術的に人に限られるのはpermitの承認だけ。受入評価を人が行うのは運用上の規則で、`factory acceptance`の`--actor`は認証されないラベル）。プロンプトの例は書き方の型で、Claude Codeの応答は確認していない。文書の改訂はK08、全体像の2文書（`ARCHITECTURE.md`・`MLOPS_FACTORY.md`）はK09で、状態は`tasks/`が正本。
@@ -108,7 +107,6 @@ M10のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>
 - **人の決定が要るもの**：日本語の訳の確認。
 
 ## 10. M11（Quick modeling：表形式データの素早い検証）：（[ADR-0076](docs/dev/adr/0076-quick-modeling.md)、[設計18](docs/design/18-quick-modeling.md)、[m11.md](docs/dev/plan/m11.md)）
-
 M11のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`（H14、A01〜A07、K13、T11）。この文書は状態を主張しない（設計は仕様で、実装済みを主張しない）。
 
 - **機能**：`factory quick run --data <CSV|Parquet> --target <列>`（任意：`--task`・`--time-column`・`--group-column`・`--exclude`・`--metric`・`--trials`・`--minutes`・`--seed`・`--profile`・`--resume`）で、データの理解・分割・特徴量・ベースライン・Optunaの探索・評価・記録・レポートまでを自動で行う。実行ごとに`{YYYYMMDD}-{UUID}`の専用ディレクトリ（`.factory/quick/<id>/`）・MLflowの実験・台帳の監査イベント・レポート（`.factory/reports/quick/<id>/`）ができ、互いに独立。
@@ -116,3 +114,7 @@ M11のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>
 - **開発の注意**：保護path（evaluation・policy・harness・control）は読み取りの再利用だけ。台帳はjob行・予算予約を使わず監査イベントだけ。出力にデータの値を出さない（canaryの試験）。pytestのprocessではxgboost・lightgbmをimportしない（子processで試験）。`.claude/settings.json`の`factory quick`の許可は人が追加する（追加済みかは設定が正本）。
 - **実装した範囲・限界**：[m11-results.md](docs/dev/report/m11-results.md)（状態の正本は`tasks/`）。利用者向けの手順書は[quick-modeling.md](docs/user/guides/quick-modeling.md)。verdictは区間だけで決まり、小標本の偽の`better`は仕様の限界として設計18 §6.4に書いてある。
 - **人の決定が要るもの**：日本語の文書の確認、利用者のCSVを読ませない`deny`の追加（任意）、commit。
+
+## 11. M12（管理コンソールで開発・実験・推論の記録を表示する）：（[ADR-0077](docs/dev/adr/0077-console-visibility.md)、[設計17](docs/design/17-management-console.md) §8、[m12.md](docs/dev/plan/m12.md)）
+M12のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`（H15、Y31〜Y38、K14、T12）。この文書は状態を主張しない（コードの所在と限界は設計17 §8.10）。
+- **画面**：quick・Tracking（`mlflow`をimportせず専用SQLiteを読み取り専用）・評価・データと報告・実行の時系列と、開発・推論の詳細。**読み取りだけ**で、学習・探索・quick・batchの開始は足さない。データの行・カードの本文・仮説の文は出さない。評価基準・承認policy・予算上限・契約v1・M5の証拠・CLIの契約は変えず、受入評価は実行しない。**人の決定が要るもの**：開始操作を足すか、日本語の訳の確認。

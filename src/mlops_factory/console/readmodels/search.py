@@ -75,6 +75,7 @@ DEV = "dev_loop"
 MAX_TRIALS_SHOWN = 100
 MAX_DIMENSIONS = 16  # parameters of a trial, dimensions of a range and choices of a dimension listed
 MAX_RANGES = 100  # the newest search ranges listed
+SEED_PATH = "train.seed"  # no tunable parameter, and the one other name that is written out
 MAX_STUDY_BYTES = 16 * 1024 * 1024  # a larger study database is not scanned (`too_large`), only reported
 STUDY_SIDECARS = ("-journal", "-wal", "-shm")
 UNREADABLE = "the table or the ledger cannot be read"
@@ -227,37 +228,52 @@ def _param_value(v: object) -> int | float | bool | str | None:
     return None
 
 
-def _path_ref(path: object) -> str:
-    return shaped(str(path), [PARAM_PATH_RX]) or marker(str(path))
+def _tunable_table(case: object) -> dict[str, Any] | None:
+    """The tunable parameters of the case; None when the case is not known."""
+    from mlops_factory.loops.experiment import scope
+
+    return scope.tunables(case) if isinstance(case, str) and case in _CASES else None
 
 
-def _params(raw: object) -> tuple[list[ParamItem], int]:
+def _name(path: object, table: dict[str, Any] | None) -> tuple[str, str | None]:
+    """(the parameter's name as shown, why nothing of it is shown): only the name of a tunable parameter of
+    the loop's case, and the seed's, is written out; any other name is free text and shown as its marker."""
+    text = str(path)
+    if table is not None and (text in table or text == SEED_PATH):
+        return text, None
+    return marker(text), "case_unknown" if table is None else "not_tunable"
+
+
+def _params(raw: object, table: dict[str, Any] | None) -> tuple[list[ParamItem], int]:
     """(the parameters of a trial, how many are not listed): a value that cannot be shown stays listed as
     withheld, never dropped."""
     out: list[ParamItem] = []
     if not isinstance(raw, dict):
         return out, 0
     for path, value in list(raw.items())[:MAX_DIMENSIONS]:
-        shown = _param_value(value)
-        out.append(
-            ParamItem(path=_path_ref(path), setting=shown, withheld="unreadable" if shown is None else None)
-        )
+        name, why = _name(path, table)
+        shown = None if why is not None else _param_value(value)
+        if why is None and shown is None:  # a finite number past the display bound is outside every range
+            why = "outside_range" if as_number(value) is not None else "unreadable"
+        out.append(ParamItem(path=name, setting=shown, withheld=why))  # type: ignore[arg-type]
     return out, max(0, len(raw) - MAX_DIMENSIONS)
 
 
-def _dimension(d: object) -> DimensionItem:
+def _dimension(d: object, table: dict[str, Any] | None) -> DimensionItem:
     raw = d if isinstance(d, dict) else {}
-    path = _path_ref(raw.get("path"))
+    path, why = _name(raw.get("path"), table)
     if not loop_fields.dimension_ok(d):
         return DimensionItem(path=path, withheld="unreadable")
     choices = raw.get("choices") or []
-    if len(choices) > MAX_DIMENSIONS:
-        return DimensionItem(
-            path=path, kind=raw["kind"], withheld="too_long", choices_not_listed=len(choices)
-        )
-    shown = [_param_value(c) for c in choices]
-    if any(c is None for c in shown):
-        return DimensionItem(path=path, kind=raw["kind"], withheld="unreadable")
+    cut = len(choices) if len(choices) > MAX_DIMENSIONS else 0
+    if why is None and cut:
+        why = "too_long"
+    shown = [] if why is not None else [_param_value(c) for c in choices]
+    if any(c is None for c in shown):  # a choice that cannot be shown withholds the whole dimension
+        large = all(s is not None or as_number(c) is not None for s, c in zip(shown, choices, strict=True))
+        why = "outside_range" if large else "unreadable"
+    if why is not None:
+        return DimensionItem(path=path, kind=raw["kind"], withheld=why, choices_not_listed=cut)  # type: ignore[arg-type]
     return DimensionItem(
         path=path,
         kind=raw["kind"],
@@ -268,9 +284,9 @@ def _dimension(d: object) -> DimensionItem:
     )
 
 
-def _dimensions(raw: object) -> tuple[list[DimensionItem], int]:
+def _dimensions(raw: object, table: dict[str, Any] | None) -> tuple[list[DimensionItem], int]:
     every = raw if isinstance(raw, list) else []
-    return [_dimension(d) for d in every[:MAX_DIMENSIONS]], max(0, len(every) - MAX_DIMENSIONS)
+    return [_dimension(d, table) for d in every[:MAX_DIMENSIONS]], max(0, len(every) - MAX_DIMENSIONS)
 
 
 def _stop_reason(view: Any) -> str | None:
@@ -296,6 +312,17 @@ def stop_state(view: Any) -> str:
     if view.reason is None:
         return "not_recorded"
     return "recorded" if isinstance(view.reason, str) else "unreadable"
+
+
+def unreadable_decisions(view: Any) -> set[int]:
+    """The trials whose recorded decision cannot be read (the owner's fold takes it as "not adopted"). What
+    rests on a decision (the adopted trials, the incumbent, the stagnation) is then not known."""
+    return {
+        t.n
+        for t in view.trials.values()
+        if t.decision is not None
+        and t.decision.get("outcome") not in (("observed",) if t.n == 0 else ("adopted", "kept"))
+    }
 
 
 def _dict(value: object) -> dict[str, Any]:
@@ -329,7 +356,7 @@ def _trial_item(proposal: int, event: dict[str, Any], view: Any, sid: str, src: 
     else:
         dev = measured_value("dev_objective_value", value, "dev_metric", [sid], src, note=OPTIMISM_NOTE)
     stored = rec.get("params")
-    params, params_more = _params(stored)
+    params, params_more = _params(stored, _tunable_table(view.case))
     params_state = "read" if isinstance(stored, dict) else "not_recorded" if stored is None else "unreadable"
     return TrialItem(
         study_trial=as_int(tuning.get("trial_number"), 0, 10**6),  # None when the record has no number
@@ -342,6 +369,7 @@ def _trial_item(proposal: int, event: dict[str, Any], view: Any, sid: str, src: 
         params_not_listed=params_more,
         dev_value=dev,
         decision=word_or_none(outcome, ("adopted", "kept")),  # type: ignore[arg-type]
+        decision_unreadable=decided is not None and decided.n in unreadable_decisions(view),
         workflow_id=shaped(link.get("workflow_id"), [WORKFLOW_RX]),
     )
 
@@ -387,6 +415,15 @@ def _best(
     )
 
 
+# a setting a search card shows -> where the loop's first event stores it
+_CARD_SETTINGS = (
+    ("case", "case"),
+    ("sampler", "tuning.sampler"),
+    ("seed", "tuning.seed"),
+    ("trials_per_range", "tuning.trials_per_range"),
+)
+
+
 def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
     sid = src.book.rows("events", {"entity": EXPERIMENT})
     src.use([sid])
@@ -412,7 +449,7 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
     admitted = sorted(view.ranges.items())
     ranges = []
     for r, info in admitted[-MAX_RANGES:]:
-        dimensions, more = _dimensions(info.get("dimensions"))
+        dimensions, more = _dimensions(info.get("dimensions"), _tunable_table(view.case))
         limit = info.get("trials_per_range")
         ranges.append(
             RangeItem(
@@ -426,15 +463,20 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
                 limit_unreadable=limit is not None and as_int(limit, 1, 10**4) is None,
             )
         )
-    flawed = loop_fields.flaws("created", {"tuning": view.created.get("tuning")})
-    unreadable = [name for name in ("sampler", "seed", "trials_per_range") if f"tuning.{name}" in flawed]
+    flawed = loop_fields.flaws("created", created)
+    unreadable = [name for name, stored in _CARD_SETTINGS if stored in flawed]
+    if direction is None and not all(ok for _item, ok in read):  # the trials that hold it cannot be read
+        unreadable.append("direction")
     chain = [
         t.n
         for t in sorted(view.trials.values(), key=lambda t: t.n)
         if (t.decision or {}).get("outcome") == "adopted"
     ]
+    undecided = bool(unreadable_decisions(view))
     return SearchItem(
         loop_id=shaped(view.loop_id, [EXP_LOOP_RX]) or marker(view.loop_id),
+        searched=_searched(created),
+        decisions_unreadable=undecided,
         case=case,  # type: ignore[arg-type]
         status=word_or(view.state, _STATUSES, "unreadable"),  # type: ignore[arg-type]
         stop_reason=None if stop_state(view) == "unreadable" else _stop_reason(view),  # type: ignore[arg-type]
@@ -452,19 +494,20 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
         trials=trials,
         best_trial=best_trial,
         best_dev_value=best_value,
-        incumbent_trial=as_int((view.incumbent or {}).get("trial"), 0, 10**6),
-        adopted_chain=chain,
+        incumbent_trial=None if undecided else as_int((view.incumbent or {}).get("trial"), 0, 10**6),
+        adopted_chain=[] if undecided else chain,
         source_ids=[sid],
     )
 
 
-def _refused_search(loop_id: str, src: Sources) -> SearchItem:
+def _refused_search(loop_id: str, src: Sources, searched: bool | None = True) -> SearchItem:
     sid = src.book.rows("events", {"entity": EXPERIMENT})
     src.use([sid])
     bad = refused_measure("trial_count", "unreadable", "count", [sid], src=src)
     return SearchItem(
         loop_id=shaped(loop_id, [EXP_LOOP_RX]) or marker(loop_id),
         integrity="unreadable",
+        searched=searched,
         status="unreadable",
         stop_state="unreadable",
         trial_count=bad,
@@ -481,10 +524,23 @@ def _refused_search(loop_id: str, src: Sources) -> SearchItem:
     )
 
 
-_TUNED = "CASE WHEN json_valid(e.detail_json) THEN json_extract(e.detail_json, '$.tuning.enabled') END = 1"
+_CASE_OF = "CASE WHEN json_valid(e.detail_json) THEN json_extract(e.detail_json, '$.case') END"
+# whether a loop's first event says that it searches parameters: `yes`, `no`, or `unknown` when that cannot
+# be read (`_searched` in SQL; a test compares the two)
+_SEARCH_STATE = (
+    "CASE WHEN COALESCE(json_valid(e.detail_json), 0) = 0 THEN 'unknown'"
+    " WHEN json_type(e.detail_json) != 'object' THEN 'unknown'"
+    " WHEN COALESCE(json_type(e.detail_json, '$.tuning'), 'null') = 'null' THEN 'no'"
+    " WHEN json_type(e.detail_json, '$.tuning') != 'object' THEN 'unknown'"
+    " WHEN COALESCE(json_type(e.detail_json, '$.tuning.enabled'), 'null') IN ('null', 'false') THEN 'no'"
+    " WHEN json_type(e.detail_json, '$.tuning.enabled') = 'true' THEN 'yes'"
+    " ELSE 'unknown' END"
+)
 
 
 def searches(rm: ReadModels, q: SearchQuery) -> SearchesResponse:
+    """The loops that search parameters, and those whose first event cannot say whether they do: the latter
+    are listed as unreadable, and the number of searches is then not measured."""
     from mlops_factory.loops.experiment import store
 
     paths = rm.paths
@@ -492,22 +548,34 @@ def searches(rm: ReadModels, q: SearchQuery) -> SearchesResponse:
     table_sid = src.book.rows("events", {"entity": EXPERIMENT})
     src.use([table_sid])
     sel = select(rm, q)
-    where = [f"e.entity = '{EXPERIMENT}'", "e.kind = 'created'", _TUNED]
-    args: list[Any] = []
-    if sel.project is not None:
-        where.append("CASE WHEN json_valid(e.detail_json) THEN json_extract(e.detail_json, '$.case') END = ?")
-        args.append(sel.project)
+    base = [f"e.entity = '{EXPERIMENT}'", "e.kind = 'created'"]
+    base_args: list[Any] = []
     if q.loop is not None:
-        where.append("e.entity_id = ?")
-        args.append(q.loop)
+        base.append("e.entity_id = ?")
+        base_args.append(q.loop)
+    where, args = [*base, f"{_SEARCH_STATE} != 'no'"], list(base_args)
+    # the loops that may be searches of the selection although it cannot be told
+    unsure, unsure_args = [*base, f"{_SEARCH_STATE} = 'unknown'"], list(base_args)
+    if sel.project is not None:
+        where.append(f"{_CASE_OF} = ?")
+        args.append(sel.project)
+        known = ",".join(f"'{case}'" for case in _CASES)
+        unsure.append(f"({_CASE_OF} = ? OR COALESCE({_CASE_OF}, '') NOT IN ({known}))")
+        unsure_args.append(sel.project)
     clause = " AND ".join(where)
     items: list[SearchItem] | None = None
     bad = 0
     with open_reader(paths) as led:
         n = led.count(f"SELECT COUNT(*) FROM events e WHERE {clause}", args) if led.has("events") else None  # noqa: S608
+        unknown = (
+            led.count(f"SELECT COUNT(*) FROM events e WHERE {' AND '.join(unsure)}", unsure_args)  # noqa: S608
+            if n is not None
+            else None
+        )
         heads = (
             led.query(
-                f"SELECT e.entity_id AS loop_id, (SELECT MAX(x.seq) FROM events x WHERE x.entity = e.entity"  # noqa: S608
+                f"SELECT e.entity_id AS loop_id, {_SEARCH_STATE} AS searches,"  # noqa: S608
+                " (SELECT MAX(x.seq) FROM events x WHERE x.entity = e.entity"
                 f" AND x.entity_id = e.entity_id) AS last FROM events e WHERE {clause}"
                 " ORDER BY last DESC LIMIT ? OFFSET ?",
                 [*args, q.limit, q.offset],
@@ -519,6 +587,10 @@ def searches(rm: ReadModels, q: SearchQuery) -> SearchesResponse:
             items = []
             for h in heads:
                 lid = str(h["loop_id"])
+                if h["searches"] == "unknown":
+                    items.append(_refused_search(lid, src, searched=None))
+                    bad += 1
+                    continue
                 try:
                     items.append(_search_item(store.fold(_ledger(led), lid), paths, src))
                 except Exception:  # noqa: BLE001 - one unreadable loop must not hide the others
@@ -529,6 +601,9 @@ def searches(rm: ReadModels, q: SearchQuery) -> SearchesResponse:
         if heads is None or n is None
         else measured_value("total", n, "count", [table_sid], src, n=n)
     )
+    count = total.model_copy(update={"metric": "search_count"})
+    if unknown != 0 and heads is not None:  # (None: how many cannot be told apart is itself not known)
+        count = refused_measure("search_count", "unreadable", "count", [table_sid], src=src)
     return SearchesResponse(
         generated_at=utcnow(),
         sources=src.items(),
@@ -538,7 +613,7 @@ def searches(rm: ReadModels, q: SearchQuery) -> SearchesResponse:
         limit=q.limit,
         refused=count_of("refused", bad, table_sid, src),
         optimism_notice=get_args(Optimism)[0],
-        search_count=total.model_copy(update={"metric": "search_count"}),
+        search_count=count,
         items=items,
     )
 
@@ -610,6 +685,12 @@ def _loop_item(
         view = exp_store.fold(_ledger(led), lid)
         created = _dict(view.created)
         state = stop_state(view)
+        undecided = bool(unreadable_decisions(view))
+        stagnation = (
+            refused_measure("stagnation", "unreadable", "count", [sid], src=src)
+            if undecided
+            else count("stagnation", view.stagnation)
+        )
         return LoopItem(
             loop_id=shaped(lid, [EXP_LOOP_RX]) or marker(lid),
             kind="experiment",
@@ -623,9 +704,10 @@ def _loop_item(
             hypotheses=count("hypotheses", len(view.proposals)),
             attempts=count("attempts", sum(t.attempt for t in view.trials.values())),
             fixes=count("fixes", None),
-            stagnation=count("stagnation", view.stagnation),
+            stagnation=stagnation,
             resumes=count("resumes", view.resumes),
-            incumbent_trial=as_int((view.incumbent or {}).get("trial"), 0, 10**6),
+            incumbent_trial=None if undecided else as_int((view.incumbent or {}).get("trial"), 0, 10**6),
+            incumbent_unreadable=undecided,
             searched=_searched(created),
             source_ids=[sid],
         )
@@ -651,7 +733,24 @@ def _loop_item(
     )
 
 
-def _refused_loop(entity: str, lid: str, src: Sources) -> LoopItem:
+def recorded_search(led: LedgerReader, entity: str, lid: str) -> bool | None:
+    """Whether a loop that cannot be read as a whole searches parameters, as far as its first event alone
+    says it; None when that event cannot say. A development loop never searches."""
+    if entity != EXPERIMENT:
+        return False
+    try:
+        rows = led.query(
+            "SELECT detail_json FROM events WHERE entity = ? AND entity_id = ? AND kind = 'created'"
+            " ORDER BY seq LIMIT 1",
+            [entity, lid],
+        )
+        detail = json_object(rows[0]["detail_json"]) if rows else None
+    except Exception:  # noqa: BLE001 - an event that cannot be read says nothing
+        return None
+    return None if detail is None else _searched(detail)
+
+
+def _refused_loop(entity: str, lid: str, src: Sources, searched: bool | None) -> LoopItem:
     sid = src.book.rows("events", {"entity": entity})
     src.use([sid])
 
@@ -665,6 +764,8 @@ def _refused_loop(entity: str, lid: str, src: Sources) -> LoopItem:
         integrity="unreadable",
         status="unreadable",
         stop_state="unreadable",
+        searched=searched,
+        incumbent_unreadable=True,
         trials=bad("trials"),
         hypotheses=bad("hypotheses"),
         attempts=bad("attempts"),
@@ -721,7 +822,8 @@ def loops(rm: ReadModels, q: LoopQuery) -> LoopsResponse:
                 try:
                     items.append(_loop_item(entity, lid, h["first_ts"], h["last_ts"], led, src))
                 except Exception:  # noqa: BLE001 - one unreadable loop must not hide the others
-                    items.append(_refused_loop(entity, lid, src))
+                    searched = recorded_search(led, entity, lid)
+                    items.append(_refused_loop(entity, lid, src, searched))
                     bad += 1
     total = (
         missing_value("total", "unavailable", "count", [table_sid], src, note=UNREADABLE)

@@ -5,7 +5,7 @@ title: Activity（/activity：全実行の時系列）とOverviewの追加
 milestone: M12
 depends_on:
 - Y36
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

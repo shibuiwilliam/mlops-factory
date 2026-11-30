@@ -4,6 +4,8 @@ import { stamp } from "../scope/sent";
 import { useScopeQuery } from "../scope/useScope";
 import { useApi } from "./context";
 import type {
+  Activity,
+  ActivityRecent,
   AsyncJobs,
   AsyncJobsQuery,
   BatchJobs,
@@ -12,8 +14,14 @@ import type {
   Candidate,
   Candidates,
   CandidatesQuery,
+  CaseRuns,
   Cases,
   DashboardRows,
+  DataCards,
+  DataManifests,
+  ExplanationState,
+  InferenceGroups,
+  JobSummary,
   EvaluationIntakes,
   EvaluationReports,
   JobsQuery,
@@ -100,6 +108,31 @@ export function useInference(q: PageQuery): Q<DashboardRows> {
   const scope = useScopeQuery();
   return usePolled(["inference", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.inference({ ...q, ...scope })));
 }
+export function useInferenceByCandidate(q: PageQuery): Q<InferenceGroups> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["inference-by-candidate", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.inferenceByCandidate({ ...q, ...scope })));
+}
+export function useInferenceByRelease(q: PageQuery): Q<InferenceGroups> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["inference-by-release", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.inferenceByRelease({ ...q, ...scope })));
+}
+export function useInferenceByBackend(q: PageQuery): Q<InferenceGroups> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["inference-by-backend", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.inferenceByBackend({ ...q, ...scope })));
+}
+export function useInferenceJobSummary(q: PageQuery): Q<JobSummary> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["inference-job-summary", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.inferenceJobSummary({ ...q, ...scope })));
+}
+export function useInferenceExplanations(q: PageQuery): Q<ExplanationState> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["inference-explanations", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.inferenceExplanations({ ...q, ...scope })));
+}
 export function useDrift(q: PageQuery): Q<DashboardRows> {
   const api = useApi();
   const scope = useScopeQuery();
@@ -185,4 +218,29 @@ export function useEvaluationIntakes(q: PageQuery): Q<EvaluationIntakes> {
   const api = useApi();
   const scope = useScopeQuery();
   return usePolled(["evaluation-intakes", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.evaluationIntakes({ ...q, ...scope })));
+}
+export function useDataManifests(q: PageQuery): Q<DataManifests> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["data-manifests", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.dataManifests({ ...q, ...scope })));
+}
+export function useDataCards(): Q<DataCards> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["data-cards", ...scopeKey(scope)], () => sent(scope, api.dataCards(scope)));
+}
+export function useActivity(q: PageQuery): Q<Activity> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["activity", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.activity({ ...q, ...scope })));
+}
+export function useActivityRecent(): Q<ActivityRecent> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["activity-recent", ...scopeKey(scope)], () => sent(scope, api.activityRecent(scope)));
+}
+export function useCaseRuns(): Q<CaseRuns> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["data-runs", ...scopeKey(scope)], () => sent(scope, api.dataRuns(scope)));
 }

@@ -934,5 +934,263 @@
     "meaning": "The number of characters of the stored sentence.",
     "reading": "A sentence that cannot be read has none.",
     "caution": "A length says nothing about the quality of the content."
+  },
+  "field.manifest_asset": {
+    "term": "Dataset",
+    "meaning": "The dataset id the manifest file name gives.",
+    "reading": "An id the factory writes is shown as it is; any other name is shown as a marker with its length.",
+    "caution": "An id is a name and says nothing about the content."
+  },
+  "field.manifest_state": {
+    "term": "Manifest state",
+    "meaning": "Whether the manifest file was read or refused, and why.",
+    "reading": "A file that was read may still not satisfy the contract or hold fields that are not shown; both are said.",
+    "caution": "That it was read does not mean its records are right."
+  },
+  "field.manifest_origin": {
+    "term": "Kind and case",
+    "meaning": "The kind (raw, split and so on) and the case the manifest records.",
+    "reading": "The recorded words are shown as they are.",
+    "caution": "The kind is a classification in the record."
+  },
+  "field.manifest_source": {
+    "term": "Source",
+    "meaning": "The publisher and the address the data came from.",
+    "reading": "Publishers and addresses the factory declares are shown as they are; others are shown as a marker with its length.",
+    "caution": "The address is a recorded value; the screen does not connect to it."
+  },
+  "field.manifest_license": {
+    "term": "License",
+    "meaning": "The license the manifest records.",
+    "reading": "A declared license word is shown as it is; any other is shown as a marker with its length.",
+    "caution": "It records a declaration and is not a confirmation of the right to use the data; the data owner confirms that separately."
+  },
+  "field.manifest_counts": {
+    "term": "Counts",
+    "meaning": "Rows, rows by split, exclusions, and the number of parent manifests and notes.",
+    "reading": "A count that is not recorded says so, and a value that is not a count is said to be invalid; neither is shown as 0.",
+    "caution": "The counts are recorded values; the data is not counted again."
+  },
+  "field.manifest_files": {
+    "term": "Files",
+    "meaning": "The number of files the manifest lists, with the SHA-256 and size of each.",
+    "reading": "File paths are not shown. Of a file in the operator area only the number is shown.",
+    "caution": "The console does not open the files, so the SHA-256 values are not checked."
+  },
+  "field.manifest_digests": {
+    "term": "Manifest SHA-256",
+    "meaning": "The digest of the manifest content and the digest of the manifest file itself.",
+    "reading": "The content digest is what other records use to name the manifest and is shown only when the contract is satisfied.",
+    "caution": "A digest identifies; it does not say the content is right."
+  },
+  "field.manifest_times": {
+    "term": "Times",
+    "meaning": "When the manifest was created and when the data was retrieved.",
+    "reading": "Times are shown in the time zone of the screen; one that is not recorded says so.",
+    "caution": "These are recorded times, not the time a file changed."
+  },
+  "field.card_file_place": {
+    "term": "Card",
+    "meaning": "The kind of a card and where it is kept.",
+    "reading": "A card with a fixed place has a row even when there is no file, which is shown as not generated.",
+    "caution": "A case has cards in several places and their contents need not agree."
+  },
+  "field.card_state": {
+    "term": "Card state",
+    "meaning": "Whether the card file is present, not generated, refused or unreadable.",
+    "reading": "Not generated means there is no file. An unreadable file is told apart from it.",
+    "caution": "That it is present does not mean it is current."
+  },
+  "field.card_title": {
+    "term": "Title form",
+    "meaning": "Whether the first line has the title form the generator writes.",
+    "reading": "The words of the title are not shown, only the form.",
+    "caution": "The generator form is not a proof that the generator wrote it."
+  },
+  "field.card_model": {
+    "term": "Model",
+    "meaning": "The model a Model Card title or file name names.",
+    "reading": "A model id of the case contracts is shown as it is; any other is shown as a marker with its length.",
+    "caution": "It is what the card says; it is not compared with the candidate record."
+  },
+  "field.card_sections": {
+    "term": "Section headings",
+    "meaning": "The section headings the generators write that the card holds.",
+    "reading": "Headings outside the list are only counted. The text is not shown.",
+    "caution": "A heading does not mean the section has content."
+  },
+  "field.card_candidate": {
+    "term": "Candidate named",
+    "meaning": "The candidate digest the identity line of the card names, and the state of that candidate document.",
+    "reading": "Only a candidate whose document verifies is a link.",
+    "caution": "That a card names a candidate is not a proof that the card was made from its record."
+  },
+  "field.card_file_facts": {
+    "term": "File facts",
+    "meaning": "The SHA-256, size and file system change time of the card file.",
+    "reading": "A card has no version number, so the SHA-256 identifies the version.",
+    "caution": "The change time is the file system value, not a creation time the card records."
+  },
+  "field.local_card_directory": {
+    "term": "Local card directory",
+    "meaning": "The state of the local Model Card directory of a case.",
+    "reading": "A directory that does not exist is told apart from a refused or unreadable one.",
+    "caution": "Absence says only that there is no local card of the case there now."
+  },
+  "field.local_card_files": {
+    "term": "Card files",
+    "meaning": "The number of files in the directory whose names have the form of a card.",
+    "reading": "A directory that cannot be listed shows no number.",
+    "caution": "It counts files, not candidates."
+  },
+  "field.local_card_not_listed": {
+    "term": "Cards not listed",
+    "meaning": "The number of cards not listed because of the list bound.",
+    "reading": "The newest are listed first.",
+    "caution": "A card absent from the list may still exist."
+  },
+  "field.local_card_other_files": {
+    "term": "Other files",
+    "meaning": "The number of files whose names do not have the form of a card.",
+    "reading": "They are counted and not read.",
+    "caution": "Only the count is known; their content is not examined."
+  },
+  "field.run_profile": {
+    "term": "Run profile",
+    "meaning": "The profile (lite, standard, extended) that the record names.",
+    "reading": "A profile with a record has a row. While a record was not read or cannot be assigned, every listed profile has one.",
+    "caution": "No record of a profile does not mean no command was run directly."
+  },
+  "field.run_summary": {
+    "term": "Steps done",
+    "meaning": "The number of steps with a recorded success, and the state of the whole run.",
+    "reading": "When a step is unknown no number is shown.",
+    "caution": "A step success is a recorded exit of a run, not an evaluation of a model."
+  },
+  "field.run_step": {
+    "term": "Step",
+    "meaning": "The state of a step with the recorded attempts, exit code, time, memory and output digest.",
+    "reading": "The values are those of a succeeded attempt, else of the last one. The output itself is not shown.",
+    "caution": "An attempt that is recorded and not finished does not say whether a process is still running."
+  },
+  "field.inference_group": {
+    "term": "Group",
+    "meaning": "What one row of the breakdown counts: the case, live or simulated, the release and the candidate.",
+    "reading": "The candidate is a link only when a document of it is found. The release is a link only when a release record names it.",
+    "caution": "The order of the rows is not an order of importance. A group that is not complete says so in its row."
+  },
+  "field.inference_serving": {
+    "term": "Serves",
+    "meaning": "The numbers of candidates and releases that the attempts of the group name.",
+    "reading": "By candidate the releases are shown, by release the candidates, by backend both.",
+    "caution": "Only what appears in the attempt records is counted. It is not the state of a deployment."
+  },
+  "field.inference_responses": {
+    "term": "Attempts and successful responses",
+    "meaning": "The number of answered attempts of the group, and how many of them have the status ok.",
+    "reading": "The successful responses (ok) are the count behind the latency percentiles.",
+    "caution": "A retried request counts once per attempt, so this need not equal the number of requests."
+  },
+  "field.inference_failures": {
+    "term": "Failures",
+    "meaning": "Counts of errors (timeouts excluded), timeouts and rejections, and the rate of errors and timeouts.",
+    "reading": "The denominator of the rate is the number of attempts of the group (n). Rejections are not part of the rate.",
+    "caution": "Only recorded failures are counted. A refusal before the reservation has no record."
+  },
+  "field.inference_latency": {
+    "term": "Latency of successful responses",
+    "meaning": "The p50 and p95 latency (milliseconds) of the attempts with the status ok.",
+    "reading": "n is the count the percentile is taken from.",
+    "caution": "An attempt that failed slowly is not included. It is not the quality of the model."
+  },
+  "field.inference_job_store": {
+    "term": "Job store",
+    "meaning": "The kind of store a job record is kept in: batch (the control ledger) or asynchronous (the asynchronous job store).",
+    "reading": "The two are read separately, so one is shown even when the other cannot be read.",
+    "caution": "A store that cannot be read is told apart from a store that holds no job."
+  },
+  "field.inference_job_status": {
+    "term": "Job state",
+    "meaning": "The stored state word of a job. The batch and asynchronous stores use different sets of words.",
+    "reading": "Jobs whose state cannot be read are gathered in a row that says so in this column.",
+    "caution": "An asynchronous state may be one from before a deadline or retention was applied."
+  },
+  "field.inference_attribution": {
+    "term": "Model attribution",
+    "meaning": "How the jobs of a row relate to the selected Model.",
+    "reading": "One of: no Model selected; they name a candidate of the selected Model; they name no candidate yet.",
+    "caution": "A job without a candidate cannot be said to belong to any Model, so it has a row of its own."
+  },
+  "field.inference_candidate": {
+    "term": "Candidate",
+    "meaning": "The digest of the candidate whose explanation state is shown.",
+    "reading": "When a document of the candidate is found, it is a link to the candidate screen.",
+    "caution": "For a candidate whose document cannot be read, only the digest is shown, and nothing of its content."
+  },
+  "field.inference_reports": {
+    "term": "Explanation reports",
+    "meaning": "The state and number of the explanation reports attached to the candidate.",
+    "reading": "With no report, it says none is attached. A zero is told apart from a value that cannot be read.",
+    "caution": "The state is a diagnostic, not a criterion for pass or fail."
+  },
+  "field.inference_online": {
+    "term": "Online explanations",
+    "meaning": "The counts recorded for the candidate in the online explanation log.",
+    "reading": "Answered requests, explanations returned, and requests whose unit set was truncated.",
+    "caution": "No explanation number or input is shown. A failure that the log does not hold cannot be counted."
+  },
+  "field.activity_source": {
+    "term": "Source",
+    "meaning": "The kind of store the rows were read from.",
+    "reading": "Each source of the control ledger is read on its own.",
+    "caution": "It names a source; it does not say its content is right."
+  },
+  "field.activity_source_state": {
+    "term": "Source state",
+    "meaning": "Whether the source was read: read, not there, refused or unreadable.",
+    "reading": "A refused or unreadable source shows why; in both cases it is not known that it records no run.",
+    "caution": "A source that was read may still hold rows that cannot be read."
+  },
+  "field.activity_listed": {
+    "term": "Listed",
+    "meaning": "The number of runs placed in the time series.",
+    "reading": "The pages walk through this many rows.",
+    "caution": "It can be smaller than the number of recorded runs."
+  },
+  "field.activity_cut": {
+    "term": "Older, not listed",
+    "meaning": "The number of recorded runs that are not listed because they are beyond the bound.",
+    "reading": "Above 0, only the newest runs of that source are listed.",
+    "caution": "Not read means the number is not known."
+  },
+  "field.activity_unreadable_rows": {
+    "term": "Unreadable rows",
+    "meaning": "The number of listed rows whose record cannot be read.",
+    "reading": "Such a row stays in the list with the state unreadable.",
+    "caution": "0 does not mean that the records are right."
+  },
+  "field.activity_kind": {
+    "term": "Kind of run",
+    "meaning": "The kind of a run: quick, pipeline, tuning, experiment loop, batch, asynchronous job, case run step or acceptance intake.",
+    "reading": "A loop that records a parameter search is listed once, as tuning. One whose search cannot be read is listed as an experiment loop and says so.",
+    "caution": "With such a loop, the numbers of tuning and of experiment loops are not measured."
+  },
+  "field.activity_time": {
+    "term": "Time of a run",
+    "meaning": "The recorded time a run was created, started or admitted.",
+    "reading": "A pipeline row shows the start of that run, acceptance the time of admission. The pipeline link opens the workflow, which shows its latest run.",
+    "caution": "No time is made up: a row without a usable one comes last."
+  },
+  "field.activity_state": {
+    "term": "State of a run",
+    "meaning": "The state word the writer recorded.",
+    "reading": "Unknown means the records cannot say; unreadable means the record cannot be read. Acceptance shows the intake state only, no verdict.",
+    "caution": "The words mean different things by kind. Completed or succeeded does not say how good a result is."
+  },
+  "field.activity_run": {
+    "term": "Run",
+    "meaning": "The id of the run and the link to its detail screen.",
+    "reading": "A row without a detail screen shows its id as text. An id of another shape is shown as a marker.",
+    "caution": "No argument, path, value or event detail is shown."
   }
 }

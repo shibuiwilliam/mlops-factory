@@ -27,4 +27,6 @@ export const shell = {
   "shell.nav.quick": "Quick",
   "shell.nav.tracking": "Tracking",
   "shell.nav.evaluations": "Evaluations",
+  "shell.nav.data": "Data & Reports",
+  "shell.nav.activity": "Activity",
 } as const;

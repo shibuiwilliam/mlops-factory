@@ -206,6 +206,8 @@ const API_OF_KIND: Record<string, string> = {
   tracking: "tracking",
   evaluations: "evaluations",
   development: "development",
+  data: "data/manifests",
+  activity: "activity",
 };
 
 /** The API path that the screen at `href` (`#/cases/anomaly?project=..`) reads for itself: its own resource or its list. */

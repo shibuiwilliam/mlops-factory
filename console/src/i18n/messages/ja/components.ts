@@ -208,6 +208,8 @@ export const components: Record<keyof typeof english, string> = {
   "components.paged.refused": "このページの拒否された行:",
   "components.paged.refused_note": "（保存された行のうち、検証できない、または読み取れないもの。拒否された行として一覧に出ます）",
   "components.paged.no_rows": "このページに行はありません。",
+  "components.empty_unknown": "一覧にできる行がありませんでした。行が無いかどうかは分かりません:",
+  "components.empty_unknown_selection": "一覧にできる行がありませんでした。この絞り込みの候補が欠けている可能性があるため、行が無いかどうかは分かりません。",
   "components.pager.aria": "{title} のページ",
   "components.pager.previous": "前へ",
   "components.pager.next": "次へ",
@@ -243,6 +245,8 @@ export const components: Record<keyof typeof english, string> = {
   "components.sources.unknown_rows": "不明",
   "components.sources.present_yes": "あり",
   "components.sources.present_no": "なし: 探したが見つかりませんでした",
+  "components.sources.present_not_read": "未読（拒否または読めない）",
+  "components.sources.present_not_computed": "未計算（コンソールが集計する量を超える）",
 
   // StatusBadge and UnreadablePanel
   "components.status.not_recorded": "未記録",

@@ -27,7 +27,7 @@
 | E-09 npm | measured | 11.4.2 | `npm -v` | 0 | |
 | E-10 load average（測定の終わり頃） | measured | 12.54 17.50 19.75 | `uptime` | 0 | 測定中は20〜33の時間帯もあった。時間は共有機械の値 |
 | E-11 libomp（Homebrew） | measured | libomp 21.1.0 | `brew list --versions libomp` | 0 | この機械には導入済み。行S2-11以降で無いときの挙動を測った |
-| E-12 リポジトリのHEAD | measured | 890dc82 | `git -C /Users/shibuiyusuke/tmp/mlops-factory rev-parse --short HEAD` | 0 | 作業ツリーは未コミットの変更を含む。lock・srcは作業ツリーの複製を使った |
+| E-12 リポジトリのHEAD | measured | 890dc82 | `git -C <project> rev-parse --short HEAD` | 0 | 作業ツリーは未コミットの変更を含む。lock・srcは作業ツリーの複製を使った |
 | E-13 temporal CLI | measured | temporal version 1.6.1 (Server 1.30.1, UI 2.45.3) | `temporal --version` | 0 | |
 
 ## S1 Temporal
@@ -209,7 +209,7 @@ Temporal CLIのdev server（`temporal server start-dev`）を、loopbackの空�
 | S5-11 `uv lock`の所要時間 | measured | 案A 851 ms（resolve）、案B 38 ms、案C 378 ms（cacheが温まった状態） | `cd $S/s5/proj && uv lock` | 0 | 冷えたcacheの時間は測っていない |
 | S5-12 `[tool.uv].environments`の維持 | measured | 案A・Bのlockの`supported-markers`は、arm64のdarwinとx86_64のdarwinの2つ（C・Dは同じpyprojectの`environments`から作ったが、この項目では印字を確認していない） | `python3 $S/s2/lockver.py $S/s5/proj/uv.lock $S/s5/projB/uv.lock` | 0 | pyprojectの`environments`・`default-groups`は案Aでは変えず、`tabular`を足しただけ（`default-groups`への追加はM01） |
 | S5-13 x86_64での実際のinstall・実行 | not_measured | - | - | - | Intel Macの実機が無い。dry-runまで |
-| S5-14 本体のuv.lock・pyproject.tomlが不変 | measured | `uv.lock`のsha256が測定の前後と使い捨ての原本で一致：e225800593ea2a0d48247f8bbc8a018d482ef0c74a4f3560b1833d29b550f2f6 | `shasum -a 256 /Users/shibuiyusuke/tmp/mlops-factory/uv.lock` | 0 | **適用日：2026-11-20、この測定の時点の値**。後続のtask（M01等）で本体の`uv.lock`は変わるので、将来の`uv.lock`と比べてはならない。測定前は`shasum -a 256 <本体のuv.lock> $S/s5/uv.lock.orig`で比較し一致（終了コード0）。`git status --short pyproject.toml uv.lock`は`??`（このtaskの前から未追跡）で、変更していない |
+| S5-14 本体のuv.lock・pyproject.tomlが不変 | measured | `uv.lock`のsha256が測定の前後と使い捨ての原本で一致：e225800593ea2a0d48247f8bbc8a018d482ef0c74a4f3560b1833d29b550f2f6 | `shasum -a 256 <project>/uv.lock` | 0 | **適用日：2026-11-20、この測定の時点の値**。後続のtask（M01等）で本体の`uv.lock`は変わるので、将来の`uv.lock`と比べてはならない。測定前は`shasum -a 256 <本体のuv.lock> $S/s5/uv.lock.orig`で比較し一致（終了コード0）。`git status --short pyproject.toml uv.lock`は`??`（このtaskの前から未追跡）で、変更していない |
 
 ## 独立した再現（reviewer）
 

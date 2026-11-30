@@ -522,9 +522,10 @@ def test_y04_s2_hostile_strings_are_rendered_as_text_on_every_view(vitest: list[
     hits = passed(
         vitest, "xss.test.tsx", "markup, script, javascript: and attribute breakouts stay text", at_least=8
     )
-    assert len(hits) == 16, (
+    assert len(hits) == 18, (
         "one test per view (overview, cases, models, candidate, release, inference, ..., quick, quick run,"
-        " tracking, MLflow experiment, MLflow run, evaluations, evaluation report, experiment loop)"
+        " tracking, MLflow experiment, MLflow run, evaluations, evaluation report, experiment loop, data,"
+        " activity)"
     )
     passed(vitest, "xss.test.tsx", "the kill switch banner shows a hostile actor name as text")
     passed(vitest, "xss.test.tsx", "the failure to read who operations run as shows a hostile reason as text")

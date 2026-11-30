@@ -249,7 +249,9 @@ test("(3) every chart the fixture has data for is drawn with a title, a descript
     { path: "#/cases?project=anomaly", charts: ["bar-compare"] },
     { path: "#/search", charts: ["trend-line"] },
     { path: "#/pipelines", charts: ["stage-flow", "stage-flow", "stage-flow", "stage-flow", "stage-flow"] },
-    { path: "#/inference", charts: ["bar-compare"] },
+    // the dashboard's latency, and (Y36) one chart of the successful responses per breakdown: the fixture's one live
+    // group by candidate, by release and by backend
+    { path: "#/inference", charts: ["bar-compare", "bar-compare", "bar-compare", "bar-compare"] },
     { path: "#/ledger", charts: ["bar-compare", "bar-compare", "meter"] },
     { path: "#/release", charts: ["blue-green:empty"], says: [["blue-green", /No case has a published route/]] },
     { path: "#/monitoring", charts: ["bar-compare:empty"], says: [["bar-compare", /No drift report/]] },

@@ -6,18 +6,47 @@ nothing here can write; a table an older ledger lacks, or a ledger that cannot b
 `None` (unreadable), which the callers show as `not_measured` with the reason, never as an empty
 list. Columns that can hold free text or payloads (`payload_json`, `result_json`, `reason`,
 `detail_json`, the permit request) are never selected.
+
+A ledger is not opened when `.factory` or a directory down to it is a link, or when the ledger or a
+journal file beside it is not a plain file (`ledger_refused`, Y38): SQLite would block on a pipe.
 """
 
 from __future__ import annotations
 
 import sqlite3
+import stat
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
 from mlops_factory.paths import FactoryPaths
 
+from .files import directory_state
+
 BUSY_MS = 2000
+SIDECARS = ("-journal", "-wal", "-shm")
+
+
+def ledger_refused(paths: FactoryPaths) -> bool:
+    """Whether the ledger is there in a form that is not opened: `.factory` or a directory down to the ledger
+    is a link or not a directory, or the ledger or a journal file beside it is a link, a pipe or anything
+    else that is not a plain file. What is above `.factory` (the project root and its parents) is not looked
+    at. A ledger that is not there is not refused. A swap between this check and the open is not
+    prevented."""
+    db = paths.control_db
+    state, _problem = directory_state(paths.factory, db.parent)
+    if state != "present":
+        return state != "missing"
+    for path in (db, *(db.with_name(db.name + suffix) for suffix in SIDECARS)):
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return True
+        if not stat.S_ISREG(mode):
+            return True
+    return False
 
 
 class LedgerReader:
@@ -55,7 +84,7 @@ class LedgerReader:
 def open_reader(paths: FactoryPaths) -> Iterator[LedgerReader]:
     path = paths.control_db
     conn: sqlite3.Connection | None = None
-    if path.is_file():
+    if not ledger_refused(paths) and path.is_file():
         try:
             conn = sqlite3.connect(
                 path.resolve().as_uri() + "?mode=ro",

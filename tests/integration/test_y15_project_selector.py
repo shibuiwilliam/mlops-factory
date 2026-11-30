@@ -266,6 +266,11 @@ def test_the_recorded_answers_say_what_the_selection_did(recording: dict[str, An
             "/api/tracking",
             "/api/tracking/models",
             "/api/tracking/runs",
+            "/api/data/manifests",
+            "/api/data/cards",
+            "/api/data/runs",
+            "/api/activity",  # Y37: every recorded run of the factory, and the two Overview counts
+            "/api/activity/recent",
         ):
             assert scope["applied"] == "global", key
         elif not project:
@@ -302,9 +307,9 @@ def test_the_screens_show_the_real_answers_under_every_selection_and_the_request
         "writes the requests of the screens for the backend to replay",
     ):
         assert any(title in n for n in names), title
-    # every screen under every selection ran (16 views x 5 selections), none skipped
+    # every screen under every selection ran (18 views x 5 selections), none skipped
     screens = [n for n in names if "opened with the selection" in n]
-    assert len(screens) == 16 * len(recording["selections"]), len(screens)
+    assert len(screens) == 18 * len(recording["selections"]), len(screens)
 
     sent = json.loads(requests_out.read_text(encoding="utf-8"))
     assert len(sent) > 20

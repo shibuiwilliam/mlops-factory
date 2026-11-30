@@ -1126,5 +1126,143 @@
     "meaning": "How many parameters of the listed trials and dimensions of the listed ranges are beyond the list bounds, so they are not listed at all.",
     "reading": "0 means every one of them is listed, shown or withheld.",
     "caution": "Whether a value that is not listed is inside its bounds is not checked."
+  },
+  "metric.case_record_count": {
+    "term": "case_record_count",
+    "meaning": "The number of records of case run steps (attempts and events) in the control ledger.",
+    "reading": "No number is shown when the ledger cannot be read.",
+    "caution": "It counts records, not runs."
+  },
+  "metric.unattributed_records": {
+    "term": "unattributed_records",
+    "meaning": "The number of records from which it cannot be read which step they belong to.",
+    "reading": "With even one, no step is called not run: the steps such a record may change are shown as unknown. When the read was cut this is not measured.",
+    "caution": "A count of 0 does not mean the records are right."
+  },
+  "metric.unlisted_records": {
+    "term": "unlisted_records",
+    "meaning": "The number of records of labels, profiles or steps that are not listed.",
+    "reading": "A case with records of another profile or step and none under a listed profile shows its steps as unknown. When the read was cut or a record cannot be assigned this is not measured.",
+    "caution": "The content of unlisted records is not shown."
+  },
+  "metric.ok_responses": {
+    "term": "ok_responses",
+    "meaning": "The number of attempts with the status ok (successful responses).",
+    "reading": "The latency percentiles are taken from the latencies of these.",
+    "caution": "A count of answered successes; it says nothing about whether a prediction was right."
+  },
+  "metric.served_candidates": {
+    "term": "served_candidates",
+    "meaning": "The number of different candidates the attempts of the group name.",
+    "reading": "When it is 2 or more in a release row, the row has no single candidate.",
+    "caution": "A lower bound when the candidate of an attempt cannot be read."
+  },
+  "metric.served_releases": {
+    "term": "served_releases",
+    "meaning": "The number of different releases the attempts of the group name.",
+    "reading": "In a candidate row, the number of releases that candidate answered in.",
+    "caution": "A lower bound when the release of an attempt cannot be read."
+  },
+  "metric.recorded_attempts": {
+    "term": "recorded_attempts",
+    "meaning": "The total number of attempts the control ledger holds.",
+    "reading": "Shown only when it exceeds what is aggregated.",
+    "caution": "A number of the whole ledger, not narrowed by Project or Model."
+  },
+  "metric.grouped_attempts": {
+    "term": "grouped_attempts",
+    "meaning": "The number of attempts of the selection that are in a group of the breakdown.",
+    "reading": "The sum over the groups of all pages.",
+    "caution": "A lower bound when some records cannot be assigned."
+  },
+  "metric.unassigned_attempts": {
+    "term": "unassigned_attempts",
+    "meaning": "The number of attempts that cannot be put in a group (a case, candidate, release or live/simulated mark cannot be read) and may belong to the selection.",
+    "reading": "When it is 0, every attempt that was read is in a group.",
+    "caution": "It may include records that do not in fact belong to the selection."
+  },
+  "metric.summary_jobs": {
+    "term": "summary_jobs",
+    "meaning": "The number of jobs of one kind, case and state.",
+    "reading": "Each state is a row of its own.",
+    "caution": "A lower bound when some records cannot be assigned."
+  },
+  "metric.summary_items": {
+    "term": "summary_items",
+    "meaning": "The sum of the inputs of the jobs of a row: rows for batch jobs, records for asynchronous ones.",
+    "reading": "The size of the input, not what has been processed.",
+    "caution": "When one value cannot be used, the sum is not shown."
+  },
+  "metric.summary_failed": {
+    "term": "summary_failed",
+    "meaning": "The sum of the failed rows of the batch jobs of a row. It does not apply to asynchronous jobs.",
+    "reading": "Shown only when every job of the row records the number.",
+    "caution": "Not recorded is not 0."
+  },
+  "metric.unassigned_jobs": {
+    "term": "unassigned_jobs",
+    "meaning": "The number of jobs that cannot be put in a row (a case or candidate cannot be read) and may belong to the selection.",
+    "reading": "Shown for each store.",
+    "caution": "When it is not 0, the counts of rows may be lower bounds."
+  },
+  "metric.online_explanation_requests": {
+    "term": "online_explanation_requests",
+    "meaning": "The number of answered requests of the candidate in the online explanation log.",
+    "reading": "One line of the log is one request.",
+    "caution": "Refused and failed requests are not recorded."
+  },
+  "metric.online_explanations": {
+    "term": "online_explanations",
+    "meaning": "The total number of explanations that the logged requests returned.",
+    "reading": "One request can explain several records.",
+    "caution": "The content of an explanation is not shown."
+  },
+  "metric.online_truncated": {
+    "term": "online_truncated",
+    "meaning": "The number of requests recorded as having a truncated set of explanation units.",
+    "reading": "Set when the unit set covers only part of a request.",
+    "caution": "A truncation is not a failure; it notes the range covered."
+  },
+  "metric.online_files": {
+    "term": "online_files",
+    "meaning": "The number of files of the online explanation log that were read.",
+    "reading": "One file per day.",
+    "caution": "Lines that cannot be read inside a file are shown by another value."
+  },
+  "metric.online_files_unread": {
+    "term": "online_files_unread",
+    "meaning": "The number of log files that were not read: refused ones and ones beyond what is read.",
+    "reading": "When it is not 0, the online counts are lower bounds.",
+    "caution": "A file that is not read is told apart from a file that is not there."
+  },
+  "metric.online_unreadable_lines": {
+    "term": "online_unreadable_lines",
+    "meaning": "The number of log lines that cannot be read or are incomplete.",
+    "reading": "An unfinished last line is counted too.",
+    "caution": "When the candidate of such a line is unknown, the counts of every candidate are lower bounds."
+  },
+  "metric.recorded_jobs": {
+    "term": "recorded_jobs",
+    "meaning": "The total number of jobs a job store holds.",
+    "reading": "Shown only when it exceeds what is counted.",
+    "caution": "A number of the whole store, not narrowed by Project or Model."
+  },
+  "metric.recorded_run_count": {
+    "term": "recorded_run_count",
+    "meaning": "The number of recorded runs of a source or of a kind.",
+    "reading": "Not measured when the source cannot be read; the tuning and experiment loop numbers also when some loops are not listed.",
+    "caution": "For case run steps it counts attempts, not whole runs."
+  },
+  "metric.recent_quick_run_count": {
+    "term": "recent_quick_run_count",
+    "meaning": "The number of quick runs created in the last 7 days.",
+    "reading": "Not measured with an unreadable or untimed run or beyond the bound; 0 when there is no run directory.",
+    "caution": "It counts dev-only runs and says nothing about their results."
+  },
+  "metric.mlflow_experiment_count": {
+    "term": "mlflow_experiment_count",
+    "meaning": "The number of experiments the MLflow store records.",
+    "reading": "The same as the total of the Tracking list. Not measured, with the reason, when the store is not there or cannot be read.",
+    "caution": "It includes deleted experiments and the default one."
   }
 }

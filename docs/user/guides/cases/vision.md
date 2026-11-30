@@ -21,6 +21,7 @@
 make doctor PROFILE=lite
 make setup PROFILE=lite        # ネットワーク
 make fetch CASE=vision         # ネットワーク：画像は公開サイトから（約 29 MB）、backbone は Hugging Face の `timm/mobilenetv3_small_100.lamb_in1k` から（約 10 MB）
+uv run factory data split --case vision   # offline：生データを検査して分割し、manifest を書く（学習に必要）
 make check
 make smoke CASE=vision
 ```
@@ -35,7 +36,7 @@ make smoke CASE=vision
 
 **構築**
 
-> 型：このプロジェクトの作業ルールに従って、`vision` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=vision`、`make check`、`make smoke CASE=vision` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。画像のバイト列や base64 は会話に出さないこと（集計値だけ）。
+> 型：このプロジェクトの作業ルールに従って、`vision` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=vision`、`uv run factory data split --case vision`、`make check`、`make smoke CASE=vision` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。画像のバイト列や base64 は会話に出さないこと（集計値だけ）。
 
 **学習から評価まで**
 

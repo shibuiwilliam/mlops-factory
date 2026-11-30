@@ -248,7 +248,7 @@ SearchWithheld = Literal[
     "case_unknown",
     "too_long",
 ]
-SearchUnreadableField = Literal["sampler", "seed", "trials_per_range"]
+SearchUnreadableField = Literal["case", "sampler", "seed", "trials_per_range", "direction"]
 ParamsState = Literal["read", "not_recorded", "unreadable"]  # the parameters of a trial as a whole
 AsyncJobStatus = Literal["queued", "running", "succeeded", "failed", "cancelled", "expired", "deleted"]
 AsyncJobReason = Literal[
@@ -425,6 +425,7 @@ class TrialItem(ConsoleResponse):
     params: list[ParamItem]
     params_state: ParamsState = "read"
     params_not_listed: int = 0
+    decision_unreadable: bool = False  # a decision is recorded for the trial and cannot be read
     dev_value: Measure
     decision: TrialDecision | None = None
     workflow_id: WorkflowRef | None = None
@@ -449,6 +450,9 @@ class SearchItem(ConsoleResponse):
     status: LoopStatus
     stop_reason: LoopReason | None = None
     stop_state: LoopStopState | None = None
+    searched: bool | None = True  # null: whether this loop searches parameters cannot be read
+    # a recorded decision cannot be read: the adopted trials and the incumbent are not known
+    decisions_unreadable: bool = False
     sampler: Literal["tpe"] | None = None
     seed: int | None = None
     seed_withheld: bool = False
@@ -509,6 +513,9 @@ class LoopItem(ConsoleResponse):
     stagnation: Measure
     resumes: Measure
     incumbent_trial: int | None = None
+    incumbent_unreadable: bool = (
+        False  # the incumbent cannot be told: an event that decides it cannot be read
+    )
     searched: bool | None = False  # null: whether the loop searches parameters cannot be read
     source_ids: SourceIds
 

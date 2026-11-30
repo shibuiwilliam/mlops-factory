@@ -47,6 +47,23 @@ import {
   row,
   rowsPage,
   type Routes,
+  cardItem,
+  caseRun,
+  caseRuns,
+  dataCards,
+  dataManifests,
+  doneStep,
+  manifestItem,
+  explanationItem,
+  explanationState,
+  activity,
+  activityItem,
+  activityRecent,
+  activityStore,
+  inferenceGroup,
+  inferenceGroups,
+  jobSummary,
+  jobSummaryItem,
 } from "./testFixtures";
 
 const IMG = "<img src=x onerror=window.pwned=1>";
@@ -185,6 +202,44 @@ function hostileRoutes(): Routes {
         ...devMetrics({ run_id: JS, items: [{ metric_name: IMG, optimistic: true, recorded: "finite", reading: measured("metric_value", 0.5, SCRIPT, { note: ATTR }) }] }),
         sources: SOURCES,
       }),
+    // Data & Reports (Y35): ids, publishers, addresses, digests, paths and times that are markup or a script address
+    "GET /api/data/manifests": () =>
+      json(200, {
+        ...dataManifests([
+          manifestItem({
+            file_asset_id: IMG, file_asset_id_length: 9, asset_id: SCRIPT, publisher: ATTR, license_name: SVG, source_url: JS, manifest_digest: IMG, file_digest: SCRIPT, created_at: JS, retrieved_at: SVG,
+            split_counts: [{ split_name: ATTR, split_name_length: 3, row_count: 1 }], files: [{ file_state: "listed", file_digest: JS, size_bytes: 1 }],
+          }),
+        ]),
+        sources: SOURCES,
+      }),
+    "GET /api/data/cards": () =>
+      json(200, {
+        ...dataCards({
+          slots: [cardItem({ card_path: IMG, name_digest_prefix: SCRIPT, model_id: ATTR, file_digest: SVG, candidate: JS, modified_at: IMG })],
+          local_cards: [cardItem({ place: "local_card", candidate: SCRIPT, candidate_state: "not_found" })],
+        }),
+        sources: SOURCES,
+      }),
+    "GET /api/data/runs": () => json(200, { ...caseRuns([caseRun({ steps: [doneStep("setup", { output_digest: JS, updated_at: SVG })] })]), sources: SOURCES }),
+    // Activity and the Overview counts (Y37): ids, times, source paths and notes that are markup or a script address
+    "GET /api/activity": () =>
+      json(200, {
+        ...activity([activityItem({ ref: IMG, time: SVG }), activityItem({ ref: JS, link: null })], {
+          stores: [activityStore("quick", { run_count: measured("recorded_run_count", 1, SCRIPT, { note: ATTR }) })],
+        }),
+        sources: SOURCES,
+      }),
+    "GET /api/activity/recent": () =>
+      json(200, { ...activityRecent({ recent_quick: measured("recent_quick_run_count", 1, JS, { note: SVG }), tracking_experiments: measured("mlflow_experiment_count", 1, IMG, { note: SCRIPT }) }), sources: SOURCES }),
+    // the Inference supplement (Y36): digests, release ids, backend words and notes that are markup or a script address
+    "GET /api/inference/by-candidate": () =>
+      json(200, { ...inferenceGroups("candidate", [inferenceGroup({ candidate: IMG, backend: measured("inference_backend", SCRIPT, "backend", { note: JS }) })]), sources: SOURCES }),
+    "GET /api/inference/by-release": () =>
+      json(200, { ...inferenceGroups("release", [inferenceGroup({ release_id: JS, release_page: "recorded", candidate: SVG, latency_p50: measured("inference_latency_p50", 1, ATTR, { note: IMG }) })]), sources: SOURCES }),
+    "GET /api/inference/by-backend": () => json(200, { ...inferenceGroups("backend", [inferenceGroup({ candidate: null, candidate_document: null, backend: measured("inference_backend", IMG, "backend") })]), sources: SOURCES }),
+    "GET /api/inference/job-summary": () => json(200, { ...jobSummary([jobSummaryItem({ jobs: measured("summary_jobs", SCRIPT, JS, { note: ATTR }) })]), sources: SOURCES }),
+    "GET /api/inference/explanations": () => json(200, { ...explanationState([explanationItem({ candidate: ATTR, explanation: measured("explanation_status", SVG, "status", { note: IMG }) })]), sources: SOURCES }),
   });
 }
 
@@ -243,6 +298,8 @@ const PAGES: [string, string][] = [
   [`/tracking/runs/${TRACKING_RUN_A}`, IMG],
   ["/evaluations", IMG],
   [`/evaluations/${REPORT_A}`, IMG],
+  ["/data", IMG],
+  ["/activity", IMG],
   [`/development/${LOOP_A}`, IMG],
 ];
 

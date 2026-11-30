@@ -31,9 +31,9 @@
   },
   "screen.inference": {
     "term": "Inference",
-    "meaning": "Counts of the inference service's requests, errors, latency and so on, counted from the inference events recorded in the ledger.",
+    "meaning": "Counts of the inference service's requests, errors, latency and so on, counted from the inference events recorded in the ledger. The same records broken down by candidate, release and backend, the counts of batch and asynchronous job results, and the explanation state of each candidate are shown too.",
     "reading": "Each row shows a section and its kind (family), dimensions such as the case and the release, and a value. Errors and quality are in separate sections and are not mixed.",
-    "caution": "Only aggregates are shown; neither inputs nor predictions are displayed. A simulated row is a record of a replay or a simulation and is a different row from live."
+    "caution": "Only aggregates are shown: no record of a single request, and neither inputs nor predictions are displayed. A simulated row is a record of a replay or a simulation and is a different row from live. An explanation state is a diagnostic: not a cause and not a criterion for pass or fail."
   },
   "screen.monitoring": {
     "term": "Monitoring and review",
@@ -166,5 +166,17 @@
     "meaning": "A screen for one experiment loop: what is recorded for each proposal, why it stopped, and its parameter search.",
     "reading": "For each proposal, read whether it was admitted or refused, and the dev value of its trial against the incumbent. Hypothesis sentences are not shown; a marker and a length are.",
     "caution": "The screen is read only: it starts and stops no loop. Dev values are optimistic and are not acceptance results."
+  },
+  "screen.data_reports": {
+    "term": "Data & Reports",
+    "meaning": "A screen that lists the data manifests, the Data Cards and Model Cards and the recorded case runs. View only: it does not fetch, split, write a card or run a step.",
+    "reading": "The three lists are read separately. What is absent is shown as not generated, not run or not recorded, and what cannot be read is said to be unreadable.",
+    "caution": "It lines up records; it does not say how good any data or model is."
+  },
+  "screen.activity": {
+    "term": "Activity",
+    "meaning": "A screen that lists every recorded run as one time series, newest first. View only: it does not start, stop or change anything.",
+    "reading": "Check in the table of sources which stores were read and whether older runs are not listed, then read the series.",
+    "caution": "Only recorded runs are listed; development, operations and factory loops are not. It does not say how good a run is."
   }
 }

@@ -158,7 +158,7 @@ export function Development() {
                         ) : (
                           <ResourceLink kind="case" id={l.case} />
                         )}
-                        {l.searched === null && l.integrity === "ok" ? (
+                        {l.searched === null ? (
                           <span className="hint" data-searched="unknown">
                             {" "}
                             {t("views.loop_detail.search.unknown")}
@@ -184,7 +184,12 @@ export function Development() {
                       </td>
                       <td>
                         <MeasureValue measure={l.trials} />
-                        {l.incumbent_trial === null || l.incumbent_trial === undefined ? null : (
+                        {l.incumbent_unreadable ? (
+                          <span className="hint" data-incumbent="unreadable">
+                            {" "}
+                            {t("views.loop_detail.values.incumbent_unreadable")} <StatusBadge status={UNREADABLE} />
+                          </span>
+                        ) : l.incumbent_trial === null || l.incumbent_trial === undefined ? null : (
                           <span className="hint">
                             {" "}
                             {t("views.development.incumbent", { trial: String(l.incumbent_trial) })}

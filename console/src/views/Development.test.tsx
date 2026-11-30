@@ -106,6 +106,33 @@ describe("Development", () => {
     expect(document.querySelector("[data-refused-count]")?.textContent).toContain("1");
   });
 
+  it("a stop that cannot be read or is not recorded is not called not stopped, and an unknown search is said", async () => {
+    const unreadable = loopItem({ loop_id: "exploop-req-forecast-4", status: "frozen", stop_reason: null, stop_state: "unreadable", searched: null });
+    const unrecorded = loopItem({ loop_id: "exploop-req-forecast-5", status: "halted", stop_reason: null, stop_state: "not_recorded", searched: false });
+    const unknownStatus = loopItem({ loop_id: "exploop-req-forecast-6", status: "unreadable", stop_reason: null, searched: false });
+    open({ "GET /api/development": () => json(200, loops([unreadable, unrecorded, unknownStatus])) });
+    const table = await screen.findByRole("table", { name: "Loops, newest first" });
+    const rows = [...table.querySelectorAll("tbody tr")] as HTMLElement[];
+    const stop = (n: number) => rows[n]?.querySelector("td[data-stop-state]")?.textContent;
+    expect(stop(0)).toBe("unreadable");
+    expect(stop(1)).toBe("not recorded");
+    expect(stop(2)).toBe("unreadable");
+    expect(table.textContent).not.toContain("not stopped");
+    expect(rows[0]?.querySelector("[data-searched='unknown']")?.textContent).toContain("cannot be read");
+    expect(rows[1]?.querySelector("[data-searched]")).toBeNull();
+  });
+
+  it("an incumbent that cannot be told is said, and so is an unknown search of an unreadable loop", async () => {
+    const undecided = loopItem({ loop_id: "exploop-req-forecast-7", incumbent_trial: null, incumbent_unreadable: true });
+    const refusedLoop = loopItem({ loop_id: "exploop-req-forecast-8", integrity: "unreadable", status: "unreadable", searched: null, incumbent_trial: null });
+    open({ "GET /api/development": () => json(200, loops([undecided, refusedLoop])) });
+    const table = await screen.findByRole("table", { name: "Loops, newest first" });
+    const rows = [...table.querySelectorAll("tbody tr")] as HTMLElement[];
+    expect(rows[0]?.querySelector("[data-incumbent='unreadable']")?.textContent.trim()).toBe("incumbent trial: unreadable");
+    expect(rows[1]?.querySelector("[data-searched='unknown']")?.textContent).toContain("cannot be read");
+    expect(rows[1]?.querySelector("[data-incumbent]")).toBeNull();
+  });
+
   it("pager: the next page is asked for", async () => {
     const calls = open({ "GET /api/development": () => json(200, { ...loops([loopItem()]), total: measured("total", 200), limit: 50 }) });
     await screen.findByRole("table", { name: "Loops, newest first" });

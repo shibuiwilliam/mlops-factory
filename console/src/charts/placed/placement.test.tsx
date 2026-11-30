@@ -373,7 +373,7 @@ function checkPageNote(ctx: Ctx, root: HTMLElement, onPage: number, total: Measu
   }
   const n = measuredNumber(total);
   const words = norm(note.textContent);
-  if (!words.includes(`${formatNumber(onPage)} rows of ${n === null ? "an unmeasured total" : formatNumber(n)} in all`) && !words.includes(`${formatNumber(onPage)} loops of ${n === null ? "an unmeasured total" : formatNumber(n)} in all`)) {
+  if (!words.includes(`${formatNumber(onPage)} rows of ${n === null ? "an unmeasured total" : formatNumber(n)} in all`) && !words.includes(`${formatNumber(onPage)} loops of ${n === null ? "an unmeasured total" : formatNumber(n)} in all`) && !words.includes(`${formatNumber(onPage)} groups of ${n === null ? "an unmeasured total" : formatNumber(n)} in all`)) {
     ctx.problems.push(`${ctx.url}: the page note says "${words}", the page has ${String(onPage)} and the answer ${String(n)} in all`);
   }
 }
@@ -471,6 +471,39 @@ async function checkInference(ctx: Ctx, wrappers: HTMLElement[]): Promise<void> 
   }
   for (const r of rows.filter((x) => !withLatency.includes(x))) {
     if (root.querySelector(`[data-placed-row="${r.id}"]`) !== null) ctx.problems.push(`${ctx.url}: a latency chart for ${r.id}, which carries no latency`);
+  }
+}
+
+interface GroupAnswer {
+  readonly store: string;
+  readonly total: Measure;
+  readonly items: readonly { readonly id: string; readonly latency_p50: Measure; readonly latency_p95: Measure }[] | null;
+}
+
+async function checkInferenceGroups(ctx: Ctx, wrappers: HTMLElement[]): Promise<void> {
+  for (const root of wrappers) {
+    const by = root.closest("[data-panel]")?.getAttribute("data-panel")?.replace("inference-by-", "") ?? "";
+    const answered = await answer<GroupAnswer>(`/api/inference/by-${by}`, ctx.url);
+    const groups = answered.items ?? [];
+    checkPageNote(ctx, root, groups.length, answered.total);
+    if (!norm(root.textContent).includes("status ok")) ctx.problems.push(`${ctx.url}: the ${by} latency chart does not say it covers answered requests only`);
+    const timed = groups.filter((g) => measuredNumber(g.latency_p50) !== null || measuredNumber(g.latency_p95) !== null);
+    if (timed.length === 0 && root.querySelector("[data-chart-empty], [data-chart-not-drawn]") === null) ctx.problems.push(`${ctx.url}: no latency in the ${by} groups, and the chart does not say why it draws nothing`);
+    for (const g of timed.slice(0, MAX_CHARTS)) {
+      const wrapper = root.querySelector<HTMLElement>(`[data-placed-row="${g.id}"]`);
+      if (wrapper === null) {
+        ctx.problems.push(`${ctx.url}: no latency chart for the ${by} group ${g.id}`);
+        continue;
+      }
+      const table = root.closest("[data-panel]")?.querySelector(`tr[data-group="${g.id}"]`) ?? null;
+      for (const measure of [g.latency_p50, g.latency_p95]) {
+        agree(ctx.ok(), `${ctx.url} ${by} ${g.id} ${measure.metric}`, cellOf(wrapper, measure.metric), measure);
+        agreeWithTable(ctx.problems, `${ctx.url} ${by} ${g.id} ${measure.metric} (table)`, cellOf(wrapper, measure.metric), printed(table, measure.metric));
+      }
+    }
+    for (const g of groups.filter((x) => !timed.includes(x))) {
+      if (root.querySelector(`[data-placed-row="${g.id}"]`) !== null) ctx.problems.push(`${ctx.url}: a latency chart for the ${by} group ${g.id}, which has no latency`);
+    }
   }
 }
 
@@ -621,6 +654,7 @@ const CHECKERS: Readonly<Record<string, Checker>> = {
   "loop-counters": checkLoopCounters,
   "async-status": checkAsync,
   "inference-latency": checkInference,
+  "inference-group-latency": checkInferenceGroups,
   "route-diagrams": async (ctx, wrappers) => {
     const pattern = patternOf(ctx.url);
     const rows =
@@ -656,6 +690,10 @@ async function required(marker: string, url: string): Promise<boolean> {
     return url.startsWith("/ledger") ? (await answer<JobsAnswer>("/api/ledger/jobs", url)).aggregates.length > 0 : (await answer<OverviewAnswer>("/api/overview", url)).jobs.length > 0;
   }
   if (marker === "loop-counters") return ((await answer<{ items: LoopA[] | null }>("/api/development", url)).items ?? null) !== null;
+  if (marker === "inference-group-latency") {
+    const answered = await answer<GroupAnswer>("/api/inference/by-candidate", url);
+    return answered.items !== null && (answered.items.length > 0 || measuredNumber(answered.total) === 0 || answered.store === "missing");
+  }
   return true;
 }
 

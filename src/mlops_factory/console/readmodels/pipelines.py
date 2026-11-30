@@ -28,6 +28,7 @@ from mlops_factory.paths import FactoryPaths
 
 from .build import Sources, marker, measured_value, missing_value, refused_measure, utcnow
 from .dashboard import ReadModels
+from .files import directory_state
 from .ledger import LedgerReader, open_reader
 from .models import Measure
 from .scope import scope_of, select
@@ -321,7 +322,9 @@ def _refused_item(workflow_id: str, src: Sources) -> WorkflowItem:
 
 def _runner_record(paths: FactoryPaths, case: str, src: Sources) -> RunnerRecordItem | None:
     path = paths.work / case / "pipeline-run.json"
-    data = read_regular_file(path)
+    # below a link (`.factory` or lower) the record is refused: shown as unreadable, never as absent (Y38)
+    refused = directory_state(paths.factory, path.parent)[0] in ("refused", "unreadable")
+    data = None if refused else read_regular_file(path)
     sid = src.book.file(
         f".factory/work/{case}/pipeline-run.json",
         None,
@@ -329,9 +332,9 @@ def _runner_record(paths: FactoryPaths, case: str, src: Sources) -> RunnerRecord
         note="stage run record (runner)",
     )
     src.use([sid])
-    if data is None:
+    if data is None and not refused:
         return None
-    doc = json_object(data)
+    doc = None if data is None else json_object(data)
     if doc is None:
         bad = refused_measure("exit_code", "unreadable", "code", [sid], src=src)
         return RunnerRecordItem(

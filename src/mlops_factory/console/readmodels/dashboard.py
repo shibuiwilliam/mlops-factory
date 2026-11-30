@@ -19,11 +19,16 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from mlops_factory.obs.dashboard.collect import build
 from mlops_factory.obs.dashboard.model import Dashboard
 from mlops_factory.paths import FactoryPaths
+
+from .ledger import ledger_refused
+
+if TYPE_CHECKING:
+    from .inference_reads import AttemptsRead
 
 DEFAULT_TTL_S = 2.0
 FAILURE_BACKOFF_S = 1.0
@@ -91,6 +96,10 @@ class DashboardCache:
         return self._failed_at is not None and self._clock() - self._failed_at < self.backoff_s
 
     def get(self, *, fresh: bool = False) -> Dashboard:
+        # the builder is not run over a ledger the console does not open (a link, a pipe beside it: it would
+        # follow the link or block): the dashboard's screens say it is unavailable (Y38)
+        if ledger_refused(self.paths):
+            raise DashboardUnavailable("LedgerRefused")
         arrived = self._clock()
         with self._state:
             hit = self._usable(arrived, fresh)
@@ -129,8 +138,12 @@ class ReadModels:
         *,
         ttl_s: float = DEFAULT_TTL_S,
         scan_limit: int = SCAN_LIMIT_DEFAULT,
+        attempts: Callable[[FactoryPaths], AttemptsRead] | None = None,
         **kw: Any,
     ) -> None:
         self.paths = paths
         self.scan_limit = scan_limit
+        # what reads the answered attempts of the Inference breakdown (None: the ledger, `inference_reads`);
+        # replaced, like the dashboard's builder, where records of live traffic are needed without it (tests)
+        self.attempts = attempts
         self.dashboard = DashboardCache(paths, ttl_s=ttl_s, **kw)

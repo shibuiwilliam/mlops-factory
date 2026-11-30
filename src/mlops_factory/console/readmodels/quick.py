@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import os
 import re
-import stat
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,6 +36,7 @@ from mlops_factory.paths import FactoryPaths
 from . import tracking, vocab
 from .build import Sources, marker, measured_value, missing_value, parse_time, refused_measure, utcnow
 from .dashboard import ReadModels, StoreUnreadable
+from .files import directory_state
 from .ledger import open_reader
 from .models import Measure, Reason
 from .quick_models import (
@@ -125,14 +125,6 @@ SAFE_LABEL_RX = re.compile(r"[A-Za-z0-9_.\- ]+")  # `quick.errors.SAFE_LABEL_RE`
 # ----------------------------------------------------------------------------- the directories
 
 
-def _plain_dir(path: Path) -> bool:
-    try:
-        st = path.lstat()
-    except OSError:
-        return False
-    return stat.S_ISDIR(st.st_mode) and not stat.S_ISLNK(st.st_mode)
-
-
 def quick_dir(paths: FactoryPaths, run_id: str) -> Path:
     return paths.factory / "quick" / run_id
 
@@ -141,22 +133,20 @@ def report_dir(paths: FactoryPaths, run_id: str) -> Path:
     return paths.reports / "quick" / run_id
 
 
-def _chain_ok(root: Path, directory: Path) -> bool:
-    """Whether `root` (`.factory/quick`, `.factory/reports/quick`) and the run's directory below it are
-    both real directories: a symlink at either place is not followed, whatever it points to."""
-    return _plain_dir(root) and _plain_dir(directory)
+def _chain_ok(paths: FactoryPaths, directory: Path) -> bool:
+    """Whether `.factory` and every directory from it down to the run's directory are real directories: a
+    symlink at any of these places (`.factory`, `.factory/reports` included, Y38) is not followed, whatever
+    it points to."""
+    return directory_state(paths.factory, directory)[0] == "present"
 
 
-def _names(root: Path) -> set[str] | None:
+def _names(paths: FactoryPaths, root: Path) -> set[str] | None:
     """The run ids that are plain directories of `root` (a name of another shape is not looked at). A root
-    that does not exist has none; one that cannot be listed is None."""
-    try:
-        st = root.lstat()
-    except FileNotFoundError:
+    that does not exist has none; one that is reached through a link or cannot be listed is None."""
+    state = directory_state(paths.factory, root)[0]
+    if state == "missing":
         return set()
-    except OSError:
-        return None
-    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+    if state != "present":
         return None
     out: set[str] = set()
     try:
@@ -172,8 +162,8 @@ def _names(root: Path) -> set[str] | None:
 def run_ids(paths: FactoryPaths) -> set[str] | None:
     """Every run id with a directory under `.factory/quick` or `.factory/reports/quick`; None when a root
     cannot be listed."""
-    first = _names(paths.factory / "quick")
-    second = _names(paths.reports / "quick")
+    first = _names(paths, paths.factory / "quick")
+    second = _names(paths, paths.reports / "quick")
     if first is None or second is None:
         return None
     return first | second
@@ -236,7 +226,7 @@ def read_manifest(paths: FactoryPaths, run_id: str) -> Manifest | None:
     """The verified manifest of a run, or None when it is missing, does not parse, does not verify or is of
     another run (the caller calls that `run_corrupt`)."""
     run_dir = quick_dir(paths, run_id)
-    if not _chain_ok(paths.factory / "quick", run_dir):
+    if not _chain_ok(paths, run_dir):
         return None
     data = read_regular_file(run_dir / "manifest.json", MANIFEST_LIMIT)
     if data is None:
@@ -288,10 +278,10 @@ def read_summary(paths: FactoryPaths, run_id: str) -> Summary:
     """The `facts` of the run's report summary: `absent` when the file does not exist (a run that has not
     reached its report), `unreadable` when it exists and is not a summary of this run."""
     folder = report_dir(paths, run_id)
-    root = paths.reports / "quick"
-    if not os.path.lexists(root) or not os.path.lexists(folder):
+    state = directory_state(paths.factory, folder)[0]
+    if state == "missing":
         return Summary("absent", {}, None)
-    if not _chain_ok(root, folder):  # a link where a directory belongs: refused, not followed
+    if state != "present":  # a link where a directory belongs: refused, not followed
         return Summary("unreadable", {}, None)
     target = folder / "summary.json"
     if not os.path.lexists(target):

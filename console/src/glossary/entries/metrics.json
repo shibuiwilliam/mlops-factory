@@ -1921,5 +1921,235 @@
       "doc": "docs/design/17-management-console.md",
       "heading": "8.4 Development の深さ（`/development/:loop`）"
     }
+  },
+  "metric.case_record_count": {
+    "term": "case_record_count",
+    "meaning": "制御台帳にある、ケースの実行の手順の記録（試行とイベント）の数。",
+    "reading": "台帳が読めないときは数を示さない。",
+    "caution": "記録の数で、実行の回数ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "metric.unattributed_records": {
+    "term": "unattributed_records",
+    "meaning": "どの手順の記録かを読み取れない記録の数。",
+    "reading": "1件でもあれば「未実施」とは断定せず、その記録で変わりうる手順を「不明」にする。読み取りを上限で切ったときは未測定。",
+    "caution": "数が0でも、記録の内容が正しいことは意味しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "metric.unlisted_records": {
+    "term": "unlisted_records",
+    "meaning": "一覧にしないlabel・profile・手順の記録の数。",
+    "reading": "一覧のprofileの記録が無く、他のprofileや手順の記録があるケースは、手順を「不明」にする。読み取りを上限で切ったか、割り当てられない記録があるときは未測定。",
+    "caution": "一覧に無い記録の内容は示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "metric.ok_responses": {
+    "term": "ok_responses",
+    "meaning": "状態がokの試行の数（正常応答）。",
+    "reading": "遅延の分位数は、この件数の遅延から数える。",
+    "caution": "成功した応答の数で、予測が正しいかは示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.served_candidates": {
+    "term": "served_candidates",
+    "meaning": "グループの試行が名指しする、異なる候補の数。",
+    "reading": "release別の行で2以上なら、1つの候補には決まらない。",
+    "caution": "候補を読めない試行があるときは、下限。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.served_releases": {
+    "term": "served_releases",
+    "meaning": "グループの試行が名指しする、異なるreleaseの数。",
+    "reading": "候補別の行で、その候補が応答したreleaseの数。",
+    "caution": "releaseを読めない試行があるときは、下限。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.recorded_attempts": {
+    "term": "recorded_attempts",
+    "meaning": "制御台帳が持つ試行の総数。",
+    "reading": "集計する上限を超えたときだけ示す。",
+    "caution": "全体の数で、ProjectやModelでは絞らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.grouped_attempts": {
+    "term": "grouped_attempts",
+    "meaning": "選んだ範囲で、内訳のグループに入った試行の数。",
+    "reading": "すべてのページのグループの合計。",
+    "caution": "割り当てられない記録があるときは、下限。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.unassigned_attempts": {
+    "term": "unassigned_attempts",
+    "meaning": "ケース・候補・release・live区分などを読めず、グループに入れられない試行のうち、選んだ範囲でありうる数。",
+    "reading": "0なら、読んだ試行はすべてグループに入っている。",
+    "caution": "選んだ範囲に属さない記録が含まれることがある。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.summary_jobs": {
+    "term": "summary_jobs",
+    "meaning": "1つの種類・ケース・状態のjobの数。",
+    "reading": "状態ごとに別の行。",
+    "caution": "割り当てられない記録があるときは、下限。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.summary_items": {
+    "term": "summary_items",
+    "meaning": "行にまとめたjobの入力の合計。バッチは行数、非同期はrecord数。",
+    "reading": "入力の大きさで、処理が済んだ数ではない。",
+    "caution": "1つでも読めない値があれば、合計は示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.summary_failed": {
+    "term": "summary_failed",
+    "meaning": "行にまとめたバッチjobの、失敗した行の合計。非同期は対象外。",
+    "reading": "すべてのjobが数を記録しているときだけ示す。",
+    "caution": "未記録は0ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.unassigned_jobs": {
+    "term": "unassigned_jobs",
+    "meaning": "ケースや候補を読めず、行に入れられないjobのうち、選んだ範囲でありうる数。",
+    "reading": "保存先ごとに示す。",
+    "caution": "0でないときは、行の件数は下限になりうる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.online_explanation_requests": {
+    "term": "online_explanation_requests",
+    "meaning": "オンラインの説明ログにある、その候補の応答した要求の数。",
+    "reading": "ログの1行が1つの要求。",
+    "caution": "拒否・失敗した要求は記録されない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.online_explanations": {
+    "term": "online_explanations",
+    "meaning": "ログの要求が返した説明の数の合計。",
+    "reading": "1つの要求は複数のrecordを説明できる。",
+    "caution": "説明の内容は表示しない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.online_truncated": {
+    "term": "online_truncated",
+    "meaning": "説明の単位を打ち切ったと記録された要求の数。",
+    "reading": "単位の集合が要求の一部だけを覆う場合に立つ。",
+    "caution": "打ち切りは失敗ではなく、範囲の注記。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.online_files": {
+    "term": "online_files",
+    "meaning": "読んだオンライン説明ログのfileの数。",
+    "reading": "1日に1つのfile。",
+    "caution": "fileの中の行を読めないことは、別の値で示す。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.online_files_unread": {
+    "term": "online_files_unread",
+    "meaning": "読まなかったログのfileの数。拒否したものと、読む範囲を超えたもの。",
+    "reading": "0でないときは、オンラインの件数は下限。",
+    "caution": "読まないfileは、無いことと区別する。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.online_unreadable_lines": {
+    "term": "online_unreadable_lines",
+    "meaning": "読めない、または完全でないログの行の数。",
+    "reading": "書きかけの最後の行も数える。",
+    "caution": "その行が属する候補が分からないときは、全候補の件数が下限になる。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.recorded_jobs": {
+    "term": "recorded_jobs",
+    "meaning": "jobの保存先が持つjobの総数。",
+    "reading": "数える上限を超えたときだけ示す。",
+    "caution": "全体の数で、ProjectやModelでは絞らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.6 Inference の補完（`/inference`）"
+    }
+  },
+  "metric.recorded_run_count": {
+    "term": "recorded_run_count",
+    "meaning": "出所または種類ごとの、記録された実行の数。",
+    "reading": "読めない出所は未測定。上限で並べていない分があるとき、tuningと実験loopの数は未測定。",
+    "caution": "ケースの実行の手順は試行の数で、実行の回数ではない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "metric.recent_quick_run_count": {
+    "term": "recent_quick_run_count",
+    "meaning": "直近7日に作成されたquickの実行の数。",
+    "reading": "読めない実行、時刻の無い実行、上限超えがあれば未測定。保存先が無ければ0。",
+    "caution": "dev の評価だけの実行の数で、結果の良し悪しは示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
+  },
+  "metric.mlflow_experiment_count": {
+    "term": "mlflow_experiment_count",
+    "meaning": "MLflowの保存先に記録された実験の数。",
+    "reading": "Tracking画面の一覧の全体の件数と同じ。保存先が無いか読めなければ未測定と理由を示す。",
+    "caution": "削除済みの実験と既定の実験を含む。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
   }
 }

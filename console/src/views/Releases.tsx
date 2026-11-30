@@ -4,8 +4,10 @@ import { ErrorPanel } from "../components/ErrorPanel";
 import { FreshnessBar } from "../components/FreshnessBar";
 import { PagedRowsPanel } from "../components/PagedRowsPanel";
 import { RowsTable } from "../components/RowsTable";
+import { EmptyUnknown, selectionCut } from "../components/SelectionUnknown";
 import { SourcesPanel } from "../components/SourcesPanel";
 import { UnreadablePanel } from "../components/UnreadablePanel";
+import { measuredNumber } from "../components/measure";
 import { usePageState } from "../components/usePage";
 import { Heading } from "../components/Heading";
 import { RouteDiagrams } from "../charts/placed/Routes";
@@ -48,9 +50,13 @@ export function Releases() {
               {t("views.releases.routes_title")}
             </Heading>
             {data.routes.length === 0 ? (
-              <p className="none" data-empty="true">
-                {t("views.releases.routes_none")}
-              </p>
+              selectionCut(data.scope) ? (
+                <EmptyUnknown />
+              ) : (
+                <p className="none" data-empty="true">
+                  {t("views.releases.routes_none")}
+                </p>
+              )
             ) : (
               <RowsTable caption={t("views.releases.routes_caption")} rows={data.routes} />
             )}
@@ -62,12 +68,14 @@ export function Releases() {
             </Heading>
             {data.operations_active === null ? (
               <UnreadablePanel what={t("views.releases.active_unreadable_what")} reason={data.operations_active_total} />
-            ) : data.operations_active.length === 0 ? (
+            ) : data.operations_active.length > 0 ? (
+              <RowsTable caption={t("views.releases.active_caption")} rows={data.operations_active} />
+            ) : measuredNumber(data.operations_active_total) !== null ? (
               <p className="none" data-empty="true">
                 {t("views.releases.active_none")}
               </p>
             ) : (
-              <RowsTable caption={t("views.releases.active_caption")} rows={data.operations_active} />
+              <EmptyUnknown total={data.operations_active_total} />
             )}
           </section>
           <PagedRowsPanel

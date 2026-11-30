@@ -113,7 +113,8 @@ sequenceDiagram
 まず、リポジトリを手元に置き、そのルート（`pyproject.toml` がある場所）に移動します。リポジトリの外で `make doctor` を実行すると、終了コード 3 で止まります。
 
 ```bash
-cd /path/to/mlops-factory    # リポジトリのルート。取得方法は管理者に確認してください
+git clone https://github.com/shibuiwilliam/mlops-factory.git
+cd mlops-factory    # リポジトリのルート
 ```
 
 ネットワークを使う手順 2 と 5、および**実データでの学習**（手順 6 を `make fetch` の後の実データに対して行う場合。未測定）を除くと、手順 1 から 11 は計測した Mac（負荷が高い状態）で約 3〜4 分です。この計測は、すべて fixture の project（合成の小さな縦断）で行いました。
@@ -226,6 +227,7 @@ make check
 
 - **所要**：約 164 秒（上記の高い負荷の Mac で測定）。○ ネットワーク不要。
 - **期待される出力**：整形、lint、型検査、スキーマの検査、速いテストの順に進み、終了コードは 0。
+- 管理コンソールの依存（`make console-setup`、ネットワーク使用）を入れていないと、それを要する試験が失敗します。開発者は先に実行してください。
 - これは MLOps Factory の開発者が使う検査です。利用者は省略できます。同じく開発者が使う `make console-check` と `make console-e2e` も、利用者には必須ではありません。
 
 ### 手順 4：小さな縦断確認
@@ -241,6 +243,7 @@ make smoke CASE=anomaly PROFILE=lite
 
 ```bash
 make fetch CASE=anomaly
+uv run factory data split --case anomaly   # offline：生データを検査して分割し、manifest を書く（手順 6 に必要）
 ```
 
 - **所要**：未測定（取得データは約 1 MB）。△ ネットワークが要るため、実機確認では実行していません。
@@ -354,7 +357,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 | `console refused: reason=ledger_missing` | 4 | 台帳がありません。`make setup` を実行します |
 | `console refused: reason=port_busy: 127.0.0.1:8300 is already in use` | 5 | 管理コンソールの port が使用中。`--port 8310` などで起動します |
 | `console refused: reason=bind_failed` | 6 | port 使用中以外の理由で bind できません。アドレスと port を確認します |
-| `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist`（nlp の例） | 1 | データが未取得です。`make fetch CASE=<case>` を実行します。manifest の名前はケースごとに違います |
+| `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist`（nlp の例） | 1 | データが未取得です。`make fetch CASE=<case>` を実行します。manifest の名前はケースごとに違います。分割の manifest が無いときは `uv run factory data split --case <case>` を実行します |
 | `pipeline request invalid: PipelineSpecError: case 'all' has no default params` | 1 | `pipeline run` は 1 回に 1 ケースだけです。ケース名を指定してください |
 | `factory smoke --case all` が `not implemented yet` と表示 | 69 | `smoke` は 1 ケースずつです。`all` は未実装です |
 | `make smoke CASE=foo`（綴り違い） | 2（make）、69（factory） | 綴りを直します。メッセージは「未実装」と書きますが、実際は未知のケース名です |
@@ -421,4 +424,5 @@ flowchart LR
 - [ケース別の手順書](cases/README.md)：ケースごとの構築、学習、実行。Claude Code への依頼の型もあります。
 - [応用](advanced.md)：探索、実験ループ、バッチ推論、非同期の推論、管理コンソール。
 - [表形式データの素早い検証（quick）](quick-modeling.md)：手元の CSV で、目的変数がどこまで予測できそうかを dev の評価として素早く見る。6 ケースとは別の砂場です。
+- [管理コンソール](console.md)：状態の閲覧に加えて、quick の実行、MLflow の記録、評価の報告、データと記録、推論の内訳、実行の時系列をブラウザで読む（これらは読み取りだけ）。
 - [運用の runbook](../runbooks/operations.md)：承認、配備の切替と rollback、停止と復旧。

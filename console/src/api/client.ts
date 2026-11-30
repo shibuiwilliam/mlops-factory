@@ -89,6 +89,26 @@ export type EvaluationIntakes = Schemas["EvaluationIntakesResponse"];
 export type EvaluationIntakeItem = Schemas["EvaluationIntakeItem"];
 export type EvaluationReportDetail = Schemas["EvaluationReportResponse"];
 export type CandidateDevMetrics = Schemas["CandidateDevMetricsResponse"];
+export type DataManifests = Schemas["ManifestsResponse"];
+export type DataManifestItem = Schemas["ManifestItem"];
+export type DataCards = Schemas["CardsResponse"];
+export type DataCardItem = Schemas["CardItem"];
+export type LocalCardStore = Schemas["LocalCardStoreItem"];
+export type CaseRuns = Schemas["RunsResponse"];
+export type CaseRunItem = Schemas["CaseRunItem"];
+export type CaseStepItem = Schemas["CaseStepItem"];
+export type Activity = Schemas["ActivityResponse"];
+export type ActivityItem = Schemas["ActivityItem"];
+export type ActivityStoreItem = Schemas["ActivityStoreItem"];
+export type ActivityKindCount = Schemas["ActivityKindCount"];
+export type ActivityRecent = Schemas["ActivityRecentResponse"];
+export type InferenceGroups = Schemas["InferenceGroupsResponse"];
+export type InferenceGroupItem = Schemas["InferenceGroupItem"];
+export type InferenceGroupBy = InferenceGroups["by"];
+export type JobSummary = Schemas["JobSummaryResponse"];
+export type JobSummaryItem = Schemas["JobSummaryItem"];
+export type ExplanationState = Schemas["ExplanationStateResponse"];
+export type ExplanationItem = Schemas["ExplanationItem"];
 export type KillSwitch = Schemas["KillSwitchResponse"];
 /**
  * What the screens get of `/api/kill-switch`. `full` is the validated answer; it is null when some other
@@ -190,11 +210,24 @@ export interface ApiClient {
   evaluationReport(id: string): Promise<EvaluationReportDetail>;
   /** The dev metrics recorded for a candidate's tracking run (Y33): shown on the candidate screen. */
   candidateDevMetrics(digest: string): Promise<CandidateDevMetrics>;
+  /** Data & Reports (Y35): the data manifests, the cards and the recorded case runs, view only (global lists). */
+  dataManifests(q: PageQuery): Promise<DataManifests>;
+  dataCards(q?: ScopeQuery): Promise<DataCards>;
+  dataRuns(q?: ScopeQuery): Promise<CaseRuns>;
+  /** Activity (Y37): every recorded run as one time series, and the two counts of the Overview, view only. */
+  activity(q: PageQuery): Promise<Activity>;
+  activityRecent(q?: ScopeQuery): Promise<ActivityRecent>;
   releases(q: PageQuery): Promise<Releases>;
   operations(q: PageQuery): Promise<RowsPage>;
   permits(q: PageQuery): Promise<RowsPage>;
   experiments(q: PageQuery): Promise<RowsPage>;
   inference(q: PageQuery): Promise<DashboardRows>;
+  /** The Inference supplement (Y36): aggregates by candidate, release and backend, job results, explanation state. */
+  inferenceByCandidate(q: PageQuery): Promise<InferenceGroups>;
+  inferenceByRelease(q: PageQuery): Promise<InferenceGroups>;
+  inferenceByBackend(q: PageQuery): Promise<InferenceGroups>;
+  inferenceJobSummary(q: PageQuery): Promise<JobSummary>;
+  inferenceExplanations(q: PageQuery): Promise<ExplanationState>;
   drift(q: PageQuery): Promise<DashboardRows>;
   feedback(q: PageQuery): Promise<DashboardRows>;
   reviewQueue(q: PageQuery): Promise<DashboardRows>;
@@ -476,6 +509,14 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
       DIGEST.test(digest)
         ? getAt("/api/devmetrics/{digest}", `/api/devmetrics/${digest}`, shape.isCandidateDevMetrics)
         : Promise.reject(clientError("invalid", 422, "invalid_digest", [{ key: "components.error.client.digest_shape" }])),
+    dataManifests: (q) =>
+      paged(q, () => getAt("/api/data/manifests", `/api/data/manifests${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isDataManifests)),
+    dataCards: (q = {}) => scoped(q, () => getAt("/api/data/cards", `/api/data/cards${queryString(scopeParams(q))}`, shape.isDataCards)),
+    dataRuns: (q = {}) => scoped(q, () => getAt("/api/data/runs", `/api/data/runs${queryString(scopeParams(q))}`, shape.isCaseRuns)),
+    activity: (q) =>
+      paged(q, () => getAt("/api/activity", `/api/activity${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isActivity)),
+    activityRecent: (q = {}) =>
+      scoped(q, () => getAt("/api/activity/recent", `/api/activity/recent${queryString(scopeParams(q))}`, shape.isActivityRecent)),
     releases: (q) => paged(q, () => getAt("/api/releases", `/api/releases${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isReleases)),
     operations: (q) => paged(q, () => getAt("/api/releases/operations", `/api/releases/operations${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isRowsPage)),
     permits: (q) => paged(q, () => getAt("/api/releases/permits", `/api/releases/permits${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isRowsPage)),
@@ -485,6 +526,16 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
         shape.isRowsPage,
       )),
     inference: (q) => paged(q, () => getAt("/api/inference", `/api/inference${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isDashboardRows)),
+    inferenceByCandidate: (q) =>
+      paged(q, () => getAt("/api/inference/by-candidate", `/api/inference/by-candidate${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isInferenceGroups)),
+    inferenceByRelease: (q) =>
+      paged(q, () => getAt("/api/inference/by-release", `/api/inference/by-release${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isInferenceGroups)),
+    inferenceByBackend: (q) =>
+      paged(q, () => getAt("/api/inference/by-backend", `/api/inference/by-backend${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isInferenceGroups)),
+    inferenceJobSummary: (q) =>
+      paged(q, () => getAt("/api/inference/job-summary", `/api/inference/job-summary${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isJobSummary)),
+    inferenceExplanations: (q) =>
+      paged(q, () => getAt("/api/inference/explanations", `/api/inference/explanations${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isExplanationState)),
     drift: (q) => paged(q, () => getAt("/api/drift", `/api/drift${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isDashboardRows)),
     feedback: (q) => paged(q, () => getAt("/api/feedback", `/api/feedback${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isDashboardRows)),
     reviewQueue: (q) => paged(q, () => getAt("/api/review-queue", `/api/review-queue${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isDashboardRows)),

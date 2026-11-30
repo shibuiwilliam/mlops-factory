@@ -114,7 +114,8 @@ LoopRefusalCode = Literal[
 ]
 LoopOutcome = Literal["incumbent_kept", "candidate_frozen", "acceptance_cap", "test_hook_not_frozen", "other"]
 LoopSentencePart = Literal["observation", "change", "mechanism", "refute_if", "proposer_note"]
-LoopSentenceState = Literal["marked", "not_recorded", "unreadable"]
+# `invalid`: the proposal was read and holds there a value that a hypothesis may not hold
+LoopSentenceState = Literal["marked", "not_recorded", "invalid", "unreadable"]
 LoopWithheld = SearchWithheld  # the same reasons as in the search's card
 # the facts that are stored with a value that cannot be read (present, and not what the owner writes)
 LoopField = Literal[
@@ -148,9 +149,10 @@ LoopHypothesisField = Literal[
     "params",
     "ranges",
     "scope_paths",
+    "min_effect",
 ]
 LoopStartField = Literal["metric_name"]
-LoopHypothesisState = Literal["read", "not_recorded", "unreadable"]
+LoopHypothesisState = Literal["read", "not_recorded", "invalid", "unreadable"]
 LoopStartState = Literal["recorded", "not_recorded", "unreadable"]
 LoopSearchState = Literal["not_a_search", "read", "incomplete", "unreadable", "unknown"]
 
@@ -186,10 +188,15 @@ class LoopRangeItem(ConsoleResponse):
 
 class LoopHypothesis(ConsoleResponse):
     """The machine-readable part of a stored hypothesis. `scope_paths` counts the files it named (they are
-    never shown; the loop refuses every one)."""
+    never shown; the loop refuses every one). `invalid`: a part is not what a hypothesis may hold; it is not
+    shown (`invalid_fields` names such parts here, a sentence says it itself). `unreadable`: the proposal's
+    record cannot be read (`unreadable_fields`). `min_effect_withheld`: the predicted effect is a number
+    beyond what the console shows."""
 
     availability: LoopHypothesisState
     unreadable_fields: list[LoopHypothesisField] = []
+    invalid_fields: list[LoopHypothesisField] = []
+    min_effect_withheld: bool = False
     model_name: LoopModelName | None = None
     expected_metric: LoopMetricName | None = None
     expected_direction: Literal["increase", "decrease"] | None = None

@@ -71,6 +71,12 @@
  *                                      -> an absent or unreadable store: the frame says so (it is not an empty list).
  *  Inference     BarCompare            /api/inference items[].values inference_latency_p50, inference_latency_p95 (ms), with the n of ok attempts:
  *                                      the latency covers answered (status ok) requests only, and this page only; both are said
+ *                BarCompare (Y36)      /api/inference/by-candidate, /by-release, /by-backend items[] latency_p50, latency_p95 (ms),
+ *                                      each with the n of successful responses, and ok_responses beside the chart; this page only
+ *                                      -> a group with no measured latency has no chart; none at all: the "No data" frame; a store
+ *                                         that is not read: no frame at all, it is said to be not read.
+ *                (job results,         /api/inference/job-summary and /explanations are counts and state words with no series: no
+ *                 explanations)        chart; the screen says so (NO_CHART_FOR.Inference).
  *  Operations, Permit detail, Job detail: no chart (operations and single values; nothing to compare).
  *  Quick, Quick run (Y31): no chart. A list of runs with single values, and one run with single numbers and counts: no series is
  *                                      in /api/quick or /api/quick/{run}. The report's own figures are PNG files the console does not
@@ -83,6 +89,11 @@
  *                                      intervals: different cases, metrics and units, and no series; the screens list them in tables and say
  *                                      so (NOT_CHARTED.Evaluations, NOT_CHARTED.EvaluationDetail). The candidate screen lists the dev
  *                                      metrics recorded for its tracking run as a table too (not a chart; NO_CHART_FOR.CandidateDetail).
+ *  Data & Reports (Y35): no chart. Manifests, cards and the steps of case runs: recorded words, counts of different datasets and
+ *                                      one value per step (/api/data/manifests, /api/data/cards, /api/data/runs); the screen says so
+ *                                      (NOT_CHARTED.DataReports).
+ *  Activity (Y37): no chart. A time series of single runs of different kinds (/api/activity) and counts of different stores,
+ *                                      with no measured quantity to draw over time; the screen says so (NOT_CHARTED.Activity).
  *
  * A screen, or a part of a screen, that has no chart SAYS so on the screen (S3), in the words of `NOT_CHARTED` and `NO_CHART_FOR`
  * below (`NotChartedNote` reads them: one source, so what the screen says cannot drift from this inventory).
@@ -145,6 +156,7 @@ export const PLACEMENT: readonly Placement[] = [
   p(["LoopDetail"], "views/LoopDetail.tsx", "LoopTrials", "BarCompare", "loop-trials", ["/api/development/{loop} summary.trials"], "a number of trials that was not measured is a gap with its reason"),
   p(["AsyncJobs"], "views/AsyncJobs.tsx", "AsyncStatusBars", "BarCompare", "async-status", ["/api/async-jobs status_counts[].status,count"], "an absent or unreadable store: No data frame that says which"),
   p(["Inference"], "views/Inference.tsx", "InferenceLatency", "BarCompare", "inference-latency", ["/api/inference items[].values inference_latency_p50,inference_latency_p95"], "a latency not measured is a gap; no row with a latency: No data frame"),
+  p(["Inference"], "views/Inference.tsx", "InferenceGroupLatency", "BarCompare", "inference-group-latency", ["/api/inference/by-candidate items[].latency_p50,latency_p95,ok_responses", "/api/inference/by-release items[].latency_p50,latency_p95,ok_responses", "/api/inference/by-backend items[].latency_p50,latency_p95,ok_responses"], "a group with no measured latency has no chart; none: No data frame; a store that is not read: no frame, said to be not read"),
 ];
 
 /**
@@ -158,6 +170,7 @@ export const NO_CHART_FOR: Readonly<Record<string, MessageKey>> = {
   Development: "charts.no_chart_for.development",
   CandidateDetail: "charts.no_chart_for.candidate_detail",
   LoopDetail: "charts.no_chart_for.loop_detail",
+  Inference: "charts.no_chart_for.inference",
 };
 
 /** Screens (by the name of their view component) that have no chart, and why (a test checks that none of their views draws one). The value is the message of the sentence (`charts.not_charted.*`). */
@@ -173,4 +186,6 @@ export const NOT_CHARTED: Readonly<Record<string, MessageKey>> = {
   TrackingRun: "charts.not_charted.tracking_run",
   Evaluations: "charts.not_charted.evaluations",
   EvaluationDetail: "charts.not_charted.evaluation_detail",
+  DataReports: "charts.not_charted.data_reports",
+  Activity: "charts.not_charted.activity",
 };

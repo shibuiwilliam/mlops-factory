@@ -111,6 +111,8 @@ export const gettingStarted = {
   "gettingStarted.screen.quick": "Quick modeling runs",
   "gettingStarted.screen.tracking": "MLflow runs and models",
   "gettingStarted.screen.evaluations": "Reports and acceptance rows",
+  "gettingStarted.screen.data": "Manifests, cards and runs",
+  "gettingStarted.screen.activity": "All runs in time order",
 
   "gettingStarted.map.title": "Screen map",
   "gettingStarted.map.caption": "Screen map: the screens",

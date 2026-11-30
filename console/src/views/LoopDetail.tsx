@@ -105,9 +105,20 @@ function Count({ n }: { n: number | null | undefined }) {
   return n === null || n === undefined ? <NotRecorded /> : <>{String(n)}</>;
 }
 
-/** A stored fact: `cannot be read` when the answer names it as unreadable, else what is recorded. */
-function Stored({ unreadable, text }: { unreadable: boolean; text: string | null | undefined }) {
-  return unreadable ? <CannotRead /> : <Identifier text={text} />;
+/** A value that was read and that a hypothesis may not hold: said so, never "unreadable" and never shown. */
+function Invalid() {
+  const t = useT();
+  return (
+    <span className="notice notice-warn" data-invalid="true">
+      {t("views.loop_detail.invalid")}
+    </span>
+  );
+}
+
+/** A stored fact: `cannot be read` or `not valid` when the answer names it so, else what is recorded. */
+function Stored({ unreadable, invalid = false, text }: { unreadable: boolean; invalid?: boolean; text: string | null | undefined }) {
+  if (unreadable) return <CannotRead />;
+  return invalid ? <Invalid /> : <Identifier text={text} />;
 }
 
 function SettingText({ setting }: { setting: Setting }) {
@@ -422,14 +433,14 @@ function Params({ hypothesis, n }: { hypothesis: Hypothesis; n: number }) {
           </tbody>
         </table>
       )}
-      {hypothesis.unreadable_fields.includes("params") ? (
+      {hypothesis.unreadable_fields.includes("params") || hypothesis.invalid_fields.includes("params") ? (
         <p data-field="params">
-          {t("views.loop_detail.params.unreadable")} <CannotRead />
+          {t("views.loop_detail.params.unreadable")} {hypothesis.unreadable_fields.includes("params") ? <CannotRead /> : <Invalid />}
         </p>
       ) : null}
-      {hypothesis.unreadable_fields.includes("ranges") ? (
+      {hypothesis.unreadable_fields.includes("ranges") || hypothesis.invalid_fields.includes("ranges") ? (
         <p data-field="ranges">
-          {t("views.loop_detail.ranges.unreadable")} <CannotRead />
+          {t("views.loop_detail.ranges.unreadable")} {hypothesis.unreadable_fields.includes("ranges") ? <CannotRead /> : <Invalid />}
         </p>
       ) : null}
       {hypothesis.ranges_not_listed === 0 ? null : (
@@ -451,6 +462,7 @@ function HypothesisPart({ hypothesis, n }: { hypothesis: Hypothesis; n: number }
     );
   }
   const cannot = (name: Hypothesis["unreadable_fields"][number]) => hypothesis.unreadable_fields.includes(name);
+  const invalid = (name: Hypothesis["invalid_fields"][number]) => hypothesis.invalid_fields.includes(name);
   return (
     <div data-hypothesis={hypothesis.availability}>
       {hypothesis.availability === "unreadable" ? (
@@ -458,19 +470,30 @@ function HypothesisPart({ hypothesis, n }: { hypothesis: Hypothesis; n: number }
           {t("views.loop_detail.hypothesis.unreadable")}
         </p>
       ) : null}
+      {hypothesis.availability === "invalid" ? (
+        <p className="notice notice-warn" role="note">
+          {t("views.loop_detail.hypothesis.invalid")}
+        </p>
+      ) : null}
       <dl className="facts">
         <Fact label={t("views.loop_detail.hypothesis.model")} term="field.model_id">
-          <Stored unreadable={cannot("model_name")} text={hypothesis.model_name} />
+          <Stored unreadable={cannot("model_name")} invalid={invalid("model_name")} text={hypothesis.model_name} />
         </Fact>
         <Fact label={t("views.loop_detail.hypothesis.expected")} term="field.loop_expected">
-          <Stored unreadable={cannot("expected_metric")} text={hypothesis.expected_metric} />{" "}
-          <Stored unreadable={cannot("expected_direction")} text={hypothesis.expected_direction} />
+          <Stored unreadable={cannot("expected_metric")} invalid={invalid("expected_metric")} text={hypothesis.expected_metric} />{" "}
+          <Stored unreadable={cannot("expected_direction")} invalid={invalid("expected_direction")} text={hypothesis.expected_direction} />
         </Fact>
         <Fact label={t("views.loop_detail.hypothesis.min_effect")} term="metric.min_effect">
-          <MeasureValue measure={hypothesis.min_effect} />
+          {invalid("min_effect") ? (
+            <Invalid />
+          ) : hypothesis.min_effect_withheld ? (
+            <span data-withheld="min_effect">{t("views.loop_detail.hypothesis.min_effect_withheld")}</span>
+          ) : (
+            <MeasureValue measure={hypothesis.min_effect} />
+          )}
         </Fact>
         <Fact label={t("views.loop_detail.hypothesis.scope_paths")} term="field.loop_scope_paths">
-          {cannot("scope_paths") ? <CannotRead /> : <Count n={hypothesis.scope_paths} />}
+          {cannot("scope_paths") ? <CannotRead /> : invalid("scope_paths") ? <Invalid /> : <Count n={hypothesis.scope_paths} />}
         </Fact>
       </dl>
       <Params hypothesis={hypothesis} n={n} />
@@ -496,8 +519,8 @@ function Sentences({ sentences, n }: { sentences: readonly Sentence[]; n: number
         {sentences.map((s) => (
           <tr key={s.part} data-sentence={s.part} data-availability={s.availability}>
             <th scope="row">{t(PARTS[s.part])}</th>
-            <td>{s.availability === "unreadable" ? <CannotRead /> : <Identifier text={s.text_digest} />}</td>
-            <td>{s.availability === "unreadable" ? <CannotRead /> : <Count n={s.text_length} />}</td>
+            <td>{s.availability === "unreadable" ? <CannotRead /> : s.availability === "invalid" ? <Invalid /> : <Identifier text={s.text_digest} />}</td>
+            <td>{s.availability === "unreadable" ? <CannotRead /> : s.availability === "invalid" ? <Invalid /> : <Count n={s.text_length} />}</td>
           </tr>
         ))}
       </tbody>

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { Measure, Row, SourceItem } from "../api/client";
+import type { Measure, Row, Scope, SourceItem } from "../api/client";
 import type { TermId } from "../glossary";
 import { useT } from "../i18n/I18nProvider";
 import { ErrorPanel } from "./ErrorPanel";
@@ -10,6 +10,7 @@ import { FreshnessBar, type Stamped } from "./FreshnessBar";
 import { MeasureValue } from "./MeasureValue";
 import { Pager } from "./Pager";
 import { RowsTable } from "./RowsTable";
+import { EmptyUnknown, selectionCut } from "./SelectionUnknown";
 import { SourcesPanel } from "./SourcesPanel";
 import { UnreadablePanel } from "./UnreadablePanel";
 import { measuredNumber } from "./measure";
@@ -24,6 +25,7 @@ export interface PageLike extends Stamped {
   readonly max_limit: number;
   readonly refused?: Measure;
   readonly sources: readonly SourceItem[];
+  readonly scope?: Scope;
 }
 
 /**
@@ -93,12 +95,14 @@ export function PagedRowsPanel<T extends PageLike>({
           {chart === undefined || data.items === null ? null : chart(data)}
           {data.items === null ? (
             <UnreadablePanel what={title} reason={data.total} />
-          ) : data.items.length === 0 ? (
+          ) : data.items.length > 0 ? (
+            <RowsTable caption={title} rows={data.items} />
+          ) : selectionCut(data.scope) && measuredNumber(data.total) === null ? (
+            <EmptyUnknown total={data.total} />
+          ) : (
             <p className="none" data-empty="true">
               {t("components.paged.no_rows")}
             </p>
-          ) : (
-            <RowsTable caption={title} rows={data.items} />
           )}
           <Pager
             title={title}

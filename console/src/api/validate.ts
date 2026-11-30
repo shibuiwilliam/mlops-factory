@@ -370,6 +370,7 @@ const isRange = obj<S["RangeItem"]>({
 const isParam = obj<S["ParamItem"]>({ path: word, setting: opt(paramValue), withheld: opt(withheldWord) });
 const isTrial = obj<S["TrialItem"]>({
   decision: opt(lit("adopted", "kept")),
+  decision_unreadable: bool,
   dev_value: isMeasure,
   integrity: lit("ok", "unreadable"),
   loop_trial: opt(num),
@@ -401,15 +402,17 @@ const isSearch = obj<S["SearchItem"]>({
   integrity: lit("ok", "unreadable"),
   loop_id: word,
   ranges: arr(isRange),
+  decisions_unreadable: bool,
   ranges_not_listed: num,
   sampler: opt(lit("tpe")),
+  searched: nullable(bool),
   seed: opt(num),
   seed_withheld: bool,
   source_ids: sourceIds,
   status: loopStatus,
   stop_reason: loopReason,
   stop_state: opt(lit("not_stopped", "recorded", "not_recorded", "unreadable")),
-  unreadable_fields: arr(lit("sampler", "seed", "trials_per_range")),
+  unreadable_fields: arr(lit("case", "sampler", "seed", "trials_per_range", "direction")),
   study: isStudy,
   trial_count: isMeasure,
   trials: arr(isTrial),
@@ -432,6 +435,7 @@ const isLoop = obj<S["LoopItem"]>({
   fixes: isMeasure,
   hypotheses: isMeasure,
   incumbent_trial: opt(num),
+  incumbent_unreadable: bool,
   integrity: lit("ok", "unreadable"),
   kind: lit("experiment", "development"),
   loop_id: word,
@@ -451,7 +455,7 @@ export const isLoops = obj<S["LoopsResponse"]>({ ...scoped, ...paged, refused: i
 
 const loopWithheld = withheldWord;
 const loopSentence = obj<S["LoopSentence"]>({
-  availability: lit("marked", "not_recorded", "unreadable"),
+  availability: lit("marked", "not_recorded", "invalid", "unreadable"),
   part: lit("observation", "change", "mechanism", "refute_if", "proposer_note"),
   text_digest: opt(word),
   text_length: opt(num),
@@ -459,7 +463,7 @@ const loopSentence = obj<S["LoopSentence"]>({
 const loopParam = obj<S["LoopParamItem"]>({ path: word, setting: opt(paramValue), withheld: opt(loopWithheld) });
 const loopRange = obj<S["LoopRangeItem"]>({ choices: arr(paramValue), choices_not_listed: num, high: opt(num), low: opt(num), path: word, withheld: opt(loopWithheld) });
 const loopHypothesis = obj<S["LoopHypothesis"]>({
-  availability: lit("read", "not_recorded", "unreadable"),
+  availability: lit("read", "not_recorded", "invalid", "unreadable"),
   expected_direction: opt(lit("increase", "decrease")),
   expected_metric: opt(word),
   min_effect: isMeasure,
@@ -469,7 +473,9 @@ const loopHypothesis = obj<S["LoopHypothesis"]>({
   ranges: arr(loopRange),
   ranges_not_listed: num,
   scope_paths: opt(num),
-  unreadable_fields: arr(lit("model_name", "expected_metric", "expected_direction", "params", "ranges", "scope_paths")),
+  invalid_fields: arr(lit("model_name", "expected_metric", "expected_direction", "params", "ranges", "scope_paths", "min_effect")),
+  min_effect_withheld: bool,
+  unreadable_fields: arr(lit("model_name", "expected_metric", "expected_direction", "params", "ranges", "scope_paths", "min_effect")),
 });
 const loopProposer = lit("deterministic", "claude", "optuna", "other");
 const loopIteration = obj<S["LoopIteration"]>({
@@ -1059,4 +1065,294 @@ export const isCandidateDevMetrics = obj<S["CandidateDevMetricsResponse"]>({
   run_deleted: opt(bool),
   run_id: opt(word),
   dev_state: lit("recorded", "none_recorded", "candidate_not_verified", "no_run_recorded", "run_id_unusable", "store_missing", "store_refused", "store_unreadable", "run_not_found"),
+});
+
+// ----------------------------------------------------------------------------- Data & Reports (Y35)
+
+const dataStore = lit("present", "missing", "refused", "unreadable");
+const dataStoreProblem = lit("symlink_in_path", "not_a_directory", "not_a_file", "linked_file", "unreadable");
+/** The ids a card's section headings can have, and the fields of a manifest that can be named invalid (a test compares both with the backend): an id outside them is an unexpected answer, never a message the screen lacks. */
+export const CARD_SECTIONS = [
+  "identity", "intended_use", "outside_scope", "data", "data_limits", "development_metrics", "search_not_tied", "search_optimistic",
+  "acceptance_evaluation", "explanations", "explanation_report", "thresholds", "monitoring", "recovery", "owners", "evidence", "decision",
+  "report_limits", "sources_rights", "split", "forbidden_columns", "time_labels", "eda_report", "data_known_limits", "facts", "known_limits",
+  "eda_split",
+] as const;
+export const MANIFEST_FIELDS = [
+  "asset_id", "kind", "case", "source", "publisher", "license_name", "source_url", "retrieved_at", "created_at", "row_count", "split_counts",
+  "exclusions", "files", "parents", "notes",
+] as const;
+const cardSection: Guard<NonNullable<S["CardItem"]["section_ids"]>[number]> = lit(...CARD_SECTIONS);
+const manifestField: Guard<S["ManifestItem"]["invalid_fields"][number]> = lit(...MANIFEST_FIELDS);
+const isManifestSplit = obj<S["ManifestSplitCount"]>({ split_name: word, split_name_length: opt(num), row_count: opt(num) });
+const isManifestFile = obj<S["ManifestFileItem"]>({ file_state: lit("listed", "operator_area", "invalid"), file_digest: opt(word), size_bytes: opt(num) });
+const isManifest = obj<S["ManifestItem"]>({
+  file_asset_id: word,
+  file_asset_id_length: opt(num),
+  manifest_state: lit("read", "refused"),
+  problem: opt(lit("symlink_in_path", "not_a_file", "linked_file", "too_large", "unreadable", "invalid_json", "not_a_manifest")),
+  asset_id: opt(word),
+  asset_id_length: opt(num),
+  name_matches: opt(bool),
+  contract_check: opt(lit("valid", "invalid")),
+  manifest_digest: opt(word),
+  file_digest: opt(word),
+  kind: opt(lit("raw", "derived", "split", "labels_original", "labels_review", "fixture", "synthetic")),
+  case: opt(lit(...cases)),
+  publisher: opt(word),
+  publisher_length: opt(num),
+  license_name: opt(word),
+  license_length: opt(num),
+  source_kind: opt(lit("https", "derived", "generated", "review", "feedback", "other")),
+  source_url: opt(word),
+  source_url_length: opt(num),
+  retrieved_at: opt(str),
+  created_at: opt(str),
+  row_count: opt(num),
+  split_counts: opt(arr(isManifestSplit)),
+  split_counts_not_listed: num,
+  exclusion_count: opt(num),
+  excluded_row_count: opt(num),
+  file_count: opt(num),
+  files: opt(arr(isManifestFile)),
+  files_not_listed: num,
+  operator_file_count: opt(num),
+  parent_count: opt(num),
+  note_count: opt(num),
+  invalid_fields: arr(manifestField),
+  source_ids: sourceIds,
+});
+export const isDataManifests = obj<S["ManifestsResponse"]>({
+  ...scoped,
+  ...paged,
+  refused: isMeasure,
+  store: dataStore,
+  problem: opt(dataStoreProblem),
+  items: nullable(arr(isManifest)),
+  not_listed: opt(num),
+  beyond_window: bool,
+});
+const isDataCard = obj<S["CardItem"]>({
+  card_kind: lit("data_card", "model_card"),
+  place: lit("split_card", "report_card", "local_card"),
+  case: lit(...cases),
+  card_state: lit("present", "not_generated", "refused", "unreadable"),
+  problem: opt(lit("symlink_in_path", "not_a_directory", "not_a_file", "linked_file", "too_large", "unreadable")),
+  card_path: opt(word),
+  name_digest_prefix: opt(word),
+  size_bytes: opt(num),
+  file_digest: opt(word),
+  modified_at: opt(str),
+  title_state: opt(lit("as_generated", "other", "not_utf8")),
+  model_id: opt(word),
+  model_id_length: opt(num),
+  section_ids: opt(arr(cardSection)),
+  other_heading_count: opt(num),
+  candidate_line: opt(lit("none", "one", "several")),
+  candidate: opt(word),
+  candidate_state: opt(lit("verified", "digest_mismatch", "unreadable", "not_found", "not_read")),
+  name_matches_candidate: opt(bool),
+  source_ids: sourceIds,
+});
+const isLocalCardStore = obj<S["LocalCardStoreItem"]>({
+  case: lit(...cases),
+  store: dataStore,
+  problem: opt(dataStoreProblem),
+  card_count: opt(num),
+  not_listed: opt(num),
+  unrecognised_count: opt(num),
+});
+export const isDataCards = obj<S["CardsResponse"]>({
+  ...scoped,
+  slots: arr(isDataCard),
+  local_stores: arr(isLocalCardStore),
+  local_cards: arr(isDataCard),
+});
+const stepState = lit("done", "not_run", "failed", "interrupted", "unfinished", "waiting_human", "approved_not_rerun", "unknown");
+const isCaseStep = obj<S["CaseStepItem"]>({
+  step: lit("setup", "doctor", "fetch", "check", "demo", "acceptance", "smoke"),
+  step_state: stepState,
+  attempt_count: opt(num),
+  exit_code: opt(num),
+  duration_seconds: opt(num),
+  peak_rss_mib: opt(num),
+  output_digest: opt(word),
+  updated_at: opt(str),
+  invalid_fields: arr(lit("exit_code", "duration_seconds", "peak_rss_mib", "output_digest", "updated_at")),
+});
+const isCaseRun = obj<S["CaseRunItem"]>({
+  run_kind: lit("case_run", "offline_replay"),
+  case: lit(...cases),
+  profile: opt(lit("lite", "standard", "extended")),
+  profile_basis: lit("recorded", "none", "only_unlisted", "not_established"),
+  run_state: lit("all_done", "not_run", "partial", "unknown"),
+  done_count: opt(num),
+  step_total: num,
+  steps: arr(isCaseStep),
+});
+export const isCaseRuns = obj<S["RunsResponse"]>({
+  ...scoped,
+  store: dataStore,
+  problem: opt(dataStoreProblem),
+  items: nullable(arr(isCaseRun)),
+  record_count: isMeasure,
+  unattributed: isMeasure,
+  unlisted: isMeasure,
+  truncated: bool,
+  complete: bool,
+});
+
+
+const activityKind = lit("quick", "pipeline", "tuning", "experiment_loop", "batch", "async_job", "case_run", "acceptance");
+const activityStore = lit("present", "missing", "refused", "unreadable");
+const isActivityItem = obj<S["ActivityItem"]>({
+  kind: activityKind,
+  run_state: lit(
+    "planned", "reserved", "queued", "admitted", "running", "observing", "proposing", "checking", "comparing",
+    "waiting_human", "unfinished", "succeeded", "completed", "frozen", "kept", "failed", "tolerance_exceeded",
+    "refused", "stopped", "halted", "cancelled", "lost", "expired", "deleted", "unknown", "unreadable",
+  ),
+  integrity: lit("ok", "unreadable"),
+  time: opt(str),
+  time_state: lit("usable", "not_usable"),
+  case: opt(lit(...cases)),
+  ref: word,
+  link: opt(lit("quick", "workflow", "loop", "job", "evaluation")),
+  search_established: bool,
+  source_ids: sourceIds,
+});
+const isActivityStore = obj<S["ActivityStoreItem"]>({
+  origin: lit("quick", "pipeline", "experiment_loops", "batch", "async_job", "case_run", "acceptance"),
+  store: activityStore,
+  problem: opt(
+    lit(
+      "symlink_in_path", "not_a_directory", "not_a_file", "linked_file", "unreadable", "not_a_database",
+      "missing_column", "missing_table", "locked", "needs_recovery", "changed_during_read",
+    ),
+  ),
+  bound: num,
+  run_count: isMeasure,
+  listed_count: opt(num),
+  cut_count: opt(num),
+  unreadable_count: opt(num),
+});
+const isActivityKindCount = obj<S["ActivityKindCount"]>({ kind: activityKind, run_count: isMeasure });
+export const isActivity = obj<S["ActivityResponse"]>({
+  ...scoped,
+  ...paged,
+  items: nullable(arr(isActivityItem)),
+  listed_count: num,
+  untimed_count: num,
+  complete: bool,
+  stores: arr(isActivityStore),
+  kinds: arr(isActivityKindCount),
+});
+export const isActivityRecent = obj<S["ActivityRecentResponse"]>({
+  ...scoped,
+  window_days: lit(7),
+  quick_store: activityStore,
+  recent_quick: isMeasure,
+  tracking_store: activityStore,
+  tracking_experiments: isMeasure,
+});
+
+const inferenceStore = lit("present", "missing", "refused", "unreadable", "over_bound");
+const inferenceProblem = lit(
+  "symlink_in_path",
+  "not_a_directory",
+  "not_a_file",
+  "linked_file",
+  "unreadable",
+  "not_a_database",
+  "missing_column",
+  "missing_table",
+  "locked",
+  "needs_recovery",
+  "changed_during_read",
+  "replay_marker",
+  "too_many_records",
+  "too_many_keys",
+  "too_large",
+);
+const candidateDocument = lit("verified", "digest_mismatch", "unreadable", "not_found");
+const isInferenceGroup = obj<S["InferenceGroupItem"]>({
+  id: str,
+  case: lit(...cases),
+  provenance: lit("live", "simulated"),
+  candidate: nullable(word),
+  candidate_document: nullable(candidateDocument),
+  release_id: nullable(word),
+  release_page: nullable(lit("recorded", "not_recorded")),
+  backend: isMeasure,
+  served_candidates: isMeasure,
+  served_releases: isMeasure,
+  attempts: isMeasure,
+  ok_responses: isMeasure,
+  inference_errors: isMeasure,
+  timeouts: isMeasure,
+  rejected: isMeasure,
+  error_rate: isMeasure,
+  latency_p50: isMeasure,
+  latency_p95: isMeasure,
+  complete: bool,
+});
+export const isInferenceGroups = obj<S["InferenceGroupsResponse"]>({
+  ...scoped,
+  ...paged,
+  by: lit("candidate", "release", "backend"),
+  store: inferenceStore,
+  problem: nullable(inferenceProblem),
+  attempt_bound: num,
+  recorded_attempts: isMeasure,
+  grouped_attempts: isMeasure,
+  unassigned_attempts: isMeasure,
+  complete: bool,
+  items: nullable(arr(isInferenceGroup)),
+});
+const isJobSummaryItem = obj<S["JobSummaryItem"]>({
+  id: str,
+  kind: lit("batch", "async"),
+  case: lit(...cases),
+  status: nullable(lit("running", "failed", "completed", "tolerance_exceeded", "cancelled", "queued", "succeeded", "expired", "deleted")),
+  attribution: lit("not_applied", "of_model", "no_candidate_yet"),
+  jobs: isMeasure,
+  item_count: isMeasure,
+  failed_count: isMeasure,
+  complete: bool,
+});
+export const isJobSummary = obj<S["JobSummaryResponse"]>({
+  ...scoped,
+  ...paged,
+  job_bound: num,
+  batch_store: inferenceStore,
+  batch_problem: nullable(inferenceProblem),
+  batch_recorded: isMeasure,
+  batch_unassigned: isMeasure,
+  async_store: inferenceStore,
+  async_problem: nullable(inferenceProblem),
+  async_recorded: isMeasure,
+  async_unassigned: isMeasure,
+  items: nullable(arr(isJobSummaryItem)),
+});
+const isExplanationItem = obj<S["ExplanationItem"]>({
+  id: str,
+  candidate: word,
+  case: nullable(lit(...cases)),
+  candidate_document: candidateDocument,
+  explanation: isMeasure,
+  explanation_reports: isMeasure,
+  online_requests: isMeasure,
+  online_explanations: isMeasure,
+  online_truncated: isMeasure,
+});
+export const isExplanationState = obj<S["ExplanationStateResponse"]>({
+  ...scoped,
+  ...paged,
+  candidate_store: lit("present", "missing", "unreadable"),
+  online_store: lit("present", "missing", "refused", "unreadable"),
+  online_problem: nullable(inferenceProblem),
+  online_files: isMeasure,
+  online_files_unread: isMeasure,
+  online_unreadable_lines: isMeasure,
+  items: nullable(arr(isExplanationItem)),
 });

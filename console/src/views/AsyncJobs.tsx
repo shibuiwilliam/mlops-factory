@@ -8,6 +8,8 @@ import { LegendScope } from "../components/InfoChip";
 import { ErrorPanel } from "../components/ErrorPanel";
 import { FreshnessBar } from "../components/FreshnessBar";
 import { MeasureValue } from "../components/MeasureValue";
+import { measuredNumber } from "../components/measure";
+import { EmptyUnknown, selectionCut } from "../components/SelectionUnknown";
 import { Pager } from "../components/Pager";
 import { SourcesPanel } from "../components/SourcesPanel";
 import { StatusBadge } from "../components/StatusBadge";
@@ -287,12 +289,14 @@ function AsyncPanel() {
           </p>
           {data.items === null ? (
             <UnreadablePanel what={t("views.asyncJobs.async.unreadable_what")} reason={data.total} />
-          ) : data.items.length === 0 ? (
+          ) : data.items.length > 0 ? (
+            <AsyncJobsTable items={data.items} />
+          ) : selectionCut(data.scope) && measuredNumber(data.total) === null ? (
+            <EmptyUnknown total={data.total} />
+          ) : (
             <p className="none" data-empty="true">
               {t("views.asyncJobs.async.empty")}
             </p>
-          ) : (
-            <AsyncJobsTable items={data.items} />
           )}
           <Pager
             title={t("views.asyncJobs.async.pager_title")}
@@ -347,12 +351,14 @@ function BatchPanel() {
           </p>
           {data.items === null ? (
             <UnreadablePanel what={t("views.asyncJobs.batch.unreadable_what")} reason={data.total} />
-          ) : data.items.length === 0 ? (
+          ) : data.items.length > 0 ? (
+            <BatchJobsTable items={data.items} />
+          ) : selectionCut(data.scope) && measuredNumber(data.total) === null ? (
+            <EmptyUnknown total={data.total} />
+          ) : (
             <p className="none" data-empty="true">
               {t("views.asyncJobs.batch.empty")}
             </p>
-          ) : (
-            <BatchJobsTable items={data.items} />
           )}
           <Pager
             title={t("views.asyncJobs.batch.pager_title")}

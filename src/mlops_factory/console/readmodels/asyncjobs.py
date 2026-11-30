@@ -144,7 +144,6 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
     why: Any = "unavailable"
     note: str | None = UNREADABLE
     unattributed = False  # a job with no candidate yet is kept under a model (it has no model to name)
-    cut = "the list is longer than what was read: only the newest documents were read"
     if db is None:
         pass
     elif not db.exists():
@@ -194,7 +193,9 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
                         StatusCount(
                             status=s,  # type: ignore[arg-type]
                             # the model's digests may be incomplete: no number rather than a wrong one
-                            count=missing_value("job_count", "unavailable", "count", [sid], src, note=cut)
+                            count=missing_value(
+                                "job_count", "unavailable", "count", [sid], src, note=sel.why_incomplete
+                            )
                             if not sel.complete
                             else measured_value("job_count", seen.get(s, 0), "count", [sid], src),
                         )
@@ -206,7 +207,7 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
     if store != "present":
         total = missing_value("total", why, "count", [sid], src, note=note)
     elif not sel.complete:  # the model's candidates may be incomplete: no number rather than a wrong one
-        total = missing_value("total", "unavailable", "count", [sid], src, note=cut)
+        total = missing_value("total", "unavailable", "count", [sid], src, note=sel.why_incomplete)
     return AsyncJobsResponse(
         generated_at=utcnow(),
         sources=src.items(),
@@ -441,14 +442,7 @@ def batch_jobs(rm: ReadModels, q: BatchJobQuery) -> BatchJobsResponse:
         else measured_value("total", n, "count", [sid], src, n=n)
     )
     if not sel.complete and rows is not None and n is not None:  # no number rather than a wrong one
-        total = missing_value(
-            "total",
-            "unavailable",
-            "count",
-            [sid],
-            src,
-            note="the list is longer than what was read: only the newest documents were read",
-        )
+        total = missing_value("total", "unavailable", "count", [sid], src, note=sel.why_incomplete)
     return BatchJobsResponse(
         generated_at=utcnow(),
         sources=src.items(),

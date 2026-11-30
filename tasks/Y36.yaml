@@ -5,7 +5,7 @@ title: Inferenceの補完（候補・release・backend別の内訳、job結果�
 milestone: M12
 depends_on:
 - Y35
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

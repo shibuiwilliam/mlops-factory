@@ -149,7 +149,7 @@ flowchart TB
 | パラメータ探索 | **Optuna** による探索（`factory tune`）。`anomaly` と `forecast` の範囲内だけ。探索で選んだ値は楽観的な値として表示する |
 | 評価 | dev での探索と、固定した候補の**受入評価**を分離。保存された予測から評価器が再計算し、証拠不足は `inconclusive` |
 | 推論・配備 | FastAPI のオンライン推論（推論ライブラリはモデルごとに選ぶ）、非同期の推論 job（`/v1/jobs`）、バッチ推論（ワークフロー）、Blue-Green 切替と rollback、A/B テスト。推論記録を永続化してから応答（できなければ 503） |
-| 管理コンソール | ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・パイプライン・探索を見る（`factory console serve`、`127.0.0.1:8300`）。**ログインはありません。閲覧も操作も認証なしです。** 停止・解除・取消・review の保留と却下は、起動時に決まる操作の主体（登録済みの人の actor）の権限で行い、既存の policy が判定する。**このMacの任意のプロセス（agent の `curl` を含む）が操作できます**（受け入れた限界。[手順書](docs/user/guides/console.md)の 3 章）。permit の発行・失効はコンソールではできない（CLI と :8200 の審査画面） |
+| 管理コンソール | ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・パイプライン・探索を見る（`factory console serve`、`127.0.0.1:8300`）。quick の実行・MLflow の実験・評価の報告・データと記録・実行の時系列も読める（読み取りだけ）。**ログインはありません。閲覧も操作も認証なしです。** 停止・解除・取消・review の保留と却下は、起動時に決まる操作の主体（登録済みの人の actor）の権限で行い、既存の policy が判定する。**このMacの任意のプロセス（agent の `curl` を含む）が操作できます**（受け入れた限界。[手順書](docs/user/guides/console.md)の 3 章）。permit の発行・失効はコンソールではできない（CLI と :8200 の審査画面） |
 | 運用 | ドリフト検知、遅延ラベルの取り込み、人手レビュー、説明（診断用途）、観測ダッシュボード |
 | ループ | 実験ループ（Claude が仮説を提案。`anomaly` と `forecast` のみ）と運用ループ（診断）。予算と停止条件を持ち、プロセス終了後も再開可能 |
 | 人の責任 | 目的・損失仮定・基準変更・配備許可は人が決める。**配備許可（permit）の承認は、エージェントの自己承認を拒否する。** ただしコンソールは呼び出し元を認証しないので、同じMacの任意のprocessは解決済みの主体として停止・解除・取消・review の保留・却下を実行できる（受け入れた限界） |
@@ -240,6 +240,8 @@ uv run factory quick show <run id>           # 1 つの実行の要約（読む�
 ### 2. 準備（CLI。診断と環境構築）
 
 ```bash
+git clone https://github.com/shibuiwilliam/mlops-factory.git
+cd mlops-factory
 make doctor PROFILE=lite     # 診断（setup 前でも動きます。uv が必要）
 make setup PROFILE=lite      # 環境構築（ネットワーク使用。uv.lock どおりに依存を入れます）
 ```
@@ -273,7 +275,7 @@ make setup PROFILE=lite      # 環境構築（ネットワーク使用。uv.lock
 | 段階 | コマンド（補助） |
 |---|---|
 | 準備 | `make doctor PROFILE=lite`、`make setup PROFILE=lite` |
-| データと小さな確認 | `make fetch CASE=anomaly`（ネットワーク）、`make smoke CASE=anomaly PROFILE=lite` |
+| データと小さな確認 | `make fetch CASE=anomaly`（ネットワーク）、`uv run factory data split --case anomaly`（生データを検査して分割し、manifest を書く。学習に必要）、`make smoke CASE=anomaly PROFILE=lite` |
 | 学習と候補の固定 | `uv run factory pipeline run --case anomaly`（Temporal。dev server と worker は、この実行のために起動して止めます）、`uv run factory candidate freeze --case anomaly --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base` |
 | 1 候補を試す（permit は不要） | `uv run factory serve --candidate <digest> --port 8101`（別の端末。`<digest>` は freeze の出力の `sha256:…`。Ctrl-C で停止） |
 
@@ -451,7 +453,7 @@ Temporal の運用（止まった・worker が死んだ・復旧）は[Temporal 
 | フロントエンドの検査（開発者向け。network 不要） | `uv run factory console-check`（`make console-check`） | ◎ `tasks/evidence/Y07.json`（終了 0 の記録。今回の実機確認では未実行） |
 | 実ブラウザでの検査（開発者向け。Chromium をローカルのキャッシュから使う） | `uv run factory console-e2e`（`make console-e2e`） | ◎ `tasks/evidence/Y23.json`（M9 の Y23 の verify で exit 0。26 検査、chromium r1254。Y07 の記録は `tasks/evidence/Y07.json`）。今回の実機確認では未実行 |
 
-手順は[管理コンソールの手順書](docs/user/guides/console.md)にあります。
+手順は[管理コンソールの手順書](docs/user/guides/console.md)にあります。quick の実行、MLflow の記録、評価の報告、データと記録、推論の内訳、実行の時系列の読み方は、同じ手順書の 4.9 にあります。これらの画面は読み取りだけで、学習や探索は始めません。
 
 ### 配備まで（既存の操作）
 
@@ -511,7 +513,7 @@ flowchart TB
 図は簡略化しています。`make demo` は、permit が無いと配備せずに待機します（仕様です）。下の番号は、同じ流れを文章にしたものです。
 
 1. **準備**: `make doctor` → `make setup` →（開発者なら `make check`）
-2. **データ**: `make fetch CASE=<case>`（出典とハッシュを記録）
+2. **データ**: `make fetch CASE=<case>`（出典とハッシュを記録）→ `uv run factory data split --case <case>`（生データを検査して分割し、manifest を書く。学習に必要）
 3. **学習と候補の固定**: `uv run factory pipeline run --case <case>` → `uv run factory candidate freeze`（基準と比較候補の両方）
 4. **受入評価**（人が実行）: `make acceptance …`（固定した候補を 1 回だけ評価。合格は配備許可ではありません。[受入評価について](#受入評価について先に読む)）
 5. **人の判断**: `uv run factory permit serve` で評価報告と Model Card を読み、**人の操作者の token** で permit を発行します（[人の承認と操作者の token](#人の承認と操作者の-token)）。permit の発行・失効は管理コンソールではできません（コンソールは閲覧だけ。CLI と審査画面の :8200 で行います）
@@ -572,7 +574,7 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 | 読みたいこと | 場所 |
 |---|---|
 | 使い始める（読む順） | [全体像](MLOPS_FACTORY.md)、[はじめて使う](docs/user/guides/getting-started.md)、[サンプルを動かす](docs/user/guides/samples.md)、[応用](docs/user/guides/advanced.md) |
-| 目的、資源、構成、ケース、契約、評価、推論、ハーネス、人の関与、セキュリティ、コマンド、ドリフト、説明、Temporal・Optuna、推論ライブラリ、コンソールの仕様 | [docs/design/](docs/design/)（01〜17。コマンドの仕様は [11-commands](docs/design/11-commands.md)、脅威モデルは [14-threat-model](docs/design/14-threat-model.md)） |
+| 目的、資源、構成、ケース、契約、評価、推論、ハーネス、人の関与、セキュリティ、コマンド、ドリフト、説明、Temporal・Optuna、推論ライブラリ、コンソール、quick の仕様 | [docs/design/](docs/design/)（01〜18。コマンドの仕様は [11-commands](docs/design/11-commands.md)、脅威モデルは [14-threat-model](docs/design/14-threat-model.md)） |
 | ケース別の手順書（構築・実行・削除、Claude Code 併用） | [docs/user/guides/cases/](docs/user/guides/cases/README.md) |
 | 管理コンソール・探索・Temporal の手順 | [console](docs/user/guides/console.md)、[tuning](docs/user/guides/tuning.md)、[temporal](docs/user/runbooks/temporal.md) |
 | 運用手順・復旧 | [docs/user/runbooks/](docs/user/runbooks/) |
@@ -605,7 +607,7 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 | `make demo` が終了 73 で止まる | 別の起動が動いているか、port が使用中です。他のプロセスは触れずに止まります。[operations](docs/user/runbooks/operations.md) を確認します |
 | `make demo` が終了 77 で止まる | kill switch が有効です。原因を確認し `uv run factory resume --reason "…"` |
 | `factory quick run` が終了 73 または 75 で止まる | 73：別の学習が実行中です。終わってから実行します。75：kill switch が有効です。原因を確認してから `uv run factory resume --reason "…"` で解除し、止まった実行は `--resume <run id>` で続けます（[quick の手順書](docs/user/guides/quick-modeling.md)の 6 章） |
-| `pipeline run` が「manifest does not exist」で止まる | データが未取得です。`make fetch CASE=<case>`（ネットワーク）。[よくあるエラー](docs/user/guides/getting-started.md#6-よくあるエラー) |
+| `pipeline run` が「manifest does not exist」で止まる | データが未取得か、分割していません。`make fetch CASE=<case>`（ネットワーク）の後に `uv run factory data split --case <case>` を実行します。[よくあるエラー](docs/user/guides/getting-started.md#6-よくあるエラー) |
 | `temporal run` が `temporal_not_running` で拒否される（`pipeline run` は自分で server と worker を起動します） | `uv run factory temporal start` と `uv run factory temporal worker --detach` を先に実行します。[Temporal の運用手順](docs/user/runbooks/temporal.md) |
 | `make stop` の後も Temporal が動いている | `uv run factory temporal worker --stop` の後に `uv run factory temporal stop`（`make stop` は常駐の Temporal を止めません） |
 | 学習が途中で止まった（worker が死んだ、server が落ちた） | まず `uv run factory temporal reconcile` と `uv run factory reconcile`。自動では再学習しません。[Temporal の運用手順](docs/user/runbooks/temporal.md) |
@@ -629,3 +631,5 @@ MLOps Factory 自体を開発する（タスク・検証・ADR・開発ループ
 ## ライセンス
 
 [Apache License 2.0](LICENSE)。利用する公開データ・公開モデルには、それぞれ別の利用条件があります（出典とライセンスは [docs/design/04-cases-data.md](docs/design/04-cases-data.md) と、`make fetch` が記録する資産台帳を参照してください）。
+
+テストと小さな固定入力の英語の短文には、UCI [SMS Spam Collection](https://archive.ics.uci.edu/dataset/228/sms+spam+collection)（T. A. Almeida、J. M. Gómez Hidalgo。CC BY 4.0）の本文と同じか似た例文が含まれる可能性があります。合成の生成器で作った入力は、性能の証拠ではありません。

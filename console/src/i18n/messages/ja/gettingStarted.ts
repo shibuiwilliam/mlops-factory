@@ -102,6 +102,8 @@ export const gettingStarted: Record<keyof typeof english, string> = {
   "gettingStarted.screen.quick": "quick の実行の一覧",
   "gettingStarted.screen.tracking": "MLflow の記録",
   "gettingStarted.screen.evaluations": "評価報告と受付",
+  "gettingStarted.screen.data": "データ・カード・実行",
+  "gettingStarted.screen.activity": "全実行の時系列",
 
   "gettingStarted.map.title": "画面の地図",
   "gettingStarted.map.caption": "画面の地図：画面の一覧",

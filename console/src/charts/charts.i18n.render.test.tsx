@@ -28,6 +28,7 @@ import {
   candidate,
   candidateItem,
   cases,
+  inferenceGroup,
   loopItem,
   measured,
   notMeasured,
@@ -45,7 +46,7 @@ import { CapNote, MAX_CHARTS, MAX_METERS, NotChartedNote, PageNote } from "./pla
 import { BudgetMeter } from "./placed/Budget";
 import { CasesChart } from "./placed/CasesChart";
 import { DriftEvidence } from "./placed/Drift";
-import { InferenceLatency } from "./placed/Inference";
+import { InferenceGroupLatency, InferenceLatency } from "./placed/Inference";
 import { AsyncStatusBars, JobStateBars } from "./placed/JobStates";
 import { CandidateLineage } from "./placed/Lineage";
 import { LoopCounters } from "./placed/Loops";
@@ -454,7 +455,7 @@ const SCENARIOS: Scenario[] = [
         />
         <TrendLine {...trendProps} title="Single" points={points(1, () => m(1))} />
         <TrendLine {...trendProps} title="Many" points={points(50, (i) => (i % 2 === 0 ? { kind: "not_measured", reason: "x" } : m(i)), (i) => i % 2 === 1)} />
-        <TrendLine {...trendProps} title="Time" xKind="time" xName="time" points={[{ id: "t1", x: "2026-11-20T10:00:00Z", datum: m(1) }, { id: "t2", x: "2026-11-21T10:00:00Z", datum: m(2) }]} />
+        <TrendLine {...trendProps} title="Time" xKind="time" xName="time" points={[{ id: "t1", x: "2026-11-20T10:00:00Z", datum: m(1) }, { id: "t2", x: "2026-11-21T10:00:00Z", datum: m(2), keptUnknown: true }]} />
         <TrendLine {...trendProps} title="Gaps" direction={null} points={points(2, () => ({ kind: "refused", reason: "unreadable" }))} />
       </>
     ),
@@ -476,6 +477,7 @@ const SCENARIOS: Scenario[] = [
       "time (evenly spaced, in recorded order)",
       "Dev: the values of the points",
       "95% CI high",
+      "not known",
     ],
     japanese: [
       "dev（単位: ratio）のtrialごとの折れ線グラフ: 記録順に4点、うち3点が値を持ちます。",
@@ -494,6 +496,7 @@ const SCENARIOS: Scenario[] = [
       "time (記録順に等間隔)",
       "Dev: 各点の値",
       "95%区間の上端",
+      "不明",
     ],
   },
   {
@@ -815,6 +818,9 @@ const SCENARIOS: Scenario[] = [
         <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8101", { release_id: REL_A }), route("anomaly", "retained", "http://127.0.0.1:8102")]} />
         <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8101", { release_id: REL_A }), route("anomaly", "retained", "http://127.0.0.1:8102")]} scope={modelScope} />
         <RouteDiagrams rows={[]} scope={modelScope} />
+        <RouteDiagrams rows={[]} scope={{ applied: "partial", project: "anomaly", model: "iforest", unfiltered_sections: ["candidate_scan"] }} />
+        <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8102")]} scope={{ applied: "partial", project: "anomaly", model: "iforest", unfiltered_sections: ["candidate_scan"] }} />
+        <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8101", { release_id: REL_A }), route("anomaly", "retained", "http://127.0.0.1:8102")]} scope={{ applied: "partial", project: "anomaly", model: "iforest", unfiltered_sections: ["candidate_scan"] }} />
         <RouteDiagrams rows={[]} scope={{ applied: "filtered", project: null, model: "iforest", unfiltered_sections: [] }} />
         <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast", role: "retained" }, values: [] }), row("r2", { section: "routes", dimensions: { case: "nlp", role: "retained" }, values: [] })]} scope={modelScope} />
         <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast", role: "retained" }, values: [] })]} />
@@ -1085,6 +1091,41 @@ const SCENARIOS: Scenario[] = [
       "/ 上限 10 llm_usd_estimated",
     ],
     ignore: /ケース anomaly|候補 sha256|層 worker|範囲 session/,
+  },
+  {
+    name: "placed: the latency of the successful responses of each inference group (a cap, a page), and no data",
+    ui: () => (
+      <>
+        <InferenceGroupLatency
+          total={30}
+          groups={Array.from({ length: MAX_CHARTS + 1 }, (_, i) => inferenceGroup({ id: `row-00000000a${String(i)}0` }))}
+        />
+        <InferenceGroupLatency total={null} groups={[inferenceGroup({ latency_p50: notMeasured("inference_latency_p50", "unavailable", "ms"), latency_p95: notMeasured("inference_latency_p95", "unavailable", "ms") })]} />
+        <InferenceGroupLatency total={0} groups={[]} />
+        <InferenceGroupLatency total={2} groups={[inferenceGroup(), inferenceGroup({ id: "row-00000000a990", latency_p50: notMeasured("inference_latency_p50", "unavailable", "ms"), latency_p95: notMeasured("inference_latency_p95", "unavailable", "ms") })]} />
+      </>
+    ),
+    english: [
+      "Latency of successful responses",
+      `Latency of successful responses: anomaly / live / sha256:${DIGEST_A.slice(7, 19)}`,
+      "Successful responses of this group:",
+      "Groups of this page with no measured latency, not drawn (the table says why):",
+      "No data: no group of this page has a successful response, so nothing is drawn.",
+      "Not drawn: the latency of the groups of this page is not measured; the table says why.",
+      `Charts: the first ${String(MAX_CHARTS)} of the ${String(MAX_CHARTS + 1)} groups with a latency of this page are drawn; the table lists the whole page.`,
+      "This chart covers this page only: 7 groups of 30 in all.",
+    ],
+    japanese: [
+      "正常応答の遅延",
+      `正常応答の遅延: anomaly / live / sha256:${DIGEST_A.slice(7, 19)}`,
+      "このグループの正常応答の件数:",
+      "このページの遅延を測定していないグループ（描画しません。理由は表にあります）:",
+      "このページに正常応答のあるグループがないため、描画しません。データが無い状態です。",
+      "このページのグループの遅延は測定されていません。理由は表にあります。",
+      `図: このページの遅延を持つグループ${String(MAX_CHARTS + 1)}件のうち、最初の${String(MAX_CHARTS)}件を描画しています。`,
+      "この図はこのページだけを対象とします: 全30件のうち、グループ7件。ほかのページは描画していません。",
+    ],
+    ignore: /anomaly \/ live/,
   },
 ];
 

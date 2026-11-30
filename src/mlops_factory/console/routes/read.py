@@ -15,7 +15,11 @@
 | `/api/evaluations`, `/intakes`, `/{report}` | evaluation reports and acceptance intake rows (Y33) |
 | `/api/devmetrics/{digest}` | the dev metrics recorded for a candidate's tracking run (Y33) |
 | `/api/development/{loop}` | one experiment loop: its proposals, results, stop reason and search (Y34) |
+| `/api/data/manifests`, `/cards`, `/runs` | data manifests, Data and Model Cards, case runs (Y35) |
 | `/api/inference` | request, error and latency aggregates |
+| `/api/inference/by-candidate`, `/by-release`, `/by-backend` | answered attempts by group (Y36) |
+| `/api/inference/job-summary`, `/explanations` | batch and async job counts; explanation state (Y36) |
+| `/api/activity`, `/api/activity/recent` | every recorded run in one time series; two Overview counts (Y37) |
 | `/api/drift`, `/api/feedback`, `/api/review-queue` | the dashboard's drift, label/quality and review rows |
 | `/api/ledger/jobs`, `/api/ledger/budget`, `/api/kill-switch` | jobs, budget, the stop flag (read now) |
 
@@ -45,8 +49,16 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from mlops_factory.paths import FactoryPaths
 
-from ..readmodels import api, details, evaluations, loop_detail, quick, tracking
+from ..readmodels import activity, api, data_reports, details, evaluations, loop_detail, quick, tracking
+from ..readmodels import inference as inference_breakdown
+from ..readmodels.activity_models import ActivityRecentResponse, ActivityResponse
 from ..readmodels.dashboard import DashboardUnavailable, ReadModels, StoreUnreadable
+from ..readmodels.data_reports_models import (
+    CardsResponse,
+    ManifestsQuery,
+    ManifestsResponse,
+    RunsResponse,
+)
 from ..readmodels.detail_models import (
     CaseDetailResponse,
     ExperimentDetailResponse,
@@ -61,6 +73,11 @@ from ..readmodels.evaluations_models import (
     EvaluationReportResponse,
     EvaluationReportsResponse,
     EvaluationsQuery,
+)
+from ..readmodels.inference_models import (
+    ExplanationStateResponse,
+    InferenceGroupsResponse,
+    JobSummaryResponse,
 )
 from ..readmodels.loop_detail_models import LOOP_ID_PATTERN, MAX_LOOP_ID, LoopDetailResponse
 from ..readmodels.models import (
@@ -148,6 +165,19 @@ def _tracking[T](build: Callable[[], T]) -> T:
         raise ConsoleError(503, "tracking_unavailable", ["the tracking store could not be read"]) from None
 
 
+def _inference[T](build: Callable[[], T]) -> T:
+    """A list of the Inference supplement: an unexpected failure is 503 with a fixed code (a store that cannot
+    be read is an answer of its own, not a failure)."""
+    try:
+        return build()
+    except ConsoleError:
+        raise
+    except Exception:  # noqa: BLE001 - the cause is never put in an answer
+        raise ConsoleError(
+            503, "inference_unavailable", ["the inference records could not be read"]
+        ) from None
+
+
 def _evaluations[T](build: Callable[[], T]) -> T:
     """An Evaluations list: an unexpected failure is 503 with a fixed code (a report or a ledger that cannot
     be read is an answer of its own, not a failure)."""
@@ -157,6 +187,28 @@ def _evaluations[T](build: Callable[[], T]) -> T:
         raise
     except Exception:  # noqa: BLE001 - the cause is never put in an answer
         raise ConsoleError(503, "evaluations_unavailable", ["the evaluations could not be read"]) from None
+
+
+def _data[T](build: Callable[[], T]) -> T:
+    """A Data & Reports list: an unexpected failure is 503 with a fixed code (a file or a ledger that cannot
+    be read is an answer of its own, not a failure)."""
+    try:
+        return build()
+    except ConsoleError:
+        raise
+    except Exception:  # noqa: BLE001 - the cause is never put in an answer
+        raise ConsoleError(503, "data_unavailable", ["the data and reports could not be read"]) from None
+
+
+def _activity[T](build: Callable[[], T]) -> T:
+    """The Activity answers: an unexpected failure is 503 with a fixed code (a source that cannot be read is
+    an answer of its own, not a failure)."""
+    try:
+        return build()
+    except ConsoleError:
+        raise
+    except Exception:  # noqa: BLE001 - the cause is never put in an answer
+        raise ConsoleError(503, "activity_unavailable", ["the activity could not be read"]) from None
 
 
 def _by_id[T](what: str, shape: str, text: str, build: Callable[[], T | None]) -> T:
@@ -360,9 +412,52 @@ def build_read_router() -> APIRouter:
             lambda: loop_detail.loop_detail(rm, loop),
         )
 
+    # -- Data & Reports (Y35): manifests, cards and case runs, view only (nothing fetches, writes or runs)
+    @router.get("/data/manifests", response_model=ManifestsResponse)
+    def data_manifests(rm: Models, q: Annotated[ManifestsQuery, Query()]) -> ManifestsResponse:
+        return _data(lambda: data_reports.manifests(rm, q))
+
+    @router.get("/data/cards", response_model=CardsResponse)
+    def data_cards(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> CardsResponse:
+        return _data(lambda: data_reports.cards(rm, q))
+
+    @router.get("/data/runs", response_model=RunsResponse)
+    def data_runs(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> RunsResponse:
+        return _data(lambda: data_reports.runs(rm, q))
+
+    # -- the Activity time series (Y37): every recorded run, view only (nothing starts anything)
+    @router.get("/activity", response_model=ActivityResponse)
+    def activity_series(rm: Models, q: Annotated[PageQuery, Query()]) -> ActivityResponse:
+        return _activity(lambda: activity.activity(rm, q))
+
+    @router.get("/activity/recent", response_model=ActivityRecentResponse)
+    def activity_recent(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> ActivityRecentResponse:
+        return _activity(lambda: activity.recent(rm, q))
+
     @router.get("/inference", response_model=DashboardRowsResponse)
     def inference(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
         return _guard(api.inference, rm, q)  # type: ignore[no-any-return]
+
+    # -- the Inference supplement (Y36): aggregates only; a store that cannot be read is an answer of its own
+    @router.get("/inference/by-candidate", response_model=InferenceGroupsResponse)
+    def inference_by_candidate(rm: Models, q: Annotated[PageQuery, Query()]) -> InferenceGroupsResponse:
+        return _inference(lambda: inference_breakdown.by_candidate(rm, q))
+
+    @router.get("/inference/by-release", response_model=InferenceGroupsResponse)
+    def inference_by_release(rm: Models, q: Annotated[PageQuery, Query()]) -> InferenceGroupsResponse:
+        return _inference(lambda: inference_breakdown.by_release(rm, q))
+
+    @router.get("/inference/by-backend", response_model=InferenceGroupsResponse)
+    def inference_by_backend(rm: Models, q: Annotated[PageQuery, Query()]) -> InferenceGroupsResponse:
+        return _inference(lambda: inference_breakdown.by_backend(rm, q))
+
+    @router.get("/inference/job-summary", response_model=JobSummaryResponse)
+    def inference_job_summary(rm: Models, q: Annotated[PageQuery, Query()]) -> JobSummaryResponse:
+        return _inference(lambda: inference_breakdown.job_summary(rm, q))
+
+    @router.get("/inference/explanations", response_model=ExplanationStateResponse)
+    def inference_explanations(rm: Models, q: Annotated[PageQuery, Query()]) -> ExplanationStateResponse:
+        return _inference(lambda: inference_breakdown.explanations(rm, q))
 
     @router.get("/drift", response_model=DashboardRowsResponse)
     def drift(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:

@@ -162,6 +162,9 @@ const WHERE: Readonly<Record<string, string>> = {
   Evaluations: "/evaluations",
   EvaluationDetail: `/evaluations/${REPORT_A}`,
   LoopDetail: "/development/exploop-req-forecast-1",
+  DataReports: "/data",
+  Activity: "/activity",
+  Inference: "/inference",
 };
 
 describe("finding 4: a screen or a part with no series says so, in the words of the one record", () => {

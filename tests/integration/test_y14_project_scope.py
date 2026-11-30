@@ -37,6 +37,7 @@ from mlops_factory.canonical import canonical_bytes
 from mlops_factory.console.app import create_app
 from mlops_factory.console.readmodels.build import marker
 from mlops_factory.console.readmodels.dashboard import ReadModels
+from mlops_factory.console.readmodels.inference_reads import Attempt, AttemptsRead
 from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
 from mlops_factory.control.db import connect, migrate, write_tx
 from mlops_factory.control.ledger import Ledger
@@ -465,6 +466,30 @@ def add_permits(w: World) -> None:
     put_permit(w.paths, 3, "fraud", w.cand[("fraud", "hgb-weighted")])
 
 
+def answered_attempts(cand: dict[tuple[str, str], str]) -> AttemptsRead:
+    """(Y36) One successful attempt of four candidates of three cases, as the ledger's reader returns them."""
+    attempts = tuple(
+        Attempt(
+            case=case,
+            release="rel-" + f"{n}" * 64,
+            candidate=cand[(case, model)],
+            provenance="live",
+            status="ok",
+            latency_ms=float(n),
+        )
+        for n, (case, model) in enumerate(
+            [
+                ("anomaly", "robust-distance"),
+                ("anomaly", "iforest"),
+                ("fraud", "hgb-weighted"),
+                ("nlp", "tfidf-logreg"),
+            ],
+            start=1,
+        )
+    )
+    return AttemptsRead("present", None, len(attempts), attempts)
+
+
 def read_models_for(paths: FactoryPaths) -> ReadModels:
     """The read models of the app: the real dashboard plus the rows of the sections that need live traffic."""
 
@@ -475,7 +500,11 @@ def read_models_for(paths: FactoryPaths) -> ReadModels:
         dash.sources.extend(book.all())
         return dash
 
-    return ReadModels(paths, builder=builder)
+    # (Y36) the answered attempts of the Inference breakdown are live traffic too: given here, as the
+    # dashboard's extra rows are, so that the ledger (and the digests taken before) stay as they were
+    return ReadModels(
+        paths, builder=builder, attempts=lambda p: answered_attempts(WORLD_CANDIDATES[str(p.root)])
+    )
 
 
 WORLD_CANDIDATES: dict[str, dict[tuple[str, str], str]] = {}
@@ -575,6 +604,11 @@ PAGED = tuple(
         "/api/async-jobs",
         "/api/evaluations",  # (Y33: no golden digest: the routes are new)
         "/api/evaluations/intakes",
+        "/api/inference/by-candidate",  # (Y36: no golden digest either)
+        "/api/inference/by-release",
+        "/api/inference/by-backend",
+        "/api/inference/job-summary",
+        "/api/inference/explanations",
     )
     if p not in ("/api/cases", "/api/ledger/budget")
 )
@@ -630,6 +664,11 @@ EXPECTED_SCOPE: dict[str, tuple[str, set[str]]] = {
     "/api/batch-jobs": ("filtered", set()),
     "/api/evaluations": ("filtered", set()),  # (Y33)
     "/api/evaluations/intakes": ("filtered", set()),
+    "/api/inference/by-candidate": ("filtered", set()),  # (Y36)
+    "/api/inference/by-release": ("filtered", set()),
+    "/api/inference/by-backend": ("filtered", set()),
+    "/api/inference/job-summary": ("filtered", set()),
+    "/api/inference/explanations": ("filtered", set()),
 }
 # the routes whose rows that name no case are the section's own (kept, and the section is named)
 CASELESS_KEPT = ("/api/releases", "/api/inference", "/api/drift", "/api/feedback", "/api/review-queue")
@@ -1005,10 +1044,46 @@ def test_s2_a_repeated_project_model_or_case_is_a_422_not_the_last_one(
     assert r.json()["error"] == "invalid_request"
 
 
+# (Y34) fields added to the loop lists after the digests were taken, with the value that says nothing is
+# stopped, unreadable, withheld or left out. The digests are NOT re-pinned: each added field must hold
+# exactly this value on this fixture, and only then is it set aside, so the rest of the answer stays pinned.
+ADDED_SINCE: dict[str, dict[str, Any]] = {
+    "/api/tuning": {
+        "stop_state": "not_stopped",
+        "searched": True,
+        "decisions_unreadable": False,
+        "seed_withheld": False,
+        "unreadable_fields": [],
+        "ranges_not_listed": 0,
+    },
+    "/api/development": {"stop_state": "not_stopped", "incumbent_unreadable": False},
+}
+
+
+def without_later_fields(path: str, answer: dict[str, Any]) -> dict[str, Any]:
+    """`answer` as the baseline had it: without the fields of `ADDED_SINCE`, each first checked."""
+    if path not in ADDED_SINCE:
+        return answer
+    items = []
+    for item in items_of(answer):
+        want = dict(ADDED_SINCE[path])
+        if item.get("kind") == "development":  # a development loop has no such state
+            want["stop_state"] = None
+        assert {k: item[k] for k in want} == want, (path, item["loop_id"])
+        # no trial or range is in this fixture, so nothing nested was added to what the digest covers
+        if path == "/api/tuning":
+            assert (item["trials"], item["ranges"]) == ([], []), item["loop_id"]
+        items.append({k: v for k, v in item.items() if k not in want})
+    assert items, path
+    return {**answer, "items": items}
+
+
 @pytest.mark.parametrize("path", GOLDEN_PATHS)
 def test_s2_a_call_without_a_project_is_what_it_was(client: TestClient, path: str) -> None:
     answer = get_all(client, path)
-    assert digest_of(answer) == GOLDEN[path], f"{path}: the unfiltered answer changed"
+    assert digest_of(without_later_fields(path, answer)) == GOLDEN[path], (
+        f"{path}: the unfiltered answer changed"
+    )
     assert answer["scope"]["applied"] in ("none", "global") and answer["scope"]["project"] is None
     assert answer["scope"]["model"] is None and answer["scope"]["unfiltered_sections"] == []
 

@@ -320,6 +320,16 @@ READS: tuple[str, ...] = (
     "/api/tracking/models",
     "/api/evaluations",  # the Evaluations screens (Y33): the two lists; a report and dev metrics below
     "/api/evaluations/intakes",
+    "/api/data/manifests",  # the Data & Reports screen (Y35): three lists
+    "/api/data/cards",
+    "/api/data/runs",
+    "/api/inference/by-candidate",  # the Inference supplement (Y36): breakdowns, job results, explanations
+    "/api/inference/by-release",
+    "/api/inference/by-backend",
+    "/api/inference/job-summary",
+    "/api/inference/explanations",
+    "/api/activity",  # the Activity screen (Y37): the time series, and the Overview's two counts
+    "/api/activity/recent",
     # the detail routes (Y18): one resource by its id (the `by_id` class)
     "/api/cases/{case}",
     "/api/releases/{release}",

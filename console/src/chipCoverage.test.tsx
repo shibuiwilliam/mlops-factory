@@ -5,12 +5,27 @@ import { GLOSSARY } from "./glossary";
 import { translate } from "./i18n/translate";
 import { createApiClient, json, renderApp, scriptedFetch, NO_ACTOR, type Handler } from "./testing";
 import {
+  activity,
+  activityItem,
+  activityRecent,
+  activityStore,
+
   DIGEST_A,
   asyncJob,
   asyncJobs,
   batchJob,
   batchJobs,
   candidateItem,
+  cardItem,
+  caseRun,
+  caseRuns,
+  caseStep,
+  dataCards,
+  dataManifests,
+  doneStep,
+  manifestItem,
+  missingCard,
+  refusedManifest,
   candidates,
   dashboardRows,
   REPORT_A,
@@ -257,6 +272,24 @@ const RICH: Routes = {
     json(200, evaluationIntakes([evaluationIntake(), refusedIntake(), evaluationIntake({ intake_id: "eval-1111111111111111", intake_state: "running", verdict: null, report: null })])),
   [`GET /api/devmetrics/${DIGEST_A}`]: () =>
     json(200, devMetrics({ items: [...(devMetrics().items ?? []), { metric_name: "dev.f1", optimistic: true, recorded: "unreadable", reading: refused("metric_value", "unreadable", "dev_metric") }] })),
+  // Activity (Y37): an untimed and an unreadable row, a row with no detail, a cut and a refused source
+  "GET /api/activity": () =>
+    json(200, activity(
+      [activityItem(), activityItem({ kind: "experiment_loop", run_state: "unreadable", integrity: "unreadable", ref: "exploop-req-b-1", link: "loop", search_established: false, time: null, time_state: "not_usable", case: null }), activityItem({ kind: "acceptance", run_state: "admitted", ref: "eval-0123456789abcdef", link: null })],
+      {
+        complete: false,
+        untimed_count: 1,
+        total: notMeasured("total", "unavailable"),
+        stores: [activityStore("batch", { cut_count: 3 }), activityStore("quick", { store: "refused", problem: "symlink_in_path", run_count: notMeasured("recorded_run_count", "unavailable"), listed_count: null, cut_count: null, unreadable_count: null })],
+      },
+    )),
+  "GET /api/activity/recent": () =>
+    json(200, activityRecent({ quick_store: "refused", recent_quick: notMeasured("recent_quick_run_count", "unavailable"), tracking_store: "missing", tracking_experiments: notMeasured("mlflow_experiment_count", "unavailable") })),
+  // Data & Reports (Y35): read and refused manifests, every card state, runs with every step state
+  "GET /api/data/manifests": () => json(200, dataManifests([manifestItem(), refusedManifest(), manifestItem({ file_asset_id: "sms-spam", invalid_fields: ["row_count"], row_count: null })], { not_listed: 2 })),
+  "GET /api/data/cards": () => json(200, dataCards({ slots: [cardItem(), missingCard({ case: "fraud" }), cardItem({ case: "nlp", candidate_state: "unreadable" })] })),
+  "GET /api/data/runs": () =>
+    json(200, caseRuns([caseRun({ run_state: "unknown", done_count: null, steps: [doneStep("setup"), caseStep("doctor", { step_state: "unknown", attempt_count: null }), caseStep("fetch", { step_state: "waiting_human" }), caseStep("check"), caseStep("demo", { step_state: "unfinished" }), caseStep("acceptance", { step_state: "interrupted" })] })], { truncated: true })),
 };
 
 /** The answers of the detail screens (Y18): the by-id reads of the link world. */

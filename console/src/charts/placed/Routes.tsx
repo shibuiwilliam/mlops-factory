@@ -1,5 +1,6 @@
 import type { Row, Scope } from "../../api/client";
 import { CASE_NAMES } from "../../components/CaseList";
+import { selectionCut } from "../../components/SelectionUnknown";
 import { useT } from "../../i18n";
 import { operationEventsOf, routeProblemOf, routeSlotsOf } from "../adapters";
 import { BlueGreenDiagram } from "../BlueGreenDiagram";
@@ -45,7 +46,10 @@ export function RouteDiagrams({ rows, level = 4, scope }: { rows: readonly Row[]
             unreadable.length > 0
               ? t("charts.routes.empty_unreadable")
               : byModel
-                ? t("charts.routes.empty_model", { project: scope?.project ?? t("charts.routes.the_project"), model: scope?.model ?? t("charts.routes.the_model") })
+                ? t(selectionCut(scope) ? "charts.routes.empty_incomplete" : "charts.routes.empty_model", {
+                    project: scope?.project ?? t("charts.routes.the_project"),
+                    model: scope?.model ?? t("charts.routes.the_model"),
+                  })
                 : t("charts.routes.empty_none")
           }
         />
@@ -66,13 +70,18 @@ export function RouteDiagrams({ rows, level = 4, scope }: { rows: readonly Row[]
               {hasCurrent(entry.rows) ? null : (
                 <p className="hint" data-route-current-missing={entry.name}>
                   {t(
-                    byModel
+                    // (under an incomplete selection the current release may well be the model's: nothing is claimed)
+                    selectionCut(scope)
                       ? placed.slots.length === 1
-                        ? "charts.routes.current_missing.model.one"
-                        : "charts.routes.current_missing.model.other"
-                      : placed.slots.length === 1
-                        ? "charts.routes.current_missing.plain.one"
-                        : "charts.routes.current_missing.plain.other",
+                        ? "charts.routes.current_missing.incomplete.one"
+                        : "charts.routes.current_missing.incomplete.other"
+                      : byModel
+                        ? placed.slots.length === 1
+                          ? "charts.routes.current_missing.model.one"
+                          : "charts.routes.current_missing.model.other"
+                        : placed.slots.length === 1
+                          ? "charts.routes.current_missing.plain.one"
+                          : "charts.routes.current_missing.plain.other",
                   )}
                 </p>
               )}

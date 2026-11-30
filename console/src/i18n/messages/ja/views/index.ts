@@ -21,6 +21,8 @@ import { trackingRun } from "./TrackingRun";
 import { evaluations } from "./Evaluations";
 import { evaluationDetail } from "./EvaluationDetail";
 import { loopDetail } from "./LoopDetail";
+import { dataReports } from "./DataReports";
+import { activity } from "./Activity";
 import { asyncJobs } from "./AsyncJobs";
 import { operations } from "./Operations";
 import { pipelines } from "./Pipelines";
@@ -52,6 +54,8 @@ export const views: Record<keyof typeof english, string> = {
   ...evaluations,
   ...evaluationDetail,
   ...loopDetail,
+  ...dataReports,
+  ...activity,
   ...asyncJobs,
   ...operations,
   ...pipelines,

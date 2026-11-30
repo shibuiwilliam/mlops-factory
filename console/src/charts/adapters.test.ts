@@ -123,6 +123,13 @@ describe("adapters never invent a value", () => {
     expect(failedDatum !== undefined && failedDatum.kind !== "measured" && failedDatum.reason !== null && typeof failedDatum.reason === "object" ? say(t, failedDatum.reason) : "").toBe("trial failed");
   });
 
+  it("trials: whether a trial with an unreadable decision or record was kept is unknown, never no", () => {
+    const [first, second, third] = search().trials;
+    if (first === undefined || second === undefined || third === undefined) throw new Error("no trials");
+    const { points } = trendPointsOfTrials(t, [{ ...first, decision: null, decision_unreadable: true }, { ...second, integrity: "unreadable", decision: null }, third]);
+    expect(points.map((p) => p.keptUnknown ?? false)).toEqual([true, true, false]);
+  });
+
   it("trials: a trial without a study number puts EVERY trial on the proposal numbering (never a mix)", () => {
     const base = search().trials;
     const mixed = base.map((t, i) => (i === 0 ? { ...t, study_trial: null } : t));

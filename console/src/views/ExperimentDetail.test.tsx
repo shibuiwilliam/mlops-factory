@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as fx from "../testFixtures";
 import type { ScreenState } from "../testFixtures";
 import { createApiClient, json, renderApp, scriptedFetch } from "../testing";
-import { OPTIMISM, REQUEST_A, WORKFLOW_ID, experimentDetail, linkWorld, notMeasured, readRoutes, search } from "../testFixtures";
+import { OPTIMISM, REQUEST_A, WORKFLOW_ID, experimentDetail, linkWorld, loopItem, notMeasured, readRoutes, search } from "../testFixtures";
 
 function open(path: string, over = {}) {
   const { fetch, calls } = scriptedFetch({ ...readRoutes(), ...linkWorld(), ...over });
@@ -41,6 +41,18 @@ describe("ExperimentDetail", () => {
     const facts = document.querySelector("dl.facts") as HTMLElement;
     expect(facts.textContent).toContain("not recorded");
     expect(facts.querySelector("a[data-resource-kind='case']")).toBeNull();
+  });
+
+  it("the loops table does not call a stop that cannot be read or is not recorded not stopped", async () => {
+    const loops = [
+      loopItem({ loop_id: `exploop-${REQUEST_A}-1`, status: "frozen", stop_reason: null, stop_state: "unreadable" }),
+      loopItem({ loop_id: `exploop-${REQUEST_A}-2`, status: "halted", stop_reason: null, stop_state: "not_recorded" }),
+    ];
+    open(`/experiments/${REQUEST_A}`, { [`GET /api/experiments/${REQUEST_A}`]: () => json(200, experimentDetail(REQUEST_A, { loops, searches: [] })) });
+    await waitFor(() => {
+      expect(document.querySelectorAll("td[data-stop-state]")).toHaveLength(2);
+    });
+    expect([...document.querySelectorAll("td[data-stop-state]")].map((c) => c.textContent)).toEqual(["unreadable", "not recorded"]);
   });
 
   it("a search value that is not measured is shown as not measured with the reason", async () => {

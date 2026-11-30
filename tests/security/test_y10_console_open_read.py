@@ -974,11 +974,12 @@ def test_the_tables_of_the_check_are_the_specs_the_console_ships() -> None:
         name: set(re.findall(r'dumpPage\(page, "(\w+)"', _spec_text(name))) for name in sorted(e2e.SPECS)
     }
     assert dumped["scan.spec.ts"] == {"scan"} and dumped["open.spec.ts"] == {"open"}
-    assert dumped["m9.spec.ts"] == {"m9"}
+    assert dumped["m9.spec.ts"] == {"m9"} and dumped["m12.spec.ts"] == {"m12"}  # (Y38)
     assert not {d for n in ("flow", "agent", "attack", "m9-self") for d in dumped[f"{n}.spec.ts"]}, (
         "a spec that is not listed in DUMP_SPECS dumps pages"
     )
-    assert set(e2e.DUMP_SPECS) == {"scan", "open", "m9"}
+    assert set(e2e.DUMP_SPECS) == {"scan", "open", "m9", "m12"}
+    assert e2e.DUMP_SPECS["m12"] == ("operator",)
     # the screens m9.spec.ts dumps under a Project are the ones the check requires of it
     m9 = _spec_text("m9.spec.ts")
     [listed] = re.findall(r"const PROJECT_ROUTES = \[([^\]]*)\];", m9)
@@ -1018,7 +1019,8 @@ def test_a_complete_set_of_dumps_and_records_is_clean_and_every_missing_part_is_
 ) -> None:
     need = e2e.required_dumps(CONSOLE)
     assert set(need) == {("scan", r) for r in e2e.SCAN_ROLES} | {("open", r) for r in e2e.SCAN_ROLES} | {
-        ("m9", "operator")
+        ("m9", "operator"),
+        ("m12", "operator"),
     }
     # the operating console's operations screen in its confirmation step, the read-only console's disabled one
     views = {*e2e.nav_routes(CONSOLE), e2e.NOT_FOUND_ROUTE}
@@ -1030,6 +1032,9 @@ def test_a_complete_set_of_dumps_and_records_is_clean_and_every_missing_part_is_
     # M9: every view of the navigation and the screens under a Project, no candidate pages
     assert need[("m9", "operator")].routes == {*e2e.nav_routes(CONSOLE), *e2e.M9_PROJECT_ROUTES}
     assert need[("m9", "operator")].candidates == 0
+    # M12 (Y38): its list screens and one pattern per kind of detail screen
+    assert need[("m12", "operator")].routes == {*e2e.M12_SCREENS, *e2e.M12_DETAILS}
+    assert need[("m12", "operator")].candidates == 0
     out = tmp_path / "clean"
     written = _write_dumps(out)
     assert e2e.dump_problems(out, required=need) == []

@@ -1229,8 +1229,8 @@ def test_the_getting_started_facts_in_the_documents_are_the_nav_and_the_routes()
     assert (
         labels[0] == "Getting Started"
         and paths[0] == "/getting-started"
-        and len(labels) == 16
-        and {"Quick", "Tracking", "Evaluations"} <= set(labels)
+        and len(labels) == 18
+        and {"Quick", "Tracking", "Evaluations", "Data & Reports", "Activity"} <= set(labels)
     )
     guide = text(GUIDE)
     assert re.search(rf"ナビは\s*{len(labels)}\s*項目", guide), "the guide gives the number of nav entries"

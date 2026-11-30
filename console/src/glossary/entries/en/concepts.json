@@ -343,7 +343,7 @@
   },
   "concept.unfiltered_candidate_scan": {
     "term": "candidate_scan",
-    "meaning": "A word showing that, because the scan of the candidate files was cut off at the limit, the narrowing by Model may be incomplete.",
+    "meaning": "A word showing that, because the scan of the candidate files was cut off at the limit or a candidate file cannot be read, the narrowing by Model or the count of candidates may be incomplete.",
     "reading": "It narrows only with the candidates that could be scanned. A total that cannot be made from that set is shown as not measured.",
     "caution": "The candidates displayed are not necessarily all the candidates of that model."
   },
@@ -676,5 +676,71 @@
     "meaning": "The dev measurement of the parameters the loop started from: trial 0.",
     "reading": "A later proposal's difference is against the incumbent of that time, which need not be the starting one.",
     "caution": "It is a dev value, not an acceptance result."
+  },
+  "concept.data_manifests": {
+    "term": "Data manifest",
+    "meaning": "A record of each fetched, generated or split dataset: its source, license, the SHA-256 of its files and its counts.",
+    "reading": "The list is in the order of the file names. A manifest that does not satisfy the contract and a refused file are told apart.",
+    "caution": "A file SHA-256 is the value the manifest records; the console does not open the data file to compare them."
+  },
+  "concept.report_cards": {
+    "term": "Data Card and Model Card",
+    "meaning": "Text files that describe a dataset or a model. They are kept in three places: written by the data split, by the report command, and as local reports.",
+    "reading": "The screen shows whether each exists, the form of its title, its section headings, the candidate digest it names and the digest and size of the file. The text is not shown.",
+    "caution": "That a heading exists does not mean the section is right. The file can be edited."
+  },
+  "concept.local_model_cards": {
+    "term": "Local Model Card",
+    "meaning": "A Model Card written for a candidate into the report directory of this project.",
+    "reading": "Some of the newest of each case are listed, with the number that are not listed and the number of files that have no card name.",
+    "caution": "The candidate in the file name and the candidate in the card are two records; the screen says when they differ."
+  },
+  "concept.case_run_records": {
+    "term": "Case run records",
+    "meaning": "The per-step records that factory report case and factory report replay keep in the control ledger.",
+    "reading": "For each case and profile it shows the state of each step and the number of steps with a recorded success.",
+    "caution": "A direct run of factory smoke or factory demo leaves no step record. No step record does not mean there was no direct run."
+  },
+  "concept.inference_groups": {
+    "term": "Inference breakdown",
+    "meaning": "Counts and latency of the answered attempts of reserved inference requests, grouped by candidate, by release or by backend. Each case, and live and simulated, has rows of its own.",
+    "reading": "An attempt has the status ok, error or rejected. The successful responses are the ok count, and latency is counted from those alone. The backend is what the candidate document records; the attempt record does not hold it.",
+    "caution": "A request refused before its reservation leaves no record and is not counted. When a record cannot be assigned, counts are lower bounds, and rates and latencies are not shown. No record of a single request is shown."
+  },
+  "concept.inference_job_results": {
+    "term": "Job results",
+    "meaning": "Counts of the batch and asynchronous inference jobs by case and state. For batch jobs the input rows and the failed rows are counted too, for asynchronous jobs the input records.",
+    "reading": "The state is the stored word. With a Model selected, asynchronous jobs that name no candidate yet are rows of their own.",
+    "caution": "Counts and states only: no result content, job id or row is shown. Asynchronous jobs are removed from their store after a while."
+  },
+  "concept.inference_explanations": {
+    "term": "Explanation state",
+    "meaning": "For each frozen candidate, the state and number of the explanation reports attached to it, and the counts recorded in the online explanation log.",
+    "reading": "With several reports, the worst state is shown. The online counts are the answered explanation requests and the explanations returned.",
+    "caution": "An explanation is a diagnostic: not a cause and not a criterion for pass or fail. An unfaithful explanation reads unfaithful. A refused or failed request has no record in the log."
+  },
+  "concept.chart_inference_groups": {
+    "term": "Latency of successful responses",
+    "meaning": "A bar figure of the p50 and p95 latency (milliseconds) of the successful responses of each group of the breakdown. Only the groups of this page are drawn.",
+    "reading": "The n in a bar's name, and the count under the figure, are the successful responses of that group. Smaller is better. With fewer than 20 observations p95 is the maximum (nearest-rank).",
+    "caution": "A group whose latency is not measured is not drawn. When no group has one, the frame says there is no data. Errors, timeouts and refusals are not included."
+  },
+  "concept.activity_sources": {
+    "term": "Sources of the time series",
+    "meaning": "The seven sources the rows of the series come from, and what was read of each.",
+    "reading": "Each source is read on its own. One that cannot be read is said so and is not counted as 0; a store that is not there records nothing.",
+    "caution": "A source lists its newest runs up to a bound. The rest is only counted, so that source is then not complete in the list."
+  },
+  "concept.activity_series": {
+    "term": "Time series of runs",
+    "meaning": "Runs of different kinds in one list, newest first by the time they were created, started or admitted.",
+    "reading": "Rows with the same time are ordered by kind and id, the same way at every read. Rows without a usable time come last.",
+    "caution": "What the time means differs by kind. A case run row is one attempt of one step, not a whole run."
+  },
+  "concept.activity_recent": {
+    "term": "Recent runs and experiments",
+    "meaning": "The number of quick runs created in the last 7 days, and the number of MLflow experiments.",
+    "reading": "A number that cannot be established is not measured, with the reason. One unreadable quick run leaves the recent count not measured.",
+    "caution": "A count says how much there is, not how good it is. Experiments include deleted ones and the default one."
   }
 }

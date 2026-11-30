@@ -10,6 +10,7 @@ import {
   REQUEST_A,
   WORKFLOW_ID,
   damagedLoopDetail,
+  damagedSearches,
   linkWorld,
   loopDetail,
   loopHypothesis,
@@ -332,6 +333,9 @@ const states: readonly ScreenState[] = [
         "params.unreadable",
         "ranges.unreadable",
         "proposal.action_unreadable",
+        "invalid",
+        "hypothesis.invalid",
+        "hypothesis.min_effect_withheld",
       ]).filter((k) => k !== "views.loop_detail.proposal.range_closed"),
       ["views.loop_detail.ranges.choices_count", { count: "18000" }],
       ["views.loop_detail.proposals.not_listed", { count: "150" }],
@@ -384,6 +388,16 @@ const states: readonly ScreenState[] = [
     expected: key(["outcome.other"]),
   },
   {
+    name: "a search with damaged, withheld and cut parts",
+    routes: world({ search: damagedSearches().items?.[0] ?? null }),
+    ready: ["[data-ranges-not-listed]"],
+    expected: [
+      ...key(["search.withheld_word"]),
+      ["views.loop_detail.search.ranges_more", { count: "4" }],
+      ["views.loop_detail.search.dimensions_more", { n: "0", count: "3" }],
+    ],
+  },
+  {
     name: "an address that is not a loop",
     path: "/development/abc",
     routes: readRoutes(),
@@ -393,6 +407,7 @@ const states: readonly ScreenState[] = [
 ];
 
 fx.describeScreenTexts({
+  notRendered: { "views.loop_detail.search.count_unknown": "shown on the Search screen when the number of searches cannot be told; Search.test asserts it" },
   view: "LoopDetail",
   sources: ["src/views/LoopDetail.tsx"],
   prefix: "views.loop_detail.",
@@ -407,7 +422,7 @@ describe("LoopDetail names every stored fact that cannot be read (Y34)", () => {
     const { fetch } = scriptedFetch(readRoutes({ [`GET /api/development/${LOOP_B}`]: () => json(200, damagedLoopDetail()) }));
     const view = renderApp(createApiClient(fetch), `/development/${LOOP_B}`);
     await waitFor(() => {
-      expect(view.container.querySelector("article[data-proposal='155']")).not.toBeNull();
+      expect(view.container.querySelector("article[data-proposal='157']")).not.toBeNull();
     });
     return view.container;
   };
@@ -441,6 +456,21 @@ describe("LoopDetail names every stored fact that cannot be read (Y34)", () => {
     expect(article.querySelector("[data-field='ranges']")?.textContent).toContain("cannot be read");
     const hypothesis = article.querySelector("[data-hypothesis='unreadable'] dl") as Element;
     for (const text of Object.values(facts(hypothesis))) expect(text).not.toContain("not recorded");
+  });
+
+  it("a value a hypothesis may not hold is not valid, never unreadable or not recorded", async () => {
+    const root = await damaged();
+    const article = root.querySelector("article[data-proposal='156']") as HTMLElement;
+    const hypothesis = article.querySelector("[data-hypothesis='invalid']") as HTMLElement;
+    const shown = facts(hypothesis.querySelector("dl") as Element);
+    expect(Object.keys(shown)).toHaveLength(4);
+    for (const text of Object.values(shown)) expect(text).toContain("not a valid value; not shown");
+    for (const field of ["params", "ranges"]) expect(article.querySelector(`[data-field='${field}']`)?.textContent).toContain("not a valid value");
+    expect(article.querySelector("[data-sentence='observation']")?.textContent).toContain("not a valid value");
+    expect(article.querySelector("[data-cannot-read]")).toBeNull();
+    expect(article.textContent).not.toContain("not recorded");
+    const large = root.querySelector("article[data-proposal='157'] [data-withheld='min_effect']");
+    expect(large?.textContent).toBe("withheld: beyond what is shown");
   });
 
   it("how many values are withheld and how many are not listed are two measures", async () => {

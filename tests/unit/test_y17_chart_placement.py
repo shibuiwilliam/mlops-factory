@@ -191,7 +191,7 @@ def view_routes() -> dict[str, str]:
 
 def test_s1_the_inventory_lists_every_chart_and_says_where_the_values_come_from() -> None:
     entries = placement()
-    assert len(entries) == 18, [e["marker"] for e in entries]
+    assert len(entries) == 19, [e["marker"] for e in entries]  # Y36: the latency of the inference groups
     for e in entries:
         assert e["screens"] and e["view"], e
         # every chart draws API fields: a "chart" of nothing is not placed (the candidate has no dev metric: it is said, in NO_CHART_FOR)
@@ -279,11 +279,16 @@ def test_s1_the_placement_table_matches_the_views() -> None:
         "TrackingRun",
         "Evaluations",
         "EvaluationDetail",
+        "DataReports",  # Y35: recorded words, counts of different datasets and one value per step
+        "Activity",  # Y37: single runs of different kinds and counts of stores, no measured series
     }, reasons
     assert all(len(r) > 20 for r in reasons.values())
     # a part of a charted screen with no series is named with its reason too, and its screen is a screen of the table
     parts = no_chart_for()
-    assert set(parts) == {"Cases", "Overview", "Development", "CandidateDetail", "LoopDetail"}, parts
+    # Y36: the job results and explanation states of the Inference screen are tables (no series)
+    assert set(parts) == {"Cases", "Overview", "Development", "CandidateDetail", "LoopDetail", "Inference"}, (
+        parts
+    )
     assert all(len(r) > 20 for r in parts.values())
     assert set(parts) <= {s for e in entries for s in e["screens"]}, set(parts)
     assert not set(parts) & set(reasons)
@@ -348,7 +353,7 @@ def test_s1_each_listed_chart_is_the_placed_component_that_draws_its_chart_with_
         )
     )
     glossary = json.loads((SRC / "glossary" / "entries" / "concepts.json").read_text(encoding="utf-8"))
-    assert len(terms) == 13 and terms <= set(glossary), terms - set(glossary)
+    assert len(terms) == 14 and terms <= set(glossary), terms - set(glossary)  # Y36: chart_inference_groups
     for term in terms:
         entry = glossary[term]
         assert (

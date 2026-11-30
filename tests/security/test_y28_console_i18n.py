@@ -216,7 +216,7 @@ def test_visible_text_and_wire_of_both_languages_hold_no_raw_data_secret_token_o
     assert stack.run.problems((SPEC,)) == []
     out = stack.run.out_dir
     required = e2e.required_i18n(CONSOLE, (SPEC,))
-    assert required == {("m10s", "en"): 19, ("m10s", "ja"): 19}, required
+    assert required == {("m10s", "en"): 21, ("m10s", "ja"): 21}, required  # (Y37: Activity)
     assert e2e.i18n_screen_problems(out, required) == []
     log = stack.console.raw_output()
     texts = {**e2e.read_i18n_dumps(out), **e2e.read_network(out), "console.log": log}
@@ -236,7 +236,7 @@ def test_visible_text_and_wire_of_both_languages_hold_no_raw_data_secret_token_o
         p["route"]: p
         for p in (json.loads(f.read_text("utf-8")) for f in (out / "i18n").glob("m10s-en-*.json"))
     }
-    assert set(ja) == set(en) and len(ja) == 19
+    assert set(ja) == set(en) and len(ja) == 21
     digests = re.compile(r"sha256:[0-9a-f]{12}")
     assert sorted(digests.findall(ja["/models?project=anomaly"]["text"])) == sorted(
         digests.findall(en["/models?project=anomaly"]["text"])

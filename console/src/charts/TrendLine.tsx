@@ -14,6 +14,8 @@ export interface TrendPoint {
   readonly datum: Datum;
   /** the point was adopted or kept (a diamond, and a word in the table) */
   readonly kept?: boolean | undefined;
+  /** whether it was cannot be told (the record of its decision cannot be read): the table says so, never "no" */
+  readonly keptUnknown?: boolean | undefined;
 }
 
 export interface TrendLineProps {
@@ -172,7 +174,7 @@ export function TrendLine(props: TrendLineProps) {
           <ValueCell key="v" plotted={plotted} cellKey={point.id} />,
           <IntervalCell key="lo" plotted={plotted} which="low" cellKey={point.id} />,
           <IntervalCell key="hi" plotted={plotted} which="high" cellKey={point.id} />,
-          <td key="kept">{point.kept === true ? t("charts.trend.yes") : t("charts.trend.no")}</td>,
+          <td key="kept">{point.keptUnknown === true ? t("charts.trend.unknown") : point.kept === true ? t("charts.trend.yes") : t("charts.trend.no")}</td>,
         ],
       }))}
     />

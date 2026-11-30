@@ -25,11 +25,13 @@ Rows that name no case
   because dropping it would hide that the section could not be read.
 * A row that names a case but no candidate cannot be attributed to a model: with a `model` it is kept at the
   project level and `model` is named in `unfiltered_sections`.
-* The candidate scan reads at most `ReadModels.scan_limit` documents. A model filter rests on the digests of
-  the model's candidates, so when the scan was cut they may be incomplete. Then EVERY number derived from them
-  (a total, a count per status, the active operations) is `not_measured` (note: the list is longer than what
-  was read), the rows shown are only those the digests found, and the answer is `partial` with
-  `candidate_scan` named. A wrong measured number is never shown.
+* The candidate scan reads at most `ReadModels.scan_limit` documents, and a document may be refused or
+  unreadable (a link, a second name, too large, no access: `candidates.incomplete`). A model filter rests on
+  the digests of the model's candidates, so then they may be incomplete: a document that is not read may be a
+  candidate of any model. EVERY number derived from them (a total, a count per status, the active operations)
+  is `not_measured` (note: the candidate documents cannot be read, else the list is longer than what was
+  read), the rows shown are only those the digests found, and the answer is `partial` with `candidate_scan`
+  named. A wrong measured number is never shown.
 * What "the model's candidates" are: the verified documents (their bytes match their digest) whose `case` is
   the project and whose `model_id` is the model. `select()` and the candidate list use the same rule. A
   document that names no case (unverified, unreadable, malformed) is attributed to no project: the
@@ -44,6 +46,10 @@ Rows that name no case
 * `scanned`, `truncated` and `truncation_note` of the candidate list and of the cases are about the selection:
   `scanned` counts the selection's documents that were read; `truncated` says the read was cut, so the
   selection may be incomplete (and `candidate_scan` is named).
+* A document that is not read, on those two lists: the cases' counts and newest candidates are refused (every
+  case: which one it belongs to is not known), and their selection names `candidate_scan`. The candidate list
+  lists such a document by its digest; when it cannot be listed at all (or the directories are refused), its
+  total and `scanned` are not measured and a selection names `candidate_scan`.
 
 Decision table (a test lists every read route and fails for one that is not here)
 ---------------------------------------------------------------------------------
@@ -74,12 +80,25 @@ scoped (what the project filters; what stays, in `unfiltered_sections`):
 * `/api/async-jobs`, `/api/batch-jobs`: jobs by `case_id` and `candidate`, and the status counts;
 * `/api/evaluations` (Y33): reports by the case and model of their candidate's document. Stays:
   `unattributed_candidates` (a report that cannot be read, or whose candidate has no verified document);
-* `/api/evaluations/intakes` (Y33): intake rows by `case_id` and `candidate`. Nothing stays.
+* `/api/evaluations/intakes` (Y33): intake rows by `case_id` and `candidate`. Nothing stays;
+* `/api/inference/by-candidate`, `/by-release`, `/by-backend` (Y36): groups of attempts by the case and
+  candidate their record names. Nothing stays (a record that cannot be attributed is counted apart);
+* `/api/inference/job-summary` (Y36): job groups by case and candidate. Stays: `model` (an asynchronous job
+  names no candidate until it finishes: those groups are kept apart);
+* `/api/inference/explanations` (Y36): candidates by their document's case and model. Stays:
+  `unattributed_candidates`.
 
 global, too: `/api/quick` (Y31): a quick run has no case; the list is about the whole factory and echoes a
 `project` or `model` it is given. So are the Tracking lists (Y32: `/api/tracking`, `/api/tracking/runs`,
 `/api/tracking/models`): an MLflow experiment or registered model is not a ledger project, and the console
 does not filter the tracking store by Project.
+
+Global as well: `/api/data/manifests`, `/api/data/cards` and `/api/data/runs` (Y35): the manifests, cards and
+case runs of the whole factory (each names its case; the Project filter is for candidates and models only,
+design 17 section 8.0), so a `project` or `model` is only echoed.
+
+Global as well: `/api/activity` and `/api/activity/recent` (Y37): one time series of every recorded run (quick
+runs have no case) and two counts of the whole factory.
 
 by_id: `/api/development/{loop}` (Y34), `/api/evaluations/{report}` and `/api/devmetrics/{digest}` (Y33),
 `/api/quick/{run}` (Y31),
@@ -103,6 +122,9 @@ from . import candidates as cand
 from .dashboard import ReadModels
 from .models import Scope, ScopeQuery
 from .vocab import DIGEST
+
+NOTE_CUT = "the list is longer than what was read: only the newest documents were read"
+NOTE_DOCUMENTS = "the candidate documents cannot be read"
 
 # every route of the read API and how it treats `project`: a test compares this with the app's routes
 ROUTE_CLASSES: dict[str, str] = {
@@ -135,11 +157,24 @@ ROUTE_CLASSES: dict[str, str] = {
     "/api/devmetrics/{digest}": "by_id",
     # one experiment loop (Y34): addressed by its id
     "/api/development/{loop}": "by_id",
+    # Data & Reports (Y35): the whole factory's manifests, cards and case runs
+    "/api/data/manifests": "global",
+    "/api/data/cards": "global",
+    "/api/data/runs": "global",
+    # Activity (Y37): every recorded run of the factory, and the two Overview counts
+    "/api/activity": "global",
+    "/api/activity/recent": "global",
     "/api/releases": "scoped",
     "/api/releases/operations": "scoped",
     "/api/releases/permits": "scoped",
     "/api/releases/experiments": "scoped",
     "/api/inference": "scoped",
+    # the Inference supplement (Y36): aggregates by candidate, release and backend, job results, explanations
+    "/api/inference/by-candidate": "scoped",
+    "/api/inference/by-release": "scoped",
+    "/api/inference/by-backend": "scoped",
+    "/api/inference/job-summary": "scoped",
+    "/api/inference/explanations": "scoped",
     "/api/drift": "scoped",
     "/api/feedback": "scoped",
     "/api/review-queue": "scoped",
@@ -159,9 +194,9 @@ ROUTE_CLASSES: dict[str, str] = {
 class Selector:
     """What one request selected: the project, the model and, for a model, the digests of its candidates.
 
-    `digests` is None when no model was asked for. `complete` is false when the candidate scan was cut, so the
-    digests may lack candidates and a total computed with them would be wrong. With the document guard of
-    `select` it is also false, and `unreadable` true, when a candidate document cannot be read."""
+    `digests` is None when no model was asked for. `complete` is false when the candidate scan was cut, or
+    (then `unreadable` is true) when a candidate document cannot be read: the digests may lack candidates and
+    a total computed with them would be wrong."""
 
     project: str | None = None
     model: str | None = None
@@ -173,34 +208,35 @@ class Selector:
     def active(self) -> bool:
         return self.project is not None
 
+    @property
+    def why_incomplete(self) -> str:
+        """The note of a number that is not measured because the digests may be incomplete."""
+        return NOTE_DOCUMENTS if self.unreadable else NOTE_CUT
+
 
 NONE = Selector()
 
 
-def select(rm: ReadModels, q: ScopeQuery | None, *, guard_documents: bool = False) -> Selector:
+def select(rm: ReadModels, q: ScopeQuery | None) -> Selector:
     """The selector of a request (the candidate documents are read only when a model was asked for).
 
-    `guard_documents` (Y33, the evaluation intake list): no document is read through a link or a
-    non-directory, and when a document or its directory cannot be read, or an entry is not a regular file,
-    the selector says it is not complete and `unreadable`, so that no total is shown as measured."""
+    No document is read through a link or a non-directory. When a document or its directory cannot be read,
+    or an entry is not a regular file, the selector says it is not complete and `unreadable`, so that no total
+    that rests on the digests is shown as measured."""
     project = None if q is None else q.selected_project()
     if project is None:
         return NONE
     model = None if q is None else q.model
     if model is None:
         return Selector(project)
-    found = cand.access(rm.paths) if guard_documents else cand.Access()
-    if found.refused:
-        return Selector(project, model, (), complete=False, unreadable=True)
-    result = cand.scan(rm.paths, rm.scan_limit)
+    found = cand.access(rm.paths)
+    result = cand.scan(rm.paths, rm.scan_limit)  # (opens nothing below a linked or non-directory)
     digests = tuple(
         r.digest
         for r in result.records
         if r.integrity == "verified" and r.case == project and r.model_id == model
     )
-    unreadable = guard_documents and (
-        found.failed or bool(found.odd) or any(r.integrity == "unreadable" for r in result.records)
-    )
+    unreadable = cand.incomplete(found, result)  # (also a listing that failed in the scan itself)
     return Selector(
         project, model, digests, complete=not (result.truncated or unreadable), unreadable=unreadable
     )
@@ -211,7 +247,8 @@ def scope_of(sel: Selector, unfiltered: Iterable[str] = (), *, model_attributed:
 
     `unfiltered` names what could not be filtered; `model_attributed` is false when the rows cannot be
     attributed to a model (then `model` is named, if a model was asked for). When the model's digests may be
-    incomplete (the candidate scan was cut) and the answer uses them, `candidate_scan` is named."""
+    incomplete (the candidate scan was cut, or a document is not read) and the answer uses them,
+    `candidate_scan` is named."""
     if sel.project is None:
         return Scope(applied="none")
     parts = list(dict.fromkeys(unfiltered))

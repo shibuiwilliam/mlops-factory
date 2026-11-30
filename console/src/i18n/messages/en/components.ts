@@ -209,6 +209,8 @@ export const components = {
   "components.paged.refused": "Refused rows on this page:",
   "components.paged.refused_note": " (stored rows that cannot be verified or read; they are listed as refused rows)",
   "components.paged.no_rows": "No rows on this page.",
+  "components.empty_unknown": "No row could be listed. Whether there is none is not known:",
+  "components.empty_unknown_selection": "No row could be listed. The candidates of this selection may be incomplete, so whether there is none is not known.",
   "components.pager.aria": "{title} pages",
   "components.pager.previous": "Previous",
   "components.pager.next": "Next",
@@ -244,6 +246,8 @@ export const components = {
   "components.sources.unknown_rows": "unknown",
   "components.sources.present_yes": "yes",
   "components.sources.present_no": "no: looked for and not found",
+  "components.sources.present_not_read": "not read: refused or unreadable",
+  "components.sources.present_not_computed": "not computed: more than the console aggregates",
 
   // StatusBadge and UnreadablePanel
   "components.status.not_recorded": "not recorded",

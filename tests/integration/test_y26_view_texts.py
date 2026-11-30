@@ -61,7 +61,7 @@ VIEWS: dict[str, tuple[int, int]] = {
     "CandidateDetail": (5, 6),  # Y33: a state for the recorded dev metrics that cannot be shown as numbers
     "Development": (4, 11),
     "ExperimentDetail": (4, 8),
-    "Inference": (1, 8),
+    "Inference": (4, 8),  # Y36: states for incomplete, not-recorded and empty answers of the supplement
     "Ledger": (3, 13),
     "Monitoring": (1, 6),
     "Releases": (4, 9),

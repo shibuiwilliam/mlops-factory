@@ -70,6 +70,7 @@ from .models import (
 )
 from .scope import (
     NONE,
+    NOTE_DOCUMENTS,
     Selector,
     attributed_records,
     filter_rows,
@@ -91,7 +92,20 @@ FAMILY_OF = {
 INFERENCE_SECTIONS = ("errors", "latency", "records")
 FEEDBACK_SECTIONS = ("labels", "quality")
 UNREADABLE = "the table or the ledger cannot be read"
+# the note of a source that is there or may be there and was not read (the view shows it as not read)
+NOT_READ_SOURCE = "refused or unreadable: not read"
 TRUNCATED = "the list is longer than what was read: only the newest documents were read"
+CARD_REFUSED = "the Model Card file is not read: a link, another kind of file, a second name or too large"
+REPORT_REFUSED = "an explanation report cannot be read: which candidate it belongs to is not known"
+# beside a report that is not read or holds no status: unfaithful stays (nothing is worse); of a lesser status
+# only that it was read is said, never that it is the worst
+WORST_STAYS = "unfaithful is the worst status there is; another report cannot be read or used"
+WORST_UNKNOWN = {
+    s: f"a read report says {s}; another report cannot be read or used, so the worst status is not known"
+    for s in ("faithful", "inconclusive")
+}
+OUTSIDE = "a stored value outside what the console shows"
+LEGACY_BACKEND = "candidate.v1 records no backend: the per-case predictor it was frozen for loads it"
 _ROW_ERRORS = (ValueError, TypeError, OverflowError, OSError, KeyError, sqlite3.Error)
 
 
@@ -175,7 +189,7 @@ def _dash_filter(dash: Dashboard, sections: Sequence[str], sel: Selector) -> tup
 def _dash_total(every: Sequence[Any], sel: Selector, src: Sources) -> Measure:
     sid = dash_source(src)
     if not sel.complete:  # the candidates of the model may be incomplete: no number rather than a wrong one
-        return missing_value("total", "unavailable", "count", [sid], src, note=TRUNCATED)
+        return missing_value("total", "unavailable", "count", [sid], src, note=sel.why_incomplete)
     if every:
         return _total(len(every), [sid], src)
     # the dashboard has no row for these sections: nothing was measured, which is not a 0
@@ -542,12 +556,13 @@ def overview(rm: ReadModels, q: ScopeQuery | None = None) -> OverviewResponse:
     )
 
 
-def _total_named(metric: str, n: int | None, src: Sources, *, cut: bool = False) -> Measure:
-    """A count of the open operations; `cut`: the model's digests may be incomplete, so no number."""
+def _total_named(metric: str, n: int | None, src: Sources, *, incomplete: str | None = None) -> Measure:
+    """A count of the open operations; `incomplete`: why the model's digests may be incomplete, so no
+    number."""
     sid = src.book.rows("release_operations", {"state": "started"})
     src.use([sid])
-    if cut:
-        return missing_value(metric, "unavailable", "count", [sid], src, note=TRUNCATED)
+    if incomplete is not None:
+        return missing_value(metric, "unavailable", "count", [sid], src, note=incomplete)
     if n is None:
         return missing_value(metric, "unavailable", "count", [sid], src, note=UNREADABLE)
     return measured_value(metric, n, "count", [sid], src, n=n)
@@ -743,11 +758,15 @@ def releases(rm: ReadModels, q: PageQuery) -> ReleasesResponse:
         )
     total = _total(len(all_rows), [dash_source(src)], src)
     if not sel.complete:  # the model's candidates may be incomplete: no number rather than a wrong one
-        total = missing_value("total", "unavailable", "count", [dash_source(src)], src, note=TRUNCATED)
+        total = missing_value(
+            "total", "unavailable", "count", [dash_source(src)], src, note=sel.why_incomplete
+        )
     routes, route_unfiltered = filter_rows(
         _routes(rm.paths, src, sel), sel, _row_dim, lambda r: str(r.section)
     )
-    active_total = _total_named("operations_active", ops_total, src, cut=not sel.complete)
+    active_total = _total_named(
+        "operations_active", ops_total, src, incomplete=None if sel.complete else sel.why_incomplete
+    )
     return ReleasesResponse(
         generated_at=utcnow(),
         scope=scope_of(sel, [*unfiltered, *route_unfiltered]),
@@ -779,7 +798,7 @@ def _ledger_page(
         total, items, bad = fetch(led, src, q, sel)
     total_m = _total(total if items is not None else None, [tsid], src)
     if model_attributed and not sel.complete:  # the model's candidates may be incomplete: no wrong number
-        total_m = missing_value("total", "unavailable", "count", [tsid], src, note=TRUNCATED)
+        total_m = missing_value("total", "unavailable", "count", [tsid], src, note=sel.why_incomplete)
     return RowsResponse(
         generated_at=utcnow(),
         sources=src.items(),
@@ -1019,7 +1038,12 @@ def experiments(rm: ReadModels, q: PageQuery) -> RowsResponse:
 
 
 def candidate_item(
-    rec: cand.CandidateRecord, paths: FactoryPaths, src: Sources, *, explanation_truncated: bool = False
+    rec: cand.CandidateRecord,
+    paths: FactoryPaths,
+    src: Sources,
+    *,
+    explanation_truncated: bool = False,
+    explanation_refused: bool = False,
 ) -> CandidateItem:
     ok = rec.integrity == "verified"
     sid = src.book.file(
@@ -1048,37 +1072,33 @@ def candidate_item(
             explanation_reports=refuse("explanation_reports", "count"),
             source_ids=[sid],
         )
-    registry_model = (
-        measured_value("registry_model", rec.registry_name, "model_name", [sid], src)
-        if rec.registry_name
-        else missing_value(
-            "registry_model", "not_recorded", "model_name", [sid], src, note="no registry entry recorded"
-        )
+
+    def shown(
+        metric: str, value: str | int | None, unit: str, *, note: str | None = None, seen: str | None = None
+    ) -> Measure:
+        """One value of the document: refused when what it holds is not shown, `not_recorded` (with `note`)
+        when it holds none, else the value (with `seen`)."""
+        if metric in rec.invalid:
+            return refused_measure(metric, "unreadable", unit, [sid], note=OUTSIDE, src=src)
+        if value is None:
+            return missing_value(metric, "not_recorded", unit, [sid], src, note=note)
+        return measured_value(metric, value, unit, [sid], src, note=seen)
+
+    registry_model = shown(
+        "registry_model", rec.registry_name, "model_name", note="no registry entry recorded"
     )
-    registry_version = (
-        measured_value("registry_version", rec.registry_version, "version", [sid], src)
-        if rec.registry_version is not None
-        else missing_value(
-            "registry_version", "not_recorded", "version", [sid], src, note="no registry version recorded"
-        )
+    registry_version = shown(
+        "registry_version", rec.registry_version, "version", note="no registry version recorded"
     )
-    if rec.backend is None:
-        backend = missing_value("inference_backend", "not_recorded", "backend", [sid], src)
-        fmt = missing_value("backend_format", "not_recorded", "format", [sid], src)
-    else:
-        legacy = rec.schema == "factory.candidate/v1"
-        backend = measured_value(
-            "inference_backend",
-            rec.backend.get("kind", "legacy"),
-            "backend",
-            [sid],
-            src,
-            note="candidate.v1 records no backend: the per-case predictor it was frozen for loads it"
-            if legacy
-            else None,
-        )
-        fmt = measured_value("backend_format", rec.backend.get("format", "legacy"), "format", [sid], src)
-    if rec.card_digest is not None and rec.card_path is not None:
+    recorded = rec.backend or {}
+    legacy = rec.schema == "factory.candidate/v1"
+    backend = shown(
+        "inference_backend", recorded.get("kind"), "backend", seen=LEGACY_BACKEND if legacy else None
+    )
+    fmt = shown("backend_format", recorded.get("format"), "format")
+    if rec.card_refused:
+        card = refused_measure("model_card", "unreadable", "digest", [sid], note=CARD_REFUSED, src=src)
+    elif rec.card_digest is not None and rec.card_path is not None:
         csid = src.book.file(rec.card_path, rec.card_digest, kind="file", note="Model Card (R02)")
         card = measured_value("model_card", rec.card_digest, "digest", [csid], src)
     else:
@@ -1086,52 +1106,20 @@ def candidate_item(
             "model_card", "not_measured", "digest", [sid], src, note="pending: no Model Card was generated"
         )
     edir = paths.lineage / "docs" / cand.EXPLANATION_KIND
+    seen = cand.is_directory(edir)
     esid = src.book.file(
         edir.relative_to(paths.root).as_posix(),
         None,
         kind="directory",
-        present=edir.is_dir(),
-        note="explanation reports attached to candidates",
+        present=seen,
+        # a directory that is not seen because something refuses it is not read: never "not found"
+        note=NOT_READ_SOURCE
+        if explanation_refused and not seen
+        else "explanation reports attached to candidates",
     )
-    n_reports = sum(rec.explanations.values())
-    if n_reports:
-        worst = max(rec.explanations, key=lambda k: cand.SEVERITY[k])
-        explanation = measured_value(
-            "explanation_status",
-            worst,
-            "status",
-            [esid],
-            src,
-            n=n_reports,
-            note="the worst status among the attached reports; a diagnostic, not an acceptance criterion",
-        )
-        reports = measured_value(
-            "explanation_reports",
-            n_reports,
-            "count",
-            [esid],
-            src,
-            n=n_reports,
-            note=TRUNCATED if explanation_truncated else None,  # only the newest reports were read
-        )
-    elif explanation_truncated:  # reports may exist among those that were not read: not "none attached"
-        explanation = missing_value(
-            "explanation_status", "unavailable", "status", [esid], src, note=TRUNCATED
-        )
-        reports = missing_value("explanation_reports", "unavailable", "count", [esid], src, note=TRUNCATED)
-    else:
-        explanation = missing_value(
-            "explanation_status",
-            "not_measured",
-            "status",
-            [esid],
-            src,
-            n=0,
-            note="pending: no explanation report is attached",
-        )
-        reports = missing_value(
-            "explanation_reports", "not_measured", "count", [esid], src, n=0, note="no explanation report"
-        )
+    explanation, reports = _explanations(
+        rec, esid, src, truncated=explanation_truncated, refused=explanation_refused
+    )
     return CandidateItem(
         candidate=rec.digest,  # type: ignore[arg-type]
         integrity="verified",
@@ -1150,6 +1138,66 @@ def candidate_item(
     )
 
 
+def _explanations(
+    rec: cand.CandidateRecord, esid: str, src: Sources, *, truncated: bool, refused: bool
+) -> tuple[Measure, Measure]:
+    """(the worst status of a candidate's explanation reports, how many are attached). A report that is not
+    read (`refused`: it may be this candidate's, with any status) or that holds no status could only make the
+    answer worse: unfaithful stays, a lesser status is not claimed to be the worst."""
+    worst = max(rec.explanations, key=lambda k: cand.SEVERITY[k], default=None)
+    n_reports = sum(rec.explanations.values()) + rec.explanations_invalid
+
+    def bad(metric: str, unit: str, note: str) -> Measure:
+        return refused_measure(metric, "unreadable", unit, [esid], note=note, src=src)
+
+    def none(metric: str, unit: str, reason: Any, *, note: str, n: int | None = None) -> Measure:
+        return missing_value(metric, reason, unit, [esid], src, n=n, note=note)
+
+    flawed = refused or rec.explanations_invalid > 0
+    if flawed and worst != "unfaithful":
+        why = REPORT_REFUSED if refused else OUTSIDE
+        status = bad("explanation_status", "status", why if worst is None else WORST_UNKNOWN[worst])
+    elif worst is not None:
+        status = measured_value(
+            "explanation_status",
+            worst,
+            "status",
+            [esid],
+            src,
+            n=None if refused else n_reports,  # (how many are attached is not known then)
+            note=WORST_STAYS
+            if flawed
+            else "the worst status among the attached reports; a diagnostic, not an acceptance criterion",
+        )
+    elif truncated:  # reports may exist among those that were not read: not "none attached"
+        status = none("explanation_status", "status", "unavailable", note=TRUNCATED)
+    else:
+        status = none(
+            "explanation_status",
+            "status",
+            "not_measured",
+            note="pending: no explanation report is attached",
+            n=0,
+        )
+    if refused:  # how many are this candidate's is not known
+        count = bad("explanation_reports", "count", REPORT_REFUSED)
+    elif n_reports:
+        count = measured_value(
+            "explanation_reports",
+            n_reports,
+            "count",
+            [esid],
+            src,
+            n=n_reports,
+            note=TRUNCATED if truncated else None,  # only the newest reports were read
+        )
+    elif truncated:
+        count = none("explanation_reports", "count", "unavailable", note=TRUNCATED)
+    else:
+        count = none("explanation_reports", "count", "not_measured", note="no explanation report", n=0)
+    return status, count
+
+
 def _model_name(text: str) -> bool:
     from .vocab import is_name
 
@@ -1164,26 +1212,38 @@ def _schema_name(text: str) -> bool:
 
 def candidates(rm: ReadModels, q: CaseFilterQuery) -> CandidatesResponse:
     src = Sources()
+    found = cand.access(rm.paths)
     result = cand.scan(rm.paths, rm.scan_limit)
     sel = Selector(q.selected_project(), q.model)
     records, unfiltered = attributed_records(result.records, sel)
-    if sel.active and result.truncated:  # the selection may lack documents that were not read
+    omitted = cand.omitted(found, result)
+    if sel.active and (result.truncated or omitted):  # the selection may lack documents that were not read
         unfiltered.append("candidate_scan")
     store = rm.paths.lineage / "docs"
+    present = cand.is_directory(store)
     tsid = src.book.file(
         store.relative_to(rm.paths.root).as_posix(),
         None,
         kind="directory",
-        present=store.is_dir(),
+        present=present,
         note="candidate documents (candidate-v1, candidate-v2)",
     )
     src.use([tsid])
     items = [
-        candidate_item(r, rm.paths, src, explanation_truncated=result.explanation_truncated)
+        candidate_item(
+            r,
+            rm.paths,
+            src,
+            explanation_truncated=result.explanation_truncated,
+            explanation_refused=result.explanation_refused,
+        )
         for r in records[q.offset : q.offset + q.limit]
     ]
-    if not store.is_dir():
-        total = _total(None, [tsid], src)
+    if omitted:  # a document is in no listing: how many there are is not known
+        total = missing_value("total", "unavailable", "count", [tsid], src, note=NOTE_DOCUMENTS)
+        scanned = missing_value("scanned", "unavailable", "count", [tsid], src, note=NOTE_DOCUMENTS)
+    elif not present:  # nothing was ever stored: no number, and not "cannot be read" (that is `omitted`)
+        total = missing_value("total", "not_recorded", "count", [tsid], src, note="no candidate store")
         scanned = missing_value("scanned", "unavailable", "count", [tsid], src, note="no candidate store")
     elif not sel.active:
         total = _total(result.total, [tsid], src)  # the true number of documents (a directory listing)
@@ -1280,8 +1340,13 @@ def candidate(rm: ReadModels, digest: str) -> CandidateResponse | None:
         # named by the ledger, with no document in the store: listed by its digest only, every value refused
         hexd = digest.removeprefix("sha256:")
         rec = cand.CandidateRecord(digest, "unreadable", f".factory/lineage/docs/candidate-v1/{hexd}.json")
+    result = cand.scan(rm.paths, rm.scan_limit)
     item = candidate_item(
-        rec, rm.paths, src, explanation_truncated=cand.scan(rm.paths, rm.scan_limit).explanation_truncated
+        rec,
+        rm.paths,
+        src,
+        explanation_truncated=result.explanation_truncated,
+        explanation_refused=result.explanation_refused,
     )
     return CandidateResponse(
         generated_at=utcnow(),
@@ -1297,9 +1362,11 @@ def candidate(rm: ReadModels, digest: str) -> CandidateResponse | None:
 def cases(rm: ReadModels, q: ScopeQuery | None = None) -> CasesResponse:
     dash = rm.dashboard.get()
     src = Sources(dash)
+    found = cand.access(rm.paths)
     result = cand.scan(rm.paths, rm.scan_limit)
+    unread = cand.incomplete(found, result)
     sel = select(rm, q)
-    items = case_items(rm.paths, dash, result, src, sel)
+    items = case_items(rm.paths, dash, result, src, sel, unread=unread)
     # with a model, the contracts are the case's (not the model's) and so is the baseline of another model
     unfiltered: list[str] = []
     if sel.model is not None:
@@ -1307,27 +1374,30 @@ def cases(rm: ReadModels, q: ScopeQuery | None = None) -> CasesResponse:
         if not all(i.baseline_model.value == sel.model for i in items):
             unfiltered.append("baseline_model")
     # the candidate documents of the selection (`scanned` is theirs, not the store's); a document that names
-    # no case is listed in no case, and a cut scan may lack documents of the selection: both are named
+    # no case is listed in no case, and a cut scan or an unread document may leave the selection short: both
+    # are named
     kept, unattributed = attributed_records(result.records, sel)
     unfiltered += unattributed
-    if sel.active and result.truncated:
+    if sel.active and (result.truncated or unread):
         unfiltered.append("candidate_scan")
     selected = [r for r in kept if r.case is not None and (sel.model is None or r.model_id is not None)]
     store = rm.paths.lineage / "docs"
+    present = cand.is_directory(store)
     tsid = src.book.file(
         store.relative_to(rm.paths.root).as_posix(),
         None,
         kind="directory",
-        present=store.is_dir(),
+        present=present,
         note="candidate documents (candidate-v1, candidate-v2)",
     )
     src.use([tsid])
     n_scanned = len(selected) if sel.active else result.scanned
-    scanned = (
-        measured_value("scanned", n_scanned, "count", [tsid], src, n=n_scanned)
-        if store.is_dir()
-        else missing_value("scanned", "unavailable", "count", [tsid], src, note="no candidate store")
-    )
+    if cand.omitted(found, result) or (sel.active and unread):
+        scanned = missing_value("scanned", "unavailable", "count", [tsid], src, note=NOTE_DOCUMENTS)
+    elif present:
+        scanned = measured_value("scanned", n_scanned, "count", [tsid], src, n=n_scanned)
+    else:
+        scanned = missing_value("scanned", "unavailable", "count", [tsid], src, note="no candidate store")
     return CasesResponse(
         generated_at=utcnow(),
         sources=src.items(),

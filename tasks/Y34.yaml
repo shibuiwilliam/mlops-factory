@@ -5,7 +5,7 @@ title: Developmentの深さ（/development/:loop・Optunaの試行の詳細）
 milestone: M12
 depends_on:
 - Y33
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

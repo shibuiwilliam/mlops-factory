@@ -72,7 +72,7 @@ coverage.xml
 .idea/
 
 # --- not published: the research report (design rationale, 114 KB) is kept local by the owner.
-# CLAUDE.md, DEVELOPMENT.md and docs/ link to it, so those links do not resolve in a fresh clone.
+# docs/dev/research/README.md says so; published documents link to that note, not to the report.
 /docs/dev/research/REPORT.md
 
 blog/

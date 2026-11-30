@@ -143,7 +143,7 @@ describe("Getting Started in two languages (Y27)", () => {
       const walk = within(screen.getByTestId("walkthrough")).getAllByRole("link");
       expect(walk.map((a) => a.textContent)).toEqual([nav("overview"), nav("cases"), nav("models"), translate(locale, "shell.nav.pipelines"), nav("operations")]);
       const map = page().querySelector("figure[data-chart='screen-map']") as HTMLElement;
-      expect(map.querySelectorAll("[data-screen]")).toHaveLength(16);
+      expect(map.querySelectorAll("[data-screen]")).toHaveLength(18);
       expect(map.textContent).toContain(translate(locale, "gettingStarted.screen.overview"));
       unmount();
     }

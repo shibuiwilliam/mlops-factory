@@ -1,6 +1,6 @@
 # 管理コンソールの手順書（起動・閲覧・操作・検査）
 
-ブラウザで、Getting Started・概要・ケース・モデル・release・推論・監視・台帳・操作・pipeline・検索（パラメータ探索）・開発・非同期 job の進み具合を見ます。**ログインはありません。閲覧も操作も認証なしです。** 停止・解除・取消・review の操作は、起動時に決まる「操作の主体」（登録済みの人の role を持つ actor）の権限で行います。**状態の正本は台帳と証拠であり、コンソールは表示と操作の入口にすぎません。** 既存のダッシュボード（`factory dashboard build`）・審査画面（`factory permit serve`、:8200）・CLI は残っていて、どれも同じ元データを使います。
+ブラウザで、Getting Started・概要・ケース・モデル・release・推論・監視・台帳・操作・pipeline・検索（パラメータ探索）・開発・非同期 job の進み具合を見ます。quick の実行、MLflow の実験、評価の報告、データと記録、実行の時系列も読めます（[4.9](#49-開発実験推論の記録を読む)）。**ログインはありません。閲覧も操作も認証なしです。** 停止・解除・取消・review の操作は、起動時に決まる「操作の主体」（登録済みの人の role を持つ actor）の権限で行います。**状態の正本は台帳と証拠であり、コンソールは表示と操作の入口にすぎません。** 既存のダッシュボード（`factory dashboard build`）・審査画面（`factory permit serve`、:8200）・CLI は残っていて、どれも同じ元データを使います。
 
 管理コンソールは、**状態を見るための画面**と、少数の**開いている操作**の入口です。機械学習の作業の主な入口は Claude Code で、コンソールはそれを補助する画面です。画面の言語は英語と日本語を切り替えられます（[4.7](#47-表示の言語英語日本語)）。
 
@@ -14,6 +14,8 @@
 ## 画面を見ながら使う（クイックツアー）
 
 この節の画像は、e2e の fixture（小さな**合成データ**のプロジェクト）で動かしたコンソールを撮ったものです。**実データでも、実際の学習の結果でもありません。** 画像の中の値（例：`0.4 usd`、`0.64`）は fixture の値です。画像の日付は撮影した時刻です。画面の日本語と英語の文言は、コンソールが自分で表示している文言です（この文書の訳ではありません）。
+
+**画像が無い画面があります。** 画像は、クイック・トラッキング・評価・データとレポート・活動の画面を加える前に撮ったもので、左の一覧（ナビ）にこの 5 画面は写っていません。この 5 画面と、実験 loop の詳細、推論の内訳の画像はありません。使い方は [4.9](#49-開発実験推論の記録を読む) の文章で説明します。
 
 先に読んでください（詳しくは [3 章](#3-操作の限界必ず読む)）。
 
@@ -87,7 +89,7 @@
 
    ![パラメータ探索の画面。上に「探索で選ばれた値は楽観的です」の注意があり、探索の数 1、ケース forecast の探索の情報が見える](images/console/12-search.png)
 
-   **推論**：件数、遅延、エラーの集計です。リクエストの入力と予測値は表示されません。
+   **推論**：件数、遅延、エラーの集計です。リクエストの入力と予測値は表示されません。この下に、候補・release・backend 別の内訳、job の結果の件数、説明の状態が続きます（下の画像には写っていません）。
 
    ![推論の画面。「集計のみ: リクエストの入力と予測値は表示しません」と書かれ、応答の遅延の棒グラフ（p50 と p95）が見える](images/console/13-inference.png)
 
@@ -177,26 +179,28 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 
 ## 4. 画面
 
-ナビは 16 項目です（先頭が Getting Started）。
+ナビは 18 項目です（先頭が Getting Started）。
 
 | 画面 | 見るもの | 操作 |
 |---|---|---|
 | Getting Started（`/getting-started`） | このコンソールで何ができ、何ができないか。3 分の案内、画面の地図、読み方、操作のしかた、用語集への入口 | なし |
-| 概要（Overview） | 状態、予算、kill switch、起動中の process | なし（kill switch の操作は「操作」の画面） |
-| ケース（Cases） | 6 ケースの契約と現在の候補。ケースの詳細（`/cases/:case`）は pipeline の段階と候補への移動 | なし |
-| モデル／候補（Models） | 候補の一覧。詳細（`/models/:digest`）は digest、registry version、Model Card の要約、説明の要約、推論 backend、系統図、記録された dev 指標（楽観的。記録が無いときはその理由） | なし |
+| 概要（Overview） | 状態、予算、kill switch、起動中の process。直近7日に作成された quick の run の数と、MLflow の実験の数（削除済みと既定の実験を含み、トラッキングの画面の件数と同じ）。測れないときは「未測定」と理由を示し、0 とは示しません（quick の run のディレクトリが無いときは、測った 0 です） | なし（kill switch の操作は「操作」の画面） |
+| ケース（Cases） | 6 ケースの契約と現在の候補。ケースの詳細（`/cases/:case`）は pipeline の段階と候補への移動。読めない（拒否した）候補の文書があると、どのケースのものか分からないので、全ケースの候補の数と最新の候補を「拒否」と示します。Model で絞った画面の件数は「未測定」になり、空の一覧を「無い」とは書きません | なし |
+| モデル／候補（Models） | 候補の一覧。詳細（`/models/:digest`）は digest、registry version、Model Card の要約、説明の要約、推論 backend、系統図、記録された dev 指標（楽観的。記録が無いときはその理由）。読めない説明の報告があると、どの候補のものか分からないので、説明の件数は「拒否」になります。状態は、読めた報告に unfaithful があるときだけ示し、他は「拒否」として、読めた報告の状態を注記します | なし |
 | release／配備（Release） | Blue/Green、A/B、permit、route 世代。詳細（`/releases/:release`）は操作の履歴 | なし |
-| 推論（Inference） | 件数・遅延・エラーの集計 | なし |
+| 推論（Inference） | 件数・遅延・エラーの集計と、その下に、応答した試行の候補・release・backend 別の内訳（試行・正常応答・エラー・timeout・拒否の件数と、正常応答の遅延。live と simulated は別の行）、バッチと非同期の推論 job の結果（保存先・ケース・状態ごとの件数だけ）、候補ごとの説明の状態（添付された説明報告の最も悪い状態。unfaithful は unfaithful と示します）とオンラインの説明の要求の件数。要求ごとの記録、入力、予測は出しません。backend は試行の記録には無く、候補の文書が記録しているものを示します。予約の前に拒否された要求は記録が無いので数えません。説明は診断で、原因や採否の根拠にはなりません。保存先が読めないときは「読めない」「拒否」と示し、「無い」や 0 とは示しません。割り当てられない記録があるときは件数を下限と示し、割合と遅延を出さないことがあります。記録が多すぎるときは、内訳を一部も出さず、その旨を示します | なし |
 | 監視・人（Monitoring and review） | drift、feedback、review queue（件数と状態だけ。入力・ラベルは出ない） | なし |
 | 台帳（Ledger） | job、予算の予約、イベント | なし |
 | 操作（Operations） | kill switch の状態。停止・解除、job の取消、workflow の取消、review の保留・却下。permit の一覧（閲覧のみ） | §5 |
 | pipeline（Pipelines） | Temporal の workflow の stage ごとの状態、cache hit、所要時間、RSS。詳細は `/pipelines/:workflow` | なし |
 | 検索（Search。画面の見出しは「パラメータ探索」） | Optuna の study（trial 表、目的値の推移、範囲、最良 trial）。実験の詳細は `/experiments/:request` | なし |
-| 開発（Development） | 実験 loop・開発 loop の進行（仮説、trial、予算、停止理由）。実験 loop の詳細（`/development/:loop`）は、提案ごとの結果（採用・維持・失敗・拒否など）と拒否の理由コード、dev の値と区間（楽観的）、停止理由、パラメータ探索の trial と推移。仮説の文は自由記述なので表示せず、内容の marker と文字数だけを示します。パラメータの値は、loop が調整できる範囲の内側のときだけ表示します。読めないイベントがあるときは、件数を拒否し、結果の無い提案を「不明」と示します | なし |
+| 開発（Development） | 実験 loop・開発 loop の進行（仮説、trial、予算、停止理由）。実験 loop の詳細（`/development/:loop`）は、提案ごとの結果（採用・維持・失敗・拒否など）と拒否の理由コード、dev の値と区間（楽観的）、停止理由、パラメータ探索の trial と推移。仮説の文は自由記述なので表示せず、内容の marker と文字数だけを示します。パラメータの値は、loop が調整できる範囲の内側のときだけ表示します。保存されていて読めない項目は「読めない」と示し、「記録なし」と区別して、そのイベントを数えます。使えないイベントがあるときは、それに依る件数を拒否し、結果の無い提案を「不明」と示します。仮説として持てない値は「有効でない」と示して表示しません。伏せた値と一覧の上限で省いた数も示します。探索するかどうかを読めない loop や読めない判定があるときは、「探索なし」「採用なし」とは示さず、不明と示します | なし |
 | 非同期 job（Inference jobs） | 非同期 job（`/v1/jobs`）とバッチ job の状態。詳細は `/jobs/:job` | なし |
 | クイック（Quick） | `factory quick run` の実行（run）の一覧（`/quick`）と詳細（`/quick/:run`）。10の手順の状態、分割と探索の件数、ダミー・線形との比較の判定（better・worse・no_detectable_difference・inconclusive の4語）と区間、警告、重要度、台帳の監査イベント、実行のコマンド（文字列だけで、コンソールは実行しません）。dev の評価だけで、受入・permit・配備・Registry には接続しません。MLflow に同じ名前の実験があれば、詳細からトラッキングの実験の画面へ移れます（無い・読めないときは、その状態を示します） | なし |
 | トラッキング（Tracking） | MLflow に記録された実験の一覧と Model Registry（`/tracking`）、実験ごとの run（`/tracking/:experiment`）、run の詳細（`/tracking/runs/:run`。指標の最新の値と記録点、パラメータ、タグ）。quick の実験は quick の詳細へリンクします。知っている名前と値だけを表示し、path や artifact の場所は出しません（それ以外は marker か件数だけ）。dev と valid の値は「楽観的」と示します。MLflow の保管庫を読み取り専用で開き、書き換えません | なし |
 | 評価（Evaluations） | 評価器の報告の保管場所にある評価報告と、受入評価の受付の行（`/evaluations`）、報告の詳細（`/evaluations/:report`）。記録された判定の語（pass・fail・inconclusive）と理由コード（同じコードは1回）、指標と区間、slice の判定、受付の行、その報告を名指しする permit を示します。報告は digest が内容と一致するものだけ内容を示します。ただし digest の一致は内容だけの確認で、誰が作ったかは分かりません。受付の行がすべて一致し、test hook の記録が無い報告だけを、評価器が受入の分割で計算した値と示し、それ以外には警告を出します。理由の文章、slice の値、保存された予測と評価ラベルは出しません。受入評価の実行も permit の発行・失効もしません | なし |
+| データとレポート（Data & Reports。`/data`） | データの manifest（出典・ライセンス・fileの SHA-256・件数）、Data Card と Model Card の有無と節の見出し、`factory report case` と `factory report replay` が記録した手順の状態。manifest の SHA-256 は記録された値で、コンソールはデータの file を開いて照合しません。操作者の領域は、そこに記録された file の数だけを示します。カードの本文は表示せず、認識できる見出しと、カードが名指しする候補の digest だけを示します。`factory smoke` と `factory demo` を直接実行しても手順の記録は残らないので、ここには出ません。手順の「完了」はコマンドの成功の記録で、評価の判定ではありません。未生成・未実施・記録なし・0 を区別し、読めないものは読めないと示します。取得・分割・カードの作成・実行はせず、コマンドを文字列で示すだけです | なし |
+| 実行の時系列（Activity。`/activity`） | 記録された実行を、新しい順の1つの一覧で示します：quick の run、pipeline の実行（workflow の実行ごとに1行。リンクの workflow の画面は最新の実行を表示します）、tuning（パラメータ探索を記録した実験 loop）、実験 loop、バッチ job、非同期 job、ケースの実行の手順の試行（1行は1回の試行で、実行全体ではありません）、受入評価の受付の行（受付の状態だけで、判定は示しません）。各行は時刻・種類・状態・ケースと、詳細画面へのリンクです（報告の無い受付の行は、リンクがありません）。引数、path、値、イベントの中身は出しません。開発 loop・運用 loop・factory loop、直接実行した `factory smoke` と `factory demo`、受付の前に拒否された受入評価の依頼は並びません。出所ごとに、読めた・存在しない・拒否・読めないと、記録の数・並べた数・並べていない数・読めない行の数を示します。読めない出所は 0 とせず「未測定」「未読」と示し、そのとき一覧は完全ではないと書きます。1つの出所で並べるのは新しい 2000 件（quick は 500 件）までです。使える時刻の無い行は最後に並べ、時刻は作りません。開始や停止はしません | なし |
 
 値には状態（測定済み／未測定とその理由／拒否）と出所が付きます。**未測定の値は 0 や空欄では表示しません。** 全画面を走査して、生のデータが無いことを確かめています（[7 章](#7-検査開発者と人が行う確認)）。
 
@@ -255,7 +259,7 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 
 ### 4.5 リンクと詳細画面
 
-- ID・digest・ケース名・モデル名・request・workflow・permit・job は、対応する詳細画面へのリンクです。詳細画面は、`/cases/:case`、`/models/:digest`、`/releases/:release`、`/permits/:permit`、`/pipelines/:workflow`、`/experiments/:request`、`/jobs/:job`、`/quick/:run`、`/tracking/:experiment`、`/tracking/runs/:run`、`/evaluations/:report` です。
+- ID・digest・ケース名・モデル名・request・workflow・permit・job は、対応する詳細画面へのリンクです。詳細画面は、`/cases/:case`、`/models/:digest`、`/releases/:release`、`/permits/:permit`、`/pipelines/:workflow`、`/experiments/:request`、`/jobs/:job`、`/quick/:run`、`/tracking/:experiment`、`/tracking/runs/:run`、`/evaluations/:report`、`/development/:loop` です。
 - 詳細画面のパンくずで、上位の一覧へ戻れます。リンクは `?project=` を保ちます。
 - 移動先が無い、または読めないものは、リンクにせず、理由を示します。
 
@@ -279,6 +283,104 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 - 数値と日時の形（4.3）は、言語に依りません。
 
 画面の例は、[クイックツアー](#画面を見ながら使うクイックツアー)の手順 6 にあります。
+
+### 4.8 画面の地図（ナビの順）
+
+左の一覧（ナビ）は次の順です。Getting Started の画面の地図も、同じ 18 項目を同じ順で並べます。
+
+| 順 | ナビの表示（日本語） | ナビの表示（英語） | 経路 |
+|---|---|---|---|
+| 1 | はじめに | Getting Started | `/getting-started` |
+| 2 | 概要 | Overview | `/` |
+| 3 | ケース | Cases | `/cases` |
+| 4 | モデル | Models | `/models` |
+| 5 | リリース | Release | `/release` |
+| 6 | 推論 | Inference | `/inference` |
+| 7 | 監視とレビュー | Monitoring and review | `/monitoring` |
+| 8 | 台帳 | Ledger | `/ledger` |
+| 9 | 操作 | Operations | `/operations` |
+| 10 | パイプライン | Pipelines | `/pipelines` |
+| 11 | 検索 | Search | `/search` |
+| 12 | 開発 | Development | `/development` |
+| 13 | 推論ジョブ | Inference jobs | `/async-jobs` |
+| 14 | クイック | Quick | `/quick` |
+| 15 | トラッキング | Tracking | `/tracking` |
+| 16 | 評価 | Evaluations | `/evaluations` |
+| 17 | データとレポート | Data & Reports | `/data` |
+| 18 | 活動 | Activity | `/activity` |
+
+操作（停止・解除・取消・review）の部品があるのは「操作」の画面だけです（[5 章](#5-操作)）。
+
+### 4.9 開発・実験・推論の記録を読む
+
+quick の実行、MLflow の記録、評価の報告、データと記録、実験 loop の中身、推論の内訳、実行の時系列を読む画面と欄の使い方です。**どれも読み取りだけです。** コンソールから、学習・探索・quick・バッチは始められません。実行は端末か Claude Code で行います。画面に出るコマンドは文字列で、コンソールは実行しません。
+
+共通の読み方は次のとおりです。
+
+- 記録の保存先が無い、拒否した、読めない、は区別して示します。読めないものを 0 や空の一覧にしません。数えられない件数は「未測定」です。
+- 名前や値は、決まった形か決まった語のものだけを出し、他は `text-sha256` で始まる印（marker）にします。形の検査であり、意味は検査しません。列名やクラス名に、データの値を使わないでください。
+- Project（ケース）の選択は、クイック・トラッキング・データとレポート・活動の一覧を絞りません（全体の情報です）。評価の一覧と推論の内訳は絞ります。
+- 一覧には上限があります。上限を超える分は、並べていない件数を示すか、一部だけであると示します。
+
+#### クイック（`/quick`、`/quick/:run`）
+
+1. 端末で `uv run factory quick run --data <CSV または Parquet> --target <列>` を実行します（[quick の手順書](quick-modeling.md)）。
+2. ナビの「クイック」で一覧（run id、状態、課題、主指標、test の値、dummy と linear への判定、作成時刻）を開き、run id から詳細へ移ります。
+3. 詳細では、10 の手順の状態、分割と探索の件数、判定と区間、警告、特徴量の重要度（探索の段階のモデルの値）、モデルの族と digest、レポートの場所、台帳の監査イベント、実行のコマンドを読みます。MLflow に同じ名前の実験があれば、トラッキングの画面へ移れます。
+
+- 判定は `better`・`worse`・`no_detectable_difference`・`inconclusive` の 4 語です。dev の評価だけで、受入評価・permit・配備・Registry には接続しません。小さい標本では、偽の `better` が出ることがあります。
+- データの行と特徴量の値、レポートの本文、要求と手順ごとのファイル、保存したモデルの中身は出しません。目的変数のクラスの名前は、決まった条件を満たすときだけ件数つきで出ます。レポートは、画面に出る場所のファイルを開いて読みます。
+
+#### トラッキング（`/tracking`、`/tracking/:experiment`、`/tracking/runs/:run`）
+
+1. ナビの「トラッキング」で、MLflow の実験の一覧と Model Registry を開きます。
+2. 実験を開くと run の一覧、run を開くと指標の最新の値と記録点、パラメータ、タグが出ます。quick の実験からは、quick の詳細へ戻れます。
+
+- 専用の保管庫（`.factory/mlflow/mlflow.db`）を読み取り専用で直接読むので、MLflow の server を起動していなくても読めます。書き込みの途中は「読めない」と出ることがあります。
+- dev と valid の指標は「楽観的」と示します。artifact の名前と場所、path は出しません。登録・昇格・削除はできません。
+
+#### 評価（`/evaluations`、`/evaluations/:report`）
+
+1. 受入評価は人が実行します（[受入評価の手順](../runbooks/acceptance-walkthrough.md)）。この画面を開いても、評価は始まりません。
+2. ナビの「評価」で、評価報告の一覧と受付の行を開き、報告の詳細で、判定の語（`pass`・`fail`・`inconclusive`）、理由コード、指標と区間、slice の判定、受付の行、報告を名指しする permit を読みます。
+
+- 台帳が裏づけない報告と、test hook の記録がある報告には、警告が出ます。裏づけが無い報告の値は、誰が計算したかが分かりません。
+- 報告が現在も有効な証拠かどうかは、この画面では確かめません。理由の文章、slice の値、保存された予測、評価ラベルは出しません。
+- 候補の dev の指標は、モデルの詳細（`/models/:digest`）に「楽観的」の値として出ます。受入評価の値ではありません。
+
+#### データとレポート（`/data`）
+
+1. データの manifest は `make fetch CASE=<case>` と `uv run factory data split --case <case>` が書きます。Data Card は `uv run factory data split --case <case>` と `uv run factory data eda --case <case>` が書きます。
+2. ケースの実行の記録は、`uv run factory report case` と `uv run factory report replay` が残します。
+3. ナビの「データとレポート」で、manifest（出典、ライセンス、SHA-256、件数）、カードの有無と節の見出し、手順の状態を読みます。
+
+- コンソールが読むカードは、決まった場所のファイルだけです。`uv run factory report cards` の既定の出力先は読みますが、`--out` で別の場所に出したカードは並びません。
+- SHA-256 は manifest に記録された値で、データのファイルを開いて照合しません。カードの本文とデータの行は出しません。
+- `factory smoke` と `factory demo` を直接実行しても手順の記録は残らないので、この画面の実行の表には出ません。
+
+#### 実験 loop の詳細（`/development/:loop`）
+
+1. ナビの「開発」の一覧か、改善要求の詳細（`/experiments/:request`）で、実験 loop の id を押します。
+2. 提案ごとの結果、拒否の理由コード、dev の値と区間（楽観的）、停止理由、パラメータ探索の trial と推移を読みます。
+
+- 仮説の文は表示せず、印（marker）と文字数だけです。開発 loop（`devloop-` で始まる id）の詳細の画面はありません。
+
+#### 推論の内訳（`/inference`）
+
+1. ナビの「推論」で、件数・遅延・エラーの集計の下を読みます。
+2. 候補・release・backend ごとの内訳（live と simulated は別の行）、バッチと非同期の推論 job の件数、候補ごとの説明の状態が続きます。
+
+- 要求ごとの記録は出しません。backend は試行の記録には無く、候補の文書の記録です。記録が多すぎるときは、内訳を一部も出しません。
+- 説明は診断です。原因や採否の根拠にはなりません。
+
+#### 実行の時系列（ナビの表示は「活動」、`/activity`）
+
+1. ナビの「活動」を開くと、記録された実行が新しい順に 1 つの一覧で出ます。種類は、quick の実行、pipeline の workflow、tuning（パラメータ探索を記録した実験 loop）、実験 loop、バッチ job、非同期 job、ケースの実行の手順、受入評価の受付です。
+2. 行から、それぞれの詳細の画面へ移ります。
+
+- 開発 loop、運用 loop、factory loop、直接実行した `factory smoke` と `factory demo`、受付の前に拒否された受入評価の依頼は並びません。
+- 受入評価の行は受付の状態だけで、判定は示しません。読めない出所や、並べきれない出所があるときは、一覧は完全ではないと書きます。
+- 概要の画面には、直近7日に作成された quick の実行の数と、MLflow の実験の数が出ます。
 
 ## 5. 操作
 
@@ -330,7 +432,8 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 | `uv run factory console-e2e`（`make console-e2e`） | 実ブラウザ（Chromium、headless）で、本物の loopback の HTTP に対して、画面と操作の検査を行う。取得はしない | 不要 |
 
 - `console-check` の終了コード：0 は全部通った。1 は段階の失敗。10 は Node が無い。11 は Node の版が範囲外。12 は npm が無い。13 は依存が無い（`make console-setup`）。14 は依存が lockfile と違う。15 は npm が古い。
-- **現在の実ブラウザの検査（Y23）**：verify で `factory console-e2e` が exit 0 になった。26 検査（7 つの spec ファイル：`m9.spec.ts` 8・`m9-self.spec.ts` 5・`open.spec.ts` 4・`attack.spec.ts` 3・`agent.spec.ts` 2・`flow.spec.ts` 2・`scan.spec.ts` 2）が、chromium r1254（macOS の arm64）で通った。Y22 時点の「12 spec」の記録は、この検査の数に置き換えられた（現在の数ではない）（開発者向け：`tasks/evidence/Y23.json`）。
+- **M9 の時点の実ブラウザの検査（Y23）**：verify で `factory console-e2e` が exit 0 になった。26 検査（7 つの spec ファイル：`m9.spec.ts` 8・`m9-self.spec.ts` 5・`open.spec.ts` 4・`attack.spec.ts` 3・`agent.spec.ts` 2・`flow.spec.ts` 2・`scan.spec.ts` 2）が、chromium r1254（macOS の arm64）で通った。Y22 時点の「12 spec」の記録は、この検査の数に置き換えられた（現在の数ではない）（開発者向け：`tasks/evidence/Y23.json`）。
+- 画面を加えた後は、spec も増えています。今の検査の内容と数は、この手順書では述べません（開発者向け：`console/e2e/`、`tasks/evidence/`）。
 - Y23 の検査が確かめないこと：Release（Blue/Green）、監視・人、非同期 job（Inference jobs）、release の詳細の図は、fixture に系列が無いため、「データが無い」の表示だけを確かめた（図の描画は確かめていない）。ホバーで開くチップが 2 フレームより遅れて開く場合は検出できない。Firefox・WebKit・macOS 以外の環境は確認していない。
 - `console-e2e` の終了コード：0 は全部通った。1 は spec か走査が失敗。16 は `@playwright/test` が無い。**17 は Chromium が無い**（取得は人が `npx playwright install chromium` で行う）。18 は fixture の構築の失敗。19 はコンソールのプロセスが起動しなかった。スキップは成功として数えません。
 - fixture は合成のデータだけを使います。生の SMS・画像・顧客履歴は、検査のための canary（偽の文字列）として入れ、画面とログに出ないことを確かめます。
@@ -352,6 +455,8 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 - 監査の記録は application 上の追記専用で、外部の WORM ではありません。
 - npm の監査の記録は 2026-11-20 のものです。その後に加わった Playwright の packages は監査していません。再作成は `make console-audit`（ネットワーク使用）で、人が行います（開発者向け：`console/AUDIT.md`）。
 - 実利用者での使い勝手は確認していません。
+- クイック・トラッキング・評価・データとレポート・活動の画面と、実験 loop の詳細、推論の内訳は、利用者の実データでの表示を確かめていません。画像もありません。
+- 記録の真正性は確かめません。同じユーザーのプロセスは、台帳・報告・manifest などの記録を書けます。名前や値の検査は形の検査で、意味は検査しません（4.9）。
 - 画面の画像は、fixture の合成データを撮ったものです。画像は、開発者向けの撮影の道具で作り直せます（開発者向け：`docs/dev/runbooks/console-screenshots.md`、`scripts/dev/capture_console_screenshots.py`）。
 
 ## 9. 確認状況
@@ -379,6 +484,7 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 | Getting Started（ナビの先頭、操作の役割と policy の照合） | ◎ | Y19（S1 43/43、S2 61/61、S3 43/43） |
 | 実ブラウザの最終検査（Y23） | ◎ | Y23 は done（`tasks/Y23.yaml`、`tasks/evidence/Y23.json`：S1 10/10、S2 21/21、`console-check` と `console-e2e` は exit 0）（開発者向け） |
 | 全件回帰（T09） | — | この手順書は結果を主張しない。状態の正本は `tasks/T09.yaml`、結果は `tasks/evidence/T09.json`（開発者向け） |
+| クイック・トラッキング・評価・データとレポート・活動の画面、実験 loop の詳細、推論の内訳（読み取り） | — | この手順書は結果を主張しない。状態の正本は `tasks/<ID>.yaml`、結果は `tasks/evidence/<ID>.json`（Y31〜Y38。開発者向け） |
 | 図：Release（Blue/Green）、監視・人、非同期 job、release の詳細 | — | fixture に系列が無いので、「データが無い」の表示だけを確かめた。図の描画は確かめていない |
 | Firefox・WebKit・Intel Mac・macOS 以外 | — | 未確認 |
 | `make console-build`（dist を作る） | △ | 記述。実行の記録は無い（ネットワークと Node を使う手順） |

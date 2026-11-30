@@ -29,6 +29,7 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 - [コードと資料の地図](#コードと資料の地図)
 - [M7 のコードの地図](#m7-のコードの地図)
 - [M11 のコードの地図](#m11-のコードの地図)
+- [M12 のコードの地図](#m12-のコードの地図)
 - [動かしてはいけないもの](#動かしてはいけないもの)
 - [変更の種類ごとの手順](#変更の種類ごとの手順)
 - [守る制約](#守る制約)
@@ -47,7 +48,7 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 | 6 | [docs/design/](docs/design/01-purpose.md) | 仕様の正本（利用者も参照する） |
 | 7 | [docs/dev/adr/](docs/dev/adr/) | 設計判断の理由と検証。詳細設計を変えるときはここに残す（M7 の結果は ADR-0067〜0071 の「結果」節） |
 | 8 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md)、[m8](docs/dev/report/m8-results.md)、[m9](docs/dev/report/m9-results.md)、[m10](docs/dev/report/m10-results.md) | M7 から M10 の結果、測定値、限界、未解決の所見 |
-| 9 | [docs/dev/research/REPORT.md](docs/dev/research/REPORT.md) | 設計の根拠にした調査 |
+| 9 | [docs/dev/research/](docs/dev/research/README.md)（`REPORT.md`は非公開） | 設計の根拠にした調査 |
 
 構成の全体像（層、依存の向き、データと証拠の流れ、状態機械、プロセスとポート、保護 path、拡張の入口、設計判断の索引）は [ARCHITECTURE.md](ARCHITECTURE.md) にあります。コードを読む前に、まずこの文書を読むと全体の地図になります。利用者に説明する全体像は [MLOPS_FACTORY.md](MLOPS_FACTORY.md) にあり、利用者向けの文書と食い違わないように、両方を合わせて直してください。
 
@@ -74,6 +75,8 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 | M8 | 管理コンソールの閲覧を認証なしにする | [m8.md](docs/dev/plan/m8.md) |
 | M9 | 管理コンソールの使いやすさ：表示の整形、説明、認証なしの操作 | [m9.md](docs/dev/plan/m9.md) |
 | M10 | Claude Code を主な入口にする、コンソールの英日切替、全体像の 2 文書 | [m10.md](docs/dev/plan/m10.md) |
+| M11 | 表形式データの素早い検証（quick） | [m11.md](docs/dev/plan/m11.md) |
+| M12 | 管理コンソールで開発・実験・推論の記録を表示する（読み取り） | [m12.md](docs/dev/plan/m12.md) |
 
 ## 開発環境
 
@@ -262,6 +265,18 @@ sequenceDiagram
 | `tasks/evidence/A01.json` から `tasks/evidence/A07.json` | 各 task の検証の証拠（状態の正本は `tasks/<ID>.yaml`） | A01〜A07 |
 
 **実行時の作業領域**（Git に入れない）：`.factory/quick/<run id>/`（実行ごとの作業の場所）、`.factory/reports/quick/<run id>/`（レポート）。
+
+## M12 のコードの地図
+
+| 場所 | 中身 | 関連する ADR・task |
+|---|---|---|
+| `src/mlops_factory/console/readmodels/` | 読み取りのモデル。`quick.py`、`tracking.py`（MLflow の SQLite を読み取り専用で読む。`mlflow` は import しない）、`evaluations.py`、`loop_detail.py`、`data_reports.py`、`inference.py`・`inference_reads.py`、`activity.py`。経路の分類は `scope.py` | ADR-0077、[設計 17](docs/design/17-management-console.md) の 8 章。Y31〜Y37 |
+| `console/src/views/` | 画面。`Quick.tsx`、`Tracking.tsx`、`Evaluations.tsx`、`LoopDetail.tsx`、`DataReports.tsx`、`Inference.tsx`、`Activity.tsx`、`Overview.tsx` と、その詳細の画面 | Y31〜Y37 |
+| `tests/unit/test_y3*.py`、`tests/integration/test_y3*.py`、`tests/security/test_y3*.py` | 読み取り・画面・生データを出さないことの試験 | Y31〜Y38 |
+| `tests/unit/test_h15_m12_foundation.py`、`tests/unit/test_m12_plan.py`、`tests/unit/test_k14_m12_docs.py` | M12 の土台、計画と task の一致、文書とコードの一致の検査 | H15、K14 |
+| `docs/dev/plan/m12.md`、`docs/dev/adr/0077-console-visibility.md` | M12 の計画と設計判断 | ADR-0077 |
+
+画面を足すときの登録先は [ARCHITECTURE.md](ARCHITECTURE.md) の 8 章にあります。状態の正本は `tasks/<ID>.yaml` です。
 
 ## 動かしてはいけないもの
 

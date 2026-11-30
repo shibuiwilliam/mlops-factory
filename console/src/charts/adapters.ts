@@ -190,6 +190,7 @@ export function trendPointsOfTrials(t: Translate, trials: SearchItem["trials"]):
     x: study ? (trial.study_trial ?? trial.proposal) : trial.proposal,
     datum: trialDatum(trial),
     kept: trial.decision !== null && trial.decision !== undefined,
+    ...(trial.decision_unreadable || trial.integrity === "unreadable" ? { keptUnknown: true } : {}),
   }));
   return { points, xName: study ? "study trial" : "proposal", ...unitCheck(t, trials.filter((t) => t.status === "complete").map((t) => t.dev_value)) };
 }

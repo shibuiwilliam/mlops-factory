@@ -10,6 +10,8 @@ import { WorkflowDetail } from "./views/WorkflowDetail";
 import { Candidates } from "./views/Candidates";
 import { AsyncJobs } from "./views/AsyncJobs";
 import { Cases } from "./views/Cases";
+import { DataReports } from "./views/DataReports";
+import { Activity } from "./views/Activity";
 import { Development } from "./views/Development";
 import { EvaluationDetail } from "./views/EvaluationDetail";
 import { Evaluations } from "./views/Evaluations";
@@ -68,4 +70,6 @@ export const VIEW_ROUTES: readonly ViewRoute[] = [
   { path: "/quick", View: Quick },
   { path: "/tracking", View: Tracking },
   { path: "/evaluations", View: Evaluations },
+  { path: "/data", View: DataReports },
+  { path: "/activity", View: Activity },
 ];

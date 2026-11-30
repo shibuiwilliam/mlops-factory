@@ -73,6 +73,8 @@ ROUTES = (
     "/quick",
     "/tracking",
     "/evaluations",
+    "/data",
+    "/activity",
 )
 TITLES = (
     "every screen is shown at once with no sign-in, the bar says the operations are open",

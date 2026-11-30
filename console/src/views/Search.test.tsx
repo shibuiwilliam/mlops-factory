@@ -4,7 +4,7 @@ import { createApiClient, json, QUIET_POLLING, renderApp, scriptedFetch } from "
 import { describeFindings, scanFiles } from "../i18n/scan";
 import { englishSentences, japaneseTexts } from "../i18n/mixed";
 import { CATALOG_OF, placeholdersOf } from "../i18n/translate";
-import { loops, measured, notMeasured, readRoutes, search, searches } from "../testFixtures";
+import { damagedSearches, loops, measured, notMeasured, readRoutes, search, searches } from "../testFixtures";
 
 /** The sentence as the screen shows it in English (written out here, so a change of the message is seen). */
 const OPTIMISM_NOTICE =
@@ -397,59 +397,20 @@ describe("Search texts are in the catalog (Y29)", () => {
 
 // ---- Y34: what a search card cannot read, withholds or leaves out is said, never shown as absent --------------
 
-/** A search with every kind of damaged, withheld and cut part, and one that stopped without a recorded reason. */
-function damagedSearches() {
-  const [first] = search().trials;
-  if (first === undefined) throw new Error("fixture has no trial");
-  const reasons = ["not_tunable", "outside_range", "wrong_type", "seed_not_admitted", "unreadable", "case_unknown", "too_long"] as const;
-  const [range] = search().ranges;
-  const [dimension] = range?.dimensions ?? [];
-  if (range === undefined || dimension === undefined) throw new Error("fixture has no range");
-  const damaged = search({
-    status: "unreadable",
-    stop_reason: null,
-    stop_state: "unreadable",
-    seed: null,
-    seed_withheld: true,
-    sampler: null,
-    unreadable_fields: ["sampler", "trials_per_range"],
-    ranges_not_listed: 4,
-    ranges: [
-      {
-        ...range,
-        limit_unreadable: true,
-        trials_per_range: null,
-        dimensions_not_listed: 3,
-        dimensions: [
-          { ...dimension, path: "train.hgb.loss", kind: null, low: null, high: null, withheld: "unreadable" },
-          { ...dimension, path: "train.hgb.class_weight", kind: "choice", low: null, high: null, withheld: "too_long", choices_not_listed: 18000 },
-        ],
-      },
-    ],
-    trials: [
-      { ...first, study_trial: 0, params_not_listed: 2, params: reasons.map((why, i) => ({ path: `train.hgb.p${String(i)}`, setting: null, withheld: why })) },
-      { ...first, study_trial: 1, proposal: 1, integrity: "unreadable", status: "not_recorded", decision: null, params: [], params_state: "unreadable" },
-      { ...first, study_trial: 2, proposal: 2, params: [], params_state: "not_recorded" },
-    ],
-  });
-  const unrecorded = search({ loop_id: "exploop-req-forecast-2", status: "halted", stop_reason: null, stop_state: "not_recorded", seed: null, unreadable_fields: ["seed"] });
-  return searches([damaged, unrecorded]);
-}
-
 const Y34_MESSAGES: readonly (readonly [string, Record<string, string>?])[] = [
-  ["views.search.cannot_read"],
-  ["views.search.withheld_word"],
-  ["views.search.withheld.not_tunable"],
-  ["views.search.withheld.outside_range"],
-  ["views.search.withheld.wrong_type"],
-  ["views.search.withheld.seed_not_admitted"],
-  ["views.search.withheld.unreadable"],
-  ["views.search.withheld.case_unknown"],
-  ["views.search.withheld.too_long"],
-  ["views.search.trials.params_more", { count: "2" }],
-  ["views.search.ranges.choices_count", { count: "18000" }],
-  ["views.search.ranges.more", { count: "4" }],
-  ["views.search.ranges.dimensions_more", { n: "0", count: "3" }],
+  ["views.loop_detail.cannot_read"],
+  ["views.loop_detail.search.withheld_word"],
+  ["views.loop_detail.withheld.not_tunable"],
+  ["views.loop_detail.withheld.outside_range"],
+  ["views.loop_detail.withheld.wrong_type"],
+  ["views.loop_detail.withheld.seed_not_admitted"],
+  ["views.loop_detail.withheld.unreadable"],
+  ["views.loop_detail.withheld.case_unknown"],
+  ["views.loop_detail.withheld.too_long"],
+  ["views.loop_detail.params.more", { count: "2" }],
+  ["views.loop_detail.ranges.choices_count", { count: "18000" }],
+  ["views.loop_detail.search.ranges_more", { count: "4" }],
+  ["views.loop_detail.search.dimensions_more", { n: "0", count: "3" }],
   ["views.search.not_recorded"],
 ];
 
@@ -464,6 +425,40 @@ describe("Search says what it cannot read, withholds or leaves out (Y34)", () =>
       for (const [key, values] of Y34_MESSAGES) expect(container.textContent, key).toContain(filled(language, key, values));
     });
   }
+
+  it("a case and a direction that cannot be read are said, not shown as not recorded", async () => {
+    const damaged = search({ case: null, direction: null, unreadable_fields: ["case", "direction"] });
+    const { container } = render("en", { "GET /api/tuning": () => json(200, searches([damaged])) });
+    await ready(container);
+    const shown = card("exploop-req-forecast-1");
+    const term = Array.from(shown.querySelectorAll("dt")).find((d) => d.textContent.startsWith("Case"));
+    expect(term?.nextElementSibling?.textContent).toBe("cannot be read");
+    expect(shown.querySelector("[data-sampler]")?.textContent).toBe("tpe, seed 0, cannot be read");
+  });
+
+  it("an unreadable decision leaves the adopted trials and the incumbent unknown, never none", async () => {
+    const { container } = render("en", { "GET /api/tuning": () => json(200, damagedSearches()) });
+    await ready(container);
+    const damaged = card("exploop-req-forecast-1");
+    expect(damaged.querySelector("[data-adopted-chain]")?.textContent).toBe("cannot be read");
+    expect(damaged.querySelector("tr[data-trial='2'] td:nth-of-type(4)")?.textContent).toBe("cannot be read");
+  });
+
+  it("a loop of which it cannot be told whether it searches is said so", async () => {
+    const { container } = render("en", { "GET /api/tuning": () => json(200, damagedSearches()) });
+    await ready(container);
+    const unsure = card("exploop-req-forecast-3");
+    expect(unsure.querySelector("[data-searched='unknown']")?.textContent).toBe("Whether this loop searches parameters cannot be read.");
+  });
+
+  it("with a number of searches that cannot be told, an empty list is not said to hold none", async () => {
+    const answer = searches([], { search_count: notMeasured("search_count", "unreadable") });
+    const { container } = render("en", { "GET /api/tuning": () => json(200, answer) });
+    await waitFor(() => {
+      expect(container.querySelector("[data-count-unknown]")?.textContent).toBe("Whether there is a parameter search cannot be read.");
+    });
+    expect(container.textContent).not.toContain("No parameter search has been recorded.");
+  });
 
   it("a stop that cannot be read, or is not recorded, is never shown as not stopped", async () => {
     const { container } = render("en", { "GET /api/tuning": () => json(200, damagedSearches()) });
@@ -485,7 +480,7 @@ describe("Search says what it cannot read, withholds or leaves out (Y34)", () =>
     expect(cells("1")[1]).toBe("cannot be read");
     expect(cells("1")[3]).toBe("cannot be read");
     expect(cells("2")[1]).toBe("not recorded");
-    expect(cells("0")[1]).toContain("(2 more parameters not listed)");
+    expect(cells("0")[1]).toContain("2 more parameters are not listed.");
     const rows = Array.from(damaged.querySelectorAll("table[data-ranges] tbody tr")).map((r) => Array.from(r.querySelectorAll("td")).map((c) => c.textContent));
     expect(rows).toEqual([
       ["train.hgb.loss", "cannot be read", "withheld: it cannot be read", "3 cannot be read"],

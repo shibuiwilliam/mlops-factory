@@ -29,6 +29,9 @@ allowed_paths:
 - tests/unit/test_docs_layout.py
 - tests/unit/test_k07_m9_docs.py
 - tests/unit/test_docs.py
+- docs/user/guides/advanced.md
+- tests/unit/test_k05_m7_docs.py
+- tests/unit/test_k12_console_screenshots.py
 inputs:
 - docs/dev/plan/m12.md
 - docs/dev/adr/0077-console-visibility.md
@@ -64,6 +67,8 @@ verify_commands:
   - tests/unit/test_docs_layout.py
   - tests/unit/test_k07_m9_docs.py
   - tests/unit/test_docs.py
+  - tests/unit/test_k05_m7_docs.py
+  - tests/unit/test_k12_console_screenshots.py
 budget:
   max_minutes: 180
   max_fixes: 3
@@ -71,6 +76,7 @@ budget:
 protected_digests: {}
 notes:
 - CLAUDE.mdの§11（M12）は共有ファイルなので主セッションが書く。文書を直した後にYのtaskを再検証する必要が出ないよう、K14はY38の後に行う
+- 画面の追加で古くなった、ナビの項目数を固定する2つの試験（K05・K12）と利用ガイドの画面一覧は、このtaskで実装に合わせる（2026-11-29に範囲と検証へ追加。検査は弱めず、実装の項目数と名前を固定し直す）
 - 2026-11-29に定義（ADR-0077）。状態の正本はこのファイル。計画であり、実装済みを主張しない
 evidence_refs:
 - tasks/evidence/K14.json

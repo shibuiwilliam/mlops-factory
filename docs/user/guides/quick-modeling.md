@@ -198,6 +198,25 @@ flowchart TD
 
 `--resume` は、ほかのオプションと一緒には使えません（終了 64）。存在しない run id も終了 64 です。
 
+### 管理コンソールで見る
+
+実行の一覧と詳細は、管理コンソールのブラウザの画面でも読めます。**読み取りだけです。** コンソールから quick は始められず、止めることも再開することもできません。起動の準備は[管理コンソールの手順書](console.md)にあります。
+
+```bash
+uv run factory console serve      # http://127.0.0.1:8300/ を開き、左の一覧の「クイック」を選ぶ
+```
+
+| 画面 | 読めるもの |
+|---|---|
+| クイック（`/quick`） | run id、状態、課題、主指標、test の値、dummy と linear への判定、作成時刻 |
+| 実行の詳細（`/quick/:run`） | 10 手順の状態、分割と探索の件数、判定と区間、警告、重要度、モデルの族と digest、レポートの場所、台帳の監査イベント、実行のコマンド（文字列だけ） |
+| トラッキング（`/tracking/:experiment`） | この実行の MLflow の実験。詳細からリンクします |
+| 活動（`/activity`）と概要（`/`） | ほかの実行と並べた時系列と、直近に作成された quick の実行の数 |
+
+- コンソールが読むのは、各実行の `manifest.json` と `summary.json`、台帳の監査イベント、MLflow の実験です。データの行と特徴量の値、レポートの本文は出しません（目的変数のクラスの名前は、決まった条件を満たすときだけ出ます）。レポートは、画面に出る場所のファイルを開いて読みます。
+- 列名とクラス名は、決まった形のものだけを出し、他は印（marker）にします。形の検査なので、データの値と同じ語を列名にすると表示されます。
+- コンソールにはログインがありません。同じ Mac の任意のプロセスが、表示された内容を読めます（[管理コンソールの手順書](console.md)の 3 章）。
+
 ## 7. レポートの読み方
 
 レポートは `.factory/reports/quick/<run id>/report.md` にあります。同じ場所に、同じ内容の `report.html` と、同じ集計の機械可読版（丸めない値を含む）の `summary.json` があり、図は同じ場所の `.factory/reports/quick/<run id>/charts/` にあります。レポートは日本語で、次の 13 の節を、この順に並べています。
@@ -260,6 +279,7 @@ flowchart TD
 | 学習の排他（終了 73）と kill switch（終了 75） | ◎ | 試験（開発者向け：`tests/unit/test_a06_quick_cli.py`、`tests/integration/test_a07_quick_failures.py`） |
 | `--resume`（停止・クラッシュからの再開、成功済みの返却、失敗の拒否） | ◎ | 試験（開発者向け：`tests/integration/test_a01_quick_guard.py`、`tests/integration/test_a07_quick_failures.py`） |
 | `list`・`show`・`report` の出力 | ◎ | 試験（開発者向け：`tests/unit/test_a06_quick_cli.py`） |
+| 管理コンソールの `/quick` と `/quick/:run`（合成のデータの実行を表示） | ◎ | 試験（開発者向け：`tests/integration/test_y31_quick_console.py`、`tests/security/test_y31_quick_console_security.py`） |
 | レポートの 13 の節の順と、判定の語 | ◎ | 試験（開発者向け：`tests/unit/test_a05_quick_report.py`） |
 | 出力とレポートに、データの値を出さないこと | ◎ | 試験（開発者向け：`tests/security/test_a07_quick_security.py`、`tests/integration/test_a05_quick_record.py`） |
 | `lightgbm`・`xgboost` の候補の学習（別の process で） | ◎ | 試験（開発者向け：`tests/integration/test_a03_quick_boosters.py`） |

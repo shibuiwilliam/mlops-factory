@@ -47,7 +47,7 @@ from filelock import FileLock
 
 from mlops_factory.cases import case_module
 from mlops_factory.console.app import create_app
-from mlops_factory.console.readmodels import loop_detail, search, vocab
+from mlops_factory.console.readmodels import details, loop_detail, search, vocab
 from mlops_factory.console.readmodels import loop_detail_models as lm
 from mlops_factory.console.readmodels import wf_models as wm
 from mlops_factory.console.readmodels.dashboard import ReadModels, StoreUnreadable
@@ -330,7 +330,9 @@ def test_s1_each_proposal_says_what_became_of_it_and_why_the_loop_stopped(world:
     assert number(doc["iteration_count"]) == 7 and doc["iterations_not_listed"] == 0
     assert number(doc["summary"]["trials"]) == 2 and number(doc["summary"]["stagnation"]) == 1
     assert doc["summary"]["fixes"]["state"] == "not_measured" and doc["summary"]["fixes"]["value"] is None
+    # proposal 5 holds a number as its `change`: the record is read, and the controller refused the value
     assert number(doc["unreadable_events"]) == 0 and not doc["events_truncated"]
+    assert {s["part"]: s["availability"] for s in doc["iterations"][5]["sentences"]}["change"] == "invalid"
     assert doc["search_state"] == "not_a_search" and doc["search"] is None
     assert "optimistic" in doc["optimism_notice"]
 
@@ -454,14 +456,16 @@ def test_s1_a_hypothesis_is_markers_and_lengths_and_only_values_inside_the_owner
     assert [(p["path"], p["setting"], p["withheld"]) for p in second["params"]] == [
         (PARAM, None, "outside_range")
     ]
-    assert second["min_effect"]["state"] == "refused" and second["min_effect"]["value"] is None
+    # the predicted effect is a long number: read, and withheld (not "unreadable")
+    assert second["min_effect_withheld"] is True and second["min_effect"]["value"] is None
+    assert second["min_effect"]["state"] == "not_measured" and second["invalid_fields"] == []
     third = doc["iterations"][2]["hypothesis"]
     assert [(p["path"], p["setting"], p["withheld"]) for p in third["params"]] == [(PARAM, 600, None)]
     assert number(third["min_effect"]) == 0.001 and third["expected_direction"] == "increase"
     partial = doc["iterations"][5]
     got = {s["part"]: (s["availability"], s["text_digest"]) for s in partial["sentences"]}
     assert got["observation"] == ("marked", sha_marker(CANARIES[1]))
-    assert got["change"] == ("unreadable", None) and got["mechanism"] == ("not_recorded", None)
+    assert got["change"] == ("invalid", None) and got["mechanism"] == ("not_recorded", None)
     stop = doc["iterations"][6]
     assert stop["hypothesis"] is None
     assert stop["sentences"] == [
@@ -548,8 +552,11 @@ def test_s1_an_unreadable_decision_refuses_what_rests_on_it_and_nothing_else(cop
     ]
     assert doc["iterations"][3]["dev_value"]["state"] == "not_measured"
     assert doc["iterations"][3]["dev_value"]["reason"] == "unavailable"
+    # the metric is named by the decision: it cannot be read, which is not "not recorded"
+    assert doc["iterations"][3]["unreadable_fields"] == ["metric_name"]
+    assert doc["iterations"][2]["unreadable_fields"] == []
     assert doc["iterations"][2]["dev_value"] == before["iterations"][2]["dev_value"]
-    assert number(doc["unreadable_events"]) == 1
+    assert number(doc["unreadable_events"]) == number(before["unreadable_events"]) + 1 == 1
     assert (
         doc["summary"]["stagnation"]["state"] == "refused" and doc["summary"]["stagnation"]["value"] is None
     )
@@ -589,15 +596,23 @@ def test_s1_a_proposal_that_cannot_be_read_is_refused_alone(copy: World, stored:
     set_detail(copy, seq_of(copy, PLAIN, "proposal", 2), stored)
     doc = answer(copy, PLAIN)
     item = doc["iterations"][2]
-    assert (item["integrity"], item["hypothesis"], item["sentences"], item["proposer"]) == (
-        "unreadable",
-        None,
-        [],
-        None,
-    )
+    assert (item["integrity"], item["proposer"], item["action"]) == ("unreadable", None, None)
+    # everything the proposal's record holds is said to be unreadable, never "not recorded"
+    assert item["unreadable_fields"] == ["proposer", "action", "range_point", "study_trial"]
+    assert_all_unreadable(item)
     assert item["progress"] == "adopted"  # what the ledger recorded about it still stands
     assert [i["integrity"] for i in doc["iterations"]].count("unreadable") == 1
     assert number(doc["iteration_count"]) == 7 and number(doc["unreadable_events"]) == 1
+
+
+def test_s1_the_metric_of_an_unreadable_starting_measurement_is_not_called_not_recorded(copy: World) -> None:
+    set_detail(copy, seq_of(copy, PLAIN, "observed"), "{")
+    start = answer(copy, PLAIN)["start"]
+    assert (start["availability"], start["unreadable_fields"], start["metric_name"]) == (
+        "unreadable",
+        ["metric_name"],
+        None,
+    )
 
 
 def test_s1_a_text_column_that_is_not_utf8_does_not_fail_the_page(copy: World) -> None:
@@ -609,6 +624,17 @@ def test_s1_a_text_column_that_is_not_utf8_does_not_fail_the_page(copy: World) -
     assert progress(doc)[2] == "adopted" and number(doc["unreadable_events"]) == 0
 
 
+def assert_all_unreadable(item: dict[str, Any]) -> None:
+    """The hypothesis and every sentence of a proposal whose record cannot be read."""
+    h = item["hypothesis"]
+    assert (h["availability"], h["invalid_fields"]) == ("unreadable", [])
+    assert h["unreadable_fields"] == list(get_args(lm.LoopHypothesisField))
+    assert (h["min_effect"]["state"], h["min_effect"]["reason"]) == ("refused", "unreadable")
+    assert [(x["part"], x["availability"], x["text_digest"]) for x in item["sentences"]] == [
+        (part, "unreadable", None) for part in get_args(lm.LoopSentencePart)
+    ]
+
+
 def test_s1_an_event_of_unknown_kind_makes_later_numbers_untrusted_and_counts_refused(copy: World) -> None:
     damage(
         copy, "UPDATE events SET kind=CAST(X'FF' AS TEXT) WHERE seq=?", (seq_of(copy, PLAIN, "proposal", 4),)
@@ -617,6 +643,9 @@ def test_s1_an_event_of_unknown_kind_makes_later_numbers_untrusted_and_counts_re
     assert [i["integrity"] for i in doc["iterations"]] == ["ok"] * 4 + ["unreadable"] * 2
     assert progress(doc)[:4] == ["refused", "refused", "adopted", "kept"]
     assert progress(doc)[4:] == ["unknown", "unknown"]
+    for item in doc["iterations"][4:]:
+        assert item["unreadable_fields"] == list(get_args(lm.LoopIterationField))
+        assert_all_unreadable(item)
     for name in ("trials", "attempts", "stagnation", "resumes", "hypotheses"):
         assert doc["summary"][name]["state"] == "refused", name
     assert doc["iteration_count"]["state"] == "refused"
@@ -641,11 +670,20 @@ def test_s1_hypothesis_parts_of_the_wrong_type_are_said_and_the_rest_shown(copy:
         h["scope_paths"],
         h["expected_metric"],
         h["expected_direction"],
-    ) == ("unreadable", [], None, None, None)
-    assert h["min_effect"]["state"] == "refused" and item["proposer"] == "other"
+    ) == ("invalid", [], None, None, None)
+    assert h["invalid_fields"] == [
+        "expected_metric",
+        "expected_direction",
+        "params",
+        "scope_paths",
+        "min_effect",
+    ]
+    assert h["unreadable_fields"] == [] and number(doc["unreadable_events"]) == 0
+    assert (h["min_effect"]["state"], h["min_effect"]["value"]) == ("not_measured", None)
+    assert item["proposer"] == "other"
     assert item["sentences"][0] == {
         "part": "observation",
-        "availability": "unreadable",
+        "availability": "invalid",
         "text_digest": None,
         "text_length": None,
     }
@@ -661,7 +699,7 @@ def test_s1_hypothesis_parts_of_the_wrong_type_are_said_and_the_rest_shown(copy:
         ({"low": 20, "high": int(CARD)}, "outside_range"),
         ({"low": CARD}, "wrong_type"),
         ({"choices": [CARD]}, "wrong_type"),
-        (CARD, "unreadable"),
+        (CARD, "wrong_type"),
     ],
 )
 def test_s1_a_range_is_shown_only_whole_and_inside_the_owners_bounds(spec: Any, withheld: str | None) -> None:
@@ -1055,7 +1093,7 @@ def test_s2_the_search_of_a_loop_shows_the_recorded_trials_optimistic(world: Wor
         records
     ) == 3
     assert [t["params"] for t in found["trials"]] == [
-        [{"path": PARAM, "setting": r["params"][PARAM]}] for r in records
+        [{"path": PARAM, "setting": r["params"][PARAM], "withheld": None}] for r in records
     ]
     assert found["dev_values_optimistic"] is True
     assert "optimistic" in found["best_dev_value"]["note"] and found["best_dev_value"]["n"] == 3
@@ -1090,17 +1128,23 @@ def test_s2_search_values_outside_the_owners_bounds_are_left_out_and_counted(cop
     created["tuning"]["seed"] = int(CARD)
     set_detail(copy, seq_of(copy, SEARCH, "created"), json.dumps(created))
     doc = answer(copy, SEARCH)
-    assert doc["search"]["trials"][0]["params"] == [{"path": "train.iforest.max_features", "setting": 0.5}]
-    assert doc["search"]["seed"] is None
+    assert doc["search"]["trials"][0]["params"] == [
+        {"path": PARAM, "setting": None, "withheld": "outside_range"},
+        {"path": sha_marker("train.canaryy34.x"), "setting": None, "withheld": "not_tunable"},
+        {"path": "train.iforest.max_features", "setting": 0.5, "withheld": None},
+    ]
+    assert (doc["search"]["seed"], doc["search"]["seed_withheld"]) == (None, True)
     assert number(doc["withheld_values"]) == 3 and leaked(json.dumps(doc)) == []
 
 
-def test_s2_an_incomplete_record_is_not_summarised_as_a_search(copy: World) -> None:
+def test_s2_an_incomplete_record_is_not_summarised_as_a_search(copy: World, world: World) -> None:
     set_detail(copy, seq_of(copy, SEARCH, "tuning_trial", 1), "{")
     doc = answer(copy, SEARCH)
     assert (doc["search_state"], doc["search"]) == ("incomplete", None)
     assert doc["withheld_values"]["state"] == "not_measured"
-    assert progress(doc)[1:4] != ["unknown"] * 3  # the decisions of the points still stand
+    # the decisions of the points still stand: nothing about the proposals changes
+    assert progress(doc) == progress(answer(world, SEARCH))
+    assert "unknown" not in progress(doc)
 
 
 def test_s2_one_trial_that_cannot_be_shown_refuses_it_and_the_best(
@@ -1151,6 +1195,680 @@ def test_s2_the_study_database_is_opened_only_with_regular_files(
     assert found["study"]["db"] == state
     assert found["study"]["db_trials"]["value"] is None  # never a measured 0
     assert len(found["trials"]) == 3  # the trials are the ledger's
+
+
+# ----------------------------------------------------------------------------- review findings: the record's facts
+
+LOOP_FIELDS = ("unreadable_fields", "integrity", "stop_state")
+
+
+def put(w: World, loop: str, kind: str, index: int, path: str, value: Any) -> None:
+    """Stores `value` (or, when it is `MISSING`, nothing) at a dotted path of one event's detail."""
+    detail = of(w, loop, kind)[index]
+    holder = detail
+    *parents, last = path.split("|")
+    for key in parents:
+        holder = holder[int(key)] if isinstance(holder, list) else holder[key]
+    if value is MISSING:
+        holder.pop(last, None)
+    else:
+        holder[last] = value
+    set_detail(w, seq_of(w, loop, kind, index), json.dumps(detail))
+
+
+MISSING = object()
+
+
+def counted(w: World, loop: str) -> int:
+    return int(number(answer(w, loop)["unreadable_events"]))
+
+
+@pytest.mark.parametrize("loop", [PLAIN, SEARCH, PAUSE])
+def test_s1_the_records_the_loops_write_have_no_field_the_console_cannot_read(
+    world: World, loop: str
+) -> None:
+    """No false positive on real records: proposal 5 of the plain loop holds a value the controller refused,
+    which is `invalid`; nothing is unreadable."""
+    doc = answer(world, loop)
+    assert number(doc["unreadable_events"]) == 0
+    assert doc["unreadable_fields"] == [] and doc["start"]["unreadable_fields"] == []
+    for item in doc["iterations"]:
+        assert item["unreadable_fields"] == [], item["proposal"]
+        h = item["hypothesis"]
+        if h is not None:
+            assert h["unreadable_fields"] == h["invalid_fields"] == [], item["proposal"]
+            assert (h["availability"] == "invalid") == (loop == PLAIN and item["proposal"] == 5)
+    if doc["search"] is not None:
+        card = doc["search"]
+        assert (card["unreadable_fields"], card["seed_withheld"], card["ranges_not_listed"]) == ([], False, 0)
+        assert all(t["integrity"] == "ok" and t["params_state"] == "read" for t in card["trials"])
+        assert all(not r["limit_unreadable"] and r["dimensions_not_listed"] == 0 for r in card["ranges"])
+        assert all(d["withheld"] is None for r in card["ranges"] for d in r["dimensions"])
+        assert number(doc["not_listed_values"]) == 0
+
+
+# (event kind, index, path, wrong value, where it is named, its name, the answer's value of the fact)
+WRONG: list[tuple[str, int, str, Any, str, str, str | None]] = [
+    ("created", 0, "case", "anomalyX", "loop", "case", "case"),
+    ("created", 0, "model", 5, "loop", "model_name", "model_name"),
+    ("created", 0, "proposer", 5, "loop", "proposer", "proposer"),
+    ("created", 0, "primary_metric", 7, "loop", "primary_metric", "primary_metric"),
+    ("created", 0, "metric_direction", "up", "loop", "metric_direction", "metric_direction"),
+    ("created", 0, "tuning", "yes", "loop", "search_setting", None),
+    ("transition", -1, "reason", 5, "loop", "stop_reason", None),
+    ("transition", -1, "outcome", 5, "loop", "outcome", "outcome"),
+    ("transition", -1, "best_trial", "x", "loop", "best_trial", "best_trial"),
+    ("observed", 0, "metric|name", 3, "start", "metric_name", "metric_name"),
+    ("proposal", 2, "source", 5, "iteration", "proposer", "proposer"),
+    ("proposal", 2, "action", 5, "iteration", "action", "action"),
+    ("decision", 0, "verdict", 12, "iteration", "verdict", "verdict"),
+    ("decision", 0, "metric|name", 3, "iteration", "metric_name", "metric_name"),
+    ("decision", 0, "incumbent_trial", "x", "iteration", "incumbent_trial", "incumbent_trial"),
+    ("proposal", 2, "hypothesis|model", 5, "hypothesis", "model_name", "model_name"),
+    ("proposal", 2, "hypothesis|expected|metric", 7, "hypothesis", "expected_metric", "expected_metric"),
+    (
+        "proposal",
+        2,
+        "hypothesis|expected|direction",
+        "up",
+        "hypothesis",
+        "expected_direction",
+        "expected_direction",
+    ),
+    ("proposal", 2, "hypothesis|scope|params", "x", "hypothesis", "params", None),
+    ("proposal", 2, "hypothesis|scope|ranges", [1], "hypothesis", "ranges", None),
+    ("proposal", 2, "hypothesis|scope|paths", "x", "hypothesis", "scope_paths", "scope_paths"),
+]
+
+
+def _place(doc: dict[str, Any], where: str) -> dict[str, Any]:
+    found = {"loop": doc, "start": doc["start"], "iteration": doc["iterations"][2]}.get(where)
+    return doc["iterations"][2]["hypothesis"] if found is None else found
+
+
+@pytest.mark.parametrize(
+    ("kind", "index", "path", "wrong", "where", "name", "fact"),
+    WRONG,
+    ids=[f"{w[0]}-{w[2]}" for w in WRONG],
+)
+def test_s1_a_stored_value_of_the_wrong_type_is_unreadable_and_counted_never_absent(
+    copy: World, kind: str, index: int, path: str, wrong: Any, where: str, name: str, fact: str | None
+) -> None:
+    put(copy, PLAIN, kind, index, path, wrong)
+    doc = answer(copy, PLAIN)
+    place = _place(doc, where)
+    if fact is not None:
+        assert place[fact] is None
+    assert leaked(json.dumps(doc)) == []
+    if where == "hypothesis":  # the proposer's content: read, and not what a hypothesis may hold
+        assert (place["availability"], place["invalid_fields"], place["unreadable_fields"]) == (
+            "invalid",
+            [name],
+            [],
+        )
+        assert number(doc["unreadable_events"]) == 0
+    else:  # the controller's own record: it cannot be read
+        assert place["unreadable_fields"] == [name]
+        assert number(doc["unreadable_events"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("kind", "index", "path", "where"),
+    [(w[0], w[1], w[2], w[4]) for w in WRONG if w[2] not in ("case", "action", "reason")],
+    ids=[f"{w[0]}-{w[2]}" for w in WRONG if w[2] not in ("case", "action", "reason")],
+)
+def test_s1_an_absent_value_is_only_not_recorded(
+    copy: World, kind: str, index: int, path: str, where: str
+) -> None:
+    put(copy, PLAIN, kind, index, path, MISSING)
+    doc = answer(copy, PLAIN)
+    place = _place(doc, where)
+    assert place["unreadable_fields"] == [] and place.get("invalid_fields", []) == []
+    assert number(doc["unreadable_events"]) == 0
+
+
+def test_s1_what_rests_on_an_unreadable_field_is_not_said_as_a_fact(copy: World) -> None:
+    put(copy, PLAIN, "created", 0, "tuning", "yes")
+    doc = answer(copy, PLAIN)
+    assert (doc["search_state"], doc["search"], doc["summary"]["searched"]) == ("unknown", None, None)
+    listed = search.loops(ReadModels(copy.paths), wm.LoopQuery()).model_dump(mode="json")["items"] or []
+    (item,) = [i for i in listed if i["loop_id"] == PLAIN]
+    assert item["searched"] is None
+    put(copy, PLAIN, "transition", -1, "reason", 5)
+    doc = answer(copy, PLAIN)
+    assert (doc["stop_state"], doc["summary"]["stop_reason"]) == ("unreadable", None)
+    listed = search.loops(ReadModels(copy.paths), wm.LoopQuery()).model_dump(mode="json")["items"] or []
+    (item,) = [i for i in listed if i["loop_id"] == PLAIN]
+    assert (item["stop_state"], item["stop_reason"]) == ("unreadable", None)
+
+
+def test_s1_an_expected_part_that_is_no_object_refuses_the_effect(copy: World) -> None:
+    put(copy, PLAIN, "proposal", 2, "hypothesis|expected", "x")
+    h = answer(copy, PLAIN)["iterations"][2]["hypothesis"]
+    assert (h["min_effect"]["state"], h["min_effect"]["value"]) == ("not_measured", None)
+    assert h["availability"] == "invalid"
+    assert h["invalid_fields"] == ["expected_metric", "expected_direction", "min_effect"]
+
+
+@pytest.mark.parametrize("damaged", ["to_state_unknown", "detail_json"])
+def test_s1_the_search_card_says_of_the_stop_what_the_facts_say(copy: World, damaged: str) -> None:
+    last = seq_of(copy, SEARCH, "transition", -1)
+    column, value = ("to_state", "zzz") if damaged == "to_state_unknown" else ("detail_json", "{")
+    damage(copy, f"UPDATE events SET {column}=? WHERE seq=?", (value, last))
+    doc = answer(copy, SEARCH)
+    assert doc["stop_state"] == "unreadable" and doc["search_state"] == "read"
+    card = doc["search"]
+    assert (card["status"], card["stop_state"], card["stop_reason"]) == (
+        doc["summary"]["status"],
+        "unreadable",
+        None,
+    )
+    if damaged == "to_state_unknown":
+        assert card["status"] == "unreadable"
+    # the Search screen and the Development list never call it "not stopped" either
+    for found in (
+        search.searches(ReadModels(copy.paths), wm.SearchQuery()),
+        search.loops(ReadModels(copy.paths), wm.LoopQuery()),
+    ):
+        items = found.model_dump(mode="json")["items"] or []
+        (item,) = [i for i in items if i["loop_id"] == SEARCH]
+        assert (item["stop_state"], item.get("stop_reason")) == ("unreadable", None)
+
+
+@pytest.mark.parametrize(
+    ("path", "wrong"), [("record|value", "0.99"), ("record|state", 5), ("record|value", int(CARD))]
+)
+def test_s2_a_trial_that_cannot_be_read_refuses_it_and_the_best_value(
+    copy: World, path: str, wrong: Any
+) -> None:
+    put(copy, SEARCH, "tuning_trial", 1, path, wrong)
+    doc = answer(copy, SEARCH)
+    listed = search.searches(ReadModels(copy.paths), wm.SearchQuery()).model_dump(mode="json")["items"] or []
+    (screen,) = [i for i in listed if i["loop_id"] == SEARCH]
+    for card in (doc["search"], screen):
+        assert [t["integrity"] for t in card["trials"]] == ["ok", "unreadable", "ok"]
+        assert [t["dev_value"]["state"] for t in card["trials"]] == ["measured", "refused", "measured"]
+        assert card["trials"][1]["params_state"] == "unreadable"
+        assert card["best_trial"] is None
+        assert (card["best_dev_value"]["state"], card["best_dev_value"]["value"]) == ("refused", None)
+    assert number(doc["unreadable_events"]) == 1 and leaked(json.dumps([doc, screen])) == []
+
+
+@pytest.mark.parametrize("path", ["record|value", "record|state"])
+def test_s2_a_trial_without_a_value_or_state_keeps_any_trial_from_being_the_best(
+    copy: World, path: str
+) -> None:
+    put(copy, SEARCH, "tuning_trial", 1, path, MISSING)
+    card = answer(copy, SEARCH)["search"]
+    assert card["trials"][1]["integrity"] == "ok" and card["best_trial"] is None
+    assert (card["best_dev_value"]["state"], card["best_dev_value"]["reason"]) == (
+        "not_measured",
+        "not_recorded",
+    )
+
+
+def test_s2_every_withheld_value_is_listed_as_withheld_and_counted_exactly(copy: World) -> None:
+    put(copy, SEARCH, "tuning_trial", 0, "record|params", {PARAM: 5, "train.iforest.max_samples": 9})
+    put(copy, SEARCH, "tuning_trial", 1, "record|params", {PARAM: {"a": CARD}})
+    put(
+        copy,
+        SEARCH,
+        "range_admitted",
+        0,
+        "dimensions",
+        [
+            {"path": PARAM, "kind": "int", "low": "abc", "high": 800},
+            {"path": "train.iforest.max_samples", "kind": "zzz"},
+            {"path": "train.iforest.max_features", "kind": "float", "low": 0.2, "high": 5.0},
+        ],
+    )
+    put(copy, SEARCH, "created", 0, "tuning|seed", int(CARD))
+    doc = answer(copy, SEARCH)
+    card = doc["search"]
+    assert (card["seed"], card["seed_withheld"]) == (None, True)
+    assert [(p["setting"], p["withheld"]) for p in card["trials"][0]["params"]] == [
+        (None, "outside_range"),
+        (None, "outside_range"),
+    ]
+    assert [(p["path"], p["setting"], p["withheld"]) for p in card["trials"][1]["params"]] == [
+        (PARAM, None, "unreadable")
+    ]
+    assert [(d["low"], d["high"], d["withheld"]) for d in card["ranges"][0]["dimensions"]] == [
+        (None, None, "unreadable"),
+        (None, None, "unreadable"),
+        (None, None, "outside_range"),
+    ]
+    # the seed, two + one parameters of the trials, three dimensions
+    assert number(doc["withheld_values"]) == 7
+    assert leaked(json.dumps(doc)) == []
+
+
+def test_s2_what_the_list_bounds_cut_off_is_said_and_counted(copy: World) -> None:
+    most = search.MAX_DIMENSIONS
+    params = {f"train.x{i}": i for i in range(most + 15)}
+    put(copy, SEARCH, "tuning_trial", 0, "record|params", params)
+    dims = [{"path": f"train.y{i}", "kind": "int", "low": 1, "high": 2} for i in range(most + 24)]
+    put(copy, SEARCH, "range_admitted", 0, "dimensions", dims)
+    doc = answer(copy, SEARCH)
+    card = doc["search"]
+    assert (len(card["trials"][0]["params"]), card["trials"][0]["params_not_listed"]) == (most, 15)
+    assert (len(card["ranges"][0]["dimensions"]), card["ranges"][0]["dimensions_not_listed"]) == (most, 24)
+    assert number(doc["not_listed_values"]) == 39
+    assert number(doc["withheld_values"]) == 2 * most  # every listed one is no tunable parameter
+
+
+def test_s2_ranges_past_the_bound_and_an_unreadable_limit_are_said(
+    copy: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (admitted,) = of(copy, SEARCH, "range_admitted")
+    with Ledger(copy.paths.control_db) as led:
+        led.record("experiment_loop", SEARCH, "range_admitted", "t", **{**admitted, "proposal": 4})
+    monkeypatch.setattr(search, "MAX_RANGES", 1)
+    card = answer(copy, SEARCH)["search"]
+    assert ([r["proposal"] for r in card["ranges"]], card["ranges_not_listed"]) == ([4], 1)
+    put(copy, SEARCH, "range_admitted", 1, "trials_per_range", "x")
+    doc = answer(copy, SEARCH)
+    (only,) = doc["search"]["ranges"]
+    assert (only["limit_unreadable"], only["trials_per_range"]) == (True, None)
+    assert number(doc["unreadable_events"]) == 1
+
+
+@pytest.mark.parametrize(("path", "wrong"), [("tuning|seed", "x"), ("tuning|trials_per_range", "x")])
+def test_s2_an_unreadable_search_setting_is_named_in_the_card(copy: World, path: str, wrong: str) -> None:
+    put(copy, SEARCH, "created", 0, path, wrong)
+    doc = answer(copy, SEARCH)
+    name = path.split("|")[1]
+    assert doc["search"]["unreadable_fields"] == [name] and doc["search"][name] is None
+    assert doc["search"]["seed_withheld"] is False and number(doc["unreadable_events"]) == 1
+
+
+def test_s2_a_case_and_a_direction_that_cannot_be_read_are_named_in_the_card(copy: World) -> None:
+    put(copy, SEARCH, "created", 0, "case", "anomalyX")
+    for index in range(3):
+        put(copy, SEARCH, "tuning_trial", index, "record|tuning|direction", "up")
+    doc = answer(copy, SEARCH)
+    listed = search.searches(ReadModels(copy.paths), wm.SearchQuery()).model_dump(mode="json")["items"] or []
+    (screen,) = [i for i in listed if i["loop_id"] == SEARCH]
+    for card in (doc["search"], screen):
+        assert (card["case"], card["direction"]) == (None, None)
+        assert card["unreadable_fields"] == ["case", "direction"]
+
+
+def test_s2_a_point_whose_range_cannot_be_told_leaves_the_search_unsummarised(copy: World) -> None:
+    put(copy, SEARCH, "proposal", 1, "tuning|range", "x")
+    doc = answer(copy, SEARCH)
+    assert (doc["search_state"], doc["search"]) == ("incomplete", None)
+    assert doc["iterations"][1]["unreadable_fields"] == ["range_point"]
+    assert doc["iterations"][0]["range_points"] is None
+    assert number(doc["unreadable_events"]) == 1
+
+
+def test_s1_a_long_choice_list_is_withheld_with_its_number_and_the_answer_stays_small(copy: World) -> None:
+    put(copy, PLAIN, "created", 0, "case", "fraud")  # a case with a tunable choice
+    detail = of(copy, PLAIN, "proposal")[0]
+    detail["hypothesis"]["scope"]["ranges"] = {"train.hgb.class_weight": {"choices": ["balanced"] * 18_000}}
+    stored = len(json.dumps(detail))
+    assert 150_000 < stored < loop_detail.MAX_DETAIL_BYTES  # read in full, so the list reaches the answer
+    set_detail(copy, seq_of(copy, PLAIN, "proposal", 0), json.dumps(detail))
+    doc = answer(copy, PLAIN)
+    (shown,) = doc["iterations"][0]["hypothesis"]["ranges"]
+    assert (shown["withheld"], shown["choices"], shown["choices_not_listed"]) == ("too_long", [], 18_000)
+    assert len(json.dumps(doc)) < 40_000
+
+
+@pytest.mark.parametrize(("count", "withheld"), [(16, None), (17, "too_long")])
+def test_s1_the_bound_of_a_listed_choice_list_counts_duplicates(count: int, withheld: str | None) -> None:
+    table = scope.tunables("fraud")
+    item = loop_detail._range(table, "train.hgb.class_weight", {"choices": ["balanced"] * count}, True)
+    assert item.withheld == withheld
+    assert len(item.choices) == (count if withheld is None else 0)
+    assert item.choices_not_listed == (0 if withheld is None else count)
+
+
+def test_s2_a_choice_list_of_a_searched_dimension_is_bounded(copy: World) -> None:
+    dims = [{"path": PARAM, "kind": "choice", "choices": ["balanced"] * 5000}]
+    put(copy, SEARCH, "range_admitted", 0, "dimensions", dims)
+    (shown,) = answer(copy, SEARCH)["search"]["ranges"][0]["dimensions"]
+    assert (shown["withheld"], shown["choices"], shown["choices_not_listed"]) == ("too_long", [], 5000)
+
+
+def test_s1_long_fraction_digits_inside_the_bounds_are_shown_also_for_a_refused_proposal(copy: World) -> None:
+    """The stated limit of design 17 section 8.4: a number inside the bounds is shown with all its digits."""
+    digits = 0.4111111111111111
+    put(copy, PLAIN, "proposal", 0, "hypothesis|scope|params", {"train.iforest.max_features": digits})
+    put(copy, PLAIN, "proposal", 0, "hypothesis|expected|min_effect", digits)
+    refused = answer(copy, PLAIN)["iterations"][0]
+    assert refused["progress"] == "refused"
+    assert refused["hypothesis"]["params"][0]["setting"] == digits
+    assert number(refused["hypothesis"]["min_effect"]) == digits
+    design = (ROOT / "docs" / "design" / "17-management-console.md").read_text(encoding="utf-8")
+    section = design[design.index("### 8.4") :]
+    assert "小数の桁" in section and "拒否した提案" in section
+
+
+def test_s1_the_adoption_threshold_is_not_noted_as_an_optimistic_dev_value(world: World) -> None:
+    doc = answer(world, PLAIN)
+    for item in doc["iterations"]:
+        assert item["threshold"]["note"] is None
+        if item["loop_trial"] is not None:
+            assert item["threshold"]["state"] == "measured" and "optimistic" in item["dev_value"]["note"]
+
+
+# ----------------------------------------------------------------------------- second review: five findings
+
+REQUEST = SEARCH.removeprefix("exploop-").rsplit("-", 1)[0]
+
+
+def screens(w: World, **query: Any) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """(the Search screen, the line of the search loop in the Development list, its request's screen)."""
+    rm = ReadModels(w.paths)
+    found = search.searches(rm, wm.SearchQuery(**query)).model_dump(mode="json")
+    listed = search.loops(rm, wm.LoopQuery()).model_dump(mode="json")["items"] or []
+    (line,) = [i for i in listed if i["loop_id"] == SEARCH]
+    request = details.experiment_detail(rm, REQUEST)
+    assert request is not None
+    return found, line, request.model_dump(mode="json")
+
+
+def test_s2_the_search_screens_of_the_real_loops_have_nothing_unreadable(world: World) -> None:
+    found, line, request = screens(world)
+    assert number(found["search_count"]) == 1 and number(found["refused"]) == 0
+    (card,) = found["items"]
+    assert (card["searched"], card["decisions_unreadable"]) == (True, False)
+    assert not any(t["decision_unreadable"] for t in card["trials"]) and card["adopted_chain"]
+    assert (line["searched"], line["incumbent_unreadable"], line["stagnation"]["state"]) == (
+        True,
+        False,
+        "measured",
+    )
+    assert [c["loop_id"] for c in request["searches"]] == [SEARCH]
+
+
+@pytest.mark.parametrize(
+    ("damaged", "searched"), [("trial_started", True), ("setting", None), ("first_event", None)]
+)
+def test_s2_a_search_that_cannot_be_read_is_never_said_not_to_exist(
+    copy: World, damaged: str, searched: bool | None
+) -> None:
+    if damaged == "trial_started":
+        put(copy, SEARCH, "trial_started", 0, "trial", "x")
+    elif damaged == "setting":
+        put(copy, SEARCH, "created", 0, "tuning", "x")
+    else:
+        set_detail(copy, seq_of(copy, SEARCH, "created"), "{")
+    found, line, request = screens(copy)
+    (card,) = found["items"]
+    assert (card["loop_id"], card["integrity"], card["searched"]) == (SEARCH, "unreadable", searched)
+    assert number(found["refused"]) == 1 and number(found["total"]) == 1
+    if searched:  # it is a search: it counts as one
+        assert number(found["search_count"]) == 1
+    else:  # how many searches there are cannot be told
+        assert (found["search_count"]["state"], found["search_count"]["value"]) == ("refused", None)
+    assert line["searched"] is searched
+    (same,) = request["searches"]
+    assert (same["loop_id"], same["integrity"], same["searched"]) == (SEARCH, "unreadable", searched)
+    (loop,) = request["loops"]
+    assert loop["searched"] is searched
+
+
+@pytest.mark.parametrize(("damaged", "state"), [("setting", "measured"), ("first_event", "refused")])
+def test_s2_under_a_case_filter_a_count_is_unknown_only_when_a_loop_may_belong_to_it(
+    copy: World, damaged: str, state: str
+) -> None:
+    if damaged == "setting":  # its case is read (anomaly): it is no search of fraud
+        put(copy, SEARCH, "created", 0, "tuning", "x")
+    else:  # its case cannot be told: it may be one of fraud
+        set_detail(copy, seq_of(copy, SEARCH, "created"), "{")
+    fraud = screens(copy, case="fraud")[0]
+    assert fraud["items"] == [] and fraud["search_count"]["state"] == state
+    anomaly = screens(copy, case="anomaly")[0]
+    assert anomaly["search_count"]["state"] == "refused"
+    assert len(anomaly["items"]) == (1 if damaged == "setting" else 0)
+
+
+@pytest.mark.parametrize(
+    "tuning",
+    [
+        MISSING,
+        None,
+        {},
+        {"enabled": None},
+        {"enabled": False},
+        {"enabled": True},
+        {"enabled": 1},
+        {"enabled": "true"},
+        "x",
+        [],
+        0,
+        False,
+    ],
+    ids=[
+        "missing",
+        "null",
+        "empty",
+        "enabled_null",
+        "off",
+        "on",
+        "one",
+        "word",
+        "text",
+        "list",
+        "zero",
+        "false",
+    ],
+)
+def test_s2_the_list_and_the_screens_judge_the_search_setting_alike(tuning: Any) -> None:
+    doc: dict[str, Any] = {"case": "anomaly"}
+    if tuning is not MISSING:
+        doc["tuning"] = tuning
+    conn = sqlite3.connect(":memory:")
+    try:
+        (state,) = conn.execute(
+            f"SELECT {search._SEARCH_STATE} FROM (SELECT ? AS detail_json) e", (json.dumps(doc),)
+        ).fetchone()
+    finally:
+        conn.close()
+    assert state == {True: "yes", False: "no", None: "unknown"}[search._searched(doc)]
+
+
+@pytest.mark.parametrize(
+    "outcome", [5, "maybe", "observed", None, MISSING], ids=["number", "word", "observed", "null", "missing"]
+)
+def test_s2_what_rests_on_an_unreadable_decision_is_unknown_on_every_screen(
+    copy: World, outcome: Any
+) -> None:
+    put(copy, SEARCH, "decision", 0, "outcome", outcome)
+    if outcome is MISSING:  # the owner cannot fold a decision with no outcome: the whole loop is refused
+        found, line, request = screens(copy)
+        assert found["items"][0]["integrity"] == "unreadable" == line["integrity"]
+        assert line["incumbent_unreadable"] is True and line["incumbent_trial"] is None
+        assert line["stagnation"]["state"] == "refused"
+        return
+    (damaged,) = [d["trial"] for d in of(copy, SEARCH, "decision")[:1]]
+    found, line, request = screens(copy)
+    for card in (found["items"][0], request["searches"][0]):
+        assert card["integrity"] == "ok" and card["decisions_unreadable"] is True
+        assert (card["adopted_chain"], card["incumbent_trial"]) == ([], None)
+        flagged = [t["loop_trial"] for t in card["trials"] if t["decision_unreadable"]]
+        assert flagged == [damaged]
+        assert all(t["decision"] is None for t in card["trials"] if t["decision_unreadable"])
+    for item in (line, request["loops"][0]):
+        assert (item["incumbent_trial"], item["incumbent_unreadable"]) == (None, True)
+        assert (item["stagnation"]["state"], item["stagnation"]["value"]) == ("refused", None)
+    summary = answer(copy, SEARCH)["summary"]
+    assert (summary["incumbent_trial"], summary["incumbent_unreadable"]) == (None, True)
+    assert summary["stagnation"]["state"] == "refused"
+
+
+def test_s1_a_value_the_controller_refused_is_invalid_not_unreadable(copy: World) -> None:
+    """Healthy loops of the real controller: a proposer's mistake is recorded and refused."""
+    zero, up = hypothesis({PARAM: 500}), hypothesis({PARAM: 500})
+    zero["expected"]["min_effect"] = 0
+    up["expected"]["direction"] = "up"
+    config = ExperimentConfig(case="anomaly", request="req-invalid", profile="standard")
+    proposer = DeterministicProposer([zero, up, {"action": "stop", "reason": "done"}])
+    ExperimentLoop(copy.root, config, proposer, runner=stand_in_runner(copy.root)).run()
+    doc = answer(copy, "exploop-req-invalid-1")
+    assert [i["refusal_codes"] for i in doc["iterations"][:2]] == [["not_falsifiable"]] * 2
+    assert number(doc["unreadable_events"]) == 0 and doc["unreadable_fields"] == []
+    for item, name in zip(doc["iterations"][:2], ("min_effect", "expected_direction"), strict=True):
+        h = item["hypothesis"]
+        assert (item["integrity"], item["unreadable_fields"]) == ("ok", [])
+        assert (h["availability"], h["invalid_fields"], h["unreadable_fields"]) == ("invalid", [name], [])
+    first = doc["iterations"][0]["hypothesis"]["min_effect"]
+    assert (first["state"], first["value"], first["reason"]) == ("not_measured", None, "not_applicable")
+
+
+@pytest.mark.parametrize("raw", ["a sentence " + CARD, [CARD], 7], ids=["text", "list", "number"])
+def test_s1_a_hypothesis_that_is_no_object_is_invalid_and_not_shown(copy: World, raw: Any) -> None:
+    put(copy, PLAIN, "proposal", 0, "hypothesis", raw)
+    doc = answer(copy, PLAIN)
+    h = doc["iterations"][0]["hypothesis"]
+    assert (h["availability"], h["unreadable_fields"]) == ("invalid", [])
+    assert h["invalid_fields"] == list(get_args(lm.LoopHypothesisField))
+    assert number(doc["unreadable_events"]) == 0 and leaked(json.dumps(doc)) == []
+
+
+def test_s2_names_that_are_no_tunable_parameter_are_markers_on_every_screen(copy: World) -> None:
+    free = f"train.CANARYY34_Jane_{CARD}"
+    put(
+        copy,
+        SEARCH,
+        "tuning_trial",
+        0,
+        "record|params",
+        {free: {"x": 1}, "train.x": 411111111111111, PARAM: 100},
+    )
+    dims = [{"path": free, "kind": "int", "low": 1, "high": 411111111111111}]
+    put(copy, SEARCH, "range_admitted", 0, "dimensions", dims)
+    found, _line, request = screens(copy)
+    loop_screen = answer(copy, SEARCH)["search"]
+    for card in (found["items"][0], request["searches"][0], loop_screen):
+        assert [(p["path"], p["setting"], p["withheld"]) for p in card["trials"][0]["params"]] == [
+            (sha_marker(free), None, "not_tunable"),
+            (sha_marker("train.x"), None, "not_tunable"),
+            (PARAM, 100, None),
+        ]
+        (d,) = card["ranges"][0]["dimensions"]
+        assert (d["path"], d["low"], d["high"], d["withheld"]) == (
+            sha_marker(free),
+            None,
+            None,
+            "not_tunable",
+        )
+        text = json.dumps(card)
+        assert leaked(text) == [] and "411111111111111" not in text
+
+
+def test_s2_with_a_case_that_cannot_be_read_no_name_or_value_of_a_search_is_written_out(copy: World) -> None:
+    put(copy, SEARCH, "created", 0, "case", "x")
+    (card,) = screens(copy)[0]["items"]
+    params = [p for t in card["trials"] for p in t["params"]]
+    assert params and {(p["setting"], p["withheld"]) for p in params} == {(None, "case_unknown")}
+    assert all(p["path"] == sha_marker(PARAM) for p in params)
+
+
+def test_s2_the_best_value_may_be_of_a_trial_that_is_not_listed(
+    copy: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stated limit of design 17 section 8.4: the best is over all trials, the counts over the listed."""
+    put(copy, SEARCH, "tuning_trial", 2, "record|value", 2.0)
+    put(copy, SEARCH, "tuning_trial", 2, "record|params", {"train.x": 1})
+    monkeypatch.setattr(search, "MAX_TRIALS_SHOWN", 1)
+    doc = answer(copy, SEARCH)
+    card = doc["search"]
+    assert len(card["trials"]) == 1 and card["trials_truncated"] is True
+    assert card["best_trial"] == 2 and number(card["best_dev_value"]) == 2.0
+    assert number(doc["withheld_values"]) == 0
+    design = (ROOT / "docs" / "design" / "17-management-console.md").read_text(encoding="utf-8")
+    section = design[design.index("### 8.4") :]
+    assert "先頭100件より後の trial" in section
+
+
+# ----------------------------------------------------------------------------- review findings: guards
+
+
+def test_s1_the_seed_of_a_change_the_loop_did_not_admit_is_withheld(copy: World) -> None:
+    for index in (0, 2):  # a refused proposal and an admitted one
+        put(copy, PLAIN, "proposal", index, "hypothesis|scope|params", {"train.seed": 4242})
+        put(copy, PLAIN, "proposal", index, "hypothesis|scope|ranges", {"train.seed": {"choices": [4242]}})
+    doc = answer(copy, PLAIN)
+    refused, admitted = doc["iterations"][0]["hypothesis"], doc["iterations"][2]["hypothesis"]
+    assert [(p["setting"], p["withheld"]) for p in refused["params"]] == [(None, "seed_not_admitted")]
+    assert [(r["choices"], r["withheld"]) for r in refused["ranges"]] == [([], "seed_not_admitted")]
+    assert [(p["setting"], p["withheld"]) for p in admitted["params"]] == [(4242, None)]
+
+
+def test_s1_a_workflow_id_of_another_shape_is_unreadable_and_not_shown(copy: World) -> None:
+    put(copy, SEARCH, "tuning_trial", 0, "workflow", {"workflow_id": f"pipeline-{CARD}"})
+    doc = answer(copy, SEARCH)
+    point = doc["iterations"][1]
+    assert (point["workflow_id"], point["workflow_recorded"], point["integrity"]) == (None, False, "ok")
+    assert point["unreadable_fields"] == ["workflow"]
+    assert doc["search"]["trials"][0]["integrity"] == "ok"  # only the link is left out
+    assert doc["search"]["trials"][0]["workflow_id"].startswith("text-sha256:")  # (the Search screen's rule)
+    assert number(doc["unreadable_events"]) == 1 and leaked(json.dumps(doc)) == []
+
+
+def test_s1_no_column_longer_than_its_bound_is_read(copy: World) -> None:
+    seqs = [e["seq"] for e in events(copy, PLAIN)]
+    long = "x" * (loop_detail.MAX_FIELD_BYTES + 1)
+    damage(copy, "UPDATE events SET ts=? WHERE seq=?", (long, seqs[1]))
+    damage(copy, "UPDATE events SET kind=? WHERE seq=?", (long, seqs[2]))
+    damage(copy, "UPDATE events SET to_state=? WHERE seq=?", (long, seqs[3]))
+    wide = json.dumps({"x": "a" * loop_detail.MAX_DETAIL_BYTES})
+    damage(copy, "UPDATE events SET detail_json=? WHERE seq=?", (wide, seqs[4]))
+    damage(copy, "UPDATE events SET ts=? WHERE seq=?", (long, seqs[-1]))
+    with loop_detail.open_ledger(copy.paths) as conn:
+        read = loop_detail._read(conn, PLAIN)
+    by_seq = {e.seq: e for e in read.events}
+    refused = b"\x00"
+    assert by_seq[seqs[1]].ts == refused and by_seq[seqs[3]].to_state == refused
+    assert by_seq[seqs[2]].kind is None and by_seq[seqs[4]].detail is None
+    assert read.last_ts == refused
+    for e in read.events:
+        for value in (e.ts, e.to_state, e.kind):
+            assert not isinstance(value, str) or len(value) <= loop_detail.MAX_FIELD_BYTES
+    doc = answer(copy, PLAIN)
+    assert doc["time_refused"] is True and number(doc["unreadable_events"]) >= 2
+
+
+def test_s1_the_attempts_of_a_proposal_whose_trial_cannot_be_read_are_not_said_inapplicable(
+    copy: World,
+) -> None:
+    set_detail(copy, seq_of(copy, PLAIN, "trial_admitted", 1), "{")  # (index 0 is the start's)
+    item = answer(copy, PLAIN)["iterations"][2]
+    assert item["progress"] == "unknown"
+    assert (item["attempt_count"]["state"], item["attempt_count"]["reason"]) == (
+        "not_measured",
+        "unavailable",
+    )
+
+
+def test_s1_reading_a_wal_ledger_leaves_the_database_bytes_but_sqlite_may_make_its_sidecars(
+    copy: World,
+) -> None:
+    """The stated limit of design 17 section 8.4: no `immutable=1` on a live ledger, so SQLite itself may make
+    `-wal` and `-shm` for a reader of a WAL database that has none."""
+    db = copy.paths.control_db
+    conn = sqlite3.connect(db)
+    try:
+        assert conn.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        conn.close()
+    sidecars = [db.with_name(db.name + suffix) for suffix in ("-wal", "-shm")]
+    for sidecar in sidecars:
+        sidecar.unlink(missing_ok=True)
+    before = hashlib.sha256(db.read_bytes()).hexdigest()
+    answer(copy, PLAIN)
+    assert hashlib.sha256(db.read_bytes()).hexdigest() == before
+    assert all(not s.exists() or s.is_file() for s in sidecars)
+    source = (SRC_PY / "console" / "readmodels" / "loop_detail.py").read_text(encoding="utf-8")
+    assert "immutable=1" not in source
+    design = (ROOT / "docs" / "design" / "17-management-console.md").read_text(encoding="utf-8")
+    section = design[design.index("### 8.4") :]
+    assert "-wal" in section and "-shm" in section
 
 
 # ----------------------------------------------------------------------------- S2: the screen
@@ -1236,6 +1954,10 @@ def vitest(tmp_path_factory: pytest.TempPathFactory) -> list[dict[str, str]]:
         "an id that is not an experiment loop is refused before any request",
         "every message of the view is rendered by a state here",
         "has no text written into its source: every text is a message",
+        "the facts of the loop",
+        "the facts of a proposal whose stored fields cannot be read",
+        "how many values are withheld and how many are not listed are two measures",
+        "a value a hypothesis may not hold is not valid, never unreadable or not recorded",
     ],
 )
 def test_s2_the_screen(vitest: list[dict[str, str]], title: str) -> None:

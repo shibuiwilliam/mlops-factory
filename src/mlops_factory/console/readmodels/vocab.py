@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 
 from mlops_factory.contracts.base import CASES
+from mlops_factory.layout import DATA_CARDS_DIR, REPORT_CARDS_DIR
 
 TEXT_MARKER = re.compile(r"text-sha256:[0-9a-f]{16}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
@@ -198,6 +199,41 @@ OWN_PHRASES: tuple[str, ...] = (
     "the loop has more events than were read",
     "an event of this loop cannot be read: this number may be incomplete",
     "a stored value outside what the console shows",
+    # data manifests, cards and case runs (Y35)
+    "data manifest files (read only)",
+    "card files (read only)",
+    "case run records of the control ledger (read only)",
+    "more ledger records exist than were read",
+    "refused or unreadable: not read",
+    "ledger records that cannot be assigned exist: this number is not known",
+    "the Model Card file is not read: a link, another kind of file, a second name or too large",
+    "an explanation report cannot be read: which candidate it belongs to is not known",
+    "unfaithful is the worst status there is; another report cannot be read or used",
+    "a read report says faithful; another report cannot be read or used, so the worst status is not known",
+    "a read report says inconclusive; another report cannot be read or used, "
+    "so the worst status is not known",
+    # the Inference supplement (Y36)
+    "at least this many: records that cannot be assigned or used may belong here",
+    "not established: records that cannot be assigned or used may belong here",
+    "not shown: a record this value rests on may be missing or cannot be used",
+    "several candidates, or one that cannot be read",
+    "the store of these records does not exist: nothing was recorded",
+    "more records than the console aggregates: not computed",
+    "given only when the ledger holds more attempts than are aggregated",
+    "given only when a store holds more jobs than are counted",
+    "the online explanation log does not exist: nothing was logged",
+    "a job of this group records no number of failed rows",
+    "inference attempts of the control ledger (read only)",
+    "batch jobs of the control ledger (read only)",
+    "online explanation log (read only)",
+    # the Activity time series and the Overview counts (Y37)
+    "activity time series: run records (read only)",
+    "the source of these runs cannot be read",
+    "not established: only the newest runs were read",
+    "not established: not every event was read, so the runs cannot be counted",
+    "not established: whether a loop searches parameters cannot be read",
+    "not established: a record cannot be read, so it may be a recent run",
+    "quick runs created in the last 7 days",
 )
 NOTE_PHRASES: tuple[str, ...] = tuple(dict.fromkeys(DASHBOARD_PHRASES + OWN_PHRASES))
 NOTE_TEMPLATES: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -489,6 +525,8 @@ PATH_WORDS: tuple[str, ...] = (
     "history",
     "quick",  # Y31: `.factory/quick/<run id>/manifest.json`, `.factory/reports/quick/<run id>/summary.json`
     "mlflow",  # Y32: `.factory/mlflow/mlflow.db`
+    "data",  # Y35: `.factory/data/manifests` (the directory of the manifests; no data body is a path here)
+    "manifests",
     *CASES,
 )
 CONTRACT_KINDS = ("autonomy", "business", "data", "deployment", "evaluation", "experiment")
@@ -503,10 +541,22 @@ _PATH_FILE = (
 )
 
 
+# Y35: the directories the card writers fix below docs/ (a closed set, written out: no other path of docs/)
+CARD_DIRECTORIES: tuple[str, ...] = (DATA_CARDS_DIR, *(f"{REPORT_CARDS_DIR}/{c}" for c in CASES))
+# Y36: the asynchronous job store and the online explanation log (written out whole: nothing else below them,
+# and their names join no other path)
+INFERENCE_STORE_PATHS: tuple[str, ...] = (
+    ".factory/inference-jobs/jobs.sqlite",
+    ".factory/events/explanations",
+)
+
+
 def path_pattern() -> str:
     words = "|".join(re.escape(w) for w in sorted(PATH_WORDS, key=lambda w: (-len(w), w)))
     parts = "|".join([words, *_PATH_FILE])
-    return r"^(?:obs\.dashboard\.collect\.build|(?:\.factory|contracts)(?:/(?:" + parts + r")){0,10})$"
+    fixed = "|".join(re.escape(d) for d in (*CARD_DIRECTORIES, *INFERENCE_STORE_PATHS))
+    rooted = r"(?:\.factory|contracts)(?:/(?:" + parts + r")){0,10}"
+    return r"^(?:obs\.dashboard\.collect\.build|" + fixed + "|" + rooted + ")$"
 
 
 PATH = re.compile(path_pattern())

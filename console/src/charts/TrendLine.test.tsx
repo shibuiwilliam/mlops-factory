@@ -90,6 +90,13 @@ describe("TrendLine band, markers and gaps", () => {
     expect(container.querySelector(".chart-band")).toBeNull();
   });
 
+  it("the table says it is not known whether a point was kept, never no", () => {
+    renderUi(<TrendLine {...props([{ id: "a", x: 1, datum: m(1) }, { id: "u", x: 2, datum: m(2), keptUnknown: true }, { id: "k", x: 3, datum: m(3), kept: true }])} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
+    const cells = Array.from(screen.getByRole("table").querySelectorAll("tbody tr")).map((r) => r.lastElementChild?.textContent);
+    expect(cells).toEqual(["no", "not known", "yes"]);
+  });
+
   it("an adopted or kept point is a diamond (a polygon), the others dots (circles), and the words say which", () => {
     const { container } = renderUi(
       <TrendLine {...props([{ id: "a", x: 1, datum: m(1) }, { id: "k", x: 2, datum: m(2), kept: true }], { keptWord: "adopted or kept" })} />,

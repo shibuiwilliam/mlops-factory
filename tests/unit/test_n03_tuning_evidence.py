@@ -18,6 +18,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import platform
 import re
 import time
 from dataclasses import replace
@@ -55,6 +56,14 @@ STUDY = "anomaly.0123456789ab.ba9876543210.deadbeef"
 GOLDEN_PLAIN = "62c1772c08e2ee4f59e9112e7a68f890ca1d67522ab20662c03821bf95822f11"
 GOLDEN_WITH_EVALUATION = "e95ec6db32172b884f5a904b998b170829670d57a5b27b3f272592a5c046b6bd"
 GOLDEN_CASE_CARD = "277222379c39c8a0bc03ccc9e76d91e02e201502d045dac7cb86fe9444c21223"
+# The candidate records the machine it was frozen on, and the cards print it, so the hashes above hold for one
+# environment only. They are pinned to the one they were computed on: an OS update (macOS 27.0.1 -> 27.2.1,
+# 2026-11-29) changed the recorded name although nothing in the renderer changed.
+GOLDEN_ENVIRONMENT = {
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.12.9",
+    "machine": "arm64",
+}
 
 
 def sha(text: str) -> str:
@@ -62,6 +71,13 @@ def sha(text: str) -> str:
 
 
 # ------------------------------------------------------------------ fixtures
+
+
+@pytest.fixture
+def golden_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """What the candidate records of this machine, fixed. Request it BEFORE `frozen`."""
+    for name, value in GOLDEN_ENVIRONMENT.items():
+        monkeypatch.setattr(platform, name, lambda *_, _value=value, **__: _value)
 
 
 @pytest.fixture
@@ -828,7 +844,7 @@ def _cards(toy: ToyProject, fc: FrozenCandidate, **kw: Any) -> tuple[str, str, s
 
 
 def test_a_candidate_no_search_made_gets_the_card_it_got_before_byte_for_byte(
-    frozen: tuple[ToyProject, FrozenCandidate],
+    golden_environment: None, frozen: tuple[ToyProject, FrozenCandidate]
 ) -> None:
     toy, fc = frozen
     # no ledger at all (the M5 situation): the three cards are the ones the code produced before N03

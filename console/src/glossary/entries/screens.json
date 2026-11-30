@@ -54,9 +54,9 @@
   },
   "screen.inference": {
     "term": "Inference",
-    "meaning": "推論サービスのrequest数、エラー、遅延などの集計。台帳に記録された推論イベントから数える。",
+    "meaning": "推論サービスのrequest数、エラー、遅延などの集計。台帳に記録された推論イベントから数える。同じ記録の候補・release・backend別の内訳と、バッチ・非同期jobの結果の件数、候補ごとの説明の状態も示す。",
     "reading": "行ごとに区分（section）と区分の種類（family）、ケースやreleaseなどの次元、値が出る。エラーと品質は別の区分で、混ぜない。",
-    "caution": "集計だけで、入力も予測も表示しない。simulatedの行は再生や模擬の記録で、liveとは別の行になる。",
+    "caution": "集計だけで、要求ごとの記録は表示せず、入力も予測も表示しない。simulatedの行は再生や模擬の記録で、liveとは別の行になる。説明の状態は診断で、因果でも合否の基準でもない。",
     "source": {
       "doc": "docs/design/07-serving.md",
       "heading": "推論・配備・A/Bテスト",
@@ -295,6 +295,26 @@
     "source": {
       "doc": "docs/design/17-management-console.md",
       "heading": "8.4 Development の深さ（`/development/:loop`）"
+    }
+  },
+  "screen.data_reports": {
+    "term": "Data & Reports",
+    "meaning": "データのmanifest、Data CardとModel Card、記録されたケースの実行を並べて読む画面。閲覧のみで、取得・分割・カードの作成・手順の実行はしない。",
+    "reading": "3つの一覧は別々に読み取る。無い項目は「未生成」「未実施」「記録なし」と示し、読めない項目は読めないと示す。",
+    "caution": "記録を並べた画面で、データやモデルの良し悪しを示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.5 Data & Reports（`/data`）"
+    }
+  },
+  "screen.activity": {
+    "term": "Activity",
+    "meaning": "記録された全ての実行を、新しい順の1つの時系列で読む画面。閲覧のみで、開始・停止・変更はしない。",
+    "reading": "上の出所の表で、どの保存先を読めたか、並べていない古い実行があるかを確かめてから一覧を読む。",
+    "caution": "並ぶのは記録された実行だけ。開発loop・運用loop・factory loopなど、並ばない記録がある。実行の良し悪しは示さない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
     }
   }
 }

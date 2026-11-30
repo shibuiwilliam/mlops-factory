@@ -100,7 +100,7 @@ claude                      # 起動時にフックが、作業ルールと対�
 
 最初の依頼の型です（ケース名だけ置き換えます）。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：このプロジェクトの作業ルールに従って、`<case>` ケースを `lite` で構築して。`make doctor PROFILE=lite` → `make setup PROFILE=lite` → `make fetch CASE=<case>` → `make check` → `make smoke CASE=<case>` の順に、1 コマンドずつ実行し、各コマンドの終了コードと所要時間を表で報告して。失敗は成功と書かず、原因と再現手順を示して。生のデータ行・SMS・画像・ラベルは会話に出さないこと。
+> 型：このプロジェクトの作業ルールに従って、`<case>` ケースを `lite` で構築して。`make doctor PROFILE=lite` → `make setup PROFILE=lite` → `make fetch CASE=<case>` → `uv run factory data split --case <case>` → `make check` → `make smoke CASE=<case>` の順に、1 コマンドずつ実行し、各コマンドの終了コードと所要時間を表で報告して。失敗は成功と書かず、原因と再現手順を示して。生のデータ行・SMS・画像・ラベルは会話に出さないこと。
 
 依頼のコツです。
 
@@ -169,7 +169,8 @@ permit の発行・取消、承認、review の書出しなど、人が行う操
 make doctor PROFILE=lite          # 診断（setup 前でも動く）
 make setup PROFILE=lite           # ネットワーク：uv.lock どおりに依存を入れる
 make fetch CASE=<case>            # ネットワーク：許可リストの公開データ・固定モデルを取得して SHA-256 を検査
-make check                        # 静的検査＋速いテスト（offline）
+uv run factory data split --case <case>   # offline：分割して manifest を書く（学習に必要）
+make check                        # 静的検査＋速いテスト（offline。先に make console-setup が要る）
 make smoke CASE=<case>            # 小さな縦断確認
 ```
 

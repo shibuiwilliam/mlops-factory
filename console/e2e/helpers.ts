@@ -221,6 +221,8 @@ export const HEADINGS: Record<string, string> = {
   "/quick": "Quick",
   "/tracking": "Tracking",
   "/evaluations": "Evaluations",
+  "/data": "Data & Reports",
+  "/activity": "Activity",
 };
 
 /** The heading of the view at `route` (a route with no entry is a bug of the spec, not a pass). */

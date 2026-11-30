@@ -225,7 +225,7 @@ def test_every_screen_in_japanese_keeps_the_language_on_every_link_and_the_backe
         assert any(title in n for n in names), title
     # every screen of the navigation, with and without a Project, ran (and none was skipped)
     pages = [n for n in names if "opened in Japanese" in n]
-    assert len(pages) == 16 * 2, len(pages)
+    assert len(pages) == 18 * 2, len(pages)
     assert {t["status"] for t in report["tests"]} == {"passed"}
 
     sent = json.loads(requests_out.read_text(encoding="utf-8"))

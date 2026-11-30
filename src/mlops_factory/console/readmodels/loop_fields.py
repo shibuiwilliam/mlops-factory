@@ -1,7 +1,9 @@
 """What each field of an experiment loop's events must be for the console to read it (Y34, design 17 section
 8.4). A field that is absent (or null) is simply not recorded; a field that is present and is not what its
 owner (`loops.experiment.controller`, `tuning.study`) writes is `unreadable`: it is named here, so that the
-screen can say so and count the event, and so that nothing is read from it as "not recorded" or "none".
+screen can say so and count the event, and so that nothing is read from it as "not recorded" or "none". A
+hypothesis is the proposer's content, recorded as it was given: a part of it that a hypothesis may not hold is
+`invalid` (`hypothesis_invalid`), not unreadable.
 
 `flaws(kind, detail)` returns the dotted names of the unreadable fields of one event. It judges types, shapes
 and closed words only. Whether a proposed value lies inside the bounds of a tunable parameter is not a flaw:
@@ -46,10 +48,6 @@ def _dict(v: object) -> bool:
     return isinstance(v, dict)
 
 
-def _list(v: object) -> bool:
-    return isinstance(v, list)
-
-
 def _word(*words: str) -> Check:
     return lambda v: isinstance(v, str) and v in words
 
@@ -71,6 +69,10 @@ def _positive(v: object) -> bool:
 
 def _shape(rx: re.Pattern[str]) -> Check:
     return lambda v: isinstance(v, str) and rx.fullmatch(v) is not None
+
+
+def _texts(v: object) -> bool:
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
 
 
 def _ranges(v: object) -> bool:
@@ -124,18 +126,10 @@ SPECS: dict[str, Spec] = {
     "transition": {"reason": _text, "outcome": _text, "best_trial": _whole()},
     "observed": {"metric": {"name": _text, **_INTERVAL, "rows": _whole(0, MAX_ROWS)}},
     "proposal": {
+        # what the controller writes; the hypothesis is the proposer's claim (`HYPOTHESIS`)
         "source": _text,
         "action": _text,
         "reason": _text,
-        "hypothesis": {
-            "observation": _text,
-            "change": _text,
-            "mechanism": _text,
-            "refute_if": _text,
-            "model": _text,
-            "expected": {"metric": _text, "direction": _word(*EFFECT_DIRECTIONS), "min_effect": _positive},
-            "scope": {"params": _dict, "ranges": _ranges, "paths": _list},
-        },
         "tuning": {"range": _whole(), "trial_number": _whole()},
     },
     "proposal_refused": {"refusals": _refusals},
@@ -168,6 +162,19 @@ SPECS: dict[str, Spec] = {
 }
 
 
+# what a hypothesis may hold. A value that does not fit is `invalid`: the record was read, and the controller
+# refuses such a proposal; it is not unreadable and counts no event
+HYPOTHESIS: Spec = {
+    "observation": _text,
+    "change": _text,
+    "mechanism": _text,
+    "refute_if": _text,
+    "model": _text,
+    "expected": {"metric": _text, "direction": _word(*EFFECT_DIRECTIONS), "min_effect": _positive},
+    "scope": {"params": _dict, "ranges": _ranges, "paths": _texts},
+}
+
+
 def _check(doc: object, spec: Spec, prefix: str) -> set[str]:
     if not isinstance(doc, dict):
         return {prefix}
@@ -188,6 +195,11 @@ def flaws(kind: str, detail: Mapping[str, Any]) -> frozenset[str]:
     """The unreadable fields of an event of `kind` (empty for a kind with nothing to check)."""
     spec = SPECS.get(kind)
     return frozenset() if spec is None else frozenset(_check(dict(detail), spec, ""))
+
+
+def hypothesis_invalid(raw: Mapping[str, Any]) -> frozenset[str]:
+    """The dotted names of the parts of a hypothesis that are not what a hypothesis may hold."""
+    return frozenset(_check(dict(raw), HYPOTHESIS, ""))
 
 
 def trial_flaws(event: Mapping[str, Any]) -> frozenset[str]:
@@ -211,12 +223,14 @@ def under(found: frozenset[str], *names: str) -> bool:
 
 
 __all__ = [
+    "HYPOTHESIS",
     "MAX_NUMBER",
     "SPECS",
     "TRIAL_STATES",
     "WORKFLOW_RX",
     "dimension_ok",
     "flaws",
+    "hypothesis_invalid",
     "trial_flaws",
     "under",
 ]

@@ -136,5 +136,12 @@ export const loopDetail = {
   "views.loop_detail.ranges.choices_count": "({count} choices)",
   "views.loop_detail.proposal.action_unreadable": "what the proposal asked for:",
   "views.loop_detail.search.not_listed": "Parameters and searched dimensions of the search that the list bounds leave out: ",
+  "views.loop_detail.search.withheld_word": "withheld",
+  "views.loop_detail.search.ranges_more": "{count} earlier search ranges are not listed.",
+  "views.loop_detail.search.dimensions_more": "Range of proposal {n}: {count} more parameters are not listed.",
+  "views.loop_detail.invalid": "not a valid value; not shown",
+  "views.loop_detail.hypothesis.invalid": "Part of this hypothesis is not what a hypothesis may hold, so that part is not shown. The record itself was read.",
+  "views.loop_detail.hypothesis.min_effect_withheld": "withheld: beyond what is shown",
+  "views.loop_detail.search.count_unknown": "Whether there is a parameter search cannot be read.",
   "views.loop_detail.related.request": "The searches, budget and workflows of its improvement request:",
 } as const;
