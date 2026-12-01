@@ -5,7 +5,7 @@ title: M12のe2e・fixture project・security試験
 milestone: M12
 depends_on:
 - Y37
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -82,7 +82,8 @@ notes:
   は直列に行う
 - 書込みの経路（actions.py・security.py・auth.py・routes/operations.py）は変えない。開始の操作は足さない（ADR-0077 決定1）
 - M12のtaskは保護path（evaluation・policy・harness・control・契約・tasks）と受入データを触らない。生のデータの値を表示・保存しない。mlflowをimportしない
-- レビューで残った限界を直すか、直せない理由を設計17に書く（2026-11-29に追記）：ループ詳細以外の画面の台帳読取りにファイル種類の検査が無い（sidecarがFIFOだと止まりうる）／`.factory`と`.factory/reports`自体のsymlinkをたどる／ブラウザのfixtureに評価の inconclusive・拒否・canary の事例が無い
+- レビューで残った限界を直すか、直せない理由を設計17に書く（2026-11-29に追記）：ループ詳細以外の画面の台帳読取りにファイル種類の検査が無い（sidecarがFIFOだと止まりうる）／`.factory`と`.factory/reports`自体のsymlinkをたどる／ブラウザのfixtureに評価の
+  inconclusive・拒否・canary の事例が無い
 - Y35の残り（2026-11-30に追記）：e2eのfixtureにcase runの記録とレポート・ローカルのModel Cardが無い（builderのコードを読んだ範囲の申告）。`/data`の値のある状態の実ブラウザの描画とcanaryはY38で足す
 - 2026-11-29に定義（ADR-0077）。状態の正本はこのファイル。計画であり、実装済みを主張しない
 evidence_refs:

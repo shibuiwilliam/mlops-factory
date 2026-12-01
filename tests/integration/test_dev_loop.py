@@ -2,7 +2,9 @@
 
 Every test runs the real state machine on a tiny temporary project (`testing.kits.loops`): the H02
 adapter starts the fake CLI as a child process, the harness runs ruff and the task's verify
-commands (H01) itself, and all state lives in the project's control ledger.
+commands (H01) itself, and all state lives in the project's control ledger. A person's decisions
+(`human-resume`, `abandon`) are made with an operator token registered in that project (G05), and the tests
+run as a person's shell would: without the agent session markers.
 """
 
 from __future__ import annotations
@@ -22,13 +24,16 @@ from typing import Any
 import psutil
 import pytest
 
+from mlops_factory.approval.tokens import register_actor
+from mlops_factory.contracts.base import Role
 from mlops_factory.contracts.tasks import TaskSpec
 from mlops_factory.control.budget import STOP_FLAG, Budget, load_budget_policy
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.harness.evidence import EvidenceRecord
 from mlops_factory.harness.tasks import load_task
 from mlops_factory.loops.checks import DEFAULT_FAST_CHECKS, FastCheck
-from mlops_factory.loops.dev import LoopConfig, human_resume, run_loop, task_limits
+from mlops_factory.loops.dev import LoopConfig, abandon, human_resume, run_loop, task_limits
+from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.loops.store import LoopError
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.testing.kits import loops as tk
@@ -46,6 +51,18 @@ DONE_PATH = [
     "diff_checks",
     "done",
 ]
+
+
+@pytest.fixture(autouse=True)
+def _outside_agent_sessions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A person's decisions refuse inside an agent session (G05); the tests may be run from one."""
+    for var, _ in ENV_REFUSALS:
+        monkeypatch.delenv(var, raising=False)
+
+
+def _person(root: Path, role: Role = Role.factory_admin, actor: str = "alice") -> str:
+    """Register an actor in the temporary project and return its operator token."""
+    return register_actor(FactoryPaths(root), actor, role)
 
 
 def _kinds(root: Path, loop_id: str, kind: str) -> list[dict[str, Any]]:
@@ -454,32 +471,73 @@ def test_waiting_human_needs_a_human_decision(tmp_path: Path, monkeypatch: pytes
     shim = tk.fake_claude(tmp_path, [{"write": {"src/impl/core.py": tk.core(wrong="a")}}])
     res = run_loop(root, "T01", tk.config(shim))
     assert res.reason == "same_failure_twice"
+    alice = _person(root)
+    helper = _person(root, Role.agent, "helper")
+    loop_named = _person(root, Role.factory_admin, "dev-loop")
+    made = len(tk.calls(shim))
 
-    monkeypatch.setenv("CLAUDECODE", "1")
-    with pytest.raises(LoopError, match="inside a Claude session"):
-        human_resume(root, "T01", actor="alice", role="factory_admin", reason="clarified")
-    monkeypatch.delenv("CLAUDECODE")
-    monkeypatch.delenv("FACTORY_CLAUDE_CHILD", raising=False)
-    with pytest.raises(LoopError, match="self-approval"):
-        human_resume(root, "T01", actor="helper", role="agent", reason="looks fine to me")
-    with pytest.raises(LoopError, match="self-approval"):
-        human_resume(root, "T01", actor="dev-loop", role="factory_admin", reason="resume myself")
+    # inside an agent session, with any marker: no decision, token or not. The loop's run is not refused for
+    # the marker: it answers as it does outside (the waiting loop, nothing called)
+    for var, value in ENV_REFUSALS:
+        monkeypatch.setenv(var, value)
+        with pytest.raises(LoopError, match=f"inside an agent session .{var}"):
+            human_resume(root, "T01", token=alice, reason="clarified")
+        with pytest.raises(LoopError, match=f"inside an agent session .{var}"):
+            abandon(root, "T01", token=alice, reason="clarified")
+        same = run_loop(root, "T01", tk.config(shim))
+        assert (same.state, same.reason, same.loop_id) == ("waiting_human", "same_failure_twice", res.loop_id)
+        monkeypatch.delenv(var)
+    # a self-declared name is not a person; neither is an agent's token or an actor that bears a loop's name
+    for refusal, kwargs in (
+        ("unauthenticated", {"actor": "alice", "role": "factory_admin"}),
+        ("unauthenticated", {"token": "fct_" + "0" * 43, "actor": "alice"}),
+        ("self-approval", {"token": helper}),
+        ("self-approval", {"token": loop_named}),
+        ("--actor differs", {"token": alice, "actor": "bob"}),
+        ("--role differs", {"token": alice, "role": "reviewer"}),
+    ):
+        with pytest.raises(LoopError, match=refusal):
+            human_resume(root, "T01", reason="clarified", **kwargs)
+        with pytest.raises(LoopError, match=refusal):
+            abandon(root, "T01", reason="clarified", **kwargs)
+    assert len(tk.calls(shim)) == made and tk.states(root, res.loop_id)[-1] == "waiting_human"
 
     # a human decides; the next attempt fixes it; fixes and cost stay cumulative
     script = Path(shim).parent / "script.json"
     data = json.loads(script.read_text())
     data["steps"] = [data["steps"][0]] * 2 + [{"write": {"src/impl/core.py": tk.core()}}]
     script.write_text(json.dumps(data))
-    view = human_resume(
-        root, "T01", actor="alice", role="factory_admin", reason="the plan entry was clarified"
-    )
+    view = human_resume(root, "T01", token=alice, reason="the plan entry was clarified")
     assert view.state == "fixing"
+    # only the decision had to come from outside: the loop then runs to done inside an agent session
+    for var, value in ENV_REFUSALS:
+        monkeypatch.setenv(var, value)
     done = run_loop(root, "T01", tk.config(shim))
     assert (done.state, done.loop_id, done.fixes_used) == ("done", res.loop_id, 2)
     resumed_prompt = tk.calls(shim)[2]["prompt"]
     assert "tests/test_t.py::test_a" in resumed_prompt and "A human reviewed this failure" in resumed_prompt
     (decision,) = _kinds(root, res.loop_id, "human_resume")
     assert decision["actor"] == "human:alice" and decision["detail"]["decides"] == "same_failure_twice"
+    # the ledger holds the authenticated actor and its registered role, and no token
+    assert (decision["detail"]["actor"], decision["detail"]["role"]) == ("alice", "factory_admin")
+    recorded = tk.ledger_text(root) + json.dumps(tk.events(root))
+    assert not any(token in recorded for token in (alice, helper, loop_named))
+
+
+def test_abandon_ends_a_waiting_loop_as_the_authenticated_person(tmp_path: Path) -> None:
+    root = tk.make_project(tmp_path)
+    shim = tk.fake_claude(
+        tmp_path, [{"report": {"status": "needs_human", "summary": "q", "question": "which a?"}}]
+    )
+    res = run_loop(root, "T01", tk.config(shim))
+    assert res.state == "waiting_human"
+    rita = _person(root, Role.reviewer, "rita")
+
+    view = abandon(root, "T01", token=rita, actor="rita", role="reviewer", reason="not worth it")
+
+    assert view.state == "abandoned"
+    last = tk.events(root, res.loop_id)[-1]
+    assert (last["actor"], last["to_state"], last["detail"]["by"]) == ("human:rita", "abandoned", "reviewer")
 
 
 def test_fast_checks_are_scoped_and_report_identifiers_only(tmp_path: Path) -> None:
@@ -509,9 +567,7 @@ VACUOUS = "".join(f"def test_{x}():\n    assert True\n\n\n" for x in "abcd").rst
 
 
 @pytest.mark.parametrize("case", ["rewritten", "new_conftest", "new_tests"])
-def test_review1_acceptance_tests_are_pinned_and_new_ones_need_review(
-    tmp_path: Path, case: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_review1_acceptance_tests_are_pinned_and_new_ones_need_review(tmp_path: Path, case: str) -> None:
     """Review #1: wrong core.py with the acceptance tests replaced by `assert True` completed."""
     if case == "new_tests":
         root = tk.make_project(tmp_path, new_tests_task())
@@ -540,9 +596,8 @@ def test_review1_acceptance_tests_are_pinned_and_new_ones_need_review(
     # tests the task wrote itself pass, but only a human review lets the loop complete
     assert (res.reason, res.detail["files"]) == ("new_acceptance_tests", ["tests/test_new.py"])
     assert [e["detail"]["rejudged"] for e in _kinds(root, res.loop_id, "evidence")] == ["pass"]
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    monkeypatch.delenv("FACTORY_CLAUDE_CHILD", raising=False)
-    human_resume(root, "T01", actor="alice", role="reviewer", reason="the new tests check x and y")
+    reviewer = _person(root, Role.reviewer)
+    human_resume(root, "T01", token=reviewer, reason="the new tests check x and y")
     done = run_loop(root, "T01", tk.config(shim))
     assert (done.state, done.loop_id, len(tk.calls(shim))) == ("done", res.loop_id, 1)
     (reset,) = _kinds(root, res.loop_id, "baseline_reset")
@@ -730,7 +785,7 @@ def test_review6_parametrized_ids_never_reach_prompts_or_ledger(tmp_path: Path) 
     )
 
 
-def test_review7_rebaseline_resets_the_diff_baseline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_review7_rebaseline_resets_the_diff_baseline(tmp_path: Path) -> None:
     """Review #7: after --rebaseline the human's own change was an out-of-scope failure forever."""
     root = tk.make_project(tmp_path)
     shim = tk.fake_claude(
@@ -744,13 +799,10 @@ def test_review7_rebaseline_resets_the_diff_baseline(tmp_path: Path, monkeypatch
     assert (first.state, first.reason) == ("waiting_human", "spec_unclear")
     with (root / "CLAUDE.md").open("a") as fh:
         fh.write("\n- b() returns 2 (clarified by a human)\n")
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    monkeypatch.delenv("FACTORY_CLAUDE_CHILD", raising=False)
+    alice = _person(root)
     with pytest.raises(LoopError, match="differ from the pinned versions"):
-        human_resume(root, "T01", actor="alice", role="factory_admin", reason="clarified in CLAUDE.md")
-    human_resume(
-        root, "T01", actor="alice", role="factory_admin", reason="clarified in CLAUDE.md", rebaseline=True
-    )
+        human_resume(root, "T01", token=alice, reason="clarified in CLAUDE.md")
+    human_resume(root, "T01", token=alice, reason="clarified in CLAUDE.md", rebaseline=True)
 
     res = run_loop(root, "T01", tk.config(shim))
 
@@ -799,9 +851,7 @@ def test_review8_recovered_completion_is_guarded(tmp_path: Path, monkeypatch: py
         {"prompts": ["CLAUDE.md"]},
     )
     (root / "CLAUDE.md").write_text(claude_md)
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    monkeypatch.delenv("FACTORY_CLAUDE_CHILD", raising=False)
-    human_resume(root, "T01", actor="alice", role="factory_admin", reason="reverted CLAUDE.md")
+    human_resume(root, "T01", token=_person(root), reason="reverted CLAUDE.md")
     done = run_loop(root, "T01", tk.config(shim))
     assert done.state == "done" and tk.events(root, res.loop_id)[-1]["detail"].get("recovered") is True
 

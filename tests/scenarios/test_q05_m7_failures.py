@@ -61,6 +61,7 @@ from mlops_factory.contracts.manifests import DataManifest, FileEntry, SourceRef
 from mlops_factory.contracts.pipeline_spec import digest_path
 from mlops_factory.control.budget import STOP_FLAG, Budget
 from mlops_factory.control.ledger import Ledger
+from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.orchestration import activities as act
 from mlops_factory.orchestration import runtime as rt
 from mlops_factory.orchestration import worker as wk
@@ -1473,6 +1474,13 @@ def console_stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ConsoleS
         finish_watchdog(base, watchdog)
 
 
+def _persons_env(root: Path, token: str) -> dict[str, str]:
+    """The environment of a person's `factory resume` (G05): their operator token, no agent session marker."""
+    markers = {var for var, _ in ENV_REFUSALS}
+    env = {k: v for k, v in os.environ.items() if k not in markers}
+    return {**env, "FACTORY_PROJECT_ROOT": str(root), "FACTORY_OPERATOR_TOKEN": token}
+
+
 def test_x30_console_refuses_bad_tokens_csrf_origin_and_oversized_writes_and_keeps_scripts_as_text(
     console_stack: ConsoleStack,
 ) -> None:
@@ -1570,7 +1578,7 @@ def test_x30_console_refuses_bad_tokens_csrf_origin_and_oversized_writes_and_kee
     out = subprocess.run(
         [sys.executable, "-m", "mlops_factory.cli.main", "resume", "--reason", "q05 reset"],
         cwd=c.project.root,
-        env={**os.environ, "FACTORY_PROJECT_ROOT": str(c.project.root)},
+        env=_persons_env(c.project.root, human),
         capture_output=True,
         text=True,
         timeout=300,
@@ -1614,7 +1622,7 @@ def test_x30_console_refuses_bad_tokens_csrf_origin_and_oversized_writes_and_kee
     out = subprocess.run(
         [sys.executable, "-m", "mlops_factory.cli.main", "resume", "--reason", "q05 recovery"],
         cwd=c.project.root,
-        env={**os.environ, "FACTORY_PROJECT_ROOT": str(c.project.root)},
+        env=_persons_env(c.project.root, human),
         capture_output=True,
         text=True,
         timeout=300,

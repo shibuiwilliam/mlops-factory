@@ -110,7 +110,7 @@ uv run factory tune report --request req-anomaly-tune-1 --reproduce
 ## 6. 中断・再開・取消
 
 - 中断（Ctrl-C）しても、台帳に記録された試行は残ります。同じ `--request` で `tune run` を実行すると続きから再開します。
-- 緊急停止（`uv run factory stop --reason "<理由>"`）は、探索の子プロセスを止め、状態を残します。このとき終了コードは 75 です。再開は `uv run factory resume --reason "<理由>"` の後に、同じ `--request` で `tune run` を実行します。
+- 緊急停止（`uv run factory stop --reason "<理由>"`）は、探索の子プロセスを止め、状態を残します。このとき終了コードは 75 です。再開は、人が `uv run factory resume --reason "<理由>"`（操作者 token が要ります）を実行した後に、同じ `--request` で `tune run` を実行します。
 - 止めた試行の状態は台帳に記録されます（`tune records` で確認）。学習は自動では再試行しません（[Temporal の運用手順](../runbooks/temporal.md)）。
 
 ## 7. 確認状況

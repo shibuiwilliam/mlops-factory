@@ -65,7 +65,7 @@ M7 で、XGBoost と LightGBM の候補も学習されます（`tabular` の依�
 - `verdict` が `pass` でも配備許可ではありません。`inconclusive` の主な理由は `threshold_pending`（閾値が人の決定待ち）です。
 - 比較候補が基準を**上回らなければ現状維持**です。この環境では `hgb`（AP 0.206）が基準（0.059）を大きく上回りましたが、レビュー上限と損失が人の決定待ちのため `inconclusive` で、permit は出ていません。
 
-**人が実行する（Claude Code に頼まない）**：受入評価は人が行います。`--actor` に自分の id を付けます（既定の `agent` のままにしないこと。`make acceptance` は `--actor` を渡さないため、人はこの形を使います）。
+**人が実行する（Claude Code に頼まない）**：受入評価は人が行います。自分の operator token（role は `model_operator` か `evaluation_owner`）を尋ねられます。記録の実行者は認証した actor の id で、`--actor` は省けます（付ける場合は認証した id と一致させます）。詳しくは[README §4.5](README.md#45-人の操作と-operator-token)。
 
 ```bash
 uv run factory acceptance --case fraud --candidate <基準のdigest> --request-id req-fraud-1 --actor <自分のid>
@@ -131,7 +131,7 @@ permit の発行と `release deploy` の手順は[README §5 ⑤⑥](README.md#5
 ## 6. 停止
 
 - `make demo` / `factory serve`：そのターミナルで Ctrl-C。
-- 工場全体：`make stop`。その後は `uv run factory resume --reason "<理由>"` で kill switch を解除します。
+- 工場全体：`make stop`。その後は人が `uv run factory resume --reason "<理由>"`（operator token が要る）で kill switch を解除します。
 - 異常終了のあと：`uv run factory reconcile`。
 
 ## 7. 削除

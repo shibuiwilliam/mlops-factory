@@ -6,7 +6,7 @@
 
 ```bash
 uv run --frozen factory stop --reason "<理由>"      # flagを立て、所有jobを停止
-uv run --frozen factory resume --actor operator     # 原因を確認してから解除（監査に残る）
+uv run --frozen factory resume --reason "<理由>"   # 原因を確認してから人が解除（操作者tokenで認証。監査に残る）
 ```
 
 `stop`は台帳のpid・プロセス開始時刻・job tokenが一致するプロセスだけにSIGTERM→猶予→SIGKILLを送る。一致しないものは`lost`にして**停止しない**（Mac再起動後のpid再利用や他案件のプロセスを守るため）。停止中は新しい予算予約を拒否する。

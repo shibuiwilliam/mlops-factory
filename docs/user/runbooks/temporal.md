@@ -137,7 +137,7 @@ uv run factory temporal workflow status <workflow_id>
 ### 5.11 kill switch（緊急停止）
 
 - `factory stop --reason "<理由>"` は、進行中の workflow を取り消し、状態を保存します（`stopped`）。ただし、`temporal start`・`temporal worker --detach` で常駐させた server と worker は止めません（記録 ○：C34）。それらは `temporal worker --stop` と `temporal stop` で止めます。
-- 再開は `factory resume --reason "<理由>"` の後に、同じ request で `temporal run` を実行します（cache hit の stage は再実行されません）。
+- 再開は、人が `factory resume --reason "<理由>"`（操作者 token が要ります）を実行した後に、同じ request で `temporal run` を実行します（cache hit の stage は再実行されません）。
 
 確認：5.1〜5.10 は ◎（13 件、2026-11-22 の evidence Q05 S1 13/13）。5.11 は ◎（J03 の S2）。（開発者向け：`tests/scenarios/test_q05_m7_failures.py`）
 

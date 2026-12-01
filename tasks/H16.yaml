@@ -5,7 +5,7 @@ title: M13〜M18の土台（milestoneの追加・planの検査・v1ガードの�
 milestone: M13
 depends_on:
 - K14
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

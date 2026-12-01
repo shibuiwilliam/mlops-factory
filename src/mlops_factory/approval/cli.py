@@ -4,6 +4,9 @@ Tokens are never command-line arguments (argv is visible to other processes and 
 history): an operation reads `FACTORY_OPERATOR_TOKEN` or asks for it with hidden input in a
 terminal. `actor-add` shows a new token once and only in an interactive terminal.
 
+`factory resume` and `factory acceptance` (`cli/main.py`) authenticate a person through
+`resume_command` and `authorize_acceptance` here (G05); the rules are in `approval.tokens`.
+
 The current release comes from the release records in the control ledger
 (`runtime.releases.provider`, S04); before a case's first release it is None, so permits are for a
 first release. `check_permit` compares with the real current release at deploy time, so a stale
@@ -13,7 +16,6 @@ value here can only lead to a refusal, never to a deploy.
 from __future__ import annotations
 
 import json
-import os
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -27,7 +29,6 @@ from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_roo
 if TYPE_CHECKING:  # the desk pulls in numpy and the lineage code: import it only when a command runs
     from .permits import PermitDesk
 
-TOKEN_ENV = "FACTORY_OPERATOR_TOKEN"  # noqa: S105 - the variable's name, not a token
 EXIT_FAIL, EXIT_BOUNDARY, EXIT_USAGE = 1, 3, 64
 
 permit_app = typer.Typer(no_args_is_help=True, help="human release permits and their revocation (G03)")
@@ -71,14 +72,65 @@ def _desk(paths: FactoryPaths, tracking_uri: str | None = None) -> PermitDesk:
     )
 
 
-def _token() -> str | None:
-    if token := os.environ.get(TOKEN_ENV):
-        return token
-    if not sys.stdin.isatty():
-        typer.echo(f"set {TOKEN_ENV} or run in a terminal to type the operator token", err=True)
-        raise typer.Exit(EXIT_USAGE)
-    value: str = typer.prompt("operator token", hide_input=True)
-    return value
+def _token() -> str:
+    from .tokens import OperationRefused, read_operator_token
+
+    try:
+        return read_operator_token()
+    except OperationRefused as exc:
+        typer.echo(exc.message, err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+@contextmanager
+def _operation_errors() -> Iterator[None]:
+    """A refused operation of a person prints its reason (never a token); exit 1, or 64 without a token."""
+    from .tokens import OperationRefused
+
+    try:
+        yield
+    except OperationRefused as exc:
+        typer.echo(json.dumps({"error": exc.code, "reasons": [exc.message]}, ensure_ascii=False), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+
+def resume_command(paths: FactoryPaths, *, actor: str | None, reason: str) -> None:
+    """`factory resume`: a person clears the kill switch; the ledger records the authenticated actor."""
+    from mlops_factory.control.budget import STOP_FLAG, Budget
+    from mlops_factory.control.ledger import Ledger
+
+    from .tokens import TOKEN_LIKE, HumanOperation, OperationRefused, authorize_human, read_operator_token
+
+    with _operation_errors():
+        if TOKEN_LIKE.search(reason):
+            raise OperationRefused("reason_refused", "the reason looks like a token; it was not recorded")
+        who = authorize_human(
+            paths,
+            HumanOperation.resume,
+            read_operator_token,
+            claimed_actor=actor,
+            subject=STOP_FLAG,
+            detail={"reason": reason},
+        )
+    with Ledger(paths.control_db) as led:
+        Budget(led).set_flag(STOP_FLAG, "0", actor=who.actor_id, reason=reason)
+    typer.echo(f"kill switch cleared by {who.actor_id} ({who.role.value})")
+
+
+def authorize_acceptance(paths: FactoryPaths, *, actor: str | None, candidate: str, request_id: str) -> str:
+    """`factory acceptance`: the id of the authenticated person, to be recorded as the evaluation's actor."""
+    from .tokens import HumanOperation, authorize_human, read_operator_token
+
+    with _operation_errors():
+        who = authorize_human(
+            paths,
+            HumanOperation.acceptance,
+            read_operator_token,
+            claimed_actor=actor,
+            subject=candidate,
+            detail={"request_id": request_id},
+        )
+    return who.actor_id
 
 
 @contextmanager
@@ -106,22 +158,43 @@ def actor_add(
         str, typer.Option("--role", help="model_operator | business_owner | ... | agent | service")
     ],
 ) -> None:
-    """Create or rotate one actor's token (shown once, interactive terminal only)."""
+    """Create or rotate one actor's token (shown once, interactive terminal only).
+
+    Needs a registered person's operator token. Only when no token is registered at all, a confirmation in
+    the terminal is enough and the actor must be a person. Refused inside an agent session; audited."""
     from mlops_factory.contracts.base import Role
 
-    from .tokens import register_actor
+    from .tokens import HumanOperation, add_actor, read_operator_token, refuse_agent_session
 
+    paths = _paths()
+    with _operation_errors():
+        refuse_agent_session(paths, HumanOperation.actor_add, subject=actor_id)
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         typer.echo("actor-add shows a token once and needs an interactive terminal", err=True)
         raise typer.Exit(EXIT_USAGE)
     try:
         r = Role(role)
-    except ValueError as exc:
-        typer.echo(f"unknown role {role!r}", err=True)
+    except ValueError as exc:  # the value is not repeated: it may be a token pasted into the wrong option
+        typer.echo(f"unknown role; one of {', '.join(x.value for x in Role)}", err=True)
         raise typer.Exit(EXIT_USAGE) from exc
-    paths = _paths()
-    typer.confirm(f"create a new token for {actor_id} ({r.value})? an existing one stops working", abort=True)
-    token = register_actor(paths, actor_id, r)
+
+    def confirm(bootstrap: bool) -> bool:
+        first = "no operator token is registered yet; this is the first registration. " if bootstrap else ""
+        question = f"{first}create a new token for {actor_id} ({r.value})? an existing one stops working"
+        try:
+            return typer.confirm(question, abort=False)  # a "no" is refused and recorded by `add_actor`
+        except typer.Abort:  # Ctrl-C or the end of the input at the question: not confirmed
+            return False
+
+    with _operation_errors():
+        token = add_actor(
+            paths,
+            actor_id,
+            r,
+            token=read_operator_token,
+            confirm=confirm,
+            warn=lambda message: typer.echo(message, err=True),
+        )
     typer.echo(f"token for {actor_id} ({r.value}), shown once; keep it outside the project:\n{token}")
 
 

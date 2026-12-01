@@ -13,7 +13,7 @@ import dataclasses
 import hashlib
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, get_args
@@ -22,7 +22,9 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
+from mlops_factory.approval.tokens import register_actor
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_file
+from mlops_factory.contracts.base import Role
 from mlops_factory.contracts.contracts import DataContract, EvaluationContract
 from mlops_factory.contracts.manifests import EvaluationReport, FailureClass, MetricResult
 from mlops_factory.contracts.registry import load_document
@@ -62,6 +64,7 @@ from mlops_factory.harness.failures import (
 from mlops_factory.interfaces.evaluation import GateResult, save_report
 from mlops_factory.loops import store
 from mlops_factory.loops.dev import DevLoopResult, run_loop
+from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.testing.kits import loops as tk
 
@@ -72,6 +75,15 @@ NO_HOOKS = json.dumps({"permissions": {"allow": ["Bash(*)"]}, "hooks": {}}) + "\
 
 
 # --------------------------------------------------------------------------- helpers
+
+
+@pytest.fixture(autouse=True)
+def _outside_agent_sessions() -> Iterator[None]:
+    """A person's decisions refuse inside an agent session (G05); the tests may run in one."""
+    with pytest.MonkeyPatch.context() as outside:  # its own: a test's `monkeypatch.undo()` keeps it
+        for var, _ in ENV_REFUSALS:
+            outside.delenv(var, raising=False)
+        yield
 
 
 def _loop(
@@ -913,12 +925,11 @@ def test_review3_human_free_text_never_enters_a_trace(
     asks = [{"report": {"status": "needs_human", "summary": "unclear", "question": "which a?"}}]
     root, res, shim = _loop(tmp_path, asks)
     assert res.reason == "spec_unclear", res
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    monkeypatch.delenv("FACTORY_CLAUDE_CHILD", raising=False)
     texts = ["card:4111-1111-1111-1111", "sms:winner-claim-your-prize-call-555-0100-now"]
-    human_resume(root, "T01", actor="alice.smith", role="factory_admin", reason=texts[0])
+    alice = register_actor(FactoryPaths(root), "alice.smith", Role.factory_admin)
+    human_resume(root, "T01", token=alice, reason=texts[0])
     assert run_loop(root, "T01", tk.config(shim)).reason == "spec_unclear"  # asks again
-    abandon(root, "T01", actor="alice.smith", role="factory_admin", reason=texts[1])
+    abandon(root, "T01", token=alice, reason=texts[1])
     with Ledger(FactoryPaths(root).control_db) as led:
         trace = tr.TraceBuilder(task="T01").loop(led, str(res.loop_id)).build()
     text = canonical_bytes(trace.model_dump(mode="python")).decode()

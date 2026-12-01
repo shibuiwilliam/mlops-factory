@@ -153,11 +153,11 @@
 | Y35 | Data & Reports（/data）：データのmanifest・Data Card・Model Card・報告の状態 | [m12.md](m12.md) | done | Y34 | [Y35](../../../tasks/evidence/Y35.json) |
 | Y36 | Inferenceの補完（候補・release・backend別の内訳、job結果の要約、説明の状態） | [m12.md](m12.md) | done | Y35 | [Y36](../../../tasks/evidence/Y36.json) |
 | Y37 | Activity（/activity：全実行の時系列）とOverviewの追加 | [m12.md](m12.md) | done | Y36 | [Y37](../../../tasks/evidence/Y37.json) |
-| Y38 | M12のe2e・fixture project・security試験 | [m12.md](m12.md) | todo | Y37 |  |
-| K14 | M12の文書（console.md・設計17・README・MLOPS_FACTORY・ARCHITECTURE・DEVELOPMENT・quick-modeling.md） | [m12.md](m12.md) | todo | Y38 |  |
+| Y38 | M12のe2e・fixture project・security試験 | [m12.md](m12.md) | done | Y37 | [Y38](../../../tasks/evidence/Y38.json) |
+| K14 | M12の文書（console.md・設計17・README・MLOPS_FACTORY・ARCHITECTURE・DEVELOPMENT・quick-modeling.md） | [m12.md](m12.md) | done | Y38 | [K14](../../../tasks/evidence/K14.json) |
 | T12 | M12の全件回帰検査 | [m12.md](m12.md) | todo | H15、Y31、Y32、Y33、Y34、Y35、Y36、Y37、Y38、K14 |  |
-| H16 | M13〜M18の土台（milestoneの追加・planの検査・v1ガードの更新・ADR-0078〜0081・設計19・20） | [m13.md](m13.md) | todo | K14 |  |
-| G05 | 人の操作の認証（permit actor-add・resume・human-resume・abandon・acceptance）とagent実行の印の一般化 | [m13.md](m13.md) | todo | H16 |  |
+| H16 | M13〜M18の土台（milestoneの追加・planの検査・v1ガードの更新・ADR-0078〜0081・設計19・20） | [m13.md](m13.md) | done | K14 | [H16](../../../tasks/evidence/H16.json) |
+| G05 | 人の操作の認証（permit actor-add・resume・human-resume・abandon・acceptance）とagent実行の印の一般化 | [m13.md](m13.md) | done | H16 | [G05](../../../tasks/evidence/G05.json) |
 | I12 | 開発の待ち時間の測定の道具と、変更前の基準値 | [m13.md](m13.md) | todo | H16 |  |
 | I01 | Vitestのキャッシュと並列数の上限 | [m13.md](m13.md) | todo | I12 |  |
 | I02 | コンソールのbuildとブラウザの巡回を、1回の実行につき1回にする | [m13.md](m13.md) | todo | I01 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 149、todo 55
+集計：done 153、todo 51

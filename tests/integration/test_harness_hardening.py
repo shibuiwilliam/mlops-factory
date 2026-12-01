@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,9 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
+from mlops_factory.approval.tokens import register_actor
 from mlops_factory.canonical import digest_json
+from mlops_factory.contracts.base import Role
 from mlops_factory.harness.tasks import child_env, load_task
 from mlops_factory.loops import checks, protected
 from mlops_factory.loops.checks import DEFAULT_FAST_CHECKS, FastCheck
@@ -30,7 +33,9 @@ from mlops_factory.loops.dev import human_resume, run_loop
 from mlops_factory.loops.factory import controller, workspace
 from mlops_factory.loops.factory.cli import factory_loop_app
 from mlops_factory.loops.factory.controller import FactoryLoop, Refused
+from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.loops.store import LoopError
+from mlops_factory.paths import FactoryPaths
 from mlops_factory.snapshot import SCHEMA_VERSION, SnapshotRefused, take_snapshot
 from mlops_factory.testing.kits import loops as tk
 
@@ -50,6 +55,15 @@ IDENTITY = {
 
 
 NO_HOME = Path("/nonexistent-h08-home")
+
+
+@pytest.fixture(autouse=True)
+def _outside_agent_sessions() -> Iterator[None]:
+    """A person's decisions refuse inside an agent session (G05); the tests may run in one."""
+    with pytest.MonkeyPatch.context() as outside:  # its own: a test's `monkeypatch.undo()` keeps it
+        for var, _ in ENV_REFUSALS:
+            outside.delenv(var, raising=False)
+        yield
 
 
 def _plain_env(extra: dict[str, str] | None = None) -> dict[str, str]:
@@ -404,15 +418,14 @@ def test_git_control_files_are_protected_during_a_loop(
     assert "Edit(./.git/**)" in given["permissions"]["deny"]
     assert not sentinel.exists()
     # a human cannot continue on top of the change; once restored, the loop finishes without calling again
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    monkeypatch.delenv("FACTORY_CLAUDE_CHILD", raising=False)
+    alice = register_actor(FactoryPaths(root), "alice", Role.reviewer)
     with pytest.raises(LoopError, match="protected files differ"):
-        human_resume(root, "T01", actor="alice", role="reviewer", reason="looked at it")
+        human_resume(root, "T01", token=alice, reason="looked at it")
     if change == "config":
         (root / ".git" / "config").write_bytes(before)
     else:
         (root / key).unlink()
-    human_resume(root, "T01", actor="alice", role="reviewer", reason="restored the git control file")
+    human_resume(root, "T01", token=alice, reason="restored the git control file")
     done = run_loop(root, "T01", tk.config(shim))
     assert (done.state, done.loop_id, len(tk.calls(shim))) == ("done", res.loop_id, 1)
     assert not sentinel.exists()

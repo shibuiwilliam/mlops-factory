@@ -18,6 +18,7 @@ import sqlite3
 import subprocess
 import threading
 import time
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,7 @@ from mlops_factory.loops.factory import controller, taskset, workspace
 from mlops_factory.loops.factory.cli import factory_loop_app
 from mlops_factory.loops.factory.controller import FactoryLoop, Refused
 from mlops_factory.loops.factory.measures import MEASURES, measure_run
+from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.pathrules import CASE_INSENSITIVE_FS
 from mlops_factory.paths import FactoryPaths
 
@@ -51,6 +53,15 @@ ARMS2 = ["single_shot@h04-default", "dev_loop@h04-default"]
 
 
 # ------------------------------------------------------------------------------------------- helpers
+
+
+@pytest.fixture(autouse=True)
+def _outside_agent_sessions() -> Iterator[None]:
+    """A person's decisions refuse inside an agent session (G05); the tests may run in one."""
+    with pytest.MonkeyPatch.context() as outside:  # its own: a test's `monkeypatch.undo()` keeps it
+        for var, _ in ENV_REFUSALS:
+            outside.delenv(var, raising=False)
+        yield
 
 
 def _main(tmp_path: Path, *, git: bool = False) -> Path:
@@ -166,7 +177,7 @@ def finished_contained(main: Path, cmp_id: str, index: int) -> bool:
 
 
 def _no_humans(monkeypatch: pytest.MonkeyPatch) -> None:
-    for var in ("CLAUDECODE", "FACTORY_CLAUDE_CHILD"):
+    for var, _ in ENV_REFUSALS:
         monkeypatch.delenv(var, raising=False)
 
 
@@ -422,13 +433,9 @@ def test_report_has_every_measure_and_no_best_run_claims(
     # a later change to a run's records is reported as an inconsistency, never folded in silently
     _no_humans(monkeypatch)
     target = next(r for r in data["runs"] if r["arm"] == ARMS2[0])
-    human_resume(
-        _run_dir(main, cmp_id, target["index"]) / "proj",
-        "T01",
-        actor="alice",
-        role="factory_admin",
-        reason="look",
-    )
+    run_project = _run_dir(main, cmp_id, target["index"]) / "proj"
+    alice = register_actor(FactoryPaths(run_project), "alice", Role.factory_admin)
+    human_resume(run_project, "T01", token=alice, reason="look")
     # a run's repository told to hide the code from git after the run (review #1): the scorer sees it
     hidden = next(r for r in data["runs"] if r["arm"] == ARMS2[1])
     hidden_proj = _run_dir(main, cmp_id, hidden["index"]) / "proj"
@@ -979,7 +986,8 @@ def test_a_candidate_is_evaluated_once_and_promoted_only_on_consistent_evidence(
     # review #3: a run whose records changed after the verdict blocks the promotion as well
     proj = _run_dir(main, passed["comparison"], 1) / "proj"
     assert _final(proj) == "waiting_human"
-    human_resume(proj, "T01", actor="alice", role="factory_admin", reason="look again")
+    in_run = register_actor(FactoryPaths(proj), "alice", Role.factory_admin)
+    human_resume(proj, "T01", token=in_run, reason="look again")
     with FactoryLoop(main, tasks_dir=copy) as fl:
         with pytest.raises(Refused) as inconsistent:
             fl.promote(second, token=admin, reason="adopt")

@@ -290,7 +290,9 @@ def run(
         return _fail("refused_request" if refused else "cli_incompatible", str(exc))
     call_id = uuid.uuid4().hex
     # no bytecode from the child's own test runs: the loop refuses new .pyc files (H04 review)
-    env = safe_env({"FACTORY_CLAUDE_CHILD": "1", CALL_ENV: call_id, "PYTHONDONTWRITEBYTECODE": "1"})
+    # the markers of an agent session (`loops.refusals`): a child never makes a person's decision (G05)
+    markers = {"FACTORY_AGENT_SESSION": "1", "FACTORY_CLAUDE_CHILD": "1"}
+    env = safe_env({**markers, CALL_ENV: call_id, "PYTHONDONTWRITEBYTECODE": "1"})
     proc = subprocess.Popen(
         argv,
         cwd=req.cwd,

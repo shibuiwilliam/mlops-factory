@@ -189,7 +189,7 @@ flowchart TD
 
 | 状態 | 再開 |
 |---|---|
-| 停止（`stopped`）またはクラッシュした実行 | 続けます。完了した手順は飛ばします。停止の原因の kill switch は、人が解除してから再開します（`uv run factory resume --reason "<理由>"`） |
+| 停止（`stopped`）またはクラッシュした実行 | 続けます。完了した手順は飛ばします。停止の原因の kill switch は、人が解除してから再開します（`uv run factory resume --reason "<理由>"`。操作者 token が要ります） |
 | 成功した実行（`succeeded`） | 続けません。保存した結果をそのまま返します（終了 0） |
 | 失敗した実行（`failed`） | 続けません（終了 1、`not_resumable`）。新しい実行を始めてください |
 | 版やライブラリの版が変わった実行 | 続けません（終了 1、`code_changed`）。新しい実行を始めてください |

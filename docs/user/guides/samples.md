@@ -58,7 +58,7 @@ make demo CASE=anomaly PROFILE=lite
 
 - 待機中は、8200（review の画面）と 5001（MLflow）が応答します。router（8000）と推論の worker（8101）は起動しません。
 - **これは仕様で、故障ではありません。** permit（人の承認）が無いので、配備せずに待ちます。承認なしに配備されないことを、ここで確かめられます。
-- 止めるには、Ctrl-C を押します（終了コード 75）。または `make stop` を実行します（`factory stop` と同じ呼出し。○）。止めたあとは、`uv run factory resume --reason "<理由>"` で kill switch を解除します。○
+- 止めるには、Ctrl-C を押します（終了コード 75）。または `make stop` を実行します（`factory stop` と同じ呼出し。○）。止めたあとは、人が `uv run factory resume --reason "<理由>"`（操作者 token が要る）で kill switch を解除します。○
 - 人の承認と配備の手順（`permit issue`、`release deploy`、`rollback`）は、[運用の runbook](../runbooks/operations.md)にあります。M7 の記録では、まだ実行していません（△）。操作者の token の扱いは [README](../../../README.md#人の承認と操作者の-token) を見てください。
 
 ## 3. 結果の読み方
@@ -106,7 +106,7 @@ uv run factory explain local --candidate <digest> --input <record.json>
 
 - `verdict`（`pass`、`fail`、`inconclusive`）、`reason_codes`、指標と信頼区間が出ます。
 - `pass` は配備の許可ではありません。`threshold_pending` は、評価の閾値を人がまだ決めていないことを示します。
-- 受入評価の前提（code の固定、閾値、1 候補 1 回、`--actor`）は [README の受入評価について](../../../README.md#受入評価について先に読む) にまとめています。
+- 受入評価の前提（code の固定、閾値、1 候補 1 回、人の操作者 token）は [README の受入評価について](../../../README.md#受入評価について先に読む) にまとめています。
 - △ M7 の記録では、受入評価を実行していません。手順は[ケース別の手順書](cases/README.md)の「③ 受入評価」にあります。
 
 ### 3.6 探索の報告（`tune report`）
@@ -144,7 +144,7 @@ uv run factory tune report --request <id>
 | 14 | 予測（端末 B） | `curl -s -X POST http://127.0.0.1:8101/v1/predict -H 'content-type: application/json' -d @/tmp/req.json` | 0.02 秒 | ○ |
 | 15 | 説明（端末 B） | `curl -s -X POST http://127.0.0.1:8101/v1/explain -H 'content-type: application/json' -d @/tmp/req.json` | 約 2 秒 | ○ |
 | 16 | 配備の入口（permit が無い） | `make demo CASE=anomaly PROFILE=lite` | 約 20 秒で待機 | ○ |
-| 17 | 停止 | 端末 A で Ctrl-C。`make demo` を動かしていたら `make stop` と `uv run factory resume --reason "<理由>"` | 2 秒 | ○ |
+| 17 | 停止 | 端末 A で Ctrl-C。`make demo` を動かしていたら `make stop` と、人の `uv run factory resume --reason "<理由>"` | 2 秒 | ○ |
 
 - 手順 14 の `/tmp/req.json` は、`uv run --frozen python scripts/user/case_sample_request.py anomaly > /tmp/req.json` で作ります。
 - 手順 10 は、この記録では実行していません。受入評価は人の判断（閾値）と、候補の code の固定が要るため、結果は `inconclusive` になることがあります（想定どおりの結果です）。

@@ -942,7 +942,8 @@ def loop(
     """Run or resume one bounded Claude development loop (H04).
 
     Status, human decisions and abandoning: `python -m mlops_factory.loops.dev
-    status|human-resume|abandon TASK ...`."""
+    status|human-resume|abandon TASK ...`; the decisions need a person's operator token and are
+    refused inside an agent session (G05)."""
     from mlops_factory.loops.dev import main as loop_main
 
     _root()
@@ -986,17 +987,19 @@ def stop(
 
 @app.command()
 def resume(
-    actor: Annotated[str, typer.Option()] = "operator",
+    actor: Annotated[
+        str | None, typer.Option(help="optional label; must equal the authenticated actor")
+    ] = None,
     reason: Annotated[str, typer.Option()] = "operator resume",
 ) -> None:
-    """Clear the kill switch (operator action, audited)."""
-    from mlops_factory.control.budget import STOP_FLAG, Budget
-    from mlops_factory.control.ledger import Ledger
+    """Clear the kill switch: a person's operation (audited).
 
-    root = _root()
-    with Ledger(FactoryPaths(root).ensure().control_db) as led:
-        Budget(led).set_flag(STOP_FLAG, "0", actor=actor, reason=reason)
-    typer.echo("kill switch cleared")
+    The person's operator token (FACTORY_OPERATOR_TOKEN, or typed with hidden input; never an argument)
+    authenticates a registered human actor, which is what the ledger records. Refused inside an agent
+    session (G05). The console's resume is not authenticated (ADR-0073)."""
+    from mlops_factory.approval.cli import resume_command
+
+    resume_command(FactoryPaths(_root()).ensure(), actor=actor, reason=reason)
 
 
 @app.command()
@@ -1008,13 +1011,20 @@ def acceptance(
         typer.Option("--baseline", help="current model's candidate digest; omit for an initial baseline"),
     ] = None,
     case: Case = "anomaly",
-    actor: Annotated[str, typer.Option()] = "agent",
+    actor: Annotated[
+        str | None, typer.Option(help="optional label; must equal the authenticated actor")
+    ] = None,
 ) -> None:
-    """Acceptance evaluation of a frozen candidate (G02).
+    """Acceptance evaluation of a frozen candidate (G02): a person's operation.
+
+    The person's operator token (FACTORY_OPERATOR_TOKEN, or typed with hidden input; never an argument)
+    authenticates a human actor whose role may `evaluate` by the approval policy; that actor is what
+    the ledger records. Refused inside an agent session (G05).
 
     Prints the development-loop view only (verdict, reason codes, aggregate metrics; no rows or
     labels). The full report is stored under .factory/reports/evaluation/reports/. A pass is not a
-    release permit (G03). Refusals exit 1 with the reason code."""
+    release permit (G03). Refusals exit 1 with the reason code; exit 64 when no token can be given."""
+    from mlops_factory.approval.cli import authorize_acceptance
     from mlops_factory.evaluation.acceptance import evidence_problems, run_acceptance
     from mlops_factory.evaluation.intake import EvaluationRefused
     from mlops_factory.evaluation.report import refusal_view
@@ -1022,6 +1032,7 @@ def acceptance(
     from mlops_factory.lineage.freeze import load_candidate
 
     paths = FactoryPaths(_root()).ensure()
+    person = authorize_acceptance(paths, actor=actor, candidate=candidate, request_id=request_id)
     try:
         frozen_case = load_candidate(paths, candidate).case
     except (LineageError, ValueError):
@@ -1030,7 +1041,7 @@ def acceptance(
         typer.echo(f"candidate {candidate} is for case {frozen_case}, not {case}", err=True)
         raise typer.Exit(EXIT_USAGE)
     try:
-        result = run_acceptance(paths, candidate, request_id=request_id, baseline=baseline, actor=actor)
+        result = run_acceptance(paths, candidate, request_id=request_id, baseline=baseline, actor=person)
     except EvaluationRefused as exc:
         typer.echo(json.dumps(refusal_view(exc.reason, candidate=candidate), indent=2))
         typer.echo(f"acceptance refused ({exc.reason})", err=True)

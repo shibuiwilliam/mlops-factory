@@ -20,6 +20,13 @@ and the human gate is the ledger's append-only event log (`case_step` events `wa
 
 The steps are run by an injectable runner (`StepRunner`), so tests use fast fakes. `CommandRunner` runs
 the real commands (`make ...`) as child processes and reads their peak RSS from `wait4`.
+
+`acceptance` is a person's operation (G05): the command itself authenticates the person's operator token. The
+runner hands `FACTORY_OPERATOR_TOKEN` only to that step, and every child keeps the agent session markers of
+this process even when the given environment was filtered. Before the driver submits the step's job it asks
+the runner (`precondition`): inside an agent session, without a token or with a token that would be refused,
+nothing is started. The run reports `waiting_human` with the reason and records a `not_started` event: no job,
+no attempt used and no approval needed, so such calls never block the step.
 """
 
 from __future__ import annotations
@@ -38,10 +45,13 @@ from typing import Any, Literal
 
 import psutil
 
+from mlops_factory.approval.tokens import TOKEN_ENV, HumanOperation, OperationRefused, check_human
 from mlops_factory.canonical import digest_bytes
 from mlops_factory.contracts.base import CASES, Role
 from mlops_factory.control.budget import Budget
 from mlops_factory.control.ledger import Job, Ledger, LedgerError
+from mlops_factory.loops.refusals import agent_session_env, agent_session_marker
+from mlops_factory.paths import FactoryPaths
 
 STEPS: tuple[str, ...] = ("setup", "doctor", "fetch", "check", "demo", "acceptance")
 OPERATION = "report.case_step"
@@ -318,12 +328,27 @@ class CaseDriver:
                 return self._finish(case, step, "failed", f"{v.attempts} attempts used (cap {MAX_ATTEMPTS})")
             if step in self.approval_before and v.attempts == 0 and self._first_gate(case, step):
                 return self._finish(case, step, "waiting_human", "approval required before this step")
+            precondition = getattr(self.runner, "precondition", None)
+            if precondition is not None and (why := precondition(case, step)) is not None:
+                return self._not_started(case, step, why)
             outcome = self._attempt(case, step, v.attempts + 1)
             if outcome != "succeeded":
                 return self._finish(
                     case, step, "waiting_human" if outcome == "waiting_human" else "failed", ""
                 )
         return self.status(case)
+
+    def _not_started(self, case: str, step: str, why: str) -> CaseRun:
+        """A step whose precondition does not hold: nothing is submitted or run, and no attempt is used."""
+        self.ledger.record(
+            ENTITY, self._entity(case, step), "not_started", self.actor, reason=why[:300], step=step
+        )
+        views = tuple(self._view(case, s, repair=False) for s in self.steps)
+        todo = (
+            f"a person runs `{self._cmd(case)}` with the step's inputs and {TOKEN_ENV} set, outside an agent "
+            "session (nothing was started and no attempt was used)"
+        )
+        return CaseRun(case, self.profile, "waiting_human", views, f"{step}: {why}", todo)
 
     def _first_gate(self, case: str, step: str) -> bool:
         """True while the gate before `step` has no approval (records the wait once)."""
@@ -491,9 +516,37 @@ class CommandRunner:
     log_dir: Path
     env: Mapping[str, str] = field(default_factory=dict)
     service_steps: frozenset[str] = frozenset({"demo"})
+    human_steps: frozenset[str] = frozenset({"acceptance"})  # a person's operator token is needed (G05)
     timeout_seconds: float = 3600.0
     service_timeout_seconds: float = 900.0
     stop_grace_seconds: float = 30.0
+
+    def _child_env(self, step: str) -> dict[str, str]:
+        # a child never loses an agent session marker, even if the caller filtered the environment
+        env = {**self.env, **agent_session_env()}
+        if step not in self.human_steps:
+            env.pop(TOKEN_ENV, None)  # the person's token goes to no other step
+        return env
+
+    def _blocked(self, step: str) -> tuple[int, str] | None:
+        """(exit code, why) when a human step must not be started; nothing is run or recorded here."""
+        if step not in self.human_steps:
+            return None
+        env = self._child_env(step)
+        if (session := agent_session_marker(env)) is not None:
+            return 1, f"refused inside an agent session ({session}); a person runs it"
+        if not (token := env.get(TOKEN_ENV)):
+            return 64, f"a person's operator token is needed ({TOKEN_ENV}); a person runs it"
+        try:
+            check_human(FactoryPaths(self.root), HumanOperation.acceptance, token)
+        except OperationRefused as exc:
+            return 1, f"the operator token is refused ({exc.code}): {exc.message}; a person runs it"
+        return None
+
+    def precondition(self, case: str, step: str) -> str | None:
+        """Why the step cannot be started now, else None (asked by `CaseDriver` before it submits a job)."""
+        blocked = self._blocked(step)
+        return None if blocked is None else blocked[1]
 
     def __call__(self, case: str, step: str) -> StepResult:
         build = self.commands.get(step)
@@ -502,6 +555,9 @@ class CommandRunner:
             return StepResult(
                 64, 0.0, None, digest_bytes(b""), waiting_human=f"{step}: its input is not provided"
             )
+        if (blocked := self._blocked(step)) is not None:  # also when the runner is called on its own
+            return StepResult(blocked[0], 0.0, None, digest_bytes(b""), waiting_human=f"{step}: {blocked[1]}")
+        env = self._child_env(step)
         self.log_dir.mkdir(parents=True, exist_ok=True)
         log = self.log_dir / f"{case}-{step}-{uuid.uuid4().hex[:8]}.log"
         service = step in self.service_steps
@@ -512,7 +568,7 @@ class CommandRunner:
             proc = subprocess.Popen(
                 argv,
                 cwd=self.root,
-                env=dict(self.env),
+                env=env,
                 stdout=out,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,

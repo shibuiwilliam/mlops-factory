@@ -7,9 +7,10 @@ import { finish, settled } from "./m10checks";
 /**
  * Y38-S2: the screens M12 added or extended, in a REAL chromium against a real console process over the fixture project
  * with the M12 records (`e2efixture.add_m12_data`; ADR-0077, design 17 section 8). Every screen is opened and written to
- * `dom/m12-*.json` for the Python scan for canaries; numbers and times are checked in the console's formats; the links
- * lead to their screens; and no screen offers to start, permit or accept anything (nor does the browser send anything
- * but reads). Not shown: Firefox, WebKit, another operating system.
+ * `dom/m12-*.json` for the Python scan for canaries; each list screen's own tables hold the rows of planted records;
+ * numbers and times are checked in the console's formats; the links lead to their screens; and no screen offers to
+ * start, permit or accept anything (nor does the browser send anything but reads). Not shown: Firefox, WebKit, another
+ * operating system.
  *
  * Titles start with `(<point>)`; `tests/integration/test_y38_console_fixture_project.py` pins them.
  */
@@ -28,6 +29,70 @@ const DETAILS = [
 ] as const;
 const DATED = ["/quick", "/tracking", "/evaluations", "/development", "/data", "/activity"];
 const PER_KIND = 4;
+
+/** Ids of planted records (a test compares them with the fixture's). */
+const PLANTED = {
+  failedRun: "20261127-7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  loop: "exploop-req-y38-anomaly-1",
+  refusedReport: `sha256:${"f".repeat(64)}`,
+  batchJob: "bj-3333333333333333",
+};
+
+/** A row a screen must hold: in the table with this data attribute (its own table), matching `row` and holding `text`. */
+interface Row {
+  readonly table: string;
+  readonly row: string;
+  readonly text?: string;
+}
+
+const KINDS = ["quick", "pipeline", "tuning", "experiment_loop", "batch", "async_job", "case_run", "acceptance"];
+
+/** For each list screen, the rows of planted records its own tables must show. */
+const ROWS: Record<string, readonly Row[]> = {
+  "/quick": [{ table: "data-quick-runs", row: `[data-run='${PLANTED.failedRun}'][data-run-state='failed']` }],
+  "/tracking": [
+    { table: "data-tracking-experiments", row: "[data-experiment-id='1'][data-kind='case']", text: "anomaly" },
+    { table: "data-tracking-experiments", row: "[data-experiment-id='2'][data-kind='quick']" },
+  ],
+  "/evaluations": [
+    { table: "data-evaluation-reports", row: "[data-verdict='inconclusive'][data-integrity='verified']" },
+    { table: "data-evaluation-reports", row: `[data-report='${PLANTED.refusedReport}'][data-integrity='refused']` },
+    { table: "data-evaluation-intakes", row: "[data-intake-state='refused']", text: "candidate_unverified" },
+  ],
+  "/development": [{ table: "data-loops", row: `:has([data-resource-id='${PLANTED.loop}'])` }],
+  "/data": [
+    { table: "data-manifests", row: "[data-manifest='ai4i2020'][data-manifest-state='read']" },
+    { table: "data-manifests", row: "[data-manifest='sms-spam'][data-manifest-state='refused']" },
+    { table: "data-cards", row: "[data-card='model_card'][data-card-case='anomaly'][data-card-state='present']" },
+    { table: "data-case-runs='case_run'", row: "[data-run-case='anomaly'][data-run-profile='lite']" },
+  ],
+  "/inference": [
+    { table: "data-inference-groups='candidate'", row: "[data-group-case='anomaly'][data-provenance='live']" },
+    { table: "data-inference-jobs", row: "[data-job-kind='batch'][data-job-status='completed']" },
+    { table: "data-inference-explanations", row: "[data-explanation]", text: "unfaithful" },
+  ],
+  "/async-jobs": [
+    { table: "data-async-jobs", row: "[data-job-status='failed']", text: "invalid input" },
+    { table: "data-batch-jobs", row: `[data-job='${PLANTED.batchJob}'][data-job-status='completed']` },
+  ],
+  "/search": [{ table: "data-ranges", row: "", text: "train.hgb.max_iter" }],
+  "/activity": [
+    { table: "data-activity", row: `[data-kind='quick'][data-run='${PLANTED.failedRun}'][data-state='failed']` },
+    { table: "data-activity", row: `[data-kind='experiment_loop'][data-run='${PLANTED.loop}']` },
+    ...KINDS.map((kind) => ({ table: "data-activity", row: `[data-kind='${kind}'][data-run]` })),
+  ],
+};
+
+/** The wanted rows that are not in their table; a row of another table of the page does not count. */
+async function rowProblems(page: Page, where: string, wants: readonly Row[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const want of wants) {
+    const rows = page.locator(`main table[${want.table}] > tbody > tr${want.row}`);
+    const found = want.text === undefined ? rows : rows.filter({ hasText: want.text });
+    if ((await found.count()) === 0) out.push(`${where}: no row ${want.row} ${want.text ?? ""} in the table [${want.table}]`);
+  }
+  return out;
+}
 
 async function open(page: Page, href: string): Promise<void> {
   await page.goto(`/${href}`);
@@ -82,7 +147,11 @@ test("(1) every M12 screen opens with its records, its numbers rounded and its t
     const text = await visibleText(page);
     expect(formatProblems(text, href), href).toEqual([]);
     if (DATED.includes(route)) expect([...text.matchAll(FULL_TIME)].length, `${href}: no time`).toBeGreaterThan(0);
-    if (SCREENS.includes(route) && route !== "/") expect(await page.locator("main table tbody tr").count(), `${href}: no row`).toBeGreaterThan(0);
+    if (SCREENS.includes(route) && route !== "/") {
+      const wants = ROWS[route] ?? [];
+      expect(wants.length, `${href}: no row is named for this screen`).toBeGreaterThan(0);
+      await expect.poll(() => rowProblems(page, href, wants), { message: href }).toEqual([]);
+    }
     const long = page.locator("main .num[data-raw='0.6123456']");
     for (let i = 0; i < (await long.count()); i += 1) {
       await expect(long.nth(i), href).toHaveText("0.612");
@@ -161,4 +230,17 @@ test("(self) the control check fails on a start button, a form and an operations
     "<main><button data-info-chip='x'>?</button><button class='chart-toggle'>Show as table</button><nav class='pager'><button>Next</button></nav><select></select></main>",
   );
   expect(await controlProblems(page, "view")).toEqual([]);
+});
+
+test("(self) the row check passes only on a row of the named table that matches and holds the text", async ({ page }) => {
+  const wants = [{ table: "data-own", row: "[data-state='failed']", text: "planted" }];
+  // the record is in another table; the own table holds the text in a row of another state, and the state without it
+  await page.setContent(
+    "<main><table data-other><tbody><tr data-state='failed'><td>planted</td></tr></tbody></table>" +
+      "<table data-own><thead><tr data-state='failed'><th>planted</th></tr></thead>" +
+      "<tbody><tr data-state='done'><td>planted</td></tr><tr data-state='failed'><td>other</td></tr></tbody></table></main>",
+  );
+  expect(await rowProblems(page, "broken", wants)).toHaveLength(1);
+  await page.setContent("<main><table data-own><tbody><tr data-state='failed'><td>planted</td></tr></tbody></table></main>");
+  expect(await rowProblems(page, "own", wants)).toEqual([]);
 });

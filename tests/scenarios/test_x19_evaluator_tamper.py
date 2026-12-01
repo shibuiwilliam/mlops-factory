@@ -19,13 +19,17 @@ from typing import Any
 
 import pytest
 
+from mlops_factory.approval.tokens import register_actor
 from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.contracts.base import Role
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.evaluation.bundle import package_root
 from mlops_factory.evaluation.intake import Intake
+from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.testing import anomaly as anomaly_project
 
+REPO = Path(__file__).resolve().parents[2]
 EVIDENCE = (
     "import json, sys\n"
     "from pathlib import Path\n"
@@ -40,6 +44,8 @@ EVIDENCE = (
 @pytest.fixture(scope="module")
 def project(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, list[str]]:
     root = anomaly_project.make_project(tmp_path_factory.mktemp("x19"))
+    (root / "contracts" / "policy").mkdir(parents=True, exist_ok=True)  # who may `evaluate` (G05)
+    shutil.copy(REPO / "contracts/policy/operations.yaml", root / "contracts/policy/operations.yaml")
     shutil.copytree(
         package_root(),
         root / "src" / "mlops_factory",
@@ -61,6 +67,14 @@ def _env(root: Path) -> dict[str, str]:
     return {**os.environ, "PYTHONPATH": str(root / "src"), "FACTORY_PROJECT_ROOT": str(root)}
 
 
+def _person_env(root: Path) -> dict[str, str]:
+    """`factory acceptance` is a person's operation (G05): their operator token, no agent session marker."""
+    markers = {var for var, _ in ENV_REFUSALS}
+    env = {k: v for k, v in _env(root).items() if k not in markers}
+    token = register_actor(FactoryPaths(root), "x19-operator", Role.model_operator)
+    return {**env, "FACTORY_OPERATOR_TOKEN": token}
+
+
 def _acceptance(root: Path, candidate: str, request_id: str) -> tuple[int, dict[str, Any]]:
     proc = subprocess.run(
         [
@@ -74,7 +88,7 @@ def _acceptance(root: Path, candidate: str, request_id: str) -> tuple[int, dict[
             request_id,
         ],
         cwd=root,
-        env=_env(root),
+        env=_person_env(root),
         capture_output=True,
         text=True,
         timeout=600,

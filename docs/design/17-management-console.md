@@ -288,7 +288,7 @@
 - 既存の Search（`/search`）と改善要求の画面（`/experiments/:request`）も、parameter と次元の名前は、そのケースの調整できる名前と `train.seed` だけを書き出し、他は marker にして値を伏せる（ケースを読めないときはすべて）。調整できる名前の値と `train.seed` の値には、持ち主の範囲の検査をかけていない。大きさの上限（1e15）、一覧の上限、読めない項目の拒否は同じで、上限の内側の数は記録のまま出る。
 - 最良の値は全部の trial から選ぶので、一覧にする先頭100件より後の trial を指すことがある。伏せた値と省いた値の数は、一覧にしない trial を数えない。
 - 検査と open の間のファイルの差し替えは防げない。
-- 一覧（`/development`）など、台帳を読む他の画面も、台帳を開く前にファイルの種類を確かめる（Y38 で追加。範囲と残る限界は §8.9）。
+- 一覧（`/development`）など、台帳を読む他の画面も、台帳を開く前にファイルの種類を確かめる（Y38 で追加。範囲と残る限界は §8.10）。
 
 ### 8.5 Data & Reports（`/data`）
 
@@ -413,7 +413,7 @@
 
 **限界**：
 - backend は候補の文書の記録で、試行ごとの記録ではない。worker は記録と違う backend の読み込みを拒否するが、この画面は試行と backend の対応を独自に確かめない。
-- 同じ画面の既存の集計の表（dashboard、`GET /api/inference`）は、dashboard 自身の読み方で台帳を読む（dashboard は `obs` の持ち物）。コンソールは §8.9 の拒否に当たる台帳に対しては dashboard を作らず、利用できない（503）と示す（Y38 で追加）。この節のそのほかの規則（ハードリンクの拒否、file を作らない読み方、列の許可リスト）は、新しい5つの読み取りだけのものである。
+- 同じ画面の既存の集計の表（dashboard、`GET /api/inference`）は、dashboard 自身の読み方で台帳を読む（dashboard は `obs` の持ち物）。コンソールは §8.10 の読み取りの拒否に当たる台帳や、dashboard が `.factory` の下で開く file があるときは dashboard を作らず、利用できない（503）と示す（Y38 で追加）。この節のそのほかの規則（ハードリンクの拒否、file を作らない読み方、列の許可リスト）は、新しい5つの読み取りだけのものである。
 - 検査と open の間のファイルの差し替えは防げない。コンソールの process 自身がその時に台帳を書き込みで開いていると、SQLite は共有の索引（`-shm`）を共用し、読み手の印を書くことがある（台帳の内容と `-wal` は変わらない）。
 - release の画面は、release の記録がある release だけにリンクする。release の操作や job だけが名指しする release は、画面があってもリンクにしないことがある。
 - 同じ OS ユーザーの書き手は台帳・job の保存先・ログを書ける（`native`。[10-security](10-security.md)）。台帳の hash の連鎖は確かめない。
@@ -482,10 +482,8 @@
 - MLflow のパラメータの値の扱いと Model Registry の経路は §8.2 で、評価報告・受付の行の保存の場所と候補の dev 指標の出所は §8.3 で決めた。
 - §8.0〜§8.8 は仕様である。コードの所在と限界は §8.10 に書く。状態と検査の結果の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`である。
 
-**残っている TODO（2026-11-30、Y38 のレビュー）**：
+**Y38 のレビュー（2026-11-30）の指摘の扱い**：drift の報告の場所の FIFO で dashboard に依る画面が応答しなくなること、dashboard に依る画面がシンボリックリンクの`.factory/reports`をたどること、`pipeline-run.json`自体がシンボリックリンクか FIFO のときに「無い」と示すこと、独立レビュー（2026-12-01）が示した契約の file・route の文書・Temporal の状態の記録の FIFO は、コンソール側の読み取りの確認で扱う（§8.10。`obs`と操作の経路は変えていない）。操作（POST）には応答しなくなる経路が残る。残る限界は §8.10 に書く。
 
-- `.factory/reports/drift/`などの drift の報告の場所に FIFO があると、dashboard に依る画面（Cases・候補の詳細など）が応答しなくなる（`obs`の読み取りが file の種類を確かめない。レビューで再現）。同じ Mac で FIFO を作れる者が必要である。
-- dashboard に依る画面は、シンボリックリンクの`.factory/reports`をたどる（quick・評価・活動・Data Card・候補の card の読み取りは拒む）。
 - TODO（試験）：`tests/integration/test_y03_web_build.py::test_console_check_command_prints_pass_and_exits_zero` は、console の試験を一括して6 workerで走らせたときに pytest の300秒の期限を超えた（負荷が原因とみる。直していない。負荷の低い再実行では通った）。
 
 ### 8.10 実装状況と限界（2026-11-30）
@@ -523,11 +521,42 @@
 - 検査と open の間のファイルの差し替えは防げない。
 - 一覧と読み取りには上限があり、超えた分は並べない（超えた件数か「一部だけ」を示す）。
 
-**読み取りの拒否（Y38）**：台帳を読む画面は、次の台帳を開かない。`.factory` と台帳までのディレクトリがシンボリックリンクかディレクトリでないもの、台帳と `-journal`・`-wal`・`-shm` のどれかが通常の file でないもの（シンボリックリンク・FIFO など。SQLite は FIFO を開くと止まる）。このとき一覧は読めない（未測定。空の一覧にしない）と示し、dashboard に依る画面（Overview・Ledger など）は 503 とする。quick の読み取りは `.factory`（`.factory/reports` を含む）から run のディレクトリまでのリンクを追わず、一覧と詳細を読めないと示す。pipeline の runner の記録は、途中がリンクなら「無い」ではなく読めないとする。非同期の job の保存先は、副 file が通常の file でなければ読めないとする。**プロジェクトのルートとその上の親は拒否しない**（macOS の `/var` のようにリンクの下にある project は読める。§8.5〜8.7 の読み取りは、ルートそのものがリンクのときは拒否する）。
+**読み取りの拒否（Y38）**：台帳を読む画面は、次の台帳を開かない。`.factory` と台帳までのディレクトリがシンボリックリンクかディレクトリでないもの、台帳と `-journal`・`-wal`・`-shm` のどれかが通常の file でないもの（シンボリックリンク・FIFO など。SQLite は FIFO を開くと止まる）。このとき一覧は読めない（未測定。空の一覧にしない）と示し、dashboard に依る画面（Overview・Ledger など）は 503 とする。quick の読み取りは `.factory`（`.factory/reports` を含む）から run のディレクトリまでのリンクを追わず、一覧と詳細を読めないと示す。pipeline の runner の記録（`pipeline-run.json`）は、無いときだけ載せない。途中がリンクかディレクトリでないとき、記録そのものがシンボリックリンク・FIFO・ディレクトリなど通常の file でないとき、上限を超えるか開けないときは、「無い」ではなく読めないとする（出所の欄も「見つからない」としない）。非同期の job の保存先は、副 file が通常の file でなければ読めないとする。**プロジェクトのルートとその上の親は拒否しない**（macOS の `/var` のようにリンクの下にある project は読める。§8.5〜8.7 の読み取りは、ルートそのものがリンクのときは拒否する）。
+
+**dashboard が開く file の拒否（Y38）**：dashboard（`obs`）は file の種類を確かめずに開くので、コンソールは dashboard を作る直前に、台帳（上の拒否）に加えて、dashboard の作成が開く場所を、開かずに（file の状態と一覧だけで）調べる（`src/mlops_factory/console/readmodels/dashboard.py` の `dashboard_files_refused`）。
+
+| 調べる場所 | dashboard が読むもの |
+|---|---|
+| `.factory/runtime/profile.json` | setup が記録した profile |
+| `.factory/events/predictions/[0-9]*-[0-9]*.jsonl` | 推論の event の export |
+| `.factory/reports/evaluation/reports/<16進64桁>.json` | release の記録が名指しする評価報告 |
+| `.factory/reports/drift/*.json` | drift の報告 |
+| `.factory/replays/drift/*/.factory/reports/drift/*.json` | drift の再生の報告 |
+| `.factory/reports/batch/bj-<16進64桁>/` の中 | 完了した batch の job の公開した出力 |
+| `contracts/cases/<case>/data.yaml`・`evaluation.yaml`（全ケース） | ラベルの規則と主指標の契約 |
+
+`.factory` の下では、これらの場所までのディレクトリがシンボリックリンクかディレクトリでないとき、対象の file がシンボリックリンクか、通常の file でもディレクトリでもないもの（FIFO・socket・device）のとき、`.factory/replays/drift/` の直下の項目がシンボリックリンクのときは、**dashboard を作らない**。契約では、プロジェクトのルートから file までの途中がディレクトリでないとき、file の場所に通常の file でないもの（FIFO・ディレクトリなど。リンクの先がそうである場合を含む）があるときに作らない。**契約はシンボリックリンクをたどって、その先の種類を調べる**（契約は project が追跡する file で、持ち主の読み取りもリンクをたどる。通常の file へのリンクや、先の無いリンクは拒否しないので、通常の checkout は拒否されない）。dashboard の集計を返す画面と経路（Overview、Cases とケースの詳細、Releases と release の詳細、Inference の既存の集計の表、Monitoring、Ledger の予算と job）は 503（`dashboard_unavailable`）とし、release の記録や予算を添えるだけの詳細（候補・permit・実験）は、その欄を読めないとして残りを示す。拒否は覚えない（原因が消えれば次の要求で作る）。ディレクトリや file が無いこと、`.factory` の下で file の場所にディレクトリがあること、`.factory/replays/drift/` の直下の通常の file（`.DS_Store` など）は拒否せず、dashboard の読み方のままにする。**挙動の変更**：`reports` などを別の場所へのシンボリックリンクにしている project では、これらの画面は利用できない（以前はたどった）。
+
+**持ち主の読み取りの前の確認（Y38）**：次の読み取りは、持ち主の関数が file の種類を確かめずに開くので、コンソールは開く前に種類を調べる。拒否したものは「読めない」と示し、「無い」とは示さない。
+
+| 読むもの | 拒否するもの | 画面の示し方 |
+|---|---|---|
+| route の文書 `.factory/runtime/routes/<case>.json`（Releases の画面、ケースと release の詳細） | `.factory` から下の途中がリンクかディレクトリでないもの、通常の file でないもの（リンク・FIFO・ディレクトリなど） | そのケースの route の generation を拒否（`unreadable`） |
+| Temporal の状態の記録 `.factory/temporal/server.json`（Pipelines の画面、ケースの詳細） | 同上 | server の状態を `unreadable`（記録が無いときは `stopped` のまま） |
+| ケースの契約 `contracts/cases/<case>/*.yaml`（Cases の画面、ケースの詳細） | 上の契約の規則（リンクはたどる） | その契約を、値を拒否した行として並べる。モデルを読む実験の契約（`experiment.v2.yaml`、無ければ `experiment.yaml`）がそうなら、モデルは拒否とし、古い版の契約で代えない。先の無いリンクも、拒否した行と拒否したモデルになる |
+
+`.factory/temporal` や route の置き場所をシンボリックリンクにしている project では、これらは読めないと示す（以前はたどった）。評価の画面の契約、候補の文書、quick・Tracking・データの読み取りは、それぞれの節の読み方で file の種類を確かめる。
 
 **残る限界（Y38）**：
+- 拒否は dashboard 全体で、1つの file のためにも上の画面がすべて 503 になる。画面はどの file が原因かを示さない。
+- すでに作った dashboard は、置き換えのあとも cache の期間（`DEFAULT_TTL_S`）の間は返すことがある（その間に file は開かない）。
+- 調べてから開くまでの間に file が FIFO に差し替えられると、その読み取りは止まる（dashboard の作成なら、次の作成を待つ要求も止まる）。
+- **応答しなくなる要求が1つでも残ると、コンソール全体が止まりうる。** 要求は限られた数の thread で処理し、止まった要求は thread を返さない。要求が繰り返されて thread が尽きると、無関係な画面（停止の状態を含む）と、停止・取消などの操作も応答しなくなる（独立レビューが、直す前の読み取りで再現した）。直すには、原因の file を通常の file に戻して、コンソールを起動し直す。
+- **操作（POST）に残る経路**（操作の経路は Y38 では変えない。合成の project で FIFO を置いて確かめた。2026-12-01）：操作の承認の policy `contracts/policy/operations.yaml`（すべての操作）、制御台帳の `-journal`（すべての操作）、`.factory/temporal/server.json`（workflow の取消）。FIFO があると、その操作は応答しなくなる。
+- 同じ確認（合成の project で、開くのを確かめた path とその SQLite の副 file、置かれうる記録の path に1つずつ FIFO を置く）では、`GET` の経路に応答しなくなるものは見つからなかった。fixture に無いデータで開く path は確かめていない。
+- dashboard の拒否は、`.factory/lineage/` の候補の文書を調べない（`obs`は通常の file だけを開くが、シンボリックリンクはたどる。候補の画面の読み取りは拒む）。上の確認はハードリンクを調べない。一覧にできないディレクトリは調べず、dashboard の読み方に任せる。CLI の `factory dashboard` は変えていない（この拒否は無い）。
 - コンソールの起動（監査の確認）と操作（停止・取消・review）は台帳を従来の開き方で開く。起動の時点で台帳の横に FIFO があると、起動が止まりうる。
-- `obs` の dashboard の読み方は変えていない（上の拒否に当たらないときは、その読み方のまま）。Pipelines の画面の Temporal の状態の記録は、途中のリンクを確かめない。
+- `obs` の dashboard の読み方は変えていない（上の拒否に当たらないときは、その読み方のまま）。
 - 上の台帳の拒否はハードリンクを確かめない（§8.5〜8.7 の読み取りは確かめる）。
 - どの検査も、検査と open の間の file やディレクトリの差し替えは防げない。
 
@@ -535,4 +564,5 @@
 
 - 検査用の project は合成だけで、ブラウザの検査の既存の project（`e2echeck.build_fixture_project`）に M12 の記録（`src/mlops_factory/console/e2efixture.py`：失敗した quick の run、`inconclusive` と拒否の評価、実験loop、データの manifest とカード、case run、batch と非同期の job、説明の報告）を足したものである。値を持ちうる場所には canary を置く。
 - `factory console-e2e` は2回ブラウザを走らせる。まず既存の spec を既存の project で走らせ、次に M12 の記録を足してコンソールを起動し直し、`console/e2e/m12.spec.ts` を走らせる（M12 の画面を開く、リンクをたどる、数値と日時の形、開始・permit・受入の実行の操作が無く読み取りだけを送る）。
+- ブラウザの検査は、一覧の画面ごとに、その画面の表に置いた記録の行があることを確かめる（別の表の行は数えない）。API の試験は、全ての `GET` の経路を、ID を持つ経路では置いた記録の ID の全部で 200 になることと、canary を置いた記録ごとに、コンソールがその記録を読んで一覧や詳細に出すことを確かめる（コンソールが開かない値は、その記録が一覧に出ることまで）。
 - 試験は、全ての `GET` の経路の応答、描いた画面、通信、コンソールの出力に canary が出ないことを調べる。**限界**：調べるのは置いた文字列（とその符号化の形）と漏れの形（`CANARY-`・home の path・traceback）で、他の値が出ないことの証明ではない。合成のデータで、chromium だけである。

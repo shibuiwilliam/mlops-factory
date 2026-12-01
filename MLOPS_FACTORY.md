@@ -181,17 +181,17 @@ flowchart TB
 
 固定した候補を、**あらかじめ定めた基準で**評価する段階です。評価器は、保存された予測から指標を計算し直します。候補が自分で申告した値は使いません。
 
-- **人が実行します。** 運用の決まりで、Claude Code には頼みません。この CLI の経路（`factory acceptance`）では、`evaluate` の policy による役割の検査は行われていません。`--actor` は記録上の名前で、認証はされません。既定の実行者は `agent` と記録されるため、人は `--actor <自分のid>` を必ず付けて、記録上の実行者名を人の id にします。
+- **人が実行します。** Claude Code には頼みません。`factory acceptance` は、人の操作者 token で認証し、承認 policy の `evaluate` の人の役割（`model_operator`・`evaluation_owner`）を持つ人の主体だけを受け付けます。agent のセッションの中では拒否します。記録の実行者は、認証した人の id です。同じ Mac ユーザーの agent が token を読める場合は、防げません。
 - 判定は、`pass`（基準を満たした）、`fail`（満たさなかった）、`inconclusive`（判定に必要な根拠が足りない）のどれかです。`inconclusive` は、閾値が決まっていないときや、標本が少ないときにも出ます。
 - 合格は**配備の許可ではありません。** 次の段階で人が判断します。
 - 補助の CLI（人が実行する）。基準を、baseline なしで評価します。
 
 ```bash
-uv run factory acceptance --case <case> --candidate <基準のdigest> --request-id req-<case>-1 --actor <自分のid>
-uv run factory acceptance --case <case> --candidate <候補のdigest> --request-id req-<case>-1 --baseline <基準のdigest> --actor <自分のid>
+uv run factory acceptance --case <case> --candidate <基準のdigest> --request-id req-<case>-1
+uv run factory acceptance --case <case> --candidate <候補のdigest> --request-id req-<case>-1 --baseline <基準のdigest>
 ```
 
-- 下のコマンドは、比較候補を基準と並べて評価します。`make acceptance` は `--actor` を渡さないため、この形のコマンドを使ってください。
+- 下のコマンドは、比較候補を基準と並べて評価します。実行すると、操作者 token の入力を求めます（環境変数 `FACTORY_OPERATOR_TOKEN` でも渡せます。引数には書きません）。
 - 出力は判定、理由コード、集計した指標だけで、行やラベルは含みません。
 
 Claude Code に読んでもらう（判定の要約だけ）のは構いません。
@@ -249,7 +249,7 @@ CLI（`make` と `uv run factory …`）は、次の三つの役割を持ちま�
 
 1. **Claude Code が裏で呼ぶ、決定的な実行の正本**です。依頼の結果は、CLI の終了コードと要約で報告されます。
 2. **Claude Code を使わない人と、自動化の入口**です。
-3. **人が自分で行う作業の入口**です。permit の発行と失効、操作者の token の入力、`permit actor-add`、受入評価、審査画面（`:8200`）。permit の承認は技術的にも人の役割に限られ、受入評価は運用の決まりで人が行います。
+3. **人が自分で行う作業の入口**です。permit の発行と失効、操作者の token の入力、`permit actor-add`、kill switch の解除、受入評価、審査画面（`:8200`）。これらは人の操作者 token で認証します（最初の actor の登録は、対話端末の確認だけです）。コンソールの操作は認証しません。
 
 ## 4 各段階の証拠
 

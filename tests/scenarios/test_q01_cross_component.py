@@ -92,7 +92,14 @@ def rel(candidate: str) -> str:
 
 
 def _env(root: Path, crash: str | None) -> dict[str, str]:
-    drop = ("FACTORY_CRASH", "PYTEST", "CLAUDECODE", "FACTORY_CLAUDE_CHILD", "FACTORY_OPS_TOKEN")
+    drop = (
+        "FACTORY_CRASH",
+        "PYTEST",
+        "CLAUDECODE",
+        "FACTORY_CLAUDE_CHILD",
+        "FACTORY_AGENT_SESSION",
+        "FACTORY_OPS_TOKEN",
+    )
     env = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
     env |= {"FACTORY_PROJECT_ROOT": str(root), "FACTORY_NO_NETWORK": "1"}
     if crash is not None:

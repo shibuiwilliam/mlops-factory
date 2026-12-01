@@ -17,9 +17,11 @@ the shapes of a leak (`CANARY-`, a home path, a traceback); it does not show tha
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,9 +34,13 @@ from fastapi.testclient import TestClient
 from mlops_factory.console import e2echeck as e2e
 from mlops_factory.console import e2efixture
 from mlops_factory.console.app import create_app
+from mlops_factory.console.readmodels.build import marker
+from mlops_factory.console.readmodels.dashboard import dashboard_files_refused
+from mlops_factory.console.readmodels.files import contract_refused
 from mlops_factory.console.readmodels.ledger import ledger_refused
 from mlops_factory.contracts.base import CASES
-from mlops_factory.paths import FactoryPaths
+from mlops_factory.paths import FactoryPaths, find_project_root
+from mlops_factory.runtime.router import publish_route
 from mlops_factory.testing.kits.approval import shared_template
 
 PORT = 8381
@@ -56,7 +62,9 @@ class World:
     data: e2efixture.M12Data
     console: e2e.ConsoleProcess
     answers: list[tuple[str, int, str]]  # (request, status, body and headers)
-    found: dict[str, set[int]]  # route of the OpenAPI document -> the statuses it answered
+    plain: dict[str, tuple[int, str]]  # path asked without a query -> (status, body)
+    routes: list[str]  # the GET routes of the OpenAPI document the console serves
+    ids: dict[str, tuple[str, ...]]  # route with an id -> the ids of records that are there
 
 
 def ids_of(
@@ -75,7 +83,7 @@ def ids_of(
         "/api/experiments/{request}": ("req-y07-forecast", e2efixture.LOOP_REQUEST),
         "/api/jobs/{job}": (*jobs, data.async_job, "bj-" + e2efixture.BATCH_KEY[3:19]),
         "/api/quick/{run}": (project.quick_run, data.quick_failed, data.quick_hostile),
-        "/api/tracking/experiments/{experiment}": ("1", "2", "3", "4"),
+        "/api/tracking/experiments/{experiment}": ("0", "1", "2", "3"),
         "/api/tracking/runs/{mlrun}": (
             e2e.TRACKING_RUN_ID,
             e2e.TRACKING_QUICK_RUN_ID,
@@ -106,7 +114,7 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> Iterator[World]:
         console = e2e.start_console(project, work)
         ids = ids_of(project, data, ledger_jobs(project.paths))
         answers: list[tuple[str, int, str]] = []
-        found: dict[str, set[int]] = {}
+        plain: dict[str, tuple[int, str]] = {}
         with httpx.Client(base_url=console.base_url, trust_env=False, timeout=60) as client:
             document = client.get("/api/openapi.json").json()
             routes = sorted(p for p, methods in document["paths"].items() if "get" in methods)
@@ -122,8 +130,9 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> Iterator[World]:
                         answer = client.get(path, params=query)
                         headers = "\n".join(f"{k}: {v}" for k, v in answer.headers.items())
                         answers.append((f"{path} {query}", answer.status_code, f"{answer.text}\n{headers}"))
-                        found.setdefault(route, set()).add(answer.status_code)
-        yield World(project, data, console, answers, found)
+                        if not query:
+                            plain[path] = (answer.status_code, answer.text)
+        yield World(project, data, console, answers, plain, routes, ids)
     finally:
         if console is not None:
             console.stop()
@@ -153,10 +162,15 @@ def test_every_canary_is_planted_in_the_project(world: World) -> None:
 
 
 def test_every_read_route_answered_with_records(world: World) -> None:
-    """The scan reads answers with content: every route answered 200 for something, and no request failed the
-    server."""
+    """The scan reads answers with content: every route answers 200 without a query, a route with an id for
+    EVERY record the fixture holds, and no request failed the server."""
     assert [(a, s) for a, s, _ in world.answers if s >= 500] == []
-    assert [route for route, statuses in world.found.items() if 200 not in statuses] == []
+    asked = {
+        path
+        for route in world.routes
+        for path in ([route.split("{")[0] + i for i in world.ids[route]] if "{" in route else [route])
+    }
+    assert {path: world.plain[path][0] for path in asked if world.plain[path][0] != 200} == {}
     for prefix in (
         "/api/quick",
         "/api/tracking",
@@ -167,11 +181,74 @@ def test_every_read_route_answered_with_records(world: World) -> None:
         "/api/inference",
         "/api/activity",
     ):
-        assert any(route.startswith(prefix) for route in world.found), prefix
+        assert any(route.startswith(prefix) for route in world.routes), prefix
     everything = "".join(body for _, _, body in world.answers)
     # what was planted is there as a record: shown as a marker or by its id, never as itself
     for shown in (world.data.quick_hostile, world.data.inconclusive_report, world.data.loop, "text-sha256:"):
         assert shown in everything, shown
+
+
+def test_the_record_that_holds_each_canary_is_read_by_the_console(world: World) -> None:
+    """A canary in a place nothing looks at would never reach an answer, whatever the console did with what it
+    reads. So for every planted place an answer must show what the console takes from that record: the marker of
+    the value, or a field of the record that holds it. Values the console never opens (an asynchronous job's
+    input and result, the batch key) are checked only as far as the record they belong to is listed."""
+
+    def body(path: str) -> dict[str, Any]:
+        status, text = world.plain[path]
+        assert status == 200, (path, status)
+        found: dict[str, Any] = json.loads(text)
+        return found
+
+    def items(path: str, key: str) -> dict[Any, dict[str, Any]]:
+        return {i[key]: i for i in body(path)["items"]}
+
+    def marked(name: str, path: str) -> bool:
+        return marker(e2efixture.M12_CANARIES[name]) in world.plain[path][1]
+
+    data, released = world.data, world.project.release_candidate
+    hostile, loop = f"/api/quick/{data.quick_hostile}", f"/api/development/{data.loop}"
+    quick = body(hostile)["item"]
+    failed = body(f"/api/quick/{data.quick_failed}")["item"]
+    candidate = body(f"/api/candidates/{data.candidates[0]}")["item"]
+    report = body(f"/api/evaluations/{data.inconclusive_report}")["item"]
+    refused = body(f"/api/evaluations/{data.refused_report}")["item"]
+    intakes = [i["candidate"] for i in body("/api/evaluations/intakes")["items"]]
+    kept = body(loop)
+    manifests = items("/api/data/manifests", "file_asset_id")
+    cards = [c for c in body("/api/data/cards")["slots"] if c["card_state"] == "present"]
+    steps = [s["step_state"] for r in body("/api/data/runs")["items"] for s in r["steps"]]
+    batch = items("/api/batch-jobs", "job_id")
+    jobs = items("/api/async-jobs", "status")
+    explained = items("/api/inference/explanations", "candidate")
+    read = {
+        "quick_column": marked("quick_column", hostile),
+        "quick_extra": quick["summary_state"] == "present",
+        "quick_reason": failed["run_state"] == "failed",
+        "candidate_note": candidate["integrity"] == "verified",
+        "report_reason": report["integrity"] == "verified",
+        "report_note": report["integrity"] == "verified",
+        "report_file": refused["integrity"] == "refused" and refused["problem"] is not None,
+        "intake_detail": set(data.candidates) <= set(intakes),
+        "hypothesis": marked("hypothesis", loop),
+        "hypothesis_value": marked("hypothesis_value", loop),
+        "loop_reason": (kept["summary"]["status"], kept["summary"]["stop_reason"]) == ("kept", "other"),
+        "manifest_note": manifests["ai4i2020"]["note_count"] == 2,
+        "manifest_body": manifests["sms-spam"]["problem"] == "invalid_json",
+        "card_text": len(cards) == 3 and all(c["other_heading_count"] == 1 for c in cards),
+        "case_run": "waiting_human" in steps,
+        "batch_key": batch["bj-" + e2efixture.BATCH_KEY[3:19]]["status"] == "completed",
+        "async_input": jobs["queued"]["record_count"]["value"] == 1,
+        "async_owner": jobs["queued"]["deduplicated_by_client"] is True,
+        # the size of the stored result, which holds the canary
+        "async_result": jobs["succeeded"]["result_bytes"]["value"]
+        == len(json.dumps({"predictions": [e2efixture.M12_CANARIES["async_result"]]}).encode()),
+        "explanation": explained[released]["explanation"]["value"] == "unfaithful",
+        "japanese": marked("japanese", loop),
+        "card_number": marked("card_number", loop),
+    }
+    assert set(read) == set(e2efixture.M12_CANARIES), "a planted place without its check"
+    assert [name for name, shown in read.items() if not shown] == []
 
 
 def test_no_answer_of_any_read_route_holds_a_canary(world: World) -> None:
@@ -320,6 +397,426 @@ def test_a_pipe_beside_the_job_store_stops_no_screen(world: World, tmp_path: Pat
         body = client.get("/api/async-jobs").json()
         assert body["store"] == "unreadable" and body["items"] is None and body["total"]["value"] is None
         assert client.get(f"/api/jobs/{world.data.async_job}").status_code == 503
+
+
+# ----------------------------------------------------------------------------- links and pipes (the dashboard)
+
+# the routes that are the dashboard's: without a build they are unavailable. `{release}` is the fixture's release
+DASHBOARD_ROUTES = (
+    "/api/overview",
+    "/api/cases",
+    "/api/cases/anomaly",
+    "/api/releases",
+    "/api/releases/{release}",
+    "/api/inference",
+    "/api/drift",
+    "/api/feedback",
+    "/api/review-queue",
+    "/api/ledger/jobs",
+    "/api/ledger/budget",
+)
+REPORT = "ab" * 32 + ".json"
+BATCH_OUTPUTS = f"reports/batch/{e2efixture.BATCH_KEY}"
+REPLAY_REPORTS = "replays/drift/sc-y38-r0001/.factory/reports/drift"
+# where the build opens a file by name or by listing, below `.factory`
+PIPES = (
+    "runtime/profile.json",
+    "events/predictions/1-2.jsonl",
+    f"reports/drift/{REPORT}",
+    f"{REPLAY_REPORTS}/{REPORT}",
+    f"reports/evaluation/reports/{REPORT}",
+    f"{BATCH_OUTPUTS}/manifest.json",
+    f"{BATCH_OUTPUTS}/output.parquet",
+)
+LINKED = (
+    "reports",
+    "reports/drift",
+    f"reports/drift/{REPORT}",
+    "reports/evaluation",
+    "reports/evaluation/reports",
+    f"reports/evaluation/reports/{REPORT}",
+    "reports/batch",
+    BATCH_OUTPUTS,
+    f"{BATCH_OUTPUTS}/failed_rows.json",
+    "replays",
+    "replays/drift",
+    "replays/drift/sc-y38-r0001",
+    "replays/drift/sc-y38-r0001/.factory",
+    "replays/drift/sc-y38-r0001/.factory/reports",
+    REPLAY_REPORTS,
+    f"{REPLAY_REPORTS}/{REPORT}",
+    "events",
+    "events/predictions",
+    "events/predictions/1-2.jsonl",
+    "runtime",
+    "runtime/profile.json",
+)
+
+
+def ordinary_files(paths: FactoryPaths) -> None:
+    """Every place the build looks at, holding what a project may hold: plain files, and Finder's file beside
+    the drift replays and the reports."""
+    for relative in (*PIPES, f"{BATCH_OUTPUTS}/failed_rows.json"):
+        file = paths.factory / relative
+        file.parent.mkdir(parents=True, exist_ok=True)
+        if not file.exists():
+            file.write_text("{}", encoding="utf-8")
+    for directory in ("replays/drift", "reports/drift", "reports/batch"):
+        (paths.factory / directory / ".DS_Store").write_bytes(b"\x00\x01")
+
+
+def status_of(client: TestClient, route: str, pipe: Path | None = None) -> tuple[int, Any]:
+    """The answer of `route`; a request that does not end is a failure, and the reader it left blocked on `pipe`
+    is given an end of file so that the test process is not held."""
+    got: list[tuple[int, Any]] = []
+
+    def ask() -> None:
+        answer = client.get(route)
+        got.append((answer.status_code, answer.json()))
+
+    asking = threading.Thread(target=ask, daemon=True)
+    asking.start()
+    asking.join(30)
+    if asking.is_alive():
+        for _ in range(20):
+            if pipe is not None:
+                with contextlib.suppress(OSError):  # (no reader is waiting)
+                    os.close(os.open(pipe, os.O_WRONLY | os.O_NONBLOCK))
+            asking.join(1)
+        pytest.fail(f"{route} did not answer: something opened {pipe}")
+    return got[0]
+
+
+def builds_of(client: TestClient) -> int:
+    state: Any = client.app
+    return int(state.state.read_models.dashboard.builds)
+
+
+def dashboard_routes(world: World) -> list[str]:
+    return [r.replace("{release}", world.project.release_id) for r in DASHBOARD_ROUTES]
+
+
+@pytest.mark.timeout(120)
+def test_plain_files_where_the_dashboard_looks_leave_its_screens_as_before(
+    world: World, tmp_path: Path
+) -> None:
+    paths = copy_of(world, tmp_path)
+    for client in serve(paths):
+        for route in dashboard_routes(world):
+            assert status_of(client, route)[0] == 200, route
+    assert not dashboard_files_refused(paths)
+    ordinary_files(paths)
+    assert not dashboard_files_refused(paths)
+    for client in serve(paths):
+        for route in dashboard_routes(world):
+            assert status_of(client, route)[0] == 200, route
+        assert builds_of(client) > 0
+
+
+def test_a_project_without_the_directories_is_not_refused(tmp_path: Path) -> None:
+    paths = FactoryPaths(tmp_path)
+    assert not dashboard_files_refused(paths)
+    paths.ensure()
+    assert not dashboard_files_refused(paths)
+
+
+@pytest.mark.timeout(180, method="thread")
+@pytest.mark.parametrize("relative", PIPES)
+def test_a_pipe_where_the_dashboard_reads_makes_its_screens_unavailable_and_stops_none(
+    world: World, tmp_path: Path, relative: str
+) -> None:
+    paths = copy_of(world, tmp_path)
+    pipe = paths.factory / relative
+    pipe.parent.mkdir(parents=True, exist_ok=True)
+    pipe.unlink(missing_ok=True)
+    os.mkfifo(pipe)
+    digest, permit = world.project.candidates[0], next(iter(world.project.permits.values()))
+    for client in serve(paths):
+        for route in dashboard_routes(world):
+            status, body = status_of(client, route, pipe)
+            assert (status, body.get("error")) == (503, "dashboard_unavailable"), route
+        # a page that only names release records says it cannot read them, and the other screens are read
+        for route in (f"/api/candidates/{digest}", f"/api/permits/{permit}"):
+            status, body = status_of(client, route, pipe)
+            assert (status, body["releases"]) == (200, None), route
+        for route in ("/api/development", "/api/quick", "/api/evaluations", "/api/activity"):
+            assert status_of(client, route, pipe)[0] == 200, route
+        assert builds_of(client) == 0, "no build was made, so nothing was opened"
+        # the refusal is not remembered: the next request after the pipe is gone is answered
+        pipe.unlink()
+        assert status_of(client, "/api/drift")[0] == 200
+
+
+@pytest.mark.timeout(180)
+@pytest.mark.parametrize("relative", LINKED)
+def test_a_link_on_the_way_to_what_the_dashboard_reads_is_not_followed(
+    world: World, tmp_path: Path, relative: str
+) -> None:
+    paths = copy_of(world, tmp_path)
+    ordinary_files(paths)
+    link = paths.factory / relative
+    for client in serve(paths):
+        assert status_of(client, "/api/drift")[0] == 200
+    moved = tmp_path / "elsewhere"
+    link.rename(moved)
+    link.symlink_to(moved, target_is_directory=moved.is_dir())
+    for client in serve(paths):
+        for route in dashboard_routes(world):
+            status, body = status_of(client, route)
+            assert (status, body.get("error")) == (503, "dashboard_unavailable"), route
+        assert builds_of(client) == 0, "no build was made, so the link was not followed"
+
+
+# ----------------------------------------------------------------------------- links and pipes (the contracts)
+
+# the contracts the dashboard's build reads: of every case, its label rule and its primary metric
+DASHBOARD_CONTRACTS = (
+    "cases/anomaly/data.yaml",
+    "cases/anomaly/evaluation.yaml",
+    "cases/nlp/data.yaml",  # of a case the fixture has no prediction of
+)
+
+
+def own_contracts(world: World, tmp_path: Path) -> FactoryPaths:
+    """A copy of the project whose contracts are its own plain files (nothing leads out of the copy)."""
+    paths = copy_of(world, tmp_path)
+    contracts = paths.root / "contracts"
+    assert not [p for p in (contracts, *contracts.rglob("*")) if p.is_symlink()]
+    return paths
+
+
+def aside(path: Path, to: Path) -> bool:
+    """Move what is at `path` out of the way (to `to`); False when nothing is there."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        return False
+    path.rename(to)
+    return True
+
+
+def as_kind(target: Path, kind: str, tmp_path: Path) -> Path:
+    """Put a `kind` of thing at `target`; the pipe that a reader of it would block on."""
+    if kind == "a pipe":
+        os.mkfifo(target)
+        return target
+    if kind == "a link to a pipe":
+        pipe = tmp_path / "pipe"
+        os.mkfifo(pipe)
+        target.symlink_to(pipe)
+        return pipe
+    if kind == "a link to nothing":
+        target.symlink_to(tmp_path / "nowhere")
+        return target
+    assert kind == "a directory"
+    target.mkdir()
+    return target
+
+
+@pytest.mark.timeout(180, method="thread")
+@pytest.mark.parametrize(
+    ("relative", "kind"),
+    [
+        *[(r, k) for r in DASHBOARD_CONTRACTS for k in ("a pipe", "a link to a pipe", "a directory")],
+        # (a directory is what belongs at a case's place: a pipe stands there instead)
+        ("cases/anomaly", "a pipe"),
+    ],
+)
+def test_a_contract_the_dashboard_reads_that_is_not_a_plain_file_makes_its_screens_unavailable(
+    world: World, tmp_path: Path, relative: str, kind: str
+) -> None:
+    paths = own_contracts(world, tmp_path)
+    target = paths.root / "contracts" / relative
+    was_there = aside(target, tmp_path / "aside")
+    pipe = as_kind(target, kind, tmp_path)
+    for client in serve(paths):
+        for route in dashboard_routes(world):
+            status, body = status_of(client, route, pipe)
+            assert (status, body.get("error")) == (503, "dashboard_unavailable"), route
+        for route in ("/api/kill-switch", "/api/development", "/api/quick", "/api/pipelines"):
+            assert status_of(client, route, pipe)[0] == 200, route
+        assert builds_of(client) == 0, "no build was made, so nothing was opened"
+        target.rmdir() if target.is_dir() and not target.is_symlink() else target.unlink()
+        if was_there:
+            (tmp_path / "aside").rename(target)
+        assert status_of(client, "/api/drift")[0] == 200
+
+
+def test_the_contracts_of_this_checkout_are_not_refused() -> None:
+    root = find_project_root()
+    found = [p for case in CASES for p in (root / "contracts" / "cases" / case).glob("*.yaml")]
+    assert len(found) >= 2 * len(CASES)
+    assert [p for p in found if contract_refused(root, p)] == []
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize("relative", ["", "cases", "cases/anomaly", "cases/anomaly/data.yaml", "to nothing"])
+def test_contracts_reached_through_a_link_to_plain_files_are_read_as_before(
+    world: World, tmp_path: Path, relative: str
+) -> None:
+    paths = own_contracts(world, tmp_path)
+    contracts = paths.root / "contracts"
+    if relative == "to nothing":  # a link that leads nowhere blocks nobody: the readers say they cannot read
+        (contracts / "cases" / "nlp").mkdir(parents=True, exist_ok=True)
+        (contracts / "cases" / "nlp" / "data.yaml").symlink_to(tmp_path / "nowhere.yaml")
+    else:
+        link = contracts / relative if relative else contracts
+        moved = tmp_path / "moved"
+        link.rename(moved)
+        link.symlink_to(moved, target_is_directory=moved.is_dir())
+    assert not dashboard_files_refused(paths)
+    for client in serve(paths):
+        for route in dashboard_routes(world):
+            assert status_of(client, route)[0] == 200, route
+        listed = status_of(client, "/api/cases/anomaly")[1]["item"]["contracts"]
+        assert listed and [c["name"] for c in listed if c["digest"]["state"] != "measured"] == []
+
+
+@pytest.mark.timeout(180, method="thread")
+@pytest.mark.parametrize("kind", ["a pipe", "a link to a pipe", "a directory", "a link to nothing"])
+@pytest.mark.parametrize("name", ["autonomy", "experiment", "experiment.v2"])
+def test_another_contract_that_is_not_a_plain_file_is_listed_as_unreadable_and_stops_no_screen(
+    world: World, tmp_path: Path, name: str, kind: str
+) -> None:
+    paths = own_contracts(world, tmp_path)
+    target = paths.root / "contracts" / "cases" / "anomaly" / f"{name}.yaml"
+    for client in serve(paths):
+        before = {c["name"]: c for c in status_of(client, "/api/cases/anomaly")[1]["item"]["contracts"]}
+    aside(target, tmp_path / "aside")
+    pipe = as_kind(target, kind, tmp_path)
+    for client in serve(paths):
+        status, body = status_of(client, "/api/cases/anomaly", pipe)
+        assert status == 200
+        listed = {c["name"]: c for c in body["item"]["contracts"]}
+        assert set(listed) == set(before) | {name}, "listed, never left out"
+        for key in ("version", "digest"):
+            assert (listed[name][key]["state"], listed[name][key]["value"]) == ("refused", None)
+        others = {n: c["digest"]["value"] for n, c in listed.items() if n != name}
+        assert others == {n: c["digest"]["value"] for n, c in before.items() if n != name}
+        if name == "experiment.v2" or (name == "experiment" and "experiment.v2" not in before):
+            # the models are not taken from an older contract in its place
+            baseline = body["item"]["baseline_model"]
+            assert (baseline["state"], baseline["value"]) == ("refused", None)
+        assert status_of(client, "/api/cases", pipe)[0] == 200
+        assert status_of(client, "/api/kill-switch", pipe)[0] == 200
+
+
+# ----------------------------------------------------------------------------- links and pipes (runtime records)
+
+
+@pytest.mark.timeout(180, method="thread")
+@pytest.mark.parametrize(
+    "kind", ["a pipe", "a link to a pipe", "a link to a file", "a directory", "below a link"]
+)
+def test_a_route_document_that_is_not_a_plain_file_is_unreadable_not_absent(
+    world: World, tmp_path: Path, kind: str
+) -> None:
+    paths = copy_of(world, tmp_path)
+    routes = paths.runtime / "routes"
+    record = routes / "anomaly.json"
+
+    def anomaly(body: dict[str, Any]) -> list[dict[str, Any]]:
+        return [r for r in body["routes"] if r["dimensions"].get("case") == "anomaly"]
+
+    publish_route(
+        paths,
+        case="anomaly",
+        generation=7,
+        release_id=world.project.release_id,
+        candidate=world.project.release_candidate,
+        upstream="http://127.0.0.1:9",
+        expected_generation=None,
+    )
+    for client in serve(paths):
+        [row] = anomaly(status_of(client, "/api/releases")[1])
+        generation = row["values"][0]
+        assert (generation["state"], generation["value"]) == ("measured", 7), "the published route is read"
+    assert aside(record, tmp_path / "route.json")
+    if kind == "a link to a file":  # (the file it leads to is the published route itself)
+        record.symlink_to(tmp_path / "route.json")
+        pipe = record
+    elif kind == "below a link":
+        routes.rename(tmp_path / "routes")
+        routes.symlink_to(tmp_path / "routes", target_is_directory=True)
+        os.mkfifo(record)
+        pipe = record
+    else:
+        pipe = as_kind(record, kind, tmp_path)
+    for client in serve(paths):
+        status, body = status_of(client, "/api/releases", pipe)
+        assert status == 200
+        [row] = anomaly(body)
+        [value] = row["values"]
+        assert (value["metric"], value["state"], value["value"]) == ("route_generation", "refused", None)
+        for route in ("/api/cases/anomaly", f"/api/releases/{world.project.release_id}", "/api/kill-switch"):
+            assert status_of(client, route, pipe)[0] == 200, route
+        [row] = anomaly(status_of(client, "/api/cases/anomaly", pipe)[1])
+        assert row["values"][0]["state"] == "refused"
+
+
+@pytest.mark.timeout(180, method="thread")
+@pytest.mark.parametrize(
+    "kind", ["a pipe", "a link to a pipe", "a link to a file", "a directory", "below a link"]
+)
+def test_a_server_record_that_is_not_a_plain_file_leaves_the_server_unreadable_not_stopped(
+    world: World, tmp_path: Path, kind: str
+) -> None:
+    paths = copy_of(world, tmp_path)
+    directory = paths.factory / "temporal"
+    record = directory / "server.json"
+    for client in serve(paths):
+        assert status_of(client, "/api/pipelines")[1]["temporal"]["server"] == "stopped"
+    directory.mkdir(parents=True, exist_ok=True)
+    record.unlink(missing_ok=True)
+    if kind == "a link to a file":
+        (tmp_path / "server.json").write_text("{}", "utf-8")
+        record.symlink_to(tmp_path / "server.json")
+        pipe = record
+    elif kind == "below a link":
+        directory.rename(tmp_path / "temporal")
+        directory.symlink_to(tmp_path / "temporal", target_is_directory=True)
+        os.mkfifo(record)
+        pipe = record
+    else:
+        pipe = as_kind(record, kind, tmp_path)
+    for client in serve(paths):
+        status, body = status_of(client, "/api/pipelines", pipe)
+        assert status == 200
+        assert (body["temporal"]["server"], body["temporal"]["ui_url"]) == ("unreadable", None)
+        assert body["items"], "the workflows of the ledger are listed as before"
+        for route in ("/api/cases/anomaly", "/api/kill-switch"):
+            assert status_of(client, route, pipe)[0] == 200, route
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize("kind", ["a link", "a link to nothing", "a pipe", "a directory"])
+def test_a_runner_record_that_is_not_a_plain_file_is_unreadable_not_absent(
+    world: World, tmp_path: Path, kind: str
+) -> None:
+    paths = copy_of(world, tmp_path)
+    record = paths.work / "anomaly" / "pipeline-run.json"
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.unlink(missing_ok=True)
+    for client in serve(paths):
+        listed = client.get("/api/pipelines").json()["last_runs"]
+        assert "anomaly" not in [r["case"] for r in listed], "a record that is not there is not listed"
+        if kind == "a link":
+            target = tmp_path / "record.json"
+            target.write_text(json.dumps({"state": "succeeded", "exit_code": 0}), "utf-8")
+            record.symlink_to(target)
+        elif kind == "a link to nothing":
+            record.symlink_to(tmp_path / "nowhere.json")
+        elif kind == "a pipe":
+            os.mkfifo(record)
+        else:
+            record.mkdir()
+        status, body = status_of(client, "/api/pipelines", record)
+        assert status == 200
+        [item] = [r for r in body["last_runs"] if r["case"] == "anomaly"]
+        assert (item["integrity"], item["status"]) == ("unreadable", None)
+        assert [item[k]["value"] for k in ("exit_code", "training_runs", "wall_seconds")] == [None] * 3
+        # the sources do not call a record that is there "looked for and not found"
+        [source] = [s for s in body["sources"] if s["id"] in item["source_ids"]]
+        assert source["present"] is True
 
 
 @pytest.mark.timeout(120)

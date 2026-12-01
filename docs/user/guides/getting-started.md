@@ -47,7 +47,7 @@ sequenceDiagram
     CLI-->>CC: 終了コードと要約
     CC-->>U: 終了コードと要約を報告
     Note over U,LG: あなたの端末で行う（Claude Code には頼まない）
-    U->>CLI: 受入評価（--actor に自分の id）
+    U->>CLI: 受入評価（人の操作者 token で認証）
     U->>CLI: permit の発行（操作者の token を隠し入力）
     CLI->>LG: permit と監査の記録
 ```
@@ -58,7 +58,7 @@ sequenceDiagram
 - 扱うデータは公開データか、作った合成データです。ここで「動いた」は、仕組みが最後まで動いたことの確認であり、実業務で効くことの証明ではありません。
 - 精度が上がらない、`inconclusive`（判定できない）、現状維持は、いずれも**正常な結果**です。
 - **配備の許可（permit）は人が出します。** Claude Code は代行できず、その自己承認は拒否されます。
-- permit の発行・失効、`permit actor-add`、人としての受入評価（`make acceptance` を含む）、`permit serve`（:8200 の審査画面）は、人が行います。Claude Code には頼みません。
+- permit の発行・失効、`permit actor-add`、kill switch の解除（`factory resume`）、人としての受入評価（`make acceptance` を含む）、`permit serve`（:8200 の審査画面）は、人が行います。Claude Code には頼みません。CLI のこれらの操作は、人の操作者 token で認証します（最初の actor の登録は、対話端末の確認だけです）。
 - 生の SMS、画像、顧客の履歴、評価ラベルを、チャットやプロンプトに貼らないでください。
 - token は Claude Code のセッションに入力しないでください。操作者の token は、自分の端末の隠し入力で渡します（[README の人の承認と操作者の token](../../../README.md#人の承認と操作者の-token)）。
 
@@ -74,7 +74,7 @@ sequenceDiagram
 | permit | 人が候補の配備を許可した記録。操作者の token で発行する |
 | release | 配備された候補（`make demo` や `release deploy` で配備される） |
 | 台帳（ledger） | `.factory/control.sqlite`。予算・承認・状態・監査の正本。`make setup` で作られる |
-| kill switch | 実行を止めるための印。`make stop` や `factory stop` で立て、`factory resume --reason "…"` で解除する |
+| kill switch | 実行を止めるための印。`make stop` や `factory stop` で立て、`factory resume --reason "…"` で解除する（人が実行する。操作者 token が要る） |
 
 ## 1. 必要なもの
 
@@ -336,7 +336,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 - M5 の候補は code に固定されています。M7 で code を変えたため、今の code では受入が `candidate_code_changed` で拒否されます。新しい受入には、候補の固定のし直しが要ります（人が決めます）。
 - 評価閾値は人が確定します。未確定なら `threshold_pending` で判定できません。
 - 受入は候補ごとに 1 回です。1 要求で 2 候補まで、同一 holdout の累計は 10 候補までです。
-- 受入の実行は人が行います。`--actor` の既定は `agent` なので、人が実行するときは `--actor <自分の id>` を付けます。
+- 受入の実行は人が行います。人の操作者 token（`model_operator` か `evaluation_owner`）で認証し、記録には認証した人の id が残ります。
 - permit の発行には操作者の token が要ります。token は対話端末の隠し入力で渡し、Claude Code のセッションや、token を書いたコマンドの中では扱わないでください（README の[人の承認と操作者の token](../../../README.md#人の承認と操作者の-token)）。
 - M7 の記録では、受入評価も permit の発行も実行していません（△）。
 
@@ -365,7 +365,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 | `candidate freeze --model xgboost` が `provenance_missing` で拒否 | 1 | XGBoost と LightGBM の候補は、この CLI では固定できません（仕様）。fraud の `hgb` は固定できます（記録で確認） |
 | `make demo` が `waiting_human: no servable release for anomaly` | 75（止めたとき） | 仕様です。permit（人の承認）が無いので配備せず、review のページを表示して待ちます。Ctrl-C で止めます |
 | `make demo` が終了 73 で止まる | 73 | 別の起動が動いているか、`make demo` の port が使用中です。何も変更していません。他方のプロセスを確かめてから、もう一度実行します |
-| `make demo` が終了 77 で止まる | 77 | kill switch が有効です。原因を確かめ、`uv run factory resume --reason "<理由>"` で解除します |
+| `make demo` が終了 77 で止まる | 77 | kill switch が有効です。原因を確かめ、人が `uv run factory resume --reason "<理由>"` で解除します（操作者 token が要ります） |
 | `release deploy` が `the first release is served by the supervisor` | 64 | 最初の release は `make demo` で行います。`release deploy` は 2 回目以降に使います |
 | `POST /v1/jobs` が `401 unauthorized` | 401 | 非同期 job には Bearer の actor token が要ります（`permit actor-add` で人が作る） |
 | `http://127.0.0.1:8300/` が `{"error":"not_found"}`（画面が出ない） | HTTP 404 | コンソールの画面（`console/dist`）が未ビルドです。`make console-build` で作ります。コンソールにログインはありません。[管理コンソールの手順書](console.md)を見てください |
@@ -374,7 +374,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 | `permit issue` が `set FACTORY_OPERATOR_TOKEN or run in a terminal` | 64 | 操作者の token を入力できる端末で実行します。token は隠し入力で入ります |
 | `tune report --reproduce` が `not_reproducible` | 2 | 完了した探索の試行が 1 件もありません（すべて失敗した場合を含む）。成功とは扱いません |
 | `tune run fraud` が `case_not_supported` | 64 | 探索は `anomaly` と `forecast` だけです |
-| 終了コード 77（`stopped`） | 77 | kill switch が有効です（`make demo` の起動時）。原因を確かめ、`uv run factory resume --reason "<理由>"` で解除します。実験・探索のループの kill switch による停止は 75 です |
+| 終了コード 77（`stopped`） | 77 | kill switch が有効です（`make demo` の起動時）。原因を確かめ、人が `uv run factory resume --reason "<理由>"` で解除します（操作者 token が要ります）。実験・探索のループの kill switch による停止は 75 です |
 
 ## 7. どこに何が残るか
 
@@ -414,7 +414,7 @@ flowchart LR
 | 状況 | 操作 | 後始末 |
 |---|---|---|
 | `serve` を試している | その端末で Ctrl-C | なし |
-| `make demo` を動かしている | Ctrl-C、または `make stop` | `make stop` は kill switch を立てます。`uv run factory resume --reason "<理由>"` で解除します |
+| `make demo` を動かしている | Ctrl-C、または `make stop` | `make stop` は kill switch を立てます。人が `uv run factory resume --reason "<理由>"`（操作者 token が要ります）で解除します |
 | 常駐の Temporal を `temporal start` や `temporal worker --detach` で起動した | `uv run factory temporal worker --stop` の後に `uv run factory temporal stop` | `factory stop`（`make stop`）は常駐の Temporal を止めません |
 | 途中で落ちた、再起動した | `uv run factory reconcile` | 台帳を整理します。学習は自動でやり直しません |
 

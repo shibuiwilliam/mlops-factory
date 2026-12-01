@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:b44d4ac14d703cb7d88c2013c0a4db68b45af0f96588db8b232cf357a5598e3a",
+  "source_digest": "sha256:20d19ffef11f54ad51e6b145375e05758abf03b6ebcaf1d35a3a23830844d44e",
+  "code_digest": "sha256:4740250fd599ef71f2792e50d5eeaf047bfa32d90e3783e0947d0d4a8ab040e4",
+  "git_head": "bbb8e933e745be53d756b83d9d1dc9744afed9c9",
+  "git_dirty": true,
+  "started_at": "2026-12-01T11:18:42.924977Z",
+  "ended_at": "2026-12-01T11:19:25.930398Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/security/test_g05_human_operations.py",
+        "tests/integration/test_acceptance_cli.py",
+        "tests/integration/test_approval.py",
+        "tests/unit/test_g05_agent_markers.py",
+        "tests/integration/test_dev_loop.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpcr_ayaya/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 41.707,
+      "log_ref": ".factory/evidence/G05/logs/20261201T111842924977-7d69a970-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G05-S1",
+      "status": "pass",
+      "tests_matched": 73,
+      "tests_passed": 73,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G05-S2",
+      "status": "pass",
+      "tests_matched": 39,
+      "tests_passed": 39,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H16": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 42.77,
+    "cpu_seconds": 82.731,
+    "tests": 112.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/security/test_g05_human_operations.py",
+        "tests/integration/test_acceptance_cli.py",
+        "tests/integration/test_approval.py",
+        "tests/unit/test_g05_agent_markers.py",
+        "tests/integration/test_dev_loop.py"
+      ],
+      "run": [
+        "tests/security/test_g05_human_operations.py",
+        "tests/integration/test_acceptance_cli.py",
+        "tests/integration/test_approval.py",
+        "tests/unit/test_g05_agent_markers.py",
+        "tests/integration/test_dev_loop.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G05/verify-20261201T111925930398Z-223b37ec.json"
+}

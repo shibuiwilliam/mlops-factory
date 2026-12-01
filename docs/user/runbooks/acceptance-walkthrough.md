@@ -39,12 +39,12 @@ uv run factory candidate freeze --case <case> --model <model> --request-id req-<
 
 ```bash
 # 基準を（baseline なしで）
-uv run factory acceptance --case <case> --candidate <基準のdigest> --request-id req-<case>-1 --actor <自分のid>
+uv run factory acceptance --case <case> --candidate <基準のdigest> --request-id req-<case>-1
 # 比較候補を、基準を指定して
-uv run factory acceptance --case <case> --candidate <候補のdigest> --request-id req-<case>-1 --baseline <基準のdigest> --actor <自分のid>
+uv run factory acceptance --case <case> --candidate <候補のdigest> --request-id req-<case>-1 --baseline <基準のdigest>
 ```
 
-- `--actor` には、この実行を行う人の id を書きます。記録に残ります。省くと既定の `agent` が記録されるため、人は必ず付けてください。`make acceptance` は `--actor` を渡さないため、人は上のコマンドを使います。
+- 人の操作者 token（role は `model_operator` か `evaluation_owner`）が要ります。実行すると入力を求めます（`FACTORY_OPERATOR_TOKEN` でも渡せます。引数には書きません）。記録には認証した人の id が残ります。`--actor` は省けます（付ける場合は認証した id と一致させます）。`make acceptance` も同じように認証します。agent のセッションの中では拒否します。
 - 出力は JSON で、`verdict`（`pass`・`fail`・`inconclusive`）、理由コード（`reason_codes`）、集計指標だけを含みます。行やラベルは出ません。
 - 完全な報告は `.factory/reports/evaluation/reports/` に保存されます。
 

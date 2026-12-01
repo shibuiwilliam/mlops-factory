@@ -280,7 +280,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 | `uv run factory console serve` | ◎ | `http://127.0.0.1:8300/` で起動する（loopback だけ）。台帳が無い・登録ファイルが壊れていると起動せず、終了 4 で止まる。人の actor が無い・複数あるときは閲覧のみで起動する（コードの記述による△。2 章の表） |
 | `uv run factory console serve --as <actor-id>` | △ | 操作の主体を固定する。未登録・agent・service の id は、起動を拒否する（終了 4）。実機の記録は無い（開発者向け：`tests/integration/test_y20_console_open.py`） |
 | `uv run factory console serve --port 8310` | ○ | 別の port で起動する。同じ port が使用中なら、何も変えずに終了 5（`port_busy`）（記録 C19） |
-| `uv run factory permit actor-add --actor-id <actor-id> --role business_owner` | ○ | 非対話の実行は終了 64 で拒否（記録）。token は一度だけ表示され、対話端末でだけ作れる。同じ actor に既存の token があると、`create a new token for <id> (<role>)? an existing one stops working [y/N]` と確認される。yes にすると既存の token は使えなくなる（記録の表示文言。○）。コンソールはこの token を使わない |
+| `uv run factory permit actor-add --actor-id <actor-id> --role business_owner` | ○ | 非対話の実行は終了 64 で拒否（記録）。人の actor が登録済みなら、登録済みの人の操作者 token で認証する（最初の 1 件は対話端末の確認だけ）。token は一度だけ表示され、対話端末でだけ作れる。同じ actor に既存の token があると、`create a new token for <id> (<role>)? an existing one stops working [y/N]` と確認される。yes にすると既存の token は使えなくなる（記録の表示文言。○）。コンソールはこの token を使わない |
 
 **期待される結果**：ブラウザで開くと、ログインなしで Getting Started と概要の画面が出ます。画面の上の帯が、操作の主体を示します（「Operations are open: they run as …」、または「Read-only」と、理由と直し方）。
 
@@ -329,12 +329,12 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 | `uv run factory release rollback --case anomaly --reason "<理由>"` | △ | 置き換える前の release へ戻す（Blue-Green の切替は未確認） |
 | `uv run factory release reconcile --case anomaly` | △ | 途中で止まった operation を終わらせ、route を記録済みの release に合わせる |
 | `uv run factory stop --reason "<理由>"` | ○ | kill switch を立てる。所有する process と推論 job を止め、新しい予約を拒否する |
-| `uv run factory resume --reason "<理由>"` | ○ | kill switch を解除する（監査に残る）。原因を確認してから行う |
+| `uv run factory resume --reason "<理由>"` | ○ | kill switch を解除する（監査に残る）。原因を確認してから人が行う。人の操作者 token が要り、agent のセッションの中では拒否する |
 
 **手順の順序**：
 
 1. 受入評価は、人が閾値と損失の仮定を決めた後に、人が実行します。Claude Code は実行しません（△：人が実行した記録は M7 には無い）。
-   - 実行は `uv run factory acceptance --case <case> --candidate <digest> --request-id <id> [--baseline <digest>] --actor <自分の id>` です。`--actor` は、記録に残る実行者の id です。既定の `agent` のままにしないでください。`make acceptance` は `--actor` を渡さないため、記録の実行者は agent になります。
+   - 実行は `uv run factory acceptance --case <case> --candidate <digest> --request-id <id> [--baseline <digest>]` です。人の操作者 token（`model_operator` か `evaluation_owner`）で認証し、記録の実行者は認証した人の id になります。`make acceptance` も同じように認証します。
    - 固定する候補は、**現在のコードで**固定されたものを使います。M5 の候補はコードに固定されています。M7 でコードを変えたため、今の受入評価は M5 の候補を `candidate_code_changed` で拒否する見込みです（△：コードの記述による。M7 では受入評価を実行していません）。再固定（新しい候補。各ケースの holdout の枠は約 8 件残る）か、固定したコードの復元かは、人が決めます（[受入評価の手順](../runbooks/acceptance-walkthrough.md)）。
    - 評価閾値と損失の仮定を、評価の基準に合わせて変えないでください。
 2. 評価報告と Model Card を読み、人が permit を出します（`permit show` → `permit issue`）。

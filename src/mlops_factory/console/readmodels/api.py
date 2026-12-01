@@ -47,6 +47,7 @@ from .build import (
 )
 from .cases import case_items
 from .dashboard import DashboardUnavailable, ReadModels, StoreUnreadable, releases_readable
+from .files import record_refused
 from .ledger import JOB_COLUMNS, LedgerReader, open_reader
 from .models import (
     RUNNING_LIST_CAP,
@@ -670,6 +671,9 @@ def _routes(paths: FactoryPaths, src: Sources, sel: Selector = NONE) -> list[Row
         except ValueError:
             rel = f"{case}.json"
         try:
+            # the owner reads whatever is there (a pipe would block it for ever): looked at first
+            if record_refused(paths.factory, route_path(paths, case)):
+                raise RouteError("not a plain file")
             doc = read_route(paths, case)
         except RouteError:
             sid = src.book.file(rel, None, kind="document", note="route document that does not parse")

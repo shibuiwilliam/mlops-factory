@@ -56,6 +56,7 @@ from mlops_factory.interfaces.evaluation import load_report
 from mlops_factory.lineage.docs import DocStore
 from mlops_factory.lineage.freeze import load_candidate
 from mlops_factory.lineage.toy import flip_byte
+from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.policy.decide import ActorClaim, OperationRequest, PolicyContext, decide, hash_token
 from mlops_factory.testing.kits.approval import (
     CASE,
@@ -68,6 +69,13 @@ from mlops_factory.testing.kits.approval import (
     world,
     write_evaluation_contract,
 )
+
+
+@pytest.fixture(autouse=True)
+def _outside_agent_sessions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A person's commands refuse inside an agent session (G05); the tests may be run from one."""
+    for var, _ in ENV_REFUSALS:
+        monkeypatch.delenv(var, raising=False)
 
 
 @pytest.fixture(scope="module")
@@ -827,7 +835,12 @@ def test_permit_refuses_unadmitted_or_stale_evaluation_evidence(w: ApprovalWorld
     assert edited != original
     gate.write_text(edited)
     try:
-        code, out, _ = _factory(w, "acceptance", "--candidate", spare, "--request-id", w.requests[0])
+        # an acceptance is a person's command (G05): without a token it is refused before the evaluation
+        code, out, err = _factory(w, "acceptance", "--candidate", spare, "--request-id", w.requests[0])
+        assert (code, out) == (64, "") and "FACTORY_OPERATOR_TOKEN" in err
+        code, out, _ = _factory(
+            w, "acceptance", "--candidate", spare, "--request-id", w.requests[0], actor="operator"
+        )
         assert (code, json.loads(out).get("reason_codes")) == (1, ["evaluator_changed"])
         # the permit itself is still valid, but its evidence is stale: the deploy is refused
         stale = _deploy_check(w, pid, c0)
@@ -904,7 +917,9 @@ def test_permit_cli_never_prints_tokens(w: ApprovalWorld) -> None:
     assert code == 0 and json.loads(out)["revocation"]["revoked_role"] == "model_operator"
     code, out, _ = run("verify", actor=None)
     assert (code, out.strip()) == (0, "approval audit ok")
-    # a token is shown only by actor-add, and only in an interactive terminal (not here)
-    code, out, err = run("actor-add", "--actor-id", "someone", "--role", "model_operator", actor=None)
-    assert code == 64 and "interactive terminal" in err
+    # a token is shown only by actor-add, and only in an interactive terminal (not here), with or
+    # without an operator token in the environment
+    for actor in (None, "operator"):
+        code, out, err = run("actor-add", "--actor-id", "someone", "--role", "model_operator", actor=actor)
+        assert code == 64 and "interactive terminal" in err
     assert load_token_hashes(w.paths).keys() == w.tokens.keys()

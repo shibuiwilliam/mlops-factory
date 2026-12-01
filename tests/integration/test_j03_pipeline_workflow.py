@@ -40,10 +40,13 @@ from temporalio.client import Client, WorkflowExecutionStatus, WorkflowHandle
 from temporalio.worker import Replayer
 from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner
 
+from mlops_factory.approval.tokens import register_actor
 from mlops_factory.canonical import digest_file
+from mlops_factory.contracts.base import Role
 from mlops_factory.contracts.manifests import DataManifest, FileEntry, SourceRef
 from mlops_factory.control.budget import Budget
 from mlops_factory.control.ledger import Ledger
+from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.orchestration import activities as act
 from mlops_factory.orchestration import runtime as rt
 from mlops_factory.orchestration import worker as wk
@@ -284,8 +287,12 @@ def _train_running(root: Path) -> list[Any]:
     return [j for j in _jobs(root) if j.state == "running" and j.payload.get("positional") == ["sleep"]]
 
 
-def _cli(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def _cli(root: Path, *args: str, token: str | None = None) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "FACTORY_PROJECT_ROOT": str(root)}
+    if token is not None:  # a person's operation (G05): their operator token, no agent session marker
+        for var, _ in ENV_REFUSALS:
+            env.pop(var, None)
+        env["FACTORY_OPERATOR_TOKEN"] = token
     return subprocess.run(
         [sys.executable, "-m", "mlops_factory.cli.main", *args],
         cwd=root,
@@ -569,7 +576,8 @@ def test_kill_switch_stops_the_workflow_saves_state_and_resume_continues_without
 
             # resume: clear the switch (the real CLI), start the same request again, train for real
             acts.sleepy = False
-            resume = await asyncio.to_thread(_cli, project, "resume")
+            person = register_actor(paths, "j03-operator", Role.model_operator)
+            resume = await asyncio.to_thread(_cli, project, "resume", token=person)
             assert resume.returncode == 0, resume.stderr
             again = await start_pipeline(client, request, task_queue=queue)
             assert again.workflow_id == first.workflow_id and again.disposition == "resumed"

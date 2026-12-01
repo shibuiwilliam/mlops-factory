@@ -28,7 +28,7 @@ from mlops_factory.paths import FactoryPaths
 
 from .build import Sources, marker, measured_value, missing_value, refused_measure, utcnow
 from .dashboard import ReadModels
-from .files import directory_state
+from .files import directory_state, record_refused, there
 from .ledger import LedgerReader, open_reader
 from .models import Measure
 from .scope import scope_of, select
@@ -93,10 +93,14 @@ def _case_of(workflow_id: str, detail_case: object) -> str | None:
 
 def temporal_info(paths: FactoryPaths) -> tuple[TemporalInfo, str | None]:
     """The server's state and, when it runs, the loopback UI base. The record and the process are read;
-    nothing is started, stopped or called."""
+    nothing is started, stopped or called. A record that is not a plain file is not opened: `unreadable`."""
     try:
         from mlops_factory.orchestration import runtime
 
+        # the owner reads the server record whatever it is (a pipe would block it for ever): looked at first
+        record = paths.factory / "temporal" / runtime.layout_for(paths.factory).state.name
+        if record_refused(paths.factory, record):
+            return TemporalInfo(server="unreadable", note=NOTE_UNKNOWN), None
         status = runtime.server_status(paths.factory, check_endpoint=False)
     except Exception:  # noqa: BLE001 - the console must not fail because the record cannot be read
         return TemporalInfo(server="unreadable", note=NOTE_UNKNOWN), None
@@ -322,17 +326,20 @@ def _refused_item(workflow_id: str, src: Sources) -> WorkflowItem:
 
 def _runner_record(paths: FactoryPaths, case: str, src: Sources) -> RunnerRecordItem | None:
     path = paths.work / case / "pipeline-run.json"
-    # below a link (`.factory` or lower) the record is refused: shown as unreadable, never as absent (Y38)
-    refused = directory_state(paths.factory, path.parent)[0] in ("refused", "unreadable")
-    data = None if refused else read_regular_file(path)
+    # only a record that is not there is absent. One below a link (`.factory` or lower), or one that is a
+    # link, a pipe or anything else that is not read (not a plain file, too long, not openable), is shown as
+    # unreadable, never as absent (Y38)
+    below = directory_state(paths.factory, path.parent)[0]
+    data = read_regular_file(path) if below == "present" else None
+    unread = data is None and (below in ("refused", "unreadable") or (below == "present" and there(path)))
     sid = src.book.file(
         f".factory/work/{case}/pipeline-run.json",
         None,
-        present=data is not None,
+        present=data is not None or unread,
         note="stage run record (runner)",
     )
     src.use([sid])
-    if data is None and not refused:
+    if data is None and not unread:
         return None
     doc = None if data is None else json_object(data)
     if doc is None:

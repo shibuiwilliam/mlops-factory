@@ -58,7 +58,7 @@ flowchart TB
 |---|---|---|---|
 | ① 構築 | `make doctor` / `setup` / `fetch` / `check` / `smoke` | `setup`・`fetch` のみ | 不要 |
 | ② 学習・候補固定 | `factory pipeline run` / `factory candidate freeze` | 不要 | 不要 |
-| ③ 受入評価 | `factory acceptance`（人が実行） | 不要 | **人が実行**。閾値と損失の仮定を人が決めてから（未決なら `inconclusive`） |
+| ③ 受入評価 | `factory acceptance`（人が実行） | 不要 | **人が実行**（操作者 token が要る）。閾値と損失の仮定を人が決めてから（未決なら `inconclusive`） |
 | ④ 試す | `factory serve`（1 候補を直接起動） | 不要 | 不要（permit なしで試せる） |
 | ⑤ 承認 | `factory permit show` / `issue` | 不要 | **人が実施** |
 | ⑥ 配備 | `make demo` / `factory release deploy` | 不要 | permit が必要 |
@@ -115,12 +115,13 @@ claude                      # 起動時にフックが、作業ルールと対�
 |---|---|---|
 | `doctor`・`setup`・`fetch`・`check`・`smoke` の実行 | できる | 開発操作の包括許可の範囲 |
 | `pipeline run`、`candidate freeze` の実行 | できる | 同上（`freeze` を含む） |
-| `acceptance`（受入評価）の実行 | **できない（人が行う）** | 閾値と損失の仮定は人が決めてから、人が実行する（③ 参照） |
+| `acceptance`（受入評価）の実行 | **できない（人が行う）** | 閾値と損失の仮定は人が決めてから、人が操作者 token で実行する（③ 参照）。agent のセッションの中では拒否される |
+| `permit actor-add`、`resume`（kill switch の解除） | **できない（人が行う）** | 人が自分の端末で、操作者の token で認証して行う（最初の登録だけは対話端末の確認）。agent のセッションの中では拒否される（[限界](../../runbooks/operations.md#この認証の限界)） |
 | `serve` / `demo` の起動、サンプル入力での確認 | できる | ローカルのみ（127.0.0.1） |
 | 実験ループ B の提案 | できる（`anomaly`・`forecast`） | ツール無し・集計値だけのプロンプトで、仮説の JSON を返すだけ |
 | 評価閾値・損失仮定・データ権利の確定 | **できない** | 人が決める項目。Claude の自己承認は拒否される |
 | permit の発行、承認の記録（`report case --approve`） | **できない** | permit の発行は、人の権限の操作者 token を使って人が行う。承認の記録（`--approve`）は人の操作で、role 名が `agent`・`service` なら拒否されるだけ。token は使わず、呼び出し元は認証しない（だから Claude Code に任せない） |
-| `ops resolve`（事故の解決） | **できない** | Claude のセッション内（`CLAUDECODE=1`）からは拒否される |
+| `ops resolve`（事故の解決） | **できない** | Claude のセッション内（`CLAUDECODE=1` などの agent のセッションの印がある環境）からは拒否される |
 | 評価の基準・予算・保護された評価器の変更 | **できない** | 変更は新しい版と独立した検査が要る。候補の合格のために変えない |
 | `.factory/**` の編集・削除、`.factory/operator/**` の読取り | **できない** | 拒否。削除の操作権限も agent にはない（開発者向け：`.claude/settings.json`） |
 | 受入データ（holdout）の閲覧 | **できない** | 評価器だけが読む |
@@ -147,7 +148,11 @@ uv run factory experiment search --case anomaly --outcome kept
 
 ### 4.5 人の操作と operator token
 
-permit の発行・取消、承認、review の書出しなど、人が行う操作の一部では、**operator token** が要ります。
+permit の発行・取消、actor の登録、kill switch の解除（`resume`）、受入評価、review の書出しなど、人が行う操作の一部では、**operator token** が要ります。
+
+- 受入評価は `model_operator` か `evaluation_owner`、permit の発行は `model_operator` か `business_owner` の role が要ります（承認 policy）。1 人で両方を行うなら `model_operator` を登録します。
+- actor の登録（`permit actor-add`）は、登録済みの人の token が要ります。まだ 1 つも登録が無いときだけ、対話端末の確認で最初の人を登録できます（[最初の登録](../../runbooks/operations.md#最初の登録操作者が-1-人もいないとき)）。
+- agent のセッションの中では、actor の登録・`resume`・受入評価は、token があっても拒否されます。ただし、管理コンソールの操作（kill switch の解除を含む）は認証せず、同じ macOS のユーザーの agent は読める token を使えます（[限界](../../runbooks/operations.md#この認証の限界)）。
 
 - token は、コマンドの引数では渡せません。次のどちらかで渡します。
   1. **推奨**：環境変数 `FACTORY_OPERATOR_TOKEN` を設定せず、自分の端末で実行します。コマンドが `operator token:` と尋ねるので、入力は表示されずに入ります。
@@ -201,7 +206,7 @@ uv run factory candidate freeze --case <case> --model <model> \
 
 ```mermaid
 flowchart TB
-    A["受入評価（人が実行。--actor に自分の id）"]
+    A["受入評価（人が実行。操作者 token で認証）"]
     V["判定"]
     P["pass：合格（配備の許可ではない）"]
     F["fail：基準を満たさない"]
@@ -226,13 +231,13 @@ flowchart TB
 
 図は判定の流れの要点です。閾値・損失の仮定・再固定は、人が決めます。
 ```bash
-# まず基準を（baseline なしで）
+# まず基準を（baseline なしで）。operator token を尋ねます
 uv run factory acceptance --case <case> --candidate <基準のdigest> --request-id req-<case>-1 --actor <自分のid>
 # 次に比較候補を、基準を指定して
 uv run factory acceptance --case <case> --candidate <候補のdigest> --request-id req-<case>-1 --baseline <基準のdigest> --actor <自分のid>
 ```
 
-- **`--actor` に自分の id を付けます。** 既定の `agent` のまま実行すると、記録の実行者が agent になります。`make acceptance` は `--actor` を渡さないため、人は上のコマンドを使ってください。
+- **自分の操作者 token が要ります**（[4.5](#45-人の操作と-operator-token)。role は `model_operator` か `evaluation_owner`）。記録の実行者は、認証した actor の id です。`--actor` は省けます（付ける場合は、認証した id と一致しないと拒否されます）。`make acceptance` でも同じように認証します。
 - **今のコードで固定された候補だけを評価できます。** M5 で固定した候補は、M7 でコードを変えたため、今の受入評価では `candidate_code_changed` で拒否される見込みです（△：コードの記述による。M7 では受入評価を実行していません）。再固定（新しい候補。各ケースの holdout の枠は約 8 件残る）か、固定したコードの復元かは、人が決めます。
 - 出力は `verdict`（`pass` / `fail` / `inconclusive`）、`reason_codes`、集計指標だけです（行やラベルは出ません）。
 - **受入は 1 候補 1 回、1 要求あたり 2 候補まで、同じ holdout の累計は 10 候補までです。** 試行の回数を使い切ると、それ以上は評価できません。気軽に何度も回さないでください。
@@ -263,7 +268,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict -H 'content-type: application/j
 人が、別の端末で行います。token の渡し方は [4.5](#45-人の操作と-operator-token) を参照してください。
 
 ```bash
-uv run factory permit actor-add --actor-id <自分のid> --role business_owner   # token は1回だけ表示。対話端末のみ
+uv run factory permit actor-add --actor-id <自分のid> --role model_operator   # token は1回だけ表示。対話端末のみ
 uv run factory permit serve                                                  # 127.0.0.1:8200 の review 画面とAPI
 uv run factory permit show --report <評価報告のdigest> --card model-card.md   # 審査資料。--review に渡す digest も表示
 uv run factory permit issue --report <評価報告のdigest> --review <showのdigest>   # operator token が要る
@@ -271,7 +276,7 @@ uv run factory permit issue --report <評価報告のdigest> --review <showのdi
 
 | コマンド | 印 | 注意 |
 |---|---|---|
-| `uv run factory permit actor-add --actor-id <自分のid> --role business_owner` | ○ | token は一度だけ表示され、対話端末でだけ作れる。非対話で実行すると終了 64 で拒否（M7 の記録）。同じ actor の既存の token がある場合は `create a new token for <id> (<role>)? an existing one stops working [y/N]` と確認し、yes にすると既存の token は使えなくなる（記録の表示文言） |
+| `uv run factory permit actor-add --actor-id <自分のid> --role model_operator` | ○ | token は一度だけ表示され、対話端末でだけ作れる。非対話で実行すると終了 64 で拒否（M7 の記録）。同じ actor の既存の token がある場合は `create a new token for <id> (<role>)? an existing one stops working [y/N]` と確認し、yes にすると既存の token は使えなくなる（記録の表示文言）。登録済みの actor がいるときは、人の operator token も尋ねる（△：記録は認証の追加より前） |
 | `uv run factory permit serve` | △ | 127.0.0.1:8200 の review 画面と API。M7 では `make demo` が 8200 で review を起動したことだけ確認（○）。`permit serve` の直接の実行は未実行 |
 | `uv run factory permit show --report <評価報告のdigest> --card <file.md>` | △ | 未実行。審査資料と `--review` に渡す digest を表示する |
 | `uv run factory permit issue --report <評価報告のdigest> --review <showのdigest>` | △ | 未実行。operator token が要る |
@@ -328,10 +333,10 @@ uv run factory release rollback --case <case> --reason "<理由>"      # 前の�
 | 目的 | 操作 | 後始末 |
 |---|---|---|
 | `make demo` / `factory serve` を止める | そのターミナルで Ctrl-C | なし |
-| 工場全体を止める（緊急停止） | `make stop`（`uv run factory stop --reason "<理由>"`） | 所有するプロセスだけを止め、状態は残る。**kill switch が残る**ので、再開前に `uv run factory resume --reason "<理由>"`。常駐の Temporal server と worker は止まらない。止めるには `uv run factory temporal worker --stop` と `uv run factory temporal stop`（実機の記録で確認） |
+| 工場全体を止める（緊急停止） | `make stop`（`uv run factory stop --reason "<理由>"`） | 所有するプロセスだけを止め、状態は残る。**kill switch が残る**ので、再開前に人が `uv run factory resume --reason "<理由>"`（operator token が要る）。常駐の Temporal server と worker は止まらない。止めるには `uv run factory temporal worker --stop` と `uv run factory temporal stop`（実機の記録で確認） |
 | クラッシュ・再起動のあと | `uv run factory reconcile` | 中断した job・予約・成果物を台帳に合わせて整理する |
 
-停止中（kill switch）は、次の step を始めません。終了コードは、ケースの手順（`report case`）が 77、探索・実験の loop（`tune`・`experiment`）が 75 です。解除は原因を確認してから `uv run factory resume --reason "..."` で行います。
+停止中（kill switch）は、次の step を始めません。終了コードは、ケースの手順（`report case`）が 77、探索・実験の loop（`tune`・`experiment`）が 75 です。解除は原因を確認してから、人が `uv run factory resume --reason "..."`（operator token が要る）で行います。
 
 ## 6. 削除（共通）
 

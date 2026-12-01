@@ -2,8 +2,14 @@
 
     python -m mlops_factory.loops.dev run TASK [--claude PATH]     (`factory loop TASK`)
     python -m mlops_factory.loops.dev status TASK
-    python -m mlops_factory.loops.dev human-resume TASK --actor NAME --role ROLE --reason TEXT [--rebaseline]
-    python -m mlops_factory.loops.dev abandon TASK --actor NAME --role ROLE --reason TEXT
+    python -m mlops_factory.loops.dev human-resume TASK --reason TEXT [--rebaseline]
+    python -m mlops_factory.loops.dev abandon TASK --reason TEXT
+
+`human-resume` and `abandon` are a person's decisions: the person's operator token
+(`FACTORY_OPERATOR_TOKEN`, or typed at a hidden prompt; never an argument) authenticates them
+(`approval.tokens`, G05). `--actor` / `--role` are optional and must equal the authenticated actor.
+They refuse inside an agent session (`loops.refusals`); `run` does not. The loop's Claude child carries
+the session markers, so it cannot make a person's decision from inside the loop.
 
 States (`loops.store`, events of entity `dev_loop` in `.factory/control.sqlite`):
 
@@ -55,10 +61,18 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 
 import psutil
 
+from mlops_factory.approval.tokens import (
+    TOKEN_LIKE,
+    HumanActor,
+    HumanOperation,
+    OperationRefused,
+    authorize_human,
+    read_operator_token,
+)
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_file, digest_json
 from mlops_factory.contracts.base import FactoryModel, Role
 from mlops_factory.contracts.tasks import TaskSpec
@@ -96,7 +110,7 @@ from mlops_factory.loops.prompt import (
     safe,
     template_path,
 )
-from mlops_factory.loops.refusals import ENV_REFUSALS
+from mlops_factory.loops.refusals import ENV_REFUSALS as ENV_REFUSALS  # the one definition (K02)
 from mlops_factory.loops.store import LoopBusy, LoopError, LoopView, StaleLoop
 from mlops_factory.pathrules import match_any
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
@@ -1185,25 +1199,44 @@ def run_loop(root: Path, task_id: str, cfg: LoopConfig | None = None) -> DevLoop
         return loop.run()
 
 
-def _refuse_non_human(actor: str, role: str, reason: str) -> Role:
-    if actor.strip() in (LoopConfig.actor, "claude-loop"):
-        raise LoopError(f"refused: {actor!r} is the loop itself (self-approval)")
-    for var, value in ENV_REFUSALS:
-        if os.environ.get(var) == value:
-            raise LoopError(f"refused: a human decision cannot come from inside a Claude session ({var})")
+def _authorize_person(
+    root: Path,
+    task_id: str,
+    operation: HumanOperation,
+    *,
+    token: str | Callable[[], str] | None,
+    reason: str,
+    actor: str | None,
+    role: str | None,
+) -> HumanActor:
+    """The authenticated person who decides about the task's loop (`approval.tokens.authorize_human`):
+    outside an agent session, a registered human actor's token; the labels given must equal that actor."""
+    if not reason.strip():
+        raise LoopError("refused (reason_required): a reason is required")
+    if TOKEN_LIKE.search(reason):
+        raise LoopError("refused (reason_refused): the reason looks like a token; it was not recorded")
     try:
-        r = Role(role)
-    except ValueError as exc:
-        raise LoopError(f"unknown role {role!r}") from exc
-    if r in (Role.agent, Role.service):
-        raise LoopError(f"refused: role {r.value} cannot decide for a human (self-approval)")
-    if not actor.strip() or not reason.strip():
-        raise LoopError("an actor and a reason are required")
-    return r
+        return authorize_human(
+            FactoryPaths(root.resolve()),
+            operation,
+            token,
+            claimed_actor=actor,
+            claimed_role=role,
+            subject=task_id,
+        )
+    except OperationRefused as exc:
+        raise LoopError(f"refused ({exc.code}): {exc.message}") from exc
 
 
 def human_resume(
-    root: Path, task_id: str, *, actor: str, role: str, reason: str, rebaseline: bool = False
+    root: Path,
+    task_id: str,
+    *,
+    reason: str,
+    token: str | Callable[[], str] | None = None,
+    actor: str | None = None,
+    role: str | None = None,
+    rebaseline: bool = False,
 ) -> LoopView:
     """A human decision ends `waiting_human`; the loop continues from the state it recorded.
 
@@ -1214,10 +1247,21 @@ def human_resume(
       the old and new digests and the re-baselined paths (review fix #7).
     - `new_acceptance_tests`: the human reviewed the tests the task wrote; they are pinned.
 
-    Not an authentication boundary (native profile: same OS user); it refuses agent/service roles
-    and calls from inside a Claude session, and every decision is an audited ledger event."""
-    r = _refuse_non_human(actor, role, reason)
-    who = f"human:{safe(actor, 80)}"
+    The person is authenticated by their operator token (`token`, or a function that obtains it);
+    `actor` and `role` are optional labels that must equal the authenticated actor, and the events
+    record the authenticated actor. Refused: inside an agent session, agent/service roles, the loops'
+    own actor names. Every decision is an audited ledger event. Not a security boundary (native
+    profile: an agent of the same OS user that can read a person's token can use it)."""
+    person = _authorize_person(
+        root,
+        task_id,
+        HumanOperation.loop_resume,
+        token=token,
+        reason=reason,
+        actor=actor,
+        role=role,
+    )
+    who = f"human:{safe(person.actor_id, 80)}"
     with DevLoop(root, task_id) as loop:
         view = store.active(loop.led, task_id)
         if view is None or view.state != "waiting_human":
@@ -1231,8 +1275,8 @@ def human_resume(
             raise LoopError(f"{view.loop_id}: its checkpoint does not verify")
         now = protected.capture(loop.root, loop._acc)
         detail: dict[str, Any] = {
-            "actor": safe(actor, 80),
-            "role": r.value,
+            "actor": safe(person.actor_id, 80),
+            "role": person.role.value,
             "reason": plain(reason, 300),
             "decides": view.reason,
             "rebaseline": rebaseline,
@@ -1286,17 +1330,36 @@ def human_resume(
                     "baseline_digest": digest,
                     "old_baseline_digest": view.baseline.get("baseline_digest"),
                     "protected": protected.group_digests(pinned),
-                    "by": r.value,
+                    "by": person.role.value,
                     **reset,
                 },
             )
         view = store.append(loop.led, view, "human_resume", who, detail=detail)
         target = view.resume_to or "fixing"
-        return store.append(loop.led, view, "transition", who, to_state=target, detail={"by": r.value})
+        return store.append(
+            loop.led, view, "transition", who, to_state=target, detail={"by": person.role.value}
+        )
 
 
-def abandon(root: Path, task_id: str, *, actor: str, role: str, reason: str) -> LoopView:
-    r = _refuse_non_human(actor, role, reason)
+def abandon(
+    root: Path,
+    task_id: str,
+    *,
+    reason: str,
+    token: str | Callable[[], str] | None = None,
+    actor: str | None = None,
+    role: str | None = None,
+) -> LoopView:
+    """A person ends a loop that waits for a human (authenticated as in `human_resume`)."""
+    person = _authorize_person(
+        root,
+        task_id,
+        HumanOperation.loop_abandon,
+        token=token,
+        reason=reason,
+        actor=actor,
+        role=role,
+    )
     with DevLoop(root, task_id) as loop:
         view = store.active(loop.led, task_id)
         if view is None or view.state != "waiting_human":
@@ -1305,9 +1368,9 @@ def abandon(root: Path, task_id: str, *, actor: str, role: str, reason: str) -> 
             loop.led,
             view,
             "transition",
-            f"human:{safe(actor, 80)}",
+            f"human:{safe(person.actor_id, 80)}",
             to_state="abandoned",
-            detail={"by": r.value, "reason": plain(reason, 300)},
+            detail={"by": person.role.value, "reason": plain(reason, 300)},
         )
 
 
@@ -1332,8 +1395,21 @@ def _line(res: DevLoopResult) -> str:
     return head
 
 
+class _Parser(argparse.ArgumentParser):
+    """argparse repeats the offending values in its messages: a token pasted anywhere is blanked."""
+
+    def error(self, message: str) -> NoReturn:
+        super().error(TOKEN_LIKE.sub("[REDACTED]", message))
+
+
+def _role_name(value: str) -> str:
+    if value not in {x.value for x in Role}:
+        raise argparse.ArgumentTypeError("not a role (see --help)")  # without the value
+    return value
+
+
 def _parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="factory loop", description="bounded Claude development loop (H04)")
+    ap = _Parser(prog="factory loop", description="bounded Claude development loop (H04)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="run or resume the task's loop")
     r.add_argument("task")
@@ -1343,10 +1419,15 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("task")
     s.add_argument("--json", action="store_true")
     for name in ("human-resume", "abandon"):
-        h = sub.add_parser(name)
+        h = sub.add_parser(name, help="a person's decision (operator token; refused in an agent session)")
         h.add_argument("task")
-        h.add_argument("--actor", required=True)
-        h.add_argument("--role", required=True, choices=[x.value for x in Role])
+        h.add_argument("--actor", help="optional; must equal the authenticated actor")
+        h.add_argument(
+            "--role",
+            type=_role_name,
+            metavar="ROLE",
+            help=f"optional; must equal the actor's role ({', '.join(x.value for x in Role)})",
+        )
         h.add_argument("--reason", required=True)
         if name == "human-resume":
             h.add_argument("--rebaseline", action="store_true", help="pin the reviewed protected versions")
@@ -1355,8 +1436,8 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    if not TASK_ID.match(args.task):
-        print(f"invalid task id {args.task!r}", file=sys.stderr)
+    if not TASK_ID.match(args.task):  # not repeated: it may be a token pasted in the wrong place
+        print("invalid task id (a capital letter and two digits, e.g. T01)", file=sys.stderr)
         return 64
     try:
         root = find_project_root()
@@ -1377,7 +1458,7 @@ def main(argv: list[str] | None = None) -> int:
             if res.state == "waiting_human":
                 print(
                     "  a human decides next: python -m mlops_factory.loops.dev human-resume "
-                    f"{args.task} --actor <name> --role factory_admin --reason <why> (or abandon)"
+                    f"{args.task} --reason <why> (or abandon), with the person's operator token"
                 )
             elif res.state == "stopped":
                 print(
@@ -1396,16 +1477,25 @@ def main(argv: list[str] | None = None) -> int:
             view = human_resume(
                 root,
                 args.task,
+                token=read_operator_token,
                 actor=args.actor,
                 role=args.role,
                 reason=args.reason,
                 rebaseline=args.rebaseline,
             )
         else:
-            view = abandon(root, args.task, actor=args.actor, role=args.role, reason=args.reason)
+            view = abandon(
+                root,
+                args.task,
+                token=read_operator_token,
+                actor=args.actor,
+                role=args.role,
+                reason=args.reason,
+            )
     except LoopError as exc:
         print(str(exc), file=sys.stderr)
-        return 1
+        # 64 when no token could be given (no terminal), as for the other operator-token commands
+        return exc.__cause__.exit_code if isinstance(exc.__cause__, OperationRefused) else 1
     print(f"{args.task}: {view.loop_id} is now {view.state}")
     return 0
 

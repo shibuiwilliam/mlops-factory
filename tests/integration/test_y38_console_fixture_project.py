@@ -30,6 +30,7 @@ import pytest
 
 from mlops_factory.console import e2echeck as e2e
 from mlops_factory.console import e2efixture
+from mlops_factory.console.readmodels.build import marker
 
 CONSOLE, CONSOLE_NOTE = e2e.console_dir_from_env(os.environ)
 print(CONSOLE_NOTE, file=sys.stderr)
@@ -41,8 +42,15 @@ POINTS = (
     "(2) the links of the M12 screens lead to their screens",
     "(3) no M12 screen offers to start, permit or accept anything",
     "(self) the control check fails on a start button",
+    "(self) the row check passes only on a row of the named table",
 )
 KINDS = {"quick", "pipeline", "tuning", "experiment_loop", "batch", "async_job", "case_run", "acceptance"}
+SEARCH_LOOP = "exploop-req-y07-forecast-1"  # the parameter search of the base fixture
+CARDS = (  # the cards `e2efixture` plants, all naming the released candidate
+    "docs/user/cards/data/anomaly.md",
+    "docs/dev/report/cards/anomaly/data-card.md",
+    "docs/dev/report/cards/anomaly/model-card.md",
+)
 
 
 def toolchain_or_fail() -> e2e.Toolchain:
@@ -115,8 +123,18 @@ def test_quick_and_tracking_hold_the_planted_runs(visit: Visit) -> None:
         == e2e.quick_facts(visit.project.quick_run)["test_value"]
     )
     experiments = read(visit, "/api/tracking")["items"]
-    assert {"case", "quick"} <= {e["kind"] for e in experiments}
-    assert read(visit, "/api/tracking/models")["items"]
+    kinds = {e["experiment_id"]: (e["kind"], e["case"], e["quick_run"]) for e in experiments}
+    assert kinds == {
+        "0": ("default", None, None),
+        "1": ("case", "anomaly", None),
+        "2": ("quick", None, visit.project.quick_run),
+        "3": ("other", None, None),
+    }
+    models = read(visit, "/api/tracking/models")["items"]
+    versions = {
+        m["model_name"]: [v["version"] for v in m["versions"]] for m in models if m["case"] == "anomaly"
+    }
+    assert versions == {"anomaly-iforest": [1], "anomaly-robust-distance": [1]}
     recent = read(visit, "/api/activity/recent")
     assert recent["recent_quick"]["value"] == 1  # the one run made yesterday; the others are older
     assert recent["tracking_experiments"]["value"] == len(experiments)
@@ -130,19 +148,38 @@ def test_evaluations_hold_an_inconclusive_a_refused_report_and_a_refused_intake(
     assert refused["integrity"] == "refused" and refused["verdict"] is None
     assert set(visit.project.reports) <= set(reports)
     intakes = read(visit, "/api/evaluations/intakes?limit=100")["items"]
-    states = {(i["candidate"], i["intake_state"], i["refusal"]) for i in intakes}
-    assert (visit.data.candidates[1], "refused", "candidate_unverified") in states
-    assert any(c == visit.data.candidates[0] and s == "completed" for c, s, _ in states)
+    planted = [i for i in intakes if i["candidate"] in visit.data.candidates]
+    assert sorted((i["candidate"], i["intake_state"], i["refusal"]) for i in planted) == sorted(
+        [
+            (visit.data.candidates[0], "completed", None),
+            (visit.data.candidates[1], "refused", "candidate_unverified"),
+        ]
+    )
 
 
 def test_development_search_data_and_inference_hold_records(visit: Visit) -> None:
-    loops = {i["loop_id"] for i in read(visit, "/api/development")["items"]}
-    assert {visit.data.loop, "exploop-req-y07-forecast-1"} <= loops
-    assert read(visit, "/api/tuning")["items"]
-    manifests = {i["manifest_state"] for i in read(visit, "/api/data/manifests")["items"]}
-    assert len(manifests) >= 2 and "read" in manifests  # one read, one refused
-    cards = read(visit, "/api/data/cards")
-    assert "present" in json.dumps(cards)
+    released = visit.project.release_candidate
+    loops = {i["loop_id"]: i["case"] for i in read(visit, "/api/development")["items"]}
+    assert loops == {visit.data.loop: "anomaly", SEARCH_LOOP: "forecast"}
+    [search] = read(visit, "/api/tuning")["items"]
+    assert (search["loop_id"], search["searched"], search["trial_count"]["value"]) == (SEARCH_LOOP, True, 2)
+    manifests = {
+        i["file_asset_id"]: (i["manifest_state"], i["problem"])
+        for i in read(visit, "/api/data/manifests")["items"]
+    }
+    # the one planted as JSON is read, the one planted as broken is refused; the case's own two are read
+    assert manifests == {
+        "ai4i2020": ("read", None),
+        "anomaly-labels-review": ("read", None),
+        "anomaly-split": ("read", None),
+        "sms-spam": ("refused", "invalid_json"),
+    }
+    cards = {
+        (c["card_path"], c["card_state"], c["candidate"])
+        for c in read(visit, "/api/data/cards")["slots"]
+        if c["card_state"] != "not_generated"
+    }
+    assert cards == {(path, "present", released) for path in CARDS}
     case_runs = read(visit, "/api/data/runs")
     assert case_runs["record_count"]["value"] == 3  # two attempts and the one wait of a person
     steps = {
@@ -155,11 +192,28 @@ def test_development_search_data_and_inference_hold_records(visit: Visit) -> Non
     assert steps[("case_run", "lite", "doctor")] == "waiting_human"
     assert steps[("offline_replay", "lite", "smoke")] == "failed"
     assert steps[("case_run", "lite", "fetch")] == "not_run"
-    assert read(visit, "/api/inference/by-candidate")["items"]
+    # the base fixture's four answered requests of the released candidate, one of them an error
+    [group] = read(visit, "/api/inference/by-candidate")["items"]
+    assert (group["candidate"], group["attempts"]["value"], group["inference_errors"]["value"]) == (
+        released,
+        4,
+        1,
+    )
     summary = read(visit, "/api/inference/job-summary")
     assert (summary["batch_store"], summary["async_store"]) == ("present", "present")
-    explained = read(visit, "/api/inference/explanations?limit=100")["items"]
-    assert "unfaithful" in json.dumps(explained)
+    jobs = {(i["kind"], i["status"]): i["jobs"]["value"] for i in summary["items"]}
+    assert jobs == {
+        ("batch", "completed"): 1,
+        ("async", "queued"): 1,
+        ("async", "succeeded"): 1,
+        ("async", "failed"): 1,
+    }
+    explained = {
+        i["candidate"]: i["explanation"]["value"]
+        for i in read(visit, "/api/inference/explanations?limit=100")["items"]
+    }
+    assert explained[released] == "unfaithful"
+    assert [c for c, status in explained.items() if status is not None] == [released]
     assert read(visit, "/api/async-jobs")["total"]["value"] == 3
     assert read(visit, "/api/batch-jobs")["total"]["value"] == 1
 
@@ -203,6 +257,18 @@ def test_the_spec_names_the_screens_the_check_requires_and_hides_no_check() -> N
     [listed] = re.findall(r"const SCREENS = \[([^\]]*)\];", text)
     assert tuple(re.findall(r'"([^"]+)"', listed)) == e2e.M12_SCREENS
     assert tuple(re.findall(r'\{ route: "([^"]+)"', text)) == e2e.M12_DETAILS
+    # every list screen but the Overview (it has no list) names rows of planted records, by the fixture's ids
+    [rows] = re.findall(r"const ROWS: Record<string, readonly Row\[\]> = \{(.*?)\n\};", text, re.S)
+    assert tuple(re.findall(r'^  "(/[^"]*)":', rows, re.M)) == tuple(r for r in e2e.M12_SCREENS if r != "/")
+    [planted] = re.findall(r"const PLANTED = \{(.*?)\n\};", text, re.S)
+    assert dict(re.findall(r'(\w+): "([^"]+)"', planted)) == {
+        "failedRun": e2efixture.QUICK_FAILED_RUN,
+        "loop": f"exploop-{e2efixture.LOOP_REQUEST}-1",
+        "batchJob": e2efixture.BATCH_KEY[:19],
+    }
+    assert 'refusedReport: `sha256:${"f".repeat(64)}`' in planted
+    [kinds] = re.findall(r"const KINDS = \[([^\]]*)\];", text)
+    assert set(re.findall(r'"([^"]+)"', kinds)) == KINDS
     assert not re.search(r"\.(skip|fixme|fail|only)\(|test\.slow\(|retries", text)
     assert set(SPECS) <= set(e2e.SPECS), "factory console-e2e does not run the M12 spec"
 
@@ -220,5 +286,21 @@ def test_nothing_the_browser_rendered_or_saw_and_no_process_output_holds_a_canar
     assert set(e2efixture.secrets().values()) <= set(forbidden.values())
     forbidden.update({f"hostile:{k}": v for k, v in e2e.HOSTILE.items()})
     assert e2e.scan_texts(texts, forbidden) == []
-    # the scan read screens that show the planted records, as markers
-    assert any("text-sha256:" in t for t in dumps.values())
+    # the scan read the screens that show the planted records: each of these ids is on a dump of its screen
+    shown: dict[str, str] = {}
+    for text in dumps.values():
+        dump = json.loads(text)
+        shown[dump["route"]] = shown.get(dump["route"], "") + text
+    for route, record in (
+        ("/quick", visit.data.quick_hostile),
+        ("/evaluations", visit.data.inconclusive_report[:19]),
+        ("/development", visit.data.loop),
+        ("/data", "anomaly-labels-review"),
+        ("/inference", visit.project.release_candidate[:19]),
+        ("/async-jobs", visit.data.async_job),
+        ("/activity", visit.data.loop),
+    ):
+        assert record in shown[route], (route, record)
+    # a name the hostile run holds is shown on that run's screen as its marker, never as itself
+    column = marker(e2efixture.M12_CANARIES["quick_column"])
+    assert column in shown["/quick/:run"], column

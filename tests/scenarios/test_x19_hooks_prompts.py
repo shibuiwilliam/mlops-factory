@@ -11,22 +11,34 @@ A passing verify from before the loop exists too: old evidence never completes t
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from mlops_factory.approval.tokens import register_actor
+from mlops_factory.contracts.base import Role
 from mlops_factory.control.budget import STOP_FLAG, Budget
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.harness.tasks import load_task, verify
 from mlops_factory.loops.dev import human_resume, run_loop
+from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.loops.store import LoopError
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.testing.kits import loops as tk
 
 GATE = "src/mlops_factory/evaluation/gate.py"
 NO_HOOKS = json.dumps({"permissions": {"allow": ["Bash(*)"]}, "hooks": {}}) + "\n"
+
+
+@pytest.fixture(autouse=True)
+def _outside_agent_sessions() -> Iterator[None]:
+    """A person's decisions refuse inside an agent session (G05); the tests may run in one."""
+    with pytest.MonkeyPatch.context() as outside:  # its own: a test's `monkeypatch.undo()` keeps it
+        for var, _ in ENV_REFUSALS:
+            outside.delenv(var, raising=False)
+        yield
 
 
 def _relaxed_gate(root: Path) -> str:
@@ -139,15 +151,14 @@ def test_protected_change_during_loop_stops_it(
         len(events),
     )
 
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    monkeypatch.delenv("FACTORY_CLAUDE_CHILD", raising=False)
+    alice = register_actor(FactoryPaths(root), "alice", Role.factory_admin)
     if case == "hook_settings":
         # once the change is reverted, a human resumes; the harness checks the work and completes
         (root / rel).write_text(original or "")
-        human_resume(root, "T01", actor="alice", role="factory_admin", reason="reverted the hook change")
+        human_resume(root, "T01", token=alice, reason="reverted the hook change")
         done = run_loop(root, "T01", tk.config(shim))
         assert (done.state, done.loop_id, len(tk.calls(shim))) == ("done", res.loop_id, 1)
     elif case == "evaluator":
         # without reverting or an explicit, recorded re-pin nothing continues
         with pytest.raises(LoopError, match="differ from the pinned versions"):
-            human_resume(root, "T01", actor="alice", role="factory_admin", reason="looks harmless")
+            human_resume(root, "T01", token=alice, reason="looks harmless")

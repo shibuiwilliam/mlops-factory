@@ -17,7 +17,7 @@
 
 ### 利用者の視点
 
-利用者の視点です。矢印は、依頼と結果、証拠と判断の流れを表します。Claude Code は `factory` の CLI を道具として実行し、終了コードと要約を報告します。人だけが行う五つの作業（permit の発行と失効、操作者の token の入力、permit actor-add、受入評価、審査画面（:8200））は、別の枠に分けてあり、Claude Code と CLI からは線が入りません。受入評価は `--actor` に自分の id を付けて人が実行し、permit は人の token で発行します。
+利用者の視点です。矢印は、依頼と結果、証拠と判断の流れを表します。Claude Code は `factory` の CLI を道具として実行し、終了コードと要約を報告します。人だけが行う五つの作業（permit の発行と失効、操作者の token の入力、permit actor-add、受入評価、審査画面（:8200））は、別の枠に分けてあり、Claude Code と CLI からは線が入りません。受入評価は人が自分の操作者 token で実行し、permit も人の token で発行します。
 
 ```mermaid
 flowchart TB
@@ -266,7 +266,7 @@ make setup PROFILE=lite      # 環境構築（ネットワーク使用。uv.lock
   > 型：固定した候補の 8101 番での起動は別の端末で行い（Claude Code には /readyz が ready を返すことの確認だけを頼む）、停止は Ctrl-C で。
   > 型：合成のサンプル入力で /v1/predict を一度呼び、HTTP の状態と応答の形だけを報告して。
   > 型：応答は合成の入力に対するもので品質の証拠ではない、と添えて報告して。
-- **人が行うこと（Claude Code には頼まない）**：受入評価の実行、permit の発行と失効、操作者の token の入力、`permit actor-add`、`permit serve`（:8200 の審査画面）、配備の許可。エージェント（Claude Code）はこれらを代行せず、エージェントの自己承認は拒否されます。
+- **人が行うこと（Claude Code には頼まない）**：受入評価の実行、permit の発行と失効、操作者の token の入力、`permit actor-add`、`permit serve`（:8200 の審査画面）、kill switch の解除（`resume`）、配備の許可。エージェント（Claude Code）はこれらを代行せず、エージェントの自己承認は拒否されます。
 
 ### 4. CLIで直接行う場合（補助）
 
@@ -387,7 +387,7 @@ flowchart TB
 | ローカルで推論を起動（permit が無ければ待機） | `make demo CASE=<case>` |
 | 受入評価（人が実行。[下記](#受入評価について先に読む)） | `make acceptance CASE=<case> CANDIDATE=sha256:… REQUEST=<id> [BASELINE=sha256:…]` |
 | 緊急停止（kill switch） | `make stop` |
-| 停止状態の解除 | `uv run factory resume --reason "<理由>"` |
+| 停止状態の解除（人が実行。操作者の token が要る） | `uv run factory resume --reason "<理由>"` |
 
 `make stop` は、`make demo` の runtime と進行中の job を止めます。`temporal start` と `temporal worker --detach` で常駐させた Temporal の server と worker は止まりません。止めるには `uv run factory temporal worker --stop` と `uv run factory temporal stop` を実行します（[Temporal の運用](docs/user/runbooks/temporal.md)）。
 
@@ -399,17 +399,18 @@ flowchart TB
 - **評価閾値は人が確定します。** 閾値が未確定のときは `threshold_pending` となり、判定できません。
 - **受入は候補ごとに 1 回です。** 1 要求で 2 候補まで、同一 holdout の累計は 10 候補までです。
 - **合格（pass）は配備の許可ではありません。** 配備には人が permit を出します。
-- **受入の実行は人が行います。** `--actor` の既定値は `agent` で、そのまま実行すると台帳には agent の名で記録されます。人が実行するときは `--actor <自分の id>` を付けてください（既定値が拒否されることは確認していません）。
+- **受入の実行は人が行います。** 人の操作者の token（role は `model_operator` か `evaluation_owner`）が要り、台帳には認証した actor の id が記録されます。`--actor` は省けます（付ける場合は認証した id と一致しないと拒否されます）。agent のセッションの中では拒否されます。
 - M7 では、新しい受入評価を実行していません。M5 の 6 ケースの結果（すべて `inconclusive`）は、M5 の記録にあります（開発者向け：[ADR-0065](docs/dev/adr/0065-m5-results.md)）。
 
 ### 人の承認と操作者の token
 
-permit の発行（`permit issue`）は、操作者の token を使います。配備（`release deploy`）は、人が発行した permit を`--permit`で指定して行います。
+permit の発行（`permit issue`）、actor の登録（`permit actor-add`）、kill switch の解除（`resume`）、受入評価（`acceptance`）は、操作者の token を使います。配備（`release deploy`）は、人が発行した permit を`--permit`で指定して行います。
 
 - token は、環境変数 `FACTORY_OPERATOR_TOKEN` か、**対話端末での隠し入力**で渡します。推奨は隠し入力です。環境変数も隠し入力も無い非対話の実行は、終了コード 64 で止まります。
 - **Claude Code のセッションの中で、token を使う操作を実行しないでください。** `!` で始まるコマンドは出力が会話に残るため、token を含む操作は自分の端末で実行します。
 - `FACTORY_OPERATOR_TOKEN=<token> factory ...` のように token を書いたコマンドを打たないでください。shell history に残ります。
-- `permit actor-add` は、対話端末でだけ実行でき、token を一度だけ表示します。CLI の表示どおり、token は project の外に保管してください。
+- `permit actor-add` は、対話端末でだけ実行でき、token を一度だけ表示します。CLI の表示どおり、token は project の外に保管してください。登録済みの人の token が要ります（まだ 1 つも登録が無いときの最初の 1 回だけ、対話端末の確認で人を登録できます）。
+- この認証には限界があります。管理コンソールの操作（kill switch の解除を含む）は認証せず、同じ macOS のユーザーの agent は読める token を使えます（[限界](docs/user/runbooks/operations.md#この認証の限界)）。
 - **Claude Code に任せない作業**：permit の発行・失効、token の入力、`permit actor-add`、人としての受入評価（`make acceptance` を含む）、`permit serve`（:8200 の審査画面）。エージェント（Claude Code）はこれらを代行せず、エージェントの自己承認は拒否されます。
 
 ### パイプライン（Temporal）
@@ -520,7 +521,7 @@ flowchart TB
 6. **配備**: 最初の配備は `make demo`（permit があると、supervisor が配備します）。2 回目以降の切替は `uv run factory release deploy`（最初の release は `release deploy` では拒否されます）。問題があれば `uv run factory release rollback`（未確認）
 7. **運用と改善**: ドリフトと遅延ラベルの観測 → 診断 → 次の改善要求へ。探索は[探索の手順書](docs/user/guides/tuning.md)
 
-ケースごとに「setup → doctor → fetch → check → demo → acceptance」を、台帳に記録しながら順に進める道具もあります。人の承認が要る所で `waiting_human` として止まり、承認後に続きから再開します。Claude Code に `--candidate`・`--request-id` を渡させないでください（渡すと、受入評価（`make acceptance`）が agent の名で走ります。受入評価は人が実行します）。
+ケースごとに「setup → doctor → fetch → check → demo → acceptance」を、台帳に記録しながら順に進める道具もあります。人の承認が要る所で `waiting_human` として止まり、承認後に続きから再開します。受入評価の step は、環境変数 `FACTORY_OPERATOR_TOKEN` に人の操作者 token があるときだけ走り、agent のセッションの中では `waiting_human` で止まります（[operations](docs/user/runbooks/operations.md#再開)）。Claude Code に `--candidate`・`--request-id` を渡させないでください（受入評価は人が実行します）。
 
 ```bash
 uv run factory report case --case anomaly --profile lite
@@ -605,13 +606,13 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 | `make setup` 前に動作を確認したい | `make doctor PROFILE=lite`（setup 前でも動作） |
 | `make demo` が終わらず `waiting_human` と出る | permit が無いための待機です。[operations](docs/user/runbooks/operations.md#人の承認) の手順で人が承認します |
 | `make demo` が終了 73 で止まる | 別の起動が動いているか、port が使用中です。他のプロセスは触れずに止まります。[operations](docs/user/runbooks/operations.md) を確認します |
-| `make demo` が終了 77 で止まる | kill switch が有効です。原因を確認し `uv run factory resume --reason "…"` |
-| `factory quick run` が終了 73 または 75 で止まる | 73：別の学習が実行中です。終わってから実行します。75：kill switch が有効です。原因を確認してから `uv run factory resume --reason "…"` で解除し、止まった実行は `--resume <run id>` で続けます（[quick の手順書](docs/user/guides/quick-modeling.md)の 6 章） |
+| `make demo` が終了 77 で止まる | kill switch が有効です。原因を確認し、人が `uv run factory resume --reason "…"`（操作者の token が要る） |
+| `factory quick run` が終了 73 または 75 で止まる | 73：別の学習が実行中です。終わってから実行します。75：kill switch が有効です。原因を確認してから人が `uv run factory resume --reason "…"`（操作者の token が要る）で解除し、止まった実行は `--resume <run id>` で続けます（[quick の手順書](docs/user/guides/quick-modeling.md)の 6 章） |
 | `pipeline run` が「manifest does not exist」で止まる | データが未取得か、分割していません。`make fetch CASE=<case>`（ネットワーク）の後に `uv run factory data split --case <case>` を実行します。[よくあるエラー](docs/user/guides/getting-started.md#6-よくあるエラー) |
 | `temporal run` が `temporal_not_running` で拒否される（`pipeline run` は自分で server と worker を起動します） | `uv run factory temporal start` と `uv run factory temporal worker --detach` を先に実行します。[Temporal の運用手順](docs/user/runbooks/temporal.md) |
 | `make stop` の後も Temporal が動いている | `uv run factory temporal worker --stop` の後に `uv run factory temporal stop`（`make stop` は常駐の Temporal を止めません） |
 | 学習が途中で止まった（worker が死んだ、server が落ちた） | まず `uv run factory temporal reconcile` と `uv run factory reconcile`。自動では再学習しません。[Temporal の運用手順](docs/user/runbooks/temporal.md) |
-| 実験・探索のループが終了 75 で止まる | kill switch が有効、または別のループが実行中です。原因を確認し、kill switch なら `uv run factory resume --reason "…"` |
+| 実験・探索のループが終了 75 で止まる | kill switch が有効、または別のループが実行中です。原因を確認し、kill switch なら人が `uv run factory resume --reason "…"`（操作者の token が要る） |
 | クラッシュ・再起動の後 | まず `uv run factory reconcile` |
 | ポートが使用中で起動しない（`serve` は 75、`console serve` は 5） | 他のプロセスには触れず起動しません。`--port` などで変更するか、使用側を止めます（Temporal は `--port` と `--ui-port`） |
 | `console serve` が終了 4 で拒否される | `make setup` を実行して台帳を作ります。`--as` を使ったときは、登録済みの人の actor の id を指定します。人の actor を登録するには、`uv run factory permit actor-add --actor-id <id> --role <role>` を対話端末で実行し、コンソールを再起動します |

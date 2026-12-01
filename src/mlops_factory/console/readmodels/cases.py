@@ -26,6 +26,7 @@ from .build import (
     missing_value,
     refused_measure,
 )
+from .files import contract_refused, there
 from .models import CaseItem, ContractEntry, Measure, Reason
 from .scope import NONE, NOTE_DOCUMENTS, Selector
 
@@ -53,6 +54,9 @@ def _entries(paths: FactoryPaths, case: str, src: Sources) -> tuple[list[Contrac
     for path in sorted(directory.glob("*.yaml")):
         rel = _rel(paths, path)
         try:
+            # the loader reads whatever is there (a pipe would block it for ever): looked at first
+            if contract_refused(paths.root, path):
+                raise DocumentError("not a plain file")
             doc = load_document(path)
             digest = doc.content_digest()
         except (DocumentError, OSError, ValueError, UnicodeDecodeError):
@@ -90,7 +94,8 @@ def _models(
         doc = docs.get(stem)
         rel = _rel(paths, path)
         if doc is None:
-            if path.is_file():  # present, but it did not parse: the models are refused, not guessed
+            # present but not read (it did not parse, or is not a plain file): refused, not guessed
+            if there(path):
                 sid = src.book.file(
                     rel, None, kind="document", note="experiment contract that does not parse"
                 )

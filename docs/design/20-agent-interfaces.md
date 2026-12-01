@@ -17,8 +17,9 @@
 | 保護pathの書込み（対話） | 無し（後からのdigestとgitで検出） | `.factory`などの一部だけ |
 | 保護path（開発loop） | 固定digestと差分の検査（検出） | 防止（hook・sandbox） |
 | 操作者の領域・holdoutの読取り拒否 | 同じOSのユーザーには無い | 設定の拒否とhook（file tool） |
-| permit | tokenと役割 | 独立。ただし`permit actor-add`は認証が無い |
-| kill switchの解除・受入評価・`task done` | **認証が無い** | 運用の約束だけ |
+| permit | tokenと役割 | 独立。`permit actor-add`は最初の登録を除き人のtokenで認証（G05） |
+| CLIのkill switchの解除・受入評価・開発loopの人の判断 | 人の操作者token（G05。同じユーザーが読めるtokenは使える。コンソールは認証しない） | 子processの印があると拒否 |
+| `task done` | **認証が無い** | 運用の約束だけ |
 | 予算・時間・停止（loop） | 台帳の予約とprocessの停止 | 1回の費用の上限と費用の値はCLI由来 |
 
 ## 3. 層
