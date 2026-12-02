@@ -5,7 +5,7 @@ title: 長い検査の前の1分のpreflight（静的検査と文書の試験）
 milestone: M13
 depends_on:
 - I05
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

@@ -7,13 +7,14 @@ UV ?= uv
 RUN = $(UV) run --frozen factory
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help setup doctor check test test-all fetch smoke demo verify done loop stop acceptance status fixtures console-setup console-check console-build console-audit console-browser console-e2e
+.PHONY: help setup doctor check preflight test test-all fetch smoke demo verify done loop stop acceptance status fixtures console-setup console-check console-build console-audit console-browser console-e2e
 
 help:
 	@echo "利用（利用者）  PROFILE=$(PROFILE) CASE=$(CASE)"
 	@echo "  make doctor | setup | fetch | smoke | demo | acceptance | stop"
 	@echo "開発（開発者）  TASK=<ID> WORKERS=$(WORKERS)"
 	@echo "  make check | test | verify | done | status | loop"
+	@echo "  make preflight   (static checks + document tests before a long verify; not a verification, no evidence)"
 	@echo "  make console-setup | console-check | console-e2e | console-build | console-audit   (frontend; Node is installed by a human)"
 
 setup:  ## network: PyPI (uv sync from the lock only)
@@ -26,6 +27,9 @@ doctor:  ## works before setup (stdlib only)
 
 check:
 	$(RUN) check --workers $(WORKERS)
+
+preflight:  ## no network: factory check --static, then the document tests; NOT a verification, writes no evidence
+	$(UV) run --frozen python scripts/dev/preflight.py --workers $(WORKERS)
 
 test:  ## all offline tiers in parallel (no real network, no real Claude)
 	FACTORY_NO_NETWORK=1 $(UV) run --frozen pytest -q -n $(WORKERS) -m "not network and not real_claude and not isolated" tests

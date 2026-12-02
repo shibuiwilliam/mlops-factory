@@ -1,0 +1,72 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "I06",
+  "kind": "verify",
+  "task_spec_digest": "sha256:cb95c1c107a7dab5a9d5203df2470eed61d712b85874d2895ffd199776165aa2",
+  "source_digest": "sha256:6f6372e2ba401cec450e9a6f37742d568427ae1aba92e448eba84713000380cc",
+  "verified_digest": "sha256:3e639e156900b18ba9f5f3c0e3fdd24e696645b287c229eec92d7188f90c4549",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:d4b9e1dbc3e30735c4403d435a4df4bfa0d87f042f01de5a584db21049ab5896",
+  "git_head": "69663c388769d8d53777f865933a3ecb1a71a31a",
+  "git_dirty": true,
+  "started_at": "2026-12-02T11:11:14.943585Z",
+  "ended_at": "2026-12-02T11:11:21.228669Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_i06_preflight.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp1_9ii_2s/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 5.487,
+      "log_ref": ".factory/evidence/I06/logs/20261202T111114943585-73af51f6-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "I06-S1",
+      "status": "pass",
+      "tests_matched": 65,
+      "tests_passed": 65,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "I05": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 5.897,
+    "cpu_seconds": 7.464,
+    "tests": 65.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_i06_preflight.py"
+      ],
+      "run": [
+        "tests/unit/test_i06_preflight.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/I06/verify-20261202T111121228669Z-5f2db819.json",
+  "bookkeeping_changed_after_verify": []
+}

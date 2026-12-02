@@ -16,6 +16,13 @@
    - 失敗は壊したコードの持ち主のtaskで直し、そのtaskを再検証してから回帰taskを再実行する。
    - 回帰taskの失敗で他のfeature taskを止めない。
 
+## 長い検証の前のpreflight（I06、ADR-0078）
+
+- 時間のかかる`make verify TASK=<ID>`（とくに回帰task）の前と、文書を直した後に`make preflight`を実行する。`factory check --static`（format・lint・型・schema）と、文書を読む単体の試験を続けて実行し、どちらかが失敗すれば非0で終わる（片方が失敗しても両方を実行する）。
+- 文書の試験の選択は`tests/unit`の試験のsourceから導く（文書の木を読むfileと、文書の試験の名前の型）。選ばれたfileは`--list`で表示できる（`uv run --frozen python scripts/dev/preflight.py --list`）。
+- 最後に、選んだ試験のうちskipされた件数を表示する（skipされた試験は何も確かめていない）。文書の試験の名前の型のfileでskipがあれば、その試験を名指しする。
+- **preflightは検証ではない。** 証拠を書かず、taskの状態を変えない。通っても`make verify TASK=<ID>`が要る。失敗したら、長い検証を始める前に直す。
+
 ## 実装役の手順
 
 `.claude/agents/factory-implementer.md`を参照。最初に`factory task claim <ID> --owner <name>`、範囲内だけを編集、対象テストだけを実行、`verify`/`done`はしない、共有ファイルの変更は報告で依頼する。
