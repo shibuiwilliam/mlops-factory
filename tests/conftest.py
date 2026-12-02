@@ -99,3 +99,35 @@ def pytest_collection_modifyitems(config, items):  # type: ignore[no-untyped-def
         reason = explicit_only_reason(markexpr, {m.name for m in item.iter_markers()})
         if reason:
             item.add_marker(pytest.mark.skip(reason=reason))
+
+
+# I02 (ADR-0078, cause 1): pytest 9.2 + pytest-xdist 3.8 ignore `xdist_group` (xdist writes the group into
+# `item._nodeid`, which pytest 9.2 no longer reads), and `-n N` alone is `--dist load`. tests/support/
+# xdist_groups.py restores grouping without changing node ids and recovers from a crashed worker; `-n N` with
+# no `--dist` becomes `loadgroup` here, not in addopts (`--dist` is unknown under `-p no:xdist`).
+import pytest  # noqa: E402
+
+
+def _xdist_groups():  # type: ignore[no-untyped-def]
+    import importlib.util
+    from pathlib import Path
+
+    name = "factory_tests_support_xdist_groups"
+    module = sys.modules.get(name)
+    if module is None:
+        path = Path(__file__).with_name("support") / "xdist_groups.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return module
+
+
+@pytest.hookimpl(tryfirst=True)  # xdist's own is tryfirst too; a conftest's runs before it
+def pytest_cmdline_main(config):  # type: ignore[no-untyped-def]
+    _xdist_groups().default_to_loadgroup(config)
+
+
+def pytest_configure(config):  # type: ignore[no-untyped-def]
+    _xdist_groups().register(config)

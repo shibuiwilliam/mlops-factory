@@ -5,7 +5,7 @@ title: コンソールのbuildとブラウザの巡回を、1回の実行につ�
 milestone: M13
 depends_on:
 - I01
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

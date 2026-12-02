@@ -28,7 +28,10 @@ How it is checked, with sources that do not share code with the implementation:
   message): it must FAIL, and the type check fails for the missing key, so none of the checks passes
   vacuously.
 
-Without Node or `console/node_modules` these tests FAIL with that message (never skip)."""
+Without Node or `console/node_modules` these tests FAIL with that message (never skip).
+
+The mutation tests (a broken copy of the console must fail the checks) are in
+`test_y30_chart_texts_mutations.py` (I03)."""
 
 from __future__ import annotations
 
@@ -348,87 +351,3 @@ def test_the_chart_components_keep_their_exported_signatures() -> None:
     }
     for file, signature in placed.items():
         assert signature in (CHARTS / "placed" / file).read_text(encoding="utf-8"), file
-
-
-# ----------------------------------------------------------------------------- the checks are not vacuous
-
-
-def copy_console(dest: Path) -> Path:
-    shutil.copytree(CONSOLE, dest, ignore=shutil.ignore_patterns("node_modules", "dist"))
-    (dest / "node_modules").symlink_to(CONSOLE / "node_modules", target_is_directory=True)
-    return dest
-
-
-def edit(copy: Path, rel: str, old: str, new: str) -> None:
-    path = copy / "src" / rel
-    text = path.read_text(encoding="utf-8")
-    assert old in text, f"{rel}: the text to change is not there: {old!r}"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-
-
-def failed_names(copy: Path, out: Path) -> list[str]:
-    report = run_vitest(copy, out, [FILE])
-    assert report["numFailedTests"] > 0 and report["exit_code"] != 0, "the broken copy still passes"
-    return [t["name"] for t in report["tests"] if t["status"] == "failed"]
-
-
-def test_an_english_text_put_back_into_a_chart_fails_the_scan(
-    tmp_path_factory: pytest.TempPathFactory,
-) -> None:
-    require_toolchain()
-    copy = copy_console(tmp_path_factory.mktemp("y30-s1-restored") / "console")
-    edit(
-        copy,
-        "charts/ChartFrame.tsx",
-        '{asTable ? t("charts.frame.show_chart") : t("charts.frame.show_table")}',
-        '{asTable ? "Show as chart" : "Show as table"}',
-    )
-    failed = failed_names(copy, tmp_path_factory.mktemp("y30-s1-restored-out") / "report.json")
-    assert any("the scan of the chart sources is empty" in name for name in failed), failed
-
-    placed = copy_console(tmp_path_factory.mktemp("y30-s1-restored-placed") / "console")
-    edit(
-        placed,
-        "charts/placed/Budget.tsx",
-        'title={t("charts.budget.title")}',
-        'title="Budget: committed and held against its limit"',
-    )
-    failed = failed_names(placed, tmp_path_factory.mktemp("y30-s1-restored-placed-out") / "report.json")
-    assert any("the scan of the chart sources is empty" in name for name in failed), failed
-
-
-def test_a_key_missing_from_the_japanese_catalog_or_a_dropped_placeholder_is_caught(
-    tmp_path_factory: pytest.TempPathFactory,
-) -> None:
-    require_toolchain()
-    missing = copy_console(tmp_path_factory.mktemp("y30-s1-missing") / "console")
-    line = '  "charts.frame.show_table": "表で表示",\n'
-    edit(missing, "i18n/messages/ja/charts.ts", line, "")
-    failed = failed_names(missing, tmp_path_factory.mktemp("y30-s1-missing-out") / "report.json")
-    assert any("exactly the same keys" in name for name in failed), failed
-    env = offline_env(os.environ, sys.executable)
-    compiled = subprocess.run(
-        ["npx", "--no-install", "tsc", "--noEmit"],
-        cwd=missing,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=420,
-        check=False,
-    )
-    assert compiled.returncode != 0 and "charts.frame.show_table" in compiled.stdout, compiled.stdout[-800:]
-
-    dropped = copy_console(tmp_path_factory.mktemp("y30-s1-placeholder") / "console")
-    edit(dropped, "i18n/messages/ja/charts.ts", "{n}項目", "項目")
-    failed = failed_names(dropped, tmp_path_factory.mktemp("y30-s1-placeholder-out") / "report.json")
-    assert any("same placeholders" in name for name in failed), failed
-
-    english = copy_console(tmp_path_factory.mktemp("y30-s1-english") / "console")
-    edit(
-        english,
-        "i18n/messages/ja/charts.ts",
-        '"charts.frame.show_chart": "図で表示"',
-        '"charts.frame.show_chart": "Show as chart"',
-    )
-    failed = failed_names(english, tmp_path_factory.mktemp("y30-s1-english-out") / "report.json")
-    assert any("Japanese is Japanese" in name for name in failed), failed

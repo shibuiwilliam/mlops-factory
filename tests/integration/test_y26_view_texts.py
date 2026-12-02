@@ -30,6 +30,9 @@ when those tasks are done; the orchestrator runs it at verify time, after all of
 weakened here.
 
 Without Node or `console/node_modules` these tests FAIL with that message (never skip).
+
+The mutation tests (a broken copy of the console must fail the checks) are in
+`test_y26_view_texts_mutations.py` (I03).
 """
 
 from __future__ import annotations
@@ -217,128 +220,6 @@ def test_s2_the_states_cover_what_a_screen_can_be() -> None:
         text = (SRC / "views" / f"{stem}.test.tsx").read_text(encoding="utf-8")
         assert "[data-unreadable='true']" in text, stem
         assert "[data-empty='true']" in text, stem
-
-
-# ----------------------------------------------------------------------------- the checks can fail
-
-
-def copy_console(dest: Path) -> Path:
-    shutil.copytree(CONSOLE, dest, ignore=shutil.ignore_patterns("node_modules", "dist"))
-    (dest / "node_modules").symlink_to(CONSOLE / "node_modules", target_is_directory=True)
-    return dest
-
-
-def edit(copy: Path, rel: str, old: str, new: str) -> None:
-    path = copy / "src" / rel
-    text = path.read_text(encoding="utf-8")
-    assert old in text, f"{rel}: the text to change is not there: {old!r}"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-
-
-def set_catalog_value(copy: Path, language: str, stem: str, key: str, value: str) -> None:
-    """Replace the value of one catalog message by `value` (any quoting, one line or two)."""
-    path = copy / "src" / "i18n" / "messages" / language / "views" / f"{stem}.ts"
-    text = path.read_text(encoding="utf-8")
-    pattern = re.compile(
-        rf'(^\s*"{re.escape(key)}":\s*\n?\s*)(?:"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'),?$', re.M
-    )
-    assert pattern.search(text), key
-    path.write_text(
-        pattern.sub(lambda m: f"{m.group(1)}{json.dumps(value, ensure_ascii=False)},", text, count=1), "utf-8"
-    )
-
-
-MUTATIONS = [
-    {
-        "why": "an English text is written into a view (it shows in Japanese)",
-        "stem": "Cases",
-        "edit": ("views/Cases.tsx", '{t("views.cases.none")}', "The API listed no case."),
-        "fails": [(JA, "no case listed")],
-        "passes": [(EN, "no case listed")],
-    },
-    {
-        "why": "a view uses another message than its own (both languages show the wrong text)",
-        "stem": "Ledger",
-        "edit": ("views/Ledger.tsx", 't("views.ledger.jobs_note")', 't("views.ledger.jobs_title")'),
-        "fails": [(EN, "jobs, aggregates and budget"), (JA, "jobs, aggregates and budget")],
-        "passes": [(EN, "no budget row and no aggregate")],
-    },
-    {
-        "why": "a Japanese message is left in English",
-        "stem": "Development",
-        "catalog": (
-            "ja",
-            "views.development.case_filter_note",
-            "A case filter shows experiment loops of that case only: development loops belong to a task, "
-            "not to a case, and are hidden while a case is chosen.",
-        ),
-        "fails": [(JA, "loops listed")],
-        "passes": [(EN, "loops listed")],
-    },
-    {
-        "why": "an English message is reworded (the older English tests catch it)",
-        "stem": "Overview",
-        "catalog": ("en", "views.overview.no_process", "No process runs."),
-        "fails_older": "an empty running list is said in words",
-        "passes": [(JA, "no process, and the active release operations unreadable")],
-    },
-    {
-        "why": "an identifier is replaced by a translated label",
-        "stem": "JobDetail",
-        "edit": (
-            "views/JobDetail.tsx",
-            '<code data-job-id="true">{id}</code>',
-            '<code data-job-id="true">{t("views.job_detail.job_id")}</code>',
-        ),
-        "fails": [(SAME, "")],
-        "passes": [(EN, "a batch job")],
-    },
-]
-
-
-@pytest.mark.parametrize("mutation", MUTATIONS, ids=[m["why"] for m in MUTATIONS])
-def test_s2_the_checks_fail_on_a_broken_copy(
-    tmp_path_factory: pytest.TempPathFactory, mutation: dict[str, Any]
-) -> None:
-    """Each break is made on a copy; the same copy, unbroken, passes the test it must make fail."""
-    require_toolchain()
-    stem = mutation["stem"]
-    file = f"src/views/{stem}.test.tsx"
-    copy = copy_console(tmp_path_factory.mktemp("y26-break") / "console")
-    clean = run_vitest(copy, tmp_path_factory.mktemp("y26-break-clean") / "report.json", [file])
-    targets = [(title, state) for title, state in mutation.get("fails", [])]
-    for title, state in targets:
-        hits = [t for t in named(clean, stem, f"{title}: {state}" if state else title)]
-        assert hits and all(t["status"] == "passed" for t in hits), (
-            f"the clean copy does not pass {title} {state}"
-        )
-    older = mutation.get("fails_older")
-    if older is not None:
-        hits = [t for t in clean if older in t["name"] and "i18n (Y26)" not in t["name"]]
-        assert hits and all(t["status"] == "passed" for t in hits)
-
-    if "edit" in mutation:
-        rel, old, new = mutation["edit"]
-        edit(copy, rel, old, new)
-    else:
-        language, key, value = mutation["catalog"]
-        set_catalog_value(copy, language, stem, key, value)
-    broken = run_vitest(copy, tmp_path_factory.mktemp("y26-break-out") / "report.json", [file])
-    for title, state in targets:
-        hits = named(broken, stem, f"{title}: {state}" if state else title)
-        assert hits and any(t["status"] == "failed" for t in hits), (
-            f"{mutation['why']}: {title} {state} did not fail"
-        )
-    if older is not None:
-        hits = [t for t in broken if older in t["name"] and "i18n (Y26)" not in t["name"]]
-        assert hits and all(t["status"] == "failed" for t in hits), (
-            f"{mutation['why']}: {older!r} did not fail"
-        )
-    for title, state in mutation.get("passes", []):
-        hits = named(broken, stem, f"{title}: {state}")
-        assert hits and all(t["status"] == "passed" for t in hits), (
-            f"{mutation['why']}: {title} {state} should still pass"
-        )
 
 
 # ----------------------------------------------------------------------------- the end of M10

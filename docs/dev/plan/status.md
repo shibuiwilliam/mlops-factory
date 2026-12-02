@@ -160,9 +160,9 @@
 | G05 | 人の操作の認証（permit actor-add・resume・human-resume・abandon・acceptance）とagent実行の印の一般化 | [m13.md](m13.md) | done | H16 | [G05](../../../tasks/evidence/G05.json) |
 | I12 | 開発の待ち時間の測定の道具と、変更前の基準値 | [m13.md](m13.md) | done | H16 | [I12](../../../tasks/evidence/I12.json) |
 | I01 | Vitestのキャッシュと並列数の上限 | [m13.md](m13.md) | done | I12 | [I01](../../../tasks/evidence/I01.json) |
-| I02 | コンソールのbuildとブラウザの巡回を、1回の実行につき1回にする | [m13.md](m13.md) | todo | I01 |  |
-| I03 | 変異試験を分け、持ち主の変更がある検証と回帰で実行する | [m13.md](m13.md) | todo | I02 |  |
-| I04 | lintの断片の試験とVitestの二重実行をまとめる | [m13.md](m13.md) | todo | I03 |  |
+| I02 | コンソールのbuildとブラウザの巡回を、1回の実行につき1回にする | [m13.md](m13.md) | done | I01 | [I02](../../../tasks/evidence/I02.json) |
+| I03 | 変異試験を分け、持ち主の変更がある検証と回帰で実行する | [m13.md](m13.md) | done | I02 | [I03](../../../tasks/evidence/I03.json) |
+| I04 | lintの断片の試験とVitestの二重実行をまとめる | [m13.md](m13.md) | done | I03 | [I04](../../../tasks/evidence/I04.json) |
 | I05 | 回帰の静的検査だけのflagと、単体の試験の分配の見直し | [m13.md](m13.md) | done | I12 | [I05](../../../tasks/evidence/I05.json) |
 | I06 | 長い検査の前の1分のpreflight（静的検査と文書の試験） | [m13.md](m13.md) | done | I05 | [I06](../../../tasks/evidence/I06.json) |
 | I07 | 検証中の記録（handoff・report・status）の書き込みで不合格にしない | [m13.md](m13.md) | done | I12 | [I07](../../../tasks/evidence/I07.json) |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 158、todo 46
+集計：done 161、todo 43

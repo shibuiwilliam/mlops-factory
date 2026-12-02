@@ -21,6 +21,9 @@ identity check; operations that stay open for a console with no actor): the same
 FAIL, so the checks cannot pass vacuously.
 
 Without Node or `console/node_modules` these tests FAIL with that message (never skip).
+
+The mutation tests (a broken copy of the console must fail the checks) are in
+`test_y09_open_read_ui_mutations.py` (I03).
 """
 
 from __future__ import annotations
@@ -334,56 +337,6 @@ def test_s2_only_the_operations_screen_calls_a_write_operation() -> None:
 
 
 # ----------------------------------------------------------------------------- the checks are not vacuous
-
-
-def _copy_console(dest: Path) -> Path:
-    shutil.copytree(CONSOLE, dest, ignore=shutil.ignore_patterns("node_modules", "dist"))
-    (dest / "node_modules").symlink_to(CONSOLE / "node_modules", target_is_directory=True)
-    return dest
-
-
-# a wall that waits for the identity check (the old pre-M9 shape, without a login but still a wall)
-WALL = (
-    "  const who = me.data;\n",
-    '  if (me.data === undefined) return <p role="status">Checking…</p>;\n  const who = me.data;\n',
-)
-# operations that stay open for a console with no actor
-STAY_OPEN = (
-    "        : <DisabledReason me={profile} />;",
-    "        : undefined;",
-)
-
-
-@pytest.mark.parametrize(
-    ("rel", "old_new", "must_fail"),
-    [
-        (
-            "App.tsx",
-            WALL,
-            "a failure to read who operations run as is the failure, not a wall and not 'open'",
-        ),
-        (
-            "views/Operations.tsx",
-            STAY_OPEN,
-            "with nobody resolved every panel is shown, disabled, with the reason",
-        ),
-    ],
-    ids=["a-wall-that-waits-for-the-identity-check", "operations-open-without-an-actor"],
-)
-def test_the_vitest_checks_fail_on_a_source_broken_in_that_way(
-    tmp_path: Path, rel: str, old_new: tuple[str, str], must_fail: str
-) -> None:
-    require_toolchain()
-    copy = _copy_console(tmp_path / "console")
-    path = copy / "src" / rel
-    text = path.read_text(encoding="utf-8")
-    old, new = old_new
-    assert old in text, f"the mutation point is gone from {rel}: update this test with the source"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-    report = run_vitest(copy, tmp_path / "report.json", ["src/openRead.test.tsx"])
-    failed = [t["name"] for t in report["tests"] if t["status"] == "failed"]
-    assert report["exit_code"] != 0
-    assert any(must_fail in name for name in failed), (must_fail, failed[:6])
 
 
 def test_follow_ups_are_checked_by_running_tests(vitest: list[dict[str, str]]) -> None:

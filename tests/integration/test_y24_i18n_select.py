@@ -17,6 +17,9 @@ by the real console (`create_app`) behind a recorder of every request the backen
 
 These tests need Node, npm and `console/node_modules` (`make console-setup`); without them they FAIL with
 that message (never skip).
+
+The mutation tests (a broken copy of the console must fail the checks) are in
+`test_y24_i18n_select_mutations.py` (I03).
 """
 
 from __future__ import annotations
@@ -251,66 +254,3 @@ def test_the_backend_does_not_take_a_language_either(client: TestClient) -> None
         for operation in item.values():
             names = {p["name"] for p in operation.get("parameters", [])}
             assert "lang" not in names, path
-
-
-# ----------------------------------------------------------------------------- the tests can fail
-
-
-def copy_console(dest: Path) -> Path:
-    shutil.copytree(CONSOLE, dest, ignore=shutil.ignore_patterns("node_modules", "dist"))
-    (dest / "node_modules").symlink_to(CONSOLE / "node_modules", target_is_directory=True)
-    return dest
-
-
-BREAKS = [
-    (
-        "a link loses the language (carriedSearch drops it)",
-        "scope/scope.ts",
-        '  if (lang !== undefined) next.set("lang", lang);\n',
-        "",
-        "opened in Japanese",
-    ),
-    (
-        "a request carries the language (the scope params gain a lang)",
-        "api/client.ts",
-        "  return { project: q.project, model: q.model };",
-        '  return { project: q.project, model: q.model, lang: "ja" };',
-        "opened in Japanese",
-    ),
-    (
-        "the select does not write the address",
-        "i18n/I18nProvider.tsx",
-        "      void navigate({ pathname, search: withLang(search, next), hash }, { replace: true });",
-        "      void navigate({ pathname, search, hash }, { replace: true });",
-        "the select changes the address",
-    ),
-    (
-        "<html lang> does not follow the language",
-        "i18n/I18nProvider.tsx",
-        "    document.documentElement.lang = locale;\n",
-        "",
-        "opened in Japanese",
-    ),
-]
-
-
-@pytest.mark.parametrize(("label", "rel", "old", "new", "failing"), BREAKS, ids=[b[0] for b in BREAKS])
-def test_the_live_run_fails_when_the_language_handling_is_broken(
-    recording: dict[str, Any],
-    tmp_path_factory: pytest.TempPathFactory,
-    label: str,
-    rel: str,
-    old: str,
-    new: str,
-    failing: str,
-) -> None:
-    require_toolchain()
-    copy = copy_console(tmp_path_factory.mktemp("y24-broken") / "console")
-    path = copy / "src" / rel
-    text = path.read_text(encoding="utf-8")
-    assert old in text, f"{rel}: the text to break is not there: {old!r}"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-    report, _out = run_live(recording, copy.parent / "run", console=copy)
-    failed = [t["fullName"] for t in report["tests"] if t["status"] == "failed"]
-    assert report["exit_code"] != 0, f"{label}: the live run still passes on broken source"
-    assert any(failing in n for n in failed), f"{label}: expected a failure of {failing!r}, got {failed[:3]}"

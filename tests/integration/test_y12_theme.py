@@ -14,6 +14,9 @@ origin), its CSS says `color-scheme: light` and has no `prefers-color-scheme` ru
 HTML carries the light `color-scheme` meta.
 
 Without Node or `console/node_modules` these tests FAIL with that message (never skip).
+
+The mutation tests (a broken copy of the console must fail the checks) are in
+`test_y12_theme_mutations.py` (I03).
 """
 
 from __future__ import annotations
@@ -85,12 +88,6 @@ def run_vitest(cwd: Path, out: Path, files: list[str]) -> dict[str, Any]:
     return report
 
 
-def copy_console(dest: Path) -> Path:
-    shutil.copytree(CONSOLE, dest, ignore=shutil.ignore_patterns("node_modules", "dist"))
-    (dest / "node_modules").symlink_to(CONSOLE / "node_modules", target_is_directory=True)
-    return dest
-
-
 def screens_in_nav() -> list[tuple[str, str]]:
     nav = (SRC / "nav.ts").read_text(encoding="utf-8")
     return re.findall(r'\{ path: "([^"]+)", label: "([^"]+)"', nav)
@@ -149,79 +146,17 @@ def test_the_fixtures_really_have_long_decimals_and_raw_times() -> None:
     assert re.search(r"RAW_ISO_TIME = /\\d\{4\}-\\d\{2\}-\\d\{2\}T", text)
 
 
-@pytest.mark.parametrize(
-    ("label", "rel", "old", "new"),
-    [
-        (
-            "the number display returns the raw value",
-            "format/number.ts",
-            'const text = result.zeroed ? (parts.negative ? ">-0.001" : "<0.001") : result.rounded;',
-            "const text = raw;",
-        ),
-        (
-            "the time component shows the raw text",
-            "format/Time.tsx",
-            "  const shown = describeDateTime(value, { t });",
-            "  const shown = { ...describeDateTime(value, { t }), text: String(value) };",
-        ),
-        (
-            "a measure of the unit time skips the formatter",
-            "components/measure.ts",
-            'export const TIME_UNIT = "time";',
-            'export const TIME_UNIT = "no-such-unit";',
-        ),
-        (
-            "a row dimension is printed raw (the time-valued ones included)",
-            "components/RowsTable.tsx",
-            "isTimeDimension(name, value) ? (",
-            "false ? (",
-        ),
-        (
-            "the search screen rounds tiny parameters to <0.001 again",
-            "format/number.ts",
-            "if (Number.isFinite(value) && value !== 0 && Math.abs(value) < 0.001) {",
-            "if (false) {",
-        ),
-        (
-            "the freshness bar shows the raw ISO text of the answer",
-            "components/FreshnessBar.tsx",
-            '{t("components.freshness.generated")} <Time value={data.generated_at} />',
-            '{t("components.freshness.generated")} {data.generated_at}',
-        ),
-    ],
-)
-def test_the_screen_scan_fails_when_a_screen_shows_the_raw_value(
-    tmp_path_factory: pytest.TempPathFactory, label: str, rel: str, old: str, new: str
-) -> None:
-    require_toolchain()
-    copy = copy_console(tmp_path_factory.mktemp("y12-broken") / "console")
-    path = copy / "src" / rel
-    text = path.read_text(encoding="utf-8")
-    assert old in text, f"{rel}: the text to break is not there: {old!r}"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-    report = run_vitest(copy, copy.parent / "report.json", [SCREENS_FILE])
-    failed = [t for t in report["tests"] if t["status"] == "failed"]
-    assert report["exit_code"] != 0 and failed, f"{label}: the screen scan still passes on broken source"
-
-
 # ----------------------------------------------------------------------------- the bundle
 
 
 @pytest.fixture(scope="module")
-def bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def bundle(tmp_path_factory: pytest.TempPathFactory, shared_console_build: Any) -> Path:
+    """The production bundle (`vite build` on a copy, no registry), built once per session (I02:
+    `tests/integration/conftest.py`); this module gets its own copy of it."""
     require_toolchain()
-    copy = copy_console(tmp_path_factory.mktemp("y12-build") / "console")
-    run = subprocess.run(
-        ["npx", "--no-install", "vite", "build"],
-        cwd=copy,
-        env=no_registry_env(),
-        capture_output=True,
-        text=True,
-        timeout=300,
-        check=False,
-    )
-    assert run.returncode == 0, (run.stdout[-800:], run.stderr[-800:])
-    return copy / "dist"
+    built = shared_console_build.bundle(tmp_path_factory.mktemp("y12-build") / "dist")
+    assert built.returncode == 0 and not built.timed_out, built.tail[-1600:]
+    return built.dist
 
 
 def test_the_bundle_is_acceptable_to_the_console_server(bundle: Path) -> None:

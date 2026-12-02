@@ -5,7 +5,7 @@ title: 変異試験を分け、持ち主の変更がある検証と回帰で実�
 milestone: M13
 depends_on:
 - I02
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

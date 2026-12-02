@@ -10,6 +10,10 @@ the unit tests exclude the real-browser specs, and `console/AUDIT.md` records an
 These tests need Node, npm and `console/node_modules` (`make console-setup`). Without them they FAIL with
 that message: they never skip, so a missing toolchain is not read as a pass. They run npm offline, on copies
 of `console/` in a temp dir; the repository's `console/` is never modified.
+
+I04 (ADR-0078 decision 2): the lint fragments are linted together in one copy, once per pytest session,
+and each fragment's test reads only its own file's errors; the Vitest exclusion is checked with one
+filtered run instead of the whole suite twice (`tests/unit/test_i04_lint_batching.py` checks both).
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from filelock import FileLock
 
 from mlops_factory.console.app import dump_openapi, openapi_document
 from mlops_factory.console.webcheck import offline_env
@@ -204,25 +209,52 @@ def test_scripts_exist_and_unit_tests_exclude_the_real_browser_specs() -> None:
     assert scripts["typecheck"] == "tsc --noEmit && tsc --noEmit -p e2e"
 
 
-def test_vitest_does_not_pick_up_playwright_specs(console_copy: Path) -> None:
+def test_vitest_does_not_pick_up_playwright_specs(console_copy: Path, tmp_path: Path) -> None:
     # a spec in e2e/ that would fail if it ran: the unit-test run must not touch it (since Y07 e2e/ exists
-    # already, with the real Playwright specs; they must not run in Vitest either, so the directory is kept)
-    assert (console_copy / "e2e" / "playwright.config.ts").is_file(), "the copy lacks the Playwright specs"
-    (console_copy / "e2e").mkdir(exist_ok=True)
-    (console_copy / "e2e" / "smoke.spec.ts").write_text(
+    # already, with the real Playwright specs; they must not run in Vitest either, so the directory is kept).
+    # I04: one `npm run test` (the `vitest run` script) with two file filters, `src/failing.test.ts` and
+    # `e2e/`, instead of the whole suite twice. A filter selects only among the files the config includes and
+    # does not exclude, so every spec in e2e/ that the config let through would run here and be reported; and
+    # the unit test that fails must make the run fail (the exclusion does not hide failures). The whole suite
+    # passing is the console check's step (`test`), not this test's.
+    e2e = console_copy / "e2e"
+    assert (e2e / "playwright.config.ts").is_file(), "the copy lacks the Playwright specs"
+    (e2e / "smoke.spec.ts").write_text(
         'import { test } from "vitest";\n'
         'test("browser only", () => { throw new Error("e2e ran in vitest"); });\n',
         encoding="utf-8",
     )
-    run = npm(console_copy, "run", "test")
-    assert run.returncode == 0, run.stdout[-1500:] + run.stderr[-500:]
-    assert "e2e ran in vitest" not in run.stdout + run.stderr
-    # and a unit test that fails does make the run fail (the exclusion does not hide failures)
     (console_copy / "src" / "failing.test.ts").write_text(
         'import { expect, it } from "vitest";\nit("fails", () => { expect(1).toBe(2); });\n',
         encoding="utf-8",
     )
-    assert npm(console_copy, "run", "test").returncode != 0
+    specs = sorted(p.name for p in e2e.glob("*.spec.ts"))
+    assert "smoke.spec.ts" in specs and len(specs) > 1, (
+        f"the e2e filter must have real specs to match: {specs}"
+    )
+    out = tmp_path / "vitest-report.json"
+    run = npm(
+        console_copy,
+        "run",
+        "test",
+        "--",
+        "--reporter=json",
+        f"--outputFile={out}",
+        "src/failing.test.ts",
+        "e2e/",
+    )
+    assert out.is_file(), f"vitest wrote no report (exit {run.returncode}): {run.stderr[-800:]}"
+    text = out.read_text(encoding="utf-8")
+    root = console_copy.resolve()
+    ran = {
+        Path(r["name"]).resolve().relative_to(root).as_posix(): r["status"]
+        for r in json.loads(text)["testResults"]
+    }
+    assert ran == {"src/failing.test.ts": "failed"}, (
+        f"vitest ran other files than the failing unit test: {ran}"
+    )
+    assert run.returncode != 0, "a failing unit test must fail the run"
+    assert "e2e ran in vitest" not in run.stdout + run.stderr + text
 
 
 # ----------------------------------------------------------------------------- S2: the typed client and drift
@@ -314,32 +346,110 @@ def test_the_client_uses_only_routes_the_schema_has(console_copy: Path) -> None:
 # ----------------------------------------------------------------------------- CSP-compatible source (lint)
 
 
-@pytest.mark.parametrize(
-    ("snippet", "rule"),
-    [
-        ("export const A = () => <div style={{ color: 'red' }} />;", "style"),
-        ("export const B = () => <div dangerouslySetInnerHTML={{ __html: 'x' }} />;", "raw HTML"),
-        ("export const t = (): string | null => window.localStorage.getItem('token');", "never stored"),
-        ("export const t = (): string => document.cookie;", "document.cookie"),
-        ("export const t = (): void => { document['cookie'] = 'a=b'; };", "document.cookie"),
-        ("export const t = (): unknown => indexedDB;", "never stored"),
-        ("export const t = (): unknown => globalThis.indexedDB;", "never stored"),
-        ("export const t = (): unknown => globalThis.sessionStorage;", "never stored"),
-        ("export const t = (): unknown => window['localStorage'];", "computed access"),
-        ("export const t = (): unknown => window[`sessionStorage`];", "computed access"),
-        ("export const { localStorage: store } = window;", "never stored"),
-        ("export const t = (): string => window.name;", "window.name"),
-        ("export const t = (): void => { window['name'] = 'x'; };", "window.name"),
-    ],
-)
+# I04 (ADR-0078 decision 2): every fragment goes into its own file of ONE copy (`src/lint_bad_NN.tsx`, NN =
+# its index here) next to a clean control (`src/lint_clean.tsx`), and `npm run lint` (eslint over the whole
+# copy) runs once per pytest session with the JSON formatter. Each parametrised test then reads the errors of
+# ITS file only: a fragment that lints clean fails its own test, and a rule message on another file does not
+# count. The parametrisation (and so every node id) is the one before I04.
+LINT_SNIPPETS: list[tuple[str, str]] = [
+    ("export const A = () => <div style={{ color: 'red' }} />;", "style"),
+    ("export const B = () => <div dangerouslySetInnerHTML={{ __html: 'x' }} />;", "raw HTML"),
+    ("export const t = (): string | null => window.localStorage.getItem('token');", "never stored"),
+    ("export const t = (): string => document.cookie;", "document.cookie"),
+    ("export const t = (): void => { document['cookie'] = 'a=b'; };", "document.cookie"),
+    ("export const t = (): unknown => indexedDB;", "never stored"),
+    ("export const t = (): unknown => globalThis.indexedDB;", "never stored"),
+    ("export const t = (): unknown => globalThis.sessionStorage;", "never stored"),
+    ("export const t = (): unknown => window['localStorage'];", "computed access"),
+    ("export const t = (): unknown => window[`sessionStorage`];", "computed access"),
+    ("export const { localStorage: store } = window;", "never stored"),
+    ("export const t = (): string => window.name;", "window.name"),
+    ("export const t = (): void => { window['name'] = 'x'; };", "window.name"),
+]
+# the must-pass control: typed, exported, touching no forbidden API (a rule that flags it is over-broad)
+LINT_CLEAN = "src/lint_clean.tsx"
+LINT_CLEAN_SOURCE = "export const clean = (n: number): number => n + 1;\n"
+LINT_WAIT_S = 270.0  # below the 300 s pytest-timeout: a waiter's lock gives up with its own message first
+
+
+def lint_fragment_file(index: int) -> str:
+    """The copy-relative path of fragment `index` of `LINT_SNIPPETS`."""
+    return f"src/lint_bad_{index:02d}.tsx"
+
+
+def lint_messages(results: list[dict[str, Any]], root: Path) -> dict[str, list[dict[str, Any]]]:
+    """eslint's JSON results as {copy-relative path: [{severity, rule, message}]}, for every linted file."""
+    base = root.resolve()
+    return {
+        Path(r["filePath"]).resolve().relative_to(base).as_posix(): [
+            {"severity": m.get("severity"), "rule": m.get("ruleId"), "message": m.get("message", "")}
+            for m in r["messages"]
+        ]
+        for r in results
+    }
+
+
+def assert_lint_batch_sane(report: dict[str, Any]) -> None:
+    """The batch run linted the whole copy (not only the fragments), failed, and accepted the clean
+    control."""
+    files = report["files"]
+    assert report["exit_code"] not in (0, None), f"lint exited {report['exit_code']} on the fragments"
+    assert LINT_CLEAN in files, "the clean control was not linted"
+    assert files[LINT_CLEAN] == [], (
+        f"lint flags the clean control (a rule is over-broad): {files[LINT_CLEAN]}"
+    )
+    assert "src/App.tsx" in files and len(files) > len(LINT_SNIPPETS) + 1, "lint did not cover the whole copy"
+
+
+def assert_lint_rejects(report: dict[str, Any], rel: str, rule: str) -> None:
+    """`rel` has at least one error, and one of ITS errors names `rule` (another file's messages never
+    count)."""
+    assert report["exit_code"] not in (0, None), "lint must reject this source"
+    assert rel in report["files"], f"lint did not report on {rel}"
+    errors = [m["message"] for m in report["files"][rel] if m["severity"] == 2]
+    assert errors, f"lint must reject {rel}"
+    assert any(rule in message for message in errors), f"{rel}: no error names {rule!r}: {errors}"
+
+
+def run_lint_batch(work: Path) -> dict[str, Any]:
+    """Write every fragment and the clean control into one copy and lint it once (JSON report)."""
+    copy = make_copy(work / "console")
+    for index, (snippet, _rule) in enumerate(LINT_SNIPPETS):
+        (copy / "src" / Path(lint_fragment_file(index)).name).write_text(snippet + "\n", encoding="utf-8")
+    (copy / "src" / Path(LINT_CLEAN).name).write_text(LINT_CLEAN_SOURCE, encoding="utf-8")
+    out = work / "eslint.json"
+    run = npm(copy, "run", "lint", "--", "--format", "json", "--output-file", str(out))
+    assert out.is_file(), f"eslint wrote no report (exit {run.returncode}): {run.stderr[-1500:]}"
+    results = json.loads(out.read_text(encoding="utf-8"))
+    return {"exit_code": run.returncode, "files": lint_messages(results, copy)}
+
+
+@pytest.fixture(scope="module")
+def lint_batch(tmp_path_factory: pytest.TempPathFactory, pytestconfig: pytest.Config) -> dict[str, Any]:
+    """The batch lint report, made once per pytest session (every xdist worker shares it, as Y09's Vitest
+    run does)."""
+    require_toolchain()
+    base = tmp_path_factory.getbasetemp()
+    shared = base.parent if hasattr(pytestconfig, "workerinput") else base
+    cache = shared / "y03-lint-batch.json"
+    with FileLock(str(shared / "y03-lint-batch.lock"), timeout=LINT_WAIT_S):
+        if not cache.is_file():
+            report = run_lint_batch(tmp_path_factory.mktemp("y03-lint"))
+            # atomic: a writer killed mid-write leaves no half JSON for the other workers
+            partial = cache.with_name(cache.name + ".tmp")
+            partial.write_text(json.dumps(report), encoding="utf-8")
+            os.replace(partial, cache)
+    loaded = json.loads(cache.read_text(encoding="utf-8"))
+    assert isinstance(loaded, dict)
+    assert_lint_batch_sane(loaded)
+    return loaded
+
+
+@pytest.mark.parametrize(("snippet", "rule"), LINT_SNIPPETS)
 def test_lint_forbids_what_the_csp_and_the_token_rule_forbid(
-    console_copy: Path, snippet: str, rule: str
+    lint_batch: dict[str, Any], snippet: str, rule: str
 ) -> None:
-    (console_copy / "src" / "bad.tsx").write_text(snippet + "\n", encoding="utf-8")
-    run = npm(console_copy, "run", "lint")
-    assert run.returncode != 0, "lint must reject this source"
-    assert "bad.tsx" in run.stdout + run.stderr
-    assert rule in run.stdout + run.stderr
+    assert_lint_rejects(lint_batch, lint_fragment_file(LINT_SNIPPETS.index((snippet, rule))), rule)
 
 
 # ----------------------------------------------------------------------------- the audit record

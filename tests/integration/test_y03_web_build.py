@@ -12,6 +12,9 @@ These tests need Node, npm and `console/node_modules` (`make console-setup`); wi
 that message (never skip). npm runs on copies of `console/` in a temp dir with an unreachable registry; the
 repository's `console/` and `console/dist` are not touched. Temporary project roots and a throwaway actor
 registry only.
+
+The mutation tests (a broken copy of the console must fail the checks) are in
+`test_y03_web_build_mutations.py` (I03).
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ import sys
 import time
 from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 import pytest
@@ -92,12 +96,15 @@ def no_registry_env() -> dict[str, str]:
 
 
 @pytest.fixture(scope="module")
-def built(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Path, CheckReport]]:
-    """One full `console-check` on a copy of the console, with no reachable registry."""
+def built(
+    tmp_path_factory: pytest.TempPathFactory, shared_console_build: Any
+) -> Iterator[tuple[Path, CheckReport]]:
+    """One full `console-check` on a copy of the console, with no reachable registry. The check runs once
+    per session (I02: `tests/integration/conftest.py`); this module gets its own copy of the checked
+    console, so the command test below reruns the check only in it."""
     require_toolchain()
-    copy = sources_copy(tmp_path_factory.mktemp("y03") / "console", with_modules=True)
-    lock_before = (copy / "package-lock.json").read_bytes()
-    report = run_console_check(copy, env=no_registry_env(), timeout_s=300)
+    shared = shared_console_build.check_copy(tmp_path_factory.mktemp("y03") / "console")
+    copy, report, lock_before = shared.copy, shared.report, shared.lock_before
     assert (copy / "package-lock.json").read_bytes() == lock_before, (
         "console-check must not touch the lockfile"
     )
@@ -231,26 +238,6 @@ def test_no_npm_is_npm_missing(tmp_path: Path) -> None:
 def test_no_console_directory_is_refused(tmp_path: Path) -> None:
     report = run_console_check(tmp_path / "nowhere")
     assert report.reason == "no_console_dir" and report.exit_code == 3 and not report.ok
-
-
-def test_a_failing_step_fails_the_check_and_the_later_steps_are_not_run(tmp_path: Path) -> None:
-    require_toolchain()
-    copy = sources_copy(tmp_path / "console", with_modules=True)
-    (copy / "src" / "broken.ts").write_text("export const n: number = 'not a number';\n", encoding="utf-8")
-    report = run_console_check(copy, env=no_registry_env(), timeout_s=300)
-    assert not report.ok and report.reason == "check_failed" and report.exit_code == 1
-    status = {s.name: s.status for s in report.steps}
-    assert status == {
-        "typecheck": "failed",
-        "lint": "not_run",
-        "test": "not_run",
-        "build": "not_run",
-        "check:api": "not_run",
-        "dist": "not_run",
-    }
-    failed = report.steps[0]
-    assert failed.exit_code not in (0, None) and "broken.ts" in failed.tail
-    assert not (copy / "dist").exists(), "a failed check must not leave a bundle that looks built"
 
 
 def test_a_report_with_a_missing_or_skipped_step_is_never_ok(tmp_path: Path) -> None:

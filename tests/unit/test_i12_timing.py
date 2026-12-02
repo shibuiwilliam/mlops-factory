@@ -796,7 +796,8 @@ def test_s1_the_layer_steps_cover_every_tier_offline(tmp_path: Path) -> None:
         argv = _built(name, tmp_path).argv
         assert argv[argv.index("-m", 3) + 1] == MARK
         covered |= {a for a in argv if a.startswith("tests/")}
-    tiers = {f"tests/{p.name}" for p in (ROOT / "tests").iterdir() if p.is_dir() and p.name != "__pycache__"}
+    dirs = (p for p in (ROOT / "tests").iterdir() if p.is_dir())
+    tiers = {f"tests/{p.name}" for p in dirs if any(p.rglob("test_*.py"))}  # tests/support is not a tier
     assert covered >= tiers
 
 

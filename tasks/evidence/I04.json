@@ -1,0 +1,95 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "I04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:bc6a0c7f70468e2f53863fb2a08b901a70a356d8caa077047630fdfef0f4c318",
+  "source_digest": "sha256:f07334ba30382de2d6d4ef89e7176132332fbdaf15d89f6ab9b7c458b4fd6e27",
+  "verified_digest": "sha256:3cc800639b196f2b095dc100f9a80697606d9c7e01f8944d0801439a7901fccb",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:c1e68bfe305a26a424fb139e2ead07c0acc814d80eafe0c610b1be40e50fd33c",
+  "git_head": "feceaa8da4e7323d206020c24ac42c2ea24fd1ba",
+  "git_dirty": true,
+  "started_at": "2026-12-02T21:38:00.224023Z",
+  "ended_at": "2026-12-02T21:39:53.879730Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_i04_lint_batching.py",
+        "tests/unit/test_y03_web_scaffold.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpp0vrmdq5/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 25.259,
+      "log_ref": ".factory/evidence/I04/logs/20261202T213800224023-5937f1c1-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 87.194,
+      "log_ref": ".factory/evidence/I04/logs/20261202T213800224023-5937f1c1-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "I04-S1",
+      "status": "pass",
+      "tests_matched": 24,
+      "tests_passed": 24,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "I04-S2",
+      "status": "pass",
+      "tests_matched": 24,
+      "tests_passed": 24,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "I03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 113.426,
+    "cpu_seconds": 333.708,
+    "tests": 53.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_i04_lint_batching.py",
+        "tests/unit/test_y03_web_scaffold.py"
+      ],
+      "run": [
+        "tests/unit/test_i04_lint_batching.py",
+        "tests/unit/test_y03_web_scaffold.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/I04/verify-20261202T213953879730Z-101c51f7.json",
+  "bookkeeping_changed_after_verify": []
+}

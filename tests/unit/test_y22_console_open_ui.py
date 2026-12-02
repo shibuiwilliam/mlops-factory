@@ -14,6 +14,9 @@ controls and client calls are gone, the permit list is still read, the screen sa
 issued and revoked (the CLI, :8200), and no word in the UI reads the open operations as safe.
 
 Without Node or `console/node_modules` these tests FAIL with that message (never skip).
+
+The mutation tests (a broken copy of the console must fail the checks) are in
+`test_y22_console_open_ui_mutations.py` (I03).
 """
 
 from __future__ import annotations
@@ -473,105 +476,6 @@ def test_s3_no_word_of_the_ui_reads_the_open_operations_as_safe(vitest: list[dic
 
 
 # ----------------------------------------------------------------------------- the checks are not vacuous
-
-
-def _copy_console(dest: Path) -> Path:
-    shutil.copytree(CONSOLE, dest, ignore=shutil.ignore_patterns("node_modules", "dist"))
-    (dest / "node_modules").symlink_to(CONSOLE / "node_modules", target_is_directory=True)
-    return dest
-
-
-TOKEN_FIELD = (
-    '<p className="hint" data-runs-as="true">',
-    '<input type="password" aria-label="Your actor token" /><p className="hint" data-runs-as="true">',
-)
-SEND_WITHOUT_CONFIRMATION = (
-    "onClick={goConfirm}",
-    "onClick={() => { acting.mutate({ v: values, rid: newRequestId(tag) }); }}",
-)
-CLOSABLE_BAR = (
-    "        {refresh}\n      </>,\n    );\n  }\n  return status(",
-    '        {refresh}\n        <button type="button">Dismiss</button>\n'
-    "      </>,\n    );\n  }\n  return status(",
-)
-ARMED_AT_ONCE = (
-    '    setReady(false);\n    setPhase("confirm");',
-    '    setReady(true);\n    setPhase("confirm");',
-)
-OUTCOME_NOT_KEPT = (
-    "      onOutcome?.({ title, result });\n",
-    "",
-)
-PERMIT_BUTTON = (
-    '        <PagedRowsPanel\n          id="ops-permit-list"',
-    '        <button type="button">Issue a permit</button>\n'
-    '        <PagedRowsPanel\n          id="ops-permit-list"',
-)
-
-
-@pytest.mark.parametrize(
-    ("rel", "old_new", "test_file", "must_fail"),
-    [
-        (
-            "components/ActionPanel.tsx",
-            TOKEN_FIELD,
-            "src/components/ActionPanel.test.tsx",
-            "there is no token field",
-        ),
-        (
-            "components/ActionPanel.tsx",
-            SEND_WITHOUT_CONFIRMATION,
-            "src/components/ActionPanel.test.tsx",
-            "sends nothing before the confirmation",
-        ),
-        (
-            "components/OperationsBar.tsx",
-            CLOSABLE_BAR,
-            "src/App.test.tsx",
-            "cannot be dismissed",
-        ),
-        (
-            "components/ActionPanel.tsx",
-            ARMED_AT_ONCE,
-            "src/components/ActionPanel.test.tsx",
-            "a click right after the step opens does not send",
-        ),
-        (
-            "components/ActionPanel.tsx",
-            OUTCOME_NOT_KEPT,
-            "src/views/Operations.test.tsx",
-            "a successful Stop leaves its result on screen",
-        ),
-        (
-            "views/Operations.tsx",
-            PERMIT_BUTTON,
-            "src/views/Operations.test.tsx",
-            "has no control to issue, preview or revoke a permit",
-        ),
-    ],
-    ids=[
-        "a-token-field",
-        "a-send-without-the-confirmation",
-        "a-closable-bar",
-        "a-confirm-button-armed-at-once",
-        "an-outcome-that-is-not-kept",
-        "a-permit-control",
-    ],
-)
-def test_the_vitest_checks_fail_on_a_source_broken_in_that_way(
-    tmp_path: Path, rel: str, old_new: tuple[str, str], test_file: str, must_fail: str
-) -> None:
-    require_toolchain()
-    copy = _copy_console(tmp_path / "console")
-    path = copy / "src" / rel
-    text = path.read_text(encoding="utf-8")
-    old, new = old_new
-    assert old in text, f"the mutation point is gone from {rel}: update this test with the source"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-    report = run_vitest(copy, tmp_path / "report.json", [test_file])
-    failed = [t["name"] for t in report["tests"] if t["status"] == "failed"]
-    assert report["exit_code"] != 0
-    assert any(must_fail in name for name in failed), (must_fail, failed[:6])
 
 
 def test_the_static_checks_fail_on_a_source_with_a_login_word(tmp_path: Path) -> None:

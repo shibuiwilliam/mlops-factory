@@ -49,7 +49,7 @@ from mlops_factory.console.readmodels.dashboard import ReadModels
 from mlops_factory.console.routes import operation_routers
 from mlops_factory.console.security import CSP
 from mlops_factory.console.static import validate_dist
-from mlops_factory.console.webcheck import ALL_STEPS, CheckReport, offline_env, run_console_check
+from mlops_factory.console.webcheck import ALL_STEPS, CheckReport, offline_env
 from mlops_factory.control.db import connect
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -92,12 +92,15 @@ def copy_console(dest: Path) -> Path:
 
 
 @pytest.fixture(scope="module")
-def built(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Path, CheckReport]]:
-    """One full `console-check` on a copy of the console (node_modules shared, no registry)."""
+def built(
+    tmp_path_factory: pytest.TempPathFactory, shared_console_build: Any
+) -> Iterator[tuple[Path, CheckReport]]:
+    """One full `console-check` on a copy of the console (node_modules shared, no registry). The check runs
+    once per session (I02: `tests/integration/conftest.py`); this module gets its own copy of the checked
+    console, so the live Vitest runs below write only into it."""
     require_toolchain()
-    copy = copy_console(tmp_path_factory.mktemp("y09") / "console")
-    lock_before = (copy / "package-lock.json").read_bytes()
-    report = run_console_check(copy, env=no_registry_env(), timeout_s=300)
+    shared = shared_console_build.check_copy(tmp_path_factory.mktemp("y09") / "console")
+    copy, report, lock_before = shared.copy, shared.report, shared.lock_before
     assert (copy / "package-lock.json").read_bytes() == lock_before, "console-check touched the lockfile"
     yield copy, report
 

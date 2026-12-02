@@ -225,27 +225,14 @@ def test_the_glossary_names_no_raw_data_and_holds_no_secret() -> None:
 # ----------------------------------------------------------------------------- the bundle
 
 
-def copy_console(dest: Path) -> Path:
-    shutil.copytree(CONSOLE, dest, ignore=shutil.ignore_patterns("node_modules", "dist"))
-    (dest / "node_modules").symlink_to(CONSOLE / "node_modules", target_is_directory=True)
-    return dest
-
-
 @pytest.fixture(scope="module")
-def bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
+def bundle(tmp_path_factory: pytest.TempPathFactory, shared_console_build: Any) -> Path:
+    """The production bundle (`vite build` on a copy, no registry), built once per session (I02:
+    `tests/integration/conftest.py`); this module gets its own copy of it."""
     require_toolchain()
-    copy = copy_console(tmp_path_factory.mktemp("y13-build") / "console")
-    run = subprocess.run(
-        ["npx", "--no-install", "vite", "build"],
-        cwd=copy,
-        env=no_registry_env(),
-        capture_output=True,
-        text=True,
-        timeout=300,
-        check=False,
-    )
-    assert run.returncode == 0, (run.stdout[-800:], run.stderr[-800:])
-    return copy / "dist"
+    built = shared_console_build.bundle(tmp_path_factory.mktemp("y13-build") / "dist")
+    assert built.returncode == 0 and not built.timed_out, built.tail[-1600:]
+    return built.dist
 
 
 def test_the_bundle_with_the_chips_is_acceptable_to_the_console_server(bundle: Path) -> None:

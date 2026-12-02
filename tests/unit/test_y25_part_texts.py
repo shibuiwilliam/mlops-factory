@@ -20,6 +20,9 @@ Japanese, each
   into a component, a Japanese message is left in English, and a Japanese key is missing.
 
 Without Node or `console/node_modules` the Vitest part FAILS with that message (never skip).
+
+The mutation tests (a broken copy of the console must fail the checks) are in
+`test_y25_part_texts_mutations.py` (I03).
 """
 
 from __future__ import annotations
@@ -362,67 +365,3 @@ def test_s1_the_scan_of_the_parts_is_empty(vitest: list[dict[str, str]]) -> None
 def test_s1_the_catalogs_of_the_parts_agree_at_run_time(vitest: list[dict[str, str]]) -> None:
     passed(vitest, "the catalogs of the parts are filled in both languages with the same keys")
     passed(vitest, "the catalogs of the parts keep the English words the parts always showed")
-
-
-def copy_console(dest: Path) -> Path:
-    shutil.copytree(CONSOLE, dest, ignore=shutil.ignore_patterns("node_modules", "dist"))
-    (dest / "node_modules").symlink_to(CONSOLE / "node_modules", target_is_directory=True)
-    return dest
-
-
-def edit(copy: Path, rel: str, old: str, new: str) -> None:
-    path = copy / "src" / rel
-    text = path.read_text(encoding="utf-8")
-    assert old in text, f"{rel}: the text to change is not there: {old!r}"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-
-
-BREAKS = [
-    (
-        "a literal is written back into the pager",
-        "components/Pager.tsx",
-        '{t("components.pager.previous")}',
-        "Previous",
-        "the scan: no text is written into the sources of the parts",
-    ),
-    (
-        "a sentence is written back into the scope bar",
-        "scope/ScopeBar.tsx",
-        '{t("scope.bar.detail")}',
-        "This detail is addressed by its id and is not filtered by Project.",
-        "the scan: no text is written into the sources of the parts",
-    ),
-    (
-        "a Japanese message is left in English",
-        "i18n/messages/ja/components.ts",
-        '"components.pager.next": "次へ"',
-        '"components.pager.next": "Next"',
-        "the catalogs of the parts",
-    ),
-    (
-        "a Japanese key is missing",
-        "i18n/messages/ja/links.ts",
-        '  "links.not_stopped": "停止していません",\n',
-        "",
-        "the catalogs of the parts",
-    ),
-    (
-        "the freshness bar shows English whatever the language",
-        "components/FreshnessBar.tsx",
-        '{t("components.freshness.generated")}',
-        '{t("components.freshness.generated").replace(/生成/, "generated")}',
-        "FreshnessBar: a refresh that failed, a replay and a missing ledger",
-    ),
-]
-
-
-@pytest.mark.parametrize(("label", "rel", "old", "new", "caught_by"), BREAKS, ids=[b[0] for b in BREAKS])
-def test_s1_the_checks_fail_on_a_broken_copy(
-    tmp_path_factory: pytest.TempPathFactory, label: str, rel: str, old: str, new: str, caught_by: str
-) -> None:
-    require_toolchain()
-    copy = copy_console(tmp_path_factory.mktemp("y25-break") / "console")
-    edit(copy, rel, old, new)
-    report = run_vitest(copy, tmp_path_factory.mktemp("y25-break-out") / "report.json", [PARTS_TEST])
-    failed = [t for t in report["tests"] if t["status"] == "failed" and caught_by in t["name"]]
-    assert report["exit_code"] != 0 and failed, f"{label}: the parts' test did not fail ({caught_by!r})"

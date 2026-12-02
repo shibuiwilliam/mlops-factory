@@ -23,6 +23,9 @@ in Japanese, a
 value is translated, or English shows Japanese.
 
 Without Node or `console/node_modules` these tests FAIL with that message (never skip).
+
+The mutation tests (a broken copy of the console must fail the checks) are in
+`test_y25_part_texts_mutations.py` (I03).
 """
 
 from __future__ import annotations
@@ -234,84 +237,3 @@ def test_s2_english_is_unchanged_the_earlier_tests_of_the_parts_pass_without_edi
         ("ScopeNote.test.tsx", "global with a project selected: says it is not filtered by Project"),
     ):
         assert any(t["file"] == sample[0] and sample[1] in t["name"] for t in existing), sample
-
-
-# ----------------------------------------------------------------------------- the tests can fail
-
-
-def copy_console(dest: Path) -> Path:
-    shutil.copytree(CONSOLE, dest, ignore=shutil.ignore_patterns("node_modules", "dist"))
-    (dest / "node_modules").symlink_to(CONSOLE / "node_modules", target_is_directory=True)
-    return dest
-
-
-def edit(copy: Path, rel: str, old: str, new: str) -> None:
-    path = copy / "src" / rel
-    text = path.read_text(encoding="utf-8")
-    assert old in text, f"{rel}: the text to change is not there: {old!r}"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-
-
-BREAKS = [
-    (
-        "the operations bar says its reason in English whatever the language",
-        "components/OperationsBar.tsx",
-        'return t(reason === null ? "components.ops.reason.none" : REASON_KEYS[reason]);',
-        'return translate("en", reason === null ? "components.ops.reason.none" : REASON_KEYS[reason]);',
-        "OperationsBar: read-only with the commands that fix it",
-        JA,
-    ),
-    (
-        "a state name is translated",
-        "components/StatusBadge.tsx",
-        'missing ? t("components.status.not_recorded") : status.replaceAll("_", " ")',
-        'missing ? t("components.status.not_recorded") : status === "succeeded" ? "成功" : status',
-        "StatusBadge: a status and a missing one",
-        JA,
-    ),
-    (
-        "English shows Japanese",
-        "components/Pager.tsx",
-        '{t("components.pager.next")}',
-        '{t("components.pager.next")}{"次"}',
-        "Pager with an address the console would refuse",
-        EN,
-    ),
-    (
-        "a digest is cut differently",
-        "components/DigestText.tsx",
-        "const shown = shortDigest(digest) ?? digest;",
-        'const shown = (shortDigest(digest) ?? digest).replace("sha256:a1b2", "sha256:ffff");',
-        "DigestText: the full digest in the title, the copy control in the language",
-        EN,
-    ),
-    (
-        "the error panel drops the status",
-        "components/ErrorPanel.tsx",
-        "{statusText(error.status, t)} · {error.code}",
-        "{error.code}",
-        "ErrorPanel: a conflict with a hint and the console's own reasons",
-        EN,
-    ),
-]
-
-
-@pytest.mark.parametrize(("label", "rel", "old", "new", "case", "which"), BREAKS, ids=[b[0] for b in BREAKS])
-def test_s2_the_checks_fail_on_a_broken_copy(
-    tmp_path_factory: pytest.TempPathFactory, label: str, rel: str, old: str, new: str, case: str, which: str
-) -> None:
-    require_toolchain()
-    copy = copy_console(tmp_path_factory.mktemp("y25-s2-break") / "console")
-    edit(copy, rel, old, new)
-    if "translate(" in new:
-        edit(
-            copy,
-            rel,
-            'import { useT } from "../i18n/I18nProvider";',
-            'import { useT } from "../i18n/I18nProvider";\nimport { translate } from "../i18n/translate";',
-        )
-    report = run_vitest(copy, tmp_path_factory.mktemp("y25-s2-break-out") / "report.json", [PARTS_TEST])
-    failed = named(
-        [t for t in report["tests"] if t["status"] == "failed"], "parts.i18n.test.tsx", case, which
-    )
-    assert report["exit_code"] != 0 and failed, f"{label}: the test of {case!r} did not fail"
