@@ -51,10 +51,11 @@ verify_commands:
   - -n
   - '8'
   - tests
-- name: factory check (format, lint, types, schema drift)
+- name: factory check (static)
   kind: factory
   args:
   - check
+  - --static
   - --workers
   - '8'
 budget:
@@ -64,6 +65,7 @@ budget:
 protected_digests: {}
 notes:
 - 編集が止まった状態で、負荷の低いときに、caffeinateの下で単独で実行する（ADR-0064・ADR-0075。回帰taskの共通期限は3600秒。T10は約2626秒だった）
+- 2026-12-02にI05（ADR-0078）で、検査の二つ目を`check --static`に変えた（保護pathの変更は依頼者が承認した）。全件のpytestが単体・性質を含むので、検査の範囲は変わらず、単体・性質の二重の実行がなくなる
 - 2026-11-29に定義（ADR-0077）。状態の正本はこのファイル。計画であり、実装済みを主張しない
 evidence_refs:
 - tasks/evidence/T12.json

@@ -54,6 +54,10 @@ class EvidenceRecord(FactoryModel):
     kind: Literal["verify", "check"]
     task_spec_digest: Digest | None
     source_digest: Digest
+    # source without the files verification tolerates (`tasks.strict_digest`, I07); absent in older evidence
+    verified_digest: Digest | None = None
+    # paths of tolerated files (records) that changed while the commands ran; never code
+    bookkeeping_changed: list[str] = []
     code_digest: Digest | None = None  # source without bookkeeping files (ADR-0064); absent in older evidence
     git_head: str | None
     git_dirty: bool | None

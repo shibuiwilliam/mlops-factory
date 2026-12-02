@@ -5,7 +5,7 @@ title: 回帰の静的検査だけのflagと、単体の試験の分配の見直
 milestone: M13
 depends_on:
 - I12
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

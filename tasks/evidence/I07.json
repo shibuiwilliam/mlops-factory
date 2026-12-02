@@ -1,0 +1,83 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "I07",
+  "kind": "verify",
+  "task_spec_digest": "sha256:131895562c53b686553a68e5b612d1805ff5435f7c4e30e26631616ae0e2af2d",
+  "source_digest": "sha256:bdd5ad31bfb18c15f438a5e12562725ba8b22ac9b4a10ba42cbd68a4c9cc57e8",
+  "verified_digest": "sha256:1a4f768891c502c8ba04b4814a903b895c05366fb29dc34afe0fe581add68745",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:d2975ebf7bdad8aad76bb83aaa6fd40b1603c3add379a49c42a6a2925d8e2cce",
+  "git_head": "a206b317c5c6fc81f726575b3bb5b1d7c57f008a",
+  "git_dirty": true,
+  "started_at": "2026-12-02T09:21:00.063487Z",
+  "ended_at": "2026-12-02T09:21:02.818996Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_i07_verify_bookkeeping.py",
+        "tests/unit/test_hooks.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmptns4dnc1/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.119,
+      "log_ref": ".factory/evidence/I07/logs/20261202T092100063487-9435fe15-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "I07-S1",
+      "status": "pass",
+      "tests_matched": 103,
+      "tests_passed": 103,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "I07-S2",
+      "status": "pass",
+      "tests_matched": 153,
+      "tests_passed": 153,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "I12": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 2.484,
+    "cpu_seconds": 5.465,
+    "tests": 153.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_i07_verify_bookkeeping.py",
+        "tests/unit/test_hooks.py"
+      ],
+      "run": [
+        "tests/unit/test_i07_verify_bookkeeping.py",
+        "tests/unit/test_hooks.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/I07/verify-20261202T092102818996Z-5dca48b1.json",
+  "bookkeeping_changed_after_verify": []
+}

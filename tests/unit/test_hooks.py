@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -142,6 +143,106 @@ def test_stop_blocks_without_evidence_then_never_twice(root: Path) -> None:
     os.environ.pop(hooks.REENTRY_ENV, None)
     _code, again = hooks.handle("Stop", {"stop_hook_active": True, "cwd": str(root)})
     assert again is None
+
+
+def _verified(root: Path, *, legacy: bool = False) -> None:
+    """Passing evidence for the active task U01 from the sources as they are now (`legacy`: as
+    written before I07, without the verified digest)."""
+    from mlops_factory.harness.evidence import CommandResult, EvidenceRecord, ScenarioResult, write_evidence
+    from mlops_factory.harness.tasks import strict_digest
+    from mlops_factory.snapshot import take_snapshot
+
+    snap = take_snapshot(root)
+    now = datetime.now(UTC)
+    record = EvidenceRecord(
+        schema_version="factory.evidence/v1",
+        task="U01",
+        kind="verify",
+        task_spec_digest=None,
+        source_digest=snap.digest,
+        verified_digest=None if legacy else strict_digest(snap),
+        git_head=None,
+        git_dirty=None,
+        started_at=now,
+        ended_at=now,
+        commands=[CommandResult(name="pytest", argv=["pytest"], exit_code=0, duration_seconds=0)],
+        scenarios=[ScenarioResult(id="U01-S1", status="pass", tests_matched=1, tests_passed=1)],
+        status="pass",
+    )
+    write_evidence(record, root / ".factory/evidence/U01")
+
+
+def _stop(root: Path) -> dict[str, object] | None:
+    os.environ.pop(hooks.REENTRY_ENV, None)
+    return hooks.handle("Stop", {"stop_hook_active": False, "cwd": str(root)})[1]
+
+
+def _write_rel(root: Path, rel: str, text: str) -> None:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+RECORDS = [
+    "docs/dev/handoff/2026-12-02.md",
+    "docs/dev/report/r.md",
+    "docs/dev/plan/status.md",
+    "tasks/evidence/U01.json",
+]
+
+
+def test_stop_allows_current_evidence(root: Path) -> None:
+    _loop(root)
+    _write_rel(root, "src/a.py", "A = 1\n")
+    _verified(root)
+    assert _stop(root) is None
+
+
+@pytest.mark.parametrize("rel", RECORDS)
+def test_stop_allows_a_record_written_after_verification(root: Path, rel: str) -> None:
+    """I07-S1: a hand-off, report, status page or evidence summary does not make the sources stale."""
+    _loop(root)
+    _write_rel(root, "src/a.py", "A = 1\n")
+    _verified(root)
+    _write_rel(root, rel, "written after verification\n")
+    assert _stop(root) is None
+
+
+@pytest.mark.parametrize(
+    "rel",
+    ["src/a.py", "src/new.py", "tests/test_a.py", "docs/dev/adr/x.md", "pyproject.toml", "tasks/U01.yaml"],
+)
+def test_stop_blocks_a_code_document_config_or_task_definition_change(root: Path, rel: str) -> None:
+    """I07-S2: everything but the records is still a change after verification."""
+    _loop(root)
+    _write_rel(root, "src/a.py", "A = 1\n")
+    _write_rel(root, "tasks/U01.yaml", "id: U01\n")
+    _verified(root)
+    _write_rel(root, rel, "changed after verification\n")
+    out = _stop(root)
+    assert out is not None and out["decision"] == "block"
+    assert "sources changed after verify" in str(out["reason"])
+
+
+def test_stop_blocks_a_code_change_next_to_a_record_change(root: Path) -> None:
+    _loop(root)
+    _write_rel(root, "src/a.py", "A = 1\n")
+    _verified(root)
+    _write_rel(root, "docs/dev/handoff/x.md", "h\n")
+    _write_rel(root, "src/a.py", "A = 2\n")
+    out = _stop(root)
+    assert out is not None and out["decision"] == "block"
+
+
+def test_stop_compares_legacy_evidence_strictly(root: Path) -> None:
+    """Evidence without the verified digest (written before I07) keeps the old comparison."""
+    _loop(root)
+    _write_rel(root, "src/a.py", "A = 1\n")
+    _verified(root, legacy=True)
+    assert _stop(root) is None
+    _write_rel(root, "docs/dev/handoff/x.md", "h\n")
+    out = _stop(root)
+    assert out is not None and out["decision"] == "block"
 
 
 def test_stop_does_not_block_interactive_sessions(root: Path) -> None:

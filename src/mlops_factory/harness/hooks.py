@@ -329,11 +329,13 @@ def stop(payload: dict[str, Any], root: Path) -> dict[str, Any] | None:
         return None
     task = str(active.get("task_id"))
     from mlops_factory.harness.evidence import latest_evidence
+    from mlops_factory.harness.tasks import source_current
     from mlops_factory.snapshot import take_snapshot
 
     found = latest_evidence(root / ".factory" / "evidence" / task)
-    current = take_snapshot(root).digest
-    if found and found[1].status == "pass" and found[1].source_digest == current:
+    current = take_snapshot(root)
+    # records (hand-off, report, status page, evidence summaries) may change after verification (I07)
+    if found and found[1].status == "pass" and source_current(found[1], current):
         return None
     why = "no passing evidence" if not found or found[1].status != "pass" else "sources changed after verify"
     return {

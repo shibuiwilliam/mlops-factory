@@ -120,6 +120,9 @@ def test_console_check_runs_every_step_offline_and_passes(built: tuple[Path, Che
     assert (copy / "dist" / "index.html").is_file(), "the build step must have produced the bundle"
 
 
+# The `built` fixture runs the whole console-check once (109 s alone on 2026-12-02) and the test runs it
+# again (96 s); under `-n 4` with other console tests the default 300 s was exceeded (I01 verify).
+@pytest.mark.timeout(600)
 def test_console_check_command_prints_pass_and_exits_zero(built: tuple[Path, CheckReport]) -> None:
     copy, _ = built  # already built; the command runs every step again, here against the same copy
     result = CliRunner().invoke(_cli(), ["console-check", "--console-dir", str(copy)])

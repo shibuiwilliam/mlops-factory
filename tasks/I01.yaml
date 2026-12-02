@@ -5,7 +5,7 @@ title: Vitestのキャッシュと並列数の上限
 milestone: M13
 depends_on:
 - I12
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

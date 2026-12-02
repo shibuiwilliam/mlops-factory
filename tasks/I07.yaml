@@ -5,7 +5,7 @@ title: 検証中の記録（handoff・report・status）の書き込みで不合
 milestone: M13
 depends_on:
 - I12
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

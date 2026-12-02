@@ -27,7 +27,7 @@ from typing import Any
 
 import yaml
 
-from mlops_factory.canonical import digest_file
+from mlops_factory.canonical import digest_file, digest_json
 from mlops_factory.contracts.registry import DocumentError, load_document
 from mlops_factory.contracts.tasks import TaskSpec, VerifyCommand
 from mlops_factory.harness.evidence import (
@@ -42,8 +42,9 @@ from mlops_factory.harness.evidence import (
 )
 from mlops_factory.layout import PLAN_DIR, STATUS_DOC
 from mlops_factory.obs.log import tail_text
+from mlops_factory.pathrules import fold, match_any, normalize_rel
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.snapshot import take_snapshot
+from mlops_factory.snapshot import Snapshot, take_snapshot
 
 TASK_HEADING = re.compile(r"^## ([A-Z][0-9]{2}): (.+)$", re.M)
 CHILD_ENV_ALLOW = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM", "UV_CACHE_DIR", "HF_HUB_OFFLINE")
@@ -212,6 +213,138 @@ def _protected(root: Path, spec: TaskSpec) -> list[str]:
     return bad
 
 
+# ------------------------------------------------- files verification tolerates (I07, ADR-0078 decision 4)
+
+# What a verify run, `done` and the Stop hook let change without calling the source "changed": files that
+# are only ever WRITTEN as records, never read as an input of a test or of the code. An explicit list on
+# purpose (not derived from `layout.BOOKKEEPING`, which is wider: all of `tasks/**` and all of the report
+# directory): a test asserts on `report/**/*.jsonl` and reads report text, scripts live under `report/`,
+# and a task definition (`tasks/<ID>.yaml`) carries the acceptance criteria.
+#   docs/dev/handoff/**       hand-off notes
+#   docs/dev/plan/status.md   the generated status page
+#   tasks/evidence/*.json     the evidence summaries `done` writes
+#   docs/dev/report/**/*.md   report text (not .jsonl, .py, .sh or anything else under report/)
+# Every pattern must lie inside `layout.BOOKKEEPING` (tests/unit/test_i07_verify_bookkeeping.py).
+VERIFY_TOLERATED: tuple[str, ...] = (
+    "docs/dev/handoff/**",
+    "docs/dev/plan/status.md",
+    "tasks/evidence/*.json",
+    "docs/dev/report/**/*.md",
+)
+STRICT_SCHEMA = "factory.source-verify-snapshot/v1"
+MAX_CHANGED_NAMED = 5
+SIDECAR_SUFFIX = ".tolerated"  # next to an evidence file; not matched by `latest_evidence` (`verify-*.json`)
+
+
+def is_tolerated(rel: str) -> bool:
+    """Whether the project-relative path `rel` is a tolerated record. The path must already be normal
+    (POSIX, no `..`, no backslash, no `./`, ASCII): anything else is not tolerated, so `a/../b`, a file
+    named with backslashes and a path that only case-folds into a tolerated one (`taſks/...`) never are."""
+    norm = normalize_rel(rel)
+    if norm is None or norm != rel or not rel.isascii():
+        return False
+    return match_any(rel, VERIFY_TOLERATED)
+
+
+def _tolerated_entries(snap: Snapshot) -> dict[str, str]:
+    return {str(f["path"]): str(f.get("sha256")) for f in snap.files if is_tolerated(str(f["path"]))}
+
+
+def _linked_records(snap: Snapshot) -> dict[str, list[list[str]]]:
+    """For each symlink that is not tolerated and resolves, inside the project, onto tolerated files (the
+    file itself, or a directory holding some, however many links lead there): `[path, sha256]` of those
+    files. The snapshot records only the link text of a symlink, so without this a link such as
+    `src/x.py -> ../docs/dev/report/payload.md` would let tolerated content act as source unseen."""
+    out: dict[str, list[list[str]]] = {}
+    tolerated: dict[str, str] | None = None
+    root = snap.root.resolve()
+    for f in snap.files:
+        rel = str(f["path"])
+        if f.get("mode") != "120000" or is_tolerated(rel):
+            continue
+        try:
+            target = (snap.root / rel).resolve()
+            trel = target.relative_to(root).as_posix()
+        except (OSError, RuntimeError, ValueError):
+            continue  # dangling cycle or a target outside the project: not covered by the snapshot either
+        if tolerated is None:
+            tolerated = _tolerated_entries(snap)
+        if trel == ".":
+            trel = ""
+        base = fold(trel)
+        hits = sorted(
+            [p, sha]
+            for p, sha in tolerated.items()
+            if (target.is_dir() and (not base or fold(p).startswith(base + "/"))) or fold(p) == base
+        )
+        if hits:
+            out[rel] = hits
+    return out
+
+
+def strict_digest(snap: Snapshot) -> str:
+    """Digest of the snapshot without the tolerated files: it moves when code, other documents,
+    configuration or a task definition move, and not when only records are written. A link outside
+    the tolerated set that leads to tolerated files counts those files (`_linked_records`)."""
+    files = [f for f in snap.files if not is_tolerated(str(f["path"]))]
+    linked = _linked_records(snap)
+    doc: dict[str, Any] = {"schema_version": STRICT_SCHEMA, "files": files}
+    if linked:  # absent when there is no such link: the digest of an ordinary tree is unchanged
+        doc["linked"] = linked
+    return digest_json(doc)
+
+
+def _file_key(entry: dict[str, Any]) -> tuple[Any, ...]:
+    return (entry.get("sha256"), entry.get("mode"), entry.get("symlink_target"))
+
+
+def changed_files(before: Snapshot, after: Snapshot) -> list[str]:
+    """Sorted paths added, removed or modified (content, mode or link target) between two snapshots."""
+    a = {str(f["path"]): _file_key(f) for f in before.files}
+    b = {str(f["path"]): _file_key(f) for f in after.files}
+    return sorted(p for p in a.keys() | b.keys() if a.get(p) != b.get(p))
+
+
+def strict_changes(before: Snapshot, after: Snapshot) -> list[str]:
+    """Sorted paths whose change is not tolerated: changed files outside the tolerated set, and links
+    whose tolerated target content changed."""
+    out = {p for p in changed_files(before, after) if not is_tolerated(p)}
+    lb, la = _linked_records(before), _linked_records(after)
+    out |= {p for p in lb.keys() | la.keys() if lb.get(p) != la.get(p)}
+    return sorted(out)
+
+
+def source_current(ev: EvidenceRecord, snap: Snapshot) -> bool:
+    """Whether `ev` was produced from the sources of `snap`: the full digest is equal, or the evidence
+    records the verified digest (`verified_digest`) and only tolerated files differ. Evidence without
+    the field (written before I07) is compared strictly, as before."""
+    if ev.source_digest == snap.digest:
+        return True
+    return ev.verified_digest is not None and ev.verified_digest == strict_digest(snap)
+
+
+def write_tolerated_sidecar(ev_path: Path, snap: Snapshot) -> Path:
+    """The tolerated files as they were when the evidence was written (`path -> sha256`), so `done` can
+    name what changed afterwards without rewriting the evidence."""
+    side = ev_path.with_name(ev_path.name + SIDECAR_SUFFIX)
+    side.write_text(json.dumps(_tolerated_entries(snap), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return side
+
+
+def changed_since_evidence(ev_path: Path, snap: Snapshot) -> list[str] | None:
+    """Tolerated paths added, removed or modified since the evidence was written; None when there is no
+    record of that state (evidence written before I07)."""
+    side = ev_path.with_name(ev_path.name + SIDECAR_SUFFIX)
+    try:
+        then = json.loads(side.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(then, dict):
+        return None
+    now = _tolerated_entries(snap)
+    return sorted(p for p in then.keys() | now.keys() if then.get(p) != now.get(p))
+
+
 @dataclass
 class VerifyOutcome:
     record: EvidenceRecord
@@ -330,12 +463,21 @@ def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyO
     protected = _protected(root, spec)
     status, reasons = judge(commands, scenarios, require_scenarios=True, protected_mismatch=protected)
     after_snap = take_snapshot(root)
-    if after_snap.digest != snap.digest:
+    changed = changed_files(snap, after_snap)
+    strict_changed = strict_changes(snap, after_snap)
+    bookkeeping_changed = [p for p in changed if is_tolerated(p)]
+    if strict_changed or (strict_digest(snap) != strict_digest(after_snap)):
         # a process swapped sources while the commands ran, or a command rewrote tracked files
+        # (records such as a hand-off or a report may change: `bookkeeping_changed`)
+        named = ", ".join(strict_changed[:MAX_CHANGED_NAMED])
+        more = len(strict_changed) - MAX_CHANGED_NAMED
         status = "fail"
         reasons = [
             *reasons,
-            f"source changed during verification ({snap.digest[:19]} -> {after_snap.digest[:19]})",
+            f"source changed during verification ({snap.digest[:19]} -> {after_snap.digest[:19]}"
+            + (f"; changed: {named}" if named else "")
+            + (f" and {more} more" if more > 0 else "")
+            + ")",
         ]
     record = EvidenceRecord(
         schema_version="factory.evidence/v1",
@@ -343,6 +485,8 @@ def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyO
         kind="verify",
         task_spec_digest=spec.content_digest(),
         source_digest=snap.digest,
+        verified_digest=strict_digest(snap),
+        bookkeeping_changed=bookkeeping_changed,
         code_digest=snap.code_digest,
         git_head=snap.git_head,
         git_dirty=snap.git_dirty,
@@ -361,7 +505,9 @@ def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyO
         status=status,
         reasons=reasons,  # type: ignore[arg-type]
     )
-    return VerifyOutcome(record, write_evidence(record, ev_dir))
+    path = write_evidence(record, ev_dir)
+    write_tolerated_sidecar(path, after_snap)
+    return VerifyOutcome(record, path)
 
 
 def complete(root: Path, task_id: str) -> Path:
@@ -384,11 +530,11 @@ def complete(root: Path, task_id: str) -> Path:
         raise TaskError(f"{task_id}: evidence has no passing scenarios")
     if ev.task_spec_digest != spec.content_digest():
         raise TaskError(f"{task_id}: task definition changed after verification; re-run verify")
-    current = take_snapshot(root).digest
-    if ev.source_digest != current:
+    current_snap = take_snapshot(root)
+    if not source_current(ev, current_snap):
         raise TaskError(
             f"{task_id}: source changed after verification ({ev.source_digest[:19]} != "
-            f"{current[:19]}); re-run verify"
+            f"{current_snap.digest[:19]}); re-run verify"
         )
     tasks = all_tasks(root)
     undone = [
@@ -404,6 +550,9 @@ def complete(root: Path, task_id: str) -> Path:
     for c in data["commands"]:
         c.pop("output_tail", None)  # keep the committed summary small; logs stay in .factory
     data["local_evidence_ref"] = str(ev_path.relative_to(root))
+    # records (hand-off, status page, report text, summaries) written after the evidence: null when the
+    # evidence predates the record of that state
+    data["bookkeeping_changed_after_verify"] = changed_since_evidence(ev_path, current_snap)
     summary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     _set_status(root, task_id, "done", [str(summary.relative_to(root))])
     # a finished task holds no paths any more: its claim would refuse the next batch's claims

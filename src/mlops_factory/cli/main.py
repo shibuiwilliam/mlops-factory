@@ -571,6 +571,10 @@ def _run_check(name: str, argv: list[str], root: Path) -> tuple[str, int, float,
 def check(
     workers: Annotated[str, typer.Option(help="pytest-xdist workers")] = "auto",
     fast: Annotated[bool, typer.Option(help="skip mypy")] = False,
+    static: Annotated[
+        bool,
+        typer.Option("--static", help="format, lint, types, schema only; no pytest (--workers is ignored)"),
+    ] = False,
 ) -> None:
     """format/lint/type/schema/docs + fast unit/property tests. No network."""
     root = _root()
@@ -597,6 +601,8 @@ def check(
                 ],
             ),
         ]
+        if static:
+            steps = [step for step in steps if step[0] != "pytest-fast"]
         if not fast:
             steps.insert(2, ("mypy", [py, "-m", "mypy"]))
         results = [_run_check(n, a, root) for n, a in steps]
@@ -605,6 +611,8 @@ def check(
         typer.echo(f"[{'ok  ' if code == 0 else 'FAIL'}] {name:<13} {secs:6.1f}s")
         if code != 0:
             typer.echo("      " + out.strip().replace("\n", "\n      ")[-2500:])
+    if static:
+        typer.echo("pytest was not run (--static): this is not a test result")
     raise typer.Exit(EXIT_FAIL if failed else 0)
 
 

@@ -1,0 +1,80 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "I05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:c39b0a50f8143e231baaf923f8a324672e0484809dc5d9af2f5bb71c09665045",
+  "source_digest": "sha256:8460a06c5b6098f3ba5b8441a98951e398ac55313f365336d86529a5e6377aa5",
+  "verified_digest": "sha256:c099fc69f275b85876da636c5f48b981a723076c26bd39aa09f75ed51e6f533e",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:d2975ebf7bdad8aad76bb83aaa6fd40b1603c3add379a49c42a6a2925d8e2cce",
+  "git_head": "a206b317c5c6fc81f726575b3bb5b1d7c57f008a",
+  "git_dirty": true,
+  "started_at": "2026-12-02T09:20:54.115403Z",
+  "ended_at": "2026-12-02T09:20:57.909455Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_i05_static_check.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpfaiohwv7/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.118,
+      "log_ref": ".factory/evidence/I05/logs/20261202T092054115403-90496d35-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "I05-S1",
+      "status": "pass",
+      "tests_matched": 21,
+      "tests_passed": 21,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "I05-S2",
+      "status": "pass",
+      "tests_matched": 21,
+      "tests_passed": 21,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "I12": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 3.495,
+    "cpu_seconds": 5.639,
+    "tests": 21.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_i05_static_check.py"
+      ],
+      "run": [
+        "tests/unit/test_i05_static_check.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/I05/verify-20261202T092057909455Z-c7e2de9d.json",
+  "bookkeeping_changed_after_verify": []
+}
