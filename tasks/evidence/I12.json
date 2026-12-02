@@ -1,0 +1,77 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "I12",
+  "kind": "verify",
+  "task_spec_digest": "sha256:4b935b20fe9d6109a2ea3709309dea0c144ac5b20c51341b35b74c52c98f7330",
+  "source_digest": "sha256:82558ce86723a02c0eb27bfd7eb85bbb1549b932702ca163434a8da703bb8c9c",
+  "code_digest": "sha256:d2b59f76730d48d1d77a59ac1c27049659e4cfe4e9c2e4d36314cca0e1645841",
+  "git_head": "a0c5b0d9223378d025a124bceb544266672eb698",
+  "git_dirty": true,
+  "started_at": "2026-12-02T09:05:43.334059Z",
+  "ended_at": "2026-12-02T09:06:09.698360Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_i12_timing.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpb8lv8ze3/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 25.698,
+      "log_ref": ".factory/evidence/I12/logs/20261202T090543334059-d6402dc0-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "I12-S1",
+      "status": "pass",
+      "tests_matched": 65,
+      "tests_passed": 65,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "I12-S2",
+      "status": "pass",
+      "tests_matched": 65,
+      "tests_passed": 65,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H16": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 26.119,
+    "cpu_seconds": 23.46,
+    "tests": 65.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_i12_timing.py"
+      ],
+      "run": [
+        "tests/unit/test_i12_timing.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/I12/verify-20261202T090609698360Z-d909a8d8.json"
+}

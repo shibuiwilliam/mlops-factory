@@ -5,7 +5,7 @@ title: 開発の待ち時間の測定の道具と、変更前の基準値
 milestone: M13
 depends_on:
 - H16
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

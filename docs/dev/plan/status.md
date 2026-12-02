@@ -158,7 +158,7 @@
 | T12 | M12の全件回帰検査 | [m12.md](m12.md) | todo | H15、Y31、Y32、Y33、Y34、Y35、Y36、Y37、Y38、K14 |  |
 | H16 | M13〜M18の土台（milestoneの追加・planの検査・v1ガードの更新・ADR-0078〜0081・設計19・20） | [m13.md](m13.md) | done | K14 | [H16](../../../tasks/evidence/H16.json) |
 | G05 | 人の操作の認証（permit actor-add・resume・human-resume・abandon・acceptance）とagent実行の印の一般化 | [m13.md](m13.md) | done | H16 | [G05](../../../tasks/evidence/G05.json) |
-| I12 | 開発の待ち時間の測定の道具と、変更前の基準値 | [m13.md](m13.md) | todo | H16 |  |
+| I12 | 開発の待ち時間の測定の道具と、変更前の基準値 | [m13.md](m13.md) | done | H16 | [I12](../../../tasks/evidence/I12.json) |
 | I01 | Vitestのキャッシュと並列数の上限 | [m13.md](m13.md) | todo | I12 |  |
 | I02 | コンソールのbuildとブラウザの巡回を、1回の実行につき1回にする | [m13.md](m13.md) | todo | I01 |  |
 | I03 | 変異試験を分け、持ち主の変更がある検証と回帰で実行する | [m13.md](m13.md) | todo | I02 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 153、todo 51
+集計：done 154、todo 50
