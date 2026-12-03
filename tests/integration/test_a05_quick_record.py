@@ -5,12 +5,18 @@ A05-S3  a run is recorded in its own experiment `quick/<run id>`: the baselines,
         the metrics (valid, test, interval, differences, auxiliary; an undefined metric is omitted, never 0),
         the data digest as a dataset and the resources. The tags are `quick=1` (plus task, split strategy,
         step): none of ours starts with `factory.` or `mlflow.` (the adapter's identity tags are the only
-        `factory.*`). Recording again, also through a new store object (a resume), changes nothing; a crash in
+        `factory.*`). Recording again, also through a new adapter (a resume), changes nothing; a crash in
         the middle is completed; a run that is FINISHED is never rewritten (a changed value is a
         `TrackingConflict`). Two runs are independent. Nothing of the data is in the store (a canary planted
         in feature values, categories, ids, a column name and the data path is searched in the whole
         SQLite dump and in the artifacts), the model Registry is untouched, the ledger gets no row, and the
         report files are attached to the final run once.
+
+Since P07 the record is written through the ExperimentTracker port (`record.open_tracker`, from the
+composition root, over the same SQLite store, never a server); the assertions read the MLflow run objects
+directly, so they check that the runs are the ones the direct `MlflowTracking` path wrote. A failure keeps
+today's exception (the port error's cause), so a failed record step records the same exception name as before
+the port (`TrackingConflict` in the manifest and the ledger's `failed` event).
 
 The inputs are the ones of the unit test (`make_inputs`: the real profile, split, screen and feature steps on
 a frame with canaries; hand-built baseline, tune and final results).
@@ -30,6 +36,7 @@ from typing import Any
 import pytest
 
 from mlops_factory.paths import FactoryPaths
+from mlops_factory.ports.tracking import ExperimentTracker
 from mlops_factory.quick import record, report
 from mlops_factory.quick.errors import QuickError, Reason
 from mlops_factory.quick.ids import QuickPaths, mlflow_experiment, new_run_id, trial_key
@@ -74,7 +81,14 @@ def inputs() -> ReportInputs:
 
 @pytest.fixture
 def tracking(tmp_path: Path) -> MlflowTracking:
+    """Today's MLflow store, for reading what was recorded (the MLflow run objects) and for the artifacts."""
     return record.open_tracking(FactoryPaths(tmp_path))
+
+
+@pytest.fixture
+def tracker(tmp_path: Path) -> ExperimentTracker:
+    """The ExperimentTracker port over the same store, from the composition root (as the record step)."""
+    return record.open_tracker(FactoryPaths(tmp_path))
 
 
 def _experiment_runs(tracking: MlflowTracking, run_id: str) -> dict[str, Any]:
@@ -100,9 +114,9 @@ def _key(inputs: ReportInputs, step: str) -> str:
 
 
 def test_s3_one_experiment_per_run_with_the_designed_runs(
-    inputs: ReportInputs, tracking: MlflowTracking
+    inputs: ReportInputs, tracking: MlflowTracking, tracker: ExperimentTracker
 ) -> None:
-    result = record.record_run(inputs, tracking, wall_seconds=12.5, peak_rss_mib_process=800.0)
+    result = record.record_run(inputs, tracker, wall_seconds=12.5, peak_rss_mib_process=800.0)
     assert tracking.tracking_uri.startswith("sqlite:") and not tracking.is_http  # a local file store
     assert result.mlflow_experiment == f"quick/{inputs.run_id}"
     runs = _experiment_runs(tracking, inputs.run_id)
@@ -127,9 +141,9 @@ def test_s3_one_experiment_per_run_with_the_designed_runs(
 
 
 def test_s3_params_metrics_digest_split_seed_and_resources(
-    inputs: ReportInputs, tracking: MlflowTracking
+    inputs: ReportInputs, tracking: MlflowTracking, tracker: ExperimentTracker
 ) -> None:
-    record.record_run(inputs, tracking, wall_seconds=12.5, peak_rss_mib_process=800.0)
+    record.record_run(inputs, tracker, wall_seconds=12.5, peak_rss_mib_process=800.0)
     runs = _experiment_runs(tracking, inputs.run_id)
     final = runs[_key(inputs, "final")]
     p, m = final.data.params, final.data.metrics
@@ -167,9 +181,9 @@ def test_s3_params_metrics_digest_split_seed_and_resources(
 
 
 def test_s3_tags_are_quick_only_and_no_factory_or_mlflow_tag_of_ours(
-    inputs: ReportInputs, tracking: MlflowTracking
+    inputs: ReportInputs, tracking: MlflowTracking, tracker: ExperimentTracker
 ) -> None:
-    record.record_run(inputs, tracking)
+    record.record_run(inputs, tracker)
     for key, run in _experiment_runs(tracking, inputs.run_id).items():
         tags = run.data.tags
         assert tags["quick"] == "1", key
@@ -212,7 +226,7 @@ def test_s3_an_undefined_metric_is_omitted_never_zero(tmp_path: Path) -> None:
         }
     )
     tracking = record.open_tracking(FactoryPaths(tmp_path))
-    record.record_run(undefined, tracking)
+    record.record_run(undefined, record.open_tracker(FactoryPaths(tmp_path)))
     runs = _experiment_runs(tracking, undefined.run_id)
     final = runs[_key(undefined, "final")].data.metrics
     for absent in (
@@ -236,13 +250,14 @@ def test_s3_an_undefined_metric_is_omitted_never_zero(tmp_path: Path) -> None:
 def test_s3_recording_again_changes_nothing_also_after_a_resume(inputs: ReportInputs, tmp_path: Path) -> None:
     fp = FactoryPaths(tmp_path)
     first = record.open_tracking(fp)
-    result = record.record_run(inputs, first, wall_seconds=1.0)
+    port = record.open_tracker(fp)
+    result = record.record_run(inputs, port, wall_seconds=1.0)
     snapshot = {
         k: (r.info.run_id, dict(r.data.params), dict(r.data.metrics), dict(r.data.tags), r.info.status)
         for k, r in _experiment_runs(first, inputs.run_id).items()
     }
-    again = record.record_run(inputs, first, wall_seconds=1.0)
-    resumed = record.record_run(inputs, record.open_tracking(fp), wall_seconds=1.0)  # a new store object
+    again = record.record_run(inputs, port, wall_seconds=1.0)
+    resumed = record.record_run(inputs, record.open_tracker(fp), wall_seconds=1.0)  # a new adapter (a resume)
     assert again == resumed == result
     after = {
         k: (r.info.run_id, dict(r.data.params), dict(r.data.metrics), dict(r.data.tags), r.info.status)
@@ -254,38 +269,41 @@ def test_s3_recording_again_changes_nothing_also_after_a_resume(inputs: ReportIn
 
 
 def test_s3_a_crash_in_the_middle_is_completed_by_the_next_call(
-    inputs: ReportInputs, tracking: MlflowTracking
+    inputs: ReportInputs,
+    tracking: MlflowTracking,
+    tracker: ExperimentTracker,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    real = tracking.record
+    real = MlflowTracking.record
     calls = {"n": 0}
 
-    def crashing(rec: Any) -> Any:
+    def crashing(self: MlflowTracking, rec: Any) -> Any:
         calls["n"] += 1
         if calls["n"] == 4:
             raise RuntimeError("process died")
-        return real(rec)
+        return real(self, rec)
 
-    tracking.record = crashing  # type: ignore[method-assign]
+    monkeypatch.setattr(MlflowTracking, "record", crashing)  # the store the tracker port writes through
     with pytest.raises(RuntimeError, match="process died"):
-        record.record_run(inputs, tracking)
+        record.record_run(inputs, tracker)
     assert len(_experiment_runs(tracking, inputs.run_id)) == 3
-    tracking.record = real  # type: ignore[method-assign]
-    result = record.record_run(inputs, tracking)
+    monkeypatch.setattr(MlflowTracking, "record", real)
+    result = record.record_run(inputs, tracker)
     runs = _experiment_runs(tracking, inputs.run_id)
     assert len(runs) == result.n_runs == 7
     assert all(r.info.status == "FINISHED" for r in runs.values())
 
 
 def test_s3_a_finished_run_is_frozen_a_different_value_is_a_conflict(
-    inputs: ReportInputs, tracking: MlflowTracking
+    inputs: ReportInputs, tracking: MlflowTracking, tracker: ExperimentTracker
 ) -> None:
-    record.record_run(inputs, tracking)
+    record.record_run(inputs, tracker)
     key = _key(inputs, "final")
     before = _experiment_runs(tracking, inputs.run_id)[key]
     changed = make_inputs(final_update={"test_value": 0.9})
     changed = ReportInputs(**{**changed.__dict__, "run_id": inputs.run_id})
     with pytest.raises(TrackingConflict):
-        record.record_run(changed, tracking)
+        record.record_run(changed, tracker)
     after = _experiment_runs(tracking, inputs.run_id)[key]
     assert after.data.metrics["test_average_precision"] == 0.6  # nothing was rewritten
     assert after.info.status == "FINISHED"
@@ -299,16 +317,18 @@ def test_s3_a_finished_run_is_frozen_a_different_value_is_a_conflict(
         }
     )
     with pytest.raises(TrackingConflict):
-        record.record_run(extra, tracking)
+        record.record_run(extra, tracker)
     assert "test_f1" not in _experiment_runs(tracking, inputs.run_id)[key].data.metrics
 
 
-def test_s3_two_runs_are_independent(inputs: ReportInputs, tracking: MlflowTracking) -> None:
+def test_s3_two_runs_are_independent(
+    inputs: ReportInputs, tracking: MlflowTracking, tracker: ExperimentTracker
+) -> None:
     other = make_inputs(regression=True)
     assert other.run_id != inputs.run_id
-    record.record_run(inputs, tracking)
+    record.record_run(inputs, tracker)
     first = {k: dict(r.data.metrics) for k, r in _experiment_runs(tracking, inputs.run_id).items()}
-    record.record_run(other, tracking)
+    record.record_run(other, tracker)
     assert {k: dict(r.data.metrics) for k, r in _experiment_runs(tracking, inputs.run_id).items()} == first
     other_runs = _experiment_runs(tracking, other.run_id)
     assert set(other_runs).isdisjoint(first)
@@ -324,7 +344,7 @@ def test_s3_two_runs_are_independent(inputs: ReportInputs, tracking: MlflowTrack
 def test_s3_no_raw_value_reaches_the_store(inputs: ReportInputs, tmp_path: Path) -> None:
     fp = FactoryPaths(tmp_path)
     tracking = record.open_tracking(fp)
-    record.record_run(inputs, tracking, wall_seconds=2.0, peak_rss_mib_process=900.0)
+    record.record_run(inputs, record.open_tracker(fp), wall_seconds=2.0, peak_rss_mib_process=900.0)
     write_report(QuickPaths(fp, inputs.run_id), inputs)
     record.attach_report_artifacts(tracking, inputs.run_id, QuickPaths(fp, inputs.run_id).report_dir)
     with sqlite3.connect(fp.mlflow / "mlflow.db") as conn:
@@ -343,15 +363,18 @@ def test_s3_no_raw_value_reaches_the_store(inputs: ReportInputs, tmp_path: Path)
 
 
 def test_s3_the_registry_and_the_ledger_are_untouched(
-    inputs: ReportInputs, tracking: MlflowTracking, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    inputs: ReportInputs,
+    tracking: MlflowTracking,
+    tracker: ExperimentTracker,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def refuse(*_a: object, **_k: object) -> None:
         raise AssertionError("a quick run never registers a model")
 
-    monkeypatch.setattr(tracking, "ensure_registered_model", refuse)
-    monkeypatch.setattr(tracking, "ensure_model_version", refuse)
-    monkeypatch.setattr(tracking, "set_alias", refuse)
-    record.record_run(inputs, tracking)
+    for name in ("ensure_registered_model", "ensure_model_version", "set_alias"):
+        monkeypatch.setattr(MlflowTracking, name, refuse)  # every store object, the port's included
+    record.record_run(inputs, tracker)
     write_report(QuickPaths(FactoryPaths(tmp_path), inputs.run_id), inputs)
     record.attach_report_artifacts(
         tracking, inputs.run_id, QuickPaths(FactoryPaths(tmp_path), inputs.run_id).report_dir
@@ -361,14 +384,14 @@ def test_s3_the_registry_and_the_ledger_are_untouched(
 
 
 def test_s3_report_files_and_figures_are_attached_with_working_links(
-    inputs: ReportInputs, tracking: MlflowTracking, tmp_path: Path
+    inputs: ReportInputs, tracking: MlflowTracking, tracker: ExperimentTracker, tmp_path: Path
 ) -> None:
     fp = FactoryPaths(tmp_path)
     paths = QuickPaths(fp, inputs.run_id)
     with pytest.raises(QuickError) as info:
         record.attach_report_artifacts(tracking, inputs.run_id, paths.report_dir)  # no final run yet
     assert info.value.reason is Reason.internal_error
-    record.record_run(inputs, tracking)
+    record.record_run(inputs, tracker)
     written = write_report(paths, inputs)
     n_files = len(written.files)
     assert n_files > 3
@@ -390,10 +413,10 @@ def test_s3_report_files_and_figures_are_attached_with_working_links(
 
 
 def test_s3_a_regenerated_file_replaces_the_attached_copy(
-    inputs: ReportInputs, tracking: MlflowTracking, tmp_path: Path
+    inputs: ReportInputs, tracking: MlflowTracking, tracker: ExperimentTracker, tmp_path: Path
 ) -> None:
     paths = QuickPaths(FactoryPaths(tmp_path), inputs.run_id)
-    record.record_run(inputs, tracking)
+    record.record_run(inputs, tracker)
     write_report(paths, inputs)
     record.attach_report_artifacts(tracking, inputs.run_id, paths.report_dir)
     run = _experiment_runs(tracking, inputs.run_id)[_key(inputs, "final")]
@@ -414,14 +437,14 @@ def test_s3_a_regenerated_file_replaces_the_attached_copy(
 
 
 def test_s3_a_resume_with_re_measured_resources_does_not_conflict(
-    inputs: ReportInputs, tracking: MlflowTracking
+    inputs: ReportInputs, tracking: MlflowTracking, tracker: ExperimentTracker
 ) -> None:
-    first = record.record_run(inputs, tracking, wall_seconds=10.0, peak_rss_mib_process=700.0)
+    first = record.record_run(inputs, tracker, wall_seconds=10.0, peak_rss_mib_process=700.0)
     key = _key(inputs, "final")
     stored = dict(_experiment_runs(tracking, inputs.run_id)[key].data.metrics)
     # a resume that measured again (other numbers) or measured nothing: the stored measurements stay
-    assert record.record_run(inputs, tracking, wall_seconds=99.0, peak_rss_mib_process=1500.0) == first
-    assert record.record_run(inputs, tracking) == first
+    assert record.record_run(inputs, tracker, wall_seconds=99.0, peak_rss_mib_process=1500.0) == first
+    assert record.record_run(inputs, tracker) == first
     after = dict(_experiment_runs(tracking, inputs.run_id)[key].data.metrics)
     assert after == stored
     assert after["resource.wall_seconds"] == 10.0 and after["peak_rss_mib_process"] == 700.0
@@ -429,14 +452,16 @@ def test_s3_a_resume_with_re_measured_resources_does_not_conflict(
     changed = make_inputs(final_update={"test_value": 0.9})
     changed = ReportInputs(**{**changed.__dict__, "run_id": inputs.run_id})
     with pytest.raises(TrackingConflict):
-        record.record_run(changed, tracking, wall_seconds=10.0, peak_rss_mib_process=700.0)
+        record.record_run(changed, tracker, wall_seconds=10.0, peak_rss_mib_process=700.0)
 
 
-def test_s3_the_rss_metric_name_does_not_depend_on_the_wall_time(tracking: MlflowTracking) -> None:
+def test_s3_the_rss_metric_name_does_not_depend_on_the_wall_time(
+    tracking: MlflowTracking, tracker: ExperimentTracker
+) -> None:
     with_wall = make_inputs()
     without_wall = make_inputs()
-    record.record_run(with_wall, tracking, wall_seconds=3.0, peak_rss_mib_process=111.0)
-    record.record_run(without_wall, tracking, peak_rss_mib_process=222.0)
+    record.record_run(with_wall, tracker, wall_seconds=3.0, peak_rss_mib_process=111.0)
+    record.record_run(without_wall, tracker, peak_rss_mib_process=222.0)
     a = _experiment_runs(tracking, with_wall.run_id)[_key(with_wall, "final")].data.metrics
     b = _experiment_runs(tracking, without_wall.run_id)[_key(without_wall, "final")].data.metrics
     assert a["peak_rss_mib_process"] == 111.0 and b["peak_rss_mib_process"] == 222.0
@@ -445,29 +470,33 @@ def test_s3_the_rss_metric_name_does_not_depend_on_the_wall_time(tracking: Mlflo
 
 
 def test_s3_resources_are_checked_and_a_lone_rss_is_a_plain_metric(
-    inputs: ReportInputs, tracking: MlflowTracking
+    inputs: ReportInputs, tracking: MlflowTracking, tracker: ExperimentTracker
 ) -> None:
     for bad in (float("nan"), float("inf")):
         with pytest.raises(QuickError) as info:
-            record.record_run(inputs, tracking, wall_seconds=bad)
+            record.record_run(inputs, tracker, wall_seconds=bad)
         assert info.value.reason is Reason.internal_error
     assert not tracking.client.get_experiment_by_name(f"quick/{inputs.run_id}")  # nothing was written
-    record.record_run(inputs, tracking, peak_rss_mib_process=512.0)  # no wall time to pair it with
+    record.record_run(inputs, tracker, peak_rss_mib_process=512.0)  # no wall time to pair it with
     final = _experiment_runs(tracking, inputs.run_id)[_key(inputs, "final")].data.metrics
     assert final["peak_rss_mib_process"] == 512.0 and "resource.wall_seconds" not in final
 
 
-def test_s3_a_search_with_many_trials_keeps_keys_valid_and_unique(tracking: MlflowTracking) -> None:
+def test_s3_a_search_with_many_trials_keeps_keys_valid_and_unique(
+    tracking: MlflowTracking, tracker: ExperimentTracker
+) -> None:
     history = tuple(TrialPoint(family="xgboost", number=i, value=0.5 + i / 1000) for i in range(200))
     many = make_inputs(tune_update={"history": history, "trials_completed": 200, "trials_failed": 0})
-    result = record.record_run(many, tracking)
+    result = record.record_run(many, tracker)
     runs = _experiment_runs(tracking, many.run_id)
     assert result.n_runs == len(runs) == 200 + 3
     assert all(len(k) <= 128 for k in runs)
     assert _key(many, "xgboost-trial-199") in runs
 
 
-def test_s3_the_record_is_built_from_the_stored_checkpoints(tmp_path: Path, tracking: MlflowTracking) -> None:
+def test_s3_the_record_is_built_from_the_stored_checkpoints(
+    tmp_path: Path, tracking: MlflowTracking, tracker: ExperimentTracker
+) -> None:
     """The whole path of the pipeline: results written as checkpoints, loaded with their digests verified,
     recorded and reported; a missing step and a changed checkpoint are refused."""
     built = make_inputs()
@@ -499,7 +528,7 @@ def test_s3_the_record_is_built_from_the_stored_checkpoints(tmp_path: Path, trac
     assert report.build_report(loaded) == report.build_report(
         built.__class__(**{**built.__dict__, "libraries": loaded.libraries})
     )
-    result = record.record_run(loaded, tracking)
+    result = record.record_run(loaded, tracker)
     assert result.n_runs == 7
     written = write_report(paths, loaded)
     assert written.files[:3] == ("report.md", "report.html", "summary.json")
@@ -515,3 +544,82 @@ def test_s3_the_run_id_helpers_match_the_experiment_names() -> None:
     run_id = new_run_id()
     assert mlflow_experiment(run_id) == f"quick/{run_id}"
     assert trial_key(run_id, "final") == f"quick-{run_id}-final"
+
+
+# ======================================================================================= P07: the port path
+
+
+def test_p07_open_tracker_is_the_sqlite_file_store_never_the_server(
+    inputs: ReportInputs, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Quick records into `.factory/mlflow/mlflow.db` even when a factory server state file is present (as
+    before the port, `open_tracking` is `MlflowTracking.local`): the server is never looked up or used."""
+    from mlops_factory.tracking import server
+
+    fp = FactoryPaths(tmp_path)
+    fp.mlflow.mkdir(parents=True)
+    state = {"pid": 1, "create_time": 0.0, "host": "127.0.0.1", "port": 5999, "backend_uri": "x"}
+    server.layout(fp.mlflow).state.write_text(json.dumps(state))
+
+    def never(*_a: object, **_k: object) -> None:
+        raise AssertionError("quick's tracker must not consult or open the MLflow server")
+
+    for name in ("read_state", "is_owned", "health"):
+        monkeypatch.setattr(server, name, never)
+    monkeypatch.setattr(MlflowTracking, "for_server", never)
+    tracker = record.open_tracker(fp)
+    result = record.record_run(inputs, tracker)
+    assert result.n_runs == 7
+    with sqlite3.connect(fp.mlflow / "mlflow.db") as conn:
+        keys = {k for (k,) in conn.execute("SELECT value FROM tags WHERE key = 'factory.trial_key'")}
+    assert keys == {
+        _key(inputs, s)
+        for s in (
+            "baseline-dummy",
+            "baseline-linear",
+            "hgb-trial-000",
+            "hgb-trial-001",
+            "hgb-trial-002",
+            "logistic-trial-000",
+            "final",
+        )
+    }
+
+
+def test_p07_a_failed_record_step_keeps_todays_exception_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A frozen-run conflict in the record step of a real quick run: the manifest, the outcome (the CLI's JSON
+    line and stderr) and the ledger's `failed` event name `TrackingConflict`, as before the port (not the
+    port's `Conflict`)."""
+    import numpy as np
+    import pandas as pd
+
+    from mlops_factory.control.ledger import Ledger
+    from mlops_factory.quick import pipeline
+    from mlops_factory.quick.request import QuickRequest
+
+    rng = np.random.default_rng(11)
+    x1, x2 = rng.normal(size=140), rng.normal(size=140)
+    y = (x1 + 0.6 * rng.normal(size=140) > 0).astype(int)
+    data = tmp_path / "cls.csv"
+    pd.DataFrame({"x1": x1, "x2": x2, "y": y}).to_csv(data, index=False)
+
+    real = record.record_run
+
+    def conflicting(inputs: ReportInputs, tracker: ExperimentTracker, **kw: Any) -> Any:
+        real(inputs, tracker, **kw)  # the runs are recorded and FINISHED (frozen)
+        changed = inputs.final.model_copy(update={"test_value": 0.123456})
+        return real(ReportInputs(**{**inputs.__dict__, "final": changed}), tracker, **kw)  # another value
+
+    monkeypatch.setattr(record, "record_run", conflicting)
+    fp = FactoryPaths(tmp_path / "proj")
+    qr = pipeline.run_quick(fp, QuickRequest(data=str(data), target="y", trials=3, minutes=2))
+    manifest = qr.outcome.manifest
+    assert (manifest.state, manifest.reason, manifest.exit_code) == ("failed", "internal_error", 1)
+    assert manifest.exception == "TrackingConflict"
+    assert manifest.steps["record"].state == "failed"
+    with Ledger(fp.control_db) as led:
+        failed = [e for e in led.events(qr.run_id) if e["entity"] == "quick_run" and e["kind"] == "failed"]
+    assert [e["detail"]["exception"] for e in failed] == ["TrackingConflict"]
+    assert qr.outcome.exception == "TrackingConflict"  # what `factory quick run` prints

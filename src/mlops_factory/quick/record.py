@@ -20,15 +20,23 @@ not a per-step value), and the tags `quick=1`, `task`, `split_strategy`, `step`,
 selected `optimistic=1`. No tag of ours starts with `factory.` or `mlflow.` (the adapter's own identity tags,
 `factory.trial_key`, `factory.baseline` and `factory.dataset.*`, are what makes a record idempotent).
 
-Idempotent. `MlflowTracking.record` finds the run by its trial key and applies the record as a diff: the
-same record again changes nothing; a run is FINISHED when written and is FROZEN afterwards (a different
-param, metric or tag is a `TrackingConflict`, which `record_run` lets through: a checkpoint cannot change,
-so a difference means the stored run and the record disagree, and nothing is overwritten). A crash in the
-middle is completed by the next call. The model Registry is never touched.
+The runs are written through the ExperimentTracker port (design 19 §3, P07): `open_tracker` gets it from the
+composition root over the local SQLite store (`.factory/mlflow`, never a server, as before the port), and
+the local adapter applies each `TrialUpdate` with today's `MlflowTracking.record`, so the runs are the ones
+the direct call wrote.
+
+Idempotent. The tracker finds the run by its trial key and applies the update as a diff: the same record
+again changes nothing; a run is FINISHED when written and is FROZEN afterwards (a different param, metric or
+tag is a `TrackingConflict`, which `record_run` lets through: a checkpoint cannot change, so a difference
+means the stored run and the record disagree, and nothing is overwritten). The port reports it as `Conflict`
+with today's exception as its cause; `record_run` raises that cause, so a failure keeps its earlier name.
+A crash in the middle is completed by the next call. The model Registry is never touched.
 
 The report files are attached to the final run afterwards (`attach_report_artifacts`), because the record
-step runs before the report step: the artifacts are written with `MlflowClient.log_artifact` (the store's
-`client`), and an artifact that exists is not written again.
+step runs before the report step. The port holds no bytes (design 19 §3), so the artifacts are written with
+`MlflowClient.log_artifact` of today's store (`open_tracking`), and an artifact that exists is not written
+again. This module is the one place of quick modeling that touches MLflow directly (`quiet_tracking`, the
+artifacts); the P02 boundary test lists it with that reason.
 
 The audit events of the control ledger (`quick_run`: started, step_done, finished, failed, stopped) are the
 runner's (`steps.run_steps` and `guard.make_emit`), emitted after each step's checkpoint; this module emits
@@ -40,34 +48,105 @@ mlflow is imported only inside the functions, so importing this module stays lig
 from __future__ import annotations
 
 import math
+import os
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from mlops_factory.paths import FactoryPaths
+from mlops_factory.ports.errors import PortError
+from mlops_factory.ports.tracking import TERMINAL_TRACKED, TRIAL_KEY_TAG, DatasetRef, TrialUpdate
 from mlops_factory.quick.errors import SAFE_NAME_RE, QuickError, Reason
 from mlops_factory.quick.ids import mlflow_experiment, trial_key
 from mlops_factory.quick.report import REPORT_FILES, ReportInputs
 from mlops_factory.quick.results import RecordResult
 
 if TYPE_CHECKING:
-    from mlops_factory.tracking.mlflow_adapter import DatasetRef, MlflowTracking, TrialRecord
+    from collections.abc import Callable, Generator
+
+    from mlops_factory.ports.tracking import ExperimentTracker
+    from mlops_factory.tracking.mlflow_adapter import MlflowTracking
 
 TAG_QUICK = "quick"
 ARTIFACT_DIR = "report"
 RSS_METRIC = "peak_rss_mib_process"  # design 18 section 8.1: the process maximum (ru_maxrss), a plain metric
+# the time limit of one tracker call: far above the store's own limits (a trial's host lock waits 120 s), so
+# it only ends a call to a store that hangs (the port's promise); it never cuts a working record short. Such a
+# timeout is new with the port and has no earlier name: it fails the step as `PortTimeout`, and the call it
+# abandoned keeps running in the adapter's worker thread (it may still apply; a resume re-sends it safely)
+TRACKER_TIMEOUT_S = 900.0
 Scalar = str | int | float | bool
 
 __all__ = [
     "ARTIFACT_DIR",
     "TAG_QUICK",
     "attach_report_artifacts",
+    "open_tracker",
     "open_tracking",
+    "quiet_tracking",
     "record_run",
 ]
 
 
+@contextmanager
+def quiet_tracking() -> Generator[None]:
+    """No progress bar and no INFO log of MLflow on stderr while the record is written (the CLI's stderr is
+    one reason code). The levels and the variables are put back afterwards."""
+    import logging
+
+    quiet = {
+        "MLFLOW_ENABLE_ARTIFACTS_PROGRESS_BAR": "false",
+        "MLFLOW_DISABLE_AGENT_HINT": "1",
+        "MLFLOW_DISABLE_TELEMETRY": "true",
+    }
+    previous = {k: os.environ.get(k) for k in quiet}
+    os.environ.update(quiet)
+    # importing the factory's MLflow module loads mlflow (after its no-egress environment), which configures
+    # the loggers; the levels are set after it
+    import mlops_factory.tracking.mlflow_adapter  # noqa: F401
+
+    names = ("mlflow", "alembic")
+    levels = {n: logging.getLogger(n).level for n in names}
+    for n in names:
+        logging.getLogger(n).setLevel(logging.ERROR)
+    try:
+        yield
+    finally:
+        for n, level in levels.items():
+            logging.getLogger(n).setLevel(level)
+        for k, old in previous.items():
+            if old is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = old
+
+
+def _as_before[T](call: Callable[[], T]) -> T:
+    """Run one tracker call; a port error that carries today's exception (its `__cause__`) is raised as that
+    exception, so a failed record step records the same exception name as before the port (`steps` keeps
+    `type(exc).__name__` in the manifest, the CLI line and the ledger's `failed` event; design 18 §8.1 names
+    `TrackingConflict`). A port error without a cause (the tracker's own time limit) is raised as it is."""
+    original: BaseException | None = None
+    try:
+        return call()
+    except PortError as err:
+        if not isinstance(err.__cause__, Exception):
+            raise
+        original = err.__cause__
+    raise original  # outside the handler: today's exception, without the port error as its context
+
+
+def open_tracker(paths: FactoryPaths) -> ExperimentTracker:
+    """The ExperimentTracker port over the factory's local MLflow store (`.factory/mlflow`, SQLite; no server,
+    no network), from the composition root."""
+    from mlops_factory import composition
+
+    return composition.experiment_tracker(paths, server=False)
+
+
 def open_tracking(paths: FactoryPaths) -> MlflowTracking:
-    """The factory's local MLflow store (`.factory/mlflow`, SQLite and a file artifact root; no network)."""
+    """The factory's local MLflow store (`.factory/mlflow`, SQLite and a file artifact root; no network), for
+    the report artifacts (the port holds no bytes)."""
     from mlops_factory.tracking.mlflow_adapter import MlflowTracking
 
     return MlflowTracking.local(paths.mlflow)
@@ -88,8 +167,6 @@ def _put(metrics: dict[str, float], key: str, value: object) -> None:
 
 
 def _dataset_refs(inputs: ReportInputs) -> list[DatasetRef]:
-    from mlops_factory.tracking.mlflow_adapter import DatasetRef
-
     source = f"quick/{inputs.run_id}/data"
     refs = [DatasetRef(name="quick-data", digest=inputs.intake.data_sha256, context="dev", source=source)]
     if inputs.intake.frame_digest is not None:
@@ -138,12 +215,10 @@ def _resources(wall_seconds: object) -> Any:
     return Resources(wall_seconds=wall)
 
 
-def _baseline_records(inputs: ReportInputs, datasets: list[DatasetRef]) -> list[TrialRecord]:
-    from mlops_factory.tracking.mlflow_adapter import TrialRecord
-
+def _baseline_records(inputs: ReportInputs, datasets: list[DatasetRef]) -> list[TrialUpdate]:
     final, base = inputs.final, inputs.baseline
     metric = final.primary_metric
-    out: list[TrialRecord] = []
+    out: list[TrialUpdate] = []
     for name, score, test_value in (
         ("dummy", base.dummy, final.dummy_value),
         ("linear", base.linear, final.linear_value),
@@ -157,7 +232,7 @@ def _baseline_records(inputs: ReportInputs, datasets: list[DatasetRef]) -> list[
         if score.model_digest is not None:
             params["model_digest"] = score.model_digest
         out.append(
-            TrialRecord(
+            TrialUpdate(
                 trial_key=trial_key(inputs.run_id, f"baseline-{name}"),
                 experiment=mlflow_experiment(inputs.run_id),
                 status="FINISHED",
@@ -172,11 +247,9 @@ def _baseline_records(inputs: ReportInputs, datasets: list[DatasetRef]) -> list[
     return out
 
 
-def _trial_records(inputs: ReportInputs, datasets: list[DatasetRef]) -> list[TrialRecord]:
-    from mlops_factory.tracking.mlflow_adapter import TrialRecord
-
+def _trial_records(inputs: ReportInputs, datasets: list[DatasetRef]) -> list[TrialUpdate]:
     metric = inputs.final.primary_metric
-    out: dict[str, TrialRecord] = {}
+    out: dict[str, TrialUpdate] = {}
     for point in inputs.tune.history:
         key = trial_key(inputs.run_id, f"{point.family}-trial-{point.number:03d}")
         if key in out:  # a trial appears once; a repeat in the history would be the same record
@@ -191,7 +264,7 @@ def _trial_records(inputs: ReportInputs, datasets: list[DatasetRef]) -> list[Tri
         metrics: dict[str, float] = {}
         if point.state == "complete":
             _put(metrics, f"valid_{metric}", point.value)  # undefined: omitted
-        out[key] = TrialRecord(
+        out[key] = TrialUpdate(
             trial_key=key,
             experiment=mlflow_experiment(inputs.run_id),
             status="FINISHED",
@@ -208,9 +281,7 @@ def _final_record(
     datasets: list[DatasetRef],
     wall_seconds: float | None,
     peak_rss_mib_process: float | None,
-) -> TrialRecord:
-    from mlops_factory.tracking.mlflow_adapter import TrialRecord
-
+) -> TrialUpdate:
     final, tune = inputs.final, inputs.tune
     metric = final.primary_metric
     interval = final.interval
@@ -252,7 +323,7 @@ def _final_record(
     if rss is not None and rss >= 0:
         metrics[RSS_METRIC] = rss  # one name, with or without a wall time
     resources = _resources(wall_seconds)
-    return TrialRecord(
+    return TrialUpdate(
         trial_key=trial_key(inputs.run_id, "final"),
         experiment=mlflow_experiment(inputs.run_id),
         status="FINISHED",
@@ -272,7 +343,7 @@ def _final_record(
 
 def record_run(
     inputs: ReportInputs,
-    tracking: MlflowTracking,
+    tracker: ExperimentTracker,
     *,
     wall_seconds: float | None = None,
     peak_rss_mib_process: float | None = None,
@@ -287,7 +358,8 @@ def record_run(
     Idempotent: calling it again, also after a resume, changes nothing. When the final run is already
     FINISHED, the resource values of THIS call are ignored (the stored ones stay: they are the process'
     measurements and differ on every call), so a re-measured value cannot make a resume conflict. Any other
-    difference (a metric computed from a checkpoint) raises `TrackingConflict` and nothing is rewritten.
+    difference (a metric computed from a checkpoint) raises `TrackingConflict` (the cause of the port's
+    `Conflict`) and nothing is rewritten.
     A failed trial is recorded as a FINISHED run tagged `trial_state=fail` and without a metric: the adapter
     allows a FAILED run only with a `factory.failure_class`, and the checkpoint knows no cause to name.
     Returns the `RecordResult` (`n_runs` MLflow runs; `ledger_events` is 0: the runner emits the audit
@@ -296,10 +368,9 @@ def record_run(
     for value, what in ((wall_seconds, "wall_seconds"), (peak_rss_mib_process, "peak_rss_mib_process")):
         if value is not None and _finite(value) is None:
             raise QuickError(Reason.internal_error, step="record", why=f"{what}_not_finite")
-    from mlops_factory.tracking.mlflow_adapter import TAG_TRIAL, TERMINAL_RUN
-
     final_key = trial_key(inputs.run_id, "final")
-    frozen = [r for r in tracking.find_runs(TAG_TRIAL, final_key) if r.status in TERMINAL_RUN]
+    found = _as_before(lambda: tracker.find_runs(TRIAL_KEY_TAG, final_key, timeout_s=TRACKER_TIMEOUT_S))
+    frozen = [r for r in found if r.status in TERMINAL_TRACKED]
     if frozen:  # the stored measurements win; this call's resource values are not compared with them
         wall_seconds = peak_rss_mib_process = None
     datasets = _dataset_refs(inputs)
@@ -309,7 +380,7 @@ def record_run(
         _final_record(inputs, datasets, wall_seconds, peak_rss_mib_process),
     ]
     for record in records:
-        tracking.record(record)
+        _as_before(lambda record=record: tracker.record(record, timeout_s=TRACKER_TIMEOUT_S))
     return RecordResult(mlflow_experiment=mlflow_experiment(inputs.run_id), n_runs=len(records))
 
 

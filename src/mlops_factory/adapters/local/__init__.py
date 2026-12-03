@@ -5,6 +5,8 @@
 - `LocalSecretProvider` (SecretProvider) reads the operator's secret files under `.factory/operator/secrets/`.
 - `LocalComputeRunner` (ComputeRunner, P06) wraps `control/executor.py` unchanged: the same process groups,
   limits, tokens and ledger transitions.
+- `LocalExperimentTracker` (ExperimentTracker, P07) and `LocalModelRegistry` (ModelRegistry, P07) wrap
+  `tracking/mlflow_adapter.py` unchanged: the same runs, versions and aliases, found by the same keys.
 
 Each runs the wrapped call through `BoundedCalls`, which bounds the caller's wait by `timeout_s`.
 """
@@ -14,11 +16,15 @@ from mlops_factory.adapters.local.compute import LocalComputeRunner
 from mlops_factory.adapters.local.data_source import LocalDataSource
 from mlops_factory.adapters.local.object_store import LocalObjectStore
 from mlops_factory.adapters.local.secrets import LocalSecretProvider
+from mlops_factory.adapters.local.tracking import LocalExperimentTracker, LocalModelRegistry, MlflowStore
 
 __all__ = [
     "BoundedCalls",
     "LocalComputeRunner",
     "LocalDataSource",
+    "LocalExperimentTracker",
+    "LocalModelRegistry",
     "LocalObjectStore",
     "LocalSecretProvider",
+    "MlflowStore",
 ]

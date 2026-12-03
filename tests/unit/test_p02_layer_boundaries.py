@@ -91,19 +91,17 @@ _DOTTED = re.compile(r"^mlops_factory(\.[A-Za-z_]\w*)+$")
 # Each pair is "importer -> imported" (modules, relative to `mlops_factory`); a pair not listed fails, a
 # listed pair no longer found fails (shrink only). An extra import statement inside a listed pair passes.
 # Measured 2026-12-03 (P02): 21 entries, 55 module pairs, 70 import statements.
-# Adapters -> tracking (periphery): if P04's local adapters reach MLflow through `tracking`, P04 adds, here,
-#   ("mlops_factory.adapters", "mlops_factory.tracking",
-#    "the local tracking adapters wrap tracking.mlflow_adapter until P07 moves MLflow behind the port",
-#    ("adapters.local.<module> -> tracking.<module>", ...)),
-# with exactly the pairs the failure message of test_p02_s1_no_import_against_the_layers... lists. An entry
-# with no pair fails, so it is added only together with the import; P07 removes it.
+# P07 (2026-12-04): runtime.review keeps its two pairs (see TRACKING_DIRECT); the local tracker and registry
+# add adapters.local.tracking -> tracking.{mlflow_adapter, server}: they wrap the byte-pinned
+# tracking/mlflow_adapter.py (a pipeline code dep), which cannot move under adapters/ before the M17 re-pin.
+# 22 entries, 57 module pairs.
 LAYER_ALLOWED: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     (
         "mlops_factory.cases",
         "mlops_factory.tracking",
         "each case pipeline and candidate records its runs and model versions in MLflow by lazy imports of "
         "tracking.server and tracking.mlflow_adapter; the case packages are byte-pinned (design 19 §7), so "
-        "this goes with the ExperimentTracker port (P07) and the M17 re-pin",
+        "they move to the ExperimentTracker and ModelRegistry ports (P07) only with the M17 re-pin",
         (
             "cases.anomaly.candidate -> tracking.mlflow_adapter",
             "cases.anomaly.pipeline -> tracking.mlflow_adapter",
@@ -145,9 +143,10 @@ LAYER_ALLOWED: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     (
         "mlops_factory.runtime",
         "mlops_factory.tracking",
-        "the supervisor starts and watches the MLflow server; MLflow is reached through the tracking "
-        "package (server, environment, adapter) until the ExperimentTracker and ModelRegistry ports exist "
-        "(P07)",
+        "the supervisor starts and watches the MLflow server (tracking.server, tracking.env: process and "
+        "environment, not tracker operations); the review process builds the Model Cards' TrackingStore "
+        "from tracking.mlflow_adapter, because importing the composition root from runtime would close an "
+        "import cycle (P02-S2 ceiling; see TRACKING_DIRECT)",
         (
             "runtime.manifest -> tracking.server",
             "runtime.review -> tracking.mlflow_adapter",
@@ -159,8 +158,8 @@ LAYER_ALLOWED: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     (
         "mlops_factory.release",
         "mlops_factory.tracking",
-        "release slots check the MLflow port and proxy env; MLflow is reached through the tracking package "
-        "(server, environment, adapter) until the ExperimentTracker and ModelRegistry ports exist (P07)",
+        "release slots keep the MLflow server's port free and give workers its no-proxy environment "
+        "(process and environment, not tracker or registry operations, so not the P07 ports)",
         (
             "release.slots -> tracking.env",
             "release.slots -> tracking.server",
@@ -169,9 +168,8 @@ LAYER_ALLOWED: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     (
         "mlops_factory.orchestration",
         "mlops_factory.tracking",
-        "the Temporal worker and the inference activity set the offline MLflow environment; MLflow is "
-        "reached through the tracking package (server, environment, adapter) until the ExperimentTracker "
-        "and ModelRegistry ports exist (P07)",
+        "the Temporal worker and the inference activity set the offline MLflow environment before a stage "
+        "imports MLflow (environment, not tracker operations, so not the P07 ports)",
         (
             "orchestration.inference -> tracking.env",
             "orchestration.worker -> tracking.env",
@@ -180,10 +178,21 @@ LAYER_ALLOWED: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     (
         "mlops_factory.approval",
         "mlops_factory.tracking",
-        "the approval desk reads the tracking run for Model Cards; MLflow is reached through the tracking "
-        "package (server, environment, adapter) until the ExperimentTracker and ModelRegistry ports exist "
-        "(P07)",
+        "the approval desk reads the tracking run for Model Cards through tracking.mlflow_adapter; "
+        "approval/cli.py was outside P07's paths, and the composition root cannot be imported from approval "
+        "without closing an import cycle (P02-S2 ceiling; see TRACKING_DIRECT)",
         ("approval.cli -> tracking.mlflow_adapter",),
+    ),
+    (
+        "mlops_factory.adapters",
+        "mlops_factory.tracking",
+        "the local ExperimentTracker and ModelRegistry (P07) wrap tracking/mlflow_adapter.py, which is "
+        "byte-pinned (a pipeline code dep, design 19 §7) and so stays in tracking until the M17 re-pin, and "
+        "find the running factory server by tracking.server's state file, as the case pipelines do",
+        (
+            "adapters.local.tracking -> tracking.mlflow_adapter",
+            "adapters.local.tracking -> tracking.server",
+        ),
     ),
     (
         "mlops_factory.approval",
@@ -483,12 +492,17 @@ GENERAL_DEPENDENCIES: tuple[tuple[str, str], ...] = (
 
 _ML_PACKAGE = "an ML package named by design 19 §1 (the ML layer); ML libraries may be imported in it"
 _TEMPORAL = "Temporal SDK used directly until the Orchestrator port exists (P08)"
-_MLFLOW = "MLflow SDK used directly until the ExperimentTracker and ModelRegistry ports exist (P07)"
+_MLFLOW = (
+    "the MLflow SDK behind tracking.mlflow_adapter, which the local ExperimentTracker and ModelRegistry wrap "
+    "(P07); who still calls that module directly is TRACKING_DIRECT"
+)
 _OPTUNA = "Optuna is the bounded parameter search (ADR-0069)"
 _QUICK_SKLEARN = "quick modeling builds its scikit-learn baselines and features itself (design 18, dev only)"
 
 # (module or ML package, vendor top-level name, reason): the places that import a vendor SDK. Shrink only.
 # Measured 2026-12-03 (P02): 43 entries covering 61 (product module, vendor) pairs at 148 import sites.
+# P07 (2026-12-04): quick.pipeline no longer imports mlflow (quick's record goes through the tracker port and
+# quick.record loads MLflow through tracking.mlflow_adapter); 42 entries.
 VENDOR_ALLOWED: tuple[tuple[str, str, str], ...] = (
     # ML layer packages (design 19 §2: ML libraries only in named packages)
     ("mlops_factory.cases", "sklearn", _ML_PACKAGE),
@@ -539,7 +553,6 @@ VENDOR_ALLOWED: tuple[tuple[str, str, str], ...] = (
     ("mlops_factory.quick.metrics", "sklearn", _QUICK_SKLEARN),
     ("mlops_factory.quick.models", "sklearn", _QUICK_SKLEARN),
     ("mlops_factory.quick.profile", "sklearn", _QUICK_SKLEARN),
-    ("mlops_factory.quick.pipeline", "mlflow", "imports mlflow before setting its logger levels; " + _MLFLOW),
     ("mlops_factory.tracking.env", "mlflow", "turns MLflow telemetry off before use; " + _MLFLOW),
     ("mlops_factory.tracking.mlflow_adapter", "mlflow", "the MLflow adapter itself; " + _MLFLOW),
     ("mlops_factory.tuning.study", "optuna", _OPTUNA + "; the study is created here"),
@@ -561,6 +574,46 @@ VENDOR_ALLOWED: tuple[tuple[str, str, str], ...] = (
     ("mlops_factory.orchestration.workflows", "temporalio", _TEMPORAL),
 )
 
+
+# P07-S2: the MLflow implementation is the SDK (`mlflow`) and the factory's module over it
+# (`tracking.mlflow_adapter`). Outside the `tracking` package and the adapters that wrap it, a product module
+# that imports either (any kind) must be under a place listed here with a reason; a place nobody uses fails
+# (shrink only). Everything else reaches MLflow through the ExperimentTracker and ModelRegistry ports from the
+# composition root. Measured 2026-12-04 (P07): before P07 these five places plus `quick.pipeline` (it imported
+# mlflow to set its logger levels); P07 moved quick's record to the tracker port and its MLflow logging setup
+# into `quick.record`. The two application places below (approval.cli, runtime.review), and release, cannot
+# import the composition root: it would join the package import cycle (runtime graph 28 -> 30 packages,
+# 176 -> 184 edges, above the P02-S2 ceiling).
+TRACKING_IMPLEMENTATION: frozenset[str] = frozenset({"mlflow", "mlops_factory.tracking.mlflow_adapter"})
+TRACKING_OWNERS: tuple[str, ...] = ("mlops_factory.tracking", "mlops_factory.adapters")
+TRACKING_DIRECT: tuple[tuple[str, str], ...] = (
+    (
+        "mlops_factory.cases",
+        "each case pipeline and candidate opens MlflowTracking itself (runs, versions, aliases); the case "
+        "packages are byte-pinned (design 19 §7), so they move to the ports only with the M17 re-pin",
+    ),
+    (
+        "mlops_factory.approval.cli",
+        "the approval desk builds the Model Cards' TrackingStore (interfaces.tracking) from MlflowTracking; "
+        "outside P07's paths, and the composition root would close an import cycle from approval",
+    ),
+    (
+        "mlops_factory.runtime.review",
+        "the review process builds the Model Cards' TrackingStore (interfaces.tracking) from MlflowTracking "
+        "like approval.cli; the composition root would close an import cycle from runtime",
+    ),
+    (
+        "mlops_factory.cli.main",
+        "`factory mlflow reconcile` runs MlflowTracking.reconcile (outbox replay, run ids attached to ledger "
+        "jobs), which the ExperimentTracker port does not offer; cli/main.py is a shared integration file",
+    ),
+    (
+        "mlops_factory.quick.record",
+        "the report files are attached with the MLflow client (the tracker port holds no bytes, design 19 "
+        "§3), and quiet_tracking loads MLflow before it sets MLflow's logger levels; the runs go through the "
+        "tracker port",
+    ),
+)
 
 # ================================================================================ reading the graph
 
@@ -1474,3 +1527,86 @@ def test_p02_s3_an_unknown_sdk_fails(sdk: str) -> None:
     assert third_party_problems(set(), [], general) == [
         "general dependency numpy is not imported any more; remove it"
     ]
+
+
+# ======================================================================= P07-S2: the MLflow implementation
+
+
+def tracking_direct_problems(
+    edges: Iterable[Edge], sites: Iterable[VendorSite], allowed: Iterable[tuple[str, str]]
+) -> list[str]:
+    """Product modules outside the tracking package and the adapters that import the MLflow implementation
+    (TRACKING_IMPLEMENTATION) at no listed place, and listed places that no longer do."""
+    entries = list(allowed)
+    importers: dict[str, tuple[int, str, str]] = {}
+    for e in edges:
+        if not e.implicit and e.imported in TRACKING_IMPLEMENTATION:
+            importers.setdefault(e.importer, (e.line, e.imported, e.kind))
+    for v in sites:
+        if v.vendor in TRACKING_IMPLEMENTATION:
+            importers.setdefault(v.module, (v.line, v.vendor, v.kind))
+    problems: list[str] = []
+    used: set[str] = set()
+    for module, (line, what, kind) in sorted(importers.items()):
+        if any(under(module, o) for o in TRACKING_OWNERS) or layer_of(module) in (None, layout.LAYER_DEV):
+            continue
+        place = next((p for p, _ in entries if under(module, p)), None)
+        if place is None:
+            problems.append(
+                f"{module}:{line} imports {what} ({kind}): use the ExperimentTracker or ModelRegistry port "
+                "from the composition root, or list the place in TRACKING_DIRECT with a reason"
+            )
+        else:
+            used.add(place)
+    for place, reason in entries:
+        if len(reason.split()) < 5:
+            problems.append(f"tracking place {place} needs a real reason")
+        if place not in used:
+            problems.append(f"tracking place {place} no longer imports the MLflow implementation; remove it")
+    return problems
+
+
+def test_p07_s2_the_mlflow_implementation_is_imported_only_at_the_listed_places() -> None:
+    problems = tracking_direct_problems(_graph().edges, _graph().vendor_sites, TRACKING_DIRECT)
+    assert not problems, "\n".join(problems)
+    places = [p for p, _ in TRACKING_DIRECT]
+    assert len(places) == len(set(places)), "a place is listed twice"
+    assert all(p in _sources() for p in places), "a place names no module"
+    # the moved caller: quick's pipeline imports no MLflow; quick's record writes its runs through the port
+    quick = {e.imported for e in _graph().edges if e.importer == "mlops_factory.quick.pipeline"}
+    assert not quick & TRACKING_IMPLEMENTATION
+    assert not [
+        v
+        for v in _graph().vendor_sites
+        if v.module.startswith("mlops_factory.quick.") and v.vendor == "mlflow"
+    ]
+    record = {e.imported for e in _graph().edges if e.importer == "mlops_factory.quick.record"}
+    assert {"mlops_factory.composition", "mlops_factory.ports.tracking"} <= record
+
+
+def test_p07_s2_a_new_direct_import_fails_and_a_vanished_place_fails() -> None:
+    reason = "a reason with more than five words"
+    listed = [("mlops_factory.cases", reason), ("mlops_factory.quick.record", reason)]
+    ok = [
+        Edge("mlops_factory.cases.fraud.pipeline", 3, "mlops_factory.tracking.mlflow_adapter", "function"),
+        Edge("mlops_factory.quick.record", 9, "mlops_factory.tracking.mlflow_adapter", "type_checking"),
+        Edge("mlops_factory.adapters.local.tracking", 4, "mlops_factory.tracking.mlflow_adapter", "function"),
+        Edge("mlops_factory.tracking.env", 1, "mlops_factory.tracking.mlflow_adapter", "module"),
+    ]
+    assert tracking_direct_problems(ok, [], listed) == []
+    # a new caller of the adapter module, or of the SDK, fails
+    new = Edge("mlops_factory.serving.app", 5, "mlops_factory.tracking.mlflow_adapter", "function")
+    assert tracking_direct_problems([*ok, new], [], listed) == [
+        "mlops_factory.serving.app:5 imports mlops_factory.tracking.mlflow_adapter (function): use the "
+        "ExperimentTracker or ModelRegistry port from the composition root, or list the place in "
+        "TRACKING_DIRECT with a reason"
+    ]
+    sdk = VendorSite("mlops_factory.quick.pipeline", 7, "mlflow", "function")
+    assert len(tracking_direct_problems(ok, [sdk], listed)) == 1
+    # a place that no longer imports it fails (the list only shrinks)
+    assert tracking_direct_problems(ok[:1], [], listed) == [
+        "tracking place mlops_factory.quick.record no longer imports the MLflow implementation; remove it"
+    ]
+    # tracking.server is process management, not the implementation of tracker operations
+    server = Edge("mlops_factory.release.slots", 2, "mlops_factory.tracking.server", "module")
+    assert tracking_direct_problems([*ok, server], [], listed) == []

@@ -126,40 +126,6 @@ def run_lock(paths: QuickPaths) -> Generator[None]:
         os.close(fd)
 
 
-# ----------------------------------------------------------------------------- quiet tracking
-
-
-@contextmanager
-def _quiet_tracking() -> Generator[None]:
-    """No progress bar and no INFO log of MLflow on stderr while the record is written (the CLI's stderr is
-    one reason code). The levels and the variable are put back afterwards."""
-    import logging
-
-    quiet = {
-        "MLFLOW_ENABLE_ARTIFACTS_PROGRESS_BAR": "false",
-        "MLFLOW_DISABLE_AGENT_HINT": "1",
-        "MLFLOW_DISABLE_TELEMETRY": "true",
-    }
-    previous = {k: os.environ.get(k) for k in quiet}
-    os.environ.update(quiet)
-    import mlflow  # noqa: F401 - its import configures the loggers; the levels are set after it
-
-    names = ("mlflow", "alembic")
-    levels = {n: logging.getLogger(n).level for n in names}
-    for n in names:
-        logging.getLogger(n).setLevel(logging.ERROR)
-    try:
-        yield
-    finally:
-        for n, level in levels.items():
-            logging.getLogger(n).setLevel(level)
-        for k, old in previous.items():
-            if old is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = old
-
-
 # ----------------------------------------------------------------------------- resources
 
 
@@ -552,22 +518,22 @@ def _step_final(run: _Run, ctx: StepContext) -> StepResult:
 
 
 def _step_record(run: _Run, ctx: StepContext) -> StepResult:
-    from mlops_factory.quick.record import open_tracking, record_run
+    from mlops_factory.quick.record import open_tracker, quiet_tracking, record_run
     from mlops_factory.quick.report import load_report_inputs
 
     inputs = load_report_inputs(run.store)
     wall, rss = _read_resources(run.paths)  # the stored values, never a new measurement
-    with _quiet_tracking():
-        return record_run(inputs, open_tracking(run.fpaths), wall_seconds=wall, peak_rss_mib_process=rss)
+    with quiet_tracking():
+        return record_run(inputs, open_tracker(run.fpaths), wall_seconds=wall, peak_rss_mib_process=rss)
 
 
 def _step_report(run: _Run, ctx: StepContext) -> StepResult:
-    from mlops_factory.quick.record import attach_report_artifacts, open_tracking
+    from mlops_factory.quick.record import attach_report_artifacts, open_tracking, quiet_tracking
     from mlops_factory.quick.report import load_report_inputs, write_report
 
     ctx.prior("record", RecordResult)
     result = write_report(run.paths, load_report_inputs(run.store))
-    with _quiet_tracking():
+    with quiet_tracking():
         attach_report_artifacts(open_tracking(run.fpaths), run.paths.run_id, run.paths.report_dir)
     return result
 
@@ -907,8 +873,8 @@ def regenerate_report(fpaths: FactoryPaths, run_id: str) -> dict[str, Any]:
             raise ReportNotReady(run_id, manifest.state)
         write_report(store.paths, load_report_inputs(store))
         if manifest.steps["record"].state == "done":
-            from mlops_factory.quick.record import attach_report_artifacts, open_tracking
+            from mlops_factory.quick.record import attach_report_artifacts, open_tracking, quiet_tracking
 
-            with _quiet_tracking():
+            with quiet_tracking():
                 attach_report_artifacts(open_tracking(fpaths), run_id, store.paths.report_dir)
         return summarize(store)
