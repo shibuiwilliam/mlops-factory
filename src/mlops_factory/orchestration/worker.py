@@ -46,6 +46,7 @@ import psutil
 from filelock import FileLock, Timeout
 from temporalio import activity
 from temporalio.client import Client, WorkflowExecutionStatus
+from temporalio.exceptions import ApplicationError
 from temporalio.service import RPCError
 from temporalio.worker import (
     ActivityInboundInterceptor,
@@ -54,14 +55,31 @@ from temporalio.worker import (
     Worker,
 )
 
+from mlops_factory.contracts.pipeline_spec import PipelineSpecError
 from mlops_factory.control.executor import Limits
 from mlops_factory.orchestration import runtime as rt
 from mlops_factory.orchestration.activities import RUN_STAGE_ACTIVITY, StageActivities
 from mlops_factory.orchestration.batch import batch_registrations
 from mlops_factory.orchestration.inference import DEFAULT_ROUTER_URL, inference_registrations
-from mlops_factory.orchestration.ledger import PipelineActivities, read_kill_switch, unfinished_workflows
-from mlops_factory.orchestration.payloads import guarded_data_converter
-from mlops_factory.orchestration.workflows import TASK_QUEUE, WORKFLOW_NAME, CasePipelineWorkflow
+from mlops_factory.orchestration.ledger import (
+    build_plan,
+    kill_switch_set,
+    read_kill_switch,
+    record_sync,
+    unfinished_workflows,
+)
+from mlops_factory.orchestration.payloads import code_note, guarded_data_converter
+from mlops_factory.orchestration.workflows import (
+    CHECK_KILL_SWITCH,
+    LOAD_PLAN,
+    RECORD_OUTCOME,
+    TASK_QUEUE,
+    WORKFLOW_NAME,
+    CasePipelineWorkflow,
+    OutcomeRecord,
+    PipelinePlan,
+    PipelineRequest,
+)
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 from mlops_factory.profiles import Profile, RssVerdict, temporal_rss_fits
 from mlops_factory.tracking.env import merge_no_proxy
@@ -230,6 +248,44 @@ class ActiveStages(Interceptor):
 
     def active(self) -> list[str]:
         return sorted(self.workflows)
+
+
+def _refuse(code: str, text: str = "") -> ApplicationError:
+    return ApplicationError(f"[{code}] {code_note(text)}".rstrip(), type="StageFailure", non_retryable=True)
+
+
+class PipelineActivities:
+    """The short ledger activities of the workflow (moved here from `orchestration.ledger` in P08, unchanged,
+    so that the ledger's helpers and readers import no Temporal module). Temporal registers them by their
+    explicit names (`LOAD_PLAN`, `CHECK_KILL_SWITCH`, `RECORD_OUTCOME`), never by module path, so recorded
+    histories replay unchanged. The project root stays here; it never travels in a payload.
+
+    - `load_plan`: the spec as data (`ledger.build_plan`) and whether the request still describes the
+      project; an unreadable spec is the non-retryable `StageFailure` `[spec_invalid]`;
+    - `check_kill_switch`: the ledger flag (`ledger.kill_switch_set`), read at every stage boundary;
+    - `record_outcome`: the idempotent mirror (`ledger.record_sync`), keyed by the delivery's
+      `<workflow id>:<run id>:<activity id>`.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    @activity.defn(name=LOAD_PLAN)
+    async def load_plan(self, req: PipelineRequest) -> PipelinePlan:
+        try:
+            return await asyncio.to_thread(build_plan, self.root, req)
+        except (PipelineSpecError, ValueError, OSError) as exc:
+            raise _refuse("spec_invalid", str(exc)) from None
+
+    @activity.defn(name=CHECK_KILL_SWITCH)
+    async def check_kill_switch(self) -> bool:
+        return await asyncio.to_thread(kill_switch_set, self.root)
+
+    @activity.defn(name=RECORD_OUTCOME)
+    async def record_outcome(self, rec: OutcomeRecord) -> bool:
+        info = activity.info()
+        key = f"{info.workflow_id}:{info.workflow_run_id}:{info.activity_id}"
+        return await asyncio.to_thread(record_sync, self.root, rec, key, info.workflow_run_id or "")
 
 
 def build_worker(

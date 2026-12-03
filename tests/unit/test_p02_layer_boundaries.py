@@ -491,7 +491,10 @@ GENERAL_DEPENDENCIES: tuple[tuple[str, str], ...] = (
 )
 
 _ML_PACKAGE = "an ML package named by design 19 §1 (the ML layer); ML libraries may be imported in it"
-_TEMPORAL = "Temporal SDK used directly until the Orchestrator port exists (P08)"
+_TEMPORAL = (
+    "the Temporal implementation (workflow definitions, activities, worker, payload guard, client helpers); "
+    "the Orchestrator port's local adapter wraps it (P08)"
+)
 _MLFLOW = (
     "the MLflow SDK behind tracking.mlflow_adapter, which the local ExperimentTracker and ModelRegistry wrap "
     "(P07); who still calls that module directly is TRACKING_DIRECT"
@@ -503,6 +506,11 @@ _QUICK_SKLEARN = "quick modeling builds its scikit-learn baselines and features 
 # Measured 2026-12-03 (P02): 43 entries covering 61 (product module, vendor) pairs at 148 import sites.
 # P07 (2026-12-04): quick.pipeline no longer imports mlflow (quick's record goes through the tracker port and
 # quick.record loads MLflow through tracking.mlflow_adapter); 42 entries.
+# P08 (2026-12-04): the Orchestrator port's local adapter (adapters.local.orchestrator) is a new place, the
+# vendor place design 19 §2 names. The ledger activities (`PipelineActivities`) moved from
+# orchestration.ledger into orchestration.worker (which registers them and was already a place), so
+# orchestration.ledger imports no Temporal module and left the list. Who still uses the Temporal
+# implementation outside orchestration is TEMPORAL_DIRECT (P08-S2); 42 entries.
 VENDOR_ALLOWED: tuple[tuple[str, str, str], ...] = (
     # ML layer packages (design 19 §2: ML libraries only in named packages)
     ("mlops_factory.cases", "sklearn", _ML_PACKAGE),
@@ -560,14 +568,37 @@ VENDOR_ALLOWED: tuple[tuple[str, str, str], ...] = (
     ("mlops_factory.console.e2echeck", "optuna", _OPTUNA + "; the console e2e fixture writes a study"),
     ("mlops_factory.lineage.openlineage", "openlineage", "writes OpenLineage events of a freeze"),
     ("mlops_factory.monitoring.drift.html", "evidently", "the optional Evidently drift page (reports group)"),
-    ("mlops_factory.batch.workflow", "temporalio", _TEMPORAL + "; the batch workflow"),
-    ("mlops_factory.console.actions", "temporalio", _TEMPORAL + "; the console cancels a workflow"),
-    ("mlops_factory.pipelines.runner", "temporalio", _TEMPORAL + "; the pipeline runner starts workflows"),
+    (
+        "mlops_factory.batch.workflow",
+        "temporalio",
+        "the batch workflow definition (J05) lives in the batch package, outside orchestration; see "
+        "TEMPORAL_DIRECT",
+    ),
+    (
+        "mlops_factory.console.actions",
+        "temporalio",
+        "the console cancels a workflow with the SDK's status enum; console/ was outside P08's paths (see "
+        "TEMPORAL_DIRECT)",
+    ),
+    (
+        "mlops_factory.pipelines.runner",
+        "temporalio",
+        "the pipeline runner registers an activity and starts workflows with today's resume semantics, "
+        "which the Orchestrator port does not offer; outside P08's paths (see TEMPORAL_DIRECT)",
+    ),
+    (
+        "mlops_factory.adapters.local.orchestrator",
+        "temporalio",
+        "the Orchestrator port's local adapter (P08): the vendor place design 19 §2 names for an SDK",
+    ),
     ("mlops_factory.orchestration.activities", "temporalio", _TEMPORAL),
     ("mlops_factory.orchestration.batch", "temporalio", _TEMPORAL),
-    ("mlops_factory.orchestration.cli", "temporalio", _TEMPORAL),
+    (
+        "mlops_factory.orchestration.cli",
+        "temporalio",
+        _TEMPORAL + "; `factory temporal run` reads the SDK's workflow failure (its own Temporal commands)",
+    ),
     ("mlops_factory.orchestration.inference", "temporalio", _TEMPORAL),
-    ("mlops_factory.orchestration.ledger", "temporalio", _TEMPORAL),
     ("mlops_factory.orchestration.payloads", "temporalio", _TEMPORAL),
     ("mlops_factory.orchestration.reconcile", "temporalio", _TEMPORAL),
     ("mlops_factory.orchestration.worker", "temporalio", _TEMPORAL),
@@ -612,6 +643,52 @@ TRACKING_DIRECT: tuple[tuple[str, str], ...] = (
         "the report files are attached with the MLflow client (the tracker port holds no bytes, design 19 "
         "§3), and quiet_tracking loads MLflow before it sets MLflow's logger levels; the runs go through the "
         "tracker port",
+    ),
+)
+
+# P08-S2: the Temporal implementation is the SDK (`temporalio`) and the modules of `orchestration` that
+# import it (measured from the graph, not listed). Outside `orchestration` and the adapters, a product module
+# that imports either (any kind) must be under a place listed here with a reason; a place nobody uses fails
+# (shrink only). Measured 2026-12-04 (P08): eight places before P08. P08 moved the ledger activities
+# (`PipelineActivities`, which need temporalio and the workflow module) from orchestration.ledger into
+# orchestration.worker (a new module would have joined a module import cycle: 49 -> 50 nodes, 90 -> 93
+# edges), so the ledger's readers import no Temporal module: lineage.freeze and
+# quick.guard left the list (six places). No caller could move to the Orchestrator port within P08's paths:
+# `orchestration`, `release` and `runtime` cannot import the composition root (a lazy import from
+# orchestration.cli measured 28 -> 30 packages and 176 -> 187 edges on the runtime and all package graphs,
+# above the P02-S2 ceiling), and the callers below that could use the port are outside P08's paths.
+TEMPORAL_SDK = "temporalio"
+TEMPORAL_OWNERS: tuple[str, ...] = ("mlops_factory.orchestration", "mlops_factory.adapters")
+TEMPORAL_DIRECT: tuple[tuple[str, str], ...] = (
+    (
+        "mlops_factory.batch.workflow",
+        "the batch workflow definition (J05) and its start helper live in the batch package; moving them "
+        "into orchestration or behind the Orchestrator port was outside P08's paths",
+    ),
+    (
+        "mlops_factory.batch.cli",
+        "`factory batch` starts and waits for the batch workflow with orchestration.batch and "
+        "worker.connect; the batch plan is not the pipeline binding, and batch/ was outside P08's paths",
+    ),
+    (
+        "mlops_factory.console.actions",
+        "the console's workflow cancel (describe, then cancel a running workflow) could use the Orchestrator "
+        "port's describe and cancel; console/ was outside P08's paths",
+    ),
+    (
+        "mlops_factory.pipelines.runner",
+        "the runner starts pipelines with today's start_pipeline: a stopped, cancelled or worker-lost run is "
+        "resumed as a new attempt, which the Orchestrator port never does; outside P08's paths",
+    ),
+    (
+        "mlops_factory.cli.main",
+        "registers the `factory temporal` commands (orchestration.cli) and runs reconcile_for_cli "
+        "(orchestration.reconcile); cli/main.py is a shared integration file",
+    ),
+    (
+        "mlops_factory.serving.worker",
+        "the worker builds the async inference job service (orchestration.inference.build_job_service), "
+        "whose module also defines the inference workflow; not an orchestrator operation",
     ),
 )
 
@@ -1610,3 +1687,119 @@ def test_p07_s2_a_new_direct_import_fails_and_a_vanished_place_fails() -> None:
     # tracking.server is process management, not the implementation of tracker operations
     server = Edge("mlops_factory.release.slots", 2, "mlops_factory.tracking.server", "module")
     assert tracking_direct_problems([*ok, server], [], listed) == []
+
+
+# ======================================================================= P08-S2: the Temporal implementation
+
+
+def temporal_modules(sites: Iterable[VendorSite]) -> frozenset[str]:
+    """The modules of `orchestration` that import the Temporal SDK (the Temporal implementation)."""
+    return frozenset(
+        v.module for v in sites if v.vendor == TEMPORAL_SDK and under(v.module, "mlops_factory.orchestration")
+    )
+
+
+def temporal_direct_problems(
+    edges: Iterable[Edge], sites: Iterable[VendorSite], allowed: Iterable[tuple[str, str]]
+) -> list[str]:
+    """Product modules outside `orchestration` and the adapters that import the Temporal SDK or a module of
+    the Temporal implementation at no listed place, and listed places that no longer do."""
+    sites = list(sites)
+    implementation = temporal_modules(sites)
+    entries = list(allowed)
+    importers: dict[str, tuple[int, str, str]] = {}
+    for e in edges:
+        if not e.implicit and e.imported in implementation:
+            importers.setdefault(e.importer, (e.line, e.imported, e.kind))
+    for v in sites:
+        if v.vendor == TEMPORAL_SDK:
+            importers.setdefault(v.module, (v.line, v.vendor, v.kind))
+    problems: list[str] = []
+    used: set[str] = set()
+    for module, (line, what, kind) in sorted(importers.items()):
+        if any(under(module, o) for o in TEMPORAL_OWNERS) or layer_of(module) in (None, layout.LAYER_DEV):
+            continue
+        place = next((p for p, _ in entries if under(module, p)), None)
+        if place is None:
+            problems.append(
+                f"{module}:{line} imports {what} ({kind}): use the Orchestrator port from the composition "
+                "root, or list the place in TEMPORAL_DIRECT with a reason"
+            )
+        else:
+            used.add(place)
+    for place, reason in entries:
+        if len(reason.split()) < 5:
+            problems.append(f"temporal place {place} needs a real reason")
+        if place not in used:
+            problems.append(
+                f"temporal place {place} no longer imports the Temporal implementation; remove it"
+            )
+    return problems
+
+
+def test_p08_s2_the_temporal_implementation_is_imported_only_at_the_listed_places() -> None:
+    graph = _graph()
+    problems = temporal_direct_problems(graph.edges, graph.vendor_sites, TEMPORAL_DIRECT)
+    assert not problems, "\n".join(problems)
+    places = [p for p, _ in TEMPORAL_DIRECT]
+    assert len(places) == len(set(places)), "a place is listed twice"
+    assert all(p in _sources() for p in places), "a place names no module"
+    # the implementation is measured: the workflow, worker and client modules are in it, spec/stagecache not
+    implementation = temporal_modules(graph.vendor_sites)
+    assert {
+        "mlops_factory.orchestration.workflows",
+        "mlops_factory.orchestration.worker",
+        "mlops_factory.orchestration.payloads",
+    } <= implementation
+    assert (
+        not {
+            "mlops_factory.orchestration.spec",
+            "mlops_factory.orchestration.stagecache",
+            "mlops_factory.orchestration.ledger",
+        }
+        & implementation
+    )
+    # the ledger's readers left the list (P08): they import the ledger, which is not the implementation
+    assert {"mlops_factory.lineage.freeze", "mlops_factory.quick.guard"}.isdisjoint(places)
+    reads = {(e.importer, e.imported) for e in graph.edges}
+    assert ("mlops_factory.lineage.freeze", "mlops_factory.orchestration.ledger") in reads
+    assert ("mlops_factory.quick.guard", "mlops_factory.orchestration.ledger") in reads
+    # the local adapter is the only adapter that imports the SDK, and only lazily: building the ports imports
+    # no Temporal module (tests/unit/test_p08_orchestrator_serving_ports.py runs it in a subprocess)
+    adapter_sites = {
+        (v.module, v.kind)
+        for v in graph.vendor_sites
+        if v.vendor == TEMPORAL_SDK and under(v.module, ADAPTERS)
+    }
+    assert {m for m, _ in adapter_sites} == {"mlops_factory.adapters.local.orchestrator"}
+    assert {k for _, k in adapter_sites} <= {"function", "type_checking"}
+    root = {e.imported for e in graph.edges if e.importer == COMPOSITION_ROOT and e.kind == "module"}
+    assert not root & implementation and TEMPORAL_SDK not in root
+
+
+def test_p08_s2_a_new_direct_import_fails_and_a_vanished_place_fails() -> None:
+    reason = "a reason with more than five words"
+    listed = [("mlops_factory.batch", reason), ("mlops_factory.quick.guard", reason)]
+    sites = [VendorSite("mlops_factory.orchestration.worker", 3, TEMPORAL_SDK, "module")]
+    ok = [
+        Edge("mlops_factory.batch.cli", 3, "mlops_factory.orchestration.worker", "function"),
+        Edge("mlops_factory.quick.guard", 9, "mlops_factory.orchestration.worker", "function"),
+        Edge(
+            "mlops_factory.adapters.local.orchestrator", 4, "mlops_factory.orchestration.worker", "function"
+        ),
+        Edge("mlops_factory.orchestration.cli", 1, "mlops_factory.orchestration.worker", "module"),
+        # a module of orchestration that does not import the SDK is not the implementation
+        Edge("mlops_factory.lineage.freeze", 2, "mlops_factory.orchestration.spec", "function"),
+    ]
+    assert temporal_direct_problems(ok, sites, listed) == []
+    new = Edge("mlops_factory.serving.app", 5, "mlops_factory.orchestration.worker", "function")
+    assert temporal_direct_problems([*ok, new], sites, listed) == [
+        "mlops_factory.serving.app:5 imports mlops_factory.orchestration.worker (function): use the "
+        "Orchestrator port from the composition root, or list the place in TEMPORAL_DIRECT with a reason"
+    ]
+    sdk = VendorSite("mlops_factory.monitoring.x", 7, TEMPORAL_SDK, "function")
+    assert len(temporal_direct_problems(ok, [*sites, sdk], listed)) == 1
+    # a place that no longer imports it fails (the list only shrinks)
+    assert temporal_direct_problems(ok[:1], sites, listed) == [
+        "temporal place mlops_factory.quick.guard no longer imports the Temporal implementation; remove it"
+    ]

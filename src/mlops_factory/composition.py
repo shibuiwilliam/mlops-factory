@@ -12,11 +12,17 @@ adapters, at today's locations:
 | ComputeRunner | `LocalComputeRunner` | `control/executor.py`, the ledger, `operations.registry` (P06) |
 | ExperimentTracker | `LocalExperimentTracker` | `tracking/mlflow_adapter.py`, `FactoryPaths.mlflow` (P07) |
 | ModelRegistry | `LocalModelRegistry` | the MLflow registry of `tracking/mlflow_adapter.py` (P07) |
+| Orchestrator | `LocalOrchestrator` | the case pipeline workflow on the project's Temporal dev server (P08) |
+| ServingTarget | `LocalServingTarget` | `release/slots.py` (ports 8101, 8102), `runtime/router.py` (P08) |
 
 The tracker and the registry reach MLflow as today's callers do: the factory MLflow server when it is running,
 else its SQLite file `.factory/mlflow/mlflow.db` (`server=True`, the default; the case pipelines'
 `open_tracking`), the SQLite file only (`server=False`; quick modeling), or an explicit loopback server
 (`tracking_uri`). The store is opened at the first call, so building them imports no MLflow.
+
+The orchestrator finds the supervised Temporal dev server (`factory temporal start`) at each call, and the
+serving target makes today's `ProcessLauncher` at its first call: building them imports no Temporal module and
+no router, and starts nothing.
 
 Vendor adapters (M16) are chosen here too, by configuration; none exists yet.
 """
@@ -31,7 +37,9 @@ from mlops_factory.adapters.local import (
     LocalExperimentTracker,
     LocalModelRegistry,
     LocalObjectStore,
+    LocalOrchestrator,
     LocalSecretProvider,
+    LocalServingTarget,
     MlflowStore,
 )
 from mlops_factory.adapters.local.secrets import SECRETS_DIR
@@ -40,8 +48,10 @@ from mlops_factory.paths import FactoryPaths
 from mlops_factory.ports.compute import ComputeRunner
 from mlops_factory.ports.data_source import DataSource
 from mlops_factory.ports.object_store import ObjectStore
+from mlops_factory.ports.orchestrator import Orchestrator
 from mlops_factory.ports.registry import ModelRegistry
 from mlops_factory.ports.secrets import SecretProvider
+from mlops_factory.ports.serving import ServingTarget
 from mlops_factory.ports.tracking import ExperimentTracker
 
 
@@ -91,6 +101,18 @@ def model_registry(
     return LocalModelRegistry(mlflow_store(paths, server=server, tracking_uri=tracking_uri))
 
 
+def orchestrator(paths: FactoryPaths) -> Orchestrator:
+    """The project's pipeline runs: `CasePipelineWorkflow` on the supervised Temporal dev server (plans made
+    with `adapters.local.pipeline_plan`, as `start_pipeline` starts them)."""
+    return LocalOrchestrator(paths)
+
+
+def serving_target(paths: FactoryPaths) -> ServingTarget:
+    """The project's Blue and Green slots (today's `ProcessLauncher`, ports 8101 and 8102) and route
+    documents."""
+    return LocalServingTarget(paths)
+
+
 @dataclass(frozen=True)
 class Ports:
     """The ports built for one project."""
@@ -101,6 +123,8 @@ class Ports:
     compute: ComputeRunner
     tracker: ExperimentTracker
     registry: ModelRegistry
+    orchestrator: Orchestrator
+    serving: ServingTarget
 
 
 def build(paths: FactoryPaths) -> Ports:
@@ -112,4 +136,6 @@ def build(paths: FactoryPaths) -> Ports:
         compute=compute_runner(paths),
         tracker=experiment_tracker(paths),
         registry=model_registry(paths),
+        orchestrator=orchestrator(paths),
+        serving=serving_target(paths),
     )

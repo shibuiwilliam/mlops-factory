@@ -5,7 +5,8 @@ the payload models, the workflow, the pure functions of the idempotency key, and
 helper (never called from workflow code). `tests/unit/test_j03_workflows.py` parses this file and fails
 on `time`, `datetime.now`, `random`, `os`, `open`, `uuid`, `subprocess`, sockets and HTTP clients.
 Everything that touches the project (spec, ledger, files, processes) lives in activities
-(`activities.py`, `ledger.py`); the workflow only orders them.
+(`activities.py`, and the ledger activities in `worker.py`, which use `ledger.py`); the workflow only orders
+them.
 
 What the workflow does
 1. `load_plan` (activity): the spec's stage names and edges as data. The workflow runs a topological

@@ -72,6 +72,24 @@ CLI・console は入口。adapter を import するのは composition root だ�
 | recommendationが固定するmodule | 読込み（serving）まで拒否 |
 | 契約v1のschema（caseの列挙を埋め込む） | 新しい版が要る |
 
-## 8. 未確認
+## 8. M14の実装で決めたこと（2026-12-04）
+
+状態の正本は`tasks/P02.yaml`〜`tasks/P09.yaml`と`tasks/evidence/`。この節は、実装で決めた形と、残した場所の理由を書く。
+
+- **置いたもの**：`ports/`（§3の10の口）、`adapters/local/`（ObjectStore・DataSource・SecretProvider・ComputeRunner・ExperimentTracker・ModelRegistry・Orchestrator・ServingTarget）、`composition.py`（adapterをimportする唯一の場所。組み立ててもMLflowとTemporalをimportしない）。StateStoreとAgentProviderは口と偽の実装だけで、local adapterは作っていない。
+- **口へ移した利用側**：`factory fetch`（DataSource）、quickの記録（ExperimentTracker）。`quick.guard`と`lineage.freeze`は、台帳の読み取りの部品がTemporalを読み込まなくなったので、Temporalの直接の利用の一覧から外れた（台帳のactivityは`orchestration/worker.py`へ移した。activityの名前は同じで、記録済みの履歴は再生できる）。
+- **残した利用側と理由**：
+  - application層（`runtime`・`release`・`approval`・`orchestration.cli`）から`composition`をimportすると、packageの循環の上限（P02）を超える。注入の口を別に作るのはM17で扱う。
+  - caseのpackageはbyte固定なので、`tracking/mlflow_adapter.py`を直接使う。そのため`adapters`→`tracking`の層の例外が1つ残る（固定を解くM17まで）。
+  - `console.actions`の取消は口へ移さない（応答の文言と、2回目の取消の結果が変わるため）。
+  - 残る場所は、`tests/unit/test_p02_layer_boundaries.py`の理由つきの一覧（MLflowの直接の利用5か所、Temporalの直接の利用6か所）にあり、一覧は減らす方向にだけ変えられる。
+- **口の意味で決めたこと**：
+  - Orchestratorでは、取消の要求があった実行は`cancelled`とする（最後の段が同時に終わった場合、台帳の写しは`succeeded`になりうる。予算の精算は口の状態からしない）。同じ鍵の`start`は、Temporalが履歴を保つ間は2回目の実行を作らない。
+  - 時間の上限を超えた呼び出しは、adapterの中のthreadで続きうる（結果は不明として扱い、再送は冪等）。
+  - ExperimentTrackerのadapterは、最初の呼び出しで決めたserverかfileかを保ち続ける。
+  - quickの記録が失敗したときに記録する例外の名前は、口の導入の前と同じである（例：`TrackingConflict`）。
+- **確かめていないこと**：Orchestratorの適合試験は、試験用の小さなworkflowで実行した（pipelineのworkflowそのものには、同値の検査だけをかけた）。ServingTargetの適合試験は、workerを代役にして実行した（本物のworkerは`tests/integration/test_runtime_releases.py`が確かめる）。
+
+## 9. 未確認
 
 Linuxのwheel、containerでの実行、cloudのSDK、別環境のpluginと`uv`・snapshot・materialsの規則の共存、TypeScript側の依存は未検証である。

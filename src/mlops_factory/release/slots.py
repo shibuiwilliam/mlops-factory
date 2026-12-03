@@ -157,11 +157,19 @@ class ProcessLauncher:
     """Workers as processes of this project (see the module docstring)."""
 
     def __init__(
-        self, paths: FactoryPaths, *, profile: str | None = None, extra_args: tuple[str, ...] = ()
+        self,
+        paths: FactoryPaths,
+        *,
+        profile: str | None = None,
+        extra_args: tuple[str, ...] = (),
+        executable: str | None = None,
     ) -> None:
+        """`executable` replaces `sys.executable` as the interpreter of the workers (a test runs a stand-in
+        worker program through the real launcher, P08); the product leaves it None."""
         self.paths = paths
         self.extra_args = tuple(extra_args)
         self._profile = profile
+        self._executable = executable
         self.started: list[ProcessSlot] = []  # the workers this launcher spawned (its owner reaps them)
 
     def _profile_now(self) -> str:
@@ -215,7 +223,7 @@ class ProcessLauncher:
             claim_slot(self.paths, intent)
         except SlotHeld as exc:
             raise SlotBusy(str(exc)) from exc
-        argv = [sys.executable, "-I", "-m", "mlops_factory.serving.worker"]
+        argv = [self._executable or sys.executable, "-I", "-m", "mlops_factory.serving.worker"]
         argv += ["--candidate", candidate, "--port", str(port), *self.extra_args]
         try:
             with log_path.open("ab") as log:

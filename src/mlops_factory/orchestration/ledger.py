@@ -1,8 +1,12 @@
 """The ledger side of the pipeline workflow (J03, ADR-0068 decision 4).
 
 The SQLite ledger is the source of truth for budget, approval and state; Temporal is execution history.
-This module holds the activities that touch the ledger and the project, and the idempotent mirror of the
-workflow's facts into the existing event log.
+This module holds the request of a case, the idempotent mirror of the workflow's facts into the existing
+event log, and the read-only readers of the ledger (the mirrored events, the facts per run, the kill switch).
+It imports no Temporal module: a reader of the ledger (`lineage.freeze`, `quick.guard`) does not load the
+Temporal SDK (P08). The activities that run these helpers inside a workflow are `worker.PipelineActivities`;
+`request_for_case` and `build_plan` import the workflow's payload models (`orchestration.workflows`) only when
+they are called.
 
 Mirror
 - One event per workflow fact, entity `pipeline_workflow`, entity id = the workflow id, kinds
@@ -13,44 +17,34 @@ Mirror
   response) repeats. Row and event are written in ONE transaction, so a crash leaves both or neither, and
   a second delivery finds the row and writes nothing. A resumed workflow is a new run, so its facts are new.
 
-Activities (registered by `worker.build_worker`)
-- `load_plan`: the spec as data (`PipelinePlan`) and whether the request still describes the project;
-- `check_kill_switch`: the ledger flag (`Budget.stopped`), read at every stage boundary;
-- `record_outcome`: the mirror above.
+Activities (`worker.PipelineActivities`, registered by `worker.build_worker`)
+- `load_plan`: the spec as data (`build_plan`) and whether the request still describes the project;
+- `check_kill_switch`: the ledger flag (`kill_switch_set`), read at every stage boundary;
+- `record_outcome`: the mirror above (`record_sync`).
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
-
-from temporalio import activity
-from temporalio.exceptions import ApplicationError
+from typing import TYPE_CHECKING, Any
 
 from mlops_factory.canonical import canonical_bytes, digest_json
-from mlops_factory.contracts.pipeline_spec import PipelineSpec, PipelineSpecError, digest_path
+from mlops_factory.contracts.pipeline_spec import PipelineSpec, digest_path
 from mlops_factory.control.budget import STOP_FLAG, Budget
 from mlops_factory.control.db import write_tx
 from mlops_factory.control.ledger import Ledger
-from mlops_factory.orchestration.payloads import code_note
 from mlops_factory.orchestration.spec import load_params_doc, load_spec
 from mlops_factory.orchestration.stagecache import StageCache
-from mlops_factory.orchestration.workflows import (
-    CHECK_KILL_SWITCH,
-    LOAD_PLAN,
-    RECORD_OUTCOME,
-    OutcomeRecord,
-    PipelinePlan,
-    PipelineRequest,
-)
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.profiles import get_profile
+
+if TYPE_CHECKING:
+    from mlops_factory.orchestration.workflows import OutcomeRecord, PipelinePlan, PipelineRequest
 
 ENTITY = "pipeline_workflow"
 OUTBOX_KIND = "pipeline_workflow"
@@ -114,6 +108,8 @@ def request_for_case(
 ) -> PipelineRequest:
     """The request for the project's current state of `case`. Raises PipelineSpecError when the spec,
     the params or an input cannot be read."""
+    from mlops_factory.orchestration.workflows import PipelineRequest  # the payload model (Temporal)
+
     spec = load_spec(root, case)
     return PipelineRequest(
         case=case,
@@ -128,6 +124,8 @@ def request_for_case(
 
 
 def build_plan(root: Path, req: PipelineRequest) -> PipelinePlan:
+    from mlops_factory.orchestration.workflows import PipelinePlan  # the payload model (Temporal)
+
     spec = load_spec(root, req.case)
     current = (
         input_digest_of(root, spec),
@@ -327,35 +325,7 @@ def open_readonly(db: Path) -> Generator[ReadOnlyLedger]:
         conn.close()
 
 
-# ----------------------------------------------------------------------------- activities
-
-
-def _refuse(code: str, text: str = "") -> ApplicationError:
-    return ApplicationError(f"[{code}] {code_note(text)}".rstrip(), type="StageFailure", non_retryable=True)
-
-
-class PipelineActivities:
-    """The short activities of the workflow. The project root stays here; it never travels in a payload."""
-
-    def __init__(self, root: Path) -> None:
-        self.root = root
-
-    @activity.defn(name=LOAD_PLAN)
-    async def load_plan(self, req: PipelineRequest) -> PipelinePlan:
-        try:
-            return await asyncio.to_thread(build_plan, self.root, req)
-        except (PipelineSpecError, ValueError, OSError) as exc:
-            raise _refuse("spec_invalid", str(exc)) from None
-
-    @activity.defn(name=CHECK_KILL_SWITCH)
-    async def check_kill_switch(self) -> bool:
-        return await asyncio.to_thread(kill_switch_set, self.root)
-
-    @activity.defn(name=RECORD_OUTCOME)
-    async def record_outcome(self, rec: OutcomeRecord) -> bool:
-        info = activity.info()
-        key = f"{info.workflow_id}:{info.workflow_run_id}:{info.activity_id}"
-        return await asyncio.to_thread(record_sync, self.root, rec, key, info.workflow_run_id or "")
+# ----------------------------------------------------------------------------- what the activities call
 
 
 def unfinished_workflows(root: Path) -> list[str]:
@@ -400,7 +370,6 @@ __all__ = [
     "ACTOR",
     "ENTITY",
     "LedgerNotMigrated",
-    "PipelineActivities",
     "ReadOnlyLedger",
     "RunFacts",
     "WorkflowFacts",

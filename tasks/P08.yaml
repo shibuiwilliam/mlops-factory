@@ -5,7 +5,7 @@ title: OrchestratorとServingTargetの口
 milestone: M14
 depends_on:
 - P07
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

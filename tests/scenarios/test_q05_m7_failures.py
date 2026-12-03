@@ -162,7 +162,7 @@ class Staged(act.StageActivities):
         return result
 
 
-class Lossy(led.PipelineActivities):
+class Lossy(wk.PipelineActivities):
     @activity.defn(name=RECORD_OUTCOME)
     async def record_outcome(self, rec: OutcomeRecord) -> bool:
         info = activity.info()

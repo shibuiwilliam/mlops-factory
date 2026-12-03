@@ -1,0 +1,86 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "P08",
+  "kind": "verify",
+  "task_spec_digest": "sha256:f55f7d927d91fdb5456f6e67ab6568ac10293120196ea2d3939a0265dfd7f06c",
+  "source_digest": "sha256:b610107e3a4b1eccff1657372f9bcab480f4d226877d9b0cdd1190a3028a2591",
+  "verified_digest": "sha256:a367422d2b4540c30a7a3a7271f11f0c9f42c86e0f9f065fdf01c327a9cee8f7",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:7a992c833e3b3e2ebb254fc1a3db0d131c5a1243c0f6628a4d9eb4e2d2180633",
+  "git_head": "fdc0263147d7181c248a66069221a4bc37a74cbc",
+  "git_dirty": true,
+  "started_at": "2026-12-03T18:53:56.171976Z",
+  "ended_at": "2026-12-03T18:55:10.054632Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_p08_orchestrator_serving_ports.py",
+        "tests/integration/test_runtime_releases.py",
+        "tests/unit/test_p02_layer_boundaries.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp1x7m24d9/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 73.013,
+      "log_ref": ".factory/evidence/P08/logs/20261203T185356171976-757a7724-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "P08-S1",
+      "status": "pass",
+      "tests_matched": 59,
+      "tests_passed": 59,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "P08-S2",
+      "status": "pass",
+      "tests_matched": 41,
+      "tests_passed": 41,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "P07": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 73.632,
+    "cpu_seconds": 131.247,
+    "tests": 100.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_p08_orchestrator_serving_ports.py",
+        "tests/integration/test_runtime_releases.py",
+        "tests/unit/test_p02_layer_boundaries.py"
+      ],
+      "run": [
+        "tests/unit/test_p08_orchestrator_serving_ports.py",
+        "tests/integration/test_runtime_releases.py",
+        "tests/unit/test_p02_layer_boundaries.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/P08/verify-20261203T185510054632Z-7d82a243.json",
+  "bookkeeping_changed_after_verify": []
+}
