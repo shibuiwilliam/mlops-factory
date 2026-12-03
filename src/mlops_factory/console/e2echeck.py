@@ -67,7 +67,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -78,6 +78,7 @@ import typer
 from mlops_factory.doctor import _node_problem, _node_version
 from mlops_factory.paths import ROOT_ENV, ProjectRootError, find_project_root
 
+from .screens_generated import DETAIL_ROUTES
 from .static import validate_dist
 from .webcheck import (
     EXIT_CODES as WEBCHECK_EXIT_CODES,
@@ -226,12 +227,13 @@ M9_POINTS: tuple[str, ...] = ("project", "chips", "charts", "format", "theme", "
 M10_POINTS: tuple[str, ...] = ("en", "ja", "switch", "default", "storage")
 M10_SECURITY_POINTS: tuple[str, ...] = ("storage", "hostile", "wire", "screens")
 # The screens each M10 spec reads per language (`i18n/<spec>-<lang>-<n>.json`) besides the navigation entries:
-# 4 Project views, one detail screen of each of 12 kinds (Y31 added the quick run, Y32 the MLflow experiment
-# and run, Y33 the evaluation report, Y34 the experiment loop), the error panel and the unknown route; `m10`
-# also reads the operations confirmation step and the read-only console's `/` and `/operations`; `m10s` reads
-# 2 Project views and the unknown route. A test pins these numbers to the spec files.
+# 4 Project views, one detail screen of each kind (the detail routes of the screen declaration, I08: 12 now;
+# Y31 added the quick run, Y32 the MLflow experiment and run, Y33 the evaluation report, Y34 the experiment
+# loop), the error panel and the unknown route; `m10` also reads the operations confirmation step and the
+# read-only console's `/` and `/operations`; `m10s` reads 2 Project views and the unknown route. A test pins
+# these numbers to the spec files.
 I18N_LANGS: tuple[str, ...] = ("en", "ja")
-I18N_EXTRA_SCREENS: dict[str, int] = {"m10": 4 + 12 + 2 + 1 + 2, "m10s": 2 + 1}
+I18N_EXTRA_SCREENS: dict[str, int] = {"m10": 4 + len(DETAIL_ROUTES) + 2 + 1 + 2, "m10s": 2 + 1}
 # The screens `m9.spec.ts` dumps under a Project (besides every view of the navigation); a test pins them.
 M9_PROJECT_ROUTES: tuple[str, ...] = (
     "/models?project=anomaly",
@@ -268,7 +270,7 @@ def _b64_forms(text: str) -> list[str]:
     """Base64 of `text` as it appears inside any larger base64 string (three alignments), standard
     and URL-safe."""
     raw = text.encode()
-    out = []
+    out: list[str] = []
     for lead in range(3):
         data = base64.b64encode(b"\0" * lead + raw).decode()
         data = data[(0, 2, 3)[lead] :]  # the characters that depend on the bytes before the text
@@ -1155,7 +1157,8 @@ def http_get(url: str, *, timeout: float = 3.0) -> tuple[int | None, str]:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with opener.open(url, timeout=timeout) as response:
-            return int(response.status), response.read().decode("utf-8", "replace")
+            body: str = response.read().decode("utf-8", "replace")
+            return int(response.status), body
     except urllib.error.HTTPError as exc:
         return int(exc.code), exc.read().decode("utf-8", "replace")
     except (urllib.error.URLError, OSError) as exc:
@@ -1198,7 +1201,7 @@ def guarded_argv(argv: list[str]) -> list[str]:
 
 
 @contextlib.contextmanager
-def terminated_as_interrupt() -> Iterator[None]:
+def terminated_as_interrupt() -> Generator[None]:
     """SIGTERM and SIGHUP raise `KeyboardInterrupt` in the main thread, so `finally` blocks stop
     the console and
     the browser run (a default SIGTERM would end this process with nothing cleaned up)."""
@@ -1312,7 +1315,7 @@ class ConsoleProcess:
     def stop(self) -> None:
         proc, self.proc = self.proc, None
         if proc is not None:
-            terminate_group(proc.pid, proc, grace_s=5.0)  # type: ignore[arg-type]  # the leader is reaped, so the group is not "alive"
+            terminate_group(proc.pid, proc, grace_s=5.0)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # the leader is reaped, so the group is not "alive"
             try:
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
@@ -1759,7 +1762,7 @@ def i18n_screen_problems(out_dir: Path, required: dict[tuple[str, str], int]) ->
 def nav_routes(console_dir: Path) -> tuple[str, ...]:
     """The routes of the console's navigation, read from `src/nav.ts` (a view added there is required)."""
     text = (console_dir / "src" / "nav.ts").read_text(encoding="utf-8")
-    routes = tuple(re.findall(r'path: "([^"]+)"', text))
+    routes: tuple[str, ...] = tuple(re.findall(r'path: "([^"]+)"', text))
     if len(routes) < 12:
         raise ValueError(f"{len(routes)} routes were found in nav.ts; the console has at least 12 views")
     return routes

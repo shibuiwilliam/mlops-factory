@@ -45,6 +45,7 @@ from mlops_factory.console.app import create_app
 from mlops_factory.console.readmodels.dashboard import ReadModels
 from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
 from mlops_factory.console.readmodels.vocab import CASE_MODELS
+from mlops_factory.console.screens_generated import NAV_PATHS
 from mlops_factory.console.webcheck import offline_env
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -307,9 +308,9 @@ def test_the_screens_show_the_real_answers_under_every_selection_and_the_request
         "writes the requests of the screens for the backend to replay",
     ):
         assert any(title in n for n in names), title
-    # every screen under every selection ran (18 views x 5 selections), none skipped
+    # every screen under every selection ran (the declared views x 5 selections), none skipped
     screens = [n for n in names if "opened with the selection" in n]
-    assert len(screens) == 18 * len(recording["selections"]), len(screens)
+    assert len(screens) == len(NAV_PATHS) * len(recording["selections"]), len(screens)
 
     sent = json.loads(requests_out.read_text(encoding="utf-8"))
     assert len(sent) > 20

@@ -36,7 +36,7 @@ import re
 import sqlite3
 import stat
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -178,7 +178,7 @@ class Store:
 
 
 @contextmanager
-def open_store(root: Path, db: Path, allowed: Mapping[str, Sequence[str]]) -> Iterator[Store]:
+def open_store(root: Path, db: Path, allowed: Mapping[str, Sequence[str]]) -> Generator[Store]:
     """A read-only connection to `db`, limited to the columns of `allowed`; `NotRead` when it cannot be had
     without creating or changing a file. Every query inside the block reads one state of the database."""
     state, problem = directory_state(root, db.parent)

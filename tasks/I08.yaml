@@ -5,7 +5,7 @@ title: コンソールの画面の登録を1か所の宣言にする
 milestone: M13
 depends_on:
 - I04
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

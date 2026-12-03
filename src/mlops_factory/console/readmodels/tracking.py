@@ -28,7 +28,7 @@ import math
 import sqlite3
 import stat
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -250,7 +250,7 @@ def _schema_ok(conn: sqlite3.Connection) -> bool:
 
 
 @contextlib.contextmanager
-def open_store(paths: FactoryPaths) -> Iterator[Store]:
+def open_store(paths: FactoryPaths) -> Generator[Store]:
     """The MLflow database, checked and opened read-only, restricted to the allowlisted columns."""
     state, problem = _inspect(paths)
     conn: sqlite3.Connection | None = None
@@ -341,7 +341,7 @@ def _run_ref(value: object) -> str | None:
 def _lifecycle(value: object) -> str | None:
     if value is None:
         return None
-    return value if value in ("active", "deleted") else "other"
+    return value if isinstance(value, str) and value in ("active", "deleted") else "other"
 
 
 def _mapped(value: object, table: dict[str, str]) -> str | None:
@@ -387,10 +387,10 @@ def _experiment_item(
         experiment_id=exp if exp is not None else _shown_ref(row["experiment_id"]),
         integrity="unreadable" if bad else "ok",
         experiment_name=shown,
-        kind=kind,  # type: ignore[arg-type]
-        case=case,  # type: ignore[arg-type]
+        kind=kind,  # ty: ignore[invalid-argument-type]
+        case=case,  # ty: ignore[invalid-argument-type]
         quick_run=quick,
-        lifecycle=_lifecycle(row["lifecycle_stage"]),  # type: ignore[arg-type]
+        lifecycle=_lifecycle(row["lifecycle_stage"]),  # ty: ignore[invalid-argument-type]
         run_count=count("run_count", "active"),
         deleted_run_count=count("deleted_run_count", "deleted"),
         created_at=ms_time(row["creation_time"]),
@@ -492,8 +492,8 @@ def experiments(rm: ReadModels, q: TrackingQuery) -> TrackingExperimentsResponse
         generated_at=utcnow(),
         sources=src.items(),
         scope=global_scope(q),
-        store=state,  # type: ignore[arg-type]
-        problem=problem,  # type: ignore[arg-type]
+        store=state,  # ty: ignore[invalid-argument-type]
+        problem=problem,  # ty: ignore[invalid-argument-type]
         total=total_measure,
         offset=q.offset,
         limit=q.limit,
@@ -594,8 +594,8 @@ def _run_item(row: sqlite3.Row, names: dict[int, str], sid: str) -> TrackingRunI
         experiment_name=shown_exp,
         quick_run=quick,
         run_name=tv.shown_run_name(name) if isinstance(name, str) and name != "" else None,
-        run_state=_mapped(row["status"], _RUN_STATES),  # type: ignore[arg-type]
-        lifecycle=_lifecycle(row["lifecycle_stage"]),  # type: ignore[arg-type]
+        run_state=_mapped(row["status"], _RUN_STATES),  # ty: ignore[invalid-argument-type]
+        lifecycle=_lifecycle(row["lifecycle_stage"]),  # ty: ignore[invalid-argument-type]
         started_at=ms_time(row["start_time"]),
         ended_at=ms_time(row["end_time"]),
         source_ids=[sid],
@@ -656,8 +656,8 @@ def runs(rm: ReadModels, q: TrackingRunsQuery) -> TrackingRunsResponse:
         generated_at=utcnow(),
         sources=src.items(),
         scope=global_scope(q),
-        store=state,  # type: ignore[arg-type]
-        problem=problem,  # type: ignore[arg-type]
+        store=state,  # ty: ignore[invalid-argument-type]
+        problem=problem,  # ty: ignore[invalid-argument-type]
         experiment=None if wanted is None else str(wanted),
         total=total_measure,
         offset=q.offset,
@@ -692,7 +692,7 @@ def _version_tag_item(row: sqlite3.Row) -> TrackingVersionTagItem:
     try:
         if isinstance(value, str):
             shown, kind = tv.shown_tag(name, value)
-            return TrackingVersionTagItem(tag_name=name, setting=shown, value_kind=kind)  # type: ignore[arg-type]
+            return TrackingVersionTagItem(tag_name=name, setting=shown, value_kind=kind)  # ty: ignore[invalid-argument-type]
     except Exception:  # noqa: BLE001, S110 - one value that cannot be shown refuses that item only
         pass
     return TrackingVersionTagItem(tag_name=name, setting=None, value_kind="unreadable")
@@ -754,8 +754,8 @@ def _version_item(store: Store, row: sqlite3.Row, shown_name: str) -> TrackingVe
         model_name=shown_name,
         version=version,
         integrity="ok" if version is not None else "unreadable",
-        stage=_mapped(row["current_stage"], _STAGES),  # type: ignore[arg-type]
-        version_state=_mapped(row["status"], _VERSION_STATES),  # type: ignore[arg-type]
+        stage=_mapped(row["current_stage"], _STAGES),  # ty: ignore[invalid-argument-type]
+        version_state=_mapped(row["status"], _VERSION_STATES),  # ty: ignore[invalid-argument-type]
         run_id=run_ref,
         aliases=aliases,
         aliases_more=aliases_more,
@@ -814,7 +814,7 @@ def _model_item(store: Store, row: sqlite3.Row, sid: str, src: Sources) -> Track
     return TrackingModelItem(
         model_name=shown,
         integrity="ok" if versions is not None else "unreadable",
-        case=case,  # type: ignore[arg-type]
+        case=case,  # ty: ignore[invalid-argument-type]
         version_count=version_count,
         versions=versions,
         versions_more=more,
@@ -870,8 +870,8 @@ def models(rm: ReadModels, q: TrackingQuery) -> TrackingModelsResponse:
         generated_at=utcnow(),
         sources=src.items(),
         scope=global_scope(q),
-        store=state,  # type: ignore[arg-type]
-        problem=problem,  # type: ignore[arg-type]
+        store=state,  # ty: ignore[invalid-argument-type]
+        problem=problem,  # ty: ignore[invalid-argument-type]
         total=total_measure,
         offset=q.offset,
         limit=q.limit,
@@ -923,7 +923,7 @@ def _param_item(row: sqlite3.Row) -> TrackingParamItem:
     try:
         if isinstance(value, str):
             shown, kind = tv.shown_param(name, value)
-            return TrackingParamItem(param_name=name, setting=shown, value_kind=kind)  # type: ignore[arg-type]
+            return TrackingParamItem(param_name=name, setting=shown, value_kind=kind)  # ty: ignore[invalid-argument-type]
     except Exception:  # noqa: BLE001, S110 - one value that cannot be shown refuses that item only
         pass
     return TrackingParamItem(param_name=name, setting=None, value_kind="unreadable")
@@ -934,7 +934,7 @@ def _tag_item(row: sqlite3.Row) -> TrackingTagItem:
     try:
         if isinstance(value, str):
             shown, kind = tv.shown_tag(name, value)
-            return TrackingTagItem(tag_name=name, setting=shown, value_kind=kind)  # type: ignore[arg-type]
+            return TrackingTagItem(tag_name=name, setting=shown, value_kind=kind)  # ty: ignore[invalid-argument-type]
     except Exception:  # noqa: BLE001, S110 - one value that cannot be shown refuses that item only
         pass
     return TrackingTagItem(tag_name=name, setting=None, value_kind="unreadable")
@@ -977,7 +977,7 @@ def _history(store: Store, run: str, name: str, cap: int, sid: str, src: Sources
             point = TrackingPointItem(
                 step=_int(r["step"], -MAX_ID, MAX_ID),
                 at=ms_time(r["timestamp"]),
-                recorded=recorded,  # type: ignore[arg-type]
+                recorded=recorded,  # ty: ignore[invalid-argument-type]
                 reading=reading,
             )
         except Exception:  # noqa: BLE001 - one point that cannot be shown is refused, not the others
@@ -1034,11 +1034,11 @@ def _metric_item(
     return TrackingMetricItem(
         metric_name=name,
         optimistic=optimistic,
-        recorded=recorded,  # type: ignore[arg-type]
+        recorded=recorded,  # ty: ignore[invalid-argument-type]
         latest=latest,
         point_count=count,
         points=points,
-        points_state=state,  # type: ignore[arg-type]
+        points_state=state,
         points_more=n is not None and n >= 2 and len(points) < n,
     )
 

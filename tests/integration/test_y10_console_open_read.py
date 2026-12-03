@@ -46,6 +46,7 @@ from typing import Any
 import pytest
 
 from mlops_factory.console import e2echeck as e2e
+from mlops_factory.console.screens_generated import NAV_PATHS
 
 CONSOLE, CONSOLE_NOTE = e2e.console_dir_from_env(os.environ)
 print(CONSOLE_NOTE, file=sys.stderr)
@@ -56,26 +57,7 @@ print(CONSOLE_NOTE, file=sys.stderr)
 pytestmark = pytest.mark.xdist_group("y10-e2e")
 
 OPEN_SPEC = ("open.spec.ts",)
-ROUTES = (
-    "/getting-started",
-    "/",
-    "/cases",
-    "/models",
-    "/release",
-    "/inference",
-    "/monitoring",
-    "/ledger",
-    "/operations",
-    "/pipelines",
-    "/search",
-    "/development",
-    "/async-jobs",
-    "/quick",
-    "/tracking",
-    "/evaluations",
-    "/data",
-    "/activity",
-)
+ROUTES = NAV_PATHS  # the declaration `console/src/screens.json` (I08)
 TITLES = (
     "every screen is shown at once with no sign-in, the bar says the operations are open",
     "the detail screens are reached through links",
@@ -185,7 +167,7 @@ def visit(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Visit]:
 def test_the_navigation_this_test_expects_is_the_navigation_of_the_console() -> None:
     nav = (CONSOLE / "src" / "nav.ts").read_text(encoding="utf-8")
     assert tuple(re.findall(r'path: "([^"]+)"', nav)) == ROUTES, (
-        "a screen was added or removed: update this test"
+        "nav.ts is not the declaration: run `uv run python -m mlops_factory.console.screens --write`"
     )
 
 

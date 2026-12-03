@@ -118,6 +118,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ..screens_generated import ROUTE_CLASSES as GENERATED_ROUTE_CLASSES
 from . import candidates as cand
 from .dashboard import ReadModels
 from .models import Scope, ScopeQuery
@@ -126,68 +127,10 @@ from .vocab import DIGEST
 NOTE_CUT = "the list is longer than what was read: only the newest documents were read"
 NOTE_DOCUMENTS = "the candidate documents cannot be read"
 
-# every route of the read API and how it treats `project`: a test compares this with the app's routes
-ROUTE_CLASSES: dict[str, str] = {
-    "/api/overview": "global",
-    "/api/ledger/budget": "global",
-    "/api/kill-switch": "global",
-    "/api/cases": "scoped",
-    "/api/candidates": "scoped",
-    "/api/candidates/{digest}": "by_id",
-    # the detail routes (Y18): one resource by its id, no project, no scope
-    "/api/cases/{case}": "by_id",
-    "/api/releases/{release}": "by_id",
-    "/api/permits/{permit}": "by_id",
-    "/api/pipelines/{workflow}": "by_id",
-    "/api/experiments/{request}": "by_id",
-    "/api/jobs/{job}": "by_id",
-    # the Quick screens (Y31): the runs belong to no case, so the list is global and a run is by_id
-    "/api/quick": "global",
-    "/api/quick/{run}": "by_id",
-    # the Tracking screens (Y32): the MLflow store is the whole factory's, so the lists are global
-    "/api/tracking": "global",
-    "/api/tracking/runs": "global",
-    "/api/tracking/models": "global",
-    "/api/tracking/experiments/{experiment}": "by_id",
-    "/api/tracking/runs/{mlrun}": "by_id",
-    # the Evaluations screens (Y33): a report belongs to its candidate's case, an intake row names its case
-    "/api/evaluations": "scoped",
-    "/api/evaluations/intakes": "scoped",
-    "/api/evaluations/{report}": "by_id",
-    "/api/devmetrics/{digest}": "by_id",
-    # one experiment loop (Y34): addressed by its id
-    "/api/development/{loop}": "by_id",
-    # Data & Reports (Y35): the whole factory's manifests, cards and case runs
-    "/api/data/manifests": "global",
-    "/api/data/cards": "global",
-    "/api/data/runs": "global",
-    # Activity (Y37): every recorded run of the factory, and the two Overview counts
-    "/api/activity": "global",
-    "/api/activity/recent": "global",
-    "/api/releases": "scoped",
-    "/api/releases/operations": "scoped",
-    "/api/releases/permits": "scoped",
-    "/api/releases/experiments": "scoped",
-    "/api/inference": "scoped",
-    # the Inference supplement (Y36): aggregates by candidate, release and backend, job results, explanations
-    "/api/inference/by-candidate": "scoped",
-    "/api/inference/by-release": "scoped",
-    "/api/inference/by-backend": "scoped",
-    "/api/inference/job-summary": "scoped",
-    "/api/inference/explanations": "scoped",
-    "/api/drift": "scoped",
-    "/api/feedback": "scoped",
-    "/api/review-queue": "scoped",
-    "/api/ledger/jobs": "scoped",
-    "/api/pipelines": "scoped",
-    "/api/tuning": "scoped",
-    "/api/development": "scoped",
-    "/api/async-jobs": "scoped",
-    "/api/batch-jobs": "scoped",
-    "/api/health": "not_data",
-    "/api/me": "not_data",
-    "/api/csrf": "not_data",
-}
+# every route of the read API and how it treats `project`: a test compares this with the app's routes. The
+# table is declared once, by screen, in `console/src/screens.json` (I08) and generated into
+# `screens_generated`; the decision table of this module's docstring says why each route has its class.
+ROUTE_CLASSES: dict[str, str] = dict(GENERATED_ROUTE_CLASSES)
 
 
 @dataclass(frozen=True)
@@ -257,10 +200,10 @@ def scope_of(sel: Selector, unfiltered: Iterable[str] = (), *, model_attributed:
     if model_attributed and sel.digests is not None and not sel.complete and "candidate_scan" not in parts:
         parts.append("candidate_scan")
     return Scope(
-        project=sel.project,  # type: ignore[arg-type]
-        model=sel.model,  # type: ignore[arg-type]
+        project=sel.project,  # ty: ignore[invalid-argument-type]
+        model=sel.model,
         applied="partial" if parts else "filtered",
-        unfiltered_sections=parts,  # type: ignore[arg-type]
+        unfiltered_sections=parts,  # ty: ignore[invalid-argument-type]
     )
 
 
@@ -269,7 +212,7 @@ def global_scope(q: ScopeQuery | None) -> Scope:
     if q is None:
         return Scope(applied="global")
     return Scope(
-        project=q.selected_project(),  # type: ignore[arg-type]
+        project=q.selected_project(),  # ty: ignore[invalid-argument-type]
         model=q.model,
         applied="global",
     )

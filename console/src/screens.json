@@ -1,0 +1,249 @@
+{
+  "$comment": [
+    "The screens of the console (I08, ADR-0078 decision 5): the ONE place a screen is declared.",
+    "`uv run python -m mlops_factory.console.screens --write` writes the generated blocks of nav.ts, routes.tsx,",
+    "gettingStarted/content.ts, links/resources.ts, the shell and Getting Started catalogs (en, ja), the view",
+    "catalogs' index (en, ja), scope/projectQueries.test.tsx, e2e/helpers.ts and",
+    "src/mlops_factory/console/screens_generated.py; a test fails while any of them differs from this file.",
+    "`heading` is the English heading (h2) of the view, which the browser specs wait for; `api` lists the read",
+    "routes the screen owns with how each treats `project` (global, scoped, by_id); `shellApi` the routes no",
+    "screen owns. Other files a new screen still needs (independent pins kept on purpose) are listed in",
+    "tests/unit/test_i08_screen_registry.py (INDEPENDENT_PINS)."
+  ],
+  "screens": [
+    {
+      "path": "/getting-started", "view": "GettingStarted", "group": "guide",
+      "heading": "Getting Started",
+      "navKey": "getting_started", "label": {"en": "Getting Started", "ja": "はじめに"},
+      "purposeKey": "guide", "purpose": {"en": "How to use the console", "ja": "使い方の案内"},
+      "details": [],
+      "api": {}
+    },
+    {
+      "path": "/", "view": "Overview", "group": "status",
+      "heading": "Overview",
+      "navKey": "overview", "label": {"en": "Overview", "ja": "概要"},
+      "purposeKey": "overview", "purpose": {"en": "Overall state, budget", "ja": "全体の状態と予算"},
+      "details": [],
+      "api": {
+        "/api/overview": "global"
+      }
+    },
+    {
+      "path": "/cases", "view": "Cases", "group": "read",
+      "heading": "Cases",
+      "navKey": "cases", "label": {"en": "Cases", "ja": "ケース"},
+      "purposeKey": "cases", "purpose": {"en": "6 cases, candidates", "ja": "6ケースと現在の候補"},
+      "details": [
+        {"path": "/cases/:case", "view": "CaseDetail"}
+      ],
+      "api": {
+        "/api/cases": "scoped",
+        "/api/cases/{case}": "by_id"
+      }
+    },
+    {
+      "path": "/models", "view": "Candidates", "group": "read",
+      "heading": "Models and candidates",
+      "navKey": "models", "label": {"en": "Models", "ja": "モデル"},
+      "purposeKey": "models", "purpose": {"en": "List of fixed candidates", "ja": "固定した候補の一覧"},
+      "details": [
+        {"path": "/models/:digest", "view": "CandidateDetail"}
+      ],
+      "api": {
+        "/api/candidates": "scoped",
+        "/api/candidates/{digest}": "by_id"
+      }
+    },
+    {
+      "path": "/release", "view": "Releases", "group": "read",
+      "heading": "Release and deployment",
+      "navKey": "release", "label": {"en": "Release", "ja": "リリース"},
+      "purposeKey": "release", "purpose": {"en": "Releases, permits (view)", "ja": "配備・permitの閲覧"},
+      "details": [
+        {"path": "/releases/:release", "view": "ReleaseDetail"},
+        {"path": "/permits/:permit", "view": "PermitDetail"}
+      ],
+      "api": {
+        "/api/releases": "scoped",
+        "/api/releases/operations": "scoped",
+        "/api/releases/permits": "scoped",
+        "/api/releases/experiments": "scoped",
+        "/api/releases/{release}": "by_id",
+        "/api/permits/{permit}": "by_id"
+      }
+    },
+    {
+      "path": "/inference", "view": "Inference", "group": "read",
+      "heading": "Inference",
+      "navKey": "inference", "label": {"en": "Inference", "ja": "推論"},
+      "purposeKey": "inference", "purpose": {"en": "Inference counts, latency", "ja": "推論の件数と遅延"},
+      "details": [],
+      "api": {
+        "/api/inference": "scoped",
+        "/api/inference/by-candidate": "scoped",
+        "/api/inference/by-release": "scoped",
+        "/api/inference/by-backend": "scoped",
+        "/api/inference/job-summary": "scoped",
+        "/api/inference/explanations": "scoped"
+      }
+    },
+    {
+      "path": "/monitoring", "view": "Monitoring", "group": "read",
+      "heading": "Monitoring and review",
+      "navKey": "monitoring", "label": {"en": "Monitoring and review", "ja": "監視とレビュー"},
+      "purposeKey": "monitoring", "purpose": {"en": "Drift and review state", "ja": "driftとreviewの状態"},
+      "details": [],
+      "api": {
+        "/api/drift": "scoped",
+        "/api/feedback": "scoped",
+        "/api/review-queue": "scoped"
+      }
+    },
+    {
+      "path": "/ledger", "view": "Ledger", "group": "read",
+      "heading": "Ledger",
+      "navKey": "ledger", "label": {"en": "Ledger", "ja": "台帳"},
+      "purposeKey": "ledger", "purpose": {"en": "Jobs, budget records", "ja": "jobと予算予約の記録"},
+      "details": [],
+      "api": {
+        "/api/ledger/jobs": "scoped",
+        "/api/ledger/budget": "global"
+      }
+    },
+    {
+      "path": "/operations", "view": "Operations", "group": "operate",
+      "heading": "Operations",
+      "navKey": "operations", "label": {"en": "Operations", "ja": "操作"},
+      "purposeKey": "operations", "purpose": {"en": "Stop, cancel, review", "ja": "停止・取消・review"},
+      "details": [],
+      "api": {}
+    },
+    {
+      "path": "/pipelines", "view": "Pipelines", "group": "develop",
+      "heading": "Pipelines",
+      "navKey": "pipelines", "label": {"en": "Pipelines", "ja": "パイプライン"},
+      "purposeKey": "pipelines", "purpose": {"en": "Workflow stages", "ja": "workflowのstage"},
+      "details": [
+        {"path": "/pipelines/:workflow", "view": "WorkflowDetail"}
+      ],
+      "api": {
+        "/api/pipelines": "scoped",
+        "/api/pipelines/{workflow}": "by_id"
+      }
+    },
+    {
+      "path": "/search", "view": "Search", "group": "develop",
+      "heading": "Parameter search",
+      "navKey": "search", "label": {"en": "Search", "ja": "検索"},
+      "purposeKey": "search", "purpose": {"en": "Optuna searches", "ja": "Optunaの探索"},
+      "details": [],
+      "api": {
+        "/api/tuning": "scoped"
+      }
+    },
+    {
+      "path": "/development", "view": "Development", "group": "develop",
+      "heading": "Development loops",
+      "navKey": "development", "label": {"en": "Development", "ja": "開発"},
+      "purposeKey": "development", "purpose": {"en": "Experiments, dev loops", "ja": "実験・開発のloop"},
+      "details": [
+        {"path": "/experiments/:request", "view": "ExperimentDetail"},
+        {"path": "/development/:loop", "view": "LoopDetail"}
+      ],
+      "api": {
+        "/api/development": "scoped",
+        "/api/development/{loop}": "by_id",
+        "/api/experiments/{request}": "by_id"
+      }
+    },
+    {
+      "path": "/async-jobs", "view": "AsyncJobs", "group": "develop",
+      "heading": "Inference jobs",
+      "navKey": "async_jobs", "label": {"en": "Inference jobs", "ja": "推論ジョブ"},
+      "purposeKey": "async_jobs", "purpose": {"en": "Async and batch jobs", "ja": "非同期・batch推論job"},
+      "details": [
+        {"path": "/jobs/:job", "view": "JobDetail"}
+      ],
+      "api": {
+        "/api/async-jobs": "scoped",
+        "/api/batch-jobs": "scoped",
+        "/api/jobs/{job}": "by_id"
+      }
+    },
+    {
+      "path": "/quick", "view": "Quick", "group": "develop",
+      "heading": "Quick",
+      "navKey": "quick", "label": {"en": "Quick", "ja": "クイック"},
+      "purposeKey": "quick", "purpose": {"en": "Quick modeling runs", "ja": "quick の実行の一覧"},
+      "details": [
+        {"path": "/quick/:run", "view": "QuickDetail"}
+      ],
+      "api": {
+        "/api/quick": "global",
+        "/api/quick/{run}": "by_id"
+      }
+    },
+    {
+      "path": "/tracking", "view": "Tracking", "group": "develop",
+      "heading": "Tracking",
+      "navKey": "tracking", "label": {"en": "Tracking", "ja": "トラッキング"},
+      "purposeKey": "tracking", "purpose": {"en": "MLflow runs and models", "ja": "MLflow の記録"},
+      "details": [
+        {"path": "/tracking/:experiment", "view": "TrackingExperiment"},
+        {"path": "/tracking/runs/:run", "view": "TrackingRun"}
+      ],
+      "api": {
+        "/api/tracking": "global",
+        "/api/tracking/runs": "global",
+        "/api/tracking/models": "global",
+        "/api/tracking/experiments/{experiment}": "by_id",
+        "/api/tracking/runs/{mlrun}": "by_id"
+      }
+    },
+    {
+      "path": "/evaluations", "view": "Evaluations", "group": "develop",
+      "heading": "Evaluations",
+      "navKey": "evaluations", "label": {"en": "Evaluations", "ja": "評価"},
+      "purposeKey": "evaluations", "purpose": {"en": "Reports and acceptance rows", "ja": "評価報告と受付"},
+      "details": [
+        {"path": "/evaluations/:report", "view": "EvaluationDetail"}
+      ],
+      "api": {
+        "/api/evaluations": "scoped",
+        "/api/evaluations/intakes": "scoped",
+        "/api/evaluations/{report}": "by_id",
+        "/api/devmetrics/{digest}": "by_id"
+      }
+    },
+    {
+      "path": "/data", "view": "DataReports", "group": "develop",
+      "heading": "Data & Reports",
+      "navKey": "data", "label": {"en": "Data & Reports", "ja": "データとレポート"},
+      "purposeKey": "data", "purpose": {"en": "Manifests, cards and runs", "ja": "データ・カード・実行"},
+      "details": [],
+      "api": {
+        "/api/data/manifests": "global",
+        "/api/data/cards": "global",
+        "/api/data/runs": "global"
+      }
+    },
+    {
+      "path": "/activity", "view": "Activity", "group": "develop",
+      "heading": "Activity",
+      "navKey": "activity", "label": {"en": "Activity", "ja": "活動"},
+      "purposeKey": "activity", "purpose": {"en": "All runs in time order", "ja": "全実行の時系列"},
+      "details": [],
+      "api": {
+        "/api/activity": "global",
+        "/api/activity/recent": "global"
+      }
+    }
+  ],
+  "shellApi": {
+    "/api/kill-switch": "global",
+    "/api/health": "not_data",
+    "/api/me": "not_data",
+    "/api/csrf": "not_data"
+  }
+}

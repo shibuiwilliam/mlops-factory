@@ -486,7 +486,7 @@ def _explanations(paths: FactoryPaths, candidate: str) -> None:
             )
         ],
     )
-    serving_explain.ExplanationLog(serving_explain.explanations_dir(paths), None).append(record)  # type: ignore[arg-type]
+    serving_explain.ExplanationLog(serving_explain.explanations_dir(paths), None).append(record)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 def add_m12_data(paths: FactoryPaths, released: str, release: str) -> M12Data:

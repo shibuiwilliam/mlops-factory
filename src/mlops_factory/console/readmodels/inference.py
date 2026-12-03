@@ -349,10 +349,10 @@ def _group(
     )
     return im.InferenceGroupItem(
         id=_row_id(grouping.by, case, provenance, key),
-        case=case,  # type: ignore[arg-type]
-        provenance=provenance,  # type: ignore[arg-type]
+        case=case,  # ty: ignore[invalid-argument-type]
+        provenance=provenance,  # ty: ignore[invalid-argument-type]
         candidate=one,
-        candidate_document=document,  # type: ignore[arg-type]
+        candidate_document=document,  # ty: ignore[invalid-argument-type]
         release_id=None if release is None else dim_value("release_id", release),
         release_page=None if release is None else "recorded" if release in releases else "not_recorded",
         backend=backend,
@@ -547,10 +547,10 @@ def _job_item(
         failed = _tally("summary_failed", sum(j.failed or 0 for j in members), v, lower=open_)
     return im.JobSummaryItem(
         id=_row_id("jobs", *group),
-        kind=kind,  # type: ignore[arg-type]
-        case=case,  # type: ignore[arg-type]
-        status=status,  # type: ignore[arg-type]
-        attribution=attribution,  # type: ignore[arg-type]
+        kind=kind,  # ty: ignore[invalid-argument-type]
+        case=case,  # ty: ignore[invalid-argument-type]
+        status=status,  # ty: ignore[invalid-argument-type]
+        attribution=attribution,  # ty: ignore[invalid-argument-type]
         jobs=_tally("summary_jobs", len(members), v, lower=open_),
         item_count=item_count,
         failed_count=failed,
@@ -642,12 +642,12 @@ def job_summary(rm: ReadModels, q: PageQuery) -> im.JobSummaryResponse:
         offset=q.offset,
         limit=q.limit,
         job_bound=reads.JOB_BOUND,
-        batch_store=batch.state,  # type: ignore[arg-type]
-        batch_problem=batch.problem,  # type: ignore[arg-type]
+        batch_store=batch.state,  # ty: ignore[invalid-argument-type]
+        batch_problem=batch.problem,  # ty: ignore[invalid-argument-type]
         batch_recorded=recorded["batch"],
         batch_unassigned=unassigned_measures["batch"],
-        async_store=other.state,  # type: ignore[arg-type]
-        async_problem=other.problem,  # type: ignore[arg-type]
+        async_store=other.state,  # ty: ignore[invalid-argument-type]
+        async_problem=other.problem,  # ty: ignore[invalid-argument-type]
         async_recorded=recorded["async"],
         async_unassigned=unassigned_measures["async"],
         items=[item for _g, item in items[q.offset : q.offset + q.limit]] if listed else None,
@@ -789,8 +789,8 @@ def explanations(rm: ReadModels, q: PageQuery) -> im.ExplanationStateResponse:
             im.ExplanationItem(
                 id=_row_id("explanations", digest),
                 candidate=digest,
-                case=case,  # type: ignore[arg-type]
-                candidate_document=state,  # type: ignore[arg-type]
+                case=case,  # ty: ignore[invalid-argument-type]
+                candidate_document=state,  # ty: ignore[invalid-argument-type]
                 explanation=status,
                 explanation_reports=reports,
                 online_requests=requests,
@@ -832,9 +832,9 @@ def explanations(rm: ReadModels, q: PageQuery) -> im.ExplanationStateResponse:
         total=total,
         offset=q.offset,
         limit=q.limit,
-        candidate_store=candidate_store,  # type: ignore[arg-type]
-        online_store=log.state,  # type: ignore[arg-type]
-        online_problem=log.problem,  # type: ignore[arg-type]
+        candidate_store=candidate_store,
+        online_store=log.state,  # ty: ignore[invalid-argument-type]
+        online_problem=log.problem,  # ty: ignore[invalid-argument-type]
         online_files=files,
         online_files_unread=unread,
         online_unreadable_lines=bad,

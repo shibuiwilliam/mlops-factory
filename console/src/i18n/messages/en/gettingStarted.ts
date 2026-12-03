@@ -95,6 +95,7 @@ export const gettingStarted = {
   "gettingStarted.op.review_decide":
     "Records hold or reject, with a reason code, on an item of the human review. Labels cannot be corrected or assigned here.",
 
+  // @generated screens:purposes begin (from screens.json: uv run python -m mlops_factory.console.screens --write)
   "gettingStarted.screen.guide": "How to use the console",
   "gettingStarted.screen.overview": "Overall state, budget",
   "gettingStarted.screen.cases": "6 cases, candidates",
@@ -113,6 +114,7 @@ export const gettingStarted = {
   "gettingStarted.screen.evaluations": "Reports and acceptance rows",
   "gettingStarted.screen.data": "Manifests, cards and runs",
   "gettingStarted.screen.activity": "All runs in time order",
+  // @generated screens:purposes end
 
   "gettingStarted.map.title": "Screen map",
   "gettingStarted.map.caption": "Screen map: the screens",

@@ -69,6 +69,7 @@ from typing import Any
 import pytest
 
 from mlops_factory.console import e2echeck as e2e
+from mlops_factory.console.screens_generated import DETAIL_ROUTES, NAV_PATHS
 
 CONSOLE, CONSOLE_NOTE = e2e.console_dir_from_env(os.environ)
 print(CONSOLE_NOTE, file=sys.stderr)
@@ -297,10 +298,13 @@ def test_every_screen_was_read_in_both_languages_and_holds_the_right_words(visit
     clean_apart_from_point_2(visit.run)
     out = visit.run.out_dir
     required = e2e.required_i18n(CONSOLE, ("m10.spec.ts",))
-    assert required == {("m10", "en"): 39, ("m10", "ja"): 39}, required  # (Y37: Activity)
+    # every declared screen, 4 Project views, one detail screen of each declared kind, the error panel, the
+    # unknown route, the confirmation step and the read-only console's two screens (39 with M12's 18 screens)
+    per_language = len(NAV_PATHS) + 4 + len(DETAIL_ROUTES) + 1 + 1 + 1 + 2
+    assert required == {("m10", "en"): per_language, ("m10", "ja"): per_language}, required
     assert e2e.i18n_screen_problems(out, required) == []
     pages = i18n_pages(visit)
-    assert len(pages) == 78  # (39 per language; Y37 added the Activity view)
+    assert len(pages) == 2 * per_language
     by_lang = {lang: [p for p in pages if p["lang"] == lang] for lang in ("en", "ja")}
     # the two languages read the same screens
     assert sorted(p["route"] for p in by_lang["en"]) == sorted(p["route"] for p in by_lang["ja"])

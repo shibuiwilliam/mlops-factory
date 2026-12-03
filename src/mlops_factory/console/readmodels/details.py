@@ -72,7 +72,8 @@ def merged(*lists: list[SourceItem]) -> list[SourceItem]:
 def request_of_loop(loop_id: str) -> str | None:
     """The improvement request an experiment loop id (`exploop-<request>-<generation>`) belongs to."""
     m = LOOP_RX.fullmatch(loop_id)
-    return m.group(1) if m else None
+    request: str | None = m.group(1) if m else None
+    return request
 
 
 # ----------------------------------------------------------------------------- one case
@@ -81,15 +82,15 @@ def request_of_loop(loop_id: str) -> str | None:
 def case_detail(rm: ReadModels, case: str) -> CaseDetailResponse | None:
     if case not in CASES:
         return None
-    one = ScopeQuery(project=case)  # type: ignore[arg-type]
+    one = ScopeQuery(project=case)  # ty: ignore[invalid-argument-type]
     cases = api.cases(rm, one)
     if len(cases.items) != 1:
         return None
-    news = api.candidates(rm, CaseFilterQuery(project=case, limit=DETAIL_CAP + 1))  # type: ignore[arg-type]
-    rel = api.releases(rm, PageQuery(project=case, limit=1))  # type: ignore[arg-type]  # (its routes)
-    flow_q = PipelineQuery(project=case, limit=DETAIL_CAP + 1)  # type: ignore[arg-type]
+    news = api.candidates(rm, CaseFilterQuery(project=case, limit=DETAIL_CAP + 1))  # ty: ignore[invalid-argument-type]
+    rel = api.releases(rm, PageQuery(project=case, limit=1))  # ty: ignore[invalid-argument-type]  # (its routes)
+    flow_q = PipelineQuery(project=case, limit=DETAIL_CAP + 1)  # ty: ignore[invalid-argument-type]
     flows = pipelines.pipelines(rm, flow_q)
-    loops = search.loops(rm, LoopQuery(project=case, limit=DETAIL_CAP + 1))  # type: ignore[arg-type]
+    loops = search.loops(rm, LoopQuery(project=case, limit=DETAIL_CAP + 1))  # ty: ignore[invalid-argument-type]
     # the release records of the case, newest first: the dashboard lists them oldest first (by event
     # sequence), so the newest are the END of its list, and the newest record is the current one
     dash = rm.dashboard.get()
@@ -192,17 +193,17 @@ def release_detail(rm: ReadModels, release: str) -> ReleaseDetailResponse | None
         sources=src.items(),
         release=release,
         entry=dash_row(record, src) if record is not None else None,
-        case=case if case in CASES else None,  # type: ignore[arg-type]
+        case=case if case in CASES else None,  # ty: ignore[invalid-argument-type]
         candidate=candidate if isinstance(candidate, str) and cand_is_digest(candidate) else None,
         permit=permit if isinstance(permit, str) and PERMIT_ID_RX.fullmatch(permit) else None,
-        slot=slot,  # type: ignore[arg-type]
+        slot=slot,  # ty: ignore[invalid-argument-type]
         operations=None if operations is None else operations[:OPERATIONS_CAP],
         operations_more=len(newest_ops) > OPERATIONS_CAP,
         routes=case_routes,
         permit_entry=permit_entry,
-        permit_read=permit_read,  # type: ignore[arg-type]
-        async_jobs=named.async_ids,  # type: ignore[arg-type]
-        batch_jobs=named.batch_refs,  # type: ignore[arg-type]
+        permit_read=permit_read,
+        async_jobs=named.async_ids,
+        batch_jobs=named.batch_refs,
         jobs_more=named.more,
     )
 
@@ -256,7 +257,7 @@ def permit_detail(rm: ReadModels, permit: str) -> PermitDetailResponse | None:
         releases=None if released is None else released[:DETAIL_CAP],
         releases_more=len(released or []) > DETAIL_CAP,
         candidate=candidate if isinstance(candidate, str) and cand_is_digest(candidate) else None,
-        case=case if case in CASES else None,  # type: ignore[arg-type]
+        case=case if case in CASES else None,  # ty: ignore[invalid-argument-type]
     )
 
 
@@ -298,7 +299,7 @@ def _loops_of_workflow(led: LedgerReader, workflow: str) -> list[str] | None:
 def workflow_detail(rm: ReadModels, workflow: str) -> WorkflowDetailResponse | None:
     if WORKFLOW_ID_RX.fullmatch(workflow) is None:
         return None
-    listed = pipelines.pipelines(rm, PipelineQuery(workflow=workflow, limit=1))  # type: ignore[arg-type]
+    listed = pipelines.pipelines(rm, PipelineQuery(workflow=workflow, limit=1))
     if listed.items is None:
         raise StoreUnreadable(_NO_ROWS)
     if not listed.items:
@@ -315,8 +316,8 @@ def workflow_detail(rm: ReadModels, workflow: str) -> WorkflowDetailResponse | N
         sources=listed.sources,
         item=item,
         temporal=listed.temporal,
-        stage_jobs=jobs,  # type: ignore[arg-type]
-        experiment_loops=loops,  # type: ignore[arg-type]
+        stage_jobs=jobs,
+        experiment_loops=loops,
     )
 
 
@@ -434,14 +435,14 @@ def experiment_detail(rm: ReadModels, request: str) -> ExperimentDetailResponse 
     return ExperimentDetailResponse(
         generated_at=utcnow(),
         sources=src.items(),
-        case=case if case in CASES else None,  # type: ignore[arg-type]
-        request_state=state,  # type: ignore[arg-type]
+        case=case if case in CASES else None,  # ty: ignore[invalid-argument-type]
+        request_state=state,
         created_at=created,
         updated_at=updated,
         loops=loops_out,
         searches=searches_out,
         budget=_request_budget(rm, request, src),
-        workflows=workflows,  # type: ignore[arg-type]
+        workflows=workflows,
         optimism_notice=get_args(Optimism)[0],
     )
 
@@ -487,7 +488,7 @@ def job_detail(rm: ReadModels, job: str) -> JobDetailResponse | None:
             ledger_job=row,
             async_job=None,
             batch_job=None,
-            workflows=flows,  # type: ignore[arg-type]
+            workflows=flows,
         )
     if asyncjobs.ASYNC_JOB_RX.fullmatch(job):
         found = asyncjobs.async_job(rm, job, src)

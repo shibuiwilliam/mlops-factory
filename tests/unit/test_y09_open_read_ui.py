@@ -40,6 +40,7 @@ from typing import Any
 import pytest
 from filelock import FileLock
 
+from mlops_factory.console.screens_generated import NAV_LABELS
 from mlops_factory.console.webcheck import offline_env
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,27 +48,8 @@ CONSOLE = ROOT / "console"
 SRC = CONSOLE / "src"
 GENERATED = SRC / "api" / "generated"
 SUPPORT = {"testing.tsx", "testFixtures.ts", "setup.ts"}
-# the screens of the console (nav.ts): all of them must be shown at once
-SCREENS = (
-    "Getting Started",
-    "Overview",
-    "Cases",
-    "Models",
-    "Release",
-    "Inference",
-    "Monitoring and review",
-    "Ledger",
-    "Operations",
-    "Pipelines",
-    "Search",
-    "Development",
-    "Inference jobs",
-    "Quick",
-    "Tracking",
-    "Evaluations",
-    "Data & Reports",
-    "Activity",
-)
+# the screens of the console (the declaration `console/src/screens.json`, I08): all shown at once
+SCREENS = tuple(NAV_LABELS.values())
 WRITE_METHODS = (
     "stopKillSwitch",
     "resumeKillSwitch",
@@ -197,7 +179,7 @@ def test_s1_every_screen_renders_at_once_with_no_wall(vitest: list[dict[str, str
             assert f"{screen} (" in names, f"no render test for the screen {screen!r}: {title}"
     nav = (SRC / "nav.ts").read_text(encoding="utf-8")
     assert set(re.findall(r'label: "([^"]+)"', nav)) == set(SCREENS), (
-        "nav.ts and this test disagree on the screens"
+        "nav.ts and the declaration disagree on the screens"
     )
 
 

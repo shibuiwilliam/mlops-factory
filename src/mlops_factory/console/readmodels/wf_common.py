@@ -15,7 +15,7 @@ import os
 import re
 import sqlite3
 import stat
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Generator, Iterable, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any, get_args
@@ -134,7 +134,7 @@ def _plain_sidecars(path: Path) -> bool:
 
 
 @contextlib.contextmanager
-def open_sqlite_ro(path: Path) -> Iterator[sqlite3.Connection | None]:
+def open_sqlite_ro(path: Path) -> Generator[sqlite3.Connection | None]:
     """A read-only connection to an SQLite file that exists, or None (missing, not a file, a symlink, a
     journal file beside it that is not a plain file, not SQLite, locked). No table is created, migrated or
     written; for a WAL database SQLite itself may make the `-wal` and `-shm` sidecars of any reader

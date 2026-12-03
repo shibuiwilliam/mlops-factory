@@ -553,9 +553,9 @@ def _why_uncounted(read: Read) -> str:
 def _store_item(read: Read, sid: str, src: Sources) -> ActivityStoreItem:
     known = read.store in ("present", "missing")  # the source was read (a missing store records nothing)
     return ActivityStoreItem(
-        origin=read.origin,  # type: ignore[arg-type]
-        store=read.store,  # type: ignore[arg-type]
-        problem=read.problem,  # type: ignore[arg-type]
+        origin=read.origin,  # ty: ignore[invalid-argument-type]
+        store=read.store,  # ty: ignore[invalid-argument-type]
+        problem=read.problem,  # ty: ignore[invalid-argument-type]
         bound=read.bound,
         run_count=_measure("recorded_run_count", read.recorded, _why_uncounted(read), sid, src),
         listed_count=len(read.runs) if known else None,
@@ -576,7 +576,7 @@ def _kind_count(read: Read, kind: str, sid: str, src: Sources) -> ActivityKindCo
             note = NOTE_SEARCH
         else:
             value = sum(r.kind == kind for r in read.runs)
-    return ActivityKindCount(kind=kind, run_count=_measure("recorded_run_count", value, note, sid, src))  # type: ignore[arg-type]
+    return ActivityKindCount(kind=kind, run_count=_measure("recorded_run_count", value, note, sid, src))  # ty: ignore[invalid-argument-type]
 
 
 def ordered(runs: Sequence[Run]) -> list[Run]:
@@ -584,7 +584,7 @@ def ordered(runs: Sequence[Run]) -> list[Run]:
     usable time come last."""
     ties = sorted(runs, key=lambda r: (KINDS.index(r.kind), r.ref))
     timed = [r for r in ties if r.time is not None]
-    timed.sort(key=lambda r: r.time, reverse=True)  # type: ignore[arg-type,return-value] # (a stable sort)
+    timed.sort(key=lambda r: r.time, reverse=True)  # type: ignore[arg-type, return-value]  # ty: ignore[no-matching-overload] # (a stable sort)
     return [*timed, *(r for r in ties if r.time is None)]
 
 
@@ -597,14 +597,14 @@ def activity(rm: ReadModels, q: PageQuery) -> ActivityResponse:
     origin_of = {kind: origin for origin, kinds in KINDS_OF.items() for kind in kinds}
     items = [
         ActivityItem(
-            kind=r.kind,  # type: ignore[arg-type]
-            run_state=r.state,  # type: ignore[arg-type]
+            kind=r.kind,  # ty: ignore[invalid-argument-type]
+            run_state=r.state,  # ty: ignore[invalid-argument-type]
             integrity="unreadable" if r.broken else "ok",
             time=r.time,
             time_state="usable" if r.time is not None else "not_usable",
-            case=r.case,  # type: ignore[arg-type]
+            case=r.case,  # ty: ignore[invalid-argument-type]
             ref=r.ref,
-            link=r.link,  # type: ignore[arg-type]
+            link=r.link,  # ty: ignore[invalid-argument-type]
             search_established=r.search_established,
             source_ids=[sids[origin_of[r.kind]]],
         )
@@ -682,7 +682,7 @@ def recent(rm: ReadModels, q: ScopeOnlyQuery) -> ActivityRecentResponse:
         generated_at=utcnow(),
         sources=[*src.items(), *extra],
         scope=global_scope(q),
-        quick_store=read.store,  # type: ignore[arg-type]
+        quick_store=read.store,  # ty: ignore[invalid-argument-type]
         recent_quick=quick_measure,
         tracking_store=store,
         tracking_experiments=experiments,

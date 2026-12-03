@@ -53,6 +53,7 @@ from typing import Any
 import pytest
 
 from mlops_factory.console import e2echeck as e2e
+from mlops_factory.console.screens_generated import NAV_PATHS
 
 CONSOLE, CONSOLE_NOTE = e2e.console_dir_from_env(os.environ)
 print(CONSOLE_NOTE, file=sys.stderr)
@@ -216,7 +217,9 @@ def test_visible_text_and_wire_of_both_languages_hold_no_raw_data_secret_token_o
     assert stack.run.problems((SPEC,)) == []
     out = stack.run.out_dir
     required = e2e.required_i18n(CONSOLE, (SPEC,))
-    assert required == {("m10s", "en"): 21, ("m10s", "ja"): 21}, required  # (Y37: Activity)
+    # the declared screens, 2 Project views and the unknown route (21 with M12's 18 screens)
+    per_language = len(NAV_PATHS) + 2 + 1
+    assert required == {("m10s", "en"): per_language, ("m10s", "ja"): per_language}, required
     assert e2e.i18n_screen_problems(out, required) == []
     log = stack.console.raw_output()
     texts = {**e2e.read_i18n_dumps(out), **e2e.read_network(out), "console.log": log}
@@ -236,7 +239,7 @@ def test_visible_text_and_wire_of_both_languages_hold_no_raw_data_secret_token_o
         p["route"]: p
         for p in (json.loads(f.read_text("utf-8")) for f in (out / "i18n").glob("m10s-en-*.json"))
     }
-    assert set(ja) == set(en) and len(ja) == 21
+    assert set(ja) == set(en) and len(ja) == per_language
     digests = re.compile(r"sha256:[0-9a-f]{12}")
     assert sorted(digests.findall(ja["/models?project=anomaly"]["text"])) == sorted(
         digests.findall(en["/models?project=anomaly"]["text"])

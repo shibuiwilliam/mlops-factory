@@ -746,7 +746,7 @@ def _routes(paths: FactoryPaths, src: Sources, sel: Selector = NONE) -> list[Row
 
 
 def _row_dim(r: Row, key: str) -> str | None:
-    return r.dimensions.get(key)  # type: ignore[call-overload,no-any-return]
+    return r.dimensions.get(key)
 
 
 def releases(rm: ReadModels, q: PageQuery) -> ReleasesResponse:
@@ -1065,8 +1065,8 @@ def candidate_item(
             return refused_measure(metric, reason, unit, [sid], src=src)  # type: ignore[arg-type]
 
         return CandidateItem(
-            candidate=rec.digest,  # type: ignore[arg-type]
-            integrity=rec.integrity,  # type: ignore[arg-type]
+            candidate=rec.digest,
+            integrity=rec.integrity,  # ty: ignore[invalid-argument-type]
             registry_model=refuse("registry_model", "model_name"),
             registry_version=refuse("registry_version", "version"),
             inference_backend=refuse("inference_backend", "backend"),
@@ -1125,9 +1125,9 @@ def candidate_item(
         rec, esid, src, truncated=explanation_truncated, refused=explanation_refused
     )
     return CandidateItem(
-        candidate=rec.digest,  # type: ignore[arg-type]
+        candidate=rec.digest,
         integrity="verified",
-        case=rec.case,  # type: ignore[arg-type]
+        case=rec.case,  # ty: ignore[invalid-argument-type]
         model_id=rec.model_id if rec.model_id and _model_name(rec.model_id) else None,
         schema_version=rec.schema if rec.schema and _schema_name(rec.schema) else None,
         created_at=parse_time(rec.created_at),

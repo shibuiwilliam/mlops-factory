@@ -11,6 +11,7 @@ export const shell = {
   "shell.view_failed.title": "This screen failed to render.",
   "shell.view_failed.body":
     "The rest of the console is unaffected: the bar above still says who operations run as, and the other screens work. Choose another view, or reload this page to try this one again.",
+  // @generated screens:nav-labels begin (from screens.json: uv run python -m mlops_factory.console.screens --write)
   "shell.nav.getting_started": "Getting Started",
   "shell.nav.overview": "Overview",
   "shell.nav.cases": "Cases",
@@ -29,4 +30,5 @@ export const shell = {
   "shell.nav.evaluations": "Evaluations",
   "shell.nav.data": "Data & Reports",
   "shell.nav.activity": "Activity",
+  // @generated screens:nav-labels end
 } as const;

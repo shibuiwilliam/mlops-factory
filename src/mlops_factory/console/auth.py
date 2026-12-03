@@ -217,7 +217,7 @@ class ConsoleAudit:
         with write_tx(self._conn):
             self._trail.append(
                 kind,
-                outcome=outcome,  # type: ignore[arg-type]
+                outcome=outcome,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 at=self._now().astimezone(UTC),
                 actor_id=actor_id,
                 actor_role=actor_role.value if actor_role is not None else None,

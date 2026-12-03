@@ -204,7 +204,9 @@ export async function go(page: Page, path: string, heading: string | RegExp): Pr
   await loaded(page, heading);
 }
 
+/** The English heading of each view of the navigation, from the declaration `src/screens.json` (I08). */
 export const HEADINGS: Record<string, string> = {
+  // @generated screens:headings begin (from screens.json: uv run python -m mlops_factory.console.screens --write)
   "/getting-started": "Getting Started",
   "/": "Overview",
   "/cases": "Cases",
@@ -223,7 +225,26 @@ export const HEADINGS: Record<string, string> = {
   "/evaluations": "Evaluations",
   "/data": "Data & Reports",
   "/activity": "Activity",
+  // @generated screens:headings end
 };
+
+/** The detail screens of the console (one of each kind is read by `m10.spec.ts`), from the declaration. */
+export const DETAIL_ROUTES: readonly string[] = [
+  // @generated screens:detail-routes begin (from screens.json: uv run python -m mlops_factory.console.screens --write)
+  "/cases/:case",
+  "/models/:digest",
+  "/releases/:release",
+  "/permits/:permit",
+  "/pipelines/:workflow",
+  "/experiments/:request",
+  "/development/:loop",
+  "/jobs/:job",
+  "/quick/:run",
+  "/tracking/:experiment",
+  "/tracking/runs/:run",
+  "/evaluations/:report",
+  // @generated screens:detail-routes end
+];
 
 /** The heading of the view at `route` (a route with no entry is a bug of the spec, not a pass). */
 export function heading(route: string): string {

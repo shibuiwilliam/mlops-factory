@@ -12,6 +12,7 @@ export const shell: Record<keyof typeof english, string> = {
   "shell.view_failed.title": "この画面を表示できませんでした。",
   "shell.view_failed.body":
     "コンソールのほかの部分には影響しません。上のバーは引き続き操作の実行主体を示し、ほかの画面も使えます。別の画面を選ぶか、このページを再読み込みしてもう一度お試しください。",
+  // @generated screens:nav-labels begin (from screens.json: uv run python -m mlops_factory.console.screens --write)
   "shell.nav.getting_started": "はじめに",
   "shell.nav.overview": "概要",
   "shell.nav.cases": "ケース",
@@ -30,4 +31,5 @@ export const shell: Record<keyof typeof english, string> = {
   "shell.nav.evaluations": "評価",
   "shell.nav.data": "データとレポート",
   "shell.nav.activity": "活動",
+  // @generated screens:nav-labels end
 };

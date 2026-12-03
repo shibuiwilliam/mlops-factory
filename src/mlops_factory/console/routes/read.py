@@ -145,7 +145,7 @@ def read_models(request: Request) -> ReadModels:
 Models = Annotated[ReadModels, Depends(read_models)]
 
 
-def _guard(fn: Any, *args: Any) -> Any:
+def _guard[T](fn: Callable[..., T], *args: Any) -> T:
     try:
         return fn(*args)
     except DashboardUnavailable:
@@ -251,11 +251,11 @@ def build_read_router() -> APIRouter:
 
     @router.get("/overview", response_model=OverviewResponse)
     def overview(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> OverviewResponse:
-        return _guard(api.overview, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.overview, rm, q)
 
     @router.get("/cases", response_model=CasesResponse)
     def cases(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> CasesResponse:
-        return _guard(api.cases, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.cases, rm, q)
 
     @router.get("/candidates", response_model=CandidatesResponse)
     def candidates(rm: Models, q: Annotated[CaseFilterQuery, Query()]) -> CandidatesResponse:
@@ -275,7 +275,7 @@ def build_read_router() -> APIRouter:
 
     @router.get("/releases", response_model=ReleasesResponse)
     def releases(rm: Models, q: Annotated[PageQuery, Query()]) -> ReleasesResponse:
-        return _guard(api.releases, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.releases, rm, q)
 
     @router.get("/releases/operations", response_model=RowsResponse)
     def operations(rm: Models, q: Annotated[PageQuery, Query()]) -> RowsResponse:
@@ -436,7 +436,7 @@ def build_read_router() -> APIRouter:
 
     @router.get("/inference", response_model=DashboardRowsResponse)
     def inference(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
-        return _guard(api.inference, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.inference, rm, q)
 
     # -- the Inference supplement (Y36): aggregates only; a store that cannot be read is an answer of its own
     @router.get("/inference/by-candidate", response_model=InferenceGroupsResponse)
@@ -461,26 +461,26 @@ def build_read_router() -> APIRouter:
 
     @router.get("/drift", response_model=DashboardRowsResponse)
     def drift(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
-        return _guard(api.drift, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.drift, rm, q)
 
     @router.get("/feedback", response_model=DashboardRowsResponse)
     def feedback(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
-        return _guard(api.feedback, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.feedback, rm, q)
 
     @router.get("/review-queue", response_model=DashboardRowsResponse)
     def review_queue(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:
-        return _guard(api.review_queue, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.review_queue, rm, q)
 
     @router.get("/ledger/jobs", response_model=JobsResponse)
     def ledger_jobs(rm: Models, q: Annotated[JobQuery, Query()]) -> JobsResponse:
-        return _guard(api.jobs, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.jobs, rm, q)
 
     @router.get("/ledger/budget", response_model=BudgetResponse)
     def ledger_budget(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> BudgetResponse:
-        return _guard(api.budget, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.budget, rm, q)
 
     @router.get("/kill-switch", response_model=KillSwitchResponse)
     def kill_switch(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> KillSwitchResponse:
-        return _guard(api.kill_switch, rm, q)  # type: ignore[no-any-return]
+        return _guard(api.kill_switch, rm, q)
 
     return router

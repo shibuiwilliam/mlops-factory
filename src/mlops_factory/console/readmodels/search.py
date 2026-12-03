@@ -200,7 +200,7 @@ def _study_info(paths: FactoryPaths, case: str | None, sid: str, src: Sources) -
     if db == "refused":
         return StudyInfo(
             db=db,
-            refusal=word_or_none(refusal, _STUDY_REFUSALS),  # type: ignore[arg-type]
+            refusal=word_or_none(refusal, _STUDY_REFUSALS),  # ty: ignore[invalid-argument-type]
             studies=refused_measure("studies", "unreadable", "count", [sid], src=src),
             db_trials=refused_measure("db_trials", "unreadable", "count", [sid], src=src),
         )
@@ -255,7 +255,7 @@ def _params(raw: object, table: dict[str, Any] | None) -> tuple[list[ParamItem],
         shown = None if why is not None else _param_value(value)
         if why is None and shown is None:  # a finite number past the display bound is outside every range
             why = "outside_range" if as_number(value) is not None else "unreadable"
-        out.append(ParamItem(path=name, setting=shown, withheld=why))  # type: ignore[arg-type]
+        out.append(ParamItem(path=name, setting=shown, withheld=why))  # ty: ignore[invalid-argument-type]
     return out, max(0, len(raw) - MAX_DIMENSIONS)
 
 
@@ -273,7 +273,7 @@ def _dimension(d: object, table: dict[str, Any] | None) -> DimensionItem:
         large = all(s is not None or as_number(c) is not None for s, c in zip(shown, choices, strict=True))
         why = "outside_range" if large else "unreadable"
     if why is not None:
-        return DimensionItem(path=path, kind=raw["kind"], withheld=why, choices_not_listed=cut)  # type: ignore[arg-type]
+        return DimensionItem(path=path, kind=raw["kind"], withheld=why, choices_not_listed=cut)  # ty: ignore[invalid-argument-type]
     return DimensionItem(
         path=path,
         kind=raw["kind"],
@@ -362,13 +362,13 @@ def _trial_item(proposal: int, event: dict[str, Any], view: Any, sid: str, src: 
         study_trial=as_int(tuning.get("trial_number"), 0, 10**6),  # None when the record has no number
         loop_trial=loop_trial,
         proposal=proposal,
-        status=status,  # type: ignore[arg-type]
-        reason=None if reason is None else word_or(reason, _TRIAL_REASONS),  # type: ignore[arg-type]
+        status=status,  # ty: ignore[invalid-argument-type]
+        reason=None if reason is None else word_or(reason, _TRIAL_REASONS),  # ty: ignore[invalid-argument-type]
         params=params,
-        params_state=params_state,  # type: ignore[arg-type]
+        params_state=params_state,
         params_not_listed=params_more,
         dev_value=dev,
-        decision=word_or_none(outcome, ("adopted", "kept")),  # type: ignore[arg-type]
+        decision=word_or_none(outcome, ("adopted", "kept")),  # ty: ignore[invalid-argument-type]
         decision_unreadable=decided is not None and decided.n in unreadable_decisions(view),
         workflow_id=shaped(link.get("workflow_id"), [WORKFLOW_RX]),
     )
@@ -477,14 +477,14 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
         loop_id=shaped(view.loop_id, [EXP_LOOP_RX]) or marker(view.loop_id),
         searched=_searched(created),
         decisions_unreadable=undecided,
-        case=case,  # type: ignore[arg-type]
-        status=word_or(view.state, _STATUSES, "unreadable"),  # type: ignore[arg-type]
-        stop_reason=None if stop_state(view) == "unreadable" else _stop_reason(view),  # type: ignore[arg-type]
-        stop_state=stop_state(view),  # type: ignore[arg-type]
-        unreadable_fields=unreadable,  # type: ignore[arg-type]
+        case=case,  # ty: ignore[invalid-argument-type]
+        status=word_or(view.state, _STATUSES, "unreadable"),  # ty: ignore[invalid-argument-type]
+        stop_reason=None if stop_state(view) == "unreadable" else _stop_reason(view),  # ty: ignore[invalid-argument-type]
+        stop_state=stop_state(view),  # ty: ignore[invalid-argument-type]
+        unreadable_fields=unreadable,  # ty: ignore[invalid-argument-type]
         sampler="tpe" if tuning.get("sampler") == "tpe" else None,
         seed=as_int(tuning.get("seed"), 0, 2**63),
-        direction=direction,  # type: ignore[arg-type]
+        direction=direction,  # ty: ignore[invalid-argument-type]
         trials_per_range=as_int(tuning.get("trials_per_range"), 1, 10**4),
         trial_count=measured_value("trial_count", len(events), "count", [sid], src, n=len(events)),
         trials_truncated=len(events) > MAX_TRIALS_SHOWN,
@@ -694,10 +694,10 @@ def _loop_item(
         return LoopItem(
             loop_id=shaped(lid, [EXP_LOOP_RX]) or marker(lid),
             kind="experiment",
-            case=word_or_none(view.case, _CASES),  # type: ignore[arg-type]
-            status=word_or(view.state, _STATUSES, "unreadable"),  # type: ignore[arg-type]
-            stop_reason=None if state == "unreadable" else _stop_reason(view),  # type: ignore[arg-type]
-            stop_state=state,  # type: ignore[arg-type]
+            case=word_or_none(view.case, _CASES),  # ty: ignore[invalid-argument-type]
+            status=word_or(view.state, _STATUSES, "unreadable"),  # ty: ignore[invalid-argument-type]
+            stop_reason=None if state == "unreadable" else _stop_reason(view),  # ty: ignore[invalid-argument-type]
+            stop_state=state,  # ty: ignore[invalid-argument-type]
             created_at=as_time(first),
             updated_at=as_time(last),
             trials=count("trials", view.trial_count),
@@ -715,12 +715,12 @@ def _loop_item(
     return LoopItem(
         loop_id=shaped(lid, [DEV_LOOP_RX]) or marker(lid),
         kind="development",
-        status=word_or(dview.state, _STATUSES, "unreadable"),  # type: ignore[arg-type]
-        stop_reason=(
+        status=word_or(dview.state, _STATUSES, "unreadable"),  # ty: ignore[invalid-argument-type]
+        stop_reason=(  # ty: ignore[invalid-argument-type]
             None
             if dview.reason is None or dview.state not in ("stopped", "waiting_human", "abandoned")
             else word_or(dview.reason, _LOOP_REASONS)
-        ),  # type: ignore[arg-type]
+        ),
         created_at=as_time(first),
         updated_at=as_time(last),
         trials=count("trials", None),

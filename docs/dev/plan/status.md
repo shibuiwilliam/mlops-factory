@@ -166,7 +166,7 @@
 | I05 | 回帰の静的検査だけのflagと、単体の試験の分配の見直し | [m13.md](m13.md) | done | I12 | [I05](../../../tasks/evidence/I05.json) |
 | I06 | 長い検査の前の1分のpreflight（静的検査と文書の試験） | [m13.md](m13.md) | done | I05 | [I06](../../../tasks/evidence/I06.json) |
 | I07 | 検証中の記録（handoff・report・status）の書き込みで不合格にしない | [m13.md](m13.md) | done | I12 | [I07](../../../tasks/evidence/I07.json) |
-| I08 | コンソールの画面の登録を1か所の宣言にする | [m13.md](m13.md) | todo | I04 |  |
+| I08 | コンソールの画面の登録を1か所の宣言にする | [m13.md](m13.md) | done | I04 | [I08](../../../tasks/evidence/I08.json) |
 | I09 | 文書の試験の固定した件数・digest・数値を、コードからの導出にする | [m13.md](m13.md) | todo | I08、G05 |  |
 | I10 | tyを併用で導入し、指摘を直す | [m13.md](m13.md) | todo | I06、I07、I09 |  |
 | I11 | 型検査のゲートをtyへ切り替え、mypyを外す | [m13.md](m13.md) | todo | I10 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 161、todo 43
+集計：done 162、todo 42

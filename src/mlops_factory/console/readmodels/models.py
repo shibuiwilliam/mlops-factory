@@ -72,7 +72,7 @@ Note = Annotated[str, Field(pattern=vocab.note_pattern())]
 
 CaseName = Literal["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"]
 assert tuple(CaseName.__args__) == tuple(CASES), "CaseName must list the factory's cases"  # type: ignore[attr-defined]
-DimName = Literal[vocab.DIM_NAMES]  # type: ignore[valid-type]
+DimName = Literal[vocab.DIM_NAMES]  # type: ignore[valid-type]  # ty: ignore[invalid-type-form]
 ProblemCode = Literal[
     "ledger_missing",
     "ledger_too_large",
@@ -131,7 +131,7 @@ BackendKind = Literal["legacy", "sklearn", "xgboost", "lightgbm", "onnxruntime",
 ExplanationStatus = Literal["faithful", "inconclusive", "unfaithful"]
 
 # -- the project filter (Y14, ADR-0073 decision 2): a project is a case, a model is a model of that case
-ModelId = Literal[vocab.ALL_MODELS]  # type: ignore[valid-type]
+ModelId = Literal[vocab.ALL_MODELS]  # type: ignore[valid-type]  # ty: ignore[invalid-type-form]
 ScopeApplied = Literal["none", "filtered", "partial", "global"]
 # what a `partial` answer left unfiltered: a section of the response, the rows of a dashboard section that
 # name no case, or `model` (the rows cannot be attributed to a model, only to the project)
@@ -294,7 +294,7 @@ class Paged(ConsoleResponse):
     total: Measure
     offset: Annotated[int, Field(ge=0)]
     limit: Annotated[int, Field(ge=1, le=MAX_PAGE_SIZE)]
-    max_limit: Literal[100] = 100  # type: ignore[assignment]
+    max_limit: Literal[100] = 100
 
 
 class Refusals(ConsoleResponse):
@@ -337,7 +337,8 @@ class ScopeQuery(RequestModel):
 
     def selected_project(self) -> str | None:
         """The case the answer is limited to: `project`, or the older `case` filter."""
-        return self.project or getattr(self, "case", None)  # type: ignore[no-any-return]
+        case: str | None = getattr(self, "case", None)
+        return self.project or case
 
 
 class ScopeOnlyQuery(ScopeQuery):

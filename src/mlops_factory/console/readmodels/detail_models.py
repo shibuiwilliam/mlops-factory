@@ -49,7 +49,7 @@ LoopId = Annotated[str, Field(pattern=r"^exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0
 # route. It is not a field of any answer (a bare name is a free word to the response guard); a loop id has it.
 RequestId = Annotated[str, Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+){0,7}$", max_length=64)]
 
-RequestState = Literal[vocab.REQUEST_STATES]  # type: ignore[valid-type]
+RequestState = Literal[vocab.REQUEST_STATES]  # type: ignore[valid-type]  # ty: ignore[invalid-type-form]
 Slot = Literal["current", "retained", "not_routed", "unknown"]
 PermitRead = Literal["found", "not_named", "absent", "unreadable"]
 JobKind = Literal["ledger", "async", "batch"]

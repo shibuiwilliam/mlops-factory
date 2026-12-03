@@ -169,11 +169,11 @@ async def _parse[M: RequestModel](
 
 def _response(result: ActionResult) -> ActionResponse:
     return ActionResponse(
-        operation=result.operation,  # type: ignore[arg-type]
+        operation=result.operation,  # ty: ignore[invalid-argument-type]
         outcome=result.outcome,
         at=result.at,
         target=result.target,
-        result=result.result,  # type: ignore[arg-type]
+        result=result.result,  # ty: ignore[invalid-argument-type]
         jobs_handled=result.jobs_handled,
     )
 

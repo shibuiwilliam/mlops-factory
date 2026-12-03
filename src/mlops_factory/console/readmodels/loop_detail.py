@@ -28,7 +28,7 @@ import contextlib
 import re
 import sqlite3
 import stat
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -177,7 +177,7 @@ def _decode(raw: bytes) -> str | bytes:
 
 
 @contextmanager
-def open_ledger(paths: FactoryPaths) -> Iterator[sqlite3.Connection]:
+def open_ledger(paths: FactoryPaths) -> Generator[sqlite3.Connection]:
     """A read-only connection restricted to the allowlisted columns; `StoreUnreadable` when it cannot be."""
     _check_files(paths)
     conn: sqlite3.Connection | None = None
@@ -623,7 +623,7 @@ def _param(table: dict[str, Any], path: str, value: object, admitted: bool) -> l
     name = _path_name(table, path)
     try:
         shown, why = judge(table, path, value, admitted=admitted)
-        return lm.LoopParamItem(path=name, setting=shown, withheld=why)
+        return lm.LoopParamItem(path=name, setting=shown, withheld=why)  # ty: ignore[invalid-argument-type]
     except Exception:  # noqa: BLE001 - one parameter that cannot be shown is withheld alone
         return lm.LoopParamItem(path=name, withheld="wrong_type")
 
@@ -632,7 +632,7 @@ def _range(table: dict[str, Any], path: str, spec: object, admitted: bool) -> lm
     name = _path_name(table, path)
 
     def withheld(why: str) -> lm.LoopRangeItem:
-        return lm.LoopRangeItem(path=name, withheld=why)  # type: ignore[arg-type]
+        return lm.LoopRangeItem(path=name, withheld=why)  # ty: ignore[invalid-argument-type]
 
     if not isinstance(spec, dict):
         return withheld("wrong_type")
@@ -661,11 +661,11 @@ def _sentence(part: str, value: object, wrong: str = "invalid") -> lm.LoopSenten
     """`wrong`: what a stored value that is no text means: a hypothesis may not hold it (`invalid`), or the
     controller, which writes its own note as a text, did not write it (`unreadable`)."""
     if value is None:
-        return lm.LoopSentence(part=part, availability="not_recorded")  # type: ignore[arg-type]
+        return lm.LoopSentence(part=part, availability="not_recorded")  # ty: ignore[invalid-argument-type]
     if not isinstance(value, str):
-        return lm.LoopSentence(part=part, availability=wrong)  # type: ignore[arg-type]
+        return lm.LoopSentence(part=part, availability=wrong)  # ty: ignore[invalid-argument-type]
     return lm.LoopSentence(
-        part=part,  # type: ignore[arg-type]
+        part=part,  # ty: ignore[invalid-argument-type]
         availability="marked",
         text_digest=marker(value),
         text_length=len(value),
@@ -692,14 +692,14 @@ def _unreadable_hypothesis(values: _Values) -> lm.LoopHypothesis:
     """Of a proposal whose record cannot be read: every part of its hypothesis cannot be read."""
     return lm.LoopHypothesis(
         availability="unreadable",
-        unreadable_fields=list(literal_words(lm.LoopHypothesisField)),
+        unreadable_fields=list(literal_words(lm.LoopHypothesisField)),  # ty: ignore[invalid-argument-type]
         min_effect=_loop_refused("min_effect", values, "dev_metric"),
     )
 
 
 def _unreadable_sentences() -> list[lm.LoopSentence]:
     return [
-        lm.LoopSentence(part=part, availability="unreadable")  # type: ignore[arg-type]
+        lm.LoopSentence(part=part, availability="unreadable")  # ty: ignore[invalid-argument-type]
         for part in literal_words(lm.LoopSentencePart)
     ]
 
@@ -715,7 +715,7 @@ def _hypothesis(
     if not isinstance(raw, dict):  # read, and no hypothesis at all
         absent = _loop_missing("min_effect", values, "not_applicable", "dev_metric", NOTE_INVALID)
         every = list(literal_words(lm.LoopHypothesisField))
-        return lm.LoopHypothesis(availability="invalid", invalid_fields=every, min_effect=absent), []
+        return lm.LoopHypothesis(availability="invalid", invalid_fields=every, min_effect=absent), []  # ty: ignore[invalid-argument-type]
     found = loop_fields.hypothesis_invalid(raw)
     invalid = [name for name, path in _HYPOTHESIS_PARTS if loop_fields.under(found, path)]
     sentences = [_sentence(part, raw.get(part)) for part in _SENTENCES]
@@ -759,11 +759,11 @@ def _hypothesis(
     named_paths = 0 if paths is None else len(paths) if isinstance(paths, list) else None
     hypothesis = lm.LoopHypothesis(
         availability="invalid" if found else "read",
-        invalid_fields=invalid,  # type: ignore[arg-type]
+        invalid_fields=invalid,  # ty: ignore[invalid-argument-type]
         min_effect_withheld=too_large,
         model_name=_model_name(case, raw.get("model")),
         expected_metric=_metric_name(expected.get("metric")),
-        expected_direction=word_or_none(expected.get("direction"), loop_fields.EFFECT_DIRECTIONS),  # type: ignore[arg-type]
+        expected_direction=word_or_none(expected.get("direction"), loop_fields.EFFECT_DIRECTIONS),  # ty: ignore[invalid-argument-type]
         min_effect=min_effect,
         params=shown_params,
         params_not_listed=params_more,
@@ -812,12 +812,12 @@ def _refused_iteration(index: int, values: _Values) -> lm.LoopIteration:
     return lm.LoopIteration(
         proposal=index,
         integrity="unreadable",
-        unreadable_fields=list(literal_words(lm.LoopIterationField)),
+        unreadable_fields=list(literal_words(lm.LoopIterationField)),  # ty: ignore[invalid-argument-type]
         progress="unknown",
         hypothesis=_unreadable_hypothesis(values),
         sentences=_unreadable_sentences(),
         attempt_count=_loop_refused("attempts", values, "count"),
-        **{name: _loop_refused(metric, values, "dev_metric") for name, metric in _VALUE_FIELDS},
+        **{name: _loop_refused(metric, values, "dev_metric") for name, metric in _VALUE_FIELDS},  # ty: ignore[invalid-argument-type]
     )
 
 
@@ -925,10 +925,10 @@ def _iteration(f: Folded, index: int, workflows: set[str], values: _Values) -> l
     return lm.LoopIteration(
         proposal=index,
         integrity="ok" if prop is not None else "unreadable",
-        proposer=source,  # type: ignore[arg-type]
-        action=action,  # type: ignore[arg-type]
-        progress=progress,  # type: ignore[arg-type]
-        refusal_codes=f.refused.get(index, []),  # type: ignore[arg-type]
+        proposer=source,  # ty: ignore[invalid-argument-type]
+        action=action,  # ty: ignore[invalid-argument-type]
+        progress=progress,  # ty: ignore[invalid-argument-type]
+        refusal_codes=f.refused.get(index, []),  # ty: ignore[invalid-argument-type]
         claim_differs=True
         if index in f.claims
         else None
@@ -938,10 +938,10 @@ def _iteration(f: Folded, index: int, workflows: set[str], values: _Values) -> l
         sentences=sentences,
         loop_trial=None if trial is None else trial.n,
         attempt_count=attempts,
-        verdict=None if decision is None else word_or_none(decision.get("verdict"), _VERDICTS),  # type: ignore[arg-type]
-        failure_class=None
+        verdict=None if decision is None else word_or_none(decision.get("verdict"), _VERDICTS),  # ty: ignore[invalid-argument-type]
+        failure_class=None  # ty: ignore[invalid-argument-type]
         if trial is None or trial.failed is None or not isinstance(trial.failed.get("failure_class"), str)
-        else word_or(trial.failed.get("failure_class"), search._TRIAL_REASONS),  # type: ignore[arg-type]
+        else word_or(trial.failed.get("failure_class"), search._TRIAL_REASONS),
         metric_name=_metric_name(metric.get("name")) if isinstance(metric, dict) else None,
         incumbent_trial=None if decision is None else _index(decision.get("incumbent_trial")),
         range_proposal=_index(tuning.get("range")) if isinstance(tuning, dict) else None,
@@ -953,10 +953,10 @@ def _iteration(f: Folded, index: int, workflows: set[str], values: _Values) -> l
         if info is None or (not info["closed"] and f.uncertain(frozenset({"range_closed"})))
         else bool(info["closed"]),
         study_trial=_index(tuning.get("trial_number")) if isinstance(tuning, dict) else None,
-        study_status=None
+        study_status=None  # ty: ignore[invalid-argument-type]
         if not isinstance(record, dict) or "study_status" in unreadable
-        else word_or(record.get("state"), search._TRIAL_STATUS, "not_recorded"),  # type: ignore[arg-type]
-        unreadable_fields=unreadable,  # type: ignore[arg-type]
+        else word_or(record.get("state"), search._TRIAL_STATUS, "not_recorded"),
+        unreadable_fields=unreadable,  # ty: ignore[invalid-argument-type]
         workflow_id=workflow,
         workflow_recorded=workflow in workflows,
         **_decision_values(decision, absent, values),
@@ -976,7 +976,7 @@ def _start(f: Folded, values: _Values) -> lm.LoopStart:
     # the name of the metric is in the same record as the values: unreadable with it, never "not recorded"
     unnamed = availability == "unreadable" or loop_fields.under(f.start_flaws, "metric.name")
     return lm.LoopStart(
-        availability=availability,  # type: ignore[arg-type]
+        availability=availability,
         unreadable_fields=["metric_name"] if unnamed else [],
         metric_name=_metric_name(metric.get("name")) if isinstance(metric, dict) else None,
         dev_value=_loop_recorded("loop_dev_value", values, metric, "value", absent),
@@ -1013,7 +1013,7 @@ def _bounded_search(item: SearchItem, case: str | None) -> tuple[SearchItem, int
                 why = judge(table, p.path, p.setting, admitted=True)[1]  # type: ignore[assignment]
             if why is not None:
                 withheld += 1
-                p = ParamItem(path=p.path, withheld=why)
+                p = ParamItem(path=p.path, withheld=why)  # ty: ignore[invalid-argument-type]
             params.append(p)
         cut += trial.params_not_listed
         trials.append(trial.model_copy(update={"params": params}))
@@ -1143,10 +1143,10 @@ def loop_detail(rm: ReadModels, loop: str) -> lm.LoopDetailResponse | None:
         loop_id=loop,
         kind="experiment",
         integrity="ok" if f.created_readable else "unreadable",
-        case=case,  # type: ignore[arg-type]
-        status=status,  # type: ignore[arg-type]
-        stop_reason=reason,  # type: ignore[arg-type]
-        stop_state=stop_state,  # type: ignore[arg-type]
+        case=case,
+        status=status,
+        stop_reason=reason,  # ty: ignore[invalid-argument-type]
+        stop_state=stop_state,  # ty: ignore[invalid-argument-type]
         created_at=created_at,
         updated_at=updated_at,
         trials=_loop_count("trials", values, view.trial_count, f, frozenset({"trial_admitted"})),
@@ -1185,17 +1185,17 @@ def loop_detail(rm: ReadModels, loop: str) -> lm.LoopDetailResponse | None:
         sources=src.items(),
         loop_id=loop,
         integrity="ok" if f.created_readable else "unreadable",
-        unreadable_fields=unreadable,  # type: ignore[arg-type]
+        unreadable_fields=unreadable,  # ty: ignore[invalid-argument-type]
         summary=summary,
-        case=case,  # type: ignore[arg-type]
+        case=case,
         model_name=_model_name(case, created.get("model")),
-        proposer=None
+        proposer=None  # ty: ignore[invalid-argument-type]
         if not isinstance(created.get("proposer"), str)
-        else word_or(created.get("proposer"), ("deterministic", "claude")),  # type: ignore[arg-type]
+        else word_or(created.get("proposer"), ("deterministic", "claude")),
         primary_metric=_metric_name(created.get("primary_metric")),
-        metric_direction=word_or_none(created.get("metric_direction"), search._DIRECTIONS),  # type: ignore[arg-type]
-        stop_state=stop_state,  # type: ignore[arg-type]
-        outcome=None if not isinstance(outcome, str) else word_or(outcome, _OUTCOMES),  # type: ignore[arg-type]
+        metric_direction=word_or_none(created.get("metric_direction"), search._DIRECTIONS),  # ty: ignore[invalid-argument-type]
+        stop_state=stop_state,  # ty: ignore[invalid-argument-type]
+        outcome=None if not isinstance(outcome, str) else word_or(outcome, _OUTCOMES),  # ty: ignore[invalid-argument-type]
         best_trial=None if final is None else _index(final.get("best_trial")),
         time_refused=first_bad or last_bad,
         unreadable_events=_loop_missing("unreadable_events", values, "unavailable", "count", NOTE_CUT)
@@ -1206,7 +1206,7 @@ def loop_detail(rm: ReadModels, loop: str) -> lm.LoopDetailResponse | None:
         iteration_count=_loop_count("iteration_count", values, count, f, frozenset()),
         iterations=iterations,
         iterations_not_listed=count - len(listed),
-        search_state=search_state,  # type: ignore[arg-type]
+        search_state=search_state,  # ty: ignore[invalid-argument-type]
         search=item,
         withheld_values=_loop_measured("withheld_values", values, withheld, "count")
         if item is not None

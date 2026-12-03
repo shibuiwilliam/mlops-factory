@@ -72,7 +72,9 @@ export interface ScreenNote {
   readonly purpose: MessageKey;
 }
 
+/** Generated from the declaration `screens.json` (I08), as are the purposes in the catalogs. */
 export const SCREEN_NOTES: Readonly<Record<string, ScreenNote>> = {
+  // @generated screens:screen-notes begin (from screens.json: uv run python -m mlops_factory.console.screens --write)
   "/getting-started": { group: "guide", purpose: "gettingStarted.screen.guide" },
   "/": { group: "status", purpose: "gettingStarted.screen.overview" },
   "/cases": { group: "read", purpose: "gettingStarted.screen.cases" },
@@ -91,6 +93,7 @@ export const SCREEN_NOTES: Readonly<Record<string, ScreenNote>> = {
   "/evaluations": { group: "develop", purpose: "gettingStarted.screen.evaluations" },
   "/data": { group: "develop", purpose: "gettingStarted.screen.data" },
   "/activity": { group: "develop", purpose: "gettingStarted.screen.activity" },
+  // @generated screens:screen-notes end
 };
 
 export interface Step {

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import sqlite3
 import stat
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -81,7 +81,7 @@ class LedgerReader:
 
 
 @contextmanager
-def open_reader(paths: FactoryPaths) -> Iterator[LedgerReader]:
+def open_reader(paths: FactoryPaths) -> Generator[LedgerReader]:
     path = paths.control_db
     conn: sqlite3.Connection | None = None
     if not ledger_refused(paths) and path.is_file():

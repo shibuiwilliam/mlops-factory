@@ -31,7 +31,7 @@ import json
 import os
 import re
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -311,7 +311,7 @@ def _files(f: _Fields, value: object) -> dict[str, Any]:
         if area == "invalid":
             f.reject("files")
         if index < MAX_FILES:
-            items.append(dm.ManifestFileItem(file_state=area, file_digest=digest, size_bytes=size))  # type: ignore[arg-type]
+            items.append(dm.ManifestFileItem(file_state=area, file_digest=digest, size_bytes=size))  # ty: ignore[invalid-argument-type]
     return {
         "file_count": len(value),
         "files": items,
@@ -380,7 +380,7 @@ def manifest_item(path: Path, name: str, sid: str) -> dm.ManifestItem:
     base: dict[str, Any] = {"file_asset_id": shown, "file_asset_id_length": length, "source_ids": [sid]}
 
     def refused(problem: str) -> dm.ManifestItem:
-        return dm.ManifestItem(**base, manifest_state="refused", problem=problem, invalid_fields=[])
+        return dm.ManifestItem(**base, manifest_state="refused", problem=problem, invalid_fields=[])  # ty: ignore[invalid-argument-type]
 
     read = read_file(path, MANIFEST_LIMIT)
     if read.data is None:  # (a file that disappeared after the listing is not read, not absent)
@@ -422,8 +422,8 @@ def manifests(rm: ReadModels, q: dm.ManifestsQuery) -> dm.ManifestsResponse:
             sources=src.items(),
             total=missing_value("total", "unavailable", "count", [sid], src),
             refused=missing_value("refused", "unavailable", "count", [sid], src),
-            store=state,  # type: ignore[arg-type]
-            problem=problem,  # type: ignore[arg-type]
+            store=state,  # ty: ignore[invalid-argument-type]
+            problem=problem,  # ty: ignore[invalid-argument-type]
             items=None,
             **common,
         )
@@ -562,14 +562,14 @@ def card_item(
     if state == "missing":
         return dm.CardItem(**base, card_state="not_generated")
     if state != "present":
-        return dm.CardItem(**base, card_state=state, problem=problem)
+        return dm.CardItem(**base, card_state=state, problem=problem)  # ty: ignore[invalid-argument-type]
     read = read_file(slot.directory / slot.name, CARD_LIMIT)
     if read.data is None:
         if read.problem == "missing" and slot.place != "local_card":
             return dm.CardItem(**base, card_state="not_generated")
         if read.problem in (None, "missing", "unreadable"):
             return dm.CardItem(**base, card_state="unreadable", problem="unreadable")
-        return dm.CardItem(**base, card_state="refused", problem=read.problem)
+        return dm.CardItem(**base, card_state="refused", problem=read.problem)  # ty: ignore[invalid-argument-type]
     try:
         content = parse_card(read.data, slot.kind, slot.place, slot.case)
         title = content.title_state
@@ -662,13 +662,13 @@ def cards(rm: ReadModels, q: ScopeOnlyQuery) -> dm.CardsResponse:
             state, problem = "unreadable", "unreadable"
         sid = source(folder, state)
         if listed is None:
-            stores.append(dm.LocalCardStoreItem(case=case, store=state, problem=problem))  # type: ignore[arg-type]
+            stores.append(dm.LocalCardStoreItem(case=case, store=state, problem=problem))  # ty: ignore[invalid-argument-type]
             continue
         found, others = listed
         newest = sorted(found, key=lambda e: (e[0], e[1]), reverse=True)[:LOCAL_PER_CASE]
         stores.append(
             dm.LocalCardStoreItem(
-                case=case,  # type: ignore[arg-type]
+                case=case,  # ty: ignore[invalid-argument-type]
                 store="present",
                 card_count=len(found),
                 not_listed=len(found) - len(newest),
@@ -731,7 +731,7 @@ def _decode(raw: bytes) -> str | bytes:
 
 
 @contextmanager
-def open_ledger(paths: FactoryPaths) -> Iterator[sqlite3.Connection]:
+def open_ledger(paths: FactoryPaths) -> Generator[sqlite3.Connection]:
     """A read-only connection restricted to the allowlisted columns; `sqlite3.Error` when it cannot be."""
     conn = sqlite3.connect(
         paths.control_db.resolve().as_uri() + "?mode=ro",
@@ -940,7 +940,7 @@ def step_item(f: Folded, cell: Cell, *, unlisted_only: bool) -> dm.CaseStepItem:
         state = "unknown"
     count = None if state == "unknown" or f.jobs_cut or f.jobs_unattributed else len(attempts)
     values: dict[str, Any] = {"invalid_fields": []} if chosen is None else _values(chosen)
-    return dm.CaseStepItem(step=cell[3], step_state=state, attempt_count=count, **values)  # type: ignore[arg-type]
+    return dm.CaseStepItem(step=cell[3], step_state=state, attempt_count=count, **values)  # ty: ignore[invalid-argument-type]
 
 
 def run_items(f: Folded) -> list[dm.CaseRunItem]:
@@ -971,11 +971,11 @@ def run_items(f: Folded) -> list[dm.CaseRunItem]:
                     )
                 out.append(
                     dm.CaseRunItem(
-                        run_kind=kind,  # type: ignore[arg-type]
-                        case=case,  # type: ignore[arg-type]
-                        profile=profile,  # type: ignore[arg-type]
-                        profile_basis=basis,  # type: ignore[arg-type]
-                        run_state=summary,  # type: ignore[arg-type]
+                        run_kind=kind,  # ty: ignore[invalid-argument-type]
+                        case=case,  # ty: ignore[invalid-argument-type]
+                        profile=profile,  # ty: ignore[invalid-argument-type]
+                        profile_basis=basis,
+                        run_state=summary,
                         done_count=done,
                         step_total=len(items),
                         steps=items,
@@ -1021,8 +1021,8 @@ def runs(rm: ReadModels, q: ScopeOnlyQuery) -> dm.RunsResponse:
         generated_at=utcnow(),
         sources=src.items(),
         scope=global_scope(q),
-        store=state,  # type: ignore[arg-type]
-        problem=problem,  # type: ignore[arg-type]
+        store=state,  # ty: ignore[invalid-argument-type]
+        problem=problem,  # ty: ignore[invalid-argument-type]
         items=items,
         record_count=record_measure("case_record_count", total),
         unattributed=record_measure("unattributed_records", unassigned, unknown=NOTE_CUT if cut else None),

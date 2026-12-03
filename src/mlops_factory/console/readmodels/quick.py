@@ -441,15 +441,15 @@ def _item(run_id: str, m: Manifest, summary: Summary, sid_m: str, sid_s: str, sr
     task = word_or_none(facts.get("task"), TASKS)
     return QuickRunItem(
         run_id=run_id,
-        run_state=m.state,  # type: ignore[arg-type]
-        reason=m.reason if m.state in ("failed", "stopped") else None,  # type: ignore[arg-type]
-        summary_state=summary.state,  # type: ignore[arg-type]
-        task=task,  # type: ignore[arg-type]
-        primary_metric=word_or_none(facts.get("primary_metric"), METRICS),  # type: ignore[arg-type]
-        direction=word_or_none(facts.get("direction"), ("maximize", "minimize")),  # type: ignore[arg-type]
+        run_state=m.state,  # ty: ignore[invalid-argument-type]
+        reason=m.reason if m.state in ("failed", "stopped") else None,  # ty: ignore[invalid-argument-type]
+        summary_state=summary.state,  # ty: ignore[invalid-argument-type]
+        task=task,  # ty: ignore[invalid-argument-type]
+        primary_metric=word_or_none(facts.get("primary_metric"), METRICS),  # ty: ignore[invalid-argument-type]
+        direction=word_or_none(facts.get("direction"), ("maximize", "minimize")),  # ty: ignore[invalid-argument-type]
         test_value=ctx.number(metric="test_value", raw=facts.get("test_value"), note=NOTE_TEST),
-        verdict_vs_dummy=_verdict(facts.get("verdict_vs_dummy")),  # type: ignore[arg-type]
-        verdict_vs_linear=_verdict(facts.get("verdict_vs_linear")),  # type: ignore[arg-type]
+        verdict_vs_dummy=_verdict(facts.get("verdict_vs_dummy")),  # ty: ignore[invalid-argument-type]
+        verdict_vs_linear=_verdict(facts.get("verdict_vs_linear")),  # ty: ignore[invalid-argument-type]
         created_at=m.created_at,
         updated_at=m.updated_at,
         source_ids=[sid_m, sid_s],
@@ -534,7 +534,7 @@ def quick_runs(rm: ReadModels, q: QuickRunsQuery) -> QuickRunsResponse:
         refused=count_of("refused", bad, table_sid, src),
         scanned=measured_value("scanned", len(scanned_ids), "count", [table_sid], src),
         truncated=truncated,
-        truncation_note=CUT if truncated else None,  # type: ignore[arg-type]
+        truncation_note=CUT if truncated else None,
         items=items,
     )
 
@@ -575,7 +575,7 @@ def _events(rm: ReadModels, run_id: str, src: Sources) -> tuple[list[QuickEventI
             continue
         d = json_object(r["detail_json"]) or {}
         counts = [
-            QuickEventCount(name=k, amount=v)  # type: ignore[arg-type]
+            QuickEventCount(name=k, amount=v)  # ty: ignore[invalid-argument-type]
             for k, v in _dict(d.get("counts")).items()
             if k in COUNT_NAMES and as_int(v, 0, 10**12) is not None
         ]
@@ -586,19 +586,19 @@ def _events(rm: ReadModels, run_id: str, src: Sources) -> tuple[list[QuickEventI
             QuickEventItem(
                 seq=int(r["seq"]),
                 at=when(r["ts"]),
-                kind=kind,  # type: ignore[arg-type]
+                kind=kind,  # ty: ignore[invalid-argument-type]
                 attempt=as_int(d.get("attempt"), 1, 10**4),
-                step=step,  # type: ignore[arg-type]
+                step=step,  # ty: ignore[invalid-argument-type]
                 result_digest=digest if isinstance(digest, str) and DIGEST_RX.fullmatch(digest) else None,
-                reason=_reason(d.get("reason")),  # type: ignore[arg-type]
+                reason=_reason(d.get("reason")),  # ty: ignore[invalid-argument-type]
                 counts=counts,
                 catch_up=d.get("catch_up") is True,
-                primary_metric=word_or_none(d.get("primary_metric"), METRICS),  # type: ignore[arg-type]
+                primary_metric=word_or_none(d.get("primary_metric"), METRICS),  # ty: ignore[invalid-argument-type]
                 test_value=None
                 if test_value is None
                 else measured_value("test_value", test_value, "score", [sid], src, note=NOTE_TEST),
-                verdict_vs_dummy=_verdict(d.get("verdict_vs_dummy")),  # type: ignore[arg-type]
-                verdict_vs_linear=_verdict(d.get("verdict_vs_linear")),  # type: ignore[arg-type]
+                verdict_vs_dummy=_verdict(d.get("verdict_vs_dummy")),  # ty: ignore[invalid-argument-type]
+                verdict_vs_linear=_verdict(d.get("verdict_vs_linear")),  # ty: ignore[invalid-argument-type]
             )
         )
     return out, len(rows) > MAX_EVENTS
@@ -613,7 +613,7 @@ def _families(facts: dict[str, Any], ctx: _Ctx) -> list[QuickFamilyItem]:
             continue
         out.append(
             QuickFamilyItem(
-                family=family,  # type: ignore[arg-type]
+                family=family,  # ty: ignore[invalid-argument-type]
                 allocated_trials=as_int(f.get("allocated_trials"), 0, 10**6),
                 completed_trials=as_int(f.get("completed"), 0, 10**6),
                 failed_trials=as_int(f.get("failed"), 0, 10**6),
@@ -635,8 +635,8 @@ def _comparisons(facts: dict[str, Any], ctx: _Ctx) -> list[QuickComparison]:
             continue
         out.append(
             QuickComparison(
-                baseline=baseline,  # type: ignore[arg-type]
-                verdict=verdict,  # type: ignore[arg-type]
+                baseline=baseline,  # ty: ignore[invalid-argument-type]
+                verdict=verdict,  # ty: ignore[invalid-argument-type]
                 difference=ctx.number(metric="difference", raw=d.get("diff")),
                 interval_low=ctx.number(metric="interval_low", raw=d.get("lo")),
                 interval_high=ctx.number(metric="interval_high", raw=d.get("hi")),
@@ -652,7 +652,7 @@ def _interval(facts: dict[str, Any], ctx: _Ctx) -> QuickIntervalItem | None:
         return None
     undefined = iv.get("undefined") is True
     return QuickIntervalItem(
-        method=method,  # type: ignore[arg-type]
+        method=method,  # ty: ignore[invalid-argument-type]
         bootstrap_count=as_int(iv.get("n_boot"), 0, 10**7),
         low=ctx.number(metric="interval_low", raw=None if undefined else iv.get("lo")),
         high=ctx.number(metric="interval_high", raw=None if undefined else iv.get("hi")),
@@ -662,8 +662,8 @@ def _interval(facts: dict[str, Any], ctx: _Ctx) -> QuickIntervalItem | None:
 def _warnings(facts: dict[str, Any]) -> list[QuickWarningItem]:
     return [
         QuickWarningItem(
-            code=word_or(w.get("code"), WARNINGS),  # type: ignore[arg-type]
-            step=word_or_none(w.get("step"), STEPS),  # type: ignore[arg-type]
+            code=word_or(w.get("code"), WARNINGS),  # ty: ignore[invalid-argument-type]
+            step=word_or_none(w.get("step"), STEPS),  # ty: ignore[invalid-argument-type]
             count=as_int(w.get("count"), 0, 10**9),
         )
         for w in (_dict(x) for x in _list(facts.get("warnings"))[:MAX_WARNINGS])
@@ -729,10 +729,10 @@ def run_detail(rm: ReadModels, run_id: str) -> QuickRunDetailResponse | None:
     facts = summary.facts
     steps = [
         QuickStepItem(
-            step=name,  # type: ignore[arg-type]
-            step_state=(manifest.steps[name][0] if manifest else "unknown"),  # type: ignore[arg-type]
+            step=name,  # ty: ignore[invalid-argument-type]
+            step_state=(manifest.steps[name][0] if manifest else "unknown"),  # ty: ignore[invalid-argument-type]
             attempt=manifest.steps[name][1] if manifest else None,
-            reason=manifest.steps[name][2] if manifest else None,  # type: ignore[arg-type]
+            reason=manifest.steps[name][2] if manifest else None,  # ty: ignore[invalid-argument-type]
         )
         for name in STEPS
     ]
@@ -757,10 +757,10 @@ def run_detail(rm: ReadModels, run_id: str) -> QuickRunDetailResponse | None:
         generated_at=utcnow(),
         sources=src.items(),
         item=item,
-        profile=manifest.profile if manifest else None,  # type: ignore[arg-type]
+        profile=manifest.profile if manifest else None,  # ty: ignore[invalid-argument-type]
         attempt=manifest.attempt if manifest else None,
         steps=steps,
-        split_strategy=word_or_none(split.get("strategy"), STRATEGIES),  # type: ignore[arg-type]
+        split_strategy=word_or_none(split.get("strategy"), STRATEGIES),  # ty: ignore[invalid-argument-type]
         train_count=ctx.count(metric="train_count", raw=counts.get("n_train")),
         valid_count=ctx.count(metric="valid_count", raw=counts.get("n_valid")),
         test_count=ctx.count(metric="test_count", raw=counts.get("n_test", facts.get("n_test"))),
@@ -781,7 +781,7 @@ def run_detail(rm: ReadModels, run_id: str) -> QuickRunDetailResponse | None:
         trials_completed=ctx.count(metric="trials_completed", raw=search.get("trials_completed")),
         trials_failed=ctx.count(metric="trials_failed", raw=search.get("trials_failed")),
         families=families,
-        best_family=best,  # type: ignore[arg-type]
+        best_family=best,  # ty: ignore[invalid-argument-type]
         best_search_value=ctx.number(
             metric="best_search_value", raw=search.get("best_value"), note=NOTE_OPTIMISTIC
         ),
@@ -791,10 +791,10 @@ def run_detail(rm: ReadModels, run_id: str) -> QuickRunDetailResponse | None:
         interval=interval,
         comparisons=comparisons,
         warnings=warnings,
-        importance_model=word_or_none(facts.get("importance_model"), IMPORTANCE_MODELS),  # type: ignore[arg-type]
+        importance_model=word_or_none(facts.get("importance_model"), IMPORTANCE_MODELS),  # ty: ignore[invalid-argument-type]
         importances=importances,
         classes=classes,
-        model_family=best,  # type: ignore[arg-type]
+        model_family=best,  # ty: ignore[invalid-argument-type]
         model_digest=final_digest
         if isinstance(final_digest, str) and DIGEST_RX.fullmatch(final_digest)
         else None,
@@ -804,7 +804,7 @@ def run_detail(rm: ReadModels, run_id: str) -> QuickRunDetailResponse | None:
         else None,
         report_present=summary.state != "absent" and readable,
         experiment=f"quick/{run_id}",
-        tracking_state=where,  # type: ignore[arg-type]
+        tracking_state=where,  # ty: ignore[invalid-argument-type]
         tracking_experiment_id=experiment_id,
         events=events,
         events_more=more,
@@ -837,7 +837,7 @@ def _detail_unreadable(
         generated_at=utcnow(),
         sources=src.items(),
         item=bad,
-        profile=manifest.profile if manifest else None,  # type: ignore[arg-type]
+        profile=manifest.profile if manifest else None,  # ty: ignore[invalid-argument-type]
         attempt=manifest.attempt if manifest else None,
         steps=steps,
         train_count=ctx.count(metric="train_count", raw=None),
@@ -858,7 +858,7 @@ def _detail_unreadable(
         classes=[],
         report_present=False,
         experiment=f"quick/{run_id}",
-        tracking_state=where,  # type: ignore[arg-type]
+        tracking_state=where,  # ty: ignore[invalid-argument-type]
         tracking_experiment_id=experiment_id,
         events=events,
         events_more=more,

@@ -34,7 +34,7 @@ import os
 import re
 import sqlite3
 import stat
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -314,7 +314,7 @@ def _model(record: cand.CandidateRecord) -> str | None:
 
 
 @contextmanager
-def _ledger(paths: FactoryPaths, table: str) -> Iterator[tuple[str, str | None, LedgerReader | None]]:
+def _ledger(paths: FactoryPaths, table: str) -> Generator[tuple[str, str | None, LedgerReader | None]]:
     """(state, problem, reader) of the control ledger for `table`: `present` only for a regular file that no
     link leads to, with regular journal files (SQLite would block on a pipe) and the table."""
     db = paths.control_db
@@ -428,7 +428,7 @@ def intake_item(row: sqlite3.Row, sid: str) -> em.EvaluationIntakeItem:
         values[field] = shown
         if bad:
             refused.append(field)
-    return em.EvaluationIntakeItem(**values, refused_fields=refused, source_ids=[sid])  # type: ignore[arg-type]
+    return em.EvaluationIntakeItem(**values, refused_fields=refused, source_ids=[sid])  # ty: ignore[invalid-argument-type]
 
 
 def _intakes_of(led: LedgerReader | None, digests: Sequence[str]) -> dict[str, list[sqlite3.Row]] | None:
@@ -520,7 +520,7 @@ def metric_item(
     try:
         return em.EvaluationMetricItem(
             metric_name=_metric_name(name),
-            metric_role=role,  # type: ignore[arg-type]
+            metric_role=role,
             primary=None if primary is None else name == primary,
             estimate=_number("estimate", m.value, note, sid, src),
             lower_bound=_number("lower_bound", m.ci_low, note, sid, src),
@@ -530,7 +530,7 @@ def metric_item(
     except Exception:  # noqa: BLE001 - one metric that cannot be shown is refused, not the others
         return em.EvaluationMetricItem(
             metric_name=_metric_name(name),
-            metric_role=role,  # type: ignore[arg-type]
+            metric_role=role,
             primary=None if primary is None else name == primary,
             estimate=refused_measure("estimate", "unreadable", "value", [sid], src=src),
             lower_bound=refused_measure("lower_bound", "unreadable", "value", [sid], src=src),
@@ -549,7 +549,7 @@ def _refused_item(loaded: Loaded, problem: str, sid: str) -> em.EvaluationReport
     return em.EvaluationReportItem(
         report=loaded.digest,
         integrity="refused",
-        problem=problem,  # type: ignore[arg-type]
+        problem=problem,  # ty: ignore[invalid-argument-type]
         source_ids=[sid],
     )
 
@@ -584,19 +584,19 @@ def report_item(
             report=loaded.digest,
             integrity="verified",
             candidate=report.candidate,
-            candidate_state=candidate_state,  # type: ignore[arg-type]
-            case=None if record is None else record.case,  # type: ignore[arg-type]
+            candidate_state=candidate_state,  # ty: ignore[invalid-argument-type]
+            case=None if record is None else record.case,  # ty: ignore[invalid-argument-type]
             model_id=None if record is None else _model(record),
             baseline=report.baseline_candidate,
             verdict=report.verdict,
-            reason_codes=reasons,  # type: ignore[arg-type]
+            reason_codes=reasons,  # ty: ignore[invalid-argument-type]
             isolation=report.isolation,
-            contract_state=_contract_state(known, report.evaluation_contract),  # type: ignore[arg-type]
+            contract_state=_contract_state(known, report.evaluation_contract),  # ty: ignore[invalid-argument-type]
             primary_metric=None if primary is None else _metric_name(primary),
             primary_value=value,
             created_at=when(report.created_at.isoformat()),
-            ledger_match=match,  # type: ignore[arg-type]
-            provenance=provenance,  # type: ignore[arg-type]
+            ledger_match=match,  # ty: ignore[invalid-argument-type]
+            provenance=provenance,  # ty: ignore[invalid-argument-type]
             source_ids=[sid],
         )
     except Exception:  # noqa: BLE001 - a report that cannot be shown is refused, not the whole list
@@ -649,8 +649,8 @@ def reports(rm: ReadModels, q: em.EvaluationsQuery) -> em.EvaluationReportsRespo
             refused=missing_value("refused", "unavailable", "count", [tsid], src),
             scanned=missing_value("scanned", "unavailable", "count", [tsid], src),
             truncated=False,
-            store=state,  # type: ignore[arg-type]
-            problem=problem,  # type: ignore[arg-type]
+            store=state,  # ty: ignore[invalid-argument-type]
+            problem=problem,  # ty: ignore[invalid-argument-type]
             items=None,
         )
     newest = sorted(entries, key=lambda e: (e[1], e[0]), reverse=True)[:SCAN_LIMIT]
@@ -746,8 +746,8 @@ def intakes(rm: ReadModels, q: em.EvaluationsQuery) -> em.EvaluationIntakesRespo
         offset=q.offset,
         limit=q.limit,
         refused=refused,
-        store=state,  # type: ignore[arg-type]
-        problem=problem,  # type: ignore[arg-type]
+        store=state,  # ty: ignore[invalid-argument-type]
+        problem=problem,  # ty: ignore[invalid-argument-type]
         items=items,
     )
 
@@ -783,10 +783,10 @@ def _permit_ref(row: sqlite3.Row) -> em.EvaluationPermitRef:
         refused.append("issued_at")
     return em.EvaluationPermitRef(
         permit_id=permit if isinstance(permit, str) and _PERMIT_ID.fullmatch(permit) else marker(permit),
-        case=case if known else None,  # type: ignore[arg-type]
+        case=case if known else None,
         candidate=_digest_or_marker(candidate) if isinstance(candidate, str) else None,
         issued_at=at,
-        refused_fields=refused,  # type: ignore[arg-type]
+        refused_fields=refused,  # ty: ignore[invalid-argument-type]
     )
 
 
@@ -829,7 +829,7 @@ def report_detail(rm: ReadModels, digest: str) -> em.EvaluationReportResponse | 
         extra = {
             "contract": em.EvaluationContractRef(
                 contract_digest=digest_of,
-                contract_state=_contract_state(known, digest_of),  # type: ignore[arg-type]
+                contract_state=_contract_state(known, digest_of),  # ty: ignore[invalid-argument-type]
                 contract_version=None if doc is None else doc[0].version,
                 ci_method=None if doc is None else doc[0].ci.method,
                 primary_metric=None if primary is None else _metric_name(primary),
@@ -906,7 +906,7 @@ def candidate_dev_metrics(rm: ReadModels, digest: str) -> em.CandidateDevMetrics
             generated_at=utcnow(),
             sources=src.items(),
             candidate=digest,
-            dev_state=reason or "no_run_recorded",  # type: ignore[arg-type]
+            dev_state=reason or "no_run_recorded",
             items=None,
             items_more=False,
             hidden_metrics=missing_value("hidden_metrics", "unavailable", "count", [csid], src),
@@ -917,7 +917,7 @@ def candidate_dev_metrics(rm: ReadModels, digest: str) -> em.CandidateDevMetrics
         items = [
             em.CandidateDevMetricItem(
                 metric_name=m.name,
-                recorded=m.recorded,  # type: ignore[arg-type]
+                recorded=m.recorded,  # ty: ignore[invalid-argument-type]
                 reading=m.reading,
             )
             for m in read.metrics
@@ -931,8 +931,8 @@ def candidate_dev_metrics(rm: ReadModels, digest: str) -> em.CandidateDevMetrics
         generated_at=utcnow(),
         sources=src.items(),
         candidate=digest,
-        dev_state=read.state,  # type: ignore[arg-type]
-        problem=read.problem,  # type: ignore[arg-type]
+        dev_state=read.state,  # ty: ignore[invalid-argument-type]
+        problem=read.problem,  # ty: ignore[invalid-argument-type]
         run_id=run,
         run_deleted=read.deleted,
         items=items,

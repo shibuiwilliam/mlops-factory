@@ -226,7 +226,8 @@ def _engines(package_json: Path) -> dict[str, object]:
         engines = data["engines"]
     except (OSError, ValueError, KeyError, TypeError):
         return {}
-    return engines if isinstance(engines, dict) else {}
+    out: dict[str, object] = engines if isinstance(engines, dict) else {}
+    return out
 
 
 def lock_differences(console_dir: Path) -> list[str]:

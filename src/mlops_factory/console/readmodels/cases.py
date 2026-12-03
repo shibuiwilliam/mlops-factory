@@ -63,7 +63,7 @@ def _entries(paths: FactoryPaths, case: str, src: Sources) -> tuple[list[Contrac
             sid = src.book.file(rel, None, kind="document", note="contract document that does not parse")
             out.append(
                 ContractEntry(
-                    name=_contract_name(path.stem),  # type: ignore[arg-type]
+                    name=_contract_name(path.stem),  # ty: ignore[invalid-argument-type]
                     version=refused_measure(
                         "contract_version", "unreadable", "schema_version", [sid], src=src
                     ),
@@ -75,7 +75,7 @@ def _entries(paths: FactoryPaths, case: str, src: Sources) -> tuple[list[Contrac
         docs[path.stem] = doc
         out.append(
             ContractEntry(
-                name=_contract_name(path.stem),  # type: ignore[arg-type]
+                name=_contract_name(path.stem),  # ty: ignore[invalid-argument-type]
                 version=measured_value(
                     "contract_version", str(getattr(doc, "schema_version", "")), "schema_version", [sid], src
                 ),
@@ -104,7 +104,7 @@ def _models(
                     [],
                 )
             continue
-        digest = doc.content_digest()  # type: ignore[attr-defined]
+        digest = doc.content_digest()  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         sid = src.book.file(rel, digest, kind="document", note="experiment contract (models and roles)")
         baseline: Measure | None = None
         comparisons: list[Measure] = []
@@ -281,7 +281,7 @@ def case_items(
             )
         items.append(
             CaseItem(
-                case=case,  # type: ignore[arg-type]
+                case=case,  # ty: ignore[invalid-argument-type]
                 contracts=entries,
                 baseline_model=baseline,
                 comparison_models=comparisons,

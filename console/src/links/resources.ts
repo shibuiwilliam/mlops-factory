@@ -118,18 +118,20 @@ export function requestOfLoop(loopId: string): string | null {
 
 /** The detail screens' addresses, in the form the router reads (also used to say a page is addressed by its id). */
 export const DETAIL_PATTERNS: readonly string[] = [
-  "/models/:digest",
+  // @generated screens:detail-patterns begin (from screens.json: uv run python -m mlops_factory.console.screens --write)
   "/cases/:case",
+  "/models/:digest",
   "/releases/:release",
   "/permits/:permit",
   "/pipelines/:workflow",
   "/experiments/:request",
+  "/development/:loop",
   "/jobs/:job",
   "/quick/:run",
   "/tracking/:experiment",
   "/tracking/runs/:run",
   "/evaluations/:report",
-  "/development/:loop",
+  // @generated screens:detail-patterns end
 ];
 
 export interface ResourceRef {

@@ -87,10 +87,10 @@ def _job_item(r: Any, sid: str, src: Sources) -> AsyncJobItem:
     reason = r["reason"]
     result_bytes = as_int(r["result_bytes"], 0, 10**12)
     return AsyncJobItem(
-        job_id=shaped(job_id, [ASYNC_JOB_RX]) or marker(job_id),  # type: ignore[arg-type]
-        case=word_or_none(r["case_id"], _CASES),  # type: ignore[arg-type]
-        status=status,  # type: ignore[arg-type]
-        reason=None if reason is None else word_or(reason, _REASONS),  # type: ignore[arg-type]
+        job_id=shaped(job_id, [ASYNC_JOB_RX]) or marker(job_id),
+        case=word_or_none(r["case_id"], _CASES),  # ty: ignore[invalid-argument-type]
+        status=status,  # ty: ignore[invalid-argument-type]
+        reason=None if reason is None else word_or(reason, _REASONS),  # ty: ignore[invalid-argument-type]
         record_count=missing_value("record_count", "not_recorded", "count", [sid], src)
         if n_records is None
         else measured_value("record_count", n_records, "count", [sid], src),
@@ -115,7 +115,7 @@ def _job_item(r: Any, sid: str, src: Sources) -> AsyncJobItem:
 
 def _refused_job(job_id: str, sid: str, src: Sources) -> AsyncJobItem:
     return AsyncJobItem(
-        job_id=shaped(job_id, [ASYNC_JOB_RX]) or marker(job_id),  # type: ignore[arg-type]
+        job_id=shaped(job_id, [ASYNC_JOB_RX]) or marker(job_id),
         integrity="unreadable",
         record_count=refused_measure("record_count", "unreadable", "count", [sid], src=src),
         result_bytes=refused_measure("result_bytes", "unreadable", "bytes", [sid], src=src),
@@ -139,7 +139,7 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
     store: Any = "unreadable"
     items: list[AsyncJobItem] | None = None
     counts: list[StatusCount] | None = None
-    total: Measure
+    total: Measure | None = None  # set with store = "present"
     bad = 0
     why: Any = "unavailable"
     note: str | None = UNREADABLE
@@ -191,7 +191,7 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
                     seen = {str(r["state"]): int(r["n"]) for r in by_state}
                     counts = [
                         StatusCount(
-                            status=s,  # type: ignore[arg-type]
+                            status=s,  # ty: ignore[invalid-argument-type]
                             # the model's digests may be incomplete: no number rather than a wrong one
                             count=missing_value(
                                 "job_count", "unavailable", "count", [sid], src, note=sel.why_incomplete
@@ -204,7 +204,7 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
                     total = measured_value(
                         "total", int(total_rows[0][0]), "count", [sid], src, n=int(total_rows[0][0])
                     )
-    if store != "present":
+    if store != "present" or total is None:
         total = missing_value("total", why, "count", [sid], src, note=note)
     elif not sel.complete:  # the model's candidates may be incomplete: no number rather than a wrong one
         total = missing_value("total", "unavailable", "count", [sid], src, note=sel.why_incomplete)
@@ -280,9 +280,9 @@ def _batch_item(r: Any, sid: str, src: Sources) -> BatchJobItem:
     state = word_or_none(r["state"], _BATCH_STATUSES)
     failed = as_int(r["failed_rows"], 0, 10**9)
     return BatchJobItem(
-        job_id=_batch_ref(str(r["job_key"])),  # type: ignore[arg-type]
-        case=word_or_none(r["case_id"], _CASES),  # type: ignore[arg-type]
-        status=state,  # type: ignore[arg-type]
+        job_id=_batch_ref(str(r["job_key"])),
+        case=word_or_none(r["case_id"], _CASES),  # ty: ignore[invalid-argument-type]
+        status=state,  # ty: ignore[invalid-argument-type]
         candidate=shaped_or_none(r["candidate"], [DIGEST_RX]),
         release_id=shaped(r["release_id"], [RELEASE_RX]),
         attempt=as_int(r["attempt"], 1, 10**4),
@@ -304,7 +304,7 @@ def _refused_batch(job_key: str, sid: str, src: Sources) -> BatchJobItem:
         return refused_measure(metric, "unreadable", "count", [sid], src=src)
 
     return BatchJobItem(
-        job_id=_batch_ref(job_key),  # type: ignore[arg-type]
+        job_id=_batch_ref(job_key),
         integrity="unreadable",
         row_count=bad("row_count"),
         chunk_count=bad("chunk_count"),

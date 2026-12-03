@@ -176,7 +176,7 @@ def source_item(s: Source) -> SourceItem:
         where[str(k)] = dim_value(str(k), v) if isinstance(v, str) else v
     digest = s.digest
     return SourceItem(
-        id=s.id,  # type: ignore[arg-type]
+        id=s.id,
         kind=s.kind,
         table=s.table if s.table and _TABLE.fullmatch(s.table) else None,
         where=where,
@@ -215,7 +215,7 @@ def measure_of(v: Value, src: Sources) -> Measure:
     if isinstance(value, str):
         value = value_text(v.metric, value)
     return Measure(
-        metric=v.metric,  # type: ignore[arg-type]
+        metric=v.metric,
         state="measured" if is_measured else "not_measured",
         reason=reason,
         value=value,
@@ -241,7 +241,7 @@ def refused_measure(
     if src is not None:
         src.use(source_ids)
     return Measure(
-        metric=metric,  # type: ignore[arg-type]
+        metric=metric,
         state="refused",
         reason=reason,
         value=None,
@@ -277,7 +277,7 @@ def missing_value(
     """A value that is not there: `not_measured` with the reason (never 0, never empty)."""
     src.use(source_ids)
     return Measure(
-        metric=metric,  # type: ignore[arg-type]
+        metric=metric,
         state="not_measured",
         reason=reason,
         value=None,
@@ -318,11 +318,11 @@ def own_row(
 ) -> Row:
     clean = dims_of(dims)
     return Row(
-        id=row_id(section, provenance, clean),  # type: ignore[arg-type]
-        section=section,  # type: ignore[arg-type]
-        family=family,  # type: ignore[arg-type]
-        provenance=provenance,  # type: ignore[arg-type]
-        dimensions=clean,  # type: ignore[arg-type]
+        id=row_id(section, provenance, clean),
+        section=section,  # ty: ignore[invalid-argument-type]
+        family=family,  # ty: ignore[invalid-argument-type]
+        provenance=provenance,  # ty: ignore[invalid-argument-type]
+        dimensions=clean,
         values=list(values),
     )
 
@@ -332,11 +332,11 @@ def dash_row(r: DashRow, src: Sources) -> Row:
     d = r.as_dict()
     clean = dims_of(d["labels"])
     return Row(
-        id=row_id(d["section"], d["provenance"], clean),  # type: ignore[arg-type]
+        id=row_id(d["section"], d["provenance"], clean),
         section=d["section"],
         family=d["family"],
         provenance=d["provenance"],
-        dimensions=clean,  # type: ignore[arg-type]
+        dimensions=clean,
         values=[measure_of(v, src) for v in r.values],
     )
 
@@ -372,7 +372,7 @@ def ledger_info(dash: Dashboard) -> LedgerInfo:
     return LedgerInfo(
         present=bool(snap.get("present")),
         taken_at=datetime.fromisoformat(str(taken)) if taken else None,
-        problem_code=code,  # type: ignore[arg-type]
+        problem_code=code,
         size_bytes=snap.get("bytes"),
         profile=profile if profile in ("lite", "standard", "extended") else None,
     )

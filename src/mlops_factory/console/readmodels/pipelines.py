@@ -114,7 +114,7 @@ def temporal_info(paths: FactoryPaths) -> tuple[TemporalInfo, str | None]:
         note = NOTE_STOPPED
     else:
         note = NOTE_UNKNOWN
-    return TemporalInfo(server=state, ui_url=base, note=note), base  # type: ignore[arg-type]
+    return TemporalInfo(server=state, ui_url=base, note=note), base  # ty: ignore[invalid-argument-type]
 
 
 # ----------------------------------------------------------------------------- stage jobs
@@ -206,7 +206,7 @@ def _stage_item(
     if detail is None:
         why: Any = "not_recorded"
         return StageItem(
-            stage=stage,  # type: ignore[arg-type]
+            stage=stage,  # ty: ignore[invalid-argument-type]
             status="running" if running else "pending",
             trained=False,
             wall_seconds=missing_value("wall_seconds", why, "seconds", [sid], src),
@@ -223,15 +223,15 @@ def _stage_item(
         wall = number_measure("wall_seconds", found[0], "seconds", sid, src, reason="unavailable")
         rss = number_measure("peak_rss_mib", found[1], "mib", sid, src, reason="unavailable")
     return StageItem(
-        stage=stage,  # type: ignore[arg-type]
-        status=status,  # type: ignore[arg-type]
-        reason=word_or_none(detail.get("reason"), _STAGE_REASONS)
-        or ("other" if detail.get("reason") else None),  # type: ignore[arg-type]
-        cache=word_or_none(detail.get("cache"), _CACHE_STATES),  # type: ignore[arg-type]
+        stage=stage,  # ty: ignore[invalid-argument-type]
+        status=status,  # ty: ignore[invalid-argument-type]
+        reason=word_or_none(detail.get("reason"), _STAGE_REASONS)  # ty: ignore[invalid-argument-type]
+        or ("other" if detail.get("reason") else None),
+        cache=word_or_none(detail.get("cache"), _CACHE_STATES),  # ty: ignore[invalid-argument-type]
         cache_key_digest=shaped_or_none(detail.get("cache_key"), [DIGEST_RX]),
         # a cache hit is never a training, whatever a stored event claims
         trained=status == "ran" and stage == "train" and detail.get("trained") is True,
-        budget=word_or_none(detail.get("budget"), _BUDGETS),  # type: ignore[arg-type]
+        budget=word_or_none(detail.get("budget"), _BUDGETS),  # ty: ignore[invalid-argument-type]
         quarantined=bool(detail.get("quarantined")),
         job_id=job,
         wall_seconds=wall,
@@ -286,9 +286,9 @@ def _workflow_item(
     link = f"{ui_base}/namespaces/default/workflows/{ref}" if ui_base and WORKFLOW_RX.fullmatch(ref) else None
     return WorkflowItem(
         workflow_id=ref,
-        case=case if case in _CASES else None,  # type: ignore[arg-type]
-        status=status,  # type: ignore[arg-type]
-        reason=reason,  # type: ignore[arg-type]
+        case=case if case in _CASES else None,  # ty: ignore[invalid-argument-type]
+        status=status,  # ty: ignore[invalid-argument-type]
+        reason=reason,  # ty: ignore[invalid-argument-type]
         attempt=attempt,
         started_at=run.get("started_at"),
         ended_at=run.get("ended_at"),
@@ -345,7 +345,7 @@ def _runner_record(paths: FactoryPaths, case: str, src: Sources) -> RunnerRecord
     if doc is None:
         bad = refused_measure("exit_code", "unreadable", "code", [sid], src=src)
         return RunnerRecordItem(
-            case=case,  # type: ignore[arg-type]
+            case=case,  # ty: ignore[invalid-argument-type]
             integrity="unreadable",
             exit_code=bad,
             training_runs=refused_measure("training_runs", "unreadable", "count", [sid], src=src),
@@ -361,9 +361,9 @@ def _runner_record(paths: FactoryPaths, case: str, src: Sources) -> RunnerRecord
 
     state = word_or_none(doc.get("state"), FINISHED)
     return RunnerRecordItem(
-        case=case,  # type: ignore[arg-type]
+        case=case,  # ty: ignore[invalid-argument-type]
         workflow_id=shaped(doc.get("workflow_id"), [WORKFLOW_RX]),
-        status=state,  # type: ignore[arg-type]
+        status=state,  # ty: ignore[invalid-argument-type]
         started_at=as_time(doc.get("started_at")),
         exit_code=number_measure("exit_code", as_int(doc.get("exit_code"), -255, 255), "code", sid, src),
         training_runs=number_measure(

@@ -37,7 +37,7 @@ import json
 import logging
 import os
 import time
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -250,7 +250,7 @@ def _assemble(
     static_dir: Path | None,
 ) -> FastAPI:
     @contextlib.asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         try:
             yield
         finally:
@@ -313,9 +313,9 @@ def _assemble(
                 actor_id=None,
                 role=None,
                 read_only=True,
-                reason=why,  # type: ignore[arg-type]
+                reason=why,  # ty: ignore[invalid-argument-type]
                 auto_selected=False,
-                remedies=list(REMEDIES.get(why or "", ())),  # type: ignore[arg-type]
+                remedies=list(REMEDIES.get(why or "", ())),  # ty: ignore[invalid-argument-type]
             )
         return MeResponse(
             can_operate=True,

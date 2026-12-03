@@ -86,6 +86,7 @@ export const gettingStarted: Record<keyof typeof english, string> = {
   "gettingStarted.op.review_decide":
     "人手レビューのitemに、保留（hold）か却下（reject）を、理由コードつきで記録する。ラベルの訂正・付与は、ここでは行えない。",
 
+  // @generated screens:purposes begin (from screens.json: uv run python -m mlops_factory.console.screens --write)
   "gettingStarted.screen.guide": "使い方の案内",
   "gettingStarted.screen.overview": "全体の状態と予算",
   "gettingStarted.screen.cases": "6ケースと現在の候補",
@@ -104,6 +105,7 @@ export const gettingStarted: Record<keyof typeof english, string> = {
   "gettingStarted.screen.evaluations": "評価報告と受付",
   "gettingStarted.screen.data": "データ・カード・実行",
   "gettingStarted.screen.activity": "全実行の時系列",
+  // @generated screens:purposes end
 
   "gettingStarted.map.title": "画面の地図",
   "gettingStarted.map.caption": "画面の地図：画面の一覧",
