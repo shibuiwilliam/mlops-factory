@@ -133,6 +133,82 @@ commit `bbb8e933e745`で、ナビの画面数（18）を書いているfile（�
 
 記録（数えないもの）：`tasks/`、`docs/dev/handoff/`、`docs/dev/report/`、`docs/dev/plan/`、`docs/dev/adr/`。件数の行の正規表現はJSONの`pattern`。
 
+### 測定: `after`
+
+工程ごとの最後の試行：
+
+| 工程 | 結果 | 壁時計（秒） | 終了コード | pytestの件数 | 比較に使える | 試行 |
+|---|---|---|---|---|---|---|
+| `factory-check-static` | 成功 | 2.4 | 0 | - | はい | 1 |
+| `console-check` | 成功 | 102.2 | 0 | - | はい | 1 |
+| `regression-pytest` | 成功 | 1898.6 | 0 | passed 10098 | はい | 1 |
+| `factory-check` | 失敗 | - | 1 | - | 失敗 | 1 |
+| `screen-task-pytest` | 成功 | 240.6 | 0 | passed 873 | はい | 1 |
+
+測った条件（負荷は1分/5分/15分のload average。source digestは先頭だけ）：
+
+| 工程 | 日時 | commit | 未commitの変更 | source digest | CPU数 | 並列数 | Python | 負荷（前） | 負荷（後） |
+|---|---|---|---|---|---|---|---|---|---|
+| `factory-check-static` | 2026-12-04T01:04:25+09:00 | 862c93421e99 | あり（200件） | sha256:43cf1cabb68d | 18 | 8 | 3.12.9 | 25.68/29.25/24.27 | 24.42/28.93/24.19 |
+| `console-check` | 2026-12-04T01:04:28+09:00 | 862c93421e99 | あり（200件） | sha256:43cf1cabb68d | 18 | - | 3.12.9 | 24.42/28.93/24.19 | 17.06/25.02/23.18 |
+| `regression-pytest` | 2026-12-04T01:06:11+09:00 | 862c93421e99 | あり（200件） | sha256:43cf1cabb68d | 18 | 8 | 3.12.9 | 17.06/25.02/23.18 | 19.19/21.00/19.08 |
+| `factory-check` | 2026-12-04T01:37:51+09:00 | 862c93421e99 | あり（200件） | sha256:43cf1cabb68d | 18 | 8 | 3.12.9 | 19.19/21.00/19.08 | 21.36/21.00/19.72 |
+| `screen-task-pytest` | 2026-12-04T01:50:49+09:00 | 862c93421e99 | あり（200件） | sha256:43cf1cabb68d | 18 | 4 | 3.12.9 | 21.36/21.00/19.72 | 17.53/17.06/18.13 |
+
+実行したcommand：
+
+- `factory-check-static`: `python -m mlops_factory.cli.main check --static --workers 8`
+- `console-check`: `python -m mlops_factory.cli.main console-check`
+- `regression-pytest`: `python -m pytest -q -p mlops_factory.harness.pytest_report -m 'not network and not real_claude and not isolated' -n 8 tests '--junitxml=<tmp>/regression-junit.xml'`
+- `factory-check`: `python -m mlops_factory.cli.main check --workers 8`
+- `screen-task-pytest`: `python -m pytest -q -p mlops_factory.harness.pytest_report -m 'not network and not real_claude and not isolated' -n 4 tests/unit/test_y36_inference_supplement.py tests/unit/test_y02_readmodels.py tests/unit/test_y04_views.py tests/unit/test_y13_glossary_sources.py tests/unit/test_y13_info_chips.py tests/unit/test_y14_project_scope.py tests/unit/test_y17_chart_placement.py tests/unit/test_y18_resource_links.py tests/unit/test_y19_getting_started.py tests/unit/test_y26_view_texts.py tests/unit/test_y27_getting_started_i18n.py tests/unit/test_y27_glossary_en.py tests/unit/test_y29_view_texts.py tests/unit/test_k07_m9_docs.py`
+
+commandが自分で表示した内訳：
+
+| 工程 | 内訳 | 結果 | 秒 |
+|---|---|---|---|
+| `factory-check-static` | ruff-format | ok | 0.1 |
+| `factory-check-static` | ruff-lint | ok | 0.0 |
+| `factory-check-static` | ty | ok | 1.1 |
+| `factory-check-static` | schema-drift | ok | 0.6 |
+| `console-check` | typecheck | ok | 6.1 |
+| `console-check` | lint | ok | 22.0 |
+| `console-check` | test | ok | 70.8 |
+| `console-check` | build | ok | 0.5 |
+| `console-check` | check:api | ok | 2.1 |
+| `console-check` | dist | ok | 0.1 |
+| `factory-check` | ruff-format | ok | 0.1 |
+| `factory-check` | ruff-lint | ok | 0.0 |
+| `factory-check` | ty | ok | 3.1 |
+| `factory-check` | schema-drift | ok | 0.5 |
+| `factory-check` | pytest-fast | failed | 771.4 |
+
+層ごとの試験の所要時間の和（JUnitの報告から。壁時計ではない）：
+
+| 工程 | 層 | 試験の数 | 所要時間の和（秒） |
+|---|---|---|---|
+| `regression-pytest` | integration | 2751 | 8352.1 |
+| `regression-pytest` | property | 24 | 7.3 |
+| `regression-pytest` | scenarios | 87 | 500.4 |
+| `regression-pytest` | security | 411 | 665.4 |
+| `regression-pytest` | unit | 6825 | 5460.3 |
+
+実行ごとの条件とcacheの増加（大きさはfileの見かけのbyte数の差。MiB）：
+
+- 実行`20261204T010425-31012606`（2026-12-04T01:04:25+09:00〜2026-12-04T01:54:52+09:00、macOS-27.2.1-arm64-arm-64bit、RAM 128.0 GiB、実行中のsource snapshotの変化: なし）
+
+| 実行 | cache | 前（MiB） | 後（MiB） | 増加（MiB） | 後のfile数 |
+|---|---|---|---|---|---|
+| `20261204T010425-31012606` | `console/node_modules/.vitest-cache` | 22.8 | 22.8 | +0.0 | 728 |
+| `20261204T010425-31012606` | `console/node_modules/.vite` | 0.0 | 0.0 | -0.0 | 2 |
+| `20261204T010425-31012606` | `console/dist` | 1.7 | 1.7 | +0.0 | 4 |
+| `20261204T010425-31012606` | `.mypy_cache` | 187.0 | 187.0 | +0.0 | 18 |
+| `20261204T010425-31012606` | `.ruff_cache` | 0.2 | 0.2 | +0.0 | 118 |
+| `20261204T010425-31012606` | `.pytest_cache` | 0.0 | 0.0 | +0.0 | 0 |
+| `20261204T010425-31012606` | `.hypothesis` | 1.1 | 1.1 | +0.0 | 1199 |
+
+直すfile数（gitの履歴）はまだ数えていない。
+
 ### 基準値（`baseline`）と変更後（`after`）の比較
 
 | 工程 | 基準値（秒） | 変更後（秒） | 差（秒） | 件数（基準値） | 件数（変更後） | 検査の減り |
@@ -141,19 +217,20 @@ commit `bbb8e933e745`で、ナビの画面数（18）を書いているfile（�
 | `ruff-lint` | 0.1 | - | - | - | - | - |
 | `mypy` | 2.6 | - | - | - | - | - |
 | `schema-drift` | 0.7 | - | - | - | - | - |
-| `console-check` | 85.6 | - | - | - | - | - |
-| `regression-pytest` | 1739.5 | - | - | passed 9302 | - | - |
+| `console-check` | 85.6 | 102.2 | +16.6 | - | - | - |
+| `regression-pytest` | 1739.5 | 1898.6 | +159.1 | passed 9302 | passed 10098 | なし |
 | `factory-check` | 798.2 | - | - | - | - | - |
-| `screen-task-pytest` | 386.7 | - | - | passed 990 | - | - |
+| `screen-task-pytest` | 386.7 | 240.6 | -146.0 | passed 990 | passed 873 | 通過が減った 990→873 |
+| `factory-check-static` | - | 2.4 | - | - | - | - |
 
 ADR-0078の目標との比較（判定は`after`の値で行い、`baseline`と件数を比べる）：
 
 | 指標 | 目標 | 基準値 | 変更後 | 判定 |
 |---|---|---|---|---|
-| 全件回帰の壁時計 | 40分以下 | 42.3分 | 未測定 | 未測定（使える値の無い工程: regression-pytest, factory-check-static） |
-| コンソールの画面taskのfeature verifyのpytest | 150秒以下 | 386.7秒 | 未測定 | 未測定（使える値の無い工程: screen-task-pytest） |
+| 全件回帰の壁時計 | 40分以下 | 42.3分 | 31.7分 | 達成（1回の測定） |
+| コンソールの画面taskのfeature verifyのpytest | 150秒以下 | 386.7秒 | 240.6秒 | 未達（件数の差: screen-task-pytestの通過が減った 990→873） |
 | 1回の検証で作るconsole build | 1回 | この道具では測らない | この道具では測らない | 未測定 |
-| テストで増えるVitestのcache | 増えない | +2712.9 MiB | 未測定 | 未測定（使える値の無い工程: console-check, regression-pytest, screen-task-pytest） |
+| テストで増えるVitestのcache | 増えない | +2712.9 MiB | +0.0 MiB | 達成としない（件数の差: screen-task-pytestの通過が減った 990→873） |
 
 指標が使う工程：全件回帰は、基準値が`regression-pytest`＋`factory-check`、変更後が`regression-pytest`＋`factory-check-static`。Vitestのcacheは`console-check`、`regression-pytest`、`screen-task-pytest`の中で増えた分の和。
 
@@ -916,6 +993,468 @@ ADR-0078の目標との比較（判定は`after`の値で行い、`baseline`と�
      "docs/dev/adr/"
     ]
    }
+  },
+  "after": {
+   "runs": [
+    {
+     "run_id": "20261204T010425-31012606",
+     "label": "after",
+     "started_at": "2026-12-04T01:04:25+09:00",
+     "ended_at": "2026-12-04T01:54:52+09:00",
+     "interrupted": false,
+     "machine": {
+      "cpu_count": 18,
+      "memory_gib": 128.0,
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "machine": "arm64",
+      "python": "3.12.9"
+     },
+     "workers": 8,
+     "screen_task": "Y36",
+     "selected": [
+      "factory-check-static",
+      "console-check",
+      "regression-pytest",
+      "factory-check",
+      "screen-task-pytest"
+     ],
+     "source_digest_before": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+     "source_digest_after": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+     "source_changed_during_run": false,
+     "load_before": [
+      25.68,
+      29.25,
+      24.27
+     ],
+     "load_after": [
+      17.53,
+      17.06,
+      18.13
+     ],
+     "caches_before": {
+      "console/node_modules/.vitest-cache": {
+       "bytes": 23927450,
+       "files": 728
+      },
+      "console/node_modules/.vite": {
+       "bytes": 10949,
+       "files": 2
+      },
+      "console/dist": {
+       "bytes": 1752679,
+       "files": 4
+      },
+      ".mypy_cache": {
+       "bytes": 196079840,
+       "files": 18
+      },
+      ".ruff_cache": {
+       "bytes": 257966,
+       "files": 118
+      },
+      ".pytest_cache": {
+       "bytes": 0,
+       "files": 0
+      },
+      ".hypothesis": {
+       "bytes": 1114902,
+       "files": 1194
+      }
+     },
+     "caches_after": {
+      "console/node_modules/.vitest-cache": {
+       "bytes": 23927450,
+       "files": 728
+      },
+      "console/node_modules/.vite": {
+       "bytes": 10880,
+       "files": 2
+      },
+      "console/dist": {
+       "bytes": 1752679,
+       "files": 4
+      },
+      ".mypy_cache": {
+       "bytes": 196079840,
+       "files": 18
+      },
+      ".ruff_cache": {
+       "bytes": 257966,
+       "files": 118
+      },
+      ".pytest_cache": {
+       "bytes": 0,
+       "files": 0
+      },
+      ".hypothesis": {
+       "bytes": 1120625,
+       "files": 1199
+      }
+     },
+     "steps": [
+      {
+       "name": "factory-check-static",
+       "command": "python -m mlops_factory.cli.main check --static --workers 8",
+       "task": "T13",
+       "status": "ok",
+       "exit_code": 0,
+       "timed_out": false,
+       "interrupted": false,
+       "reason": null,
+       "timeout_seconds": 7200.0,
+       "wall_seconds": 2.354,
+       "elapsed_seconds": 2.354,
+       "tests": null,
+       "tier_test_seconds": null,
+       "substeps": [
+        {
+         "name": "ruff-format",
+         "status": "ok",
+         "seconds": 0.1
+        },
+        {
+         "name": "ruff-lint",
+         "status": "ok",
+         "seconds": 0.0
+        },
+        {
+         "name": "ty",
+         "status": "ok",
+         "seconds": 1.1
+        },
+        {
+         "name": "schema-drift",
+         "status": "ok",
+         "seconds": 0.6
+        }
+       ],
+       "processes": {
+        "left_running": [],
+        "unstopped": [],
+        "exit_code": 0
+       },
+       "source_digest_before": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "source_digest_after": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "conditions": {
+        "measured_at": "2026-12-04T01:04:25+09:00",
+        "git_head": "862c93421e9978af1154ea227f4fa4dbc9f70cbe",
+        "git_dirty": true,
+        "git_dirty_files": 200,
+        "cpu_count": 18,
+        "workers": 8,
+        "python": "3.12.9",
+        "load_before": [
+         25.68,
+         29.25,
+         24.27
+        ],
+        "load_after": [
+         24.42,
+         28.93,
+         24.19
+        ]
+       },
+       "cache_growth_bytes": {
+        "console/node_modules/.vitest-cache": 0,
+        "console/node_modules/.vite": 0,
+        "console/dist": 0,
+        ".mypy_cache": 0,
+        ".ruff_cache": 0,
+        ".pytest_cache": 0,
+        ".hypothesis": 0
+       }
+      },
+      {
+       "name": "console-check",
+       "command": "python -m mlops_factory.cli.main console-check",
+       "task": null,
+       "status": "ok",
+       "exit_code": 0,
+       "timed_out": false,
+       "interrupted": false,
+       "reason": null,
+       "timeout_seconds": 7200.0,
+       "wall_seconds": 102.238,
+       "elapsed_seconds": 102.238,
+       "tests": null,
+       "tier_test_seconds": null,
+       "substeps": [
+        {
+         "name": "typecheck",
+         "status": "ok",
+         "seconds": 6.1
+        },
+        {
+         "name": "lint",
+         "status": "ok",
+         "seconds": 22.0
+        },
+        {
+         "name": "test",
+         "status": "ok",
+         "seconds": 70.8
+        },
+        {
+         "name": "build",
+         "status": "ok",
+         "seconds": 0.5
+        },
+        {
+         "name": "check:api",
+         "status": "ok",
+         "seconds": 2.1
+        },
+        {
+         "name": "dist",
+         "status": "ok",
+         "seconds": 0.1
+        }
+       ],
+       "processes": {
+        "left_running": [],
+        "unstopped": [],
+        "exit_code": 0
+       },
+       "source_digest_before": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "source_digest_after": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "conditions": {
+        "measured_at": "2026-12-04T01:04:28+09:00",
+        "git_head": "862c93421e9978af1154ea227f4fa4dbc9f70cbe",
+        "git_dirty": true,
+        "git_dirty_files": 200,
+        "cpu_count": 18,
+        "workers": null,
+        "python": "3.12.9",
+        "load_before": [
+         24.42,
+         28.93,
+         24.19
+        ],
+        "load_after": [
+         17.06,
+         25.02,
+         23.18
+        ]
+       },
+       "cache_growth_bytes": {
+        "console/node_modules/.vitest-cache": 0,
+        "console/node_modules/.vite": -2,
+        "console/dist": 0,
+        ".mypy_cache": 0,
+        ".ruff_cache": 0,
+        ".pytest_cache": 0,
+        ".hypothesis": 0
+       }
+      },
+      {
+       "name": "regression-pytest",
+       "command": "python -m pytest -q -p mlops_factory.harness.pytest_report -m 'not network and not real_claude and not isolated' -n 8 tests '--junitxml=<tmp>/regression-junit.xml'",
+       "task": "T13",
+       "status": "ok",
+       "exit_code": 0,
+       "timed_out": false,
+       "interrupted": false,
+       "reason": null,
+       "timeout_seconds": 7200.0,
+       "wall_seconds": 1898.57,
+       "elapsed_seconds": 1898.57,
+       "tests": {
+        "passed": 10098,
+        "warnings": 32
+       },
+       "tier_test_seconds": {
+        "integration": {
+         "tests": 2751,
+         "seconds": 8352.104
+        },
+        "property": {
+         "tests": 24,
+         "seconds": 7.255
+        },
+        "scenarios": {
+         "tests": 87,
+         "seconds": 500.354
+        },
+        "security": {
+         "tests": 411,
+         "seconds": 665.421
+        },
+        "unit": {
+         "tests": 6825,
+         "seconds": 5460.251
+        }
+       },
+       "substeps": [],
+       "processes": {
+        "left_running": [],
+        "unstopped": [],
+        "exit_code": 0
+       },
+       "source_digest_before": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "source_digest_after": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "conditions": {
+        "measured_at": "2026-12-04T01:06:11+09:00",
+        "git_head": "862c93421e9978af1154ea227f4fa4dbc9f70cbe",
+        "git_dirty": true,
+        "git_dirty_files": 200,
+        "cpu_count": 18,
+        "workers": 8,
+        "python": "3.12.9",
+        "load_before": [
+         17.06,
+         25.02,
+         23.18
+        ],
+        "load_after": [
+         19.19,
+         21.0,
+         19.08
+        ]
+       },
+       "cache_growth_bytes": {
+        "console/node_modules/.vitest-cache": 0,
+        "console/node_modules/.vite": -38,
+        "console/dist": 0,
+        ".mypy_cache": 0,
+        ".ruff_cache": 0,
+        ".pytest_cache": 0,
+        ".hypothesis": 0
+       }
+      },
+      {
+       "name": "factory-check",
+       "command": "python -m mlops_factory.cli.main check --workers 8",
+       "task": null,
+       "status": "failed",
+       "exit_code": 1,
+       "timed_out": false,
+       "interrupted": false,
+       "reason": "nonzero_exit",
+       "timeout_seconds": 7200.0,
+       "wall_seconds": null,
+       "elapsed_seconds": 776.993,
+       "tests": null,
+       "tier_test_seconds": null,
+       "substeps": [
+        {
+         "name": "ruff-format",
+         "status": "ok",
+         "seconds": 0.1
+        },
+        {
+         "name": "ruff-lint",
+         "status": "ok",
+         "seconds": 0.0
+        },
+        {
+         "name": "ty",
+         "status": "ok",
+         "seconds": 3.1
+        },
+        {
+         "name": "schema-drift",
+         "status": "ok",
+         "seconds": 0.5
+        },
+        {
+         "name": "pytest-fast",
+         "status": "failed",
+         "seconds": 771.4
+        }
+       ],
+       "processes": {
+        "left_running": [],
+        "unstopped": [],
+        "exit_code": 1
+       },
+       "source_digest_before": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "source_digest_after": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "conditions": {
+        "measured_at": "2026-12-04T01:37:51+09:00",
+        "git_head": "862c93421e9978af1154ea227f4fa4dbc9f70cbe",
+        "git_dirty": true,
+        "git_dirty_files": 200,
+        "cpu_count": 18,
+        "workers": 8,
+        "python": "3.12.9",
+        "load_before": [
+         19.19,
+         21.0,
+         19.08
+        ],
+        "load_after": [
+         21.36,
+         21.0,
+         19.72
+        ]
+       },
+       "cache_growth_bytes": {
+        "console/node_modules/.vitest-cache": 0,
+        "console/node_modules/.vite": 16,
+        "console/dist": 0,
+        ".mypy_cache": 0,
+        ".ruff_cache": 0,
+        ".pytest_cache": 0,
+        ".hypothesis": 5723
+       }
+      },
+      {
+       "name": "screen-task-pytest",
+       "command": "python -m pytest -q -p mlops_factory.harness.pytest_report -m 'not network and not real_claude and not isolated' -n 4 tests/unit/test_y36_inference_supplement.py tests/unit/test_y02_readmodels.py tests/unit/test_y04_views.py tests/unit/test_y13_glossary_sources.py tests/unit/test_y13_info_chips.py tests/unit/test_y14_project_scope.py tests/unit/test_y17_chart_placement.py tests/unit/test_y18_resource_links.py tests/unit/test_y19_getting_started.py tests/unit/test_y26_view_texts.py tests/unit/test_y27_getting_started_i18n.py tests/unit/test_y27_glossary_en.py tests/unit/test_y29_view_texts.py tests/unit/test_k07_m9_docs.py",
+       "task": "Y36",
+       "status": "ok",
+       "exit_code": 0,
+       "timed_out": false,
+       "interrupted": false,
+       "reason": null,
+       "timeout_seconds": 7200.0,
+       "wall_seconds": 240.639,
+       "elapsed_seconds": 240.639,
+       "tests": {
+        "passed": 873
+       },
+       "tier_test_seconds": null,
+       "substeps": [],
+       "processes": {
+        "left_running": [],
+        "unstopped": [],
+        "exit_code": 0
+       },
+       "source_digest_before": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "source_digest_after": "sha256:43cf1cabb68dd8b5acda932dbdc84b15dd80af473c5cad2db61626fd0268a8c1",
+       "conditions": {
+        "measured_at": "2026-12-04T01:50:49+09:00",
+        "git_head": "862c93421e9978af1154ea227f4fa4dbc9f70cbe",
+        "git_dirty": true,
+        "git_dirty_files": 200,
+        "cpu_count": 18,
+        "workers": 4,
+        "python": "3.12.9",
+        "load_before": [
+         21.36,
+         21.0,
+         19.72
+        ],
+        "load_after": [
+         17.53,
+         17.06,
+         18.13
+        ]
+       },
+       "cache_growth_bytes": {
+        "console/node_modules/.vitest-cache": 0,
+        "console/node_modules/.vite": -45,
+        "console/dist": 0,
+        ".mypy_cache": 0,
+        ".ruff_cache": 0,
+        ".pytest_cache": 0,
+        ".hypothesis": 0
+       }
+      }
+     ]
+    }
+   ],
+   "change_impact": null
   }
  }
 }
@@ -925,3 +1464,13 @@ ADR-0078の目標との比較（判定は`after`の値で行い、`baseline`と�
 ## 変更の後の所見
 
 この欄は手で書く。目標との比較を測った後に、届かなかった目標を含めて、事実を書く。
+
+2026-12-04に記録した（`after`の実行`20261204T010425-31012606`、T13の完了の直後）。
+
+- **T13の検証**は通過した（`tasks/evidence/T13.json`。pytestは全層で2,013.9秒、`factory check --static`を含む）。上の表の値は、その後の別の1回の測定である。
+- **測定の条件が同じでない**：`after`の負荷（1分のload average）は17〜25で、`baseline`の4〜6より高い（別のprojectの処理が同じMacで動いていた）。差は負荷の差を含み、改善の量として読まない。
+- **全件回帰の壁時計**：`regression-pytest`＋`factory check --static`は1,901.0秒（31.7分）で、目標の40分以下に入った（1回の測定）。`regression-pytest`だけでは基準値より159.1秒長いが、試験は9,302件から10,098件に増え、負荷も高い。短くなった主な理由は、全件回帰から`factory check`のpytest（基準値798.2秒）を外したことである（同じ試験を2回実行していた。I05）。
+- **画面taskのfeature verifyのpytest**：240.6秒で、目標の150秒には届かなかった。通過の件数が990から873に減ったのは、I03で変異試験を`*_mutations.py`へ移し、画面taskのverifyが選ばなくなったためで、検査が消えたのではない（全件回帰は実行する）。件数が違うので、目標の達成とはしない。
+- **Vitestのcache**：この実行では増えなかった（+0.0 MiB。基準値は+2,712.9 MiB）。件数の差があるので、表は「達成としない」と表示する。
+- **console buildの回数**：この道具では測らない（I02の試験が、1回のpytestの実行で1回であることを確かめる）。
+- **`factory check`（pytestを含む全部）の失敗**：`after`では、I02の入れ子のpytestを起動する試験4件が、試験は全部終えたのに120秒・90秒の内に終了せず失敗した（負荷19〜21）。同じ木で静かでない状態（負荷18〜43）で実行し直すと、それらは通り、M14の作業中のP09の時間の試験3件が失敗した。単独で実行すると、I02の11件は31秒で通る。負荷が高いときに、時間の上限を持つ試験が失敗しうる。これは全件回帰（T13）の検証の外の測定で、T13の証拠は変わらない。P09の試験は、P09の検証の前に負荷に強くする。

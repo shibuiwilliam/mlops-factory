@@ -440,7 +440,7 @@ def _check_key(key: np.ndarray | None, n: int, what: str) -> None:
 
 def _test_data(inputs: FinalInputs) -> TestData:
     """The first read of the test split (after the claim when `inputs.test` is a callable)."""
-    return _validate_test(inputs, inputs.test() if callable(inputs.test) else inputs.test)
+    return _validate_test(inputs, inputs.test if isinstance(inputs.test, TestData) else inputs.test())
 
 
 # ----------------------------------------------------------------------------------------- the metrics

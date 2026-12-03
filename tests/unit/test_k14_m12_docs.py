@@ -461,7 +461,10 @@ def bodies() -> dict[Path, str]:
 
 
 def test_the_console_source_agrees_with_itself_about_the_screens() -> None:
-    assert FACTS["paths"][0] == "/getting-started" and len(FACTS["nav"]) == 18
+    from mlops_factory.console import screens
+
+    declared = [s.path for s in screens.load(screens.disk_reader(ROOT)).screens]
+    assert FACTS["paths"][0] == "/getting-started" and FACTS["paths"] == declared, "nav.ts is the declaration"
     assert set(NEW_PATHS) <= set(FACTS["paths"])
     assert FACTS["en_catalog"] == FACTS["en"], "the English catalog and nav.ts name the screens alike"
     assert FACTS["map"] == FACTS["paths"], (
@@ -649,10 +652,17 @@ def test_selfcheck_the_screen_table_map_and_counts_fail_on_doctored_text() -> No
     row = next(ln for ln in guide.splitlines() if ln.startswith("| クイック（Quick）"))
     assert screen_table_problems(doctored(guide, row + "\n", ""), FACTS)
     assert screen_table_problems(doctored(guide, "| クイック（Quick） |", "| クイック（Runs） |"), FACTS)
-    assert screen_map_problems(doctored(guide, "| 15 | トラッキング |", "| 15 | 追跡 |"), FACTS)
+    tracking = FACTS["paths"].index("/tracking") + 1  # its place in the map, from the navigation
+    assert screen_map_problems(
+        doctored(guide, f"| {tracking} | トラッキング |", f"| {tracking} | 追跡 |"), FACTS
+    )
     assert screen_map_problems(doctored(guide, "`/activity` |\n", "`/activities` |\n"), FACTS)
-    assert count_sentence_problems(doctored(guide, "ナビは 18 項目", "ナビは 13 項目"), advanced, FACTS)
-    assert count_sentence_problems(guide, doctored(advanced, "の 18 画面です", "の 13 画面です"), FACTS)
+    n = len(FACTS["nav"])  # the number the documents state, derived from the navigation (I09)
+    assert count_sentence_problems(doctored(guide, f"ナビは {n} 項目", "ナビは 13 項目"), advanced, FACTS)
+    assert count_sentence_problems(guide, doctored(advanced, f"の {n} 画面です", "の 13 画面です"), FACTS)
+    assert count_sentence_problems(
+        doctored(guide, f"ナビは {n} 項目", f"ナビは {n + 1} 項目"), advanced, FACTS
+    )
     assert advanced_list_problems(doctored(advanced, "評価（Evaluations）、", ""), FACTS)
     swapped = doctored(
         advanced, "クイック（Quick）、トラッキング（Tracking）", "トラッキング（Tracking）、クイック（Quick）"

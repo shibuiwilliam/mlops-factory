@@ -1,0 +1,22 @@
+# Manifest of the synthetic toy plugin (P09, design 19 §4). Data only: the host reads it as TOML and never
+# imports the plugin. `distribution_digest` covers every other field and every file of this directory
+# (see mlops_factory.plugins.manifest); recompute it with `digest_plugin_root` after any change.
+# The plugin is not on the real allow-list (contracts/plugins/allow-list.yaml); tests use their own list.
+schema_version = "factory.plugin-manifest/v1"
+id = "toy-mean"
+version = "0.1.0"
+api_version = 1
+kind = "backend"
+problems = ["regression"]
+formats = ["json"]
+device = "cpu"
+network = false
+deterministic = true
+entry = "toy_mean_backend.py"
+distribution_digest = "sha256:d04d3f3017938af93a1f380b92d3c96dabc10fbb4fe4f294436b616eb65b802f"
+
+[isolation]
+process = "separate"
+max_seconds = 30
+max_output_bytes = 1048576
+env = []

@@ -18,7 +18,7 @@ const ENGLISH_SENTENCE = /[A-Za-z][A-Za-z'’-]*(?:\s+[A-Za-z][A-Za-z'’-]*){2,
 const JAPANESE = /[぀-ヿ㐀-鿿ｦ-ﾟ]/;
 const ATTRIBUTES = ["aria-label", "title", "alt"] as const;
 /**
- * A chip's `aria-label` is the console's word (`説明：` / `Explain: `, message `chip.explain`) followed by the glossary
+ * A chip's `aria-label` is the console's word (the Japanese word or `Explain: `, message `chip.explain`) followed by the glossary
  * TERM, which is an English name by design (ADR-0073/0074: the names of the screens, the CLI and the API). Only the word
  * is console text; the term after it is an identifier, so it is not read as a sentence. Only a label of a chip button is cut.
  */

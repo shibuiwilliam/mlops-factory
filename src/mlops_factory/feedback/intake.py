@@ -98,7 +98,8 @@ class FeedbackIntake:
                 row = self.ledger.conn.execute("SELECT value FROM flags WHERE name='stop'").fetchone()
         except sqlite3.Error:
             return True  # the kill switch cannot be read: treat as stopped (fail closed)
-        return row is not None and row["value"] == "1"
+        stopped: bool = row is not None and row["value"] == "1"
+        return stopped
 
     def submit(self, token: str | None, body: Any, *, channel: Channel = "api") -> AppendResult:
         """Authenticate, authorize and append one submission (FeedbackRefused otherwise)."""
@@ -179,7 +180,7 @@ class FeedbackIntake:
             autonomy = contracts.get("autonomy")
             ctx = PolicyContext(
                 policy=self.policy,
-                autonomy=autonomy,  # type: ignore[arg-type]  # an AutonomyContract (load_case_contracts)
+                autonomy=autonomy,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # an AutonomyContract (load_case_contracts)
                 now=now,
                 token_hashes=self.tokens,
                 contracts=list(contracts.values()),

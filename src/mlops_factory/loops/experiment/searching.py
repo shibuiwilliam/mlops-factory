@@ -17,6 +17,11 @@ A SEARCH loop (`ExperimentConfig.tuning`, `factory tune run`) changes who picks 
 The study never decides to stop: the controller's stop rules (stagnation, the trial cap, wall / CPU /
 USD, the kill switch) are unchanged, and the study's own cap (`profile.max_trials_per_request`) can only
 agree with them. The study is a working store; the ledger (`tuning_trial` events, typed JSON) is the record.
+
+`tuning` is imported where a search runs (`Search.space_of`, `study`, `value`), not when this module is
+imported (P05, ADR-0079): `tuning.space` and `tuning.objective` import `loops.experiment` at module level,
+so a module-level import here closed an import-time cycle between the two packages. Importing this module
+for the contract helpers (`load_experiment_v2`, `point_hypothesis`) no longer loads `tuning` (or Optuna).
 """
 
 from __future__ import annotations
@@ -26,7 +31,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from mlops_factory.contracts.contracts import DataContract, EvaluationContract, ExperimentContractV2
 from mlops_factory.contracts.manifests import Scalar
@@ -34,10 +39,11 @@ from mlops_factory.contracts.registry import load_document
 from mlops_factory.loops.experiment.devcompare import DevTruth
 from mlops_factory.loops.experiment.hypothesis import ExperimentHypothesis
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.tuning.objective import DevOnlyObjective, DevPrediction
-from mlops_factory.tuning.result import ObjectiveResult
-from mlops_factory.tuning.space import SearchSpace, build_space
-from mlops_factory.tuning.study import TuningStudy
+
+if TYPE_CHECKING:
+    from mlops_factory.tuning.result import ObjectiveResult
+    from mlops_factory.tuning.space import SearchSpace
+    from mlops_factory.tuning.study import TuningStudy
 
 TRIALS_PER_RANGE = 3
 """Points drawn from one admitted range before the proposer is asked again (a config can lower or raise it;
@@ -119,6 +125,8 @@ class Search:
 
     def space_of(self, h: ExperimentHypothesis) -> SearchSpace:
         """The study's space of a hypothesis's ranges (the check `scope.check` ran is this build)."""
+        from mlops_factory.tuning.space import build_space
+
         return build_space(
             self.case,
             h.model,
@@ -131,6 +139,8 @@ class Search:
 
     def study(self, space: SearchSpace) -> TuningStudy:
         """The (cached) study of `space` for this request: opened or resumed from the project's DB."""
+        from mlops_factory.tuning.study import TuningStudy
+
         got = self.studies.get(space.digest)
         if got is None:
             got = TuningStudy.open(
@@ -157,6 +167,8 @@ class Search:
     ) -> ObjectiveResult:
         """The dev value of a trial: the evaluator's recomputation from its STORED dev predictions
         (`predictions` is the loop's `{ref, digest}`), refused for anything that touches acceptance data."""
+        from mlops_factory.tuning.objective import DevOnlyObjective, DevPrediction
+
         pred = DevPrediction(ref=str(predictions["ref"]), digest=str(predictions["digest"]))
         objective = DevOnlyObjective(
             paths=self.paths,

@@ -128,7 +128,7 @@ def record_release(
 
     with Ledger(paths.control_db) as led:
         record = ReleaseRecord(
-            case=case,  # type: ignore[arg-type]
+            case=case,  # ty: ignore[invalid-argument-type]
             release_id=release_id or release_id_for(candidate),
             candidate=candidate,
             route_generation=route_generation,

@@ -50,7 +50,7 @@ import contextlib
 import math
 import re
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -217,7 +217,7 @@ def _distributions(family: str) -> dict[str, BaseDistribution]:
 
 
 @contextmanager
-def _storage_guard(why: str) -> Iterator[None]:
+def _storage_guard(why: str) -> Generator[None]:
     """Optuna and SQLAlchemy errors may carry paths or parameters: only a reason code leaves."""
     try:
         yield

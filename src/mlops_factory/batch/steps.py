@@ -52,7 +52,7 @@ import sqlite3
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -151,7 +151,7 @@ _ENV_LOCK = threading.RLock()
 
 
 @contextmanager
-def profile_threads(profile_name: str) -> Iterator[int]:
+def profile_threads(profile_name: str) -> Generator[int]:
     """Run the block with the profile's thread caps: its `thread_env` (what the backends read at load, with
     `FACTORY_PROFILE`), the OpenMP/BLAS pools of the libraries already loaded (threadpoolctl) and torch's
     pool when torch is imported. Everything is restored afterwards. The environment is process-wide, so a

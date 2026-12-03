@@ -1,4 +1,5 @@
-"""Limits every verification report must state (Q04, docs/dev/plan/traceability.md "最終報告に含めるもの").
+"""Limits every verification report must state (Q04, docs/dev/plan/traceability.md, the section on what the
+final report must contain).
 
 A report that lacks one of these is refused by the renderer: a limit is not optional prose that a
 generator may drop when it is inconvenient. The texts are facts about what the checks cannot show.

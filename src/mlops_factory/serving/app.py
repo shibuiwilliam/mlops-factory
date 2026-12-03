@@ -136,7 +136,7 @@ import re
 import threading
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -1192,7 +1192,7 @@ def create_app(
         rt.explainer.bind(predictor.info)  # ValueError: it would explain another candidate
 
     @contextlib.asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         if warm_up:
             rt.task = asyncio.create_task(rt.warm())
         else:

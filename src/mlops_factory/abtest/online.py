@@ -56,7 +56,7 @@ import sqlite3
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -234,12 +234,12 @@ def publish_experiment(
         except OnlineError:
             current = None  # an unreadable document is replaced (the router ignores it anyway)
         doc = ExperimentDoc(
-            case=case,  # type: ignore[arg-type]
+            case=case,  # ty: ignore[invalid-argument-type]
             generation=0 if current is None else current.generation + 1,
             state=state,
             experiment_id=experiment_id,
             plan_digest=plan_digest,
-            arms=tuple(arms),  # type: ignore[arg-type]
+            arms=tuple(arms),
             route_generation=route_generation,
             written_at=datetime.now(UTC),
             stop_kind=stop_kind,
@@ -358,7 +358,7 @@ def control_path(paths: Any) -> Path:
 
 
 @contextlib.contextmanager
-def _ab_store(paths: Any, clock: Callable[[], datetime] | None) -> Iterator[Any]:
+def _ab_store(paths: Any, clock: Callable[[], datetime] | None) -> Generator[Any]:
     from mlops_factory.abtest.store import ABStore
 
     store = ABStore.open(control_path(paths), clock=clock)
@@ -556,7 +556,7 @@ def deactivate(
             plan_digest=current.plan_digest,
             arms=current.arms,
             route_generation=current.route_generation,
-            stop_kind=stop_kind,  # type: ignore[arg-type]
+            stop_kind=stop_kind,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         )
     return Deactivated(stopped, doc, run_stopped)
 
@@ -938,7 +938,7 @@ class RouterExperiments:
         self.doc = doc
 
     @contextlib.contextmanager
-    def _bounded(self) -> Iterator[Any]:
+    def _bounded(self) -> Generator[Any]:
         if self.store is None:
             raise ExperimentUnavailable("the router has no record store for experiments")
         if not self._db_lock.acquire(timeout=self.timeout_s):
@@ -1111,7 +1111,7 @@ class RouterExperiments:
 
         try:
             with self._bounded() as store:
-                return store.assign(applied.digest, subject)  # type: ignore[no-any-return]
+                return store.assign(applied.digest, subject)  # type: ignore[no-any-return]  # ty: ignore[unsound-return]
         except UnknownSubject:
             self.counts["refused_unknown_subject"] += 1
             return None
@@ -1137,9 +1137,9 @@ class RouterExperiments:
                 row = store.connection.execute("SELECT value FROM flags WHERE name='stop'").fetchone()
         except sqlite3.Error as exc:
             raise ExperimentUnavailable(f"the kill switch cannot be read ({type(exc).__name__})") from exc
-        value = row is not None and row[0] == "1"
-        self._kill = (t, value)
-        return value
+        stopped: bool = row is not None and row[0] == "1"
+        self._kill = (t, stopped)
+        return stopped
 
     def snapshot(self) -> dict[str, Any]:
         doc = self.get()

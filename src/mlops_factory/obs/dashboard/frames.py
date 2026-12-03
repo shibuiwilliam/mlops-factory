@@ -204,12 +204,12 @@ def _convert(kind: str, value: object) -> object:
         return hidden(value)
     if kind == "I":
         try:
-            return int(value)  # type: ignore[call-overload]
+            return int(value)  # type: ignore[call-overload]  # ty: ignore[invalid-argument-type]
         except (TypeError, ValueError):
             return None
     if kind == "F":
         try:
-            return float(value)  # type: ignore[arg-type]
+            return float(value)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         except (TypeError, ValueError):
             return None
     return str(value)

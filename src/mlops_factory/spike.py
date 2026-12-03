@@ -71,7 +71,7 @@ def _step_sklearn_skops() -> dict[str, Any]:
 def _step_mlflow_registry() -> dict[str, Any]:
     os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
     import mlflow
-    from mlflow.tracking import MlflowClient
+    from mlflow.tracking.client import MlflowClient
 
     with tempfile.TemporaryDirectory() as d:
         uri = f"sqlite:///{d}/mlflow.db"
@@ -263,7 +263,7 @@ def _parent(steps: list[str], out: Path | None, threads: int) -> int:
         wall = time.perf_counter() - t0
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
         line = next((ln for ln in proc.stdout.splitlines() if ln.startswith("SPIKE_RESULT ")), None)
-        res = (
+        res: dict[str, Any] = (
             json.loads(line[len("SPIKE_RESULT ") :])
             if line
             else {"ok": False, "error": f"exit {proc.returncode}: {proc.stderr[-1500:]}"}
@@ -328,7 +328,8 @@ class SpikeDecision:
 
     @property
     def cited_ids(self) -> list[str]:
-        return _ID_REF.findall(self.evidence)
+        refs: list[str] = _ID_REF.findall(self.evidence)
+        return refs
 
 
 @dataclass
@@ -365,7 +366,8 @@ def _unwrap(cell: str) -> str:
 def _section_key(heading: str) -> str:
     m = re.match(r"^(S[1-5])\b", heading)
     if m:
-        return m.group(1)
+        key: str = m.group(1)
+        return key
     if heading.startswith(M7_DECISION_HEADING):
         return "DECISION"
     if heading.startswith(M7_ENV_HEADING):

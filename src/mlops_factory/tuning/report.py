@@ -535,7 +535,7 @@ def build_search_report(
     )
     final = view.final or {}
     return SearchReport(
-        case=view.case,  # type: ignore[arg-type]
+        case=view.case,  # ty: ignore[invalid-argument-type]
         request=view.request,
         loop=view.loop_id,
         loop_state=view.state,
@@ -791,7 +791,7 @@ def reproduce_records(
     if [r.tuning.trial_number for r in ordered] != list(range(len(ordered))):
         return out("not_reproducible", "the records are not trials 0..n-1 of one study")
     space = SearchSpace(
-        case=case or recs[0].case,  # type: ignore[arg-type]
+        case=case or recs[0].case,  # ty: ignore[invalid-argument-type]
         model=model or "unknown",
         dimensions=dims,
         seeds=tuple(seeds or ()),

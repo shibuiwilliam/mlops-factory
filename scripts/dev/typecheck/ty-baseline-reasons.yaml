@@ -1,0 +1,31 @@
+# Why the files in ty-baseline.json keep their ty diagnostics (I10, ADR-0078 decisions 6-7).
+# tests/unit/test_i10_ty_advisory.py checks that this list names exactly the files of the baseline, that each
+# reason follows from the file's path, and that the baseline equals what ty reports now (no stale entry).
+reasons:
+  pinned: >-
+    byte-pinned: a pipeline stage's code_deps (pipelines/*/pipeline.yaml), an evaluator bundle member
+    (evaluation/bundle.py evaluator_files) or src/mlops_factory/cases/**. Even a comment changes the stage
+    cache keys and the evaluator digest, so the fix waits for M17, which invalidates them on purpose.
+  protected: >-
+    protected path (src/mlops_factory/control/ or evaluation/; CLAUDE.md section 6) whose edit was not
+    approved for I10: fixing it needs a human approval first.
+files:
+  src/mlops_factory/cases/anomaly/candidate.py: [pinned]
+  src/mlops_factory/cases/forecast/candidate.py: [pinned]
+  src/mlops_factory/cases/fraud/candidate.py: [pinned]
+  src/mlops_factory/cases/nlp/candidate.py: [pinned]
+  src/mlops_factory/cases/nlp/encoder.py: [pinned]
+  src/mlops_factory/cases/recommendation/candidate.py: [pinned]
+  src/mlops_factory/cases/vision/candidate.py: [pinned]
+  src/mlops_factory/cases/vision/pipeline.py: [pinned]
+  src/mlops_factory/cases/vision/runtime.py: [pinned]
+  src/mlops_factory/contracts/registry.py: [pinned]
+  src/mlops_factory/control/db.py: [protected]
+  src/mlops_factory/control/ledger.py: [protected]
+  src/mlops_factory/evaluation/bundle.py: [pinned, protected]
+  src/mlops_factory/evaluation/case_adapters.py: [pinned, protected]
+  src/mlops_factory/evaluation/cases.py: [pinned, protected]
+  src/mlops_factory/evaluation/intake.py: [pinned, protected]
+  src/mlops_factory/lineage/docs.py: [pinned]
+  src/mlops_factory/profiles.py: [pinned]
+  src/mlops_factory/tracking/mlflow_adapter.py: [pinned]

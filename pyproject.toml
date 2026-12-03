@@ -39,7 +39,7 @@ dev = [
   "pytest-timeout>=2.3",
   "hypothesis>=6.112",
   "ruff>=0.7",
-  "mypy>=1.13",
+  "ty==1.0.0",  # I10 (ADR-0078): exact pin; a new version changes uv.lock and the stage cache keys
   "pip-audit>=2.7",
   "types-pyyaml>=6.0",
   "types-psutil>=6.0",
@@ -121,18 +121,57 @@ target-version = "py312"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "SIM", "RUF"]
+# ANN001-003 and ANN2xx: annotations required in src (I10, ADR-0078; ANN401 is not selected)
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "SIM", "RUF", "ANN001", "ANN002", "ANN003", "ANN2"]
 ignore = ["S101", "S603", "S607", "S311", "RUF001", "RUF002", "RUF003", "S108", "B008", "RUF012"]  # RUF012: pydantic copies mutable defaults
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "B017"]
 # column names come from fixed allowlists (JOB_FIELDS); all values are bound parameters
 "src/mlops_factory/control/*.py" = ["S608"]
+# the annotation rules cover src only (tests, docs and scripts keep their current style)
+"!src/**" = ["ANN"]
 
-[tool.mypy]
-python_version = "3.12"
-files = ["src"]
-strict = true
-warn_unused_ignores = false
-ignore_missing_imports = true
-plugins = ["pydantic.mypy"]
+[tool.ty]
+# I10/I11 (ADR-0078): ty is the type check of `factory check` and of the development loop (mypy was removed in
+# I11; the loop fails, never skips, when this table is missing). Diagnostics of files that cannot be edited
+# now (byte-pinned stage/evaluator code, protected paths) are in the baseline, each file with its reason in
+# scripts/dev/typecheck/ty-baseline-reasons.yaml; tests/unit/test_i10_ty_advisory.py keeps the two in step.
+baseline = "scripts/dev/typecheck/ty-baseline.json"
+
+[tool.ty.environment]
+python-version = "3.12"
+python = ".venv"
+root = ["src"]
+
+[tool.ty.src]
+include = ["src"]
+
+[tool.ty.analysis]
+allowed-unresolved-imports = ["onnx", "onnx.**"]  # optional, not installed (torch_backend imports it lazily)
+# Libraries without type information (no py.typed, no stubs): read as Any, as mypy's ignore_missing_imports did;
+# ty would infer from their sources and report their dynamic attributes (pandas, pyarrow.compute) as missing.
+replace-imports-with-any = [
+  "pandas",
+  "pandas.**",
+  "pyarrow",
+  "pyarrow.**",
+  "sklearn",
+  "sklearn.**",
+  "onnxruntime",
+  "onnxruntime.**",
+]
+
+[tool.ty.terminal]
+error-on-warning = true
+
+[tool.ty.rules]
+possibly-unresolved-reference = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+missing-type-argument = "error"
+dynamic-function-decorator-return = "error"
+unsound-return = "error"
+redundant-cast = "error"
+unused-ignore-comment = "error"
+unused-type-ignore-comment = "error"

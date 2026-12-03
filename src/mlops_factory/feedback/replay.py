@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -193,8 +193,8 @@ class ReplayDriver:
             feedback_id=feedback_id(case, row, d.version),
             prediction_id=pid,
             label=d.label,
-            unobserved_reason=d.unobserved_reason,  # type: ignore[arg-type]  # validated
-            source=self.source.source,  # type: ignore[arg-type]  # the contract's label source
+            unobserved_reason=d.unobserved_reason,  # ty: ignore[invalid-argument-type]  # validated
+            source=self.source.source,  # ty: ignore[invalid-argument-type]  # the contract's label source
             observed_at=d.at,
             version=d.version,
             corrects=None if d.version == 1 else feedback_id(case, row, d.version - 1),
@@ -208,7 +208,7 @@ class ReplayDriver:
 
 
 @contextmanager
-def serve_candidate(paths: FactoryPaths, candidate: str, clock: VirtualClock) -> Iterator[Predict]:
+def serve_candidate(paths: FactoryPaths, candidate: str, clock: VirtualClock) -> Generator[Predict]:
     """Predictions of a frozen candidate through the real serving app (S01) with durable prediction
     records (S02) whose clock is the virtual clock, in process (an ASGI client, no socket)."""
     from starlette.testclient import TestClient

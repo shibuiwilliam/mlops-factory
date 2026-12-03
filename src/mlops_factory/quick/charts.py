@@ -23,7 +23,7 @@ import io
 import logging
 import math
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -153,11 +153,11 @@ def plan_charts(
         classification = bool(final.class_report or final.confusion)
     if regression:
         res = _residual_quantiles(final)  # empty quantiles: skipped with a reason, like a classification
-        (skipped if isinstance(res, SkippedChart) else specs).append(res)  # type: ignore[arg-type]
+        (skipped if isinstance(res, SkippedChart) else specs).append(res)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     elif classification:
         rows = sorted(final.class_report, key=lambda c: c.index)
         for chart in (_class_precision_recall(rows), _confusion(rows, final.confusion)):
-            (skipped if isinstance(chart, SkippedChart) else specs).append(chart)  # type: ignore[arg-type]
+            (skipped if isinstance(chart, SkippedChart) else specs).append(chart)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     return specs, skipped
 
 
@@ -191,7 +191,7 @@ def _search_progress(final: FinalResult, tune: TuneResult) -> ChartSpec | Skippe
     ]
     if not points:
         return SkippedChart("search_progress", kind, "no_valid_trial_value")
-    values = [float(p.value) for p in points]  # type: ignore[arg-type]
+    values = [float(p.value) for p in points]  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     best: list[float] = []
     for v in values:
         if not best:
@@ -217,7 +217,7 @@ def _feature_importance(final: FinalResult) -> ChartSpec | SkippedChart:
     entries: list[ImportanceEntry] = [e for e in final.importances if _finite(e.importance) is not None]
     if not entries:
         return SkippedChart("feature_importance", kind, "no_importance")
-    entries.sort(key=lambda e: (-float(e.importance or 0.0), e.source.position))  # type: ignore[arg-type]
+    entries.sort(key=lambda e: (-float(e.importance or 0.0), e.source.position))
     top = entries[:MAX_IMPORTANCE_BARS]
     return ChartSpec(
         name="feature_importance",
@@ -227,7 +227,7 @@ def _feature_importance(final: FinalResult) -> ChartSpec | SkippedChart:
         ylabel="source column",
         data={
             "labels": [safe_axis_name(e.source.name, e.source.position) for e in top],
-            "values": [float(e.importance) for e in top],  # type: ignore[arg-type]
+            "values": [float(e.importance) for e in top],  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             "model": "search-stage model, train only",
         },
     )
@@ -296,7 +296,7 @@ def _residual_quantiles(final: FinalResult) -> ChartSpec | SkippedChart:
 
 
 @contextmanager
-def _quiet_matplotlib() -> Iterator[None]:
+def _quiet_matplotlib() -> Generator[None]:
     """matplotlib logs "building the font cache" at WARNING on its first use after a fresh HOME, and an unset
     handler writes it to stderr. The CLI's stderr is a reason code at most (design 18 section 3.4), so the
     library logger is raised to ERROR while a chart is drawn and put back afterwards."""

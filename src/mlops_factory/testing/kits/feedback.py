@@ -13,7 +13,7 @@ only, never performance evidence); nothing here prints a label or an input.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -72,7 +72,7 @@ def replaying(
     source: ReplaySource,
     *,
     arrival_lag: Callable[[ReplayRow, Disclosure], timedelta] | None = None,
-) -> Iterator[tuple[FeedbackLedger, ReplayDriver, VirtualClock]]:
+) -> Generator[tuple[FeedbackLedger, ReplayDriver, VirtualClock]]:
     """A replay of `source` against `p`'s candidate (served in process on a virtual clock)."""
     clock = VirtualClock(min(r.at for r in source.rows))
     with (

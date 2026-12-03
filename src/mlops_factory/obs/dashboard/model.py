@@ -85,7 +85,7 @@ def safe_text(value: object) -> str | None:
 
 def _scalar(v: object) -> str | int | float | bool | None:
     if v is None or isinstance(v, bool | int):
-        return v  # type: ignore[return-value]
+        return v
     if isinstance(v, float):
         return v if math.isfinite(v) else None
     return safe_text(v)

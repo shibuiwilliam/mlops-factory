@@ -32,7 +32,7 @@ import json
 import math
 import os
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -103,7 +103,7 @@ __all__ = [
 
 
 @contextmanager
-def run_lock(paths: QuickPaths) -> Iterator[None]:
+def run_lock(paths: QuickPaths) -> Generator[None]:
     """Hold `.factory/locks/quick-<run id>.lock` (an exclusive, non-blocking `flock`) for the block.
 
     Held by `run`/`--resume` while the run executes and by `quick report` while it rebuilds the report; a
@@ -130,7 +130,7 @@ def run_lock(paths: QuickPaths) -> Iterator[None]:
 
 
 @contextmanager
-def _quiet_tracking() -> Iterator[None]:
+def _quiet_tracking() -> Generator[None]:
     """No progress bar and no INFO log of MLflow on stderr while the record is written (the CLI's stderr is
     one reason code). The levels and the variable are put back afterwards."""
     import logging
@@ -628,7 +628,7 @@ class QuickRun:
 
 
 @contextmanager
-def _thread_limits(n: int) -> Iterator[None]:
+def _thread_limits(n: int) -> Generator[None]:
     from mlops_factory.quick.models import thread_limits
 
     with thread_limits(n):
@@ -636,7 +636,7 @@ def _thread_limits(n: int) -> Iterator[None]:
 
 
 @contextmanager
-def _without_lease_token() -> Iterator[None]:
+def _without_lease_token() -> Generator[None]:
     """The lease token (`FACTORY_EXCLUSIVE_TOKEN`) is out of the environment for the block."""
     from mlops_factory.runtime import exclusive
 
@@ -820,7 +820,7 @@ def _open_store(fpaths: FactoryPaths, run_id: str) -> RunStore:
 
 
 @contextmanager
-def _of_existing_run(run_id: str) -> Iterator[None]:
+def _of_existing_run(run_id: str) -> Generator[None]:
     """A refusal about a run that exists (a broken file, a busy lock) says so: `run_created` is true."""
     try:
         yield

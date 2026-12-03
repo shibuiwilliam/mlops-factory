@@ -127,7 +127,7 @@ def decision_key(report: DriftReport, signal: str) -> str:
 
 
 def flagged(report: DriftReport, kind: str) -> bool:
-    verdict = report.signal(kind).verdict  # type: ignore[arg-type]
+    verdict = report.signal(kind).verdict  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     return verdict == ("failed" if kind in HEALTH_KINDS else "drift")
 
 

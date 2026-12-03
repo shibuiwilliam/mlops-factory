@@ -215,7 +215,7 @@ def writes(paths: list[str]) -> dict[str, str]:
 
 
 def writable_dirs() -> list[str]:
-    out = []
+    out: list[str] = []
     for dirpath, _files in _walk():
         if os.access(dirpath, os.W_OK):
             out.append(dirpath)

@@ -24,7 +24,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -120,9 +120,9 @@ def request_for_case(
         input_digest=input_digest_of(root, spec),
         params_digest=params_digest_of(root, case),
         code_digest=code_digest_of(root, spec, case, profile),
-        profile=profile,  # type: ignore[arg-type]
+        profile=profile,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         attempt=attempt,
-        budget_scopes=budget_scopes or [],  # type: ignore[arg-type]
+        budget_scopes=budget_scopes or [],
         request_id=request_id,
     )
 
@@ -135,8 +135,8 @@ def build_plan(root: Path, req: PipelineRequest) -> PipelinePlan:
         code_digest_of(root, spec, req.case, req.profile),
     )
     return PipelinePlan(
-        order=spec.order(),  # type: ignore[arg-type]
-        depends_on={s.name: list(s.depends_on) for s in spec.stages},  # type: ignore[arg-type,misc]
+        order=spec.order(),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        depends_on={s.name: list(s.depends_on) for s in spec.stages},  # type: ignore[arg-type, misc]  # ty: ignore[invalid-argument-type]
         spec_digest=spec.spec_digest(),
         request_current=current == (req.input_digest, req.params_digest, req.code_digest),
     )
@@ -297,11 +297,12 @@ class ReadOnlyLedger:
         self.conn = conn
 
     def active_stage_jobs(self, operation: str) -> list[sqlite3.Row]:
-        return self.conn.execute(
+        rows: list[sqlite3.Row] = self.conn.execute(
             "SELECT * FROM jobs WHERE operation=? AND state IN ('planned','reserved','running')"
             " ORDER BY created_at",
             (operation,),
         ).fetchall()
+        return rows
 
     def flag(self, name: str) -> str | None:
         row = self.conn.execute("SELECT value FROM flags WHERE name=?", (name,)).fetchone()
@@ -312,7 +313,7 @@ REQUIRED_TABLES = frozenset({"events", "jobs", "outbox", "flags"})
 
 
 @contextmanager
-def open_readonly(db: Path) -> Iterator[ReadOnlyLedger]:
+def open_readonly(db: Path) -> Generator[ReadOnlyLedger]:
     """Open the control database for reading only. Raises sqlite3.Error for an unreadable file and
     LedgerNotMigrated when a table is missing; never creates, migrates or writes."""
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5.0, isolation_level=None)

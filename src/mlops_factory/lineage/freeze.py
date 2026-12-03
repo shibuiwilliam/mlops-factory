@@ -274,7 +274,7 @@ def current_environment(device: str, key_packages: Sequence[str] = KEY_PACKAGES)
         python=platform.python_version(),
         platform=platform.platform(),
         machine=platform.machine(),
-        device=device,  # type: ignore[arg-type]
+        device=device,  # ty: ignore[invalid-argument-type]
         packages=packages,
     )
 
@@ -322,7 +322,7 @@ def check_artifact_file(path: Path, loader: str, allowlist: Sequence[str] = ()) 
         from safetensors import SafetensorError, safe_open
 
         try:
-            with safe_open(str(path), framework="numpy") as f:  # type: ignore[no-untyped-call]
+            with safe_open(str(path), framework="numpy") as f:
                 for key in f.keys():  # noqa: SIM118 - safe_open is not a mapping
                     f.get_tensor(key)
         except (SafetensorError, ValueError, OSError) as exc:
@@ -336,7 +336,7 @@ def check_artifact_file(path: Path, loader: str, allowlist: Sequence[str] = ()) 
         if not zipfile.is_zipfile(path):
             raise FreezeRefused("disallowed_file", f"{name}: not a skops archive")
         try:
-            present = sorted(set(sio.get_untrusted_types(file=path)))
+            present: list[str] = sorted(set(sio.get_untrusted_types(file=path)))
         except (ValueError, KeyError, OSError, zipfile.BadZipFile) as exc:
             raise FreezeRefused("disallowed_file", f"{name}: unreadable skops archive ({exc})") from exc
         denied = [t for t in present if t.startswith(DENIED_TYPE_PREFIXES)]
@@ -580,10 +580,10 @@ def _inference_record(v2: V2Inputs, loaders: Sequence[str]) -> InferenceBackend:
         raise FreezeRefused("backend_mismatch", "; ".join(problems))
     try:
         return InferenceBackend(
-            kind=info.kind,  # type: ignore[arg-type]
+            kind=info.kind,  # ty: ignore[invalid-argument-type]
             library=info.library,
             version=info.version,
-            format=info.format,  # type: ignore[arg-type]
+            format=info.format,  # ty: ignore[invalid-argument-type]
         )
     except ValidationError as exc:
         raise FreezeRefused("backend_mismatch", f"inference backend record invalid: {exc}") from exc
@@ -665,7 +665,7 @@ def pipeline_provenance(root: Path, case: str) -> PipelineProvenance:
             }
         except PipelineSpecError as exc:
             raise FreezeRefused("provenance_mismatch", f"cannot recompute the stage keys: {exc}") from exc
-        if all(records[n] is not None and records[n].key == k for n, k in cand.items()):  # type: ignore[union-attr]
+        if all(records[n] is not None and records[n].key == k for n, k in cand.items()):  # type: ignore[union-attr]  # ty: ignore[missing-union-attribute]
             keys = cand
             break
     if keys is None:
@@ -784,11 +784,11 @@ def freeze(
             present = check_artifact_file(staged, a.loader, a.trusted_types)
             if v2 is None:
                 artifacts.append(
-                    ModelArtifact(path=a.name, digest=got, loader=a.loader, trusted_types=present)  # type: ignore[arg-type]
+                    ModelArtifact(path=a.name, digest=got, loader=a.loader, trusted_types=present)  # ty: ignore[invalid-argument-type]
                 )
             else:
                 artifacts_v2.append(
-                    ModelArtifactV2(path=a.name, digest=got, loader=a.loader, trusted_types=present)  # type: ignore[arg-type]
+                    ModelArtifactV2(path=a.name, digest=got, loader=a.loader, trusted_types=present)  # ty: ignore[invalid-argument-type]
                 )
             files[f"artifacts/{a.name}"] = staged
         _check_all_outputs(paths, outputs)

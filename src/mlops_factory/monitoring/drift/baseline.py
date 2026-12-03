@@ -324,7 +324,7 @@ def build_baseline(
         label_pop = population(label_frame, [config.label], label_edges)
         if predictions_for_concept is not None:
             source = ConceptSource(
-                split=split,  # type: ignore[arg-type]  # checked against ALLOWED_SPLITS above
+                split=split,  # checked against ALLOWED_SPLITS above
                 rows=len(ids),
                 rows_digest=_ids_digest(ids),
                 verified=True,  # the profile rows were checked above
@@ -349,7 +349,7 @@ def build_baseline(
     return Baseline(
         schema_version="factory.monitoring.drift_baseline/v1",
         case=config.case,
-        split=split,  # type: ignore[arg-type]  # checked against ALLOWED_SPLITS above
+        split=split,  # checked against ALLOWED_SPLITS above
         data=digest_json(parts),
         inputs=population(inputs, config.inputs, in_edges),
         outputs=population(outputs, config.outputs, out_edges) if outputs is not None else None,
@@ -392,7 +392,7 @@ def concept_source(
     except AcceptanceRefused as exc:
         raise BaselineError(f"concept reference rows refused: {exc}") from exc
     return ConceptSource(
-        split=split,  # type: ignore[arg-type]  # checked against ALLOWED_SPLITS above
+        split=split,  # checked against ALLOWED_SPLITS above
         rows=len(ids),
         rows_digest=_ids_digest(ids),
         verified=True,

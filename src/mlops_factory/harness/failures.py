@@ -1020,7 +1020,7 @@ def _parametrize(fn: _Fn, aliases: Mapping[str, str]) -> list[tuple[str, list[st
                 and all(isinstance(e, ast.Constant) for e in ids_kw.elts)
             ):
                 return None
-            vals = [(str(e.value), v[1]) for e, v in zip(ids_kw.elts, vals, strict=True)]  # type: ignore[attr-defined]
+            vals = [(str(e.value), v[1]) for e, v in zip(ids_kw.elts, vals, strict=True)]  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         sets.append(vals)
     if not sets:
         return []
@@ -1072,12 +1072,12 @@ def node_problems(root: Path, node: str) -> list[str]:
         if len(same) > 1:
             problems.append(f"{node}: {part} is defined {len(same)} times; only the last one runs")
         target = found[-1]
-        marks += _marks(target.decorator_list, aliases)  # type: ignore[union-attr]
+        marks += _marks(target.decorator_list, aliases)
         if isinstance(target, ast.ClassDef):
             marks += _pytestmark(target.body, aliases)
             scope = target.body
         else:
-            fn = target  # type: ignore[assignment]
+            fn = target
     assert fn is not None
     if not fn.name.startswith("test"):
         problems.append(f"{node}: {fn.name} is not a test function")

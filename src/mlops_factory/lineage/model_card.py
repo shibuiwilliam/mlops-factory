@@ -21,11 +21,12 @@ document byte for byte, its references must be what the trusted side computes no
 (`explain.store.verify_references`) and it must reproduce (`explain.report.reproduces`, remembered per
 process and explainer digest). A report that fails is listed as invalid by digest and none of its values
 is used; reports over the bound are listed as not checked. With nothing attached the section says
-**pending (未計算)** with the command that computes one, and nothing is filled in. The card depends on
-evidence only: no file times, no other candidate's or case's files. Free text of a report (reasons,
-check details, warnings) is copied verbatim into code spans; its limitation texts are copied as they
-are; its numbers appear only in tables. Explanations are diagnostics of the dev sample: not causal, not
-an acceptance criterion, not a basis for decisions about individuals.
+**pending (not computed)** (the card shows the Japanese label, see `explanation_section`) with the command
+that computes one, and nothing is filled in. The card depends on evidence only: no file times, no other
+candidate's or case's files. Free text of a report (reasons, check details, warnings) is copied verbatim
+into code spans; its limitation texts are copied as they are; its numbers appear only in tables.
+Explanations are diagnostics of the dev sample: not causal, not an acceptance criterion, not a basis for
+decisions about individuals.
 
 Parameter search (N03, ADR-0069): when the candidate came out of a search loop (`CardEvidence.search`, the
 `tuning.report.SearchReport` of the loop that froze it), the card adds a "Parameter search" section after
@@ -244,7 +245,7 @@ class ExplanationVerifier:
                 ("sha256:" + f.stem, store.get("sha256:" + f.stem, ExplanationReport))
                 for f in sorted(kind_dir.glob("*.json"))
             ]
-        return [
+        return [  # ty: ignore[invalid-explicit-return]
             (digest, doc)  # type: ignore[misc]
             for digest, doc in documents
             if getattr(doc, "schema_version", None) == EXPLANATION_SCHEMA
@@ -463,13 +464,13 @@ def collect_evidence(
         run_info=tracking.get_run(man.run.mlflow_run_id),
         run_record=runs[0],
         trial=trials[0],
-        business=load("business", BusinessContract),  # type: ignore[arg-type]
-        data=load("data", DataContract),  # type: ignore[arg-type]
-        evaluation_contract=load("evaluation", EvaluationContract),  # type: ignore[arg-type]
+        business=load("business", BusinessContract),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        data=load("data", DataContract),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        evaluation_contract=load("evaluation", EvaluationContract),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         split=split,
         roots=roots,
         evaluation=evaluation,
-        deployment=deployment,  # type: ignore[arg-type]
+        deployment=deployment,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         release=release,
         explanations=(
             (verifier or SHARED_VERIFIER).collect(paths, candidate_digest, documents=documents)
@@ -530,7 +531,8 @@ def verbatim(text: str) -> str:
 
 
 def _backtick_runs(text: str) -> list[str]:
-    runs, current = [], ""
+    runs: list[str] = []
+    current = ""
     for ch in text:
         if ch == "`":
             current += ch
@@ -672,8 +674,9 @@ def _explanation_report_lines(digest: str, r: ExplanationReport) -> list[str]:
 def explanation_section(candidate: str, found: ExplanationSet) -> list[str]:
     """The card's "Explanations" section from the attached reports as checked; only valid ones are used.
 
-    Nothing attached -> pending (未計算). Every valid report is shown (in the set's order) and the most
-    severe status and every warning across them are stated first, so adding reports cannot hide one."""
+    Nothing attached -> a "pending (not computed)" notice (the card shows the Japanese label, below). Every
+    valid report is shown (in the set's order) and the most severe status and every warning across them are
+    stated first, so adding reports cannot hide one."""
     lines = [
         "## Explanations",
         "",

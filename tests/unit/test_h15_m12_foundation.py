@@ -167,7 +167,7 @@ def test_the_adr_keeps_the_human_boundaries() -> None:
         "人の決定",
     ):
         assert key in adr, key
-    # 合格 is named only to forbid it: every line that contains the word also says it is not used
+    # the word for a pass is named only to forbid it: every line that contains it also says it is not used
     lines = [ln for ln in adr.splitlines() if "合格" in ln]
     assert lines
     for ln in lines:

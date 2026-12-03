@@ -290,7 +290,7 @@ def _decide_family(
     alpha = known(thresholds.alpha)
     limits = {"psi": known(thresholds.psi), "js": known(thresholds.js)}
     testable = [t for t in tested if t.p_value is not None]
-    adjusted = adjust_pvalues([t.p_value for t in testable if t.p_value is not None], method)  # type: ignore[arg-type]
+    adjusted = adjust_pvalues([t.p_value for t in testable if t.p_value is not None], method)
     adj_by_id = {id(t): a for t, a in zip(testable, adjusted, strict=True)}
     out: list[FieldResult] = []
     reasons: list[str] = []
@@ -626,7 +626,7 @@ def _distribution_signal(
     if not reasons:
         reasons.append("inconclusive: no testable field")
     return SignalResult(
-        kind=kind,  # type: ignore[arg-type]
+        kind=kind,  # ty: ignore[invalid-argument-type]
         verdict=verdict,
         n_current=n_current,
         fields=fields,
@@ -700,7 +700,7 @@ def _no_labels(kind: str, reason: str, cohort: LabelCohort | None) -> SignalResu
     if cohort is not None and cohort.immature:
         reasons.append(f"{_cnt(cohort.immature)} immature label(s) excluded")
     return SignalResult(
-        kind=kind,  # type: ignore[arg-type]
+        kind=kind,  # ty: ignore[invalid-argument-type]
         verdict="inconclusive",
         n_current=0 if cohort is None else cohort.mature,
         reasons=reasons,
@@ -1047,7 +1047,7 @@ def check(
             rows=window.rows,
             start=window.start,
             end=window.end,
-            split=split,  # type: ignore[arg-type]
+            split=split,
             refs=[WindowSourceRef(kind=r.kind, digest=r.digest, path=r.path) for r in window.refs],
         ),
         labels=None
@@ -1062,7 +1062,7 @@ def check(
         ),
         signals=signals,
         verdict=_overall(signals),
-        quality=quality.signal.verdict,  # type: ignore[arg-type]
+        quality=quality.signal.verdict,  # ty: ignore[invalid-argument-type]
         diagnoses=_diagnoses(by_kind, config, labels),
         simulated=window.simulated,
         created_at=when,

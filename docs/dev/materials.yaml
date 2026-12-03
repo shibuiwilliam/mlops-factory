@@ -37,10 +37,11 @@ rules:
   # ---- shared: product and its configuration
   - {path: "src/**", category: shared, note: 製品コード}
   - {path: "console/**", category: shared, note: 管理コンソールのfrontend（TypeScript。node_modules・distはGit対象外・snapshotから除外。ADR-0071）}
-  - {path: "contracts/**", category: shared, note: ケース契約・policy・schema（保護path）}
+  - {path: "contracts/**", category: shared, note: ケース契約・policy・schema・pluginの許可一覧（保護path）}
   - {path: "pipelines/**", category: shared, note: ケース別のpipeline定義（pipeline.yaml）とparams}
   - {path: "assets/**", category: shared, note: 出典・license・revisionの台帳}
   - {path: "fixtures/**", category: shared, note: 小さな非機密・再生成可能入力（smokeとtestが読む）}
+  - {path: "plugins/**", category: dev, note: 合成のtoy plugin（P09。pluginのhostの試験が使う。製品はimportしない）}
   - {path: "docs/design/**", category: shared, note: 仕様の正本（利用者も開発者も参照する）}
   - {path: "docs/README.md", category: shared, note: どちらを読むかの地図}
   - {path: LICENSE, category: shared, note: ライセンス}

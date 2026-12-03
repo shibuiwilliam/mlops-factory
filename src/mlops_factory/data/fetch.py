@@ -46,6 +46,32 @@ class FetchError(RuntimeError):
     pass
 
 
+# The kind of a failure (P04): every error below is raised as one of these subclasses, with the same message
+# as before, so `except FetchError` callers are unaffected; the local DataSource adapter maps each kind to a
+# port exception (`ports.data_source`) without reading messages.
+class FetchNotFound(FetchError):
+    """The asset is not registered."""
+
+
+class FetchRefused(FetchError):
+    """Outside what the fetcher permits (offline without a verified copy, a URL outside the allow-list or
+    not HTTPS, a body beyond its cap, an unsafe archive member, too many redirects). Nothing was published."""
+
+
+class FetchCorrupt(FetchError):
+    """Bytes differ from their pin or from what was declared (checksum or publisher MD5 mismatch, a truncated
+    body, an extracted member that differs from its pin or is missing). Nothing corrupt was published."""
+
+
+class FetchUnavailable(FetchError):
+    """The source could not be read: an HTTP error status, a redirect without a location, or a transport or
+    file-system error."""
+
+
+class FetchStopped(FetchUnavailable):
+    """The caller's `should_stop` said stop: the asset was not published (no manifest, no lock written)."""
+
+
 @dataclass(frozen=True)
 class FileSpec:
     url: str
@@ -67,7 +93,7 @@ class AssetSpec:
 
 def load_assets(root: Path) -> tuple[list[str], dict[str, AssetSpec]]:
     data = yaml.safe_load((root / "assets/assets.yaml").read_text())
-    out = {}
+    out: dict[str, AssetSpec] = {}
     for aid, a in data["datasets"].items():
         files = tuple(
             FileSpec(
@@ -100,11 +126,11 @@ def _check_url(url: str, allowed: list[str], *, allow_loopback: bool) -> None:
     host = (parts.hostname or "").lower()
     loopback = host in ("127.0.0.1", "localhost", "::1")
     if loopback and not allow_loopback:
-        raise FetchError(f"loopback URL not allowed: {url}")
+        raise FetchRefused(f"loopback URL not allowed: {url}")
     if not loopback and parts.scheme != "https":
-        raise FetchError(f"HTTPS required: {url}")
+        raise FetchRefused(f"HTTPS required: {url}")
     if host not in allowed and not (loopback and allow_loopback):
-        raise FetchError(f"host not in allowlist: {host}")
+        raise FetchRefused(f"host not in allowlist: {host}")
 
 
 def download(
@@ -132,38 +158,38 @@ def download(
                 if resp.status_code in (301, 302, 303, 307, 308):
                     loc = resp.headers.get("location")
                     if not loc:
-                        raise FetchError("redirect without Location")
+                        raise FetchUnavailable("redirect without Location")
                     hops.append(current)
                     current = urljoin(current, loc)
                     continue
                 if resp.status_code != 200:
-                    raise FetchError(f"HTTP {resp.status_code} for {current}")
+                    raise FetchUnavailable(f"HTTP {resp.status_code} for {current}")
                 declared = resp.headers.get("content-length")
                 if declared is not None and int(declared) > max_bytes:
-                    raise FetchError(f"declared size {declared} exceeds cap {max_bytes}")
+                    raise FetchRefused(f"declared size {declared} exceeds cap {max_bytes}")
                 sha, md5, n = hashlib.sha256(), hashlib.md5(usedforsecurity=False), 0
                 with partial.open("wb") as fh:
                     for chunk in resp.iter_bytes(CHUNK):
                         n += len(chunk)
                         if n > max_bytes:
-                            raise FetchError(f"download exceeds cap {max_bytes}")
+                            raise FetchRefused(f"download exceeds cap {max_bytes}")
                         sha.update(chunk)
                         md5.update(chunk)
                         fh.write(chunk)
                     fh.flush()
                     os.fsync(fh.fileno())
                 if declared is not None and int(declared) != n:
-                    raise FetchError(f"truncated download: {n} of {declared} bytes")
+                    raise FetchCorrupt(f"truncated download: {n} of {declared} bytes")
                 digest = "sha256:" + sha.hexdigest()
                 if expected_sha256 is not None and digest != expected_sha256:
-                    raise FetchError(f"checksum mismatch: {digest} != pinned {expected_sha256}")
+                    raise FetchCorrupt(f"checksum mismatch: {digest} != pinned {expected_sha256}")
                 if publisher_md5 is not None and md5.hexdigest() != publisher_md5:
-                    raise FetchError(f"publisher MD5 mismatch: {md5.hexdigest()} != {publisher_md5}")
+                    raise FetchCorrupt(f"publisher MD5 mismatch: {md5.hexdigest()} != {publisher_md5}")
                 os.replace(partial, dest)
                 return {"digest": digest, "bytes": n, "final_url": current, "hops": hops}
-        raise FetchError("too many redirects")
+        raise FetchRefused("too many redirects")
     except (httpx.HTTPError, OSError) as exc:
-        raise FetchError(f"{type(exc).__name__}: {exc}") from exc
+        raise FetchUnavailable(f"{type(exc).__name__}: {exc}") from exc
     finally:
         partial.unlink(missing_ok=True)
         client.close()
@@ -185,18 +211,18 @@ def safe_extract(
             name = info.filename
             p = PurePosixPath(name)
             if p.is_absolute() or ".." in p.parts or name.startswith(("/", "\\")) or "\\" in name:
-                raise FetchError(f"unsafe path in archive: {name!r}")
+                raise FetchRefused(f"unsafe path in archive: {name!r}")
             if stat.S_ISLNK(info.external_attr >> 16):
-                raise FetchError(f"symlink in archive: {name!r}")
+                raise FetchRefused(f"symlink in archive: {name!r}")
         for m in members:
             found = infos.get(m)
             if found is None:
-                raise FetchError(f"expected member {m!r} missing from {archive.name}")
+                raise FetchCorrupt(f"expected member {m!r} missing from {archive.name}")
             info = found
             if info.file_size > MAX_MEMBER_BYTES:
-                raise FetchError(f"member {m!r} too large ({info.file_size})")
+                raise FetchRefused(f"member {m!r} too large ({info.file_size})")
             if info.compress_size and info.file_size / max(info.compress_size, 1) > MAX_RATIO:
-                raise FetchError(f"member {m!r} has a suspicious compression ratio")
+                raise FetchRefused(f"member {m!r} has a suspicious compression ratio")
             target = out_dir / PurePosixPath(m).name
             tmp = target.with_name(target.name + ".partial")
             sha, n = hashlib.sha256(), 0
@@ -205,13 +231,13 @@ def safe_extract(
                     n += len(chunk)
                     if n > info.file_size or n > MAX_MEMBER_BYTES:
                         tmp.unlink(missing_ok=True)
-                        raise FetchError(f"member {m!r} expands beyond its declared size")
+                        raise FetchRefused(f"member {m!r} expands beyond its declared size")
                     sha.update(chunk)
                     dst.write(chunk)
             digest = "sha256:" + sha.hexdigest()
             if pinned.get(m) not in (None, digest):
                 tmp.unlink(missing_ok=True)
-                raise FetchError(f"extracted {m} differs from pinned digest")
+                raise FetchCorrupt(f"extracted {m} differs from pinned digest")
             os.replace(tmp, target)
             result[m] = {"digest": "sha256:" + sha.hexdigest(), "bytes": n, "path": target.name}
     return result
@@ -247,12 +273,22 @@ def fetch_asset(
     allow_loopback: bool = False,
     spec_override: tuple[list[str], dict[str, AssetSpec]] | None = None,
     client_factory: Callable[[], httpx.Client] | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> tuple[DataManifest, str]:
-    """Fetch (or verify) one asset. Returns (manifest, "cached" | "downloaded")."""
+    """Fetch (or verify) one asset. Returns (manifest, "cached" | "downloaded").
+
+    `should_stop` (P04; None: never) is asked after each file is downloaded, after each extraction and right
+    before the manifest and the lock are written; when it says stop, `FetchStopped` is raised and neither is
+    written (files already published stay, each verified)."""
+
+    def check_stop() -> None:
+        if should_stop is not None and should_stop():
+            raise FetchStopped(f"{asset_id}: the fetch was stopped before it was published")
+
     paths = FactoryPaths(root).ensure()
     allowed, specs = spec_override or load_assets(root)
     if asset_id not in specs:
-        raise FetchError(f"unknown asset {asset_id!r}")
+        raise FetchNotFound(f"unknown asset {asset_id!r}")
     spec = specs[asset_id]
     cached = verify_local(paths, asset_id)
     lock = load_lock(root)
@@ -261,7 +297,7 @@ def fetch_asset(
     ):
         return cached, "cached"
     if offline:
-        raise FetchError(f"{asset_id}: no verified local copy and offline mode is on")
+        raise FetchRefused(f"{asset_id}: no verified local copy and offline mode is on")
     base = asset_dir(paths, asset_id)
     entries: list[FileEntry] = []
     retrieved = datetime.now(UTC)
@@ -281,6 +317,7 @@ def fetch_asset(
         lock["files"][key] = info["digest"]
         entries.append(FileEntry(path=f.name, digest=info["digest"], bytes=info["bytes"]))
         final_urls.append(info["final_url"])
+        check_stop()
         if f.extract:
             pins = {
                 m: lock["files"][f"{asset_id}/extracted/{PurePosixPath(m).name}"]
@@ -294,11 +331,12 @@ def fetch_asset(
                 entries.append(
                     FileEntry(path=f"extracted/{meta['path']}", digest=meta["digest"], bytes=meta["bytes"])
                 )
+            check_stop()
     man = DataManifest(
         schema_version="factory.manifest.data/v1",
         asset_id=asset_id,
         kind="raw",
-        case=spec.case,  # type: ignore[arg-type]
+        case=spec.case,  # ty: ignore[invalid-argument-type]
         source=SourceRef(
             url=spec.files[0].url, license=spec.license, publisher=spec.publisher, retrieved_at=retrieved
         ),
@@ -312,6 +350,7 @@ def fetch_asset(
     )
     mp = manifest_path(paths, asset_id)
     mp.parent.mkdir(parents=True, exist_ok=True)
+    check_stop()
     mp.write_text(man.model_dump_json(indent=2))
     save_lock(root, lock)
     return man, "downloaded"

@@ -7,6 +7,9 @@ layers:
 1. Types. Payloads are `PayloadModel`s (pydantic, `extra=forbid`, `strict`, inputs hidden in errors)
    whose fields are refs, digests, ints, strictly patterned short identifiers (at most 64 characters, at
    most three word-like tokens), closed-vocabulary codes (`Literal`) and a 40-character `note` code.
+   The base types (`PayloadModel`, `SafeId`, `Note`, `ProfileName`, `word_tokens`) are defined in
+   `contracts.payload_base` (a workflow module declares its payloads without importing this module) and
+   re-exported here as the same objects.
 2. A guard (`ensure_payload_safe` / `ensure_value_safe`) on any JSON-like value: a size cap (64 KiB,
    far under Temporal's limits measured in docs/dev/report/m7-spike.md); only JSON-native exact types
    (a numpy scalar, an enum or a `str` subclass is refused); field names normalised (case, `_`, `-`
@@ -43,7 +46,6 @@ import temporalio.exceptions
 from pydantic import (
     AfterValidator,
     BaseModel,
-    ConfigDict,
     Field,
     StringConstraints,
     TypeAdapter,
@@ -57,6 +59,16 @@ from temporalio.converter import (
 from temporalio.exceptions import ApplicationError
 
 from mlops_factory.contracts.base import Digest
+from mlops_factory.contracts.payload_base import (
+    MAX_NOTE,
+    MAX_VALUE_TOKENS,
+    Note,
+    PayloadModel,
+    ProfileName,
+    SafeId,
+    not_wordlike,
+    word_tokens,
+)
 
 MAX_PAYLOAD_BYTES = 64 * 1024
 MAX_STRING = 128
@@ -67,8 +79,6 @@ MAX_STR_ITEMS = 16
 MAX_DEPTH = 5
 MAX_KEY = 128
 MAX_KEY_TOKENS = 6
-MAX_VALUE_TOKENS = 3
-MAX_NOTE = 40
 MAX_INT = 2**53
 JSON_ENCODING = b"json/plain"
 NULL_ENCODING = b"binary/null"
@@ -99,7 +109,6 @@ UNTYPED_MODEL = "untyped_model"
 
 StageName = Literal["validate", "split", "features", "train", "predict_dev"]
 StatusLiteral = Literal["ran", "hit", "failed", "cancelled"]
-ProfileName = Literal["lite", "standard", "extended"]
 Reason = Literal[
     "executed",
     "cache_hit",
@@ -198,8 +207,6 @@ _HEX_RUN = re.compile(r"(?<!sha256:)(?<![0-9A-Fa-f])[0-9A-Fa-f]{24,}")
 _DIGEST_FULL = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SAFE_KEY = re.compile(r"^[A-Za-z0-9_.\-/:\[\]]+$")
 _SCOPE = re.compile(r"^[a-z]+:[a-z0-9]+(-[a-z0-9]+){0,7}$")
-_NOTE = re.compile(r"^[a-z0-9_.:\-]*$")
-_SEPARATORS = re.compile(r"[^A-Za-z0-9]+")
 
 
 class PayloadRefused(ValueError):
@@ -213,17 +220,6 @@ class PayloadRefused(ValueError):
 
 def _safe_where(where: str) -> str:
     return where if len(where) <= 80 and _SAFE_KEY.match(where.replace("$", "S")) else "$.<key>"
-
-
-def word_tokens(text: str) -> list[str]:
-    """The word-like tokens of an identifier: separator-delimited, purely alphabetic, length >= 3."""
-    return [t for t in _SEPARATORS.split(text) if t.isalpha() and len(t) >= 3]
-
-
-def _not_wordlike(value: str) -> str:
-    if len(word_tokens(value)) > MAX_VALUE_TOKENS:
-        raise ValueError("identifier has word-like structure")
-    return value
 
 
 def _field_forbidden(name: str) -> bool:
@@ -347,12 +343,6 @@ def _walk(value: Any, where: str, depth: int) -> tuple[str | None, str]:
     return TYPE_NOT_ALLOWED, where  # bytes, bytearray, sets, numpy/pandas scalars, objects, ...
 
 
-class PayloadModel(BaseModel):
-    """Base of everything that crosses the workflow/activity boundary."""
-
-    model_config = ConfigDict(extra="forbid", strict=True, frozen=True, hide_input_in_errors=True)
-
-
 M = TypeVar("M", bound=PayloadModel)
 
 
@@ -381,23 +371,16 @@ def safe_validate(model_cls: type[M], data: Mapping[str, Any]) -> M:  # noqa: UP
 
 # ----------------------------------------------------------------------------- models
 
-SafeId = Annotated[
-    str,
-    StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+){0,7}$", max_length=64),
-    AfterValidator(_not_wordlike),
-]
-"""Case, job, request and workflow ids: `[a-z0-9]+(-[a-z0-9]+){0,7}`, at most 64 characters."""
 StageId = Annotated[
     str,
     StringConstraints(pattern=r"^[a-z][a-z0-9]*(_[a-z0-9]+){0,3}$", max_length=32),
-    AfterValidator(_not_wordlike),
+    AfterValidator(not_wordlike),
 ]
 ScopeId = Annotated[
     str,
     StringConstraints(pattern=_SCOPE.pattern, max_length=64),
-    AfterValidator(_not_wordlike),
+    AfterValidator(not_wordlike),
 ]
-Note = Annotated[str, StringConstraints(pattern=_NOTE.pattern, max_length=MAX_NOTE)]
 OutputPath = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.\-/]{1,128}$")]
 QuarantinePath = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.\-/]{1,80}$")]
 
@@ -671,10 +654,15 @@ def guarded_data_converter() -> DataConverter:
 
 __all__ = [
     "KNOWN_CODES",
+    "MAX_NOTE",
     "MAX_PAYLOAD_BYTES",
+    "MAX_VALUE_TOKENS",
     "GuardedPayloadConverter",
+    "Note",
     "PayloadModel",
     "PayloadRefused",
+    "ProfileName",
+    "SafeId",
     "ScrubbingFailureConverter",
     "StageHeartbeat",
     "StageRequest",

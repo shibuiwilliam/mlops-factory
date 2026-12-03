@@ -158,7 +158,10 @@ class ExperimentDiff:
     @property
     def codes(self) -> tuple[str, ...]:
         """The violation codes (`[code]` of each violation), in order."""
-        return tuple(m.group(1) for v in self.violations if (m := re.search(r"\[([a-z_]+)\]", v)))
+        codes: tuple[str, ...] = tuple(
+            m.group(1) for v in self.violations if (m := re.search(r"\[([a-z_]+)\]", v))
+        )
+        return codes
 
     def as_dict(self) -> dict[str, Any]:
         return {

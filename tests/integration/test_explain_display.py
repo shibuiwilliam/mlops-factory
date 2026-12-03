@@ -302,7 +302,7 @@ def test_model_card_explanation_section_comes_from_the_report(w: ApprovalWorld) 
     v = ExplanationVerifier()
     assert reports_dir(paths) == paths.reports / "explanations"
 
-    # nothing attached: pending (未計算) with the command, nothing filled in
+    # nothing attached: the pending (not computed) notice in Japanese, with the command, nothing filled in
     bare = card_of(w, c, verifier=v)
     sec = section(bare)
     assert "**pending (未計算): no explanation report is attached to this candidate.**" in sec

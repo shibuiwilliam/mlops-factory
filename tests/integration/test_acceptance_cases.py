@@ -1863,7 +1863,7 @@ def test_evaluator_digest_covers_the_case_interfaces(tmp_path: Path, monkeypatch
 
 
 # ============================================================================ review regressions (G04)
-# Independent review of G04 (ADR-0035「レビューでの修正」): each test reproduces one finding.
+# Independent review of G04 (ADR-0035, the fixes from the review): each test reproduces one finding.
 
 
 def _zero_forecast(_man: Any, _paths: FactoryPaths) -> Model:

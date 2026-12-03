@@ -1,6 +1,6 @@
 /**
- * What the glossary holds (ADR-0073 decision 1, ADR-0074 decision 2). Every entry says what a term MEANS (意味, `meaning`),
- * how to READ it (見方, `reading`) and what to be CAREFUL about (注意, `caution`), and names the design document and the
+ * What the glossary holds (ADR-0073 decision 1, ADR-0074 decision 2). Every entry says what a term MEANS (`meaning`),
+ * how to READ it (`reading`) and what to be CAREFUL about (`caution`), and names the design document and the
  * heading it comes from. There are two glossaries, Japanese (`entries/*.json`) and English (`entries/en/*.json`), with
  * exactly the same ids; the English entries do not repeat the source (it is the Japanese entry's, shared). An entry
  * describes; it never decides: no cause, no pass or fail, no advice to deploy (the same stance as

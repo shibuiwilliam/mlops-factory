@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 import signal
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from types import FrameType
 from typing import TYPE_CHECKING, Any
@@ -57,7 +57,7 @@ def _ignore(signum: int, frame: FrameType | None) -> None:
 
 
 @contextmanager
-def _graceful_signals() -> Iterator[None]:
+def _graceful_signals() -> Generator[None]:
     previous = {sig: signal.signal(sig, _ignore) for sig in (signal.SIGINT, signal.SIGTERM)}
     try:
         yield

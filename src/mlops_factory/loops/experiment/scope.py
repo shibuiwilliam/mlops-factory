@@ -130,7 +130,7 @@ TUNABLES: dict[str, tuple[Tunable, ...]] = {
         Tunable("train.hgb.class_weight", "hgb", FR_CLASS_WEIGHT, "choice", choices=("balanced",)),
         Tunable("train.logreg.class_weight", "logreg", FR_CLASS_WEIGHT, "choice", choices=("balanced",)),
         # M02: the boosters' class weight (`scale_pos_weight` = n_neg / n_pos). Their hyperparameters
-        # (allowed_changes of experiment.v2: "XGBoostのハイパーパラメータ" / "LightGBMのハイパーパラメータ",
+        # (allowed_changes of experiment.v2: the XGBoost and the LightGBM hyperparameters,
         # bounds = tabular/params.py) join when the loop reads the v2 contract (N02): a v1 contract does not
         # allow them, and every entry here must be allowed by the v1 contract the loop reads today.
         Tunable("train.xgboost.class_weight", "xgboost", FR_CLASS_WEIGHT, "choice", choices=("balanced",)),

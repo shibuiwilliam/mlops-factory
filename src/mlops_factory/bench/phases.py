@@ -156,7 +156,8 @@ class StartedProcess:
                 with contextlib.suppress(ProcessLookupError, PermissionError):
                     os.killpg(self.proc.pid, signal.SIGKILL)
                 self.proc.wait(30)
-        return self.proc.returncode
+        code: int | None = self.proc.returncode
+        return code
 
 
 def _get(client: httpx.Client, url: str) -> tuple[int, Any]:
@@ -239,6 +240,7 @@ def warm_predict(
         for i in range(warmup + n):
             body = bodies[i % len(bodies)]
             t0 = time.perf_counter()
+            key = ""  # always set below: by the except clause, or from the status
             try:
                 r = client.post(url, content=body, headers={"content-type": "application/json"})
                 status: int | None = r.status_code
@@ -287,7 +289,7 @@ class RssSampler:
         self.client_peak = 0
 
     def _procs(self) -> Sequence[Proc]:
-        return self._source() if callable(self._source) else self._source
+        return self._source() if callable(self._source) else self._source  # ty: ignore[invalid-explicit-return]
 
     def sample(self) -> int:
         seen: dict[int, tuple[str, int]] = {}

@@ -216,7 +216,8 @@ def dummy_check(
 
 def _deletion_masks(game: Game, order: Sequence[int]) -> list[int]:
     """Coalitions after replacing the first 1..k-1 units of `order`."""
-    masks, m = [], game.full
+    masks: list[int] = []
+    m = game.full
     for u in list(order)[:-1]:
         m &= ~(1 << int(u))
         masks.append(m)
@@ -301,7 +302,7 @@ def deletion_check(
     }[status]
     return CheckResult(
         name="deletion",
-        status=status,  # type: ignore[arg-type]
+        status=status,  # ty: ignore[invalid-argument-type]
         value=iv.value,
         threshold=0.0,
         ci_low=iv.low,
@@ -384,7 +385,7 @@ def randomization_check(
         status, text = "inconclusive", "the rank correlation with the scrambled-output control is uncertain"
     return CheckResult(
         name="model_randomization",
-        status=status,  # type: ignore[arg-type]
+        status=status,
         value=iv.value,
         threshold=limit,
         ci_low=iv.low,

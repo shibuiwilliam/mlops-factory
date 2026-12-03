@@ -1,6 +1,6 @@
 import type { scope as english } from "../en/scope";
 
-/** The Japanese words of the Project and Model of the console (Y25). A Project is a case: プロジェクト. The keys are exactly those of English. */
+/** The Japanese words of the Project and Model of the console (Y25). A Project is a case, written as the katakana loanword. The keys are exactly those of English. */
 export const scope: Record<keyof typeof english, string> = {
   "scope.bar.aria": "プロジェクトとモデル",
   "scope.bar.project": "プロジェクト",

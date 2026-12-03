@@ -172,7 +172,7 @@ def _provenance(ctx: Context, key: str) -> tuple[str, str, bool]:
 
 def _attempts(ctx: Context, key: str) -> list[tuple[int, str, float | None, str | None]]:
     """(attempt, status, recorded epoch, error code) of every answered attempt of a key (record 0)."""
-    out = []
+    out: list[tuple[int, str, float | None, str | None]] = []
     for r in ctx.snap.conn.execute(
         "SELECT attempt, status, event_json FROM prediction_events WHERE idempotency_key=? AND record_index=0"
         " ORDER BY attempt",
@@ -182,7 +182,8 @@ def _attempts(ctx: Context, key: str) -> list[tuple[int, str, float | None, str 
             ev = json.loads(r["event_json"])
         except (TypeError, ValueError):
             ev = {}
-        output = ev.get("output") if isinstance(ev.get("output"), dict) else {}
+        raw = ev.get("output")
+        output: dict[str, Any] = raw if isinstance(raw, dict) else {}
         error = output.get("error") if r["status"] != "ok" else None
         out.append((int(r["attempt"]), str(r["status"]), epoch(ev.get("recorded_at")), error))
     return out
@@ -811,9 +812,9 @@ def _incidents(
     found: list[dict[str, Any]] = []
     srcs: list[str] = []
     seen_named: set[str] = set()
-    for lid in ops.loops(led, case):  # type: ignore[arg-type]
+    for lid in ops.loops(led, case):  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         try:
-            view = ops.fold(led, lid)  # type: ignore[arg-type]
+            view = ops.fold(led, lid)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         except Exception as exc:  # noqa: BLE001 - reported, the other loops are still read
             ctx.problems.append(f"ops_loop_unreadable: {lid}: {type(exc).__name__}")
             continue

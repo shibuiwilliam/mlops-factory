@@ -245,7 +245,8 @@ def bind_after_claim(root: Path, agent_id: str, command: str) -> str | None:
     m, o = CLAIM_COMMAND.search(command), OWNER_ARG.search(command)
     if m is None or o is None:
         return None
-    task_id, owner = m.group(1), o.group(1)
+    task_id: str = m.group(1)
+    owner: str = o.group(1)
     path = claims_dir(root) / f"{task_id}.json"
     try:
         record = json.loads(path.read_text())

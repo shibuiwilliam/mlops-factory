@@ -620,7 +620,7 @@ def _json_records(data: bytes) -> list[Any]:
             "invalid_input", "the input is not strict UTF-8 JSON (or nests too deeply)"
         ) from exc
     _bounded_json(doc)
-    return [doc] if isinstance(doc, dict) else doc  # type: ignore[no-any-return]
+    return [doc] if isinstance(doc, dict) else doc
 
 
 def _parquet_records(data: bytes, max_records: int) -> list[Any]:

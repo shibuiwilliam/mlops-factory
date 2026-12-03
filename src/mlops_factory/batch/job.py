@@ -48,7 +48,7 @@ import re
 import sqlite3
 import time
 import uuid
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -484,7 +484,7 @@ class BatchStore:
         return datetime.fromtimestamp(self.clock(), UTC).isoformat().replace("+00:00", "Z")
 
     @contextmanager
-    def _tx(self) -> Iterator[sqlite3.Connection]:
+    def _tx(self) -> Generator[sqlite3.Connection]:
         conn = self.conn
         conn.execute("BEGIN IMMEDIATE")
         try:
@@ -876,7 +876,7 @@ class BatchStore:
     # ------------------------------------------------------------------ reconciliation support
 
     @contextmanager
-    def locked(self) -> Iterator[sqlite3.Connection]:
+    def locked(self) -> Generator[sqlite3.Connection]:
         """The ledger write lock (an IMMEDIATE transaction) around a reconciliation: no runner can
         commit a state change of any job meanwhile."""
         with self._tx() as conn:

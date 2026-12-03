@@ -162,7 +162,7 @@ async function show(c: Case, locale: Locale) {
 }
 
 /**
- * The label of an explanation chip ("説明：<the term>") is the chip's (InfoChip and the glossary, other tasks): it holds the
+ * The label of an explanation chip (the Japanese word of message `chip.explain`, then the term) is the chip's (InfoChip and the glossary, other tasks): it holds the
  * glossary's term, which may be an English phrase. It is not text of the parts under test.
  */
 const withoutChipLabels = (texts: string[]): string[] => texts.filter((text) => !text.startsWith("説明："));

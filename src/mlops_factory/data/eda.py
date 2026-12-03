@@ -276,7 +276,7 @@ def run_eda(
         "recommendation": _recommendation,
         "nlp": _nlp,
     }.get(case)
-    body = _vision(data) if case == "vision" else fn(data, contract)  # type: ignore[misc]
+    body = _vision(data) if case == "vision" else fn(data, contract)  # type: ignore[misc]  # ty: ignore[not-callable]
     report = {"schema_version": "factory.eda/v1", "case": case, "splits": list(splits), "sections": body}
     out_dir = paths.reports / "eda" / case
     out_dir.mkdir(parents=True, exist_ok=True)

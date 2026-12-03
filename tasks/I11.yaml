@@ -5,7 +5,7 @@ title: 型検査のゲートをtyへ切り替え、mypyを外す
 milestone: M13
 depends_on:
 - I10
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

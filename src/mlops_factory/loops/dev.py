@@ -334,7 +334,8 @@ class DevLoop:
     # ------------------------------------------------------------------ selection & creation
 
     def selection_problems(self) -> list[str]:
-        spec, out = self.spec, []
+        spec = self.spec
+        out: list[str] = []
         if spec.status == "done":
             out.append(f"already_done: {spec.id}")
         tasks = all_tasks(self.root)

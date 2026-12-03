@@ -305,7 +305,7 @@ def build_snapshot(
         schema_version="factory.manifest.data/v1",
         asset_id=f"{case}-feedback-{file_digest.removeprefix('sha256:')[:16]}",
         kind="labels_original" if sources <= {"original", "synthetic_truth"} else "labels_review",
-        case=case,  # type: ignore[arg-type]  # validated (CaseId)
+        case=case,  # ty: ignore[invalid-argument-type]  # validated (CaseId)
         source=SourceRef(
             url=f"feedback://{case}/ledger",
             license="project-internal (labels recorded by the feedback ledger)",

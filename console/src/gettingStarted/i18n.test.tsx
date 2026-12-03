@@ -110,7 +110,7 @@ describe("Getting Started in two languages (Y27)", () => {
       expect(screen.getByRole("heading", { name: title, level: 3 }), title).toBeTruthy();
     }
     expect(page().textContent).toContain("ログインはありません。");
-    // The label of a chip is "説明：" + the glossary's English name of the term, and that name is an identifier by design
+    // The label of a chip is the Japanese word of message `chip.explain` + the glossary's English name of the term, and that name is an identifier by design
     // (the same in both languages, as in the CLI and the API): it is taken out of the label, and the label is checked below.
     const withoutNames = (texts: string[]) => texts.filter((t) => !chipLabels("ja").has(t));
     expect(withoutNames(englishSentences(page()))).toEqual([]);

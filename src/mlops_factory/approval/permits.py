@@ -313,7 +313,8 @@ class PermitStore:
 
     def stopped(self) -> bool:
         r = self.conn.execute("SELECT value FROM flags WHERE name=?", (STOP_FLAG,)).fetchone()
-        return r is not None and r["value"] == "1"
+        stopped: bool = r is not None and r["value"] == "1"
+        return stopped
 
     # -- integrity
 
@@ -704,10 +705,10 @@ class PermitDesk:
                 self._refuse(Forbidden, "settings_refused", reasons, actor=actor, case=case, detail=ask)
             try:
                 new = StandingSettings(
-                    case=case,  # type: ignore[arg-type]
+                    case=case,  # ty: ignore[invalid-argument-type]
                     default_expiry_hours=default_expiry_hours,
                     max_expiry_hours=max_expiry_hours,
-                    allowed_environments=list(allowed_environments),  # type: ignore[arg-type]
+                    allowed_environments=list(allowed_environments),  # ty: ignore[invalid-argument-type]
                     decided_by=approver,
                     decided_at=self.now(),
                     autonomy_contract=autonomy.content_digest(),

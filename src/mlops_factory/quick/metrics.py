@@ -448,7 +448,7 @@ def paired_differences(
         if delta.ok and delta.low is not None and delta.high is not None:
             lo, hi = delta.low, delta.high
         out[name] = PairedDifference(
-            baseline=name,  # type: ignore[arg-type]
+            baseline=name,  # ty: ignore[invalid-argument-type]
             diff=point,
             lo=lo,
             hi=hi,

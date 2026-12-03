@@ -60,11 +60,12 @@ from mlops_factory.contracts.base import (
     PosInt,
     Probability,
 )
+from mlops_factory.contracts.explanation_base import FiniteFloat as FiniteFloat  # re-exported
+from mlops_factory.contracts.explanation_base import MethodRef as MethodRef  # re-exported
 
 REPORT_SCHEMA = "factory.explanation.report/v1"
 LOCAL_SCHEMA = "factory.explanation.local/v1"
 
-FiniteFloat = Annotated[float, Field(allow_inf_nan=False)]
 Status = Literal["faithful", "unfaithful", "inconclusive"]
 CheckStatus = Literal["pass", "fail", "inconclusive", "not_applicable"]
 CheckName = Literal["completeness", "dummy", "deletion", "model_randomization", "stability", "sample"]
@@ -112,14 +113,6 @@ LIMITATIONS: tuple[str, ...] = (
     "(autonomy contract decision pending, factory_admin); its source digest (the explain package and every "
     "factory module it imports) is recorded so a change is visible as a new version.",
 )
-
-
-class MethodRef(FactoryModel):
-    """One method used, with the parameters that determine its numbers."""
-
-    name: Identifier
-    version: NonEmptyStr
-    params: dict[Identifier, int | float | str] = {}
 
 
 class UnitReference(FactoryModel):
@@ -394,7 +387,7 @@ def check_problems(
         allowed = {DETERMINISM_TOL} | (
             {SEED_STABILITY_BOUND} if shapley_method == "sampled_shapley" else set()
         )
-        if c.value is None or c.threshold not in allowed:
+        if c.value is None or c.threshold is None or c.threshold not in allowed:
             p.append(f"stability: needs a value and a limit in {sorted(allowed)}")
         else:
             if (

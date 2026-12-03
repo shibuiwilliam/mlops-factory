@@ -30,7 +30,7 @@ import sqlite3
 import threading
 import time
 import uuid
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -82,7 +82,7 @@ def _iso(epoch: float) -> str:
 
 
 @contextmanager
-def running(token: str) -> Iterator[None]:
+def running(token: str) -> Generator[None]:
     """Mark the controller holding `token` as running an operation in this process. Leaving the
     block - normally, by an exception or by a simulated crash - ends the mark, so an operation left
     unfinished is seen as abandoned, as after a real crash."""
@@ -235,7 +235,7 @@ class ReleaseStore:
         self.close()
 
     @contextmanager
-    def _tx(self) -> Iterator[sqlite3.Connection]:
+    def _tx(self) -> Generator[sqlite3.Connection]:
         with self._lock, write_tx(self.conn) as conn:
             yield conn
 
@@ -536,7 +536,8 @@ class ReleaseStore:
                 row = self.conn.execute("SELECT value FROM flags WHERE name='stop'").fetchone()
             except sqlite3.OperationalError:
                 return False
-        return row is not None and row["value"] == "1"
+        stopped: bool = row is not None and row["value"] == "1"
+        return stopped
 
     def operation(self, op_id: str) -> Operation | None:
         with self._lock:

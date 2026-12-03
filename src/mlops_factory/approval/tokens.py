@@ -30,7 +30,7 @@ import secrets
 import stat
 import sys
 import warnings
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -400,7 +400,7 @@ def authorize_human(
     refuse_agent_session(paths, operation, subject=subject, environ=environ)
     who: HumanActor | None = None
     try:
-        value = token() if callable(token) else token
+        value = token if token is None or isinstance(token, str) else token()
         os.environ.pop(TOKEN_ENV, None)
         who = _person(paths, value)
         if (problem := _person_problem(paths, operation, who, claimed_actor, claimed_role)) is not None:
@@ -418,7 +418,7 @@ def authorize_human(
 
 
 @contextlib.contextmanager
-def _registry_lock(paths: FactoryPaths) -> Iterator[None]:
+def _registry_lock(paths: FactoryPaths) -> Generator[None]:
     directory = registry_path(paths).parent
     directory.mkdir(parents=True, exist_ok=True)
     fd = os.open(directory / ".actors.lock", os.O_RDWR | os.O_CREAT, 0o600)

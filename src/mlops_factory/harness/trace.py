@@ -203,7 +203,9 @@ _EXIT = re.compile(r"^exit_-?[0-9]{1,4}$")
 _SCENARIO_ID = re.compile(r"^[A-Z][0-9]{2}-S[0-9]{1,3}$")
 _NAME = re.compile(r"^[a-z][a-z0-9_\-]{0,40}$")
 _LINT_RULE = re.compile(r"^(?:[A-Z]{1,4}[0-9]{1,4}|syntax)$")
-_MYPY_CODE = re.compile(r"^[a-z][a-z0-9\-]{1,40}$")
+# a type-check rule code: ty's rule names (the longest in ty 1.0.0 has 50 characters) and mypy's error codes
+# of traces recorded before I11 (ADR-0078); the development loop cuts a code at 64 characters
+_TYPE_RULE = re.compile(r"^[a-z][a-z0-9\-]{1,63}$")
 _SEG = r"\.?[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)*"
 _PATH = re.compile(rf"^(?:{_SEG}/)*{_SEG}$")
 _NODE = re.compile(
@@ -251,6 +253,12 @@ _node = _rx(_NODE)
 _unspecified = _vocab({"unspecified"})
 _exit = _rx(_EXIT)
 _lint_tail: list[list[Matcher]] = [[_exit], [_unspecified]]
+# the type check (kind `ty`, and `mypy`, the contract-v1 word of the same kind): a rule on a path, an exit
+# code, or `no_config` (the project has no type-check configuration: a failure, never a skip; I11)
+_type_check: list[list[Matcher]] = [
+    [_path, _rx(_TYPE_RULE)],
+    [lambda p: _exit(p) or p in {"unspecified", "no_config"}],
+]
 # the shapes each item prefix may take (alternatives by number of parts after the prefix)
 SHAPES: dict[str, list[list[Matcher]]] = {
     "scenario": [
@@ -275,7 +283,8 @@ SHAPES: dict[str, list[list[Matcher]]] = {
     "claude": [[_vocab(CLAUDE_ERRORS | {"unspecified"})]],
     "ruff-lint": [[_path, _rx(_LINT_RULE)], *_lint_tail],
     "ruff-format": [[_path], *_lint_tail],
-    "mypy": [[_path, _rx(_MYPY_CODE)], *_lint_tail],
+    "ty": _type_check,
+    "mypy": _type_check,
     "pytest": _lint_tail,
     "fast": [[_unspecified]],
     "diff": [[_unspecified]],
@@ -300,9 +309,15 @@ def item(value: object) -> str:
     prefix = PHRASES.get(parts[0], parts[0])
     rest = [PHRASES.get(p, p) for p in parts[1:]]
     rest = [f"exit_{m.group(1)}" if (m := _EXIT_PHRASE.match(p)) else p for p in rest]
-    shape = next((sh for sh in SHAPES.get(prefix, []) if len(sh) == len(rest)), None)
-    if shape is None:
+    sized = [sh for sh in SHAPES.get(prefix, []) if len(sh) == len(rest)]
+    if not sized:
         return _hash(s)
+    # the first alternative every part fits, else the first of that size (its misfits get digested); before
+    # the I11 review only the first was tried, so `ruff-format:exit 1` (a path shape first) lost its exit code
+    shape = next(
+        (sh for sh in sized if all(_HASHED.match(p) or ok(p) for p, ok in zip(rest, sh, strict=True))),
+        sized[0],
+    )
     kept = [p if (_HASHED.match(p) or ok(p)) else _hash(p) for p, ok in zip(rest, shape, strict=True)]
     out = ":".join([prefix, *kept])
     if not re.match(ITEM_PATTERN, out) or len(out) > MAX_ITEM_CHARS:
@@ -441,7 +456,8 @@ class TraceBuilder:
             self.dropped[what] = self.dropped.get(what, 0) + n
 
     def _seq(self) -> int:
-        return (self.spans[-1]["seq"] + 1) if self.spans else 0
+        seq: int = (self.spans[-1]["seq"] + 1) if self.spans else 0
+        return seq
 
     def span(
         self,

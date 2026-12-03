@@ -7,7 +7,7 @@ depends_on:
 - I06
 - I07
 - I09
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

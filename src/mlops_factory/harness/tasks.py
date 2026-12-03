@@ -21,6 +21,8 @@ import sys
 import tempfile
 import time
 import uuid
+from collections.abc import Generator
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -155,7 +157,7 @@ def select_targets(root: Path, spec: TaskSpec, name: str, args: list[str]) -> tu
 
 def planned_tasks(root: Path) -> list[tuple[str, str, str]]:
     """(id, title, milestone file) parsed from docs/dev/plan/m*.md headings."""
-    rows = []
+    rows: list[tuple[str, str, str]] = []
     # numeric order (m2 before m10); the pattern also matches the two-digit milestones (M10 and later)
     plans = [p for p in (root / PLAN_DIR).glob("m[0-9]*.md") if re.fullmatch(r"m[0-9]+\.md", p.name)]
     for md in sorted(plans, key=lambda p: int(p.stem[1:])):
@@ -176,6 +178,35 @@ def child_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     )
     env.update(extra or {})
     return env
+
+
+# Exit code recorded when a check's program cannot be started (not installed, not executable): a failure
+# of that check, never an exception out of the loop or the gate (I11 review).
+NOT_STARTED_EXIT = 127
+
+
+@contextmanager
+def ty_env(extra: dict[str, str] | None = None) -> Generator[dict[str, str]]:
+    """The environment of every ty run: `child_env` without any user- or system-level configuration.
+
+    ty 1.0.0 merges a user configuration (`$XDG_CONFIG_HOME/ty/ty.toml`, default `~/.config/ty/ty.toml`)
+    into the project's, and in project mode it honours the global and system git ignore files
+    (`~/.gitconfig` core.excludesFile, `~/.config/git/ignore`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`).
+    A user's `[rules] all = "ignore"` or an ignored `*.py` there made `ty check` pass a real type error
+    (I11 review, reproduced). So HOME and XDG_CONFIG_HOME are a fresh empty directory, the git
+    configurations are empty, and no `TY_*` variable (TY_CONFIG_FILE selects another configuration) is
+    passed. Probed on macOS: ty does not read `~/Library/Application Support/ty`."""
+    with tempfile.TemporaryDirectory(prefix="factory-ty-home-") as empty:
+        env = {k: v for k, v in child_env(extra).items() if not k.startswith("TY_")}
+        env.update(
+            {
+                "HOME": empty,
+                "XDG_CONFIG_HOME": empty,
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_CONFIG_SYSTEM": os.devnull,
+            }
+        )
+        yield env
 
 
 def _argv(cmd: VerifyCommand, report: Path | None) -> list[str]:
@@ -200,7 +231,10 @@ def _argv(cmd: VerifyCommand, report: Path | None) -> list[str]:
         exe = shutil.which("ruff", path=str(Path(py).parent)) or "ruff"
         return [exe, *cmd.args]
     if cmd.kind == "mypy":
-        return [py, "-m", "mypy", *cmd.args]
+        # `mypy` is contract v1's word for the type-check kind; since I11 (ADR-0078) the type checker is ty
+        # (mypy is no longer a dependency). The args are ty's (`check` is implied).
+        exe = shutil.which("ty", path=str(Path(py).parent)) or "ty"
+        return [exe, "check", *cmd.args]
     return [py, "-m", "mlops_factory.cli.main", *cmd.args]
 
 
@@ -431,10 +465,14 @@ def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyO
                 code, out = 124, f"not started: the verify deadline of {limit}s was reached"
             else:
                 try:
-                    proc = subprocess.run(
-                        argv, cwd=root, env=child_env(), capture_output=True, text=True, timeout=remaining
-                    )
+                    # the `mypy` kind runs ty, which must not read a user-level configuration
+                    with ty_env() if cmd.kind == "mypy" else nullcontext(child_env()) as env:
+                        proc = subprocess.run(
+                            argv, cwd=root, env=env, capture_output=True, text=True, timeout=remaining
+                        )
                     code, out = proc.returncode, proc.stdout + proc.stderr
+                except OSError as exc:  # the program could not be started: a failed command, not a crash
+                    code, out = NOT_STARTED_EXIT, f"not started: {Path(argv[0]).name}: {exc.strerror or exc}"
                 except subprocess.TimeoutExpired as exc:
                     partial = (
                         exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else exc.stdout
@@ -502,8 +540,8 @@ def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyO
             "cpu_seconds": round(after.ru_utime - before.ru_utime + after.ru_stime - before.ru_stime, 3),
             "tests": float(len(outcomes)),
         },
-        status=status,
-        reasons=reasons,  # type: ignore[arg-type]
+        status=status,  # ty: ignore[invalid-argument-type]
+        reasons=reasons,
     )
     path = write_evidence(record, ev_dir)
     write_tolerated_sidecar(path, after_snap)
@@ -619,7 +657,8 @@ def status_markdown(root: Path) -> str:
 
 def topological(tasks: dict[str, TaskSpec], ids: list[str]) -> list[str]:
     """Order `ids` so every dependency inside the set comes first."""
-    wanted, out, seen = set(ids), [], set()
+    wanted, seen = set(ids), set()
+    out: list[str] = []
 
     def visit(t: str) -> None:
         if t in seen or t not in wanted:

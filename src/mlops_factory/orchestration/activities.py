@@ -181,8 +181,8 @@ def _result(req: StageRequest, status: str, reason: str, **kw: Any) -> StageResu
     return StageResult(
         case=req.case,
         stage=req.stage,
-        status=status,  # type: ignore[arg-type]
-        reason=reason,  # type: ignore[arg-type]
+        status=status,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        reason=reason,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         trained=status == "ran" and req.stage == "train",
         note=note,
         **kw,
@@ -313,7 +313,7 @@ def _blocked(req: StageRequest, key: str, miss: str, status: sc.MarkerStatus) ->
         cache_key=key,
         miss_reason=miss,
         job_id=jid,
-        note=note,  # type: ignore[arg-type]
+        note=note,
     )
 
 
@@ -434,7 +434,7 @@ def _execute(
     if not created:
         code = ALREADY_ATTEMPTED if job.state in ("failed", "cancelled") else PREVIOUS_UNRESOLVED
         return _result(
-            req, "failed", code, cache_key=key, miss_reason=miss, job_id=_safe_job_id(job_id),  # type: ignore[arg-type]
+            req, "failed", code, cache_key=key, miss_reason=miss, job_id=_safe_job_id(job_id),
             note=f"attempt_{req.attempt}_{job.state}",
         )  # fmt: skip
     cache.set_marker_job(req.stage, job_id)
@@ -452,7 +452,7 @@ def _execute(
                 reason=f"admission refused: {code_note(str(exc))}", failure_class="policy_denied",
             )  # fmt: skip
             return _result(
-                req, "failed", BUDGET_DENIED, cache_key=key, miss_reason=miss, job_id=job_id,  # type: ignore[arg-type]
+                req, "failed", BUDGET_DENIED, cache_key=key, miss_reason=miss, job_id=job_id,
                 budget="denied", note=str(exc),
             )  # fmt: skip
     ctx.reservation_id = reservation_id
@@ -468,7 +468,7 @@ def _execute(
         ledger.request_cancel(job_id, actor=ACTOR, reason=note)
         state = _close_hold(ledger, budget, reservation_id, held, None, job_id)
         return _result(
-            req, status, code, cache_key=key, miss_reason=miss, job_id=job_id, budget=state, note=note  # type: ignore[arg-type]
+            req, status, code, cache_key=key, miss_reason=miss, job_id=job_id, budget=state, note=note
         )  # fmt: skip
 
     if cancel_event is not None and cancel_event.is_set():
@@ -484,7 +484,7 @@ def _execute(
         )  # fmt: skip
         state = _close_hold(ledger, budget, reservation_id, held, None, job_id)
         return _result(
-            req, "failed", START_FAILED, cache_key=key, miss_reason=miss, job_id=job_id,  # type: ignore[arg-type]
+            req, "failed", START_FAILED, cache_key=key, miss_reason=miss, job_id=job_id,
             budget=state, note=str(exc),
         )  # fmt: skip
     ctx.proc = proc
@@ -527,8 +527,8 @@ def _execute(
                 cache.forget(req.stage)  # the outputs were computed from inputs the key does not describe
                 return _result(
                     req, "ran", INPUTS_CHANGED, cache_key=key, cache="inputs_changed_during_run",
-                    output_digests={}, wall_seconds=wall, peak_rss_mib=rss, miss_reason=miss,  # type: ignore[arg-type]
-                    job_id=job_id, budget=state, note=orphan_note or "params_or_inputs_edited",  # type: ignore[arg-type]
+                    output_digests={}, wall_seconds=wall, peak_rss_mib=rss, miss_reason=miss,
+                    job_id=job_id, budget=state, note=orphan_note or "params_or_inputs_edited",
                 )  # fmt: skip
             try:
                 rec = cache.record(req.stage, key, stage.outputs)
@@ -539,12 +539,12 @@ def _execute(
                 )
                 return _result(
                     req, "failed", CACHE_RECORD_FAILED, cache_key=key, wall_seconds=wall, peak_rss_mib=rss,
-                    miss_reason=miss, job_id=job_id, quarantined=quarantined, budget=state,  # type: ignore[arg-type]
+                    miss_reason=miss, job_id=job_id, quarantined=quarantined, budget=state,
                     note="outputs_not_recordable",
                 )  # fmt: skip
             return _result(
                 req, "ran", EXECUTED, cache_key=key, cache="recorded", output_digests=rec.digests(),
-                wall_seconds=wall, peak_rss_mib=rss, miss_reason=miss, job_id=job_id, budget=state,  # type: ignore[arg-type]
+                wall_seconds=wall, peak_rss_mib=rss, miss_reason=miss, job_id=job_id, budget=state,
                 note=orphan_note,
             )  # fmt: skip
         outcome = Outcome(
@@ -563,8 +563,8 @@ def _execute(
     )
     return _result(
         req, "cancelled" if outcome.state == "cancelled" else "failed", reason_code, cache_key=key,
-        wall_seconds=wall, peak_rss_mib=rss, miss_reason=miss, job_id=job_id, quarantined=quarantined,  # type: ignore[arg-type]
-        budget=state, note=orphan_note or outcome.reason,  # type: ignore[arg-type]
+        wall_seconds=wall, peak_rss_mib=rss, miss_reason=miss, job_id=job_id, quarantined=quarantined,
+        budget=state, note=orphan_note or outcome.reason,
     )  # fmt: skip
 
 
@@ -577,7 +577,7 @@ def run_case_sync(
     for name in spec.order():
         res = run_stage_sync(
             root,
-            StageRequest(case=case, stage=name, attempt=attempt, profile=profile),  # type: ignore[arg-type]
+            StageRequest(case=case, stage=name, attempt=attempt, profile=profile),
             limits=limits,
         )
         results.append(res)

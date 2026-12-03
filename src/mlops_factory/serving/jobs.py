@@ -77,7 +77,7 @@ import sqlite3
 import stat
 import time
 import uuid
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -479,7 +479,7 @@ class JobStore:
             time.sleep(0.05)
 
     @contextlib.contextmanager
-    def _conn(self) -> Iterator[sqlite3.Connection]:
+    def _conn(self) -> Generator[sqlite3.Connection]:
         conn = connect(self.db_path)
         try:
             yield conn
@@ -633,7 +633,7 @@ class JobStore:
                     )
                     _write_private(self._input_path(name), canonical)
                     self._event(conn, job_id, "created", now, n_records=n, digest=digest)
-                    created = _record(self._row(conn, job_id))  # type: ignore[arg-type]
+                    created = _record(self._row(conn, job_id))  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             except BaseException:
                 _remove(self._input_path(name))
                 raise

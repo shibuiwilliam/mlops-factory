@@ -74,8 +74,8 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Generator, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import FrameType
@@ -248,7 +248,8 @@ def http_get_json(port: int, path: str, timeout: float = 2.0) -> tuple[int, Any]
 def kill_switch_active(paths: FactoryPaths) -> bool:
     with Ledger(paths.control_db) as led:
         row = led.conn.execute("SELECT value FROM flags WHERE name=?", (STOP_FLAG,)).fetchone()
-    return row is not None and row["value"] == "1"
+    stopped: bool = row is not None and row["value"] == "1"
+    return stopped
 
 
 def _clip(text: str) -> str:
@@ -650,7 +651,7 @@ class Supervisor:
         self.manifest = RuntimeManifest(
             run_id=self.run_id,
             token=self.token,
-            case=o.case,  # type: ignore[arg-type]
+            case=o.case,  # ty: ignore[invalid-argument-type]
             profile=o.profile,
             state="starting",
             mlflow=o.mlflow,
@@ -916,7 +917,7 @@ class Supervisor:
             )
             allowed, why, digest = self._check_permit(choice)
             if allowed:
-                return Choice(**{**choice.__dict__, "permit_digest": digest}), []
+                return replace(choice, permit_digest=digest), []
             reasons += why
         return None, reasons
 
@@ -1209,7 +1210,7 @@ class Supervisor:
         held: list[str] = []
         for port in ports:
             intent = SlotRecord(
-                case=self.opts.case,  # type: ignore[arg-type]
+                case=self.opts.case,  # ty: ignore[invalid-argument-type]
                 port=port,
                 candidate=candidate,
                 token_env=TOKEN_ENV,
@@ -1334,7 +1335,7 @@ class Supervisor:
                 self.say(f"reconcile: {res.kind} {res.op_id or '-'} -> {res.state}")
 
     @contextlib.contextmanager
-    def _release_lock(self) -> Iterator[None]:
+    def _release_lock(self) -> Generator[None]:
         """S08: while this run serves the case's recorded release (adopts or starts its worker,
         publishes the route, starts the router) it holds the case's release operation (kind
         `reconcile`, by the supervisor): a deploy, rollback or reconcile of another process is

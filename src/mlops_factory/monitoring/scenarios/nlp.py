@@ -136,7 +136,7 @@ def build(paths: FactoryPaths, candidate: str, *, seed: int = 71) -> CaseWorld:
         timeless_scenario(
             scenario_id=sid,
             case=CASE,
-            kind=kind,  # type: ignore[arg-type]
+            kind=kind,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             summary=summary,
             index=i,
             windows=WINDOWS,

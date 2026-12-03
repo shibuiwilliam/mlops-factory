@@ -2,9 +2,9 @@
 
 Design (what the implementation is, from the coverage table and the cards) and measurement (what was
 observed on the Mac: Q03's load and reproduction measurements, Q01's fault tests, Q02's isolation, the
-per-case runs, the Claude spend) are kept in separate parts. A part with no evidence says **未実施**; it
-is never filled in. The report is not rendered at all when a mandatory limit is missing, or when a
-coverage row claims more than its task checks support.
+per-case runs, the Claude spend) are kept in separate parts. A part with no evidence says `NOT_RUN`
+(not run); it is never filled in. The report is not rendered at all when a mandatory limit is missing,
+or when a coverage row claims more than its task checks support.
 
 Evidence files of Q01-Q03 are JSON. Their format is theirs; this renderer shows the file's name and
 SHA-256 and the scalar facts in it (numbers, booleans and short strings under identifier-shaped keys),

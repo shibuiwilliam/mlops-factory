@@ -1,8 +1,12 @@
 """The harness's own checks inside the development loop (H04).
 
 - fast checks, scoped to the change: ruff format and ruff lint on the Python files changed inside
-  the task's allowed paths, and mypy on the changed files under `src/` when the project
-  configures mypy. The whole test suite is not a fast check: it is the milestone's regression
+  the task's allowed paths, and the type check (ty, I11/ADR-0078) on the changed files under `src/`.
+  The type check needs the project's configuration (`[tool.ty]` in pyproject.toml, or ty.toml): when
+  there is none, it FAILS with the item `<check>:no_config` instead of being skipped, so deleting the
+  configuration cannot switch the type check off silently. The kind `mypy` is the type-check kind's
+  word in contract v1 and in harness versions recorded before I11; it runs ty as well (mypy is no
+  longer a dependency). The whole test suite is not a fast check: it is the milestone's regression
   task (ADR-0033), so an unrelated failure elsewhere never blocks a feature task's loop. A
   `pytest` kind exists for a caller that wants a fixed test target as a fast check;
 - the task's target scenarios: `harness.tasks.verify` (H01), whose evidence is re-judged;
@@ -10,7 +14,7 @@
 
 Failures become *items*: check names, exit codes, file paths, lint/type rule codes, scenario ids
 and node ids. Output text is never parsed into items beyond machine-readable fields (ruff's JSON
-`filename`/`code`, `Would reformat:` paths, mypy's `path:line: error: ... [code]` path and code),
+`filename`/`code`, `Would reformat:` paths, ty's concise `path:line:col: error[rule] ...` path and rule),
 so items carry no data, labels or messages. The
 failure signature is the digest of (kind, items) and drives the same-failure rule.
 """
@@ -24,19 +28,26 @@ import subprocess
 import sys
 import time
 import tomllib
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
 from mlops_factory.canonical import digest_json
 from mlops_factory.harness.evidence import EvidenceRecord, judge
-from mlops_factory.harness.tasks import child_env
+from mlops_factory.harness.tasks import NOT_STARTED_EXIT, child_env, ty_env
 from mlops_factory.loops.prompt import safe, safe_node
 from mlops_factory.pathrules import match_any
 from mlops_factory.snapshot import take_snapshot
 
 MAX_ITEMS = 50
-MYPY_ERROR = re.compile(r"^(?P<path>[^:\n]+\.pyi?):\d+(?::\d+)?: error: .*\[(?P<code>[a-z0-9-]+)\]\s*$")
+# ty's concise output: `path:line:col: error[rule] message` (a warning fails too: error-on-warning)
+TY_DIAGNOSTIC = re.compile(r"^(?P<path>[^:\n]+\.pyi?):\d+:\d+: (?:error|warning)\[(?P<code>[a-z0-9-]+)\] ")
+# the longest ty 1.0.0 rule name has 50 characters; a cut code (`~`) would not be a rule code
+TYPE_RULE_CHARS = 64
+TYPE_CHECK_KINDS = frozenset({"ty", "mypy"})
+NO_CONFIG = "no_config"
+NO_CONFIG_EXIT = 2
 
 
 # tests the fast checks never run: real network, real Claude, Docker containers (ADR-0058, ADR-0059)
@@ -70,7 +81,7 @@ class FastCheck:
     """One fast check. `kind` selects a built-in runner; nothing here takes a shell string."""
 
     name: str
-    kind: Literal["ruff-format", "ruff-lint", "mypy", "pytest"]
+    kind: Literal["ruff-format", "ruff-lint", "ty", "mypy", "pytest"]
     args: tuple[str, ...] = ()
 
     def run(self, root: Path, changed_py: list[str], timeout: float) -> CheckResult:
@@ -83,28 +94,35 @@ class FastCheck:
                 argv = [ruff, "format", "--check", "--no-cache", *changed_py]
             else:
                 argv = [ruff, "check", "--no-cache", "--output-format", "json", *changed_py]
-        elif self.kind == "mypy":
+        elif self.kind in TYPE_CHECK_KINDS:
             targets = [p for p in changed_py if p.startswith("src/")]
-            if not targets or not has_mypy_config(root):
+            if not targets:
                 return CheckResult(self.name, False, None, 0.0)
-            argv = [sys.executable, "-m", "mypy", "--no-error-summary", "--show-error-codes", *targets]
+            if not has_type_check_config(root):
+                # a failure, never a skip: removing the configuration must not switch the check off
+                items = [f"{self.name}:{NO_CONFIG}"]
+                return CheckResult(self.name, True, NO_CONFIG_EXIT, time.perf_counter() - t0, items)
+            argv = ty_argv(targets)
         else:
             targets = [a for a in self.args if (root / a).exists()]
             if not targets:
                 return CheckResult(self.name, False, None, 0.0)
             argv = [sys.executable, "-m", "pytest", "-q", "-m", OFFLINE_MARKERS, *targets]
         try:
-            proc = subprocess.run(
-                argv,
-                cwd=root,
-                env=check_env(self.kind),
-                capture_output=True,
-                text=True,
-                timeout=max(timeout, 1.0),
-            )
+            with _environment(self.kind) as env:
+                proc = subprocess.run(
+                    argv,
+                    cwd=root,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=max(timeout, 1.0),
+                )
             code, out = proc.returncode, proc.stdout
         except subprocess.TimeoutExpired:
             code, out = 124, ""
+        except OSError:  # the tool could not be started (e.g. not installed): `<name>:exit 127`, no crash
+            code, out = NOT_STARTED_EXIT, ""
         items = _items(self, root, code, out)
         return CheckResult(self.name, True, code, time.perf_counter() - t0, items)
 
@@ -115,6 +133,11 @@ def check_env(kind: str) -> dict[str, str]:
     blamed on Claude and block the next attempt (ADR-0056). Verify runs (`harness.tasks.verify`) keep
     `child_env`; the loop re-scans after them."""
     return child_env({"PYTHONDONTWRITEBYTECODE": "1"} if kind == "pytest" else None)
+
+
+def _environment(kind: str) -> AbstractContextManager[dict[str, str]]:
+    """ty runs without any user-level configuration (`harness.tasks.ty_env`); the others in `check_env`."""
+    return ty_env() if kind in TYPE_CHECK_KINDS else nullcontext(check_env(kind))
 
 
 def _items(check: FastCheck, root: Path, code: int, out: str) -> list[str]:
@@ -132,11 +155,12 @@ def _items(check: FastCheck, root: Path, code: int, out: str) -> list[str]:
         for line in out.splitlines():
             if line.startswith("Would reformat: "):
                 found.add(f"{check.name}:{safe(line.removeprefix('Would reformat: ').strip())}")
-    elif check.kind == "mypy":
+    elif check.kind in TYPE_CHECK_KINDS:
         for line in out.splitlines():
-            m = MYPY_ERROR.match(line)
+            m = TY_DIAGNOSTIC.match(line)
             if m:
-                found.add(f"{check.name}:{safe(m.group('path'))}:{safe(m.group('code'), 30)}")
+                rel = _rel(root, str(root / m.group("path")))  # ty prints paths relative to the root
+                found.add(f"{check.name}:{safe(rel)}:{safe(m.group('code'), TYPE_RULE_CHARS)}")
     items = sorted(found)[:MAX_ITEMS]
     return items or [f"{check.name}:exit {code}"]
 
@@ -146,14 +170,24 @@ def failure_items(check: FastCheck, root: Path, exit_code: int, output: str) -> 
     return _items(check, root, exit_code, output)
 
 
-def has_mypy_config(root: Path) -> bool:
-    if (root / "mypy.ini").is_file() or (root / ".mypy.ini").is_file():
+def ty_argv(targets: list[str]) -> list[str]:
+    """The type check of the changed files: the project's ty (next to the interpreter), concise output."""
+    ty = shutil.which("ty", path=str(Path(sys.executable).parent)) or "ty"
+    return [ty, "check", "--output-format", "concise", *targets]
+
+
+def has_type_check_config(root: Path) -> bool:
+    """True when the project configures ty: a `ty.toml`, or a `[tool.ty]` table in pyproject.toml.
+
+    An unreadable pyproject.toml is not a configuration (the check then fails, it is not skipped)."""
+    if (root / "ty.toml").is_file():
         return True
     try:
         data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError):
         return False
-    return "mypy" in data.get("tool", {})
+    tool = data.get("tool", {})
+    return isinstance(tool, dict) and isinstance(tool.get("ty"), dict)
 
 
 def _rel(root: Path, filename: str) -> str:
@@ -166,7 +200,7 @@ def _rel(root: Path, filename: str) -> str:
 DEFAULT_FAST_CHECKS: tuple[FastCheck, ...] = (
     FastCheck("ruff-format", "ruff-format"),
     FastCheck("ruff-lint", "ruff-lint"),
-    FastCheck("mypy", "mypy"),
+    FastCheck("ty", "ty"),
 )
 
 

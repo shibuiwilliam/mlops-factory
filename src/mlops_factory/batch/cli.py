@@ -223,7 +223,7 @@ def submit_cmd(
             source=input_path.resolve(),
             chunk_rows=chunk_rows,
             release_id=release_id,
-            profile=profile,  # type: ignore[arg-type]
+            profile=profile,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             task_queue=task_queue or TASK_QUEUE,
             retry_failed=retry_failed,
         )

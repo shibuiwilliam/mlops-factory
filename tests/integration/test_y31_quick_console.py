@@ -8,8 +8,9 @@ project, with its real manifest, report summary and ledger events. The console s
   `summary.json`), not with the code under test: the exact test value, the two verdicts, the counts, the digest of the
   final model, the step states, the experiment name, the commands, the ledger events (the kinds in their order, the ten
   `step_done`, the names of their counts);
-* the verdict is one of the four words, and no response holds a word of a ruling (合格, 不合格, 配備可, 因果, pass,
-  deployable, causal), a category of the data (the table's categories are canaries) or the data's path;
+* the verdict is one of the four words, and no response holds a word of a ruling (`RULING`: pass, fail, deployable
+  and causal in Japanese; pass, deployable and causal in English), a category of the data (the table's categories
+  are canaries) or the data's path;
 * the answers are recorded and the screens are rendered from them by Vitest (`console/src/quickLive.test.tsx`, run with
   `Y31_LIVE_FIXTURES`): the numbers are rounded to three decimals with the exact value in `data-raw`, the datetimes have
   the shape `yyyy-mm-dd hh:mm:ss (zone)`, the screens say dev only, the test split is used once and searched values are

@@ -1063,8 +1063,34 @@ def test_design_18_section_13_and_design_11_state_what_the_code_and_the_files_ha
     assert commands_paragraph_problems(text(DESIGN11), code_facts()) == []
     assert link_problems(text(DESIGN18), DESIGN18.parent) == []
     assert anchor_problems(text(DESIGN18), DESIGN18.parent) == []
-    for task in ("H14", "A01", "A02", "A03", "A04", "A05", "A06", "A07"):
-        assert (ROOT / "tasks/evidence" / f"{task}.json").is_file(), task
+    # the tasks of M11 are read from tasks/*.yaml (I09), not a hand-written list: each done one has evidence
+    from mlops_factory.harness.tasks import all_tasks
+
+    m11 = {t.id: t.status for t in all_tasks(ROOT).values() if t.milestone == "M11"}
+    assert {"H14", "A01", "A07"} <= set(m11), "the tasks design 18 is about are M11's"
+    # design 18 section 13 describes M11 as implemented: every task of M11 is done and has its evidence
+    # (a yaml flipped back to todo is a contradiction of the document, not a reason to skip the evidence)
+    assert m11_state_problems(m11, ROOT / "tasks/evidence") == []
+
+
+def m11_state_problems(states: Mapping[str, str], evidence_dir: Path) -> list[str]:
+    """Each M11 task is done and has an evidence file (design 18 section 13 says M11 is implemented)."""
+    out = [
+        f"{t} is {s}, but design 18 section 13 describes M11 as implemented"
+        for t, s in states.items()
+        if s != "done"
+    ]
+    out += [f"{t} has no evidence file" for t in states if not (evidence_dir / f"{t}.json").is_file()]
+    return out
+
+
+def test_selfcheck_an_m11_task_not_done_or_without_evidence_is_found(tmp_path: Path) -> None:
+    (tmp_path / "A01.json").write_text("{}", encoding="utf-8")
+    assert m11_state_problems({"A01": "done"}, tmp_path) == []
+    assert m11_state_problems({"A01": "todo"}, tmp_path) == [
+        "A01 is todo, but design 18 section 13 describes M11 as implemented"
+    ]
+    assert m11_state_problems({"A01": "done", "A02": "done"}, tmp_path) == ["A02 has no evidence file"]
 
 
 def test_the_exit_codes_the_readme_gives_for_a_stopped_quick_run_are_those_of_the_code() -> None:

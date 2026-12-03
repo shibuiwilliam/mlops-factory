@@ -69,7 +69,7 @@ def _full_fsync(fd: int) -> None:
     only reaches the drive. A filesystem that refuses the call keeps the plain `fsync` that already ran."""
     os.fsync(fd)
     flag = getattr(fcntl, "F_FULLFSYNC", None)
-    if flag is not None:
+    if fcntl is not None and flag is not None:
         with contextlib.suppress(OSError):
             fcntl.fcntl(fd, flag)
 

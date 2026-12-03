@@ -126,7 +126,8 @@ def case_stage_deps(case: str) -> dict[str, tuple[str, ...]]:
 
 def case_param_notes(case: str) -> tuple[str, ...]:
     notes = getattr(_case_package(case), "PARAM_NOTES", None)
-    return tuple(notes) if isinstance(notes, list | tuple) else CASE_PARAM_NOTES.get(case, ())
+    out: tuple[str, ...] = tuple(notes) if isinstance(notes, list | tuple) else CASE_PARAM_NOTES.get(case, ())
+    return out
 
 
 class PipelineBusy(RuntimeError):
@@ -332,12 +333,12 @@ def _stage_activities(root: Path, code_root: Path | None) -> Any:
     class WorkspaceStageActivities(act.StageActivities):
         # (no annotations in the signature: this module postpones their evaluation, and Temporal reads the
         # activity's type hints from the module globals, where these two classes are not imported)
-        async def run_stage(self, req):  # type: ignore[no-untyped-def,override]
+        async def run_stage(self, req):  # type: ignore[no-untyped-def]  # noqa: ANN001, ANN202
             self.child = act.ChildOverride(op, {"positional": [req.stage], "args": {"case": req.case}})
             return await super().run_stage(req)
 
         run_stage.__annotations__ = {"req": StageRequest, "return": StageResult}
-        run_stage = activity.defn(name=act.RUN_STAGE_ACTIVITY)(run_stage)  # type: ignore[assignment]
+        run_stage = activity.defn(name=act.RUN_STAGE_ACTIVITY)(run_stage)
 
     return WorkspaceStageActivities(root)
 

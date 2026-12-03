@@ -1184,28 +1184,19 @@ def test_the_todo_branch_really_applies_when_t07_is_todo(monkeypatch: pytest.Mon
     )
 
 
-# the views of the console, in the order of the navigation (M9 put Getting Started first; M12, ADR-0077,
-# added the last five). A view added, removed, renamed or moved is a change of this list and of the guide.
-CONSOLE_SCREENS = (
-    "Getting Started",
-    "Overview",
-    "Cases",
-    "Models",
-    "Release",
-    "Inference",
-    "Monitoring and review",
-    "Ledger",
-    "Operations",
-    "Pipelines",
-    "Search",
-    "Development",
-    "Inference jobs",
-    "Quick",
-    "Tracking",
-    "Evaluations",
-    "Data & Reports",
-    "Activity",
-)
+def console_screens() -> tuple[str, ...]:
+    """The English labels of the console's navigation, in order, DERIVED from the one declaration of the
+    screens (`console/src/screens.json`, I08; I09 replaced the hand-written list of 18 labels that every new
+    screen had to edit). A view added, removed, renamed or moved changes the declaration, and the guide must
+    follow it (`screen_name_problems`)."""
+    from mlops_factory.console import screens
+
+    return tuple(s.label["en"] for s in screens.load(screens.disk_reader(ROOT)).screens)
+
+
+def screen_name_problems(guide: str, labels: Iterable[str]) -> list[str]:
+    """Every screen of the navigation is named in the console guide."""
+    return [f"console.md does not name the screen {label!r}" for label in labels if label not in guide]
 
 
 # --- the documents agree with the code on the facts the review found wrong or easy to get wrong ---
@@ -1233,9 +1224,9 @@ def test_the_documented_ports_exit_codes_and_node_range_are_the_codes() -> None:
 def test_the_console_screens_and_operations_in_the_guide_are_the_ones_in_the_code() -> None:
     guide = text(GUIDES[0])
     nav = re.findall(r'label: "([^"]+)"', text(ROOT / "console/src/nav.ts"))
-    assert tuple(nav) == CONSOLE_SCREENS and len(nav) == 18
-    for label in nav:
-        assert label in guide, f"console.md does not name the screen {label!r}"
+    declared = console_screens()
+    assert declared and tuple(nav) == declared, "nav.ts is the declaration's navigation (I08 generates it)"
+    assert screen_name_problems(guide, declared) == []
     actions = text(ROOT / "src/mlops_factory/console/actions.py")
     decisions = re.search(r'action: Literal\[((?:"\w+",? ?)+)\]', actions)
     assert decisions and set(re.findall(r"\w+", decisions.group(1))) == {"hold", "reject"}

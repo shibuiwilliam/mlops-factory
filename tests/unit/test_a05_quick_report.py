@@ -372,7 +372,7 @@ def test_s1_no_verdict_pass_fail_or_causal_claim(
             assert word not in text.lower() if word.isascii() else word not in text
         found = re.search(r"\b(pass|passed|fail|failed|success|successful)\b", text, re.IGNORECASE)
         assert found is None, found
-    # 因果 / causal only inside a sentence that denies it
+    # the word for causal (Japanese or English) only inside a sentence that denies it
     for text in _texts(model):
         for sentence in re.split(r"[。.]", text):
             if "因果" in sentence or re.search(r"\bcausal\b", sentence):

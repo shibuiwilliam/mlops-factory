@@ -19,7 +19,7 @@ depends_on:
 - I11
 - K15
 - I12
-status: todo
+status: done
 kind: regression
 owner_role: agent
 allowed_paths: []

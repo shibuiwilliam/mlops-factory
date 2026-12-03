@@ -36,6 +36,7 @@ ROOT_DIRS_ALLOWED = {
     "scripts",
     "docs",
     "console",  # the management console's frontend (M7, ADR-0071)
+    "plugins",  # synthetic toy plugins used by the plugin host's tests (P09, ADR-0079); product never imports
     ".claude",
     ".dvc",
 }

@@ -319,6 +319,7 @@ def nlp_edge_texts() -> list[tuple[str, str]]:
 def make_project(case: str, base: Path) -> Path:
     """The case's temporary project (its testing builder) with the fixture choices above."""
     mod = project_module(case)
+    root: Path
     if case == "forecast":
         root = _forecast_project(base)
     elif case == "recommendation":
@@ -330,7 +331,7 @@ def make_project(case: str, base: Path) -> Path:
         root = mod.make_project(base, extra=nlp_edge_texts())
     else:
         root = mod.make_project(base)
-    return root
+    return Path(root)  # the case modules' `make_project` is reached through an untyped module
 
 
 def _train(case: str, root: Path, store: Any) -> None:

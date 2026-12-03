@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import warnings
 import zlib
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -158,7 +158,7 @@ def derive_seed(seed: int, family: str) -> int:
 
 
 @contextmanager
-def thread_limits(n_jobs: int) -> Iterator[None]:
+def thread_limits(n_jobs: int) -> Generator[None]:
     """Bound the BLAS and OpenMP threads of scikit-learn with `threadpoolctl` when it is importable."""
     try:
         from threadpoolctl import threadpool_limits

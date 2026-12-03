@@ -124,7 +124,7 @@ def test_the_v2_contract_does_not_widen_what_v1_forbids_or_budgets_and_tunes_on_
     v1 = load_document(CONTRACTS / "experiment.yaml", expect=ExperimentContract)
     v2 = load_document(CONTRACTS / "experiment.v2.yaml", expect=ExperimentContractV2)
     assert isinstance(v1, ExperimentContract) and isinstance(v2, ExperimentContractV2)
-    assert v2.forbidden_changes == v1.forbidden_changes  # incl. "受入集合の参照", future values
+    assert v2.forbidden_changes == v1.forbidden_changes  # incl. the acceptance-set reference, future values
     assert "受入集合の参照" in v2.forbidden_changes
     assert (
         v2.budgets == v1.budgets and v2.seeds == v1.seeds and v2.allowed_operations == v1.allowed_operations

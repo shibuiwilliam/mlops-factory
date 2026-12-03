@@ -94,7 +94,7 @@ describe("Y30 charts: the catalog", () => {
         continue;
       }
       if (key === "charts.dimension.release_id") {
-        expect(other, key).toBe("release の ID"); // the loanword release stays English; の keeps the id out of a run of English words (the rendered check)
+        expect(other, key).toBe("release の ID"); // the loanword release stays English; the Japanese particle keeps the id out of a run of English words (the rendered check)
         continue;
       }
       if (key in SAME) {

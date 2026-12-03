@@ -5,14 +5,16 @@ that text, bound to it: `rule_for` refuses (`RuleUnavailable`) when the contract
 text the rule was written for, or is `unknown`, so a changed contract never keeps an old delay
 silently. Cohorts of such a case stay `unknown` (never mature).
 
-| case | contract text (abridged) | delay | basis |
-|---|---|---|---|
-| fraud | 既定7日後に開示。一部は未到着、訂正も注入 | 7 days | contract |
-| forecast | [t,t+1h)の需要はt+1hに確定する | 1 hour after the interval start | contract |
-| recommendation | 購入時点で確定 | 0 (the purchase is the label) | contract |
-| anomaly | 再生時に仮想時計で遅延開示（F01） | 1 day | replay assumption (F01) |
-| vision | 再生時に遅延開示（F01） | 2 hours | replay assumption (F01) |
-| nlp | 再生時に遅延開示（F01） | 6 hours | replay assumption (F01) |
+Per case: the contract text (abridged, in English; the exact texts are the `_Reading` entries below),
+the delay and its basis.
+
+- fraud: "disclosed after 7 days by default; some labels do not arrive, corrections are injected";
+  7 days; contract.
+- forecast: "the demand of [t,t+1h) is final at t+1h"; 1 hour after the interval start; contract.
+- recommendation: "final at the time of purchase"; 0 (the purchase is the label); contract.
+- anomaly: "disclosed late on the virtual clock during replay (F01)"; 1 day; replay assumption (F01).
+- vision: "disclosed late during replay (F01)"; 2 hours; replay assumption (F01).
+- nlp: "disclosed late during replay (F01)"; 6 hours; replay assumption (F01).
 
 The three replay delays are F01's fixed replay values, not a measured or a user's delay.
 

@@ -257,7 +257,7 @@ def add_trial(
         device="cpu",
         profile="lite",
         inputs=TrialInputs(
-            contract_digests=contract_digests(toy.contracts_dir),  # type: ignore[arg-type]
+            contract_digests=contract_digests(toy.contracts_dir),  # ty: ignore[invalid-argument-type]
             source_digest=snap.digest,
             data_manifest=raw_digest,
             split_manifest=split.content_digest(),

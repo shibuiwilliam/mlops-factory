@@ -4,11 +4,11 @@ Pages (read-only, no token): `GET /` lists evaluation reports and permits, `GET 
 shows one review packet: the candidate, the evaluation verdict with aggregate metrics, slice
 verdicts and reasons, the explanations (E03: every valid attached explanation report, bounded and in a
 deterministic order, with the most severe status, including `unfaithful`, and every shortcut warning
-across them first, or "pending (未計算)"; invalid and unchecked reports are listed by digest, never
-used; shown, never a permit condition; checked outside the desk's lock first), the rollback
-target, anything that blocks a permit, and the Model Card. Each rendering is audited as
-`review_presented` with the packet digest, which a permit request must name. Every text is
-HTML-escaped.
+across them first, or a "pending (not computed)" notice (the page shows the Japanese label, see below);
+invalid and unchecked reports are listed by digest, never used; shown, never a permit condition; checked
+outside the desk's lock first), the rollback target, anything that blocks a permit, and the Model Card.
+Each rendering is audited as `review_presented` with the packet digest, which a permit request must name.
+Every text is HTML-escaped.
 
 Operations (operator token required): `POST /permits` (issue), `POST /permits/{id}/revoke`,
 `POST /settings/{case}` (the standing settings). The token comes in `Authorization: Bearer`
@@ -44,7 +44,7 @@ import contextlib
 import html
 import threading
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qsl, quote
 
@@ -482,7 +482,7 @@ def create_app(
     owned_lock = threading.RLock()
 
     @contextlib.asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         try:
             yield
         finally:

@@ -7,7 +7,7 @@
 | 責務 | 採用OSS・ライブラリ | 選定理由・境界 |
 |---|---|---|
 | 環境・CLI | uv、Python、Typer、Pydantic、PyYAMLのsafe loader | lock付きの実行と型付きの境界。YAMLから任意Pythonを復元しない |
-| 品質 | pytest、Hypothesis、Ruff、mypy、pip-audit | 契約、性質、故障回復を機械検査 |
+| 品質 | pytest、Hypothesis、Ruff（注釈の必須を含む）、ty（型検査。M13でmypyから移行し、mypyは依存から外した）、pip-audit | 契約、性質、故障回復を機械検査。型検査の設定が無いことは失敗として扱う |
 | データ | pandas、NumPy、SciPy、PyArrow、openpyxl | CSV/Parquet/小規模XLSX。巨大な追加基盤を要しない |
 | データ・DAGの版管理 | Git、Temporal（workflow・stage cache。DVCは2026-11-21に退役）、ローカルファイル | 入力と依存に基づく工程再実行。stage cacheをバックアップ扱いしない |
 | 表形式ML | scikit-learn、skops | 前処理をPipelineへ含め、CPUで学習可能。永続化の型を明示的に制限 |

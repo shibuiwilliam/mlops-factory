@@ -911,7 +911,7 @@ PASSTHROUGH_ALLOWED = {
     "mlops_factory.batch.limits",
     "mlops_factory.canonical",
     "mlops_factory.contracts.base",
-    "mlops_factory.orchestration.payloads",
+    "mlops_factory.contracts.payload_base",
 }
 
 

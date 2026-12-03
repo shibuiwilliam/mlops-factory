@@ -276,7 +276,9 @@ def listening_addresses(handle: ServerHandle) -> list[tuple[str, int]]:
         except psutil.Error:
             continue
         addrs.extend(
-            (str(c.laddr.ip), int(c.laddr.port)) for c in conns if c.status == psutil.CONN_LISTEN and c.laddr
+            (str(c.laddr.ip), int(c.laddr.port))
+            for c in conns
+            if c.status == psutil.CONN_LISTEN and c.laddr  # ty: ignore[redundant-condition]  # psutil gives an empty tuple for an unbound socket
         )
     return sorted(set(addrs))
 

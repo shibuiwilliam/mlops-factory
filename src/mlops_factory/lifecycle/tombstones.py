@@ -21,9 +21,9 @@ import fcntl
 import json
 import os
 import sqlite3
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -83,7 +83,7 @@ def _lock_path(paths: FactoryPaths) -> Path:
 
 
 @contextmanager
-def _exclusive(paths: FactoryPaths) -> Iterator[None]:
+def _exclusive(paths: FactoryPaths) -> Generator[None]:
     lock = _lock_path(paths)
     lock.parent.mkdir(parents=True, exist_ok=True)
     with lock.open("a") as fh:
@@ -168,7 +168,7 @@ def append(
             prev=prev,
             digest="",
         )
-        ts = Tombstone(**{**draft.__dict__, "digest": digest_json(draft.body())})
+        ts = replace(draft, digest=digest_json(draft.body()))
         path = log_path(paths)
         path.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)

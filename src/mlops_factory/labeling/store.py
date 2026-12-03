@@ -35,7 +35,7 @@ import secrets
 import sqlite3
 import threading
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -161,7 +161,7 @@ class ReviewStore:
         return self.clock().astimezone(UTC)
 
     @contextmanager
-    def tx(self) -> Iterator[sqlite3.Connection]:
+    def tx(self) -> Generator[sqlite3.Connection]:
         with self._lock:
             self.conn.execute("BEGIN IMMEDIATE")
             try:
@@ -183,7 +183,8 @@ class ReviewStore:
                 row = self.conn.execute("SELECT value FROM flags WHERE name='stop'").fetchone()
         except sqlite3.Error:
             return True
-        return row is not None and row["value"] == "1"
+        stopped: bool = row is not None and row["value"] == "1"
+        return stopped
 
     # ------------------------------------------------------------------ the ReviewQueue interface
 
@@ -653,7 +654,11 @@ class ReviewStore:
             row = self.conn.execute(
                 "SELECT * FROM review_decisions WHERE decision_key=?", (decision_key,)
             ).fetchone()
-        return None if row is None else (row["item_id"], row["content_digest"], _decision(row))
+        if row is None:
+            return None
+        item_id: str = row["item_id"]
+        content_digest: str = row["content_digest"]
+        return item_id, content_digest, _decision(row)
 
     # ------------------------------------------------------------------ decision intents
 

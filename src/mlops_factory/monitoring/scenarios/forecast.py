@@ -216,7 +216,7 @@ def _consecutive(
         as_of = _utc(w_end) + rule.delay
         mature, state = rule_maturity(times, rule, as_of)
         steps.append(Step(f"window-{k + 1}", frame, _utc(w_start), _utc(w_end), as_of, mature, state))
-    return Scenario(scenario_id, CASE, kind, summary, tuple(steps))  # type: ignore[arg-type]
+    return Scenario(scenario_id, CASE, kind, summary, tuple(steps))  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 __all__ = ["build"]

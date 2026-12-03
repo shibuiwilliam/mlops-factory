@@ -1,0 +1,90 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "I10",
+  "kind": "verify",
+  "task_spec_digest": "sha256:64017272447cc20608caabc49b34861283b632d8f005d92c6b14c0b17c062f3d",
+  "source_digest": "sha256:87b505e48a17a7337fd1d8a9e137a244e9c217a26fcf4f9aa1d295e0dea21532",
+  "verified_digest": "sha256:39866b42cf2eae685a0d9b4c42918137f4a729d94be1fbf2f5a396237e15d1d6",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:c53343b1468f9b5dd698270c6baf68c77e9629d4b71154e0388f57e4a358202b",
+  "git_head": "862c93421e9978af1154ea227f4fa4dbc9f70cbe",
+  "git_dirty": true,
+  "started_at": "2026-12-03T14:40:20.364027Z",
+  "ended_at": "2026-12-03T14:41:10.810785Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_i10_ty_advisory.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpcumqkzqn/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 49.185,
+      "log_ref": ".factory/evidence/I10/logs/20261203T144020364027-7d4967ac-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "I10-S1",
+      "status": "pass",
+      "tests_matched": 21,
+      "tests_passed": 21,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "I10-S2",
+      "status": "pass",
+      "tests_matched": 21,
+      "tests_passed": 21,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "I10-S3",
+      "status": "pass",
+      "tests_matched": 21,
+      "tests_passed": 21,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "I06": "done",
+    "I07": "done",
+    "I09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 50.207,
+    "cpu_seconds": 40.092,
+    "tests": 21.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_i10_ty_advisory.py"
+      ],
+      "run": [
+        "tests/unit/test_i10_ty_advisory.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/I10/verify-20261203T144110810785Z-415eb9a8.json",
+  "bookkeeping_changed_after_verify": []
+}

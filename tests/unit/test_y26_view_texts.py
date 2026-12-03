@@ -313,7 +313,7 @@ def test_s1_the_scan_test_is_part_of_each_views_test_file() -> None:
 # ----------------------------------------------------------------------------- the wording (standing guards)
 
 FORBIDDEN_JA = ["ステップ", "実行主体", "検索で選", "バージョン", "配備許可"]
-JA_CHAR = "ぁ-ヺー一-鿿"  # the katakana middle dot (・) is a separator, not a letter
+JA_CHAR = "ぁ-ヺー一-鿿"  # the katakana middle dot (U+30FB) is a separator, not a letter
 
 
 @pytest.mark.parametrize(("stem", "prefix"), VIEWS)

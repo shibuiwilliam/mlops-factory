@@ -23,7 +23,7 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 
@@ -761,23 +761,28 @@ def test_a_word_that_is_not_a_state_is_not_read_as_one() -> None:
 
 def test_every_section_has_a_caution_of_its_own() -> None:
     cautions = {k: e["caution"] for k, e in glossary().items() if k.startswith("section.")}
-    assert len(cautions) == 17
-    assert len(set(cautions.values())) == 17, "two sections share a caution"
+    from mlops_factory.console.readmodels import models
+
+    # one entry per section of the read models, derived from the code (I09), not a hand-written count
+    assert set(cautions) == {f"section.{s}" for s in get_args(models.Section)}
+    assert len(set(cautions.values())) == len(cautions), "two sections share a caution"
     assert not [k for k, c in cautions.items() if c.split("、")[-1] == "運用のエラーと品質は別の区分。"]
     assert "A/B" in cautions["section.routes"] and "Blue-Green" in cautions["section.routes"]
     assert "CLI" in cautions["section.permits"] and ":8200" in cautions["section.permits"]
 
 
 def test_a_reason_says_what_to_do_next_or_that_no_step_is_defined() -> None:
+    from mlops_factory.console.readmodels import models
+
     reasons = {k: e["caution"] for k, e in glossary().items() if k.startswith("reason.")}
-    assert len(reasons) == 10
+    assert set(reasons) == {f"reason.{r}" for r in get_args(models.Reason)}  # derived from the code (I09)
     for key, caution in reasons.items():
         assert "次の手：" in caution, key
         step = caution.split("次の手：", 1)[1]
         assert len(step) > 12 and (
             "待つ" in step or "定義" in step or "人が" in step or "要らない" in step
         ), key
-    assert len(set(reasons.values())) == 10
+    assert len(set(reasons.values())) == len(reasons)
 
 
 def test_the_review_and_ab_and_release_entries_follow_the_code() -> None:

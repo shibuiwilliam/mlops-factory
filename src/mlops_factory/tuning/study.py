@@ -46,7 +46,7 @@ import math
 import os
 import re
 import sqlite3
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -665,7 +665,7 @@ class TuningStudy:
 
 
 @contextmanager
-def _locked(lock: FileLock) -> Iterator[None]:
+def _locked(lock: FileLock) -> Generator[None]:
     try:
         with lock:
             yield
@@ -729,7 +729,7 @@ def trial_records(study: TuningStudy) -> list[TrialRecord]:
         sd = t.user_attrs.get(ATTR_PREFIX + "split_digest")
         out.append(
             TrialRecord(
-                case=study.case,  # type: ignore[arg-type]
+                case=study.case,  # ty: ignore[invalid-argument-type]
                 state=state,
                 params={k: t.params[k] for k in study.space.paths if k in t.params},
                 value=float(t.value) if t.state == TrialState.COMPLETE and t.value is not None else None,
@@ -818,7 +818,7 @@ def settle_orphan_trial(
                 state = "running"
             why = t.user_attrs.get(ATTR_PREFIX + "reason")
             return TrialRecord(
-                case=case,  # type: ignore[arg-type]
+                case=case,  # ty: ignore[invalid-argument-type]
                 state=state,
                 params=dict(t.params),
                 value=float(t.value) if t.state == TrialState.COMPLETE and t.value is not None else None,

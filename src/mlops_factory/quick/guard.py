@@ -18,7 +18,7 @@ import math
 import re
 import shutil
 import sqlite3
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -167,7 +167,7 @@ def running_kill_switch(root: Path) -> Callable[[str], None]:
 
 
 @contextmanager
-def acquire(paths: FactoryPaths, run_id: str) -> Iterator[object]:
+def acquire(paths: FactoryPaths, run_id: str) -> Generator[object]:
     """Hold the exclusive `training` lease (`runtime.exclusive.hold`, detail `quick:<run_id>`) for the block.
 
     Another training or load test holding it is `QuickError(lease_busy)`, exit 73.
@@ -215,7 +215,7 @@ def start_run(
     run_id: str | None = None,
     now: datetime | None = None,
     uuid_factory: Callable[[], uuid.UUID] | None = None,
-) -> Iterator[RunSession]:
+) -> Generator[RunSession]:
     """Validate, check the kill switch, take the lease, create the run (design 18 section 3.7).
 
     A refusal raises `QuickError` (with `run_id` and `run_created` set) and never leaves a run directory
@@ -276,7 +276,7 @@ def _catch_up(store: RunStore, emit: Emit, *, started: bool = False, steps: bool
 
 
 @contextmanager
-def start_resume(fpaths: FactoryPaths, run_id: str) -> Iterator[RunSession]:
+def start_resume(fpaths: FactoryPaths, run_id: str) -> Generator[RunSession]:
     """Resume a stored run (design 18 section 5.2.1): `succeeded` returns the stored results (no lease),
     `failed` is `not_resumable`, `stopped` and a crashed `running` run continue from the stored copy of the
     data after the kill switch check and under the lease. An unknown or bad run id is `run_not_found`."""

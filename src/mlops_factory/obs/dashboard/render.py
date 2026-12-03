@@ -5,9 +5,10 @@
   `href`. The only links are anchors inside the page (`#src-...`, `#sec-...`).
 - Every text that comes from a record is HTML-escaped (`html.escape`, quotes too) after `safe_text`
   has replaced anything that is not an identifier by its digest.
-- A value that is not measured is shown by its state label (未計測, 未到着, 未成熟, 被覆不足, 不明,
-  取得不能), never as a number. Simulated rows are in their own tables under a SIMULATED heading and
-  every simulated value carries the badge; estimates carry the 推定 badge.
+- A value that is not measured is shown by its state label (`model.STATE_LABELS`: not measured, not
+  arrived, immature, insufficient coverage, unknown, unavailable), never as a number. Simulated rows are
+  in their own tables under a SIMULATED heading and every simulated value carries the badge; estimates
+  carry the "estimated" badge.
 - Operational errors (5xx, inference errors, timeouts) and model quality (labels, quality on mature
   cohorts, drift) are separate sections with separate family markers (`data-family`).
 - The `native` guarantee scope is shown as a banner at the top of the page.

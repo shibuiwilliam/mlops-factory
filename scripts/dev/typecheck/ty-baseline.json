@@ -1,0 +1,253 @@
+{
+  "version": 0,
+  "files": {
+    "src/mlops_factory/cases/anomaly/candidate.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 51,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/cases/forecast/candidate.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 51,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 39,
+        "endColumn": 48,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/cases/fraud/candidate.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 51,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 39,
+        "endColumn": 48,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/cases/nlp/candidate.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 51,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/cases/nlp/encoder.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 15,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/cases/recommendation/candidate.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 55,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/cases/vision/candidate.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 8,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 51,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/cases/vision/pipeline.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/cases/vision/runtime.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 26,
+        "lineCount": 1
+      },
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 26,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/contracts/registry.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 20,
+        "endColumn": 77,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/control/db.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsound-return",
+        "startColumn": 11,
+        "endColumn": 16,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/control/ledger.py": [
+      {
+        "rule": "unsound-return",
+        "startColumn": 15,
+        "endColumn": 18,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/evaluation/bundle.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 93,
+        "endColumn": 98,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/evaluation/case_adapters.py": [
+      {
+        "rule": "unsound-return",
+        "startColumn": 15,
+        "endColumn": 35,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsound-return",
+        "startColumn": 15,
+        "endColumn": 65,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsound-return",
+        "startColumn": 15,
+        "endColumn": 35,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/evaluation/cases.py": [
+      {
+        "rule": "unsound-return",
+        "startColumn": 15,
+        "endColumn": 57,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/evaluation/intake.py": [
+      {
+        "rule": "unsound-return",
+        "startColumn": 15,
+        "endColumn": 56,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/lineage/docs.py": [
+      {
+        "rule": "unsound-return",
+        "startColumn": 11,
+        "endColumn": 61,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/profiles.py": [
+      {
+        "rule": "unsound-return",
+        "startColumn": 15,
+        "endColumn": 27,
+        "lineCount": 1
+      }
+    ],
+    "src/mlops_factory/tracking/mlflow_adapter.py": [
+      {
+        "rule": "possibly-missing-import",
+        "startColumn": 28,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "possibly-missing-import",
+        "startColumn": 30,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 15,
+        "lineCount": 1
+      },
+      {
+        "rule": "deprecated",
+        "startColumn": 5,
+        "endColumn": 19,
+        "lineCount": 1
+      }
+    ]
+  }
+}

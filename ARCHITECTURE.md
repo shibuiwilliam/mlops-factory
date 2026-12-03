@@ -131,6 +131,7 @@ flowchart TB
 | パッケージ | 役割 | 分類 |
 |---|---|---|
 | `src/mlops_factory/abtest/` | A/B の計画、安定 hash による割付、記録、固定期間の解析（[ADR-0049](docs/dev/adr/0049-ab-design-and-analysis.md)、[ADR-0053](docs/dev/adr/0053-online-ab.md)） | 共有 |
+| `src/mlops_factory/adapters/` | 口（ports）の実装。今のコードを包む local の実装を置く。組み立ては `composition.py` だけが行う（[ADR-0079](docs/dev/adr/0079-ports-adapters-plugins.md)、[設計19](docs/design/19-ports-and-plugins.md)） | 共有 |
 | `src/mlops_factory/approval/` | 人の配備許可（permit）の発行・失効・照合、審査画面（`:8200`）、承認の監査（[ADR-0027](docs/dev/adr/0027-release-permits.md)） | 共有 |
 | `src/mlops_factory/backends/` | 推論 backend（sklearn・xgboost・lightgbm・numpy・torch・onnx）の登録と検査（[ADR-0070](docs/dev/adr/0070-tabular-models-and-serving-backends.md)） | 共有 |
 | `src/mlops_factory/batch/` | バッチ推論。chunk の checkpoint と、原子的な公開（[ADR-0028](docs/dev/adr/0028-batch-inference.md)） | 共有 |
@@ -155,7 +156,9 @@ flowchart TB
 | `src/mlops_factory/obs/` | 観測の補助。読取り専用の集計ダッシュボード（`src/mlops_factory/obs/dashboard/`）と log（[ADR-0057](docs/dev/adr/0057-observability-dashboard.md)） | 共有 |
 | `src/mlops_factory/orchestration/` | Temporal による pipeline、バッチ、非同期推論、探索の workflow と activity（[ADR-0068](docs/dev/adr/0068-temporal-orchestration.md)） | 共有 |
 | `src/mlops_factory/pipelines/` | stage の処理本体と runner。`factory pipeline run` の経路（Temporal が呼ぶ） | 共有 |
+| `src/mlops_factory/plugins/` | plugin の manifest・配布物の digest・人が持つ許可一覧の照合と、別 process での実行（dev だけ。受入評価には使わない。[ADR-0079](docs/dev/adr/0079-ports-adapters-plugins.md)） | 共有 |
 | `src/mlops_factory/policy/` | 操作ポリシーと判定関数（[ADR-0005](docs/dev/adr/0005-operation-policy.md)）。保護 path | 共有 |
+| `src/mlops_factory/ports/` | 外部とつなぐ口の型と約束（Protocol・値の型・例外だけで、実装を持たない。[設計19](docs/design/19-ports-and-plugins.md) §3） | 共有 |
 | `src/mlops_factory/quick/` | Quick modeling（表形式データの dev の評価だけの砂場）。`cli.py`（`factory quick` の 4 つの命令）、`pipeline.py`（10 手順の統合）、`intake.py`（取り込みの安全）、`profile.py`（列の理解と screen）、`split.py`（quick 専用の分割）、`features.py`、`models.py`、`boosters.py`、`metrics.py`、`tune.py`（探索）、`final.py`（test は 1 回）、`record.py`（MLflow と台帳）、`report.py`、`charts.py`、`manifest.py`、`steps.py`（checkpoint と再開）、`guard.py`（排他・kill switch・監査）、`errors.py`、`results.py`、`request.py`、`limits.py`、`ids.py`（いずれも `src/mlops_factory/quick/` の下）。[ADR-0076](docs/dev/adr/0076-quick-modeling.md)、[設計18](docs/design/18-quick-modeling.md) | 共有 |
 | `src/mlops_factory/release/` | Blue-Green の配備。Green の起動と検査、route の切替、drain、rollback、復旧（[ADR-0030](docs/dev/adr/0030-blue-green-release.md)） | 共有 |
 | `src/mlops_factory/report/` | 最終受入の道具。coverage 表、Model Card と Data Card、報告（[ADR-0064](docs/dev/adr/0064-final-acceptance-tooling.md)） | 共有 |
@@ -166,7 +169,7 @@ flowchart TB
 | `src/mlops_factory/tracking/` | MLflow Tracking と Model Registry の adapter、loopback の server（[ADR-0015](docs/dev/adr/0015-mlflow-tracking.md)） | 共有 |
 | `src/mlops_factory/tuning/` | Optuna の study。探索空間、目的関数（dev だけ）、報告（[ADR-0069](docs/dev/adr/0069-optuna-tuning.md)） | 共有 |
 
-トップレベルのモジュールは次のとおりです。`src/mlops_factory/canonical.py`（canonical JSON と SHA-256）、`src/mlops_factory/objects.py`（内容で識別する保管）、`src/mlops_factory/paths.py`（project root と `.factory` の配置）、`src/mlops_factory/layout.py`（文書とタスクの場所の定数）、`src/mlops_factory/pathrules.py`（hook・policy・snapshot が共有する path 照合）、`src/mlops_factory/profiles.py`（資源 profile の値）、`src/mlops_factory/snapshot.py`（ソースの snapshot と digest）、`src/mlops_factory/doctor.py`（`make doctor` の診断。標準ライブラリだけ）、`src/mlops_factory/skops_io.py`（torch を読まずに skops を import する補助）、`src/mlops_factory/spike.py`（初期の CPU の検証）、`_psutil_compat.py`（psutil の互換）。
+トップレベルのモジュールは次のとおりです。`src/mlops_factory/canonical.py`（canonical JSON と SHA-256）、`src/mlops_factory/objects.py`（内容で識別する保管）、`src/mlops_factory/paths.py`（project root と `.factory` の配置）、`src/mlops_factory/layout.py`（文書とタスクの場所の定数、層の表）、`src/mlops_factory/composition.py`（adapter を組み立てる唯一の場所）、`src/mlops_factory/pathrules.py`（hook・policy・snapshot が共有する path 照合）、`src/mlops_factory/profiles.py`（資源 profile の値）、`src/mlops_factory/snapshot.py`（ソースの snapshot と digest）、`src/mlops_factory/doctor.py`（`make doctor` の診断。標準ライブラリだけ）、`src/mlops_factory/skops_io.py`（torch を読まずに skops を import する補助）、`src/mlops_factory/spike.py`（初期の CPU の検証）、`_psutil_compat.py`（psutil の互換）。
 
 ### 3.2 リポジトリ直下
 

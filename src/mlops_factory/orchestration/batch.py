@@ -178,17 +178,17 @@ def build_request(
     with steps.profile_threads(effective):
         prepared = prepare_request(paths, request)
     return BatchJobRequest(
-        case=case,  # type: ignore[arg-type]
-        candidate=candidate,  # type: ignore[arg-type]
-        snapshot=snapshot,  # type: ignore[arg-type]
-        job=job_digest(prepared.plan.job_key),  # type: ignore[arg-type]
+        case=case,
+        candidate=candidate,
+        snapshot=snapshot,
+        job=job_digest(prepared.plan.job_key),
         chunk_size=chunk_rows,
-        release_id=release_id,  # type: ignore[arg-type]
-        profile=effective,  # type: ignore[arg-type]
+        release_id=release_id,
+        profile=effective,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         heartbeat_s=heartbeat_s,
         defer_s=defer_s,
         max_deferrals=max_deferrals,
-        request_id=request_id,  # type: ignore[arg-type]
+        request_id=request_id,
     )
 
 
@@ -197,15 +197,15 @@ def build_request(
 
 def facts_of(s: Summary) -> JobFacts:
     return JobFacts(
-        state=s.state,  # type: ignore[arg-type]
+        state=s.state,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         n_input=s.n_input,
         n_failed=s.n_failed,
         chunks_total=s.chunks_total,
         chunks_committed=s.chunks_committed,
         attempt=s.attempt,
-        output_digest=s.output_digest,  # type: ignore[arg-type]
-        manifest_digest=s.manifest_digest,  # type: ignore[arg-type]
-        failed_digest=s.failed_digest,  # type: ignore[arg-type]
+        output_digest=s.output_digest,
+        manifest_digest=s.manifest_digest,
+        failed_digest=s.failed_digest,
     )
 
 
@@ -367,7 +367,7 @@ def run_next_chunk_sync(
                 cache.drop(req.job)  # the job was given up: a failed job keeps no table and no Predictor
         else:
             _remember(cache, req, session)  # this owner owns the job (the chunk was begun or found done)
-    holder: Literal["none", "training", "load_test"] = (
+    holder: Literal["none", "training", "load_test"] = (  # ty: ignore[invalid-assignment]
         report.holder if report.holder in LEASE_HOLDERS else "none"  # type: ignore[assignment]
     )
     reason: BatchReason | None = "chunk_failed" if report.status == "failed" else None

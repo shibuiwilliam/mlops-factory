@@ -33,7 +33,7 @@ import signal
 import socket
 import sys
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from types import FrameType
 from typing import Any
@@ -205,7 +205,7 @@ def _ignore_signal(signum: int, frame: FrameType | None) -> None:
 
 
 @contextmanager
-def _graceful_signals() -> Iterator[None]:
+def _graceful_signals() -> Generator[None]:
     if threading.current_thread() is not threading.main_thread():
         yield
         return

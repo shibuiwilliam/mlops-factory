@@ -40,7 +40,7 @@ import sys
 import tempfile
 import tomllib
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -296,7 +296,7 @@ def image_info(ref: str) -> ImageInfo | None:
 
 
 @contextmanager
-def _build_lock(lock_dir: Path | None) -> Iterator[None]:
+def _build_lock(lock_dir: Path | None) -> Generator[None]:
     if lock_dir is None:
         yield
         return

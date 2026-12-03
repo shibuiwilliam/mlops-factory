@@ -39,6 +39,7 @@
 | `src/mlops_factory/loops/*.py` | 開発loopの機構（dev・checks・protected・prompt・scripted_claude・store）。loops直下の新しいmoduleは既定で開発用（製品はimportできない） |
 | `src/mlops_factory/loops/prompts/**` | 開発loopのprompt template |
 | `src/mlops_factory/loops/factory/**` | 工場改善loop（L03） |
+| `plugins/**` | 合成のtoy plugin（P09。pluginのhostの試験が使う。製品はimportしない） |
 
 ## 共有（shared）
 
@@ -49,7 +50,7 @@
 | `src/mlops_factory/loops/refusals.py` | loopがClaudeのsession内で動かない規則（製品loopと開発loopが共有） |
 | `src/**` | 製品コード |
 | `console/**` | 管理コンソールのfrontend（TypeScript。node_modules・distはGit対象外・snapshotから除外。ADR-0071） |
-| `contracts/**` | ケース契約・policy・schema（保護path） |
+| `contracts/**` | ケース契約・policy・schema・pluginの許可一覧（保護path） |
 | `pipelines/**` | ケース別のpipeline定義（pipeline.yaml）とparams |
 | `assets/**` | 出典・license・revisionの台帳 |
 | `fixtures/**` | 小さな非機密・再生成可能入力（smokeとtestが読む） |

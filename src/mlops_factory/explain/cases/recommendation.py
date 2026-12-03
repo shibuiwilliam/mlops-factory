@@ -36,7 +36,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -306,7 +306,7 @@ def _items(output: Mapping[str, Any]) -> list[str]:
     items = output.get("items")
     if not isinstance(items, list) or not items or not all(isinstance(i, str) for i in items):
         raise ExplanationError("predictor output field 'items' is not a non-empty list of strings")
-    return items
+    return cast("list[str]", items)
 
 
 def _scores(output: Mapping[str, Any], n: int) -> list[float]:

@@ -167,11 +167,11 @@
 | I06 | 長い検査の前の1分のpreflight（静的検査と文書の試験） | [m13.md](m13.md) | done | I05 | [I06](../../../tasks/evidence/I06.json) |
 | I07 | 検証中の記録（handoff・report・status）の書き込みで不合格にしない | [m13.md](m13.md) | done | I12 | [I07](../../../tasks/evidence/I07.json) |
 | I08 | コンソールの画面の登録を1か所の宣言にする | [m13.md](m13.md) | done | I04 | [I08](../../../tasks/evidence/I08.json) |
-| I09 | 文書の試験の固定した件数・digest・数値を、コードからの導出にする | [m13.md](m13.md) | todo | I08、G05 |  |
-| I10 | tyを併用で導入し、指摘を直す | [m13.md](m13.md) | todo | I06、I07、I09 |  |
-| I11 | 型検査のゲートをtyへ切り替え、mypyを外す | [m13.md](m13.md) | todo | I10 |  |
-| K15 | コードのコメントとdocstringを英語にし、日本語が戻らない検査を置く | [m13.md](m13.md) | todo | I11 |  |
-| T13 | M13の全件回帰検査と、時間の目標の測定 | [m13.md](m13.md) | todo | H16、G05、I01、I02、I03、I04、I05、I06、I07、I08、I09、I10、I11、K15、I12 |  |
+| I09 | 文書の試験の固定した件数・digest・数値を、コードからの導出にする | [m13.md](m13.md) | done | I08、G05 | [I09](../../../tasks/evidence/I09.json) |
+| I10 | tyを併用で導入し、指摘を直す | [m13.md](m13.md) | done | I06、I07、I09 | [I10](../../../tasks/evidence/I10.json) |
+| I11 | 型検査のゲートをtyへ切り替え、mypyを外す | [m13.md](m13.md) | done | I10 | [I11](../../../tasks/evidence/I11.json) |
+| K15 | コードのコメントとdocstringを英語にし、日本語が戻らない検査を置く | [m13.md](m13.md) | done | I11 | [K15](../../../tasks/evidence/K15.json) |
+| T13 | M13の全件回帰検査と、時間の目標の測定 | [m13.md](m13.md) | done | H16、G05、I01、I02、I03、I04、I05、I06、I07、I08、I09、I10、I11、K15、I12 | [T13](../../../tasks/evidence/T13.json) |
 | P02 | 層と依存の境界の検査（理由つき許可一覧と、循環の上限を下げる一方向の検査） | [m14.md](m14.md) | todo | I11、K15 |  |
 | P03 | 口（ports）のpackage・偽の実装・適合試験のkit | [m14.md](m14.md) | todo | P02 |  |
 | P04 | composition rootと、ObjectStore・DataSource・SecretProviderのlocal実装 | [m14.md](m14.md) | todo | P03 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 162、todo 42
+集計：done 167、todo 37

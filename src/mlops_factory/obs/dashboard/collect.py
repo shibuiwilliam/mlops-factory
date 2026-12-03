@@ -860,7 +860,7 @@ def _labels_row(
     return row(
         "labels",
         values,
-        provenance=prov,  # type: ignore[arg-type]
+        provenance=prov,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         case=case,
         release_id=release,
         candidate=candidate,
@@ -886,12 +886,12 @@ def _quality_row(
         v = missing(
             metric, "unknown", "metric", srcs, note="no recorded coverage decision: no cohort is mature"
         )
-        return row("quality", [v], provenance=prov, **labels)  # type: ignore[arg-type]
+        return row("quality", [v], provenance=prov, **labels)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     try:
         q = quality(sub, ledger, candidate=candidate)
     except Exception as exc:  # noqa: BLE001
         v = missing(metric, "unavailable", "metric", srcs, note="quality unreadable: " + type(exc).__name__)
-        return row("quality", [v], provenance=prov, **labels)  # type: ignore[arg-type]
+        return row("quality", [v], provenance=prov, **labels)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     statuses = {c.status for c in sub.cohorts}
     if q.value is not None and math.isfinite(q.value):
         v = measured(
@@ -905,7 +905,7 @@ def _quality_row(
         v = missing(metric, "insufficient", "metric", srcs, n=0, note="due cohorts lack label coverage")
     else:
         v = missing(metric, "not_measured", "metric", srcs, n=0)
-    return row("quality", [v], provenance=prov, **labels)  # type: ignore[arg-type]
+    return row("quality", [v], provenance=prov, **labels)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 # ----------------------------------------------------------------------------- drift
@@ -964,7 +964,7 @@ def drift(ctx: Context) -> list[Row]:
             row(
                 "drift",
                 values,
-                provenance=prov,  # type: ignore[arg-type]
+                provenance=prov,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 case=case,
                 target=target,
                 window_end=None if report.window.end is None else report.window.end.isoformat(),
@@ -1236,7 +1236,7 @@ def _audit_estimates(ctx: Context) -> list[Row]:
             note="audit frames; estimate by F02 (labeling.estimates)",
         )
         provs = {p for (p,) in ctx.q("SELECT DISTINCT provenance FROM review_state WHERE case_id = ?", case)}
-        prov: Provenance = provs.pop() if len(provs) == 1 else "mixed"  # type: ignore[assignment]
+        prov: Provenance = provs.pop() if len(provs) == 1 else "mixed"
         try:
             est = estimate(store, case)
         except Exception as exc:  # noqa: BLE001
@@ -1299,9 +1299,9 @@ def operations(ctx: Context) -> list[Row]:
         return [row("operations", [missing("observations", "unavailable", "count", [ctx.absent("events")])])]
     led = SimpleNamespace(conn=ctx.snap.conn)
     out: list[Row] = []
-    for lid in ops.loops(led):  # type: ignore[arg-type]
+    for lid in ops.loops(led):  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         try:
-            view = ops.fold(led, lid)  # type: ignore[arg-type]
+            view = ops.fold(led, lid)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         except Exception as exc:  # noqa: BLE001
             ctx.problems.append(f"ops_loop_unreadable: {lid}: {type(exc).__name__}")
             continue
@@ -1724,7 +1724,7 @@ def _failed_section(ctx: Context, collector: str, exc: BaseException) -> list[Ro
         else:
             src = ctx.absent(table)
         value = missing("section", "unavailable", "section", [src], note=note)
-        out.append(row(section, [value], failed=collector))  # type: ignore[arg-type]
+        out.append(row(section, [value], failed=collector))  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     return out
 
 
@@ -1768,8 +1768,9 @@ def build(
             try:
                 rows += collect(ctx)
             except Exception as exc:  # noqa: BLE001 - one unreadable source never hides the others
-                ctx.problems.append(f"section_failed: {collect.__name__}: {type(exc).__name__}")
-                rows += _failed_section(ctx, collect.__name__, exc)
+                section = getattr(collect, "__name__", "collector")
+                ctx.problems.append(f"section_failed: {section}: {type(exc).__name__}")
+                rows += _failed_section(ctx, section, exc)
         traced = [safe_trace(ctx, pid) for pid in traces]
         return Dashboard(
             generated_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),

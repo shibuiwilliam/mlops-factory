@@ -418,7 +418,7 @@ class OnnxBackend:
     def warmup(self) -> None:
         self._loaded()
         if self._layout == IMAGES:
-            shape = tuple(int(d) for d in self._input.shape[1:])  # type: ignore[arg-type]
+            shape = tuple(int(d) for d in self._input.shape[1:])  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             self.predict(np.zeros((1, *shape), dtype=np.float32))
         else:
             self.predict(np.asarray([[[101, 102], [1, 1], [0, 0]]], dtype=np.int64))

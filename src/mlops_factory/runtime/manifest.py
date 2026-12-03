@@ -413,7 +413,7 @@ def listening(entry: ProcessEntry, root: Path) -> bool:
         for c in conns:
             if (
                 c.status == psutil.CONN_LISTEN
-                and c.laddr
+                and c.laddr  # ty: ignore[redundant-condition]  # psutil gives an empty tuple for an unbound socket
                 and (c.laddr.ip, c.laddr.port) == ("127.0.0.1", entry.port)
             ):
                 return True
@@ -671,10 +671,10 @@ def _parse_slot(path: Path) -> SlotRecord | None:
             entry = ProcessEntry.model_validate(data)
             if entry.candidate is not None:
                 record = SlotRecord(
-                    case=path.stem.rsplit("-", 1)[0],  # type: ignore[arg-type]
+                    case=path.stem.rsplit("-", 1)[0],  # ty: ignore[invalid-argument-type]
                     port=entry.port,
                     candidate=entry.candidate,
-                    token_env=entry.token_env,  # type: ignore[arg-type]
+                    token_env=entry.token_env,  # ty: ignore[invalid-argument-type]
                     token=entry.token,
                     started_by="release-controller",
                     log=entry.log,

@@ -57,7 +57,7 @@ def install() -> None:
             raise NetworkBlocked(f"DNS lookup blocked in offline tests: {host}")
         return real_getaddrinfo(host, *args, **kwargs)
 
-    socket.socket.connect = connect  # type: ignore[method-assign,assignment]
-    socket.socket.connect_ex = connect_ex  # type: ignore[method-assign,assignment]
-    socket.getaddrinfo = getaddrinfo
-    socket._factory_guard = True  # type: ignore[attr-defined]
+    socket.socket.connect = connect  # type: ignore[method-assign, assignment]  # ty: ignore[invalid-assignment]
+    socket.socket.connect_ex = connect_ex  # type: ignore[method-assign, assignment]  # ty: ignore[invalid-assignment]
+    socket.getaddrinfo = getaddrinfo  # ty: ignore[invalid-assignment]
+    socket._factory_guard = True  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]

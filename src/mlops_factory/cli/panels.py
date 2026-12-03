@@ -58,7 +58,7 @@ def assign(app: typer.Typer) -> dict[str, str]:
     out: dict[str, str] = {}
     # the panel that holds the first listed command is printed first: use commands come first
     app.registered_commands.sort(
-        key=lambda c: panel_of(_name(c.name, c.callback.__name__ if c.callback else "")) != USE_PANEL
+        key=lambda c: panel_of(_name(c.name, getattr(c.callback, "__name__", ""))) != USE_PANEL
     )
     app.registered_groups.sort(
         key=lambda g: (
@@ -67,7 +67,7 @@ def assign(app: typer.Typer) -> dict[str, str]:
         )
     )
     for cmd in app.registered_commands:
-        name = _name(cmd.name, cmd.callback.__name__ if cmd.callback else "")
+        name = _name(cmd.name, getattr(cmd.callback, "__name__", ""))
         cmd.rich_help_panel = out[name] = panel_of(name)
     for group in app.registered_groups:
         info = group.typer_instance.info if group.typer_instance else None

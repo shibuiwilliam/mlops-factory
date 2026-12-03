@@ -6,11 +6,11 @@ copy of the declaration:
   2. the screen's own new files (`OWN_FILES`: its views, their tests and their catalogs), written by hand;
   3. the GENERATED files (`screens.generated_files()`): the generator changes only their generated blocks;
   4. the INDEPENDENT PINS (`INDEPENDENT_PINS`): files that name every screen, route or id on purpose, kept as
-     deliberate guards (the route classes are a security review; the id maps feed real ids to probes) or
-     owned by another task (I09). Each listed pin is shown to be in step with the declaration now and out of
-     step with the fictional one, so a new screen really needs that hand edit; and every file that names all
-     the screens, labels, detail routes or route ids is in one of the classes (or in `OTHER_LISTS` with its
-     reason), so the list is not silently incomplete.
+     deliberate guards (the route classes are a security review; the id maps feed real ids to probes); the
+     document tests derive the labels from the declaration since I09. Each listed pin is shown to be in step
+     with the declaration now and out of step with the fictional one, so a new screen really needs that hand
+     edit; and every file that names all the screens, labels, detail routes or route ids is in one of the
+     classes (or in `OTHER_LISTS` with its reason), so the list is not silently incomplete.
 The generated files on disk are in step with the declaration, a hand edit of a block is undone, and an
 invalid declaration or file is refused with a reason.
 
@@ -90,8 +90,6 @@ CHECKS: dict[str, PinCheck] = {
     "one glossary entry per screen and detail screen": (
         lambda d, t: len(re.findall(r'^  "screen\.', t, re.M)) == len(d.routes())
     ),
-    "every English label": lambda d, t: all(f'"{s.label["en"]}"' in t for s in d.screens),
-    "every Japanese label": lambda d, t: all(f'"{s.label["ja"]}"' in t for s in d.screens),
 }
 # class 4: file -> (what it must name, why it is kept by hand)
 INDEPENDENT_PINS: dict[str, tuple[str, str]] = {
@@ -117,8 +115,6 @@ INDEPENDENT_PINS: dict[str, tuple[str, str]] = {
         "one glossary entry per screen and detail screen",
         "the screen's chip text (English)",
     ),
-    "tests/unit/test_k05_m7_docs.py": ("every English label", "I09's document check (not I08's path)"),
-    "tests/unit/test_k12_console_screenshots.py": ("every Japanese label", "I09's document check"),
 }
 # lists of every screen that are neither declared, generated nor pins, and why
 OTHER_LISTS: dict[str, str] = {

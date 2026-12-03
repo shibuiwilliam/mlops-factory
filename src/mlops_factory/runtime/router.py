@@ -102,7 +102,7 @@ import threading
 import time
 import uuid
 from collections import Counter
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncGenerator, Generator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -252,7 +252,7 @@ def publish_route(
     exactly one route (release, candidate, upstream, retained releases) and is never rewritten."""
     path = route_path(paths, case)
     doc = RouteDoc(
-        case=case,  # type: ignore[arg-type]
+        case=case,  # ty: ignore[invalid-argument-type]
         generation=generation,
         release_id=release_id,
         candidate=candidate,
@@ -410,7 +410,7 @@ class RouterRecords:
             self.conn.close()
 
     @contextlib.contextmanager
-    def _bounded(self) -> Iterator[sqlite3.Connection]:
+    def _bounded(self) -> Generator[sqlite3.Connection]:
         if not self._lock.acquire(timeout=self.timeout_s):
             raise sqlite3.OperationalError("router record store busy in this process")
         try:
@@ -630,7 +630,7 @@ def create_app(
     mismatches: Counter[str] = Counter()
 
     @asynccontextmanager
-    async def lifespan(app: Starlette) -> AsyncIterator[None]:
+    async def lifespan(app: Starlette) -> AsyncGenerator[None]:
         async with httpx.AsyncClient(
             trust_env=False,  # never a proxy: the upstream is loopback
             timeout=httpx.Timeout(timeout_s, connect=2.0),
@@ -727,7 +727,8 @@ def create_app(
         except (ValueError, AttributeError):
             return None
         if isinstance(candidate, str) and _DIGEST.fullmatch(candidate):
-            return "rel-" + candidate.removeprefix("sha256:")  # the single-slot release id (S04)
+            release: str = "rel-" + candidate.removeprefix("sha256:")  # the single-slot release id (S04)
+            return release
         return None
 
     def ab_route(route: RouteDoc, body: bytes, found: Reservation | None) -> ABRoute | Response | None:
@@ -879,7 +880,7 @@ def create_app(
                 if reserved:
                     meta["X-Factory-Reserved-Release"] = "true"
                 if isinstance(plan, Response):
-                    pass
+                    resp = plan
                 elif unavailable:
                     error = "reserved_release_unavailable"
                     resp = _error(
@@ -983,23 +984,30 @@ def create_app(
                                 **{"Retry-After": "1"},
                             )
                         else:
-                            out = {k: v for k in FORWARD_RESPONSE if (v := r.headers.get(k)) is not None}
+                            # `why` is None only after a post answered (the fallback path posts again)
+                            answer: httpx.Response = r  # ty: ignore[possibly-unresolved-reference]
+                            out = {k: v for k in FORWARD_RESPONSE if (v := answer.headers.get(k)) is not None}
                             out.update({k: v for k, v in meta.items() if k != "Idempotency-Key"})
                             out.setdefault("idempotency-key", key)
                             if ab_plan is not None:
                                 ctl_arm = ab_plan.control
                                 served = ctl_arm if release_id == ctl_arm.release_id else ab_plan.target
                                 out["X-Factory-AB-Served-Arm"] = served.arm
-                            replayed = r.status_code == 200 and r.headers.get("idempotent-replayed") == "true"
+                            replayed = (
+                                answer.status_code == 200
+                                and answer.headers.get("idempotent-replayed") == "true"
+                            )
                             if replayed:  # the stored answer of a finished key names the release that made it
-                                first = await run_in_threadpool(answered_by, r, found, bare)
+                                first = await run_in_threadpool(answered_by, answer, found, bare)
                                 release_id = first or release_id
                                 out["X-Factory-Release"] = release_id
-                            error = _error_code(r)
-                            resp = Response(content=r.content, status_code=r.status_code, headers=out)
+                            error = _error_code(answer)
+                            resp = Response(
+                                content=answer.content, status_code=answer.status_code, headers=out
+                            )
             finally:
                 table.leave(route.generation)
-            return resp, route, release_id, upstream, reserved, replayed, error
+            return resp, route, release_id, upstream, reserved, replayed, error  # ty: ignore[unsound-return]
 
         t0 = time.perf_counter()
         resp, route, release_id, upstream, reserved, replayed, error = await forward()
@@ -1141,7 +1149,7 @@ def _ignore(signum: int, frame: FrameType | None) -> None:
 
 
 @contextlib.contextmanager
-def _graceful_signals() -> Iterator[None]:
+def _graceful_signals() -> Generator[None]:
     previous = {sig: signal.signal(sig, _ignore) for sig in (signal.SIGINT, signal.SIGTERM)}
     try:
         yield

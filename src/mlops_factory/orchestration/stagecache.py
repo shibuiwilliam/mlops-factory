@@ -3,7 +3,8 @@
 Key = digest of {C03's `stage_cache_key` (code digests, declared params, input digests; upstream outputs
 included, so content-addressed reuse works the way DVC's did), the stage's DECLARED OUTPUT SET, and the
 numerics environment (Python version, `.python-version`, the profile's thread caps)}. `uv.lock` is a code
-dependency of every stage, so it is part of the key too.
+dependency of every stage, so it is part of the key too. A run outside this machine would add its runner's
+environment digest (`env_digest`, P06, design only); a local key has no such field and is unchanged.
 
 Records live at `.factory/work/<case>/.stage-cache/<stage>.json`:
 
@@ -57,6 +58,7 @@ from mlops_factory.paths import FactoryPaths
 
 CACHE_SCHEMA = "factory.stage-cache/v1"
 KEY_SCHEMA = "factory.stage-cache.key/v2"
+REMOTE_ENV_FIELD = "runner_environment"  # only in the key of a run outside this machine (P06, design only)
 CACHE_DIR = ".stage-cache"
 TOKEN_ENV = "FACTORY_JOB_TOKEN"  # noqa: S105 - the env var name the executor puts the job token in
 _NAME = re.compile(r"^[a-z0-9][a-z0-9_\-]{0,63}$")
@@ -238,18 +240,27 @@ class StageCache:
         params_doc: Mapping[str, Any],
         *,
         threads: Mapping[str, str] | None = None,
+        env_digest: str | None = None,
     ) -> str:
         """The cache key of `stage`: C03's key over files, params and inputs read from the project tree,
-        bound to the declared output set and the numerics environment."""
+        bound to the declared output set and the numerics environment.
+
+        `env_digest` (P06, design only): the `ComputeRequest.env_digest` of a ComputeRunner that runs the
+        stage outside this machine (none exists yet, M16/M17), whose environment the facts above do not
+        describe. It joins the key only then. A local run passes none (the local runner refuses a request
+        that carries one), and its key is byte-identical to the key before P06."""
         base = stage_cache_key_from_files(spec, stage, self.root, normalise_params(spec, stage, params_doc))
-        return digest_json(
-            {
-                "schema": KEY_SCHEMA,
-                "stage_key": base,
-                "outputs": sorted(spec.stage(stage).outputs),
-                "environment": self.environment_facts(threads),
-            }
-        )
+        doc: dict[str, Any] = {
+            "schema": KEY_SCHEMA,
+            "stage_key": base,
+            "outputs": sorted(spec.stage(stage).outputs),
+            "environment": self.environment_facts(threads),
+        }
+        if env_digest is not None:
+            if not is_digest(env_digest):
+                raise StageCacheError("env_digest is not a sha256 digest")
+            doc[REMOTE_ENV_FIELD] = env_digest
+        return digest_json(doc)
 
     # ------------------------------------------------------------------ records
 

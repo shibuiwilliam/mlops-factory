@@ -122,7 +122,7 @@ class ProcessSlot:
         record: SlotRecord,
         entry: ProcessEntry,
         popen: subprocess.Popen[bytes] | None,
-    ):
+    ) -> None:
         self.paths = paths
         self.case = case
         self.record = record
@@ -202,7 +202,7 @@ class ProcessLauncher:
         lay = layout(self.paths).ensure()
         log_path = lay.logs / f"worker-{case}-{port}.log"
         intent = SlotRecord(
-            case=case,  # type: ignore[arg-type]
+            case=case,  # ty: ignore[invalid-argument-type]
             port=port,
             candidate=candidate,
             token_env=TOKEN_ENV,

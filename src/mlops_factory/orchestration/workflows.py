@@ -45,7 +45,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Annotated, Any, Literal
@@ -238,7 +238,8 @@ def workflow_id_for(
     doc = digest_json(identity_doc(case, input_digest, params_digest, code_digest, profile, budget_scopes))
     number = int(hashlib.sha256(doc.encode()).hexdigest()[: ID_HASH_BITS // 4], 16)
     digits = str(number).zfill(ID_DIGITS)
-    groups, at = [], 0
+    groups: list[str] = []
+    at = 0
     for width in ID_GROUPS:
         groups.append(digits[at : at + width])
         at += width
@@ -297,9 +298,9 @@ class CasePipelineWorkflow:
                 attempt=req.attempt,
                 state=state,
                 reason=reason,
-                failed_stage=failed,  # type: ignore[arg-type]
-                stages=dict(self._states),  # type: ignore[arg-type]
-                stage_results=dict(results),  # type: ignore[arg-type]
+                failed_stage=failed,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+                stages=dict(self._states),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+                stage_results=dict(results),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 training_runs=sum(1 for r in results.values() if r.trained),
                 cache_hits=sum(1 for r in results.values() if r.status == "hit"),
             )
@@ -321,7 +322,7 @@ class CasePipelineWorkflow:
                     attempt=req.attempt,
                     request_id=req.request_id,
                     event=event,
-                    stage=stage,  # type: ignore[arg-type]
+                    stage=stage,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                     stage_result=stage_result,
                     state=state,
                     reason=reason,
@@ -436,7 +437,9 @@ class CasePipelineWorkflow:
                     return await finish("failed", "worker_lost", current)
             return await finish("failed", "activity_failed", current)
 
-    async def _after_cancel(self, current: str | None, finish: Any, kill_switch_state: Any) -> PipelineResult:
+    async def _after_cancel(
+        self, current: str | None, finish: Callable[..., Awaitable[PipelineResult]], kill_switch_state: Any
+    ) -> PipelineResult:
         """The run was cancelled (kill switch bridge, graceful worker shutdown, `workflow cancel`). The
         stage that was running has already been stopped by the activity's cancel path
         (WAIT_CANCELLATION_COMPLETED). An unreadable ledger counts as a stop: it is the fail-safe."""
@@ -444,10 +447,10 @@ class CasePipelineWorkflow:
             self._states[current] = "cancelled"
         state = await kill_switch_state()
         if state == "set":
-            return await finish("stopped", "kill_switch", current)  # type: ignore[no-any-return]
+            return await finish("stopped", "kill_switch", current)
         if state == "unreadable":
-            return await finish("stopped", "kill_switch_unreadable", current, best_effort=True)  # type: ignore[no-any-return]
-        return await finish("cancelled", "cancelled", current)  # type: ignore[no-any-return]
+            return await finish("stopped", "kill_switch_unreadable", current, best_effort=True)
+        return await finish("cancelled", "cancelled", current)
 
 
 # ----------------------------------------------------------------------------- client side: start

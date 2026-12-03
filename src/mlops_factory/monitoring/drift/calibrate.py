@@ -329,8 +329,8 @@ def calibrate(
         fit_digest=digest_json(sorted(fit_digests)),
         held_out_digest=digest_json(sorted(held_digests)),
         baseline=baseline.content_digest(),
-        signals=signals,  # type: ignore[arg-type]
-        not_calibrated=not_calibrated,  # type: ignore[arg-type]
+        signals=signals,
+        not_calibrated=not_calibrated,  # ty: ignore[invalid-argument-type]
         quality_observed={k: _up(v) for k, v in sorted(observed.items())},
         rule=RULE.format(multiplicity=config.multiplicity),
         calibrated_at=calibrated_at,

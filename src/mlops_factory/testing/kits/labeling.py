@@ -18,7 +18,7 @@ an input or a label.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -103,7 +103,7 @@ class ReviewWorld:
         return open_queue(self.paths, clock=self.clock, design=design, nonce_source=source)
 
     @contextmanager
-    def client(self) -> Iterator[Any]:
+    def client(self) -> Generator[Any]:
         """The operations app (`approval/app.py`) in process, on 127.0.0.1."""
         from starlette.testclient import TestClient
 
@@ -126,7 +126,7 @@ def rows(w: ReviewWorld, n: int | None, *, split: str = "dev") -> tuple[Any, lis
     """(the replay source, its rows): `n` train/dev rows of the case spread over its time order."""
     from mlops_factory.feedback.sources import replay_source
 
-    source = replay_source(w.paths, w.case, n=n, split=split)  # type: ignore[arg-type]
+    source = replay_source(w.paths, w.case, n=n, split=split)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     return source, list(source.rows)
 
 

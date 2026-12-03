@@ -38,7 +38,7 @@ TRACEABILITY = TRACEABILITY_DOC
 HUMAN_SCHEMA = "factory.report.human-decisions/v1"
 
 # requirements whose evidence is incomplete until a person has acted (the automated checks drive the
-# mechanism with simulated operators; ADR-0059 "人の操作の扱い")
+# mechanism with simulated operators; ADR-0059, the section on how human operations are handled)
 HUMAN_REQUIRED: dict[str, str] = {
     "Human-in-the-loop": (
         "a person must perform and record the review and approval (runbooks/human-review.md)"
@@ -127,7 +127,7 @@ class CoverageReport:
 
     def inconsistencies(self) -> list[str]:
         """Rows that claim more than their task checks support (a forged or hand-edited report)."""
-        bad = []
+        bad: list[str] = []
         for r in self.rows:
             if r.status == "verified":
                 if not r.tasks:
@@ -173,7 +173,10 @@ def _cell(text: str) -> str:
 
 
 def expand(cell: str) -> tuple[list[str], list[str]]:
-    """Task ids named by a traceability cell (`H01–H05、C01、U01–U06`) and the items it cannot read."""
+    """Task ids named by a traceability cell and the items it cannot read.
+
+    A cell lists ranges such as `H01–H05` and ids such as `C01`, separated by commas (ideographic U+3001,
+    ASCII or full-width U+FF0C)."""
     ids: list[str] = []
     unreadable: list[str] = []
     for raw in re.split(r"[、,，]", cell):

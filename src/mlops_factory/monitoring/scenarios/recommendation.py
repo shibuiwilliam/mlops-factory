@@ -23,7 +23,7 @@ replay is synthesized from dev baskets (new seasonal items replace part of each 
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -158,7 +158,9 @@ def build(paths: FactoryPaths, candidate: str, *, seed: int = 89) -> CaseWorld:
         f = dev.take(pos)
         return remember(f, [dev_b[i] for i in pos], [dev_out[i] for i in pos], frozenset())
 
-    def relabel(new_items, oos: frozenset[str] = frozenset()):  # type: ignore[no-untyped-def]
+    def relabel(
+        new_items: Callable[[Basket, np.random.Generator], Basket], oos: frozenset[str] = frozenset()
+    ) -> Callable[[np.ndarray, int], Made]:
         def make(pos: np.ndarray, k: int) -> Made:
             rng = np.random.default_rng(seed + 300 + k)
             baskets = [new_items(dev_b[i], rng) for i in pos]
@@ -216,7 +218,7 @@ def build(paths: FactoryPaths, candidate: str, *, seed: int = 89) -> CaseWorld:
         timeless_scenario(
             scenario_id=sid,
             case=CASE,
-            kind=kind,  # type: ignore[arg-type]
+            kind=kind,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             summary=summary,
             index=i,
             windows=WINDOWS,

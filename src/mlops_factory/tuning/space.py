@@ -416,9 +416,7 @@ def build_space(
     recipe = SpaceRecipe(
         narrowing=narrow, paths=tuple(requested) if requested is not None else None, include_seed=include_seed
     )
-    return SearchSpace(  # type: ignore[arg-type]
-        case=case, model=key or model, dimensions=tuple(dims), seeds=seeds, recipe=recipe
-    )
+    return SearchSpace(case=case, model=key or model, dimensions=tuple(dims), seeds=seeds, recipe=recipe)  # ty: ignore[invalid-argument-type]
 
 
 def revalidate(

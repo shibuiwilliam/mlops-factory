@@ -145,7 +145,7 @@ export async function chipProblems(page: Page, lang: Lang, where: string, done: 
   for (let i = 0; i < total; i += 1) {
     const chip = chips.nth(i);
     const id = (await chip.getAttribute("data-info-chip")) ?? "?";
-    // the chip button's own aria-label, by the console's rules (its word `Explain: ` / `説明：` is console text, the term after it is a name)
+    // the chip button's own aria-label, by the console's rules (its word, message `chip.explain` in either language, is console text, the term after it is a name)
     const reading = await chip.evaluate((el) => ({ english: window.__mixed.englishSentences(el), japanese: window.__mixed.japaneseTexts(el), label: el.getAttribute("aria-label") ?? "" }));
     if (reading.label.trim() === "") problems.push(`${where}: chip ${id} has no aria-label`);
     const bad = lang === "ja" ? reading.english : reading.japanese;

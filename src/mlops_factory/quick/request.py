@@ -73,7 +73,8 @@ def allowed_metrics(task: str) -> frozenset[str]:
     if task == "classification":
         return frozenset(METRICS_BY_TASK["binary"]) | frozenset(METRICS_BY_TASK["multiclass"])
     if task == "auto":
-        return frozenset().union(*METRICS_BY_TASK.values())
+        every: frozenset[str] = frozenset().union(*METRICS_BY_TASK.values())
+        return every
     raise ValueError("unknown task")
 
 

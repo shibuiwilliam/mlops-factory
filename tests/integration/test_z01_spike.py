@@ -257,7 +257,7 @@ def test_s4_has_every_model_family_with_latency_rss_and_agreement(report: SpikeR
     }
     bench = [r for r in report.rows_in("S4") if r.state == "measured" and "bench" in r.command]
     assert bench
-    # a row titled "同：<backend>" belongs to the family named by the row above it
+    # a row titled "ditto: <backend>" (in Japanese, checked below) belongs to the family of the row above it
     family_of: dict[str, str] = {}
     current = ""
     for r in report.rows_in("S4"):

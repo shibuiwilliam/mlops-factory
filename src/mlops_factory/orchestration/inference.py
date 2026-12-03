@@ -392,10 +392,10 @@ class InferenceActivities:
         rec = await asyncio.to_thread(self.store.peek, job_id)
         if rec is None or rec.state not in FINAL:
             return RunOutcome(job=job_id, state="failed", reason="activity_failed")
-        reason: JobReason = rec.reason or "already_final"  # type: ignore[assignment]
+        reason: JobReason = rec.reason or "already_final"  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
         return RunOutcome(
             job=job_id,
-            state=rec.state,  # type: ignore[arg-type]
+            state=rec.state,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             reason=reason,
             http_status=rec.http_status,
             attempt=rec.attempt,
@@ -611,8 +611,8 @@ def request_of(job: JobRecord, settings: InferenceSettings, now: float) -> Infer
     """The workflow request of a job: its remaining time to the deadline bounds all attempts."""
     remaining = int(job.deadline_epoch - now) + 1
     return InferenceJobRequest(
-        job=job.job_id,  # type: ignore[arg-type]
-        case=job.case,  # type: ignore[arg-type]
+        job=job.job_id,
+        case=job.case,
         attempts=settings.attempts,
         deadline_s=max(10, min(86_400, remaining)),
         attempt_s=settings.attempt_s,
@@ -647,7 +647,7 @@ class TemporalSubmitter:
             self._lock = asyncio.Lock()
         async with self._lock:
             if self._client is None:
-                address = self._address() if callable(self._address) else self._address
+                address = self._address if isinstance(self._address, str) else self._address()
                 self._client = await asyncio.wait_for(connect(address), self._connect_timeout_s)
             return self._client
 

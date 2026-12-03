@@ -111,7 +111,7 @@ def test_missing_evidence_is_rendered_as_not_run(tmp_path: Path) -> None:
     assert "この報告は全要求の完了を示さない" in text
     assert "**partial** Beta：B01 is in progress" in text
 
-    # evidence that exists is shown with its digest and its scalar facts; the rest stays 未実施
+    # evidence that exists is shown with its digest and its scalar facts; the rest stays not run (`NOT_RUN`)
     ev = tmp_path / "faults.json"
     payload = {
         "scenarios": 22,

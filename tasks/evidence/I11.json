@@ -1,0 +1,88 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "I11",
+  "kind": "verify",
+  "task_spec_digest": "sha256:5129d3cf3315030da06739f11bc6df4dad9c0fc6922a6d080a719a78c234cddc",
+  "source_digest": "sha256:0ee846cea69b18f8ce188a8980df242854d2df9b67fd3e7e2add6e883ac077b1",
+  "verified_digest": "sha256:23796d3616cbd481296559e54ffed7bfbbb25d42a40a1afb16879115cc776e07",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:4434fc8ca2ce87c35f4987098339f35976e882f03d76cc4ee275140c9a102699",
+  "git_head": "862c93421e9978af1154ea227f4fa4dbc9f70cbe",
+  "git_dirty": true,
+  "started_at": "2026-12-03T14:42:08.046964Z",
+  "ended_at": "2026-12-03T14:42:11.957647Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_i11_ty_gate.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmph2i9mf6q/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.338,
+      "log_ref": ".factory/evidence/I11/logs/20261203T144208046964-9dded406-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "I11-S1",
+      "status": "pass",
+      "tests_matched": 16,
+      "tests_passed": 16,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "I11-S2",
+      "status": "pass",
+      "tests_matched": 16,
+      "tests_passed": 16,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "I11-S3",
+      "status": "pass",
+      "tests_matched": 16,
+      "tests_passed": 16,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "I10": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 3.661,
+    "cpu_seconds": 6.934,
+    "tests": 16.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_i11_ty_gate.py"
+      ],
+      "run": [
+        "tests/unit/test_i11_ty_gate.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/I11/verify-20261203T144211957647Z-aa0fb6d4.json",
+  "bookkeeping_changed_after_verify": []
+}

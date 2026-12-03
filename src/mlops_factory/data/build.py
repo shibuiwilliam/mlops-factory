@@ -141,7 +141,7 @@ def build_case(root: Path, case: str, *, profile: str = "lite") -> dict[str, Any
         schema_version="factory.manifest.data/v1",
         asset_id=f"{case}-split",
         kind="split",
-        case=case,  # type: ignore[arg-type]
+        case=case,  # ty: ignore[invalid-argument-type]
         source=SourceRef(
             url=f"derived://{parent_id}",
             license=raw_manifest.source.license,
@@ -176,7 +176,7 @@ def build_case(root: Path, case: str, *, profile: str = "lite") -> dict[str, Any
         schema_version="factory.manifest.data/v1",
         asset_id=f"{case}-labels-review",
         kind="labels_review",
-        case=case,  # type: ignore[arg-type]
+        case=case,  # ty: ignore[invalid-argument-type]
         source=SourceRef(url="review://local-ui", license="project-internal", publisher="mlops-factory"),
         files=[review],
         row_count=0,
@@ -241,7 +241,7 @@ def write_data_card(
         f"| label | `{contract.label.column}` ({contract.label.source}); "
         "unarrived labels are never negatives |",
         f"| time | {contract.time.available_at_rule}; timezone: {contract.time.source_timezone} |",
-        f"| split | {contract.split.method if hasattr(contract.split, 'method') else 'unknown'} "  # type: ignore[union-attr]
+        f"| split | {contract.split.method if hasattr(contract.split, 'method') else 'unknown'} "
         f"(`{SPLIT_VERSION}`) |",
         f"| counts | {', '.join(f'{k}={v}' for k, v in sorted(counts.items()))} |",
         f"| exclusions | {', '.join(f'{k}={v}' for k, v in sorted(result.exclusions.items())) or 'none'} |",

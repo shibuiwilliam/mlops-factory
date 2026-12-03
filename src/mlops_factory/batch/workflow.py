@@ -48,6 +48,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Annotated, Any, Literal
@@ -65,7 +66,7 @@ with workflow.unsafe.imports_passed_through():
     from mlops_factory.batch.limits import limits_for
     from mlops_factory.canonical import digest_json, is_digest
     from mlops_factory.contracts.base import Digest
-    from mlops_factory.orchestration.payloads import (
+    from mlops_factory.contracts.payload_base import (
         Note,
         PayloadModel,
         ProfileName,
@@ -278,7 +279,8 @@ def workflow_id_for(case: str, job: str) -> str:
     doc = digest_json(identity_doc(case, job))
     number = int(hashlib.sha256(doc.encode()).hexdigest()[: ID_HASH_BITS // 4], 16)
     digits = str(number).zfill(ID_DIGITS)
-    groups, at = [], 0
+    groups: list[str] = []
+    at = 0
     for width in ID_GROUPS:
         groups.append(digits[at : at + width])
         at += width
@@ -480,7 +482,12 @@ class BatchInferenceWorkflow:
             return result("failed", "activity_failed")
 
     async def _after_cancel(
-        self, give_up: Any, stop_state: Any, result: Any, read_state: Any, from_job: Any
+        self,
+        give_up: Any,
+        stop_state: Any,
+        result: Callable[[BatchState, BatchReason], BatchRunResult],
+        read_state: Any,
+        from_job: Callable[[JobFacts, BatchReason], BatchRunResult],
     ) -> BatchRunResult:
         """The run was cancelled (the workflow was cancelled, the worker shut down gracefully). The chunk
         that ran was stopped by the activity's cancel path (WAIT_CANCELLATION_COMPLETED): nothing of it was
@@ -490,15 +497,12 @@ class BatchInferenceWorkflow:
         makes it `stopped`."""
         facts = await read_state()
         if facts is not None and facts.state in ("completed", "tolerance_exceeded", "cancelled"):
-            final: BatchRunResult = from_job(facts, "not_final")
-            return final
+            return from_job(facts, "not_final")
         await give_up("workflow_cancelled")
         state = await stop_state()
         if state != "clear":
-            out: BatchRunResult = result("stopped", "kill_switch")
-        else:
-            out = result("cancelled", "workflow_cancelled")
-        return out
+            return result("stopped", "kill_switch")
+        return result("cancelled", "workflow_cancelled")
 
 
 # ----------------------------------------------------------------------------- client side: start

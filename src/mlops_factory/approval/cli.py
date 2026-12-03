@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
@@ -83,7 +83,7 @@ def _token() -> str:
 
 
 @contextmanager
-def _operation_errors() -> Iterator[None]:
+def _operation_errors() -> Generator[None]:
     """A refused operation of a person prints its reason (never a token); exit 1, or 64 without a token."""
     from .tokens import OperationRefused
 
@@ -134,7 +134,7 @@ def authorize_acceptance(paths: FactoryPaths, *, actor: str | None, candidate: s
 
 
 @contextmanager
-def _approval_errors() -> Iterator[None]:
+def _approval_errors() -> Generator[None]:
     """A refused operation prints its reasons (never a token) and exits 1."""
     from .permits import ApprovalError
 
@@ -267,7 +267,7 @@ def issue(
                 idempotency_key=key or "review-" + review.removeprefix("sha256:")[:32],
                 candidate=packet.candidate,
                 evaluation_report=report,
-                target=ReleaseTarget(case=packet.case),  # type: ignore[arg-type]
+                target=ReleaseTarget(case=packet.case),  # ty: ignore[invalid-argument-type]
                 expected_current_release=expected_current_release,
                 review=review,
                 expiry_hours=expiry_hours,

@@ -962,6 +962,8 @@ def test_review4_items_keep_only_their_grammar() -> None:
         "command:label=spam:exit 0": ("label", "spam"),
         "file:tests/test_x.py:extra=1": ("extra",),
         "evidence:card_4111_1111": ("4111",),
+        "ty:src/impl/core.py:label=spam": ("label", "spam"),
+        "ty:RAW-SMS-7f3a": ("RAW-SMS",),
         "scenario:T01-S1:pass:tests/t.py::test_a[RAW-SMS-7f3a]": ("RAW-SMS",),
     }
     for value, tokens in raw.items():
@@ -973,6 +975,16 @@ def test_review4_items_keep_only_their_grammar() -> None:
         "check:ruff-lint:exit_0",
         "ruff-lint:src/impl/core.py:F401",
         "mypy:src/impl/core.py:arg-type",
+        # the type check since I11: ty's rule names (the longest has 50 characters), a missing configuration
+        "ty:src/impl/core.py:invalid-return-type",
+        "ty:src/impl/core.py:invalid-implicit-return-in-function-with-stub-body",
+        "ty:no_config",
+        "mypy:no_config",
+        "ty:exit_1",
+        # every alternative of an item's size is tried (I11 review: these were digested)
+        "ruff-format:exit_127",
+        "ruff-format:unspecified",
+        "ruff-lint:unspecified",
         "protected:hooks:.claude/settings.json",
         "ref:.factory/evidence/T01/verify-20261115T000000Z-abcd1234.json",
         "outside_allowed_paths:CLAUDE.md",

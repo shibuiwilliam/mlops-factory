@@ -83,7 +83,7 @@ def request_cmd(
         raise typer.Exit(EXIT_USAGE) from exc
     req = ReviewRequest(
         case=case,
-        kind=kind,  # type: ignore[arg-type]  # checked by the queue
+        kind=kind,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # checked by the queue
         prediction_ids=listed,
         reason=reason,
         requested_by=requested_by,

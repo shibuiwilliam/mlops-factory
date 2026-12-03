@@ -707,7 +707,7 @@ def test_recovery_rerun_is_not_a_new_query(project: Project) -> None:
 
 
 # ----------------------------------------------------------------------------- review regressions
-# Independent review of G02 (ADR-0024「統合時の追加」): each test reproduces one probe.
+# Independent review of G02 (ADR-0024, the additions at integration): each test reproduces one probe.
 
 
 def _copy_evaluator(dest: Path) -> Path:

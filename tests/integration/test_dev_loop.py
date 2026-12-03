@@ -544,20 +544,24 @@ def test_fast_checks_are_scoped_and_report_identifiers_only(tmp_path: Path) -> N
     """Fast checks run on the changed files only and turn failures into path + rule-code items."""
     root = tmp_path / "p"
     (root / "src/impl").mkdir(parents=True)
-    (root / "pyproject.toml").write_text('[project]\nname = "p"\n\n[tool.mypy]\nstrict = true\n')
+    (root / "pyproject.toml").write_text('[project]\nname = "p"\n\n[tool.ty]\n')
     (root / "src/impl/core.py").write_text(
         f'"""Fixture."""\n\nimport os\n\nVALUE: int = "{tk.RAW_MARKERS[0]} {tk.RAW_MARKERS[2]}"\n'
     )
     changed = ["src/impl/core.py"]
     results = {c.name: c.run(root, changed, 120) for c in DEFAULT_FAST_CHECKS}
-    assert [n for n, r in results.items() if r.failed] == ["ruff-lint", "mypy"]
+    assert [n for n, r in results.items() if r.failed] == ["ruff-lint", "ty"]
     assert results["ruff-lint"].items == ["ruff-lint:src/impl/core.py:F401"]
-    assert results["mypy"].items == ["mypy:src/impl/core.py:assignment"]
+    assert results["ty"].items == ["ty:src/impl/core.py:invalid-assignment"]
     assert not any(m in i for r in results.values() for i in r.items for m in tk.RAW_MARKERS)
-    # nothing changed, or no type-checker configuration: not applicable (never a silent pass)
+    # nothing changed: not applicable
     assert not any(c.run(root, [], 30).applicable for c in DEFAULT_FAST_CHECKS)
+    # no type-checker configuration: a failure, never a skip or a silent pass (I11)
     (root / "pyproject.toml").write_text('[project]\nname = "p"\n')
-    assert not FastCheck("mypy", "mypy").run(root, changed, 30).applicable
+    for check in (FastCheck("ty", "ty"), FastCheck("mypy", "mypy")):
+        missing = check.run(root, changed, 30)
+        assert (missing.applicable, missing.failed) == (True, True)
+        assert missing.items == [f"{check.name}:no_config"]
 
 
 # --------------------------------------------------------------------------- H04 review regressions

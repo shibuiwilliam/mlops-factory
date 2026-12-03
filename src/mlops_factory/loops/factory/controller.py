@@ -951,7 +951,7 @@ class FactoryLoop:
         rule-derived or submitted), with their state: `passed`, `failed`, `inconclusive`,
         `evaluating` or `proposed`. Promotion needs all of them passed or never evaluated."""
         key = candidates.change_key(cand)
-        out = []
+        out: list[tuple[str, str]] = []
         for other in store.ids(self.led, "fcand-"):
             if other == cand_id:
                 continue

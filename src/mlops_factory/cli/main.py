@@ -27,6 +27,7 @@ from mlops_factory.profiles import PROFILES, get_profile
 from mlops_factory.report.cli import report_app
 
 EXIT_FAIL, EXIT_USAGE, EXIT_NOT_IMPLEMENTED = 1, 64, 69
+ASSET_FETCH_TIMEOUT_S = 3600.0  # `factory fetch`: time limit of one registered asset (DataSource, P04)
 
 app = typer.Typer(
     add_completion=False,
@@ -560,26 +561,39 @@ def setup(profile: Profile = "lite") -> None:
 
 
 def _run_check(name: str, argv: list[str], root: Path) -> tuple[str, int, float, str]:
-    from mlops_factory.harness.tasks import child_env
+    from contextlib import nullcontext
+
+    from mlops_factory.harness.tasks import NOT_STARTED_EXIT, child_env, ty_env
 
     t0 = time.perf_counter()
-    proc = subprocess.run(argv, cwd=root, env=child_env(), capture_output=True, text=True)
+    try:
+        # the type check never reads a user-level ty or git configuration (I11 review: it could switch ty off)
+        with ty_env() if name == TYPE_CHECK_STEP else nullcontext(child_env()) as env:
+            proc = subprocess.run(argv, cwd=root, env=env, capture_output=True, text=True)
+    except OSError as exc:  # the tool could not be started: a failed step, not a crash of the gate
+        return name, NOT_STARTED_EXIT, time.perf_counter() - t0, f"not started: {Path(argv[0]).name}: {exc}"
     return name, proc.returncode, time.perf_counter() - t0, (proc.stdout + proc.stderr)[-3000:]
+
+
+TYPE_CHECK_STEP = "ty"
 
 
 @app.command()
 def check(
     workers: Annotated[str, typer.Option(help="pytest-xdist workers")] = "auto",
-    fast: Annotated[bool, typer.Option(help="skip mypy")] = False,
+    fast: Annotated[bool, typer.Option(help="skip the type check (ty)")] = False,
     static: Annotated[
         bool,
         typer.Option("--static", help="format, lint, types, schema only; no pytest (--workers is ignored)"),
     ] = False,
 ) -> None:
     """format/lint/type/schema/docs + fast unit/property tests. No network."""
+    from mlops_factory.loops.checks import has_type_check_config
+
     root = _root()
     py = sys.executable
     ruff = shutil.which("ruff", path=str(Path(py).parent)) or "ruff"
+    ty = shutil.which("ty", path=str(Path(py).parent)) or "ty"
     with tempfile.TemporaryDirectory() as tmp:
         steps: list[tuple[str, list[str]]] = [
             ("ruff-format", [ruff, "format", "--check", "src", "tests"]),
@@ -604,8 +618,15 @@ def check(
         if static:
             steps = [step for step in steps if step[0] != "pytest-fast"]
         if not fast:
-            steps.insert(2, ("mypy", [py, "-m", "mypy"]))
-        results = [_run_check(n, a, root) for n, a in steps]
+            # ty with the project's [tool.ty] (I11, ADR-0078); ruff-lint carries the annotation rules
+            steps.insert(2, (TYPE_CHECK_STEP, [ty, "check", "--output-format", "concise"]))
+        no_config = "no type-check configuration ([tool.ty] in pyproject.toml or ty.toml): not skipped"
+        results = [
+            (n, EXIT_FAIL, 0.0, no_config)
+            if n == TYPE_CHECK_STEP and not has_type_check_config(root)
+            else _run_check(n, a, root)
+            for n, a in steps
+        ]
     failed = [r for r in results if r[1] != 0]
     for name, code, secs, out in results:
         typer.echo(f"[{'ok  ' if code == 0 else 'FAIL'}] {name:<13} {secs:6.1f}s")
@@ -839,9 +860,9 @@ def scenarios_list() -> None:
         if not tests:
             state = f"pending ({s['owner_task']})"
         elif s.get("remaining"):
-            state = f"partial {len(tests)} ({s['remaining']})"  # type: ignore[arg-type]
+            state = f"partial {len(tests)} ({s['remaining']})"  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         else:
-            state = f"{len(tests)} check(s)"  # type: ignore[arg-type]
+            state = f"{len(tests)} check(s)"  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
         typer.echo(f"{sid}  {state:<22} {s['title']}")
 
 
@@ -853,7 +874,7 @@ def scenarios_run(scenario: str) -> None:
     if entry is None:
         typer.echo(f"unknown scenario {scenario}", err=True)
         raise typer.Exit(EXIT_USAGE)
-    tests = list(entry.get("tests") or [])  # type: ignore[call-overload]
+    tests = list(entry.get("tests") or [])  # type: ignore[call-overload]  # ty: ignore[invalid-argument-type]
     if not tests:
         typer.echo(f"{scenario} is pending (owner {entry['owner_task']}); nothing to run", err=True)
         raise typer.Exit(EXIT_NOT_IMPLEMENTED)
@@ -868,8 +889,10 @@ def fetch(case: Case = "all", offline: bool = False, profile: Profile = "lite") 
     """Download allow-listed public assets, pinned models and generate the synthetic data (D01).
 
     Uses the network unless --offline (then only verifies local copies)."""
+    from mlops_factory import composition
     from mlops_factory.data.fetch import FetchError
     from mlops_factory.data.materialize import CASE_ASSETS, fetch_case
+    from mlops_factory.ports.errors import PortError
 
     root = _root()
     cases = list(CASE_ASSETS) if case == "all" else [case]
@@ -877,11 +900,18 @@ def fetch(case: Case = "all", offline: bool = False, profile: Profile = "lite") 
         typer.echo(f"unknown case {case!r}; choose from {sorted(CASE_ASSETS)} or all", err=True)
         raise typer.Exit(EXIT_USAGE)
     failed = False
+    data_source = composition.data_source(FactoryPaths(root))  # registered assets go through the port (P04)
+
+    def fetch_registered(asset_id: str, offline: bool) -> str:
+        return data_source.fetch(asset_id, offline=offline, timeout_s=ASSET_FETCH_TIMEOUT_S).fetched
+
     for c in cases:
         try:
-            for item, how in fetch_case(root, c, offline=offline, profile=_profile(profile)):
+            for item, how in fetch_case(
+                root, c, offline=offline, profile=_profile(profile), fetch_registered=fetch_registered
+            ):
                 typer.echo(f"{c:<15} {item:<32} {how}")
-        except FetchError as exc:
+        except (FetchError, PortError) as exc:
             failed = True
             typer.echo(f"{c:<15} FAILED: {exc}", err=True)
     raise typer.Exit(EXIT_FAIL if failed else 0)

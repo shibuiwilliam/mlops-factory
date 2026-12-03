@@ -206,7 +206,7 @@ def window_from_frame(
     return Window(
         source="frame",
         case=config.case,
-        split=split,  # type: ignore[arg-type]  # checked against WINDOW_SPLITS above
+        split=split,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # checked against WINDOW_SPLITS above
         digest=digest,
         rows=len(inputs),
         input_rows=len(inputs),

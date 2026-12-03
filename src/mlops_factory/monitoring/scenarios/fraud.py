@@ -344,7 +344,7 @@ def new_pattern(paths: FactoryPaths, candidate: str) -> Scenario:
                             feedback_id=fid,
                             prediction_id=pid_of[pos],
                             label=label,
-                            source=rule.source,  # type: ignore[arg-type]
+                            source=rule.source,  # ty: ignore[invalid-argument-type]
                             observed_at=at,
                             version=version,
                             corrects=None if version == 1 else f"o03-{tag}-{gen.keys[pos]}-v{version - 1}",

@@ -42,7 +42,8 @@ def word_key(word: str) -> str:
 
 def words(text: str) -> list[str]:
     """Whitespace-separated words (maximal runs of non-whitespace), as the nlp units define them."""
-    return _WORD.findall(text)
+    found: list[str] = _WORD.findall(text)
+    return found
 
 
 def group_counts(texts: Sequence[str], groups: Sequence[str]) -> dict[str, int]:

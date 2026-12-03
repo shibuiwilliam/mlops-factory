@@ -191,7 +191,7 @@ def _node_problem(parsed: tuple[int, int] | None) -> str | None:
 
 def _mps_status() -> dict[str, Any]:
     try:
-        import torch  # type: ignore[import-not-found]
+        import torch
     except Exception:  # noqa: BLE001 - torch absent or broken: report, never fail
         return {"torch": None, "mps_available": None, "reason": "torch not importable"}
     try:
@@ -589,7 +589,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"usage error: {message}", file=sys.stderr)
         raise SystemExit(EXIT_USAGE)
 
-    parser.error = _usage  # type: ignore[method-assign,assignment]  # argparse would exit 2 (= blocking)
+    parser.error = _usage  # type: ignore[method-assign, assignment]  # ty: ignore[invalid-assignment]  # argparse would exit 2 (= blocking)
     args = parser.parse_args(argv)
     try:
         profile = get_profile(args.profile)

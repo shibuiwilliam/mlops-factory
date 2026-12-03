@@ -114,7 +114,7 @@ def _assignment(paths: FactoryPaths, case: str) -> dict[str, str]:
             " the rows' split cannot be checked"
         ) from None
     key = (str(path.resolve()), st.st_mtime_ns, st.st_size)
-    cached = _CACHE.get(key)
+    cached: dict[str, str] | None = _CACHE.get(key)
     if cached is None:
         frame = pd.read_parquet(path, columns=["row_id", "split"])
         cached = dict(zip(frame["row_id"].astype(str), frame["split"].astype(str), strict=True))

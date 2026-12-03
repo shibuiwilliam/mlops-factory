@@ -177,7 +177,8 @@ class FactoryTask(FactoryModel):
 
 class FastCheckSpec(FactoryModel):
     name: CheckName
-    kind: Literal["ruff-format", "ruff-lint", "mypy", "pytest"]
+    # `ty` is the type check since I11 (ADR-0078); `mypy`, the earlier word of the same kind, also runs ty
+    kind: Literal["ruff-format", "ruff-lint", "ty", "mypy", "pytest"]
     args: list[RelPath] = []
 
 

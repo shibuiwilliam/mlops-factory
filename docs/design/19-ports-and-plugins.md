@@ -48,6 +48,7 @@ CLI・console は入口。adapter を import するのは composition root だ�
 - **manifest**（dataだけ。importせずに読む）：id、版、APIの版、種類（backend・case・storage・compute・agent）、対応する課題と形式、device、networkの要否、決定性、隔離の要件、配布物のdigest。
 - **発見と許可**：entry pointの群`mlops_factory.plugins`で見つけても、読み込むのは、人が持つ許可一覧にあるidと配布物のdigestだけ。許可一覧は`contracts/`の下に置く（保護path）。
 - **実行**：別process（`python -I`）、環境変数の許可一覧、fileでの受け渡し（JSON・Parquet・npz）。pickle・joblib・`trust_remote_code`・候補のdataに書かれたmodule名の読込みは使わない。
+- **残る限界（P09の実装と独立レビュー、2026-12-03）**：pluginの子processは本体と同じOSのユーザーで動くので、利用者のfile・鍵・`.factory`・台帳・MLflowを読め、socketを開け、同じユーザーの他のprocessに触れられる。manifestの`network`は宣言で、遮断ではない。session・環境・作業directoryをすべて抜け出す子processは、監視の間隔の間に取り逃しうる。venvに入れた配布物の`.pth`はinterpreterの起動時に実行されるので、子は`-I -S -B`で起動し、発見は`sys.path`の外の明示した場所に限り、`RECORD`に`.pth`がある配布物は拒否する（その結果、pluginは当面、標準libraryだけを使える）。Parquetとnpzは、metadataと各memberのheaderだけを検査する。OSのsandboxが無い限り、これらは除けない。
 - **証拠**：source snapshotは`site-packages`を含まないので、候補がpluginを使う場合は、pluginのidと配布物のdigestを候補の契約に入れる（新しい版。M17）。それまで、pluginはdevだけの経路（quick）に限り、受入評価に使わない。
 
 ## 5. 手元に残すもの

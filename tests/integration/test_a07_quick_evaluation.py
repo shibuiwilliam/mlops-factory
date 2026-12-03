@@ -580,7 +580,7 @@ def test_s3_target_reproduction_and_leak_suspects_for_regression_and_multiclass(
 
 
 def conclusion_lines(report: str) -> list[str]:
-    """The lines of the section "結論" (up to the next section heading)."""
+    """The lines of the conclusion section (up to the next section heading)."""
     lines = report.splitlines()
     start = next(i for i, ln in enumerate(lines) if ln.startswith("## 結論"))
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
@@ -594,7 +594,7 @@ CLAIMS: tuple[tuple[str, str], ...] = (
     (r"(?i)\b(passed|pass|approved|deployable|ready (for|to) (production|deploy))\b", "an English claim"),
     (r"(?i)\bcauses?\b|caused by", "a cause"),
 )
-# a sentence may say what the result is NOT (a limitation or a diagnostic note): these markers allow "因果"
+# a sentence may say what the result is NOT (a limitation or a diagnostic note): these allow the causal word
 NEGATING = ("示さない", "ではない", "根拠ではない", "not causal", "主張しない", "判断の根拠")
 
 

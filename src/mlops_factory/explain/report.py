@@ -292,7 +292,7 @@ def build_report(
             row_ids=rows_digest([ctx.row_ids[int(i)] for i in rows]),
         ),
         seed=seed,
-        profile=profile,  # type: ignore[arg-type]
+        profile=profile,  # ty: ignore[invalid-argument-type]
         metric=_metric_ref(pi),
         prediction_mean=float(np.mean([a.prediction for a in faith.attributions])),
         reference_prediction=float(np.mean([a.reference_prediction for a in faith.attributions])),
@@ -316,7 +316,7 @@ def build_report(
 def _metric_ref(pi: PermutationImportance) -> MetricRef:
     return MetricRef(
         name=pi.metric,
-        direction=pi.direction,  # type: ignore[arg-type]
+        direction=pi.direction,  # ty: ignore[invalid-argument-type]
         params=dict(pi.params),
         value=pi.value,
     )
@@ -454,7 +454,7 @@ def explain_requests(
             LocalExplanation(
                 schema_version="factory.explanation.local/v1",
                 candidate=info.candidate,
-                case=info.case,  # type: ignore[arg-type]
+                case=info.case,  # ty: ignore[invalid-argument-type]
                 model_id=info.model_id,
                 explainer=digest,
                 method=_shapley_method(explainer, game.k),

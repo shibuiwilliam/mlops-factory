@@ -5,7 +5,7 @@ title: コードのコメントとdocstringを英語にし、日本語が戻ら�
 milestone: M13
 depends_on:
 - I11
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

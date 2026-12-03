@@ -514,34 +514,29 @@ def test_selfcheck_tour_order_fails_on_a_swapped_or_missing_image() -> None:
 
 NAV_LABELS_NAMED_IN_THE_TOUR = ("はじめに", "操作", "検索")
 NAV_SOURCE = ROOT / "console" / "src" / "nav.ts"
-# the Japanese catalog's navigation labels, by the name of the key, in the order of the navigation (M12, ADR-0077,
-# added the last five; the images of the tour were taken before them and show none of the five)
-JA_NAV_LABELS = (
-    ("getting_started", "はじめに"),
-    ("overview", "概要"),
-    ("cases", "ケース"),
-    ("models", "モデル"),
-    ("release", "リリース"),
-    ("inference", "推論"),
-    ("monitoring", "監視とレビュー"),
-    ("ledger", "台帳"),
-    ("operations", "操作"),
-    ("pipelines", "パイプライン"),
-    ("search", "検索"),
-    ("development", "開発"),
-    ("async_jobs", "推論ジョブ"),
-    ("quick", "クイック"),
-    ("tracking", "トラッキング"),
-    ("evaluations", "評価"),
-    ("data", "データとレポート"),
-    ("activity", "活動"),
-)
+
+
+def ja_nav_labels() -> tuple[tuple[str, str], ...]:
+    """(key, Japanese label) of the navigation, in its order, DERIVED from the one declaration of the screens
+    (`console/src/screens.json`, I08). I09 replaced the hand-written list of 18 pairs; M12 (ADR-0077) added
+    the last five, and the images of the tour were taken before them and show none of the five."""
+    from mlops_factory.console import screens
+
+    return tuple((s.nav_key, s.label["ja"]) for s in screens.load(screens.disk_reader(ROOT)).screens)
 
 
 def nav_labels(source: str) -> dict[str, str]:
     """key -> label of the navigation items (shell.nav.<name>, not shell.nav.aria) of the Japanese catalog."""
     found = re.findall(r'^\s*"shell\.nav\.(\w+)":\s*"([^"]*)",?$', source, re.M)
     return {key: label for key, label in found if key != "aria"}
+
+
+def catalog_problems(source: str, declared: tuple[tuple[str, str], ...]) -> list[str]:
+    """The navigation items of the Japanese catalog are the declared ones (key and label), in order."""
+    found = list(nav_labels(source).items())
+    if found == list(declared):
+        return []
+    return [f"the catalog's navigation items {found} are not the declared {list(declared)}"]
 
 
 def nav_problems(tour: str, source: str) -> list[str]:
@@ -557,11 +552,10 @@ def nav_problems(tour: str, source: str) -> list[str]:
 
 def test_the_navigation_labels_the_tour_names_exist_in_the_japanese_catalog() -> None:
     source = SHELL_JA.read_text(encoding="utf-8")
-    labels = nav_labels(source)
-    assert list(labels.items()) == list(JA_NAV_LABELS), "the 18 navigation items of the catalog, in order"
-    assert len(labels) == 18
+    declared = ja_nav_labels()
+    assert declared and catalog_problems(source, declared) == []
     keys = re.findall(r'^\s*"/[a-z-]*": "shell\.nav\.(\w+)",$', NAV_SOURCE.read_text(encoding="utf-8"), re.M)
-    assert keys == [name for name, _label in JA_NAV_LABELS], "nav.ts names the same items, in the same order"
+    assert keys == [name for name, _label in declared], "nav.ts names the same items, in the same order"
     tour = tour_section(CONSOLE_DOC.read_text(encoding="utf-8"))
     assert tour is not None
     assert nav_problems(tour, source) == []

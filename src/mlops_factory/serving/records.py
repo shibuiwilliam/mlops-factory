@@ -102,7 +102,7 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -205,7 +205,8 @@ def digest_key_of(stored: str) -> str | None:
     """The key id of a stored request digest (`hmac-sha256:<key id>:<hex>`); None for any other
     form, e.g. a plain `sha256:` digest written before S07."""
     m = _KEYED_FORM.fullmatch(stored)
-    return m.group(1) if m else None
+    found: str | None = m.group(1) if m else None
+    return found
 
 
 def _identity(st: os.stat_result) -> tuple[int, ...]:
@@ -910,7 +911,7 @@ class PredictionStore:
         return 1 if time.monotonic() > self._deadline else 0
 
     @contextmanager
-    def _bounded(self) -> Iterator[sqlite3.Connection]:
+    def _bounded(self) -> Generator[sqlite3.Connection]:
         """The in-process lock, the busy timeout and the statement deadline share one bound."""
         deadline = time.monotonic() + self.record_timeout_s
         if not self._lock.acquire(timeout=self.record_timeout_s):
@@ -925,7 +926,7 @@ class PredictionStore:
             self._lock.release()
 
     @contextmanager
-    def _tx(self) -> Iterator[sqlite3.Connection]:
+    def _tx(self) -> Generator[sqlite3.Connection]:
         """A bounded IMMEDIATE transaction. SQLite errors become RecordUnavailable. A failed
         COMMIT is rolled back too, so the connection never stays inside a transaction."""
         try:
@@ -961,7 +962,7 @@ class PredictionStore:
             prediction_id=f"{res.prediction_id}.{index}",
             request_id=res.request_id,
             idempotency_key=res.key,
-            case=r.case,  # type: ignore[arg-type]  # validated by pydantic (CaseId)
+            case=r.case,  # ty: ignore[invalid-argument-type]  # validated by pydantic (CaseId)
             release_id=r.release_id,
             candidate=r.candidate,
             model=r.model,

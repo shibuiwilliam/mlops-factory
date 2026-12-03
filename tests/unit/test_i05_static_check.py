@@ -2,7 +2,8 @@
 
 S1 runs `factory check` through its real entry with the step runner replaced by a recorder, so nothing
 is executed: it asserts which steps are issued, in which order, and that no pytest argv is among them
-when `--static` is given (and that the old five steps are unchanged when it is not).
+when `--static` is given (and that the old five steps are unchanged when it is not). The type-check step is
+`ty` since I11 (ADR-0078; it was `mypy`), in the same position.
 
 S2 reads the real `tasks/T12..T18.yaml` (not a copy): a regression task must run the static check and
 the full pytest once each, and together they must cover what the earlier definition covered (the
@@ -55,16 +56,16 @@ def _runs_pytest(argv: list[str]) -> bool:
 def test_static_runs_format_lint_types_and_schema_and_no_pytest(monkeypatch: pytest.MonkeyPatch) -> None:
     issued, code = _record_steps(monkeypatch, workers="8", static=True, fast=False)
     assert code == 0
-    assert [n for n, _ in issued] == ["ruff-format", "ruff-lint", "mypy", "schema-drift"]
+    assert [n for n, _ in issued] == ["ruff-format", "ruff-lint", "ty", "schema-drift"]
     assert not any(_runs_pytest(a) for _, a in issued)
     by_name = dict(issued)
     assert by_name["ruff-format"][1:3] == ["format", "--check"]
     assert by_name["ruff-lint"][1] == "check"
-    assert by_name["mypy"][-2:] == ["-m", "mypy"]
+    assert Path(by_name["ty"][0]).name == "ty" and by_name["ty"][1] == "check"
     assert by_name["schema-drift"][-4:-1] == ["schema", "check", "--tmp"]
 
 
-def test_static_with_fast_still_skips_only_mypy(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_static_with_fast_still_skips_only_the_type_check(monkeypatch: pytest.MonkeyPatch) -> None:
     issued, _ = _record_steps(monkeypatch, workers="8", static=True, fast=True)
     assert [n for n, _ in issued] == ["ruff-format", "ruff-lint", "schema-drift"]
     assert not any(_runs_pytest(a) for _, a in issued)
@@ -83,7 +84,7 @@ def test_without_the_flag_the_five_steps_and_the_pytest_command_are_unchanged(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     issued, _ = _record_steps(monkeypatch, workers="8", static=False, fast=False)
-    assert [n for n, _ in issued] == ["ruff-format", "ruff-lint", "mypy", "schema-drift", "pytest-fast"]
+    assert [n for n, _ in issued] == ["ruff-format", "ruff-lint", "ty", "schema-drift", "pytest-fast"]
     argv = dict(issued)["pytest-fast"]
     assert argv[1:] == [
         "-m",
@@ -113,7 +114,7 @@ def test_the_default_of_the_flag_is_off_and_a_failing_step_still_fails_the_stati
     with pytest.raises(typer.Exit) as exc:
         cli.check(workers="8", static=True, fast=False)
     assert exc.value.exit_code == cli.EXIT_FAIL
-    assert [n for n, _ in issued] == ["ruff-format", "ruff-lint", "mypy", "schema-drift"]
+    assert [n for n, _ in issued] == ["ruff-format", "ruff-lint", "ty", "schema-drift"]
 
 
 def test_the_command_line_has_the_flag_and_says_that_pytest_did_not_run(

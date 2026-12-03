@@ -25,7 +25,7 @@ import io
 import os
 import re
 import stat
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, Literal
@@ -171,7 +171,7 @@ def _decode_error_or_unreadable(exc: BaseException) -> QuickError:
 
 
 @contextmanager
-def _text(stream: BinaryIO) -> Iterator[io.TextIOWrapper]:
+def _text(stream: BinaryIO) -> Generator[io.TextIOWrapper]:
     """A strict utf-8 text view of `stream` that is detached afterwards: closing the view must not close
     the stream the next step reads."""
     view = io.TextIOWrapper(stream, encoding="utf-8-sig", errors="strict", newline="")
@@ -220,7 +220,7 @@ class _CappedReader(io.RawIOBase):
 
 def _csv_header(stream: BinaryIO, sep: str) -> list[str]:
     try:
-        with _text(io.BufferedReader(_CappedReader(stream, HEADER_MAX_BYTES))) as text:  # type: ignore[arg-type]
+        with _text(io.BufferedReader(_CappedReader(stream, HEADER_MAX_BYTES))) as text:
             first = next(csv.reader(text, delimiter=sep), None)
     except _HeaderTooLong:
         raise QuickError(

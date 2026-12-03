@@ -13,7 +13,19 @@ from pathlib import Path
 
 import pytest
 
-from mlops_factory.data.fetch import AssetSpec, FetchError, FileSpec, fetch_asset, load_lock, save_lock
+from mlops_factory.data.fetch import (
+    AssetSpec,
+    FetchCorrupt,
+    FetchError,
+    FetchNotFound,
+    FetchRefused,
+    FetchStopped,
+    FetchUnavailable,
+    FileSpec,
+    fetch_asset,
+    load_lock,
+    save_lock,
+)
 from mlops_factory.paths import FactoryPaths
 
 MARKER = '[project]\nname = "p"\n[tool.mlops-factory]\nroot = true\n'
@@ -205,3 +217,62 @@ def test_manifest_records_source_license_and_digests(root: Path, server: str) ->
     assert m["source"]["license"] == "CC0" and m["kind"] == "raw"
     assert {f["path"] for f in m["files"]} == {"toy.zip", "extracted/data.csv"}
     assert any("pending" in n for n in m["notes"])
+
+
+@pytest.mark.parametrize(
+    ("path", "kind"),
+    [
+        ("/redirect-bad", FetchRefused),
+        ("/error", FetchUnavailable),
+        # httpx sees the short body first (RemoteProtocolError): a broken transfer, not corrupt bytes
+        ("/truncated", FetchUnavailable),
+        ("/traversal.zip", FetchRefused),
+        ("/symlink.zip", FetchRefused),
+        ("/bomb.zip", FetchRefused),
+    ],
+)
+def test_failure_kinds_are_fetch_errors(root: Path, server: str, path: str, kind: type[FetchError]) -> None:
+    """P04: each failure has a kind (a FetchError subclass) the local DataSource adapter maps to a port error;
+    `except FetchError` keeps catching all of them."""
+    with pytest.raises(kind):
+        _fetch(root, f"{server}{path}")
+
+
+def test_failure_kinds_of_lock_offline_cap_and_registry(root: Path, server: str) -> None:
+    with pytest.raises(FetchRefused, match="offline"):
+        _fetch(root, f"{server}/good.zip", offline=True)
+    with pytest.raises(FetchRefused, match="exceeds cap"):
+        _fetch(root, f"{server}/good.zip", max_bytes=10)
+    with pytest.raises(FetchNotFound, match="unknown asset"):
+        fetch_asset(root, "nope", spec_override=_spec(f"{server}/good.zip"))
+    save_lock(
+        root, {"schema_version": "factory.assets-lock/v1", "files": {"toy/toy.zip": "sha256:" + "0" * 64}}
+    )
+    with pytest.raises(FetchCorrupt, match="checksum mismatch"):
+        _fetch(root, f"{server}/good.zip")
+    assert all(
+        issubclass(k, FetchError) for k in (FetchNotFound, FetchRefused, FetchCorrupt, FetchUnavailable)
+    )
+
+
+def test_should_stop_after_the_download_publishes_no_manifest_and_no_lock(root: Path, server: str) -> None:
+    """P04: `should_stop` is asked after each download, after each extraction and before the manifest and the
+    lock are written. Saying stop once the archive is in place leaves it (verified) and writes neither."""
+    archive = FactoryPaths(root).raw / "toy" / "toy.zip"
+    with pytest.raises(FetchStopped):
+        fetch_asset(
+            root,
+            "toy",
+            allow_loopback=True,
+            spec_override=_spec(f"{server}/good.zip"),
+            should_stop=archive.is_file,
+        )
+    assert _raw_files(root) == ["toy.zip"]
+    assert not (FactoryPaths(root).data / "manifests/toy.manifest.json").exists()
+    assert not (root / "assets/assets.lock.json").exists()
+    # never saying stop is the call without `should_stop`
+    man, how = fetch_asset(
+        root, "toy", allow_loopback=True, spec_override=_spec(f"{server}/good.zip"), should_stop=lambda: False
+    )
+    assert how == "downloaded" and {f.path for f in man.files} == {"toy.zip", "extracted/data.csv"}
+    assert issubclass(FetchStopped, FetchUnavailable)

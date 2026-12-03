@@ -61,6 +61,9 @@ root = true
 
 [tool.pytest.ini_options]
 addopts = "{PLUGINS_OFF}"
+
+# the development loop's type check (ty) fails when the project configures none (I11, ADR-0078)
+[tool.ty]
 """
 TESTS = f'''"""Acceptance tests of the fixture task (H04 testkit)."""
 
@@ -230,7 +233,7 @@ def states(root: Path, loop_id: str) -> list[str]:
 def ledger_text(root: Path) -> str:
     """Everything the control ledger stores as text (events and reservations), for leak checks."""
     with Ledger(FactoryPaths(root).control_db) as led:
-        parts = [r["detail_json"] for r in led.conn.execute("SELECT detail_json FROM events")]
+        parts: list[str] = [r["detail_json"] for r in led.conn.execute("SELECT detail_json FROM events")]
         parts += [r["idempotency_key"] for r in led.conn.execute("SELECT idempotency_key FROM reservations")]
         parts += [r["reason"] for r in led.conn.execute("SELECT reason FROM flags")]
     return "\n".join(parts)

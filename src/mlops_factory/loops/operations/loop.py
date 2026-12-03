@@ -40,7 +40,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from mlops_factory.canonical import digest_json, format_utc
 from mlops_factory.contracts.base import Role
@@ -950,12 +950,14 @@ def _num(value: Any) -> Any:
 
 def _concept_stats(report: Any) -> tuple[str | None, float | None, float | None]:
     concept = report.signal("concept")
-    metric = delta = margin = None
+    metric: str | None = None
+    delta: float | None = None
+    margin: float | None = None
     for f in concept.fields:
         for s in f.stats:
-            if s.name == "metric_delta":
-                delta, margin = s.value, s.threshold
-                metric = f.field
+            if s.name == "metric_delta":  # the drift report's stat (an untyped `report`)
+                delta, margin = cast("float | None", s.value), cast("float | None", s.threshold)
+                metric = cast("str | None", f.field)
     return metric, delta, margin
 
 

@@ -247,7 +247,7 @@ def _embedder_class() -> Any:
     import torch
     from torch import nn
 
-    class MiniLMEmbedder(nn.Module):  # type: ignore[misc]
+    class MiniLMEmbedder(nn.Module):
         """tokens `(n, 3, t)` int64 -> mean-pooled, L2-normalised `(n, dim)` (the legacy encoder's ops)."""
 
         def __init__(self, bert: Any) -> None:
@@ -532,7 +532,7 @@ def convert_with_exporter(
         torch.onnx.export(
             module,
             (example,),
-            buf,  # type: ignore[arg-type]
+            buf,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             input_names=[input_name],
             output_names=[output_name],
             dynamic_axes={k: dict(v) for k, v in dynamic_axes.items()},

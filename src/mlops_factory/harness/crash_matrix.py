@@ -858,7 +858,7 @@ def scan_tests(
                 for node in ast.walk(fn):
                     if id(node) in docs or not isinstance(node, ast.Constant | ast.Name | ast.Attribute):
                         continue
-                    for v in res.strings(mod, node, bind):  # type: ignore[arg-type]
+                    for v in res.strings(mod, node, bind):
                         if v in known:
                             simulated.setdefault(v, set()).add(nodeid)
     return TestsScan(injections=injections, simulated=simulated, findings=findings)
@@ -1278,7 +1278,7 @@ def run_scenarios(
         s = cat[sid]
         tests = [str(t) for t in (s.get("tests") or [])]
         remaining = [str(t) for t in (s.get("remaining") or [])]
-        rows = []
+        rows: list[dict[str, Any]] = []
         outcomes: dict[str, str] = {}
         missing = []
         for t in tests:

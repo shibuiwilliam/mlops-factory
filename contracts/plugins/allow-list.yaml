@@ -1,0 +1,18 @@
+# The human-held plugin allow-list (design 19 §4, ADR-0079, P09). Protected path: only a human adds or
+# removes entries; an agent never edits this file. The plugin host (mlops_factory.plugins) admits a plugin
+# only when its manifest id AND its distribution digest are listed here. Until M17 an admitted plugin is
+# for development (quick) only and is never used for acceptance.
+#
+# Entry format (factory.plugin-allow-list/v1; every field required, no other field allowed):
+#   - id: toy-mean                                  # the manifest id
+#     distribution_digest: "sha256:<64 lowercase hex>"
+#     approved_by: "<the human who approved it>"
+#     approved_on: "2026-12-03"                     # quoted (an unquoted YAML date is refused)
+#     reason: "<why it may run, and for what>"
+#
+# The digest covers every file of the plugin root and every manifest field except `distribution_digest`
+# (see mlops_factory.plugins.manifest); compute it with
+#   uv run python -c "from pathlib import Path; from mlops_factory.plugins import digest_plugin_root; print(digest_plugin_root(Path('<plugin root>')))"
+# after reading the plugin's code. The list starts empty: no plugin is admitted.
+schema_version: factory.plugin-allow-list/v1
+plugins: []

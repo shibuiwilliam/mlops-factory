@@ -128,7 +128,7 @@ describe("WorkflowDetail in both languages (Y29)", () => {
     await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
     for (const key of SHOWN) expect(container.textContent).toContain(message("en", key));
     expect(screen.getByRole("heading", { name: "Pipeline workflow" })).toBeTruthy();
-    // the language select of the header names both languages in both (`Language / 言語`, `日本語`): the view is the main region
+    // the language select of the header names both languages in both (its label and the Japanese language's own name): the view is the main region
     expect(japaneseTexts(container.querySelector("main") as HTMLElement)).toEqual([]);
   });
 

@@ -233,7 +233,7 @@ class ReviewDesk:
             ) from None
         ctx = PolicyContext(
             policy=self.policy,
-            autonomy=contracts.get("autonomy"),  # type: ignore[arg-type]  # an AutonomyContract
+            autonomy=contracts.get("autonomy"),  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # an AutonomyContract
             now=self.now(),
             token_hashes=self.tokens,
             contracts=list(contracts.values()),

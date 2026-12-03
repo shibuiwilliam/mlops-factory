@@ -43,6 +43,10 @@ order, completeness residual, evaluations, truncation flag). Never a raw record,
 name (an nlp unit can be a word), header, request id, plain digest or predictor error text. Refused,
 failed and timed-out requests write nothing. Explanations never touch the prediction records
 (`prediction_requests`/`prediction_events`).
+
+Imports (P05, ADR-0079): the record's types come from the kernel (`contracts.explanation_base`); `explain` is
+imported where an explainer is built or runs, not when this module is imported (`explain.report` imports
+`serving.loader`, so a module-level import here closed an import-time cycle between the two packages).
 """
 
 from __future__ import annotations
@@ -59,7 +63,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, Any, Literal, Protocol
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
 
 from pydantic import Field, StringConstraints, model_validator
 
@@ -74,20 +78,8 @@ from mlops_factory.contracts.base import (
     PosInt,
     UtcDateTime,
 )
+from mlops_factory.contracts.explanation_base import FiniteFloat, MethodRef
 from mlops_factory.contracts.manifests import CandidateManifest
-from mlops_factory.explain.contracts import FiniteFloat, LocalExplanation, MethodRef
-from mlops_factory.explain.registry import spec_for
-from mlops_factory.explain.report import V2_UNSUPPORTED, explain_requests
-from mlops_factory.explain.scoring import (
-    MAX_LOCAL_EVALUATIONS,
-    MAX_LOCAL_RECORDS,
-    BudgetExceeded,
-    ExplanationError,
-    LocalBudget,
-    check_inputs,
-)
-from mlops_factory.explain.specs import CaseContext, CaseSpec
-from mlops_factory.explain.units import UnitSet
 from mlops_factory.interfaces.predictor import Predictor, PredictorInfo
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.serving.app import (
@@ -99,6 +91,12 @@ from mlops_factory.serving.app import (
 )
 from mlops_factory.serving.loader import LoadedCandidate
 from mlops_factory.serving.records import RecordDigester
+
+if TYPE_CHECKING:
+    from mlops_factory.explain.contracts import LocalExplanation
+    from mlops_factory.explain.scoring import LocalBudget
+    from mlops_factory.explain.specs import CaseContext, CaseSpec
+    from mlops_factory.explain.units import UnitSet
 
 logger = logging.getLogger("mlops_factory.serving")
 
@@ -139,6 +137,8 @@ class ExplainLimits:
     max_concurrency: int = DEFAULT_EXPLAIN_CONCURRENCY
 
     def __post_init__(self) -> None:
+        from mlops_factory.explain.scoring import MAX_LOCAL_EVALUATIONS, MAX_LOCAL_RECORDS
+
         for name, value, ceiling in (
             ("max_records", self.max_records, MAX_LOCAL_RECORDS),
             ("max_evaluations", self.max_evaluations, MAX_LOCAL_EVALUATIONS),
@@ -153,6 +153,8 @@ class ExplainLimits:
             raise ValueError(f"explanation timeout_s must be in (0, {MAX_EXPLAIN_TIMEOUT_S:g}], got {t!r}")
 
     def budget(self) -> LocalBudget:
+        from mlops_factory.explain.scoring import LocalBudget
+
         return LocalBudget(max_records=self.max_records, max_evaluations=self.max_evaluations)
 
     def public(self) -> dict[str, Any]:
@@ -428,6 +430,8 @@ class _Guarded:
         return out
 
     def warmup(self) -> None:
+        from mlops_factory.explain.scoring import ExplanationError
+
         raise ExplanationError("the explainer never warms the served predictor up")
 
 
@@ -476,6 +480,10 @@ class OnlineExplainer:
         """The case spec of the verified candidate and its dev references (ExplanationError if the
         case has no explanation units or its references cannot be built). `clock` (monotonic seconds)
         drives the deadline, in the app's wait and in the explanation thread."""
+        from mlops_factory.explain.registry import spec_for
+        from mlops_factory.explain.report import V2_UNSUPPORTED
+        from mlops_factory.explain.scoring import ExplanationError
+
         info = loaded.predictor.info
         if not isinstance(loaded.manifest, CandidateManifest):
             raise ExplanationError(V2_UNSUPPORTED)
@@ -534,6 +542,8 @@ class OnlineExplainer:
 
     def _check_requests(self, records: Sequence[Mapping[str, Any]]) -> None:
         """The case's trusted builder must accept every record (after the candidate's validate)."""
+        from mlops_factory.explain.scoring import ExplanationError
+
         errors: list[dict[str, Any]] = []
         for i, record in enumerate(records):
             try:
@@ -554,6 +564,9 @@ class OnlineExplainer:
     ) -> tuple[bytes, dict[str, str]]:
         """Runs in the explanation thread; returns the 200 body and extra headers, or raises (the app
         maps Rejected, InvalidInput, RecordUnavailable; anything else is 500 `explanation_failed`)."""
+        from mlops_factory.explain.report import explain_requests
+        from mlops_factory.explain.scoring import BudgetExceeded, ExplanationError, check_inputs
+
         t0 = time.perf_counter()  # latency
         timeout_s = self.timeout_s
         deadline = self.clock() + timeout_s  # a backstop: the app answers 504 at its own (earlier) deadline
@@ -614,7 +627,7 @@ class OnlineExplainer:
             explanation_id=explanation_id,
             recorded_at=datetime.now(UTC),
             candidate=info.candidate,
-            case=info.case,  # type: ignore[arg-type]
+            case=info.case,  # ty: ignore[invalid-argument-type]
             model_id=info.model_id,
             model_version=info.model_version,
             explainer=first.explainer,
@@ -698,6 +711,8 @@ def explainer_for(
     """The worker's explainer: an `OnlineExplainer` of the verified candidate, or an
     `UnavailableExplainer` saying why not (predictions are served either way). `enabled=False` (the
     operator's `--explain off`) builds nothing: the worker then serves exactly as without E04."""
+    from mlops_factory.explain.scoring import ExplanationError
+
     if not enabled:
         return UnavailableExplainer(EXPLAIN_OFF, limits or ExplainLimits())
     case = loaded.predictor.info.case

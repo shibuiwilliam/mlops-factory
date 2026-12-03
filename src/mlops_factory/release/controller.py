@@ -247,7 +247,8 @@ def _clip(text: str) -> str:
 
 def held_by_supervisor(op: Operation) -> bool:
     """The operation the supervisor holds while it serves the recorded release (S08)."""
-    return op.kind == "reconcile" and op.detail.get("by") == "supervisor"
+    held: bool = op.kind == "reconcile" and op.detail.get("by") == "supervisor"
+    return held
 
 
 def _result(op: Operation, reasons: Sequence[str] = ()) -> ReleaseResult:
@@ -311,7 +312,8 @@ class ReleaseController:
 
     def _serves(self, upstream: str, candidate: str) -> bool:
         status, body = get_json(upstream + "/readyz")
-        return status == 200 and isinstance(body, dict) and body.get("candidate") == candidate
+        serves: bool = status == 200 and isinstance(body, dict) and body.get("candidate") == candidate
+        return serves
 
     def _in_flight(self, upstream: str) -> int | None:
         status, body = get_json(upstream + "/readyz")
@@ -430,7 +432,7 @@ class ReleaseController:
             permit=rec.permit_digest,
             preprocess=pre,
             config=conf,
-            slot=self.slot_name(port),  # type: ignore[arg-type]
+            slot=self.slot_name(port),  # ty: ignore[invalid-argument-type]
             route_generation=rec.route_generation,
             recovery_release=rec.previous_release,
             created_at=rec.recorded_at,
@@ -605,7 +607,7 @@ class ReleaseController:
                     self.paths,
                     permit_id,
                     candidate=candidate,
-                    target=ReleaseTarget(case=self.case),  # type: ignore[arg-type]
+                    target=ReleaseTarget(case=self.case),  # ty: ignore[invalid-argument-type]
                     current_release=None if cur is None else cur.release_id,
                     now=self.clock(),
                 )
@@ -770,7 +772,7 @@ class ReleaseController:
             self.paths,
             op.permit_id,
             candidate=candidate,
-            target=ReleaseTarget(case=self.case),  # type: ignore[arg-type]
+            target=ReleaseTarget(case=self.case),  # ty: ignore[invalid-argument-type]
             current_release=releases.current_release(self.paths, self.case),
             now=self.clock(),
         )
@@ -1344,14 +1346,22 @@ class ReleaseController:
             route = self._route()
             reasons: list[str] = []
             plan = None
+            found = None
             try:
                 with ABStore.for_paths(self.paths) as ab:
-                    plan = ab.plan(plan_digest)
+                    found = ab.plan(plan_digest)
                     started = ab.run_info(plan_digest).started_at is not None
                     now = ab.now()
             except ABError as exc:
-                reasons.append(f"no fixed plan {plan_digest} is registered ({type(exc).__name__}: {exc})")
-            if plan is not None:
+                why = f"({type(exc).__name__}: {exc})"
+                if found is None:
+                    reasons.append(f"no fixed plan {plan_digest} is registered {why}")
+                else:  # the plan exists, its run or the store's clock (e.g. a ClockError) could not be read
+                    reasons.append(
+                        f"the plan {plan_digest}'s run or the store's clock could not be read {why}"
+                    )
+            else:
+                plan = found
                 if plan.case != self.case:
                     reasons.append(f"the plan is for {plan.case}, not {self.case}")
                 if plan.evidence != "online":
@@ -1392,7 +1402,7 @@ class ReleaseController:
                     self.paths,
                     permit_id,
                     candidate=treatment,
-                    target=ReleaseTarget(case=self.case),  # type: ignore[arg-type]
+                    target=ReleaseTarget(case=self.case),  # ty: ignore[invalid-argument-type]
                     current_release=cur.release_id,
                     now=self.clock(),
                 )
@@ -1482,7 +1492,7 @@ class ReleaseController:
             self.paths,
             permit_id,
             candidate=treatment,
-            target=ReleaseTarget(case=self.case),  # type: ignore[arg-type]
+            target=ReleaseTarget(case=self.case),  # ty: ignore[invalid-argument-type]
             current_release=releases.current_release(self.paths, self.case),
             now=self.clock(),
         )

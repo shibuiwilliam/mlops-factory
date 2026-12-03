@@ -248,7 +248,7 @@ def _runner(side: InferenceBackend | Callable[[Batch], Batch]) -> Callable[[Batc
     if callable(predict):
         return predict  # type: ignore[no-any-return]
     if callable(side):
-        return side
+        return side  # ty: ignore[invalid-explicit-return]  # a callable side is a batch function
     raise TypeError("a parity side is an InferenceBackend or a callable batch -> batch")
 
 
@@ -427,7 +427,9 @@ def guard_process(kind: str, *, modules: Mapping[str, object] | None = None) -> 
 class GuardedBackend:
     """Wraps a backend so that `guard_process` runs before every load, warmup and predict."""
 
-    def __init__(self, inner: InferenceBackend, kind: str, *, modules: Mapping[str, object] | None = None):
+    def __init__(
+        self, inner: InferenceBackend, kind: str, *, modules: Mapping[str, object] | None = None
+    ) -> None:
         self._inner, self._kind, self._modules = inner, kind, modules
 
     @property

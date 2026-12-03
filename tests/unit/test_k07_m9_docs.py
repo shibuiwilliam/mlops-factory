@@ -1224,16 +1224,23 @@ def nav_paths() -> list[str]:
     return re.findall(r'path: "([^"]+)"', text(NAV))
 
 
+def nav_count_problems(guide: str, count: int) -> list[str]:
+    """The guide states the number of navigation entries, and it is the declared number."""
+    stated = re.findall(r"ナビは\s*(\d+)\s*項目", guide)
+    if not stated:
+        return ["the guide does not state the number of navigation entries"]
+    return [f"the guide says ナビは {n} 項目, the console has {count}" for n in stated if int(n) != count]
+
+
 def test_the_getting_started_facts_in_the_documents_are_the_nav_and_the_routes() -> None:
     labels, paths = nav_labels(), nav_paths()
-    assert (
-        labels[0] == "Getting Started"
-        and paths[0] == "/getting-started"
-        and len(labels) == 18
-        and {"Quick", "Tracking", "Evaluations", "Data & Reports", "Activity"} <= set(labels)
-    )
+    # derived from the one declaration of the screens (I08), not a hand-written count (I09)
+    declared = _K05.console_screens()
+    assert labels[0] == "Getting Started" and paths[0] == "/getting-started"
+    assert tuple(labels) == declared, "nav.ts names the declared screens, in order"
+    assert {"Quick", "Tracking", "Evaluations", "Data & Reports", "Activity"} <= set(labels), "M12's screens"
     guide = text(GUIDE)
-    assert re.search(rf"ナビは\s*{len(labels)}\s*項目", guide), "the guide gives the number of nav entries"
+    assert nav_count_problems(guide, len(declared)) == [], "the guide gives the number of nav entries"
     assert re.search(r"先頭が\s*Getting Started", guide)
     for label in labels:
         assert label in guide, f"console.md does not name the screen {label!r}"

@@ -6,6 +6,7 @@ import io
 import json
 import os
 import shutil
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -180,8 +181,16 @@ def _verify_model(paths: FactoryPaths, asset: str, local: Path) -> DataManifest 
 
 
 def fetch_case(
-    root: Path, case: str, *, offline: bool = False, profile: str = "lite"
+    root: Path,
+    case: str,
+    *,
+    offline: bool = False,
+    profile: str = "lite",
+    fetch_registered: Callable[[str, bool], str] | None = None,
 ) -> list[tuple[str, str]]:
+    """Fetch every item of `case`. `fetch_registered(asset_id, offline)` fetches a registered public asset and
+    returns "cached" or "downloaded" (`factory fetch` passes the composition root's DataSource, P04); without
+    it, `fetch_asset` is called directly. Both write the same files, lock and manifest."""
     results = []
     for item in CASE_ASSETS[case]:
         if item.startswith("model:"):
@@ -189,6 +198,8 @@ def fetch_case(
         elif item == "fraud-transactions-v1":
             _man, how = materialize_fraud(root, profile)
             item = f"{item}-{profile}"
+        elif fetch_registered is not None:
+            how = fetch_registered(item, offline)
         else:
             _man, how = fetch_asset(root, item, offline=offline)
         results.append((item, how))

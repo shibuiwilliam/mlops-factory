@@ -3,7 +3,7 @@
  * message of the catalog, in English or in Japanese. It reads the TypeScript syntax tree (the compiler API), not text.
  *
  * WHAT IT READS
- *  - a JSX text node that contains a letter (`<p>Not found</p>`, `<p>見つかりません</p>`);
+ *  - a JSX text node that contains a letter (`<p>Not found</p>`, or the same in Japanese);
  *  - what a JSX child expression BECOMES (`{"Not found"}`, `{ok ? "yes" : "no"}`, `{"Not " + "found"}`, a template,
  *    `{fmt("Not found today")}`, `{rows.map((r) => (r.ok ? "Yes" : "No"))}`: literals in the result position, the
  *    arguments of a call, the value an arrow function returns);

@@ -45,7 +45,7 @@ import secrets
 import sqlite3
 import sys
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -169,7 +169,7 @@ def _row(led: Ledger) -> sqlite3.Row | None:
 
 
 def _public(h: Holder) -> dict[str, object]:
-    d = asdict(h)
+    d: dict[str, object] = asdict(h)
     d.pop("token")
     return d
 
@@ -273,7 +273,7 @@ def release(paths: FactoryPaths, holder: Holder) -> bool:
 
 
 @contextmanager
-def hold(paths: FactoryPaths, kind: str, *, detail: str = "") -> Iterator[Holder]:
+def hold(paths: FactoryPaths, kind: str, *, detail: str = "") -> Generator[Holder]:
     """Hold the compute lease while the block runs; subprocesses started in it carry the token."""
     h = acquire(paths, kind, detail=detail)
     saved = {k: os.environ.get(k) for k in (TOKEN_ENV, ROOT_ENV)}
