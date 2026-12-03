@@ -875,9 +875,9 @@ def layer_violations(edges: Iterable[Edge]) -> list[Edge]:
     return out
 
 
-# rows of layout.LAYERS for modules that a running task is about to add (P04: the adapters and the composition
-# root). They may be absent; drop a name from here once its module exists (P04's verification).
-PLANNED_ROWS = frozenset({"adapters", "composition"})
+# rows of layout.LAYERS for modules that a running task is about to add. They may be absent; drop a name
+# from here once its module exists. Empty since P04 added the adapters and the composition root.
+PLANNED_ROWS: frozenset[str] = frozenset()
 COMPOSITION_ROOT = "mlops_factory.composition"
 ADAPTERS = "mlops_factory.adapters"
 

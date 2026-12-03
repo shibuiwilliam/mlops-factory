@@ -1,0 +1,86 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "P04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:6f271b3242efcaacb3447a45bd06750cb21056fc10d2ad9a9b2124f0570d4ca3",
+  "source_digest": "sha256:dc57a02561c75ccdffa7f0942ed99b064c909f3b78a63efb5bbbf8d5c634330a",
+  "verified_digest": "sha256:cfeca19cf2aba0c4d25e993bef66932c3f13ff75bef2ee58d8f3dfc0a3dfe6a8",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:3e9fb1ebce33c30cf1e53dd5d9b892a3aa117692e293ddacd369b01ffc16ebe9",
+  "git_head": "42de39a45e3e461e7f414a2df29cae6d4eb433e4",
+  "git_dirty": true,
+  "started_at": "2026-12-03T17:26:03.500848Z",
+  "ended_at": "2026-12-03T17:26:30.037990Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_p04_local_adapters.py",
+        "tests/integration/test_p04_local_adapters.py",
+        "tests/integration/test_fetch.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp6edz50y6/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 21.841,
+      "log_ref": ".factory/evidence/P04/logs/20261203T172603500848-45bbdff3-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "P04-S1",
+      "status": "pass",
+      "tests_matched": 43,
+      "tests_passed": 43,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "P04-S2",
+      "status": "pass",
+      "tests_matched": 38,
+      "tests_passed": 38,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "P03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 23.651,
+    "cpu_seconds": 11.713,
+    "tests": 81.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_p04_local_adapters.py",
+        "tests/integration/test_p04_local_adapters.py",
+        "tests/integration/test_fetch.py"
+      ],
+      "run": [
+        "tests/unit/test_p04_local_adapters.py",
+        "tests/integration/test_p04_local_adapters.py",
+        "tests/integration/test_fetch.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/P04/verify-20261203T172630037990Z-d7ddbf04.json",
+  "bookkeeping_changed_after_verify": []
+}

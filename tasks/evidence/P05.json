@@ -1,0 +1,78 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "P05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:c3e9e712aeb4f10486b92bdb144e7da52083f297f1bee274e6e99df35d3dbaff",
+  "source_digest": "sha256:6e9130c9147f82e68866229f018a5918967d501750e404dc0e2cd4879d29b99f",
+  "verified_digest": "sha256:75afcb7cd73fcbc55907dd28d71eddd385ffbe7727ea4ca55b3ad5fe7038b1e5",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:3e9fb1ebce33c30cf1e53dd5d9b892a3aa117692e293ddacd369b01ffc16ebe9",
+  "git_head": "42de39a45e3e461e7f414a2df29cae6d4eb433e4",
+  "git_dirty": true,
+  "started_at": "2026-12-03T17:21:52.334301Z",
+  "ended_at": "2026-12-03T17:24:53.429830Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_p05_cycles.py",
+        "tests/integration/test_j05_batch_workflow.py",
+        "tests/integration/test_n01_tuning_core.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpjoxae3sp/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 145.523,
+      "log_ref": ".factory/evidence/P05/logs/20261203T172152334301-8c0425d7-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "P05-S1",
+      "status": "pass",
+      "tests_matched": 82,
+      "tests_passed": 82,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "P02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 180.732,
+    "cpu_seconds": 143.66,
+    "tests": 82.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_p05_cycles.py",
+        "tests/integration/test_j05_batch_workflow.py",
+        "tests/integration/test_n01_tuning_core.py"
+      ],
+      "run": [
+        "tests/unit/test_p05_cycles.py",
+        "tests/integration/test_j05_batch_workflow.py",
+        "tests/integration/test_n01_tuning_core.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/P05/verify-20261203T172453429830Z-9536bd5c.json",
+  "bookkeeping_changed_after_verify": []
+}

@@ -5,7 +5,7 @@ title: 口（ports）のpackage・偽の実装・適合試験のkit
 milestone: M14
 depends_on:
 - P02
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

@@ -1,0 +1,80 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "P03",
+  "kind": "verify",
+  "task_spec_digest": "sha256:feb10e85e8afa6ea8c9e3afbf6516545437cbcfd1d67f890b7f5cdb6bce3c975",
+  "source_digest": "sha256:5c809c15b0eb7dbbec17e18646673c035c3ae5f880b7f0206747244f16e67dc0",
+  "verified_digest": "sha256:0b20ee0ba487961bc877641a1a08703d4259c775c0a53b98f0f301702a91b9b5",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:3e9fb1ebce33c30cf1e53dd5d9b892a3aa117692e293ddacd369b01ffc16ebe9",
+  "git_head": "42de39a45e3e461e7f414a2df29cae6d4eb433e4",
+  "git_dirty": true,
+  "started_at": "2026-12-03T17:21:28.489012Z",
+  "ended_at": "2026-12-03T17:21:39.014340Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_p03_ports.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpj3ps0pb_/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 7.402,
+      "log_ref": ".factory/evidence/P03/logs/20261203T172128489012-1424786a-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "P03-S1",
+      "status": "pass",
+      "tests_matched": 136,
+      "tests_passed": 136,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "P03-S2",
+      "status": "pass",
+      "tests_matched": 136,
+      "tests_passed": 136,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "P02": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 10.082,
+    "cpu_seconds": 6.543,
+    "tests": 136.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_p03_ports.py"
+      ],
+      "run": [
+        "tests/unit/test_p03_ports.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/P03/verify-20261203T172139014340Z-b7131d43.json",
+  "bookkeeping_changed_after_verify": []
+}

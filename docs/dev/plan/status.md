@@ -172,14 +172,14 @@
 | I11 | 型検査のゲートをtyへ切り替え、mypyを外す | [m13.md](m13.md) | done | I10 | [I11](../../../tasks/evidence/I11.json) |
 | K15 | コードのコメントとdocstringを英語にし、日本語が戻らない検査を置く | [m13.md](m13.md) | done | I11 | [K15](../../../tasks/evidence/K15.json) |
 | T13 | M13の全件回帰検査と、時間の目標の測定 | [m13.md](m13.md) | done | H16、G05、I01、I02、I03、I04、I05、I06、I07、I08、I09、I10、I11、K15、I12 | [T13](../../../tasks/evidence/T13.json) |
-| P02 | 層と依存の境界の検査（理由つき許可一覧と、循環の上限を下げる一方向の検査） | [m14.md](m14.md) | todo | I11、K15 |  |
-| P03 | 口（ports）のpackage・偽の実装・適合試験のkit | [m14.md](m14.md) | todo | P02 |  |
-| P04 | composition rootと、ObjectStore・DataSource・SecretProviderのlocal実装 | [m14.md](m14.md) | todo | P03 |  |
-| P05 | packageの循環の解消（固定されたfileを除く） | [m14.md](m14.md) | todo | P02 |  |
-| P06 | ComputeRunnerの口（今のexecutorを包む） | [m14.md](m14.md) | todo | P04、P05 |  |
+| P02 | 層と依存の境界の検査（理由つき許可一覧と、循環の上限を下げる一方向の検査） | [m14.md](m14.md) | done | I11、K15 | [P02](../../../tasks/evidence/P02.json) |
+| P03 | 口（ports）のpackage・偽の実装・適合試験のkit | [m14.md](m14.md) | done | P02 | [P03](../../../tasks/evidence/P03.json) |
+| P04 | composition rootと、ObjectStore・DataSource・SecretProviderのlocal実装 | [m14.md](m14.md) | done | P03 | [P04](../../../tasks/evidence/P04.json) |
+| P05 | packageの循環の解消（固定されたfileを除く） | [m14.md](m14.md) | done | P02 | [P05](../../../tasks/evidence/P05.json) |
+| P06 | ComputeRunnerの口（今のexecutorを包む） | [m14.md](m14.md) | done | P04、P05 | [P06](../../../tasks/evidence/P06.json) |
 | P07 | ExperimentTrackerとModelRegistryの口 | [m14.md](m14.md) | todo | P06 |  |
 | P08 | OrchestratorとServingTargetの口 | [m14.md](m14.md) | todo | P07 |  |
-| P09 | pluginのmanifest・host・合成のtoy plugin・許可一覧 | [m14.md](m14.md) | todo | P03 |  |
+| P09 | pluginのmanifest・host・合成のtoy plugin・許可一覧 | [m14.md](m14.md) | done | P03 | [P09](../../../tasks/evidence/P09.json) |
 | T14 | M14の全件回帰検査 | [m14.md](m14.md) | todo | P02、P03、P04、P05、P06、P07、P08、P09 |  |
 | G06 | 他のagentの設定とguard・pluginのコードの保護と、実agentの試験を通常の検査から外す登録 | [m15.md](m15.md) | todo | P08、P09 |  |
 | G07 | guard protocol（factory.guard/v1）とClaude Codeのtranslator | [m15.md](m15.md) | todo | G06 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 167、todo 37
+集計：done 173、todo 31

@@ -5,7 +5,7 @@ title: pluginのmanifest・host・合成のtoy plugin・許可一覧
 milestone: M14
 depends_on:
 - P03
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

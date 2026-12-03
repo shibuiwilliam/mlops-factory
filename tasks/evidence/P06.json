@@ -1,0 +1,79 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "P06",
+  "kind": "verify",
+  "task_spec_digest": "sha256:d82f2d466b052325e8856f9512b3b28ea2a9f4afc306f6d109685491ffccd52d",
+  "source_digest": "sha256:12d2f2721f30123da58a3e6184757677f71f3250162a884ae53028ecc9305943",
+  "verified_digest": "sha256:70e2ae4f479c5050c64388ee29aedae16d3d864963ad9611485d1c2e0d253b8f",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:3e9fb1ebce33c30cf1e53dd5d9b892a3aa117692e293ddacd369b01ffc16ebe9",
+  "git_head": "42de39a45e3e461e7f414a2df29cae6d4eb433e4",
+  "git_dirty": true,
+  "started_at": "2026-12-03T17:26:44.770072Z",
+  "ended_at": "2026-12-03T17:30:01.029564Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_p06_compute_runner.py",
+        "tests/integration/test_j02_activities.py",
+        "tests/integration/test_j03_pipeline_workflow.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpuk_sr7f2/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 194.843,
+      "log_ref": ".factory/evidence/P06/logs/20261203T172644770072-1c430e79-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "P06-S1",
+      "status": "pass",
+      "tests_matched": 75,
+      "tests_passed": 75,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "P04": "done",
+    "P05": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 195.753,
+    "cpu_seconds": 258.263,
+    "tests": 75.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_p06_compute_runner.py",
+        "tests/integration/test_j02_activities.py",
+        "tests/integration/test_j03_pipeline_workflow.py"
+      ],
+      "run": [
+        "tests/unit/test_p06_compute_runner.py",
+        "tests/integration/test_j02_activities.py",
+        "tests/integration/test_j03_pipeline_workflow.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/P06/verify-20261203T173001029564Z-aaaea834.json",
+  "bookkeeping_changed_after_verify": []
+}

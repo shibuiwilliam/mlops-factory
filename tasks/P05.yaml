@@ -5,7 +5,7 @@ title: packageの循環の解消（固定されたfileを除く）
 milestone: M14
 depends_on:
 - P02
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:

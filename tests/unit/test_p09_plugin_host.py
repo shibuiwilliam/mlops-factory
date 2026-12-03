@@ -198,7 +198,8 @@ for name, target in plan.get("links", {}).items():
     os.symlink(target, out / name)
 if "grandchild" in plan:
     env = None if plan.get("grandchild_env", True) else {}
-    gc = subprocess.Popen([sys.executable, "-I", "-S", "-c", plan["grandchild"], str(out)], env=env,
+    gc = subprocess.Popen([sys.executable, "-I", "-S", "-c", plan["grandchild"], str(out), str(os.getpid())],
+                          env=env,
                           start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL)
     (out / "gc.json").write_text(json.dumps({"pid": gc.pid}))
@@ -348,7 +349,7 @@ def test_a_plugin_that_runs_too_long_is_killed_and_a_failing_one_fails(tmp_path:
             timeout_s=1,
         )
     assert info.value.code == "timeout"
-    assert time.monotonic() - started < 10
+    assert time.monotonic() - started < 25  # killed at 1 s, not at the end of the 30 s sleep (loose: load)
     with pytest.raises(PluginFailed) as failed:
         run_echo(host, tmp_path, {"exit": 3, "files": {"r.json": b"{}".hex()}})
     assert failed.value.code == "exit_nonzero"
@@ -356,9 +357,16 @@ def test_a_plugin_that_runs_too_long_is_killed_and_a_failing_one_fails(tmp_path:
 
 # ------------------------------------------------------------------ review fixes (regressions)
 
+# The grandchild waits for an event, not a fixed time: until the plugin (its parent, argv[2]) has exited
+# (it is then reparented), then a further margin, and rewrites r.json. A fixed sleep let it write before
+# the plugin exited on a loaded machine (load average ~40, 2026-12-04); such bytes are read and checked
+# like any other output, so that run proved nothing about a rewrite after the check.
 GRANDCHILD = (
-    "import sys, time\n"
-    "time.sleep(0.6)\n"
+    "import os, sys, time\n"
+    "deadline = time.monotonic() + 30\n"
+    "while os.getppid() == int(sys.argv[2]) and time.monotonic() < deadline:\n"
+    "    time.sleep(0.02)\n"
+    "time.sleep(1.0)\n"
     "open(sys.argv[1] + '/r.json', 'w').write('{\"tampered\": true}')\n"
     "time.sleep(60)\n"
 )
@@ -388,7 +396,7 @@ def test_a_setsid_grandchild_is_killed_and_cannot_change_an_accepted_output(
     outputs = {o.name: o for o in run.outputs}
     gc_pid = json.loads(outputs["gc.json"].content)["pid"]
     assert run.killed_processes >= 1
-    time.sleep(1.2)  # past the moment the grandchild would have rewritten the file
+    time.sleep(2.0)  # past the moment the grandchild would have rewritten the file
     assert not _alive(gc_pid)
     assert json.loads(outputs["r.json"].content) == {"ok": True}
     work_file = next(tmp_path.glob("work-*/out/r.json"))
@@ -467,8 +475,8 @@ def test_each_written_file_is_size_limited(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "plan",
     [
-        {"many": 40, "many_size": MIN_FILE_SIZE_LIMIT - 1, "sleep": 5},
-        {"many": host_module.MAX_WORK_FILES + 10, "sleep": 5},
+        {"many": 40, "many_size": MIN_FILE_SIZE_LIMIT - 1, "sleep": 60},
+        {"many": host_module.MAX_WORK_FILES + 10, "sleep": 60},
     ],
     ids=["bytes", "files"],
 )
@@ -477,8 +485,9 @@ def test_the_working_directory_is_capped(tmp_path: Path, plan: dict[str, Any]) -
     started = time.monotonic()
     with pytest.raises(PluginFailed) as info:
         run_echo(host, tmp_path, plan)
+    # stopped by the cap: not the run's 10 s timeout (code "timeout") nor the end of the 60 s sleep
     assert info.value.code == "disk_limit"
-    assert time.monotonic() - started < 5  # stopped by the cap, not by the end of the sleep
+    assert time.monotonic() - started < 30
 
 
 def test_input_names_equal_under_casefold_are_refused(tmp_path: Path) -> None:

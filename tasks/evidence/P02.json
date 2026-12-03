@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "P02",
+  "kind": "verify",
+  "task_spec_digest": "sha256:69df5d5f00dc782b5d37d2e6348d788fa9f7c3894782dd9bd68f30a8df240ea7",
+  "source_digest": "sha256:64dec0b045d26387e88cce18fa57239ef0912e1316b9e2e2acc4f7d59003bca7",
+  "verified_digest": "sha256:04ff0a0a4264151d827e911bd538f19051e52a919916ea84bfebf5b1b241211d",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:3e9fb1ebce33c30cf1e53dd5d9b892a3aa117692e293ddacd369b01ffc16ebe9",
+  "git_head": "42de39a45e3e461e7f414a2df29cae6d4eb433e4",
+  "git_dirty": true,
+  "started_at": "2026-12-03T17:20:56.446735Z",
+  "ended_at": "2026-12-03T17:21:19.180455Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_p02_layer_boundaries.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpza7w_oke/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 6.568,
+      "log_ref": ".factory/evidence/P02/logs/20261203T172056446735-2e2e512b-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "P02-S1",
+      "status": "pass",
+      "tests_matched": 37,
+      "tests_passed": 37,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "P02-S2",
+      "status": "pass",
+      "tests_matched": 37,
+      "tests_passed": 37,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "P02-S3",
+      "status": "pass",
+      "tests_matched": 37,
+      "tests_passed": 37,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "I11": "done",
+    "K15": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 22.282,
+    "cpu_seconds": 14.261,
+    "tests": 37.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_p02_layer_boundaries.py"
+      ],
+      "run": [
+        "tests/unit/test_p02_layer_boundaries.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/P02/verify-20261203T172119180455Z-0dced577.json",
+  "bookkeeping_changed_after_verify": []
+}

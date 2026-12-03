@@ -1,0 +1,83 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "P09",
+  "kind": "verify",
+  "task_spec_digest": "sha256:ba2779c1da95cad071fde0b162c0d8efde5224aad06b750ffe518f7d4d01921c",
+  "source_digest": "sha256:0f50bf80ec2c31f6f3fcc2e87b480addaf432b7ae59a14542af985273693be03",
+  "verified_digest": "sha256:f2e92391320ec29c1d682acccae42fd50beff46b41f0e108c0e0e62f0b4b5eba",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:3e9fb1ebce33c30cf1e53dd5d9b892a3aa117692e293ddacd369b01ffc16ebe9",
+  "git_head": "42de39a45e3e461e7f414a2df29cae6d4eb433e4",
+  "git_dirty": true,
+  "started_at": "2026-12-03T17:30:03.448700Z",
+  "ended_at": "2026-12-03T17:30:10.105374Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "4",
+        "tests/security/test_p09_plugin_boundaries.py",
+        "tests/unit/test_p09_plugin_host.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpthcfrvo_/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 6.067,
+      "log_ref": ".factory/evidence/P09/logs/20261203T173003448700-eb800411-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "P09-S1",
+      "status": "pass",
+      "tests_matched": 63,
+      "tests_passed": 63,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "P09-S2",
+      "status": "pass",
+      "tests_matched": 52,
+      "tests_passed": 52,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "P03": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 6.426,
+    "cpu_seconds": 12.088,
+    "tests": 115.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/security/test_p09_plugin_boundaries.py",
+        "tests/unit/test_p09_plugin_host.py"
+      ],
+      "run": [
+        "tests/security/test_p09_plugin_boundaries.py",
+        "tests/unit/test_p09_plugin_host.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/P09/verify-20261203T173010105374Z-71f1adff.json",
+  "bookkeeping_changed_after_verify": []
+}
