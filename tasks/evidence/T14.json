@@ -1,0 +1,106 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "T14",
+  "kind": "verify",
+  "task_spec_digest": "sha256:917951783a37e3947b5b815ca041cbf1d807f592a8947607a81ed66baa4b8483",
+  "source_digest": "sha256:5b2b74b52c5fe03f509bb1339b7816c67d7dbbc845aad97d4b0a1f833be10de1",
+  "verified_digest": "sha256:01963ed2bd8f07e74618d816152a427d012aa99f3cf736671d4f760ff71a17f3",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:2685e05220324e353d60e939829a1e9866b81890337d5945821bcbadfad830fd",
+  "git_head": "4cd0722dd2cb7445c3c2df550f05742d45523f32",
+  "git_dirty": true,
+  "started_at": "2026-12-03T18:59:07.107482Z",
+  "ended_at": "2026-12-03T19:30:45.234183Z",
+  "commands": [
+    {
+      "name": "pytest (offline, all tiers)",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not isolated",
+        "-n",
+        "8",
+        "tests",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp1saarfpk/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1890.96,
+      "log_ref": ".factory/evidence/T14/logs/20261203T185907107482-3c452dd1-0-pytest-offline-all-tiers-.log"
+    },
+    {
+      "name": "factory check (static)",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "check",
+        "--static",
+        "--workers",
+        "8"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 5.833,
+      "log_ref": ".factory/evidence/T14/logs/20261203T185907107482-3c452dd1-1-factory-check-static-.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "T14-S1",
+      "status": "pass",
+      "tests_matched": 6929,
+      "tests_passed": 6929,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T14-S2",
+      "status": "pass",
+      "tests_matched": 2753,
+      "tests_passed": 2753,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T14-S3",
+      "status": "pass",
+      "tests_matched": 87,
+      "tests_passed": 87,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T14-S4",
+      "status": "pass",
+      "tests_matched": 411,
+      "tests_passed": 411,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "P02": "done",
+    "P03": "done",
+    "P04": "done",
+    "P05": "done",
+    "P06": "done",
+    "P07": "done",
+    "P08": "done",
+    "P09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 1897.86,
+    "cpu_seconds": 11679.952,
+    "tests": 10180.0
+  },
+  "selection": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/T14/verify-20261203T193045234183Z-8de7029e.json",
+  "bookkeeping_changed_after_verify": []
+}

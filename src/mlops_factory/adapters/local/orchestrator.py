@@ -14,9 +14,10 @@ workflow started through the port is therefore the workflow `start_pipeline` sta
   id exists, its memo's digest must be the plan digest (`IdempotencyConflict` otherwise, as `PipelineConflict`
   today) and the existing run is returned - also a run that ended: the port never starts a second run under a
   key while Temporal keeps that run's history (after the namespace's retention drops a closed run, a re-sent
-  `start` runs again, as `start_pipeline` does today). A new attempt of a stopped, cancelled or worker-lost pipeline (today's `start_pipeline` "resumed") is
-  the controller's decision and stays outside this port. Otherwise the workflow is started
-  (`USE_EXISTING`, `REJECT_DUPLICATE`) and the run the server answers with is checked again.
+  `start` runs again, as `start_pipeline` does today). A new attempt of a stopped, cancelled or worker-lost
+  pipeline (today's `start_pipeline` "resumed") is the controller's decision and stays outside this port.
+  Otherwise the workflow is started (`USE_EXISTING`, `REJECT_DUPLICATE`) and the run the server answers with
+  is checked again.
 - `describe`: the newest run of the id. A run whose history holds a cancel request is `cancelled` (a late
   result is never accepted); otherwise RUNNING is `running`, a completed run is what the binding reads from
   its result, CANCELED is `cancelled`, FAILED, TERMINATED and TIMED_OUT are `failed` with that status as the

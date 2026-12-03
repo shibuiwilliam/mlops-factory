@@ -76,8 +76,8 @@ from mlops_factory.orchestration.inference import (
     inference_registrations,
     workflow_id_for,
 )
-from mlops_factory.orchestration.worker import PipelineActivities
 from mlops_factory.orchestration.payloads import guarded_data_converter
+from mlops_factory.orchestration.worker import PipelineActivities
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.runtime import exclusive
 from mlops_factory.runtime.router import RetainedRelease, publish_route

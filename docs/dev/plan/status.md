@@ -180,7 +180,7 @@
 | P07 | ExperimentTrackerとModelRegistryの口 | [m14.md](m14.md) | done | P06 | [P07](../../../tasks/evidence/P07.json) |
 | P08 | OrchestratorとServingTargetの口 | [m14.md](m14.md) | done | P07 | [P08](../../../tasks/evidence/P08.json) |
 | P09 | pluginのmanifest・host・合成のtoy plugin・許可一覧 | [m14.md](m14.md) | done | P03 | [P09](../../../tasks/evidence/P09.json) |
-| T14 | M14の全件回帰検査 | [m14.md](m14.md) | todo | P02、P03、P04、P05、P06、P07、P08、P09 |  |
+| T14 | M14の全件回帰検査 | [m14.md](m14.md) | done | P02、P03、P04、P05、P06、P07、P08、P09 | [T14](../../../tasks/evidence/T14.json) |
 | G06 | 他のagentの設定とguard・pluginのコードの保護と、実agentの試験を通常の検査から外す登録 | [m15.md](m15.md) | todo | P08、P09 |  |
 | G07 | guard protocol（factory.guard/v1）とClaude Codeのtranslator | [m15.md](m15.md) | todo | G06 |  |
 | G08 | agent adapterの口とsupervisorの分離（Claude Codeだけ） | [m15.md](m15.md) | todo | G07 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 175、todo 29
+集計：done 176、todo 28

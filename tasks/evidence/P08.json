@@ -2,15 +2,15 @@
   "schema_version": "factory.evidence/v1",
   "task": "P08",
   "kind": "verify",
-  "task_spec_digest": "sha256:f55f7d927d91fdb5456f6e67ab6568ac10293120196ea2d3939a0265dfd7f06c",
-  "source_digest": "sha256:b610107e3a4b1eccff1657372f9bcab480f4d226877d9b0cdd1190a3028a2591",
-  "verified_digest": "sha256:a367422d2b4540c30a7a3a7271f11f0c9f42c86e0f9f065fdf01c327a9cee8f7",
+  "task_spec_digest": "sha256:2273675c066ae63f7834afe6b2a1a5378c3cd204d748ea54b2f070a517baeab5",
+  "source_digest": "sha256:2432ccf121142d684e3845566ce6a63151208e6d5721fecee3a277147614620b",
+  "verified_digest": "sha256:01963ed2bd8f07e74618d816152a427d012aa99f3cf736671d4f760ff71a17f3",
   "bookkeeping_changed": [],
-  "code_digest": "sha256:7a992c833e3b3e2ebb254fc1a3db0d131c5a1243c0f6628a4d9eb4e2d2180633",
-  "git_head": "fdc0263147d7181c248a66069221a4bc37a74cbc",
+  "code_digest": "sha256:2685e05220324e353d60e939829a1e9866b81890337d5945821bcbadfad830fd",
+  "git_head": "4cd0722dd2cb7445c3c2df550f05742d45523f32",
   "git_dirty": true,
-  "started_at": "2026-12-03T18:53:56.171976Z",
-  "ended_at": "2026-12-03T18:55:10.054632Z",
+  "started_at": "2026-12-03T18:57:25.155882Z",
+  "ended_at": "2026-12-03T18:58:31.646795Z",
   "commands": [
     {
       "name": "pytest",
@@ -28,11 +28,11 @@
         "tests/unit/test_p08_orchestrator_serving_ports.py",
         "tests/integration/test_runtime_releases.py",
         "tests/unit/test_p02_layer_boundaries.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp1x7m24d9/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpqipgasp4/report-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 73.013,
-      "log_ref": ".factory/evidence/P08/logs/20261203T185356171976-757a7724-0-pytest.log"
+      "duration_seconds": 65.315,
+      "log_ref": ".factory/evidence/P08/logs/20261203T185725155882-518cbd1f-0-pytest.log"
     }
   ],
   "scenarios": [
@@ -58,8 +58,8 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 73.632,
-    "cpu_seconds": 131.247,
+    "wall_seconds": 66.243,
+    "cpu_seconds": 100.97,
     "tests": 100.0
   },
   "selection": [
@@ -81,6 +81,6 @@
   ],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/P08/verify-20261203T185510054632Z-7d82a243.json",
+  "local_evidence_ref": ".factory/evidence/P08/verify-20261203T185831646795Z-564a84a7.json",
   "bookkeeping_changed_after_verify": []
 }
