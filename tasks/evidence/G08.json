@@ -1,0 +1,83 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G08",
+  "kind": "verify",
+  "task_spec_digest": "sha256:9ec6082f5947e02788a0de4f1c89053c7f430ca2562c7fc6cdb5312551d569c2",
+  "source_digest": "sha256:b97530f3326a3c7f71547018fd5b2eade93fd1e48ecd22772de7eaac38efc34c",
+  "verified_digest": "sha256:a8433548a3dff6259dad3252fbdc240cce99a251dea69942379e0bc26cd20e03",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:209f111e5fabe4922f81e471478e4ec5d392819200ee8a0ddbb6ede6d48a4631",
+  "git_head": "30b51eda06ae75bd22061c4944c73d19483cc83f",
+  "git_dirty": true,
+  "started_at": "2026-12-04T21:42:05.056061Z",
+  "ended_at": "2026-12-04T21:42:25.265930Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_g08_agent_adapter.py",
+        "tests/integration/test_claude_adapter.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp0qxgx3vc/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 18.932,
+      "log_ref": ".factory/evidence/G08/logs/20261204T214205056061-66c70333-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G08-S1",
+      "status": "pass",
+      "tests_matched": 50,
+      "tests_passed": 50,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G08-S2",
+      "status": "pass",
+      "tests_matched": 30,
+      "tests_passed": 30,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G07": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 19.859,
+    "cpu_seconds": 15.261,
+    "tests": 50.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_g08_agent_adapter.py",
+        "tests/integration/test_claude_adapter.py"
+      ],
+      "run": [
+        "tests/unit/test_g08_agent_adapter.py",
+        "tests/integration/test_claude_adapter.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G08/verify-20261204T214225265930Z-81e8486a.json",
+  "bookkeeping_changed_after_verify": []
+}

@@ -5,7 +5,7 @@ title: guard protocol（factory.guard/v1）とClaude Codeのtranslator
 milestone: M15
 depends_on:
 - G06
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -14,6 +14,11 @@ allowed_paths:
 - tests/unit/test_g07_guard_protocol.py
 - tests/security/test_g07_guard_unknown_tools.py
 - tests/unit/test_hooks.py
+- .claude/settings.json
+- tests/unit/test_architecture_boundaries.py
+- ARCHITECTURE.md
+- src/mlops_factory/harness/failures.py
+- tests/unit/test_k13_quick_docs.py
 inputs:
 - docs/dev/adr/0080-agent-neutral-operation.md
 - docs/design/20-agent-interfaces.md
@@ -56,5 +61,6 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：`.claude/settings.json`のPreToolUseのmatcherを`*`にした（依頼者がClaudeによる変更を承認）。`agents.guard`が並列開発の規則（`harness.parallel`）を使う許可と、ARCHITECTURE.mdのパッケージ表の行を足した
 evidence_refs:
 - tasks/evidence/G07.json

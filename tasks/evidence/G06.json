@@ -1,0 +1,84 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G06",
+  "kind": "verify",
+  "task_spec_digest": "sha256:1f06f4c7eb6e26799cbdab07c170563f692e7efdd3077bb8741145067e8d0a54",
+  "source_digest": "sha256:e84e0e5c133a55c3a2aaa5827178ff113bc7c4d388cf70867ab6351d95fe7c96",
+  "verified_digest": "sha256:8e4aab12d27277bba258deba5a7f217cfb3a2029bc598d8ec113d18458206061",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:bb7ee72a43c3af3d2120e15d7dbb27bc594074b48ca3d9c6b2dcf0e9a4a80498",
+  "git_head": "30b51eda06ae75bd22061c4944c73d19483cc83f",
+  "git_dirty": true,
+  "started_at": "2026-12-04T21:17:32.335618Z",
+  "ended_at": "2026-12-04T21:17:36.660688Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_g06_agent_protected_paths.py",
+        "tests/unit/test_g06_agent_markers.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpfi1siuo9/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 3.775,
+      "log_ref": ".factory/evidence/G06/logs/20261204T211732335618-da8dc375-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G06-S1",
+      "status": "pass",
+      "tests_matched": 66,
+      "tests_passed": 66,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G06-S2",
+      "status": "pass",
+      "tests_matched": 16,
+      "tests_passed": 16,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "P08": "done",
+    "P09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 4.075,
+    "cpu_seconds": 9.442,
+    "tests": 82.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_g06_agent_protected_paths.py",
+        "tests/unit/test_g06_agent_markers.py"
+      ],
+      "run": [
+        "tests/unit/test_g06_agent_protected_paths.py",
+        "tests/unit/test_g06_agent_markers.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G06/verify-20261204T211736660688Z-b318c5b3.json",
+  "bookkeeping_changed_after_verify": []
+}

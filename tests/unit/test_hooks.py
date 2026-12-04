@@ -339,7 +339,9 @@ def test_loop_check_errors_fail_closed(root: Path, monkeypatch: pytest.MonkeyPat
     def broken(*a: object, **k: object) -> None:
         raise AssertionError("policy bug")
 
-    monkeypatch.setattr(hooks, "_loop_write_decision", broken)
+    from mlops_factory.agents import guard  # the rules moved to the agent-neutral guard (G07)
+
+    monkeypatch.setattr(guard, "_loop_write_decision", broken)
     assert _denied(_pre(root, "Edit", file_path="src/mlops_factory/x.py"))
 
 

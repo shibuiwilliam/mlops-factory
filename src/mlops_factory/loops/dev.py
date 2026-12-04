@@ -55,6 +55,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -140,6 +141,13 @@ class LoopConfig:
     max_steps: int = 200
     min_call_usd: float = 0.05
     min_step_seconds: float = 1.0
+    # G10 (ADR-0080): "worktree" runs each call in a throwaway copy of the sources under an OS boundary and
+    # imports its changes only when every one is inside the task's allowed paths and outside the protected
+    # ones; "none" keeps the loop as it was (the agent edits the project in place, the hook screens it).
+    isolation: Literal["none", "worktree"] = "none"
+    network: Literal["none", "https"] = "https"
+    # the agent CLI's own state it must write inside the boundary, besides ~/.claude and ~/.claude.json
+    agent_state: tuple[Path, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.fast_checks:
@@ -251,6 +259,15 @@ class _Wall:
             )
 
 
+@dataclass(frozen=True)
+class _Isolated:
+    base: Path
+    tree: Any  # agents.worktree.Worktree
+    prefix: list[str]
+    env: dict[str, str]
+    network: str
+
+
 class DevLoop:
     def __init__(self, root: Path, task_id: str, cfg: LoopConfig | None = None) -> None:
         self.root = root.resolve()
@@ -358,7 +375,27 @@ class DevLoop:
             out.append("budget_policy_missing: contracts/policy/budgets.yaml")
         if not (self.root / ".claude/loop-settings.json").is_file():
             out.append("loop_settings_missing: .claude/loop-settings.json (the loop's sandbox)")
+        if self.cfg.isolation == "worktree":
+            out += self._boundary_problems()
         return out
+
+    def _boundary_problems(self) -> list[str]:
+        """An isolated loop starts only on a boundary shown to hold (G10): the platform has it, and the canary
+        probes behave as expected from inside a trial boundary."""
+        from mlops_factory.isolation import agent_boundary as ab
+
+        why = ab.available()
+        if why is not None:
+            return [f"isolation_unavailable: {why}"]
+        base = Path(tempfile.mkdtemp(prefix="factory-boundary-check-"))
+        try:
+            wt, tmp = base / "tree", base / "tmp"
+            wt.mkdir()
+            tmp.mkdir()
+            report = ab.canary(ab.Boundary(self.root, wt, tmp, network=self.cfg.network))
+        finally:
+            ab.remove(base)
+        return [] if report.holds else [f"isolation_not_shown: {report.problems[:5]}"]
 
     def _install_limits(self) -> dict[str, float]:
         pol = load_budget_policy(self.root)
@@ -786,6 +823,7 @@ class DevLoop:
                     human_rebaselined=view.rebaselined,
                 ),
             )
+            iso = self._isolate(view.loop_id, attempt) if self.cfg.isolation == "worktree" else None
             req = ca.ClaudeRequest(
                 prompt=prompt,
                 output_schema=OUTPUT_SCHEMA,
@@ -794,9 +832,15 @@ class DevLoop:
                 max_budget_usd=adm["usd_cap"],
                 timeout_seconds=max(wall.left(), 1.0),
                 model=self.cfg.model,
-                settings_path=settings,
-                cwd=self.root,
+                settings_path=settings if iso is None else iso.tree.path / ".claude" / "loop-settings.json",
+                cwd=self.root if iso is None else iso.tree.path,
+                argv_prefix=() if iso is None else tuple(iso.prefix),
+                extra_env=() if iso is None else tuple(sorted(iso.env.items())),
             )
+            if iso is not None:
+                view = self._append(
+                    view, "isolated_tree", attempt=attempt, files=len(iso.tree.baseline), network=iso.network
+                )
             self._write_active(view, attempt, budget)
             view = self._append(
                 view,
@@ -847,6 +891,10 @@ class DevLoop:
         )
         if interrupted:
             return self._pause(view, "stopped", "kill_switch", "fast_checks", during="implementing")
+        if iso is not None:
+            view, refused = self._import_isolated(view, iso, attempt)
+            if refused is not None:
+                return refused
         if stray:  # processes the call started outlived it and could not be stopped
             return self._pause(view, "waiting_human", "stray_processes", "fast_checks", pids=stray[:20])
         if not res.ok:
@@ -863,6 +911,55 @@ class DevLoop:
                 view, "waiting_human", "spec_unclear", "fixing", question_ref=ref, question_digest=digest
             )
         return self._transition(view, "fast_checks", attempt=attempt, claimed=claimed)
+
+    def _isolate(self, lid: str, attempt: int) -> _Isolated:
+        """A fresh copy of the sources outside the project, and the boundary around the call (G10)."""
+        from mlops_factory.agents import worktree
+        from mlops_factory.isolation import agent_boundary as ab
+
+        base = Path(tempfile.mkdtemp(prefix=f"factory-agent-{lid[:12]}-a{attempt}-"))
+        tree = worktree.create(self.root, base / "tree")
+        tmp = base / "tmp"
+        tmp.mkdir()
+        own = (Path.home() / ".claude", Path.home() / ".claude.json")
+        homes = tuple(p for p in (*own, *self.cfg.agent_state) if p.exists())
+        boundary = ab.Boundary(self.root, tree.path, tmp, network=self.cfg.network, agent_homes=homes)
+        ab.link_environment(boundary)
+        profile = boundary.write_profile(base / "boundary.sb")
+        return _Isolated(base, tree, boundary.wrap([], profile), ab.child_env(boundary), self.cfg.network)
+
+    def _import_isolated(
+        self, view: LoopView, iso: _Isolated, attempt: int
+    ) -> tuple[LoopView, LoopView | None]:
+        """Apply the call's changes to the project only if every one is acceptable; else keep the tree for a
+        person and stop (G10-S1: a change outside the allowed paths or to a protected path never lands)."""
+        from mlops_factory.agents import worktree
+
+        result = worktree.import_changes(self.root, iso.tree, list(self.spec.allowed_paths))
+        if not result.ok:
+            refused = [f"{safe(p, 120)}:{why}" for p, why in result.refused[:20]]
+            view = self._append(view, "isolated_import", attempt=attempt, applied=0, refused=refused)
+            return view, self._pause(
+                view,
+                "waiting_human",
+                "isolation_refused",
+                "fixing",
+                refused=refused,
+                tree=str(iso.base),
+            )
+        view = self._append(
+            view,
+            "isolated_import",
+            attempt=attempt,
+            applied=len(result.applied),
+            paths=[safe(c.path, 120) for c in result.applied[:50]],
+            refused=[],
+        )
+        worktree.remove(iso.tree)
+        from mlops_factory.isolation import agent_boundary as ab
+
+        ab.remove(iso.base)
+        return view, None
 
     def _on_start(self, lid: str, attempt: int) -> Callable[[int, float, str], None]:
         """Record the Claude child and its call id in the ledger before the call proceeds (review

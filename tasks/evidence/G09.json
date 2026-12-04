@@ -1,0 +1,75 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G09",
+  "kind": "verify",
+  "task_spec_digest": "sha256:3100af1d35a3a9315486cfcea6a79013ce58038fc8dd1433511da6f66831db06",
+  "source_digest": "sha256:e34ec12565f848a79d0418f60f23c612a6a3e9573b4c5bb7bacb0813a1620a10",
+  "verified_digest": "sha256:b61527dd4e899d62c8522529364522b44bb9884b9ca426ff7bf8b4a997e69674",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:209f111e5fabe4922f81e471478e4ec5d392819200ee8a0ddbb6ede6d48a4631",
+  "git_head": "30b51eda06ae75bd22061c4944c73d19483cc83f",
+  "git_dirty": true,
+  "started_at": "2026-12-04T21:42:39.890728Z",
+  "ended_at": "2026-12-04T21:42:43.168526Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_g09_usage_budget.py",
+        "tests/integration/test_budget.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpvc0s4wtn/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.743,
+      "log_ref": ".factory/evidence/G09/logs/20261204T214239890728-3cca8b1c-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G09-S1",
+      "status": "pass",
+      "tests_matched": 39,
+      "tests_passed": 39,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G08": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 3.008,
+    "cpu_seconds": 4.187,
+    "tests": 39.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_g09_usage_budget.py",
+        "tests/integration/test_budget.py"
+      ],
+      "run": [
+        "tests/unit/test_g09_usage_budget.py",
+        "tests/integration/test_budget.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G09/verify-20261204T214243168526Z-bf73aa41.json",
+  "bookkeeping_changed_after_verify": []
+}

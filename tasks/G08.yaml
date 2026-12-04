@@ -5,7 +5,7 @@ title: agent adapterの口とsupervisorの分離（Claude Codeだけ）
 milestone: M15
 depends_on:
 - G07
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -14,6 +14,8 @@ allowed_paths:
 - src/mlops_factory/ports/**
 - tests/unit/test_g08_agent_adapter.py
 - tests/integration/test_claude_adapter.py
+- src/mlops_factory/harness/failures.py
+- src/mlops_factory/loops/experiment/workspace.py
 inputs:
 - docs/dev/adr/0080-agent-neutral-operation.md
 - docs/design/20-agent-interfaces.md
@@ -47,5 +49,6 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：独立レビューの指摘で、実験loopが同じprocessで使う監督のコード（`agents/supervisor.py`）を固定の対象（`IN_PROCESS_CODE`）に足した。H02-R2の修正の所在を`agents/supervisor.py`に付け替えた（依頼者の承認したM15の範囲）
 evidence_refs:
 - tasks/evidence/G08.json

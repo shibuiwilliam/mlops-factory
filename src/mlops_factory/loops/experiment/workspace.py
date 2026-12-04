@@ -143,6 +143,8 @@ IN_PROCESS_CODE: tuple[str, ...] = (
     "loops/experiment/",
     "harness/__init__.py",
     "harness/claude_adapter.py",
+    "agents/__init__.py",
+    "agents/supervisor.py",  # the adapter's process supervision moved here (G08): timeout, kill, strays
     "pipelines/__init__.py",
     "pipelines/runner.py",
     "orchestration/__init__.py",

@@ -1,0 +1,94 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G07",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e4b1c4fd5d3af48de13330251277e5516b101f6f576e82159230cd9a57c1bb65",
+  "source_digest": "sha256:6167b2e88814609b275ac3ea54578307dcaccbc357b51cd7de0c9fd615810793",
+  "verified_digest": "sha256:96573df070741c2d77a7b6398560910b94df287259e7334bf4486e4d79c18540",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:528e68ad8a9b3d44f321eae875b9dd5dbaf6e700c47fa90b3ee0d20d5df50d3f",
+  "git_head": "30b51eda06ae75bd22061c4944c73d19483cc83f",
+  "git_dirty": true,
+  "started_at": "2026-12-04T21:29:36.619166Z",
+  "ended_at": "2026-12-04T21:29:40.300772Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_g07_guard_protocol.py",
+        "tests/unit/test_hooks.py",
+        "tests/security/test_g07_guard_unknown_tools.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpdhszhw0r/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.872,
+      "log_ref": ".factory/evidence/G07/logs/20261204T212936619166-841ecb85-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G07-S1",
+      "status": "pass",
+      "tests_matched": 73,
+      "tests_passed": 73,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G07-S2",
+      "status": "pass",
+      "tests_matched": 61,
+      "tests_passed": 61,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G07-S3",
+      "status": "pass",
+      "tests_matched": 61,
+      "tests_passed": 61,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G06": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 3.307,
+    "cpu_seconds": 6.524,
+    "tests": 134.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_g07_guard_protocol.py",
+        "tests/unit/test_hooks.py",
+        "tests/security/test_g07_guard_unknown_tools.py"
+      ],
+      "run": [
+        "tests/unit/test_g07_guard_protocol.py",
+        "tests/unit/test_hooks.py",
+        "tests/security/test_g07_guard_unknown_tools.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G07/verify-20261204T212940300772Z-dc92a16c.json",
+  "bookkeeping_changed_after_verify": []
+}

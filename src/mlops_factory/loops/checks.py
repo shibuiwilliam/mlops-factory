@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from mlops_factory.canonical import digest_json
+from mlops_factory.contracts.tasks import OFFLINE_MARKER_EXPR
 from mlops_factory.harness.evidence import EvidenceRecord, judge
 from mlops_factory.harness.tasks import NOT_STARTED_EXIT, child_env, ty_env
 from mlops_factory.loops.prompt import safe, safe_node
@@ -50,8 +51,8 @@ NO_CONFIG = "no_config"
 NO_CONFIG_EXIT = 2
 
 
-# tests the fast checks never run: real network, real Claude, Docker containers (ADR-0058, ADR-0059)
-OFFLINE_MARKERS = "not network and not real_claude and not isolated"
+# tests the fast checks never run: real network, real agents, Docker containers (ADR-0058, ADR-0059, G06)
+OFFLINE_MARKERS = OFFLINE_MARKER_EXPR
 
 
 @dataclass(frozen=True)

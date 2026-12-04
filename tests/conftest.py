@@ -73,6 +73,33 @@ _TIERS = {
 # `pytest -m real_claude tests/integration/test_real_claude.py`). Without `-m`, a plain `pytest tests`
 # used to call the real Claude CLI (M4, 2026-11-17: twice, about 0.75 USD estimated, unapproved).
 EXPLICIT_ONLY = ("real_claude", "network", "isolated")  # isolated: Docker containers (Q02, ADR-0059)
+# Other coding agents (G06, ADR-0080): a call costs money and sends source to a provider. A test marked with
+# one is deselected unless that marker is what makes the `-m` expression select it (`-m real_codex`): an
+# offline expression written before the marker existed (`not network and not real_claude and not isolated`),
+# one that selects `isolated`, and one that selects it for another reason (`fast or not (real_codex)`) never
+# run it. Decided with pytest's own expression evaluator, not a text match (G06 review: `not (real_codex)`).
+# Equal to `contracts.tasks.REAL_AGENT_MARKERS` minus `real_claude` (tests/unit/test_g06_agent_markers.py).
+NAMED_ONLY = ("real_codex", "real_opencode")
+
+
+def agent_marker_selects(markexpr: str, marks: set[str]) -> bool:
+    """Whether a test carrying `marks` may be collected: it has no NAMED_ONLY marker, or the expression is
+    true for its marks and false once its NAMED_ONLY markers are removed."""
+    agent = marks & set(NAMED_ONLY)
+    if not agent:
+        return True
+    if not markexpr.strip():
+        return False
+    from _pytest.mark.expression import Expression
+
+    try:
+        expr = Expression.compile(markexpr)
+    except Exception:  # noqa: BLE001 - pytest reports the bad expression itself; never select on it
+        return False
+    rest = marks - agent
+    return bool(expr.evaluate(lambda name, **_kw: name in marks)) and not expr.evaluate(
+        lambda name, **_kw: name in rest
+    )
 
 
 def explicit_only_reason(markexpr: str, markers: set[str]) -> str | None:
@@ -92,13 +119,22 @@ def pytest_collection_modifyitems(config, items):  # type: ignore[no-untyped-def
     import pytest
 
     markexpr = str(config.getoption("markexpr", default="") or "")
+    kept, dropped = [], []
     for item in items:
         parts = item.nodeid.split("/")
         if len(parts) > 1 and parts[0] == "tests" and parts[1] in _TIERS:
             item.add_marker(getattr(pytest.mark, _TIERS[parts[1]]))
-        reason = explicit_only_reason(markexpr, {m.name for m in item.iter_markers()})
+        marks = {m.name for m in item.iter_markers()}
+        if not agent_marker_selects(markexpr, marks):
+            dropped.append(item)  # G06: a real coding agent runs only when selected by name (cost, source)
+            continue
+        kept.append(item)
+        reason = explicit_only_reason(markexpr, marks)
         if reason:
             item.add_marker(pytest.mark.skip(reason=reason))
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+        items[:] = kept
 
 
 # I02 (ADR-0078, cause 1): pytest 9.2 + pytest-xdist 3.8 ignore `xdist_group` (xdist writes the group into

@@ -26,11 +26,12 @@ the code), a `parametrize` value (a `pytest.param` marked skip/xfail does not co
 bound to one. It counts as a recovery test only if, after that point in the test, another non-trivial
 call (a restart, a reconcile, a state read) and an `assert` at or after it follow (a setting in the test
 itself needs two later calls: the crashing run and the restart). Tests that are skipped statically
-(`skip`/`skipif`/`xfail` marks, `pytestmark`, explicit-only markers `real_claude`/`network`/`isolated`,
-or `pytest.skip`/`xfail`/`importorskip` calls in the body) do not count. Tests that only replace
-`crash_point` in their own process (`monkeypatch.setattr(..., "crash_point", ...)`) are listed as
-`simulated` and do not count either: they do not kill a process. These rules are a static reading: they
-cannot prove that an assertion checks the recovered state; the run (below) records what the tests did.
+(`skip`/`skipif`/`xfail` marks, `pytestmark`, the explicit-only markers of
+`EXPLICIT_ONLY_MARKERS`, or `pytest.skip`/`xfail`/`importorskip` calls in the body) do not count.
+Tests that only replace `crash_point` in their own process (`monkeypatch.setattr(..., "crash_point",
+...)`) are listed as `simulated` and do not count either: they do not kill a process. These rules are a
+static reading: they cannot prove that an assertion checks the recovered state;
+the run (below) records what the tests did.
 
 **Catalog** (`tests/scenarios/catalog.yaml`): every entry of a mapped scenario must name an existing
 test file/function, not be skipped statically and be collected by pytest (`--collect-only`). A scenario
@@ -73,12 +74,13 @@ import typer
 import yaml
 
 from mlops_factory.canonical import canonical_bytes, digest_bytes
+from mlops_factory.contracts.tasks import EXPLICIT_ONLY_MARKERS
 
 CRASH_MODULE = "mlops_factory.control.crash"
 CRASH_FUNC = "crash_point"
 PRIMARY_ENV = "FACTORY_CRASH_AT"
 CRASH_ENVS = ("FACTORY_CRASH_AT", "FACTORY_CRASH_AT_CHILD")
-EXPLICIT_ONLY = ("real_claude", "network", "isolated")
+EXPLICIT_ONLY = EXPLICIT_ONLY_MARKERS
 SKIP_MARKS = ("skip", "skipif", "xfail")
 RUNTIME_SKIPS = ("skip", "xfail", "importorskip")
 EVIDENCE_TASK = "Q01"

@@ -181,10 +181,10 @@
 | P08 | OrchestratorとServingTargetの口 | [m14.md](m14.md) | done | P07 | [P08](../../../tasks/evidence/P08.json) |
 | P09 | pluginのmanifest・host・合成のtoy plugin・許可一覧 | [m14.md](m14.md) | done | P03 | [P09](../../../tasks/evidence/P09.json) |
 | T14 | M14の全件回帰検査 | [m14.md](m14.md) | done | P02、P03、P04、P05、P06、P07、P08、P09 | [T14](../../../tasks/evidence/T14.json) |
-| G06 | 他のagentの設定とguard・pluginのコードの保護と、実agentの試験を通常の検査から外す登録 | [m15.md](m15.md) | todo | P08、P09 |  |
-| G07 | guard protocol（factory.guard/v1）とClaude Codeのtranslator | [m15.md](m15.md) | todo | G06 |  |
-| G08 | agent adapterの口とsupervisorの分離（Claude Codeだけ） | [m15.md](m15.md) | todo | G07 |  |
-| G09 | 使用量と費用の記録、agent別の予算 | [m15.md](m15.md) | todo | G08 |  |
+| G06 | 他のagentの設定とguard・pluginのコードの保護と、実agentの試験を通常の検査から外す登録 | [m15.md](m15.md) | done | P08、P09 | [G06](../../../tasks/evidence/G06.json) |
+| G07 | guard protocol（factory.guard/v1）とClaude Codeのtranslator | [m15.md](m15.md) | done | G06 | [G07](../../../tasks/evidence/G07.json) |
+| G08 | agent adapterの口とsupervisorの分離（Claude Codeだけ） | [m15.md](m15.md) | done | G07 | [G08](../../../tasks/evidence/G08.json) |
+| G09 | 使用量と費用の記録、agent別の予算 | [m15.md](m15.md) | done | G08 | [G09](../../../tasks/evidence/G09.json) |
 | G10 | 隔離した作業treeとOSの境界（開発loop） | [m15.md](m15.md) | todo | G09 |  |
 | G11 | 指示の正本と、各agent向けのfileの生成（factory agents render） | [m15.md](m15.md) | todo | G10 |  |
 | G12 | OpenAI Codexのadapter・translator・設定・偽のCLI | [m15.md](m15.md) | todo | G11 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 176、todo 28
+集計：done 180、todo 24

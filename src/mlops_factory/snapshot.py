@@ -113,9 +113,18 @@ thousands). The same directories are excluded file by file when git lists them."
 
 # (reason, patterns). Order matters: first match wins. Matching is case-folded
 # (pathrules); the secret list is shared with the policy and the hooks.
+# A coding agent's home inside the project (CODEX_HOME=.codex, G06): its login and its session logs are
+# never source. The project's own `.codex/config.toml`, hooks and rules are, and stay in the snapshot.
+AGENT_SECRET_GLOBS = ("**/.codex/auth.json", "**/.opencode/auth.json")
+AGENT_RUNTIME_GLOBS = (
+    "**/.codex/sessions/**",
+    "**/.codex/archived_sessions/**",
+    "**/.codex/log/**",
+    "**/.codex/history.jsonl",
+)
 EXCLUSION_RULES: list[tuple[str, tuple[str, ...]]] = [
-    ("secret", SECRET_GLOBS),
-    ("runtime-state", (".factory/**", "mlruns/**", ".dvc/cache/**", ".dvc/tmp/**")),
+    ("secret", (*SECRET_GLOBS, *AGENT_SECRET_GLOBS)),
+    ("runtime-state", (".factory/**", "mlruns/**", ".dvc/cache/**", ".dvc/tmp/**", *AGENT_RUNTIME_GLOBS)),
     # the console's installed packages and generated output (M7, ADR-0071). The source (`console/src`,
     # `console/e2e`, `package.json`, `package-lock.json`) is not matched and stays in the snapshot.
     ("node-modules", ("**/node_modules/**",)),

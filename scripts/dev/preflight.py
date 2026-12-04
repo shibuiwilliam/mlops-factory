@@ -50,7 +50,9 @@ from mlops_factory.harness.tasks import child_env
 
 ROOT = Path(__file__).resolve().parents[2]
 TEST_DIR = "tests/unit"
-MARKERS = "not network and not real_claude and not isolated"
+# equal to mlops_factory.contracts.tasks.OFFLINE_MARKER_EXPR (tests/unit/test_i06_preflight.py); the script
+# imports nothing from the project but the child environment
+MARKERS = "not network and not real_claude and not real_codex and not real_opencode and not isolated"
 
 # Code reads the documents when (matched against the code with comments and docstrings removed, so a
 # document named only in prose does not select a test):

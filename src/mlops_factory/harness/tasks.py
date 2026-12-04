@@ -31,7 +31,7 @@ import yaml
 
 from mlops_factory.canonical import digest_file, digest_json
 from mlops_factory.contracts.registry import DocumentError, load_document
-from mlops_factory.contracts.tasks import TaskSpec, VerifyCommand
+from mlops_factory.contracts.tasks import OFFLINE_MARKER_EXPR, TaskSpec, VerifyCommand
 from mlops_factory.harness.evidence import (
     CommandResult,
     EvidenceRecord,
@@ -221,7 +221,7 @@ def _argv(cmd: VerifyCommand, report: Path | None) -> list[str]:
             "mlops_factory.harness.pytest_report",
             "-m",
             # the explicit-only markers a task selects (only `isolated`), else the offline default
-            " or ".join(cmd.explicit_markers) or "not network and not real_claude and not isolated",
+            " or ".join(cmd.explicit_markers) or OFFLINE_MARKER_EXPR,
             *cmd.args,
         ]
         if report is not None:

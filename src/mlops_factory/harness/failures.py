@@ -75,6 +75,7 @@ from pydantic import Field, StringConstraints, model_validator
 
 from mlops_factory.contracts.base import Digest, FactoryModel
 from mlops_factory.contracts.manifests import FailureClass
+from mlops_factory.contracts.tasks import EXPLICIT_ONLY_MARKERS, OFFLINE_MARKER_EXPR
 
 FailureKind = Literal[
     "spec_unclear",
@@ -714,7 +715,9 @@ RECORDED: tuple[RecordedFailure, ...] = (
         "`--dangerously-skip-permissions` was denied in an interactive session",
         cause="substring screening of the whole command in interactive mode",
         fix="interactive mode refuses only the bypass launch of claude; string screening is loop mode only",
-        fixed_in=(("src/mlops_factory/harness/hooks.py", "BASH_ALWAYS_DENY_LINE = re.compile("),),
+        fixed_in=(
+            ("src/mlops_factory/agents/guard.py", "BASH_ALWAYS_DENY_LINE = re.compile("),
+        ),  # moved by G07
         regressions=(
             "tests/unit/test_hooks.py::test_regression_heredoc_mentioning_protected_paths_is_not_blocked",
         ),
@@ -864,7 +867,7 @@ RECORDED: tuple[RecordedFailure, ...] = (
         "the package wraps psutil.Process.environ/cmdline so the SystemError is AccessDenied for every scan "
         "(it hit an S08 test's scan in the M4 full suite too)",
         fixed_in=(
-            ("src/mlops_factory/harness/claude_adapter.py", "except (psutil.Error, OSError, SystemError):"),
+            ("src/mlops_factory/agents/supervisor.py", "except (psutil.Error, OSError, SystemError):"),
             ("src/mlops_factory/loops/dev.py", "paused = self._guard(view)"),
             ("src/mlops_factory/_psutil_compat.py", "raise psutil.AccessDenied(self.pid"),
             ("src/mlops_factory/__init__.py", "_psutil_compat.install()"),
@@ -882,7 +885,7 @@ RECORDED: tuple[RecordedFailure, ...] = (
 # ----------------------------------------------------------------------------------- static checks
 
 
-_SKIPPING_MARKS = frozenset({"skip", "skipif", "xfail", "network", "real_claude"})
+_SKIPPING_MARKS = frozenset({"skip", "skipif", "xfail", *EXPLICIT_ONLY_MARKERS})
 _SKIPPING_CALLS = frozenset({"pytest.skip", "pytest.xfail", "pytest.importorskip"})
 _Fn = ast.FunctionDef | ast.AsyncFunctionDef
 
@@ -1250,7 +1253,7 @@ def _pytest(root: Path, args: Sequence[str], timeout: float) -> dict[str, Any] |
             "-p",
             "no:cacheprovider",
             "-m",
-            "not network and not real_claude and not isolated",
+            OFFLINE_MARKER_EXPR,
             *args,
         ]
         try:

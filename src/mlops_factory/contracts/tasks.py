@@ -17,6 +17,15 @@ TaskKind = Literal["feature", "regression"]
 # the repository would block the task (ADR-0033).
 REPO_WIDE_FACTORY_COMMANDS = ("check",)
 
+# Tests that call a real coding agent (cost and sending source to a provider: ADR-0080, G06). They run
+# only when a `-m` expression names them (tests/conftest.py deselects them otherwise, whatever else the
+# expression says), never in `make test`, `factory check`, a task's verification or the dev loop checks.
+REAL_AGENT_MARKERS = ("real_claude", "real_codex", "real_opencode")
+# Every explicit-only marker: real agents, the real network, Docker containers (ADR-0058, ADR-0059).
+EXPLICIT_ONLY_MARKERS = ("network", *REAL_AGENT_MARKERS, "isolated")
+# The offline selection every entry point passes to pytest (G06: one definition instead of five copies).
+OFFLINE_MARKER_EXPR = " and ".join(f"not {m}" for m in EXPLICIT_ONLY_MARKERS)
+
 
 class Scenario(FactoryModel):
     id: Annotated[str, StringConstraints(pattern=r"^[A-Z][0-9]{2}-S[0-9]{1,2}$")]
@@ -52,6 +61,24 @@ FORBIDDEN_PYTEST_ARGS = (
 )
 
 
+# The forbidden one-letter options, and the one-letter options that take a value (what follows them in the
+# same argument is the value, not more options). pytest parses `-mreal_codex` as `-m real_codex` and `-qm x`
+# as `-q -m x`, so the attached and clustered forms are refused too (G06 review: `-mreal_codex` passed).
+_FORBIDDEN_SHORT = frozenset(a[1] for a in FORBIDDEN_PYTEST_ARGS if len(a) == 2 and a[0] == "-")
+_VALUE_SHORT = frozenset("nWr")
+
+
+def _forbidden_short_option(arg: str) -> bool:
+    if not arg.startswith("-") or arg.startswith("--") or len(arg) < 2:
+        return False
+    for ch in arg[1:]:
+        if ch in _FORBIDDEN_SHORT:
+            return True
+        if ch in _VALUE_SHORT or not ch.isalpha():
+            return False
+    return False
+
+
 class VerifyCommand(FactoryModel):
     name: NonEmptyStr
     kind: Literal["pytest", "ruff", "mypy", "factory"]
@@ -66,7 +93,7 @@ class VerifyCommand(FactoryModel):
         """A task cannot quietly drop tests from its own verification (review fix)."""
         if self.kind == "pytest":
             for a in self.args:
-                if a.split("=", 1)[0] in FORBIDDEN_PYTEST_ARGS:
+                if a.split("=", 1)[0] in FORBIDDEN_PYTEST_ARGS or _forbidden_short_option(a):
                     raise ValueError(f"pytest argument {a!r} is not allowed in verify commands")
         elif self.explicit_markers:
             raise ValueError("explicit_markers apply to pytest commands only")

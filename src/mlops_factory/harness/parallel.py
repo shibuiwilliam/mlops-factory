@@ -43,12 +43,26 @@ SHARED_PATHS: tuple[str, ...] = (
     "tests/scenarios/catalog.yaml",
     "tests/conftest.py",
     "CLAUDE.md",
+    # other coding agents' instructions and settings (G06, ADR-0080): one owner, the orchestrator
+    "AGENTS.md",
+    "AGENTS.override.md",
+    ".agents/**",
+    ".codex/**",
+    ".opencode/**",
+    "opencode.json",
+    "opencode.jsonc",
     PLAN_INDEX,
     "docs/dev/materials.yaml",
     ".claude/**",
     "contracts/**",
     "assets/assets.lock.json",
     "src/mlops_factory/interfaces/**",
+    "src/mlops_factory/ports/**",
+    # guard, adapter and plugin code (G06, design 20 §3.1): an implementer never edits the code that
+    # judges its own tool calls; the orchestrator integrates it
+    "src/mlops_factory/agents/**",
+    "src/mlops_factory/plugins/**",
+    "plugins/**",
 )
 # Orchestrator-only actions, judged per simple command (review fix #2 + regression H06-R1:
 # the first version matched words anywhere, so shell keywords such as `for ...; done` were refused).

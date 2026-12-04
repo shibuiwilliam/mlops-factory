@@ -5,7 +5,7 @@ title: 使用量と費用の記録、agent別の予算
 milestone: M15
 depends_on:
 - G08
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -45,5 +45,7 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：依頼者の決定（M15の開始時の質問への回答）：実agentの実行はCodexだけ、低費用（合計約1 USD）で許す。`report/claude_spend.py`の`AGENT_CAPS["codex"]`（1.0
+  USD）はこの決定を出典にする。OpenCodeは導入しない。価格表は人が持ち、このtaskでは作らない
 evidence_refs:
 - tasks/evidence/G09.json

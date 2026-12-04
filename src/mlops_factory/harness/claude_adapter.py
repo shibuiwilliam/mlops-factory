@@ -19,21 +19,20 @@ The adapter is the only way the Factory starts Claude. It:
 
 from __future__ import annotations
 
-import contextlib
 import json
+import math
 import os
 import re
 import shutil
-import signal
 import subprocess
-import time
-import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
 import jsonschema
+
+from mlops_factory.agents import supervisor
 
 REQUIRED_FLAGS = (
     "--print",
@@ -101,6 +100,10 @@ class ClaudeRequest:
     settings_path: Path | None = None
     cwd: Path | None = None
     append_system_prompt: str | None = None
+    # G10: an OS boundary's wrapper put before the CLI (`sandbox-exec -f <profile>`), and the variables the
+    # boundary needs (temporary directory, Python environment). Neither can change the markers or the call id.
+    argv_prefix: Sequence[str] = ()
+    extra_env: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass
@@ -181,81 +184,34 @@ def build_argv(cap: CliCapabilities, req: ClaudeRequest) -> tuple[list[str], lis
     return argv, unsupported
 
 
+# Process supervision lives in `agents/supervisor.py` (G08), shared by every agent adapter. These names stay
+# here, with this adapter's call variable, so callers and tests that read or replace them keep working.
 def _kill_tree(proc: subprocess.Popen[str], grace: float = 5.0) -> None:
-    """TERM then KILL the whole group *and* every descendant (some may have left the group)."""
-    import psutil
-
-    try:
-        family = [psutil.Process(proc.pid), *psutil.Process(proc.pid).children(recursive=True)]
-    except psutil.Error:
-        family = []
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(proc.pid, signal.SIGTERM)
-    _gone, alive = psutil.wait_procs(family, timeout=grace)
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(proc.pid, signal.SIGKILL)
-    for p in alive:
-        with contextlib.suppress(psutil.Error):
-            p.kill()
+    supervisor.kill_tree(proc, grace)
 
 
 def live_call_processes(call_id: str) -> list[int]:
     """Pids of live processes that carry `call_id` in their environment (same-UID only; a process
     that replaced its environment or runs a binary whose environment macOS hides is not seen)."""
-    import psutil
-
-    out = []
-    for p in psutil.process_iter():
-        try:
-            if p.pid == os.getpid() or p.status() == psutil.STATUS_ZOMBIE:
-                continue
-            if p.environ().get(CALL_ENV) == call_id:
-                out.append(p.pid)
-        except (psutil.Error, OSError, SystemError):
-            # psutil 7.2.2 on macOS raises SystemError from proc_environ for a process whose
-            # KERN_PROCARGS2 read fails with errno 0 ("returned a result with an exception set");
-            # such a process is unreadable, like AccessDenied (regression H02-R2, found by L03)
-            continue
-    return out
+    return supervisor.live_call_processes(call_id, CALL_ENV)
 
 
 def _group_members(pgid: int) -> list[int]:
-    import psutil
-
-    out = []
-    for p in psutil.process_iter():
-        try:
-            if p.pid != os.getpid() and os.getpgid(p.pid) == pgid and p.status() != psutil.STATUS_ZOMBIE:
-                out.append(p.pid)
-        except (OSError, psutil.Error, SystemError):  # SystemError: see live_call_processes (H02-R2)
-            continue
-    return out
+    return supervisor.group_members(pgid)
 
 
 def _stop_call(pgid: int, call_id: str, grace: float = 5.0) -> list[int]:
     """Stop everything the call left running; return the pids that were still alive."""
-    import psutil
-
     stray = sorted(set(_group_members(pgid)) | set(live_call_processes(call_id)))
-    if not stray:
-        return []
-    procs = []
-    for pid in stray:
-        with contextlib.suppress(psutil.Error):
-            procs.append(psutil.Process(pid))
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(pgid, signal.SIGTERM)
-    for p in procs:
-        with contextlib.suppress(psutil.Error):
-            p.terminate()
-    _gone, alive = psutil.wait_procs(procs, timeout=grace)
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(pgid, signal.SIGKILL)
-    for p in alive:
-        with contextlib.suppress(psutil.Error):
-            p.kill()
-    psutil.wait_procs(alive, timeout=grace)
-    return stray
+    return supervisor.stop_pids(pgid, stray, grace)
+
+
+def child_env(call_id: str) -> dict[str, str]:
+    """The child's environment: the allowlist, the agent-session markers and the call id."""
+    # no bytecode from the child's own test runs: the loop refuses new .pyc files (H04 review)
+    # the markers of an agent session (`loops.refusals`): a child never makes a person's decision (G05)
+    markers = {"FACTORY_AGENT_SESSION": "1", "FACTORY_CLAUDE_CHILD": "1"}
+    return safe_env({**markers, CALL_ENV: call_id, "PYTHONDONTWRITEBYTECODE": "1"})
 
 
 def _fail(cls: ErrorClass, error: str, **kw: Any) -> ClaudeResult:
@@ -282,82 +238,59 @@ def run(
     the prompt is sent, so a caller can record the child durably; if it raises, the child is
     stopped and the exception propagates. Whatever the call leaves running is stopped afterwards
     and reported in `stray_pids`."""
-    t0 = time.perf_counter()
     try:
         argv, unsupported = build_argv(cap, req)
     except AdapterError as exc:
         refused = str(exc).startswith("refused_request")
         return _fail("refused_request" if refused else "cli_incompatible", str(exc))
-    call_id = uuid.uuid4().hex
-    # no bytecode from the child's own test runs: the loop refuses new .pyc files (H04 review)
-    # the markers of an agent session (`loops.refusals`): a child never makes a person's decision (G05)
-    markers = {"FACTORY_AGENT_SESSION": "1", "FACTORY_CLAUDE_CHILD": "1"}
-    env = safe_env({**markers, CALL_ENV: call_id, "PYTHONDONTWRITEBYTECODE": "1"})
-    proc = subprocess.Popen(
-        argv,
-        cwd=req.cwd,
+    call_id = supervisor.new_call_id()
+    env = child_env(call_id)
+    fixed = set(env) & {CALL_ENV, "FACTORY_AGENT_SESSION", "FACTORY_CLAUDE_CHILD", "PYTHONDONTWRITEBYTECODE"}
+    env.update({k: v for k, v in req.extra_env if k not in fixed})
+    done = supervisor.supervise(
+        [*req.argv_prefix, *argv],
         env=env,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        start_new_session=True,
+        call_id=call_id,
+        call_env=CALL_ENV,
+        stdin_text=req.prompt,
+        timeout_seconds=req.timeout_seconds,
+        cwd=req.cwd,
+        on_start=on_start,
+        stop=lambda pgid, cid: _stop_call(pgid, cid),
     )
-    if on_start is not None:
-        try:
-            import psutil
-
-            on_start(proc.pid, psutil.Process(proc.pid).create_time(), call_id)
-        except BaseException:
-            _kill_tree(proc)
-            _stop_call(proc.pid, call_id)
-            with contextlib.suppress(Exception):
-                proc.communicate(timeout=10)
-            raise
-    try:
-        result = _communicate(proc, req, unsupported, argv, t0)
-    finally:
-        stray = _stop_call(proc.pid, call_id)
+    result = parse(done, req, unsupported, argv)
     result.call_id = call_id
-    result.stray_pids = stray
+    result.stray_pids = done.stray_pids
     return result
 
 
-def _communicate(
-    proc: subprocess.Popen[str],
-    req: ClaudeRequest,
-    unsupported: list[str],
-    argv: list[str],
-    t0: float,
+def parse(
+    done: supervisor.Supervised, req: ClaudeRequest, unsupported: list[str], argv: list[str]
 ) -> ClaudeResult:
+    """The result of one supervised call (the CLI's JSON, validated against the request's schema)."""
     meta: dict[str, Any] = {"unsupported_optional": unsupported, "argv": _redacted(argv, len(req.prompt))}
-    try:
-        out, err = proc.communicate(input=req.prompt, timeout=req.timeout_seconds)
-    except subprocess.TimeoutExpired:
-        _kill_tree(proc)
-        try:
-            proc.communicate(timeout=10)
-        except subprocess.TimeoutExpired:
-            # an escaped descendant still holds the pipes: stop reading instead of hanging
-            for stream in (proc.stdout, proc.stderr):
-                if stream is not None:
-                    stream.close()
-            proc.wait(timeout=10)
+    if done.timed_out:
         return _fail(
-            "timeout", f"exceeded {req.timeout_seconds}s", duration_seconds=time.perf_counter() - t0, **meta
+            "timeout", f"exceeded {req.timeout_seconds}s", duration_seconds=done.duration_seconds, **meta
         )
-    meta.update(duration_seconds=time.perf_counter() - t0, exit_code=proc.returncode)
+    out, err = done.stdout, done.stderr
+    meta.update(duration_seconds=done.duration_seconds, exit_code=done.returncode)
     try:
         data = json.loads(out)
         if not isinstance(data, dict):
             raise ValueError("not an object")
     except ValueError:
-        return _fail("cli_error" if proc.returncode != 0 else "invalid_json", err or out, **meta)
+        return _fail("cli_error" if done.returncode != 0 else "invalid_json", err or out, **meta)
     cost = data.get("total_cost_usd")
     if isinstance(cost, int | float) and not isinstance(cost, bool) and cost >= 0:
-        meta.update(cost_usd=float(cost), cost_unknown=False)
+        try:
+            usd = float(cost)
+        except OverflowError:  # an integer too large for a float is no cost (G08 review)
+            usd = math.inf
+        if math.isfinite(usd):
+            meta.update(cost_usd=usd, cost_unknown=False)
     meta.update(num_turns=data.get("num_turns"), session_id=data.get("session_id"))
-    if proc.returncode != 0 or data.get("is_error"):
+    if done.returncode != 0 or data.get("is_error"):
         return _fail("cli_error", str(data.get("result") or err), **meta)
     structured = data.get("structured_output")
     if structured is None and isinstance(data.get("result"), str):

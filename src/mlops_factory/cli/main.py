@@ -588,6 +588,7 @@ def check(
     ] = False,
 ) -> None:
     """format/lint/type/schema/docs + fast unit/property tests. No network."""
+    from mlops_factory.contracts.tasks import OFFLINE_MARKER_EXPR
     from mlops_factory.loops.checks import has_type_check_config
 
     root = _root()
@@ -609,7 +610,7 @@ def check(
                     "-n",
                     workers,
                     "-m",
-                    "not network and not real_claude and not isolated",
+                    OFFLINE_MARKER_EXPR,
                     "tests/unit",
                     "tests/property",
                 ],

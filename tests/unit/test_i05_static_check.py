@@ -20,12 +20,12 @@ import typer
 from typer.testing import CliRunner
 
 from mlops_factory.cli import main as cli
-from mlops_factory.contracts.tasks import TaskSpec, VerifyCommand
+from mlops_factory.contracts.tasks import OFFLINE_MARKER_EXPR, TaskSpec, VerifyCommand
 from mlops_factory.harness.tasks import _argv, load_task
 
 ROOT = Path(__file__).resolve().parents[2]
 REGRESSIONS = ("T12", "T13", "T14", "T15", "T16", "T17", "T18")
-OFFLINE_MARKERS = "not network and not real_claude and not isolated"
+OFFLINE_MARKERS = OFFLINE_MARKER_EXPR
 # the tiers the pytest step of `factory check` ran before `--static` existed
 CHECK_TIERS = ("tests/unit", "tests/property")
 

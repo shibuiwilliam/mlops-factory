@@ -32,7 +32,7 @@ preflight:  ## no network: factory check --static, then the document tests; NOT 
 	$(UV) run --frozen python scripts/dev/preflight.py --workers $(WORKERS)
 
 test:  ## all offline tiers in parallel (no real network, no real Claude)
-	FACTORY_NO_NETWORK=1 $(UV) run --frozen pytest -q -n $(WORKERS) -m "not network and not real_claude and not isolated" tests
+	FACTORY_NO_NETWORK=1 $(UV) run --frozen pytest -q -n $(WORKERS) -m "not network and not real_claude and not real_codex and not real_opencode and not isolated" tests
 
 fetch:
 	$(RUN) fetch --case $(CASE)

@@ -57,6 +57,19 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "only tests and scenario drivers call it",
     ),
     (
+        "mlops_factory.agents.guard",
+        "mlops_factory.harness.parallel",
+        "the agent-neutral guard applies the parallel-development rules (a subagent writes only inside its "
+        "claim; verify and done are the orchestrator's) to every agent's tool calls, as the Claude Code hook "
+        "did (G07)",
+    ),
+    (
+        "mlops_factory.agents.worktree",
+        "mlops_factory.loops.protected",
+        "importing an agent's work tree refuses the dev loop's protected paths and forbidden files: one list "
+        "of what an agent may not change, not a second copy (G10)",
+    ),
+    (
         "mlops_factory.report.coverage",
         "mlops_factory.harness",
         "the verification report reads the task definitions and evidence records the harness writes",

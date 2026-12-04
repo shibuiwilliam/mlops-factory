@@ -21,6 +21,8 @@ from types import ModuleType
 
 import pytest
 
+from mlops_factory.contracts.tasks import OFFLINE_MARKER_EXPR
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "dev" / "preflight.py"
 
@@ -331,7 +333,7 @@ def test_the_steps_are_the_static_check_and_pytest_over_the_derived_files(tmp_pa
     assert pytest_argv[1:3] == ["-m", "pytest"]
     assert pytest_argv[pytest_argv.index("-n") + 1] == "3"
     marker = pytest_argv[pytest_argv.index("-m", 3) + 1]
-    assert marker == "not network and not real_claude and not isolated"
+    assert marker == OFFLINE_MARKER_EXPR
     assert pytest_argv[-1:] == ["tests/unit/test_reads_docs.py"]
     # the JUnit report (for the skip count) goes to a temporary directory outside the project
     (report,) = [a.removeprefix("--junitxml=") for a in pytest_argv if a.startswith("--junitxml=")]

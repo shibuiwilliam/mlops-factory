@@ -132,6 +132,7 @@ flowchart TB
 |---|---|---|
 | `src/mlops_factory/abtest/` | A/B の計画、安定 hash による割付、記録、固定期間の解析（[ADR-0049](docs/dev/adr/0049-ab-design-and-analysis.md)、[ADR-0053](docs/dev/adr/0053-online-ab.md)） | 共有 |
 | `src/mlops_factory/adapters/` | 口（ports）の実装。今のコードを包む local の実装を置く。組み立ては `composition.py` だけが行う（[ADR-0079](docs/dev/adr/0079-ports-adapters-plugins.md)、[設計19](docs/design/19-ports-and-plugins.md)） | 共有 |
+| `src/mlops_factory/agents/` | agent に依存しない操作面。tool 呼び出しの判定（guard protocol。schema は factory.guard/v1）と、Claude Code の hook 入力の変換（[ADR-0080](docs/dev/adr/0080-agent-neutral-operation.md)、[設計20](docs/design/20-agent-interfaces.md)）。保護 path・共有 path（G06） | 共有 |
 | `src/mlops_factory/approval/` | 人の配備許可（permit）の発行・失効・照合、審査画面（`:8200`）、承認の監査（[ADR-0027](docs/dev/adr/0027-release-permits.md)） | 共有 |
 | `src/mlops_factory/backends/` | 推論 backend（sklearn・xgboost・lightgbm・numpy・torch・onnx）の登録と検査（[ADR-0070](docs/dev/adr/0070-tabular-models-and-serving-backends.md)） | 共有 |
 | `src/mlops_factory/batch/` | バッチ推論。chunk の checkpoint と、原子的な公開（[ADR-0028](docs/dev/adr/0028-batch-inference.md)） | 共有 |
@@ -378,15 +379,15 @@ flowchart TB
 
 | 群 | 対象 |
 |---|---|
-| `prompts` | `CLAUDE.md`、`.claude/agents/**`、`.claude/commands/**`、`.claude/skills/**`、`src/mlops_factory/loops/prompts/**` |
-| `hooks` | `.claude/**`、`src/mlops_factory/harness/hooks.py`、`src/mlops_factory/harness/parallel.py`、`src/mlops_factory/pathrules.py`、`src/mlops_factory/policy/**` |
+| `prompts` | `CLAUDE.md`、`.claude/agents/**`、`.claude/commands/**`、`.claude/skills/**`、`src/mlops_factory/loops/prompts/**`、他のagentの指示（AGENTS.md、AGENTS.override.md、.agents 以下。G06） |
+| `hooks` | `.claude/**`、`src/mlops_factory/harness/hooks.py`、`src/mlops_factory/harness/parallel.py`、`src/mlops_factory/pathrules.py`、`src/mlops_factory/policy/**`、`src/mlops_factory/agents/**`、`src/mlops_factory/plugins/**`、`plugins/**`、他のagentの設定（.codex・.opencode 以下、opencode.json。G06） |
 | `tasks` | `tasks/**` |
-| `harness` | `src/mlops_factory/loops/**`、`src/mlops_factory/harness/**`、`src/mlops_factory/layout.py`、`src/mlops_factory/control/**`、`src/mlops_factory/interfaces/**`、`src/mlops_factory/obs/**`、`src/mlops_factory/snapshot.py`、`src/mlops_factory/canonical.py`、`src/mlops_factory/paths.py`、`contracts/**`、`tests/conftest.py`、`pyproject.toml`、`uv.lock`、`Makefile`、`docs/dev/materials.yaml` など |
+| `harness` | `src/mlops_factory/loops/**`、`src/mlops_factory/harness/**`、`src/mlops_factory/layout.py`、`src/mlops_factory/control/**`、`src/mlops_factory/interfaces/**`、`src/mlops_factory/ports/**`、`src/mlops_factory/obs/**`、`src/mlops_factory/snapshot.py`、`src/mlops_factory/canonical.py`、`src/mlops_factory/paths.py`、`contracts/**`、`tests/conftest.py`、`pyproject.toml`、`uv.lock`、`Makefile`、`docs/dev/materials.yaml` など |
 | `evaluator` | `src/mlops_factory/evaluation/*.py`、評価と予測器の interface、`src/mlops_factory/serving/loader.py` |
 | `acceptance` | 受入の検査が名指すファイルと、その経路の `conftest.py` |
 | `git` | Git の制御ファイル（`.git/config`、`.git/hooks/**`、`.git/info/**` など） |
 
-並列開発では、`src/mlops_factory/harness/parallel.py` の `SHARED_PATHS` が共有ファイルを決めます。`tasks/**`、`src/mlops_factory/cli/main.py`、`pyproject.toml`、`uv.lock`、`tests/scenarios/catalog.yaml`、`tests/conftest.py`、`CLAUDE.md`、`docs/dev/PLAN.md`、`docs/dev/materials.yaml`、`.claude/**`、`contracts/**`、`assets/assets.lock.json`、`src/mlops_factory/interfaces/**` が含まれます。これらは主セッションが、編集が止まった状態で統合します（[parallel-development](docs/dev/runbooks/parallel-development.md)）。
+並列開発では、`src/mlops_factory/harness/parallel.py` の `SHARED_PATHS` が共有ファイルを決めます。`tasks/**`、`src/mlops_factory/cli/main.py`、`pyproject.toml`、`uv.lock`、`tests/scenarios/catalog.yaml`、`tests/conftest.py`、`CLAUDE.md`、`docs/dev/PLAN.md`、`docs/dev/materials.yaml`、`.claude/**`、`contracts/**`、`assets/assets.lock.json`、`src/mlops_factory/interfaces/**`、`src/mlops_factory/ports/**`、guard・adapter・pluginのコード（`src/mlops_factory/agents/**`、`src/mlops_factory/plugins/**`、`plugins/**`）、他のagentの指示と設定（AGENTS.md、.agents・.codex・.opencode 以下、opencode.json。G06）が含まれます。これらは主セッションが、編集が止まった状態で統合します（[parallel-development](docs/dev/runbooks/parallel-development.md)）。
 
 `factory verify`・`factory task done`・`make verify`・`make done` は、オーケストレータだけが実行します（hook が実装役のサブエージェントを拒否します）。
 

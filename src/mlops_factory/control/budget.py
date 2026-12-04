@@ -250,6 +250,55 @@ def install_policy_budgets(budget: Budget, root: Path, *, profile: str, session:
     budget.set_limits(f"session:{session}", pol["dev_loop"]["session"], source=src)
 
 
+# Agent budgets (G09, ADR-0080). Claude Code keeps the scope it always had (`session:claude`); every other
+# agent has `agent:<name>`, and `agents:total` caps all agents together when a person defines it. A scope
+# without a limit refuses a paid reservation, so a new agent costs nothing until a person sets its limit.
+CLAUDE_SCOPE = "session:claude"
+AGENT_SCOPES = {"claude_code": CLAUDE_SCOPE, "claude": CLAUDE_SCOPE}
+AGENTS_TOTAL_SCOPE = "agents:total"
+
+
+def agent_scope(agent: str) -> str:
+    return AGENT_SCOPES.get(agent, f"agent:{agent}")
+
+
+def install_agent_budgets(budget: Budget, root: Path) -> list[str]:
+    """Register the agent caps a person wrote in contracts/policy/budgets.yaml (`agents: {per_agent: {<name>:
+    {limits}}, total: {limits}}`). Absent: nothing is registered (and a paid call of an agent without a limit
+    is refused). Returns the scopes set."""
+    pol = load_budget_policy(root)
+    section = pol.get("agents") or {}
+    src = f"contracts/policy/budgets.yaml v{pol['version']}"
+    per_agent = section.get("per_agent") or {}
+    scopes: dict[str, str] = {}
+    for name in sorted(per_agent):
+        scope = agent_scope(str(name))
+        if scope == CLAUDE_SCOPE:  # G09 review: owned by `dev_loop.session`, never overwritten from here
+            raise ValueError(f"agents.per_agent.{name}: Claude Code's limit is dev_loop.session")
+        if scope in scopes.values():
+            raise ValueError(f"agents.per_agent.{name}: another name already sets {scope}")
+        scopes[str(name)] = scope
+    done: list[str] = []
+    for name, scope in scopes.items():
+        budget.set_limits(scope, _limits(per_agent[name], f"agents.per_agent.{name}"), source=src)
+        done.append(scope)
+    if section.get("total"):
+        budget.set_limits(AGENTS_TOTAL_SCOPE, _limits(section["total"], "agents.total"), source=src)
+        done.append(AGENTS_TOTAL_SCOPE)
+    return done
+
+
+def _limits(raw: Any, where: str) -> dict[str, float]:
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError(f"{where}: limits must be a non-empty mapping")
+    out: dict[str, float] = {}
+    for k, v in raw.items():
+        if isinstance(v, bool) or not isinstance(v, int | float):
+            raise ValueError(f"{where}.{k}: a limit is a number, not {type(v).__name__}")
+        out[str(k)] = float(v)
+    return out
+
+
 def stop_all(ledger: Ledger, budget: Budget, executor: Any, *, actor: str, reason: str) -> dict[str, str]:
     """Kill switch: set the flag, then stop every job that is still active. Ownership is
     verified per process by the executor; anything not provably ours becomes `lost`."""

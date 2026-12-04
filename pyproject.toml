@@ -106,6 +106,8 @@ xfail_strict = true
 markers = [
   "network: needs real network access (never in make check)",
   "real_claude: invokes the real Claude CLI and costs money (never in make check)",
+  "real_codex: invokes the real OpenAI Codex CLI, costs money and sends source (explicit -m real_codex only)",
+  "real_opencode: invokes the real OpenCode CLI, costs money and sends source (explicit -m real_opencode only)",
   "isolated: runs candidates in Docker containers (the isolated profile, Q02; outside make check)",
   "slow: takes more than ~10s",
   "fast: tests/unit and tests/property (auto-applied)",

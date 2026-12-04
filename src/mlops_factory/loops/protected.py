@@ -15,12 +15,14 @@ Groups (first match wins, so every file belongs to one group):
   A check file that did not exist at creation may appear (the task writes its tests), but the
   loop then never completes on its own: new acceptance tests need a human review
   (`new_acceptance`);
-- prompts: CLAUDE.md, subagent/command/skill definitions, prompt templates (the loop's own
-  template included);
-- hooks: everything else under `.claude/` (settings, local settings, loop settings, hook scripts)
-  and the code the hooks run (hooks, parallel claims, path rules, operation policy);
+- prompts: CLAUDE.md, AGENTS.md (Codex, OpenCode), subagent/command/skill definitions (`.agents/`
+  included), prompt templates (the loop's own template included);
+- hooks: everything else under `.claude/` (settings, local settings, loop settings, hook scripts),
+  the other agents' settings and plugins (`.codex/`, `.opencode/`, `opencode.json`), the code the
+  hooks run (hooks, parallel claims, path rules, operation policy), the agent-neutral guard and
+  adapters (`src/mlops_factory/agents/`) and plugin code (`src/mlops_factory/plugins/`, `plugins/`);
 - tasks: task definitions and committed evidence summaries;
-- harness: the loop, harness and control code, shared interfaces, contracts, test configuration,
+- harness: the loop, harness and control code, shared interfaces and ports, contracts, test configuration,
   dependency lock and build files;
 - git (H08): the repository's control files, read as files without running git (`git_control`):
   `.git` itself when it is a file or a link (a `gitdir:` pointer), and in the git directory (and the
@@ -52,6 +54,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from mlops_factory.canonical import digest_bytes, digest_file, digest_json
+from mlops_factory.pathrules import match_any
+from mlops_factory.snapshot import AGENT_RUNTIME_GLOBS, AGENT_SECRET_GLOBS
 
 EVALUATOR = "evaluator"
 ACCEPTANCE = "acceptance"
@@ -61,6 +65,11 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "CLAUDE.md",
             "CLAUDE.local.md",
+            # other coding agents' instructions (G06, ADR-0080): AGENTS.md is read by Codex and OpenCode,
+            # `.agents/` holds Codex skills
+            "AGENTS.md",
+            "AGENTS.override.md",
+            ".agents/**",
             ".claude/agents/**",
             ".claude/commands/**",
             ".claude/skills/**",
@@ -72,6 +81,20 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "hooks",
         (
             ".claude/**",
+            # other coding agents' settings, hooks and plugins (G06): Codex, OpenCode
+            ".codex/**",
+            ".opencode/**",
+            "opencode.json",
+            "opencode.jsonc",
+            # the agent-neutral guard, adapters and translators, and plugin code (G06, design 20 §3.1)
+            "src/mlops_factory/agents/**",
+            "src/mlops_factory/plugins/**",
+            "plugins/**",
+            # what the guard imports before it can decide (G07 review: a broken base model switched it off)
+            "src/mlops_factory/__init__.py",
+            "src/mlops_factory/contracts/__init__.py",
+            "src/mlops_factory/contracts/base.py",
+            "src/mlops_factory/_psutil_compat.py",
             "src/mlops_factory/harness/hooks.py",
             "src/mlops_factory/harness/parallel.py",
             "src/mlops_factory/pathrules.py",
@@ -89,6 +112,7 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "docs/dev/materials.yaml",
             "src/mlops_factory/control/**",
             "src/mlops_factory/interfaces/**",
+            "src/mlops_factory/ports/**",
             "src/mlops_factory/obs/**",
             "src/mlops_factory/snapshot.py",
             "src/mlops_factory/canonical.py",
@@ -106,6 +130,9 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
 )
+# A coding agent's login and session logs inside the project (`CODEX_HOME=.codex`) change on every call; they
+# are not source (snapshot) and are never pinned. The project's agent settings next to them are (G06 review).
+NOT_PINNED = (*AGENT_SECRET_GLOBS, *AGENT_RUNTIME_GLOBS)
 GIT = "git"
 GROUP_NAMES: tuple[str, ...] = (EVALUATOR, ACCEPTANCE, *(g for g, _ in GROUPS), GIT)
 GIT_CONTROL_FILES = (
@@ -235,7 +262,7 @@ def capture(root: Path, acceptance: Acceptance | None = None) -> Pinned:
         files: dict[str, str] = {}
         for pattern in patterns:
             for rel in _expand(root, pattern):
-                if rel in seen:
+                if rel in seen or match_any(rel, NOT_PINNED):
                     continue
                 seen.add(rel)
                 files[rel] = _file_digest(root / rel)

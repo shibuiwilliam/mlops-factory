@@ -6,7 +6,7 @@ milestone: M15
 depends_on:
 - P08
 - P09
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -24,6 +24,10 @@ allowed_paths:
 - tests/conftest.py
 - pyproject.toml
 - tests/unit/test_g06_agent_markers.py
+- tests/unit/test_i05_static_check.py
+- tests/unit/test_i06_preflight.py
+- scripts/dev/preflight.py
+- ARCHITECTURE.md
 inputs:
 - docs/dev/adr/0080-agent-neutral-operation.md
 - docs/design/20-agent-interfaces.md
@@ -59,5 +63,6 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：offlineのmarker式を`contracts/tasks.py`の`OFFLINE_MARKER_EXPR`1か所にまとめ、旧い式を固定していたI05・I06の試験とpreflightを追加した（依頼者の承認したM15の範囲）
 evidence_refs:
 - tasks/evidence/G06.json

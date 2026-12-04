@@ -1340,12 +1340,12 @@ def test_selfcheck_the_hook_checker_notices_a_wrong_claim(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The readability checker is not vacuous: with a hook that allowed a run's request.json it would report it."""
-    import mlops_factory.harness.hooks as hooks
+    import mlops_factory.agents.guard as guard  # the hook's rules live in the agent-neutral guard (G07)
 
     monkeypatch.delenv("FACTORY_CLAUDE_CHILD", raising=False)
     root = tmp_path.resolve()
     assert readability_problems(root) == []
-    monkeypatch.setattr(hooks, "FACTORY_READABLE", (*hooks.FACTORY_READABLE, ".factory/quick/**"))
+    monkeypatch.setattr(guard, "FACTORY_READABLE", (*guard.FACTORY_READABLE, ".factory/quick/**"))
     problems = readability_problems(root)
     assert problems and any("request.json" in p for p in problems)
     assert reserved_word_problems(root) == [], (
