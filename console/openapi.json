@@ -5780,6 +5780,8 @@
                   "step_cap",
                   "stray_processes",
                   "time_budget",
+                  "isolation_refused",
+                  "agent_unguarded",
                   "other"
                 ],
                 "type": "string"
@@ -10297,6 +10299,8 @@
                   "step_cap",
                   "stray_processes",
                   "time_budget",
+                  "isolation_refused",
+                  "agent_unguarded",
                   "other"
                 ],
                 "type": "string"

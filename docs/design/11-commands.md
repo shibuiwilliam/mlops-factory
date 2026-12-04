@@ -26,7 +26,7 @@
 **M11で追加した入口（コードあり。検証の記録は`tasks/evidence/A06.json`）**：`factory quick run｜list｜show｜report`。表形式データの dev の評価だけで、受入評価・permit・配備には接続しない（[設計18](18-quick-modeling.md)）。終了コード：0 成功（`--resume` で成功済みの実行の結果を返す場合を含む）、1 入力の拒否・実行の失敗（`reason` つき。`not_ready` は、最終の評価の前に `report` を実行したとき）、3 project の外（`outside_project`）、64 使い方の誤り（必須の欠落・範囲外・列が無い・組合せ・run が無い）、73 学習の排他が取れない（別の学習が実行中。run の場所は作らない）、75 kill switch による停止（状態 `stopped`。`--resume` で続けられる）。利用者の手順は[quick の手順書](../user/guides/quick-modeling.md)。
 
 
-## M15で足した命令
+**M15で足した命令**
 
 | 命令 | 内容 |
 |---|---|

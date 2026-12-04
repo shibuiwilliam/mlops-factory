@@ -1,0 +1,83 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G15",
+  "kind": "verify",
+  "task_spec_digest": "sha256:b3f0ef84d0cbf773f895368cc7cf21de76e52c20c691b7db1b69211d91faf28f",
+  "source_digest": "sha256:1ed02310ae247acb8057d5351d2c0213919a116a349544a8336faf43b102516f",
+  "verified_digest": "sha256:b4b1a202c1743d736ae95b41d9d4c6977ba06d7d12a5cad58ef5f9e757c32c93",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:fd2b2b9a70233c4ff0724e4da3313f70c898fcb57c4d5420efec71381d257947",
+  "git_head": "4c3931cf447d00218abf4a8a3e809e7352190aa3",
+  "git_dirty": true,
+  "started_at": "2026-12-04T22:50:13.158672Z",
+  "ended_at": "2026-12-04T22:50:16.711380Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/security/test_g15_broker.py",
+        "tests/integration/test_g15_broker.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp5pm7ferc/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.857,
+      "log_ref": ".factory/evidence/G15/logs/20261204T225013158672-cc8891c2-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G15-S1",
+      "status": "pass",
+      "tests_matched": 28,
+      "tests_passed": 28,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G15-S2",
+      "status": "pass",
+      "tests_matched": 14,
+      "tests_passed": 14,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G14": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 3.289,
+    "cpu_seconds": 6.489,
+    "tests": 42.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/security/test_g15_broker.py",
+        "tests/integration/test_g15_broker.py"
+      ],
+      "run": [
+        "tests/security/test_g15_broker.py",
+        "tests/integration/test_g15_broker.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G15/verify-20261204T225016711380Z-37aade3c.json",
+  "bookkeeping_changed_after_verify": []
+}

@@ -70,6 +70,18 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "of what an agent may not change, not a second copy (G10)",
     ),
     (
+        "mlops_factory.agents.broker",
+        "mlops_factory.harness",
+        "the broker answers an agent's typed requests about tasks and claims, which the harness keeps "
+        "(G15); it never offers the harness's verify or done",
+    ),
+    (
+        "mlops_factory.agents.broker",
+        "mlops_factory.loops.prompt",
+        "an agent's note is made safe with the loops' one sanitizer (`plain`) before it reaches the "
+        "ledger (G15)",
+    ),
+    (
         "mlops_factory.report.coverage",
         "mlops_factory.harness",
         "the verification report reads the task definitions and evidence records the harness writes",

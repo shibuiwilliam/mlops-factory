@@ -289,6 +289,7 @@ class DevLoop:
         self.budget = Budget(self.led)
         self.scope = f"dev_loop:{task_id}"
         self.session_scope = f"session:{self.cfg.session}"
+        self._unguarded = False  # the last call of another agent ran without its guard (G14 review)
         self.owner = f"devloop-{task_id}"
         self.margin = 0.2
         self._cap: ca.CliCapabilities | None = None
@@ -351,6 +352,17 @@ class DevLoop:
             return view, self.result(view)
         if view is not None and view.state == "stopped" and self.budget.stopped():
             return view, self.result(view)
+        if view is not None:
+            created = self._created_detail(view.loop_id)
+            agent = created.get("agent", "claude_code")  # a loop made before G14 was Claude Code's
+            isolation = created.get("isolation", "none")
+            if (agent, isolation) != (AGENT_NAMES[self.cfg.agent], self.cfg.isolation):
+                return view, self._plain_result(
+                    "refused",
+                    view.loop_id,
+                    "agent_mismatch",
+                    {"problems": [f"agent_mismatch: the loop was created for {agent} ({isolation})"]},
+                )
         if view is None:
             problems = self.selection_problems()
             if problems:
@@ -394,6 +406,12 @@ class DevLoop:
             out += self._agent_problems()
         return out
 
+    def _created_detail(self, loop_id: str) -> dict[str, Any]:
+        for e in self.led.events(loop_id):
+            if e["kind"] == "created":
+                return dict(e["detail"])
+        return {}
+
     def _adapter(self) -> Any:
         """The adapter of another agent than Claude Code (G14)."""
         if self.cfg.agent == "codex":
@@ -410,6 +428,16 @@ class DevLoop:
 
         if self.cfg.isolation != "worktree":
             return [f"agent_needs_isolation: {self.cfg.agent} runs only with isolation=worktree (ADR-0080)"]
+        from mlops_factory.control.budget import AGENTS_TOTAL_SCOPE, agent_scope, install_agent_budgets
+
+        install_agent_budgets(self.budget, self.root)  # the person's agent limits, if they wrote any
+        name = AGENT_NAMES[self.cfg.agent]
+        missing = [s for s in (agent_scope(name), AGENTS_TOTAL_SCOPE) if self.budget.limits(s) is None]
+        if missing:
+            return [
+                f"agent_budget_missing: {missing} have no limit; a person sets agents.per_agent.{name} and "
+                "agents.total in contracts/policy/budgets.yaml"
+            ]
         a = self._adapter()
         try:
             caps = a.probe()
@@ -442,9 +470,11 @@ class DevLoop:
     def _install_limits(self) -> dict[str, float]:
         pol = load_budget_policy(self.root)
         src = f"tasks/{self.task_id}.yaml budget, capped by contracts/policy/budgets.yaml v{pol['version']}"
+        session = (self.session_scope, {k: float(v) for k, v in pol["dev_loop"]["session"].items()})
+        # another agent's scopes are a person's (agents: in budgets.yaml), never filled from Claude's session
         for scope, want in (
             (self.scope, task_limits(self.spec, pol)),
-            (self.session_scope, {k: float(v) for k, v in pol["dev_loop"]["session"].items()}),
+            *([session] if self.cfg.agent == "claude" else []),
         ):
             have = self.budget.limits(scope)
             merged, raised = _lower_only(have, want)
@@ -492,6 +522,8 @@ class DevLoop:
                     "path": _rel(self.root, template_path(self.root)),
                 },
                 "allowed_paths": list(self.spec.allowed_paths),
+                "agent": AGENT_NAMES[self.cfg.agent],
+                "isolation": self.cfg.isolation,
                 "acceptance": self._acc.as_dict(),
                 "pid": os.getpid(),
             },
@@ -746,14 +778,24 @@ class DevLoop:
         used, _ = self.budget.usage(self.scope)
         return self.limits().get(dim, 0.0) - used.get(dim, 0.0)
 
+    def paid_scopes(self) -> list[str]:
+        """Where a call's money is held besides the task: Claude Code's session (as always), or another
+        agent's own scope and the all-agents total, whose limits a person sets (G09; G14 review)."""
+        if self.cfg.agent == "claude":
+            return [self.session_scope]
+        from mlops_factory.agents.usage import budget_scopes
+
+        return list(budget_scopes(self.budget, AGENT_NAMES[self.cfg.agent]))
+
     def _usd_available(self) -> tuple[float, bool]:
         used, unknown = self.budget.usage(self.scope)
-        s_used, s_unknown = self.budget.usage(self.session_scope)
-        s_lim = self.budget.limits(self.session_scope) or {}
-        avail = min(
-            self.limits().get(USD, 0.0) - used.get(USD, 0.0), s_lim.get(USD, 0.0) - s_used.get(USD, 0.0)
-        )
-        return avail, USD in (unknown | s_unknown)
+        avail = self.limits().get(USD, 0.0) - used.get(USD, 0.0)
+        for scope in self.paid_scopes():
+            s_used, s_unknown = self.budget.usage(scope)
+            s_lim = self.budget.limits(scope) or {}
+            avail = min(avail, s_lim.get(USD, 0.0) - s_used.get(USD, 0.0))
+            unknown = unknown | s_unknown
+        return avail, USD in unknown
 
     # ------------------------------------------------------------------ steps
 
@@ -773,7 +815,12 @@ class DevLoop:
                 )
         with _Wall(self, view):
             try:
-                self._probe()
+                if self.cfg.agent == "claude":
+                    self._probe()
+                else:  # the selected agent, probed again on every admission (also after a resume)
+                    problems = self._agent_problems()
+                    if problems:
+                        raise OSError(problems[0])
             except (ca.AdapterError, subprocess.TimeoutExpired, OSError) as exc:
                 return self._pause(view, "waiting_human", "claude_unavailable", origin, error=plain(exc, 200))
             fix_res = None
@@ -811,7 +858,7 @@ class DevLoop:
             hold = round(call_cap * (1.0 + self.margin), 6)
             try:
                 usd_res = self.budget.reserve(
-                    [self.scope, self.session_scope],
+                    [self.scope, *self.paid_scopes()],
                     {USD: hold},
                     key=f"{view.loop_id}:a{attempt}:s{view.seq}:usd",
                     actor=self.cfg.actor,
@@ -956,6 +1003,12 @@ class DevLoop:
         )
         if interrupted:
             return self._pause(view, "stopped", "kill_switch", "fast_checks", during="implementing")
+        if iso is not None and self._unguarded:
+            self._unguarded = False
+            self._trees.pop(str(iso.base), None)
+            return self._pause(
+                view, "waiting_human", "agent_unguarded", "fixing", tree=str(iso.base), agent=self.cfg.agent
+            )
         if iso is not None and stray:
             # never import while a process of the call may still change the tree (G10 review): a person looks
             self._trees.pop(str(iso.base), None)
@@ -1015,6 +1068,12 @@ class DevLoop:
             self._adapter(), self._agent_caps, call, tier="T2", boundary=boundary, on_start=on_start
         )
         ec = r.error_class
+        started = r.call_id is not None
+        if ec == "capability_missing" and started:
+            # it ran, but without its guard (e.g. Codex did not load the project's hook): charged as a call,
+            # never imported (G14 review)
+            self._unguarded = True
+            ec = "cli_error"
         return ca.ClaudeResult(
             ok=r.ok,
             structured=dict(r.structured) if r.structured is not None else None,

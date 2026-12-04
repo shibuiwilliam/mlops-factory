@@ -195,6 +195,9 @@ def test_no_task_touches_runtime_state_or_acceptance_data() -> None:
 def test_the_adrs_the_designs_and_the_index_state_that_nothing_is_implemented_yet() -> None:
     for rel in ADRS:
         text = (ROOT / rel).read_text(encoding="utf-8")
+        if "0080-" in rel:  # implemented by M15 (2026-12-05): adopted, and it names its results report
+            assert "## 状態\n\n採用" in text and "m15-results.md" in text, rel
+            continue
         assert "## 状態\n\n提案（実装前）" in text, rel
     for rel in DESIGNS:
         assert "この文書は仕様であり、実装済みの状態を主張しない" in (ROOT / rel).read_text(

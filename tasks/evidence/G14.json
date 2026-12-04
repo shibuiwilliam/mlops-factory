@@ -1,0 +1,107 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G14",
+  "kind": "verify",
+  "task_spec_digest": "sha256:5d79748c52bdde97c9cf13df245c327135a40f5e13488d377066bdcdd010057b",
+  "source_digest": "sha256:19c932f63e22d0fecd0ba82ae7331659b90c2d61b1d4eff15fbbfc420368584d",
+  "verified_digest": "sha256:13cbfe294006ff35001062798d25aec019a5645518edafe162bef96d4c6f3f3e",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:135e3b5f2c52b1854ca06501067faae91edc45b9475fa4fd4e50fd431391d3f7",
+  "git_head": "4c3931cf447d00218abf4a8a3e809e7352190aa3",
+  "git_dirty": true,
+  "started_at": "2026-12-04T22:34:57.971698Z",
+  "ended_at": "2026-12-04T22:37:13.974895Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_g14_agent_loops.py",
+        "tests/unit/test_g14_agent_selection.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k11_doc_diagrams.py",
+        "tests/unit/test_k13_quick_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpughqaa6g/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 8.862,
+      "log_ref": ".factory/evidence/G14/logs/20261204T223457971698-38d66b58-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 125.74,
+      "log_ref": ".factory/evidence/G14/logs/20261204T223457971698-38d66b58-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G14-S1",
+      "status": "pass",
+      "tests_matched": 13,
+      "tests_passed": 13,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G14-S2",
+      "status": "pass",
+      "tests_matched": 573,
+      "tests_passed": 573,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G13": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 135.651,
+    "cpu_seconds": 380.275,
+    "tests": 586.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_g14_agent_loops.py",
+        "tests/unit/test_g14_agent_selection.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k11_doc_diagrams.py",
+        "tests/unit/test_k13_quick_docs.py"
+      ],
+      "run": [
+        "tests/integration/test_g14_agent_loops.py",
+        "tests/unit/test_g14_agent_selection.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k11_doc_diagrams.py",
+        "tests/unit/test_k13_quick_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G14/verify-20261204T223713974895Z-7555a173.json",
+  "bookkeeping_changed_after_verify": []
+}

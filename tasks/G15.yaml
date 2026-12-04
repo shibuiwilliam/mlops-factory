@@ -5,7 +5,7 @@ title: 型つき操作のbrokerと、agentをまたぐ並列開発
 milestone: M15
 depends_on:
 - G14
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -16,6 +16,12 @@ allowed_paths:
 - src/mlops_factory/harness/tasks.py
 - src/mlops_factory/cli/main.py
 - pyproject.toml
+- uv.lock
+- tests/unit/test_architecture_boundaries.py
+- src/mlops_factory/harness/tasks.py
+- tests/unit/test_i11_ty_gate.py
+- tests/unit/test_m13_m18_plan.py
+- docs/design/20-agent-interfaces.md
 inputs:
 - docs/dev/adr/0080-agent-neutral-operation.md
 - docs/design/20-agent-interfaces.md
@@ -50,5 +56,8 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：依頼者の承認で`mcp`（2.3.0）を足した。`uv.lock`のdigestが変わる（8dba2535…→a61d9fdd…。`mcp>=2.3,<3`）ので、stageのcache keyと固定した候補のprovenanceの照合は以後一致しない（M13のmypy削除と同じ扱い。M5の候補は既にcodeの固定で受入を拒む）。brokerは型つきの操作（task_status・task_show・scope_check・note）だけを持ち、人の操作は名前で拒む。claimは作成時のsourceのdigestを持ち、`task
+  done`は最初にclaimの外の変更を探して拒む（claimを外すのは人の明示の操作）
+- 2026-12-05：独立レビューで直した：同じbatchで先に完了したclaimのpathも説明に数える、共有fileと記録の変更は別に記録する、snapshotが見ないcode（git-ignoreの`.py`・`.pth`・`.so`）も照合する、baselineのdigestを台帳に記録して書き換えを拒む、外の変更は`--acknowledge-outside`で台帳に記録して了承（releaseの迂回を案内しない。releaseも記録する）、brokerから束縛できない`claim`を外す、MCPの引数は1つの型つきobjectで未知のfieldを拒む、claimの重なりの確認と作成をlockの中で行う。限界：`__pycache__`と`.venv`の中は照合しない、brokerはagentのMCP設定に登録されていない（人が登録する）、loopの中ではguardがMCPのtoolを拒む
 evidence_refs:
 - tasks/evidence/G15.json

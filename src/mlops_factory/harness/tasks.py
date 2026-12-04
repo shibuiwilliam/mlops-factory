@@ -548,9 +548,23 @@ def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyO
     return VerifyOutcome(record, path)
 
 
-def complete(root: Path, task_id: str) -> Path:
-    """Mark a task done from its latest passing evidence. Raises TaskError otherwise."""
+def complete(root: Path, task_id: str, *, acknowledge_outside: bool = False) -> Path:
+    """Mark a task done from its latest passing evidence. Raises TaskError otherwise.
+
+    G15-S2: first, what changed since the task was claimed is compared with the claim. An edited baseline
+    refuses; a change outside the claim refuses unless the orchestrator acknowledges it, and the
+    acknowledgement and every changed shared file are recorded in the ledger."""
     spec = load_task(root, task_id)
+    from mlops_factory.harness.parallel import scope_report
+
+    report = scope_report(root, task_id)
+    if report.tampered:
+        raise TaskError(f"{task_id}: {report.tampered}; a person reviews the change before completion")
+    if report.outside and not acknowledge_outside:
+        raise TaskError(
+            f"{task_id}: changed outside its claim since it was claimed: {report.outside[:10]}; review them, "
+            f"then `factory task done {task_id} --acknowledge-outside` (recorded in the ledger)"
+        )
     found = latest_evidence(FactoryPaths(root).evidence / task_id)
     if found is None:
         raise TaskError(f"{task_id}: no verify evidence; run `make verify TASK={task_id}`")
@@ -582,6 +596,18 @@ def complete(root: Path, task_id: str) -> Path:
     ]
     if undone:
         raise TaskError(f"{task_id}: dependencies not done: {undone}")
+    if report.outside or report.shared:
+        from mlops_factory.control.ledger import Ledger
+
+        with Ledger(FactoryPaths(root).control_db) as led:
+            led.record(
+                "task_claim",
+                task_id,
+                "scope_at_done",
+                "controller",
+                acknowledged_outside=report.outside[:100],
+                shared=report.shared[:100],
+            )
     summary = root / "tasks" / "evidence" / f"{task_id}.json"
     summary.parent.mkdir(parents=True, exist_ok=True)
     data = ev.model_dump(mode="json")

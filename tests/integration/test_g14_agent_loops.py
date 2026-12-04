@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from mlops_factory.agents import codex
 from mlops_factory.harness.tasks import load_task
@@ -28,6 +29,8 @@ if args[:1] == ["--version"]:
 if args[:2] == ["exec", "--help"]:
     print("--json --output-schema --sandbox --ephemeral -C -m"); sys.exit(0)
 sys.stdin.read()
+if os.path.exists(os.path.join(os.path.dirname(sys.argv[1]), "untrusted")):
+    sys.stderr.write("warning: Untrusted project-local configuration is disabled.\n")
 cwd = args[args.index("-C") + 1] if "-C" in args else os.getcwd()
 os.makedirs(os.path.join(cwd, "src/impl"), exist_ok=True)
 open(os.path.join(cwd, "src/impl/core.py"), "w").write(open(sys.argv[1]).read())
@@ -63,6 +66,11 @@ def _project(tmp: Path, *, canary: bool = True) -> Path:
     for rel in codex.HOOK_FILES:
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text((REPO / rel).read_text())
+    # a person's agent limits (G09): without them another agent is refused
+    budgets = root / "contracts/policy/budgets.yaml"
+    pol = yaml.safe_load(budgets.read_text())
+    pol["agents"] = {"per_agent": {"codex": {"llm_usd_estimated": 5.0}}, "total": {"llm_usd_estimated": 8.0}}
+    budgets.write_text(yaml.safe_dump(pol))
     if canary:
         rec = {"version": "codex-cli 0.172.0", "refused": True, "hook_digest": codex.hook_digest(root)}
         (root / codex.HOOK_RECORD).parent.mkdir(parents=True, exist_ok=True)
@@ -171,3 +179,88 @@ def test_another_agent_cannot_be_the_proposer(agent: str) -> None:
     why = proposer_refusal(agent)
     assert "tier T1" in why and "cost_cap" in why and "no_tools" in why
     assert isinstance(typer.BadParameter(why), Exception)
+
+
+# ------------------------------------------------------------------ G14 review
+
+
+def _usage(root: Path, scope: str) -> tuple[dict[str, float], set[str]]:
+    from mlops_factory.control.budget import Budget
+    from mlops_factory.control.ledger import Ledger
+    from mlops_factory.paths import FactoryPaths
+
+    with Ledger(FactoryPaths(root).control_db) as led:
+        return Budget(led).usage(scope)
+
+
+def test_codex_spends_from_its_own_scopes_never_claudes_session(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    res = run_loop(root, "T01", _cfg(_fake_codex(tmp_path)))
+    assert res.state == "done", res
+    used, unknown = _usage(root, "agent:codex")
+    assert used.get("llm_usd_estimated", 0) > 0 and unknown == {"llm_usd_estimated"}
+    assert _usage(root, "agents:total")[0].get("llm_usd_estimated", 0) > 0
+    assert _usage(root, "session:claude") == ({}, set())  # Claude Code's budget is untouched
+
+
+def test_without_a_persons_agent_limits_codex_is_refused(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    budgets = root / "contracts/policy/budgets.yaml"
+    pol = yaml.safe_load(budgets.read_text())
+    pol.pop("agents")
+    budgets.write_text(yaml.safe_dump(pol))
+    res = run_loop(root, "T01", _cfg(_fake_codex(tmp_path)))
+    assert (res.state, res.reason) == ("refused", "agent_budget_missing"), res
+
+
+def test_a_run_without_its_guard_is_charged_and_not_imported(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    shim = _fake_codex(tmp_path)
+    (Path(shim).parent / "untrusted").write_text("")
+    res = run_loop(root, "T01", _cfg(shim))
+    assert (res.state, res.reason) == ("waiting_human", "agent_unguarded"), res
+    assert not (root / "src/impl/core.py").exists()  # nothing of the unguarded run landed
+    detail = _events(root, res.loop_id, "claude_result")[0]["detail"]
+    assert detail["charged"] > 0 and detail["cost_unknown"] is True  # type: ignore[index, operator]
+
+
+def test_a_codex_loop_needs_no_claude_cli(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    res = run_loop(root, "T01", _cfg(_fake_codex(tmp_path), claude="/nonexistent/claude"))
+    assert res.state == "done", res
+
+
+def test_a_resumed_codex_loop_calls_codex_again(tmp_path: Path) -> None:
+    from mlops_factory.control.budget import STOP_FLAG, Budget
+    from mlops_factory.control.ledger import Ledger
+    from mlops_factory.paths import FactoryPaths
+
+    root = _project(tmp_path)
+    shim = _fake_codex(tmp_path)
+    with Ledger(FactoryPaths(root).control_db) as led:
+        Budget(led).set_flag(STOP_FLAG, "1", actor="operator", reason="test")
+    first = run_loop(root, "T01", _cfg(shim))
+    assert first.state in ("stopped", "refused"), first
+    with Ledger(FactoryPaths(root).control_db) as led:
+        Budget(led).set_flag(STOP_FLAG, "0", actor="operator", reason="test")
+    again = run_loop(root, "T01", _cfg(shim))
+    assert again.state == "done", again
+    assert (Path(shim).parent / "calls.jsonl").exists()
+
+
+def test_a_loop_keeps_the_agent_it_was_created_with(tmp_path: Path) -> None:
+    from mlops_factory.control.budget import STOP_FLAG, Budget
+    from mlops_factory.control.ledger import Ledger
+    from mlops_factory.paths import FactoryPaths
+
+    root = _project(tmp_path)
+    shim = _fake_codex(tmp_path)
+    with Ledger(FactoryPaths(root).control_db) as led:
+        Budget(led).set_flag(STOP_FLAG, "1", actor="operator", reason="test")
+    run_loop(root, "T01", _cfg(shim))
+    with Ledger(FactoryPaths(root).control_db) as led:
+        Budget(led).set_flag(STOP_FLAG, "0", actor="operator", reason="test")
+    created = [e for e in tk.events(root) if e["kind"] == "created"]
+    assert created, "the stopped loop must exist to be resumed"
+    res = run_loop(root, "T01", tk.config(shim))  # resumed as Claude Code without isolation
+    assert (res.state, res.reason) == ("refused", "agent_mismatch"), res

@@ -194,6 +194,8 @@ LoopReason = Literal[
     "step_cap",
     "stray_processes",
     "time_budget",
+    "isolation_refused",  # G10: the isolated tree's changes were refused; nothing imported
+    "agent_unguarded",  # G14: another agent's call ran without its guard; nothing imported
     "other",
 ]
 TrialStatus = Literal["complete", "failed", "cancelled", "pruned", "running", "not_recorded"]

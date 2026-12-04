@@ -265,6 +265,16 @@ def agents_render(
     typer.echo("written: " + (", ".join(written) if written else "nothing (all current)"))
 
 
+@agents_app.command("broker")
+def agents_broker(
+    agent: Annotated[str, typer.Option(help="the agent's name, recorded with its notes")] = "unknown",
+) -> None:
+    """Serve the broker's typed operations as MCP tools on stdio (G15). No person's operation is offered."""
+    from mlops_factory.agents.mcp_broker import serve
+
+    serve(_root(), agent=agent)
+
+
 from mlops_factory.batch.cli import batch_app  # noqa: E402  (heavy imports are deferred inside)
 
 app.add_typer(batch_app, name="batch")
@@ -700,13 +710,22 @@ def verify(task: str) -> None:
 
 
 @task_app.command("done")
-def task_done(task: str) -> None:
+def task_done(
+    task: str,
+    acknowledge_outside: Annotated[
+        bool,
+        typer.Option(
+            "--acknowledge-outside",
+            help="complete although files outside the task's claim changed; the list is recorded (G15)",
+        ),
+    ] = False,
+) -> None:
     """Mark a task done from its latest passing evidence (refuses otherwise)."""
     from mlops_factory.harness.tasks import TaskError, complete, status_markdown
 
     root = _root()
     try:
-        summary = complete(root, task)
+        summary = complete(root, task, acknowledge_outside=acknowledge_outside)
     except TaskError as exc:
         typer.echo(f"refused: {exc}", err=True)
         raise typer.Exit(EXIT_FAIL) from exc
@@ -1012,8 +1031,12 @@ def demo(
 def loop(
     task: str,
     claude: Annotated[str, typer.Option(help="Claude CLI executable")] = "claude",
+    agent: Annotated[
+        str, typer.Option(help="claude | codex | opencode (another than claude needs --isolation worktree)")
+    ] = "claude",
+    isolation: Annotated[str, typer.Option(help="none | worktree (G10)")] = "none",
 ) -> None:
-    """Run or resume one bounded Claude development loop (H04).
+    """Run or resume one bounded development loop (H04; the agent and the isolation: G10, G14).
 
     Status, human decisions and abandoning: `python -m mlops_factory.loops.dev
     status|human-resume|abandon TASK ...`; the decisions need a person's operator token and are
@@ -1021,7 +1044,7 @@ def loop(
     from mlops_factory.loops.dev import main as loop_main
 
     _root()
-    raise typer.Exit(loop_main(["run", task, "--claude", claude]))
+    raise typer.Exit(loop_main(["run", task, "--claude", claude, "--agent", agent, "--isolation", isolation]))
 
 
 @app.command()

@@ -25,6 +25,8 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -210,35 +212,62 @@ def claim(root: Path, task: TaskSpec, owner: str) -> dict[str, Any]:
     mine = own_paths(task)
     if not mine:
         raise ClaimError(f"{task.id} has no non-shared paths to work in")
-    for other_id, other in list_claims(root).items():
-        if other_id == task.id:
-            continue
-        clash = overlapping(mine, other["paths"])
-        if clash:
-            raise ClaimError(f"{task.id} paths overlap claim {other_id}: {clash[:3]}")
+    # the source as it is now (G15): taken before the lock (it takes a moment), compared at `task done`
+    baseline = source_digests(root)
+    inventory = code_inventory(root)
     d = claims_dir(root)
     d.mkdir(parents=True, exist_ok=True)
-    record = {
-        "task": task.id,
-        "owner": owner,
-        "paths": mine,
-        "claimed_at": datetime.now(UTC).isoformat(),
-        "agent_id": None,
-    }  # set once, after the claim succeeded (bind_after_claim)
-    try:
-        fd = os.open(d / f"{task.id}.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-    except FileExistsError as exc:
-        existing = json.loads((d / f"{task.id}.json").read_text())
-        raise ClaimError(f"{task.id} is already claimed by {existing.get('owner')}") from exc
-    with os.fdopen(fd, "w") as fh:
-        json.dump(record, fh)
+    with _claims_lock(d):  # the overlap check and the creation are one step (G15 review: concurrent claims)
+        for other_id, other in list_claims(root).items():
+            if other_id == task.id:
+                continue
+            clash = overlapping(mine, other["paths"])
+            if clash:
+                raise ClaimError(f"{task.id} paths overlap claim {other_id}: {clash[:3]}")
+        record = {
+            "task": task.id,
+            "owner": owner,
+            "paths": mine,
+            "claimed_at": datetime.now(UTC).isoformat(),
+            "agent_id": None,
+            "baseline": baseline,
+            "inventory": inventory,
+        }  # agent_id is set once, after the claim succeeded (bind_after_claim)
+        try:
+            fd = os.open(d / f"{task.id}.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        except FileExistsError as exc:
+            existing = json.loads((d / f"{task.id}.json").read_text())
+            raise ClaimError(f"{task.id} is already claimed by {existing.get('owner')}") from exc
+        with os.fdopen(fd, "w") as fh:
+            json.dump(record, fh)
+    # the baseline's digest in the hash-chained ledger: an edited claim file is found at `task done`
+    _ledger_record(
+        root, task.id, "baseline", digest=_baseline_digest(record), claimed_at=record["claimed_at"]
+    )
     return record
 
 
-def release(root: Path, task_id: str) -> bool:
+def release(root: Path, task_id: str, *, outside: list[str] | None = None) -> bool:
+    """Drop a claim. Its paths stay explained for the claims that were active meanwhile (a later `done` in the
+    same batch: G15 review), and the release is recorded in the ledger (with any change outside the claim)."""
     p = claims_dir(root) / f"{task_id}.json"
     if not p.exists():
         return False
+    try:
+        rec = json.loads(p.read_text())
+    except ValueError:
+        rec = {}
+    released = {
+        "task": task_id,
+        "paths": list(rec.get("paths", [])),
+        "claimed_at": rec.get("claimed_at"),
+        "released_at": datetime.now(UTC).isoformat(),
+    }
+    with (claims_dir(root) / RELEASED).open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(released) + "\n")
+    if outside is None:
+        outside = scope_report(root, task_id).outside
+    _ledger_record(root, task_id, "released", paths=released["paths"], outside=outside[:50])
     p.unlink()
     for b in agents_dir(root).glob("*.json") if agents_dir(root).exists() else []:
         try:
@@ -314,3 +343,145 @@ def subagent_write_decision(root: Path, agent_id: str, agent_type: str | None, r
     if not match_any(rel, record["paths"]):
         return f"{rel} is outside the paths of task {task_id}: {record['paths']}"
     return None
+
+
+# ------------------------------------------------------------------ the claim's scope against the real change
+# (G15)
+
+
+def source_digests(root: Path) -> dict[str, str]:
+    """{path: digest} of the source snapshot (secrets, data, runtime state and caches excluded)."""
+    from mlops_factory.snapshot import take_snapshot
+
+    return {str(f["path"]): str(f["sha256"]) for f in take_snapshot(root).files}
+
+
+RELEASED = "released.jsonl"
+# files that run as code even where the source snapshot does not look (git-ignored, data-like names, too
+# large): compared at `task done` by path and digest, contents never reported. `__pycache__` is left out:
+# every test run rewrites it (a limit: a crafted cache file there is not found).
+CODE_SUFFIXES = (".py", ".pth", ".so", ".pyd", ".dylib", ".pyc", ".pyo")
+
+
+@dataclass
+class ScopeReport:
+    outside: list[str]  # changed, explained by nothing: refuses `done` unless acknowledged
+    shared: list[str]  # changed shared integration files and bookkeeping: recorded at `done`
+    tampered: str | None = None  # the claim's baseline is missing or does not match the ledger
+
+
+def code_inventory(root: Path) -> dict[str, str]:
+    """{path: digest} of every code-like file outside `.git`, `.venv`, `.factory` and `__pycache__`."""
+    from mlops_factory.canonical import digest_file
+    from mlops_factory.snapshot import walk_files
+
+    out: dict[str, str] = {}
+    for rel in walk_files(root):
+        if rel.endswith("/") or "__pycache__" in rel.split("/") or not rel.endswith(CODE_SUFFIXES):
+            continue
+        p = root / rel
+        if p.is_file() and not p.is_symlink():
+            out[rel] = digest_file(p)
+    return out
+
+
+def _baseline_digest(record: dict[str, Any]) -> str:
+    from mlops_factory.canonical import digest_json
+
+    return digest_json({"baseline": record.get("baseline"), "inventory": record.get("inventory")})
+
+
+def _ledger_record(root: Path, task_id: str, kind: str, **detail: Any) -> None:
+    from mlops_factory.control.ledger import Ledger
+    from mlops_factory.paths import FactoryPaths
+
+    with Ledger(FactoryPaths(root).control_db) as led:
+        led.record("task_claim", task_id, kind, "controller", **detail)
+
+
+def _ledger_baseline(root: Path, task_id: str, claimed_at: Any) -> str | None:
+    from mlops_factory.control.ledger import Ledger
+    from mlops_factory.paths import FactoryPaths
+
+    db = FactoryPaths(root).control_db
+    if not db.exists():
+        return None
+    with Ledger(db) as led:
+        for e in reversed(led.events(task_id)):
+            if (
+                e["entity"] == "task_claim"
+                and e["kind"] == "baseline"
+                and e["detail"].get("claimed_at") == claimed_at
+            ):
+                return str(e["detail"].get("digest"))
+    return None
+
+
+def _released_since(root: Path, since: Any) -> list[str]:
+    path = claims_dir(root) / RELEASED
+    out: list[str] = []
+    if not path.exists() or not isinstance(since, str):
+        return out
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and str(rec.get("released_at", "")) >= since:
+            out += [str(x) for x in rec.get("paths", [])]
+    return out
+
+
+@contextmanager
+def _claims_lock(d: Path) -> Generator[None]:
+    import fcntl
+
+    with (d / ".lock").open("a") as fh:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+
+def scope_report(root: Path, task_id: str) -> ScopeReport:
+    """What changed since the task was claimed (G15-S2). Explained: the claim's own paths, another claim that
+    was active meanwhile (also one released since). Reported apart (recorded at `done`, not refused): shared
+    integration files and bookkeeping. Anything else is outside. A claim made before G15 (no baseline) and no
+    claim at all are not checked; a post-G15 claim whose baseline is gone or edited is `tampered`."""
+    from mlops_factory.layout import BOOKKEEPING
+
+    claims = list_claims(root)
+    record = claims.get(task_id)
+    if record is None:
+        return ScopeReport([], [])
+    recorded = _ledger_baseline(root, task_id, record.get("claimed_at"))
+    baseline = record.get("baseline")
+    if not isinstance(baseline, dict):
+        if recorded is not None:
+            return ScopeReport([], [], "the claim's baseline is missing (the claim file was edited)")
+        return ScopeReport([], [])  # a claim made before G15
+    if recorded is not None and recorded != _baseline_digest(record):
+        return ScopeReport(
+            [], [], "the claim's baseline does not match the ledger (the claim file was edited)"
+        )
+    before = {**baseline, **{f"inventory:{k}": v for k, v in (record.get("inventory") or {}).items()}}
+    now = {**source_digests(root), **{f"inventory:{k}": v for k, v in code_inventory(root).items()}}
+    changed = sorted(
+        {p.removeprefix("inventory:") for p in set(before) | set(now) if before.get(p) != now.get(p)}
+    )
+    others = [p for tid, rec in claims.items() if tid != task_id for p in rec.get("paths", [])]
+    others += _released_since(root, record.get("claimed_at"))
+    own = (*record.get("paths", []), *others)
+    outside, shared = [], []
+    for p in changed:
+        if match_any(p, own):
+            continue
+        (shared if match_any(p, (*SHARED_PATHS, *BOOKKEEPING)) else outside).append(p)
+    return ScopeReport(outside, shared)
+
+
+def scope_violations(root: Path, task_id: str) -> list[str]:
+    """The changes outside the claim (G15-S2); a tampered baseline is a violation too."""
+    report = scope_report(root, task_id)
+    return ([f"<{report.tampered}>"] if report.tampered else []) + report.outside

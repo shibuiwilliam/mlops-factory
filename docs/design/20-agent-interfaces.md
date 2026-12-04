@@ -12,7 +12,7 @@
 
 | 保証 | agentに依存せず強制されるもの | Claude Codeに依存するもの |
 |---|---|---|
-| subagentの編集範囲 | 排他で重ならないclaim | 書込みの制限（hook。shellは回避できる。`complete()`は範囲と比べない） |
+| subagentの編集範囲 | 排他で重ならないclaim。`task done`の前に、claimの時点から変わったfileをclaimと照合する（G15。外の変更は拒否か、記録つきの了承） | 書込みの制限（hook。shellは回避できる） |
 | `verify`・`done`は主担当だけ | 証拠の合格とsourceの一致 | 呼べる者の制限（hook） |
 | 保護pathの書込み（対話） | 無し（後からのdigestとgitで検出） | `.factory`などの一部だけ |
 | 保護path（開発loop） | 固定digestと差分の検査（検出） | 防止（hook・sandbox） |
@@ -82,3 +82,14 @@ controller ──▶ adapter(probe・build・parse) ──▶ supervisor(process
 ## 6. 未確認
 
 Codex・OpenCodeのhookの入力の形、失敗時の振る舞いの一部、入れ子のsandbox、sandbox内のloopback・`uv`のcache、非対話の終了コード、OpenCodeの安定版の系列は未確認である（G07・G10で最初に確かめる）。
+
+## 7. 実装の記録（M15、2026-12-05）
+
+この節は実装の所在と、§1〜§6から変えた点を記す。状態の正本は`tasks/<ID>.yaml`、結果は[m15-results.md](../dev/report/m15-results.md)。
+
+- 所在：`src/mlops_factory/agents/`（`guard.py`・`claude_code.py`・`claude_code_adapter.py`・`adapter.py`・`supervisor.py`・`usage.py`・`worktree.py`・`render.py`・`codex.py`・`opencode.py`・`broker.py`・`mcp_broker.py`）、`src/mlops_factory/isolation/agent_boundary.py`、`src/mlops_factory/loops/dev.py`（`--agent`・`--isolation`）。
+- 段の要求（`agents/adapter.py`の`TIER_REQUIRES`）：T1は構造化した答え・toolなし・使用量・1回の費用の上限。T2は構造化した答え・使用量・guardと、OSの境界が足す読取りの拒否・書込みの閉じ込め・networkの遮断。T3はT2とsubagentの識別。境界の能力は、canaryの通った境界だけが足す（agentのhookや設定では足さない）。
+- guardのhookが働くことの確認（§3.2のcanary）は、人の`real_codex`・`real_opencode`の実行の記録（版とhookのfileのdigestに結びつける）とした。起動のたびの自動のcanaryは、費用と外部送信を伴うので行わない。
+- §5の「modelを呼ばないsandboxのcanaryは明示のmarker」は採らなかった。境界のcanaryはloopbackとlocalのfileだけを使い、費用も外部送信も無いので、通常の検査で走り、skipしない。
+- §3.5の隔離：作業treeの中の`.claude`・`.codex`・`.opencode`・`.venv`は境界の中で読取り専用。agentの状態は呼び出しごとの専用dir（`CLAUDE_CONFIG_DIR`、OpenCodeのXDG）。取り込んだ後の速い検査とシナリオは境界の外で走る（限界）。
+

@@ -64,7 +64,11 @@ LONGEST_TY_RULE = "invalid-implicit-return-in-function-with-stub-body"  # 50 cha
 # S3: uv.lock after I11 (I10's ty pin, then mypy removed under the human decision of 2026-12-01)
 LOCK = "uv.lock"
 LOCK_SHA256_AFTER_I11 = "8dba25352f1eabed27139ff215d059314b739e86020be167976e33a836195d49"
-LOCK_ADDED = {"ty"}
+# M15 (G15, the user's decision of 2026-12-05): `mcp>=2.3,<3` for the broker, and what it brings in. The
+# lock then differs from I11's by exactly these packages and the project's own dependency on mcp.
+LOCK_SHA256_AFTER_G15 = "a61d9fdd0171f7e46304133c9ea88f482c4a50bfafe142b740d42a49dc1a8ac6"
+G15_ADDED = {"mcp", "mcp-types", "pyjwt", "sse-starlette"}
+LOCK_ADDED = {"ty", *G15_ADDED}
 LOCK_REMOVED = {"mypy", "ast-serialize", "librt", "pathspec"}  # mypy and what only mypy needed
 DECISION = ROOT / "docs" / "dev" / "handoff" / "2026-12-01-m13-m14.md"
 INVALIDATED = (
@@ -472,7 +476,7 @@ def test_the_pinned_files_are_unchanged_except_the_lock() -> None:
     golden = i10.blobs_at(i10.PINNED_AT, pinned)
     changed = [p for p in pinned if golden[p] is None or _sha((ROOT / p).read_bytes()) != _sha(golden[p])]
     assert changed == [LOCK]
-    assert _sha((ROOT / LOCK).read_bytes()) == LOCK_SHA256_AFTER_I11
+    assert _sha((ROOT / LOCK).read_bytes()) == LOCK_SHA256_AFTER_G15  # I11's lock plus G15's mcp
     assert set(I11_FILES).isdisjoint(pinned)
 
 
@@ -492,6 +496,8 @@ def test_the_lock_differs_from_0735158_only_by_the_ty_pin_and_the_mypy_removal()
         return entry["dev-dependencies"]["dev"], entry["metadata"]["requires-dev"]["dev"]
 
     without = {k: v for k, v in new.items() if k not in ("dev-dependencies", "metadata")}
+    # G15: the project's own dependencies gained mcp, and nothing else
+    without["dependencies"] = [d for d in without["dependencies"] if d["name"] != "mcp"]
     assert without == {k: v for k, v in old.items() if k not in ("dev-dependencies", "metadata")}
     for old_list, new_list in zip(dev(old), dev(new), strict=True):
         assert [d for d in old_list if d["name"] != "mypy"] == [d for d in new_list if d["name"] != "ty"]

@@ -24,7 +24,7 @@ Claude Codeの呼出しはprint mode、構造化出力、許可ツール、turn�
 **M7で加えた実験loopの変更（実装済み）**：実験loopのtrialは、1件ずつpipeline workflow（Temporal）で実行する。パラメータ探索（Optuna）はanomalyとforecastだけで、範囲内の点の選択はOptunaが行う（N02）。停止（改善停滞3回・profile上限・取消）と予算は既存のcontrollerが決める。詳細は[15-orchestration-and-tuning](15-orchestration-and-tuning.md)。
 
 
-## M15：エージェントの指定と隔離（G10・G14）
+**M15：エージェントの指定と隔離（G10・G14）**
 
 - 開発loopは`factory loop run <ID> --agent claude|codex|opencode --isolation none|worktree`でagentと隔離を選ぶ。既定は`claude`・`none`で、M14までと同じ動きである。
 - `--isolation worktree`では、呼び出しごとに使い捨ての作業tree（sourceだけの写し）を作り、OSの境界（macOSのSeatbelt。canaryが通ったときだけ）の中でagentを動かす。controllerは、差分が許可の中で保護pathの外のときだけ、確かめたbytesを二段で取り込む（ひとつでも外れれば何も取り込まず、人を待つ）。残るprocessがあれば取り込まない。

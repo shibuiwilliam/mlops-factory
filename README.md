@@ -136,7 +136,7 @@ flowchart TB
 
 | agent | 任せられる段 | 手順書 |
 |---|---|---|
-| Claude Code | T0〜T3（主な入口） | この文書 |
+| Claude Code | T0〜T3（主な入口。T1の提案は今の提案役が行い、adapterの能力の判定（toolなしの実行）の外にある。T2・T3の判定はOSの境界の中で通る） | この文書 |
 | OpenAI Codex | T0だけ（助言。guardの動作は未確認） | [codex.md](docs/user/guides/agents/codex.md) |
 | OpenCode | T0だけ（助言。sandboxではない。この工場では導入していない） | [opencode.md](docs/user/guides/agents/opencode.md) |
 

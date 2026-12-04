@@ -5,7 +5,7 @@ title: 提案役・開発loop・工場改善loopのagentの指定と、表示・
 milestone: M15
 depends_on:
 - G13
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -33,6 +33,9 @@ allowed_paths:
 - tests/unit/test_k09_overview_docs.py
 - tests/unit/test_k11_doc_diagrams.py
 - tests/unit/test_k13_quick_docs.py
+- src/mlops_factory/loops/experiment/cli.py
+- console/openapi.json
+- tests/unit/test_y13_glossary_sources.py
 inputs:
 - docs/dev/adr/0080-agent-neutral-operation.md
 - docs/design/20-agent-interfaces.md
@@ -79,5 +82,8 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：開発loopの`--agent`・`--isolation`（`factory loop`と`python -m mlops_factory.loops.dev run`）、実験loopの提案役のCodex・OpenCodeは能力の不足を理由に拒否、工場改善loopはClaude
+  Codeの腕だけ（各runの記録にagentと版）。ADR-0082で、主な入口はClaude Codeのまま、ほかのagentは段T0（助言）だけと利用者の文書に表で示した。独立レビューで直した：ほかのagentの費用は`agent:<name>`と`agents:total`（人が決めた上限。無ければ開始しない）で持ちClaudeのsessionに付けない、再開しても選んだagentを毎回確かめる、guardなしで走った呼び出しは費用を付けて取り込まない（`agent_unguarded`）、Claudeのprobeを要さない、loopの作成時にagentと隔離を記録し違えば再開を拒む、文書のClaude
+  Codeの段の記述。画面（コンソール）はagentの対応を示さない（loopの理由の語彙だけを足した）
 evidence_refs:
 - tasks/evidence/G14.json
