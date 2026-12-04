@@ -1,0 +1,78 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G11",
+  "kind": "verify",
+  "task_spec_digest": "sha256:0f22c967375b6328f0dbcb78efd534391a6c05d4560bfcac3d621b566f2e69e6",
+  "source_digest": "sha256:6cf6b1a04170ea7cbc8d1a237b6aeab7be92f4e2a26502f5923f6397f4cc4d48",
+  "verified_digest": "sha256:2ab5ddde15e6e33c2e8ee9e3e7b8b4479557bec6fd79f9d2473f7d528e1b0f00",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:8285ede38e63ebbb89f40f37c9e7aa5cddab8d49e49f8e3ee37f0cc2b961c048",
+  "git_head": "6e9ec7cfbd5c315d5b51dffe3519ddbedc396c0e",
+  "git_dirty": true,
+  "started_at": "2026-12-04T21:56:15.781396Z",
+  "ended_at": "2026-12-04T21:56:19.442309Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_g11_agent_render.py",
+        "tests/unit/test_docs.py",
+        "tests/unit/test_docs_layout.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp_n_gfdx8/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.904,
+      "log_ref": ".factory/evidence/G11/logs/20261204T215615781396-7fd4405c-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G11-S1",
+      "status": "pass",
+      "tests_matched": 249,
+      "tests_passed": 249,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G10": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 3.38,
+    "cpu_seconds": 5.262,
+    "tests": 249.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_g11_agent_render.py",
+        "tests/unit/test_docs.py",
+        "tests/unit/test_docs_layout.py"
+      ],
+      "run": [
+        "tests/unit/test_g11_agent_render.py",
+        "tests/unit/test_docs.py",
+        "tests/unit/test_docs_layout.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G11/verify-20261204T215619442309Z-f0237634.json",
+  "bookkeeping_changed_after_verify": []
+}

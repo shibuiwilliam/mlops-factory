@@ -14,6 +14,7 @@ OLD_DOC_DIRS = ("adr", "plan", "handoff", "report", "guides", "runbooks", "cards
 ROOT_FILES_ALLOWED = {
     "README.md",
     "CLAUDE.md",
+    "AGENTS.md",  # G11: OpenAI Codex and OpenCode read it (generated with CLAUDE.md from one source)
     "DEVELOPMENT.md",
     "ARCHITECTURE.md",  # K09: the developers' overview (dev)
     "MLOPS_FACTORY.md",  # K09: the users' overview (user)

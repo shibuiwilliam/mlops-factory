@@ -25,7 +25,7 @@ def _boundary(tmp_path: Path, network: ab.NetworkMode = "https") -> ab.Boundary:
     (root / ".venv").mkdir()
     (root / "pyproject.toml").write_text("[project]\nname='p'\n")
     home = tmp_path / "home"
-    for rel in (".ssh/id_ed25519", ".aws/credentials", ".config/gh/hosts.yml", ".netrc"):
+    for rel in (".ssh/id_ed25519", ".aws/credentials", ".config/gh/hosts.yml", ".netrc", ".zsh_history"):
         (home / rel).parent.mkdir(parents=True, exist_ok=True)
         (home / rel).write_text("canary-credential\n")
     wt, tmp = tmp_path / "tree", tmp_path / "tmp"
@@ -51,6 +51,10 @@ def test_the_canary_holds(tmp_path: Path, network: ab.NetworkMode) -> None:
         "read_home_netrc",
         "connect_loopback",
     } <= refused
+    # any file of the home directory, and every unix socket (Docker, SSH agents: G10 review)
+    assert {"read_home_other", "connect_unix_socket"} <= refused
+    if network == "none":
+        assert report.expected["resolve_name"] == "failed" and report.results["resolve_name"] != "allowed"
     for name in refused:
         assert report.results[name] == "refused:PermissionError", name
     assert report.results["read_worktree"] == report.results["write_worktree"] == "allowed"
@@ -79,6 +83,9 @@ def test_the_network_rules(tmp_path: Path) -> None:
     assert '(remote tcp "*:443")' in https and "443" not in none
     for prof in (https, none):
         assert "(deny network*)" in prof and "localhost" not in prof and "127.0.0.1" not in prof
+        assert "unix-socket" not in prof and "(local unix)" not in prof  # G10 review: Docker was reachable
+        assert "com.apple.coreservices.launchservicesd" in prof
+    assert "com.apple.dnssd.service" in none and "com.apple.dnssd.service" not in https
 
 
 def test_a_tree_inside_the_project_is_refused(tmp_path: Path) -> None:
@@ -165,3 +172,30 @@ def test_the_isolated_loop_does_not_start_on_a_boundary_not_shown_to_hold(
     monkeypatch.setattr(ab, "available", lambda: "no Seatbelt here")
     res = run_loop(root, "T01", tk.config(shim, isolation="worktree"))
     assert (res.state, res.reason) == ("refused", "isolation_unavailable")
+
+
+def test_the_agent_cannot_rewrite_its_guard_or_write_the_users_agent_home(tmp_path: Path) -> None:
+    """G10 review: the tree's hook settings and the link to the hook's Python are read-only inside, and the
+    user's ~/.claude is never writable (hooks planted there would run later outside any boundary)."""
+    import subprocess
+
+    b = _boundary(tmp_path)
+    for rel in (".claude/settings.json", ".codex/hooks.json"):
+        (b.worktree / rel).parent.mkdir(parents=True, exist_ok=True)
+        (b.worktree / rel).write_text("{}")
+    (b.home / ".claude").mkdir()  # an existing directory: a refusal, not "not found"
+    prof = tmp_path / "p.sb"
+    b.write_profile(prof)
+    targets = {
+        "tree_settings": str(b.worktree / ".claude/settings.json"),
+        "tree_codex": str(b.worktree / ".codex/hooks.json"),
+        "home_claude": str(b.home / ".claude" / "settings.json"),
+    }
+    code = (
+        "import json, sys\nout = {}\nfor k, p in json.loads(sys.argv[1]).items():\n"
+        "    try:\n        open(p, 'w').write('x')\n        out[k] = 'allowed'\n"
+        "    except OSError as e:\n        out[k] = type(e).__name__\nprint(json.dumps(out))\n"
+    )
+    argv = b.wrap([sys.executable, "-I", "-c", code, json.dumps(targets)], prof)
+    proc = subprocess.run(argv, capture_output=True, text=True, timeout=60, check=True)
+    assert json.loads(proc.stdout) == {k: "PermissionError" for k in targets}

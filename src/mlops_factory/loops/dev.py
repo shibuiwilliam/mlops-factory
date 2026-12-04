@@ -282,6 +282,7 @@ class DevLoop:
         self.owner = f"devloop-{task_id}"
         self.margin = 0.2
         self._cap: ca.CliCapabilities | None = None
+        self._trees: dict[str, Path] = {}  # throwaway trees to remove when the loop closes (G10)
         self._spec: TaskSpec | None = None
         self._base_snap: dict[str, str] = {}
         self._pinned: protected.Pinned = {}
@@ -290,6 +291,7 @@ class DevLoop:
         self._clean_calls: set[str] = set()  # ended calls seen without a live process once
 
     def close(self) -> None:
+        self._drop_trees()  # an interrupted, lost or failed call leaves nothing behind (G10 review)
         self.led.close()
 
     def __enter__(self) -> DevLoop:
@@ -891,6 +893,12 @@ class DevLoop:
         )
         if interrupted:
             return self._pause(view, "stopped", "kill_switch", "fast_checks", during="implementing")
+        if iso is not None and stray:
+            # never import while a process of the call may still change the tree (G10 review): a person looks
+            self._trees.pop(str(iso.base), None)
+            return self._pause(
+                view, "waiting_human", "stray_processes", "fast_checks", pids=stray[:20], tree=str(iso.base)
+            )
         if iso is not None:
             view, refused = self._import_isolated(view, iso, attempt)
             if refused is not None:
@@ -921,12 +929,25 @@ class DevLoop:
         tree = worktree.create(self.root, base / "tree")
         tmp = base / "tmp"
         tmp.mkdir()
-        own = (Path.home() / ".claude", Path.home() / ".claude.json")
-        homes = tuple(p for p in (*own, *self.cfg.agent_state) if p.exists())
+        # the agent's own state is private to this call: never the user's ~/.claude, whose settings, hooks and
+        # memory run later outside any boundary (G10 review). Authentication must work from a fresh directory.
+        config = base / "claude-config"
+        config.mkdir()
+        homes = (config, *(p for p in self.cfg.agent_state if p.exists()))
         boundary = ab.Boundary(self.root, tree.path, tmp, network=self.cfg.network, agent_homes=homes)
         ab.link_environment(boundary)
         profile = boundary.write_profile(base / "boundary.sb")
-        return _Isolated(base, tree, boundary.wrap([], profile), ab.child_env(boundary), self.cfg.network)
+        env = {**ab.child_env(boundary), "CLAUDE_CONFIG_DIR": str(config)}
+        self._trees[str(base)] = base
+        return _Isolated(base, tree, boundary.wrap([], profile), env, self.cfg.network)
+
+    def _drop_trees(self) -> None:
+        """Remove every throwaway tree this loop made and did not keep for a person."""
+        from mlops_factory.isolation import agent_boundary as ab
+
+        for base in list(self._trees.values()):
+            ab.remove(base)
+        self._trees.clear()
 
     def _import_isolated(
         self, view: LoopView, iso: _Isolated, attempt: int
@@ -937,6 +958,7 @@ class DevLoop:
 
         result = worktree.import_changes(self.root, iso.tree, list(self.spec.allowed_paths))
         if not result.ok:
+            self._trees.pop(str(iso.base), None)  # kept for a person to look at
             refused = [f"{safe(p, 120)}:{why}" for p, why in result.refused[:20]]
             view = self._append(view, "isolated_import", attempt=attempt, applied=0, refused=refused)
             return view, self._pause(
@@ -959,6 +981,7 @@ class DevLoop:
         from mlops_factory.isolation import agent_boundary as ab
 
         ab.remove(iso.base)
+        self._trees.pop(str(iso.base), None)
         return view, None
 
     def _on_start(self, lid: str, attempt: int) -> Callable[[int, float, str], None]:

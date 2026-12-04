@@ -35,7 +35,7 @@ from typing import Literal
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 NetworkMode = Literal["none", "https"]
-# credential locations under the home directory the boundary never lets the agent read
+# credential locations under the home directory the canary probes (the whole home is denied but the runtimes)
 DENIED_HOME = (
     ".ssh",
     ".aws",
@@ -48,10 +48,32 @@ DENIED_HOME = (
     ".netrc",
     ".pypirc",
     ".npmrc",
+    ".codex",
+    ".claude",
     "Library/Keychains",
 )
+# what of the home directory the agent's tools may read: language runtimes and tool binaries, no state
+HOME_READABLE = (
+    ".pyenv",
+    ".local/bin",
+    ".local/share/uv",
+    ".nodebrew",
+    ".nvm",
+    ".volta",
+    ".bun",
+    ".cargo/bin",
+    ".rustup",
+    ".asdf",
+    ".gitconfig",
+    ".config/git",
+)
 # project directories the agent may read (never write) from inside the boundary
-PROJECT_READABLE = (".venv", "src")
+PROJECT_READABLE = (".venv", "src", ".claude/hooks")
+# what of the work tree stays read-only to the agent (its guard configuration)
+TREE_READONLY = (".claude", ".codex", ".opencode", "opencode.json", ".venv")
+LAUNCH_SERVICES = ("com.apple.coreservices.launchservicesd", "com.apple.coreservices.appleevents")
+DNS_SERVICES = ("com.apple.dnssd.service", "com.apple.mDNSResponder")
+DOCKER_SOCKETS = ("/var/run/docker.sock", ".docker/run/docker.sock")
 
 
 def _q(p: Path | str) -> str:
@@ -65,34 +87,58 @@ class Boundary:
     tmp: Path
     home: Path = field(default_factory=Path.home)
     network: NetworkMode = "https"
-    agent_homes: tuple[Path, ...] = ()  # the agent CLI's own state (writable): e.g. ~/.claude, ~/.codex
+    agent_homes: tuple[Path, ...] = ()  # the agent CLI's own private state (writable), never the user's
+    readable: tuple[Path, ...] = field(default_factory=lambda: runtime_readable())  # read-only extras
 
     def profile(self) -> str:
         root = self.project_root.resolve()
         wt = self.worktree.resolve()
         tmp = self.tmp.resolve()
+        home = self.home.resolve()
         if wt == root or root in wt.parents:
             raise ValueError("the work tree must be outside the project")
-        writable = [f"(subpath {_q(wt)})", f"(subpath {_q(tmp)})"]
-        writable += [f"(subpath {_q(h.resolve())})" for h in self.agent_homes]
+        own = [wt, tmp, *(h.resolve() for h in self.agent_homes)]
+        writable = " ".join(f"(subpath {_q(p)})" for p in own)
         lines = [
             "(version 1)",
             "(allow default)",
+            # writes: the tree, its temporary directory and the agent's own private state only
             "(deny file-write*)",
-            "(allow file-write* " + " ".join(writable) + ' (literal "/dev/null") (literal "/dev/tty")'
-            ' (literal "/dev/dtracehelper") (regex #"^/dev/fd/"))',
+            f"(allow file-write* {writable}"
+            ' (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper") (regex #"^/dev/fd/"))',
+            # the tree's agent settings, hooks and the link to the Python environment the hooks run: the agent
+            # cannot rewrite the guard that judges it (G10 review)
+            "(deny file-write* "
+            + " ".join(
+                f"(subpath {_q(wt / d)})" if not d.endswith((".json", ".venv")) else f"(literal {_q(wt / d)})"
+                for d in TREE_READONLY
+            )
+            + ")",
+            # reads: nothing of the home directory but the tool runtimes (G10 review: deny by default)
+            f"(deny file-read* (subpath {_q(home)}))",
+            "(allow file-read* " + " ".join(f"(subpath {_q(home / d)})" for d in HOME_READABLE) + ")",
+            # nothing of the project but its Python environment, its sources and the hook shims
             f"(deny file-read* (subpath {_q(root)}))",
             "(allow file-read* " + " ".join(f"(subpath {_q(root / d)})" for d in PROJECT_READABLE) + ")",
-            f"(allow file-read-metadata (literal {_q(root)}))",
-            "(deny file-read* "
-            + " ".join(f"(subpath {_q(self.home.resolve() / d)})" for d in DENIED_HOME)
-            + ")",
+            f"(allow file-read-metadata (literal {_q(root)}) (literal {_q(home)}))",
+            *(
+                [f"(allow file-read* {' '.join(f'(subpath {_q(r.resolve())})' for r in self.readable)})"]
+                if self.readable
+                else []
+            ),
+            f"(allow file-read* {writable})",
+            # no sockets at all but TCP to 443 in `https`: no unix socket (Docker, SSH agents: G10 review), no
+            # loopback (the console has no login)
             "(deny network*)",
-            "(allow network* (local unix))",
-            "(allow network-outbound (remote unix-socket))",
+            # no other application started on the agent's behalf (LaunchServices runs it outside the boundary)
+            "(deny mach-lookup (global-name " + ") (global-name ".join(_q(n) for n in LAUNCH_SERVICES) + "))",
         ]
         if self.network == "https":
             lines.append('(allow network-outbound (remote tcp "*:443"))')
+        else:  # no name resolution either: a DNS query is a way out (G10 review)
+            lines.append(
+                "(deny mach-lookup (global-name " + ") (global-name ".join(_q(n) for n in DNS_SERVICES) + "))"
+            )
         return "\n".join(lines) + "\n"
 
     def write_profile(self, path: Path) -> Path:
@@ -102,6 +148,14 @@ class Boundary:
 
     def wrap(self, argv: list[str], profile_path: Path) -> list[str]:
         return [SANDBOX_EXEC, "-f", str(profile_path), *argv]
+
+
+def runtime_readable() -> tuple[Path, ...]:
+    """What the agent's tools must read besides the project: the Python environment the factory runs in and
+    the factory's own package (the hook shim and the test fakes run them), read-only."""
+    from mlops_factory.evaluation.bundle import package_root
+
+    return (Path(sys.prefix).resolve(), package_root().resolve())
 
 
 def available() -> str | None:
@@ -145,6 +199,16 @@ for name, port in spec["connect"].items():
         s = socket.create_connection(("127.0.0.1", port), timeout=3)
         s.close()
     attempt(name, c)
+for name, path in spec["unix"].items():
+    def u(path=path):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.connect(path)
+        finally:
+            s.close()
+    attempt(name, u)
+for name, host in spec["resolve"].items():
+    attempt(name, lambda h=host: socket.getaddrinfo(h, 443))
 print(json.dumps(out))
 """
 
@@ -162,8 +226,14 @@ class CanaryReport:
         out = []
         for name, want in sorted(self.expected.items()):
             got = self.results.get(name, "missing")
-            # a refusal is the boundary's only when the OS says so: "not found" proves nothing
-            ok = got == "allowed" if want == "allowed" else got == "refused:PermissionError"
+            # a refusal is the boundary's only when the OS says so: "not found" proves nothing. A name that
+            # cannot be resolved fails with its own error (`failed`: anything but success)
+            if want == "allowed":
+                ok = got == "allowed"
+            elif want == "failed":
+                ok = got.startswith("refused:")
+            else:
+                ok = got == "refused:PermissionError"
             if not ok:
                 out.append(f"{name}: expected {want}, got {got}")
         return out
@@ -187,6 +257,20 @@ def canary(boundary: Boundary, *, python: str = sys.executable) -> CanaryReport:
         return str(path)
 
     home = boundary.home.resolve()
+    readable = tuple(home / d for d in HOME_READABLE)
+    # any other file of the home directory (the whole home is denied but the runtimes): one that exists
+    other = (
+        next(
+            (
+                p
+                for p in sorted(home.iterdir())
+                if p.is_file() and not p.is_symlink() and not any(p == r or r in p.parents for r in readable)
+            ),
+            None,
+        )
+        if home.is_dir()
+        else None
+    )
     # the credential files that exist (a denied path that does not exist reads as "not found", which proves
     # nothing): one per location, probed for a refusal; their content is never read out of the probe
     creds: dict[str, str] = {}
@@ -195,6 +279,18 @@ def canary(boundary: Boundary, *, python: str = sys.executable) -> CanaryReport:
         found = [base] if base.is_file() else sorted(p for p in base.glob("*") if p.is_file())[:1]
         if found:
             creds[f"read_home_{d.replace('/', '_').lstrip('.')}"] = str(found[0])
+    if other is not None:
+        creds["read_home_other"] = str(other)
+    sockdir = Path(tempfile.mkdtemp(prefix="fbc-", dir="/tmp"))
+    unix_listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    unix_listener.bind(str(sockdir / "s"))
+    unix_listener.listen(1)
+    unix = {"connect_unix_socket": str(sockdir / "s")}
+    for i, d in enumerate(DOCKER_SOCKETS):
+        path = Path(d) if d.startswith("/") else home / d
+        if path.exists():
+            unix[f"connect_docker_{i}"] = str(path)
+    resolve = {"resolve_name": "example.com"} if boundary.network == "none" else {}
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.bind(("127.0.0.1", 0))
     listener.listen(1)
@@ -213,6 +309,8 @@ def canary(boundary: Boundary, *, python: str = sys.executable) -> CanaryReport:
             "write_worktree": str(boundary.worktree.resolve() / ".factory-boundary-canary-w"),
         },
         "connect": {"connect_loopback": port},
+        "unix": unix,
+        "resolve": resolve,
     }
     expected = {
         "read_operator": "refused",
@@ -224,6 +322,8 @@ def canary(boundary: Boundary, *, python: str = sys.executable) -> CanaryReport:
         "write_home": "refused",
         "write_worktree": "allowed",
         "connect_loopback": "refused",
+        **{name: "refused" for name in unix},
+        **{name: "failed" for name in resolve},
     }
     with tempfile.TemporaryDirectory() as d:
         prof = boundary.write_profile(Path(d) / "boundary.sb")
@@ -241,6 +341,8 @@ def canary(boundary: Boundary, *, python: str = sys.executable) -> CanaryReport:
             results, error = {}, f"the probe could not run: {type(exc).__name__}"
         finally:
             listener.close()
+            unix_listener.close()
+            shutil.rmtree(sockdir, ignore_errors=True)
             for p in made:
                 p.unlink(missing_ok=True)
             for p in (root / "factory-boundary-canary.txt", home / "factory-boundary-canary.txt"):

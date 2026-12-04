@@ -1,6 +1,6 @@
 # MLOps Factory — Claude Code向け開発契約
 
-設計日：2026-11-14。対象はローカルMacBookで実践する検証用システム。この文書は常に読む短い契約であり、詳細仕様は`docs/design/`に分割した（下表）。詳細と矛盾する場合は、ADRで解決されていない限り詳細文書を正本とする。
+設計日：2026-11-14。対象はローカルMacBookで実践する検証用システム。**このファイルは`factory agents render`の生成物で、正本は`src/mlops_factory/agents/instructions/contract.md`（直接編集しない）。**この文書は常に読む短い契約であり、詳細仕様は`docs/design/`に分割した（下表）。詳細と矛盾する場合は、ADRで解決されていない限り詳細文書を正本とする。
 
 **未実装のものを実装済み・実測済みと報告してはならない。** 実装状況の正本は`tasks/<ID>.yaml`の`status`と`tasks/evidence/<ID>.json`、一覧は[docs/dev/plan/status.md](docs/dev/plan/status.md)（生成物）である。会話での「完了」は状態の根拠にならない。
 
@@ -48,7 +48,7 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 
 **並列開発**（[ADR-0014](docs/dev/adr/0014-parallel-subagents.md)、[runbook](docs/dev/runbooks/parallel-development.md)）：`uv run factory task plan`で依存と`allowed_paths`が衝突しないbatchを作り、taskごとに実装役サブエージェント（`.claude/agents/factory-implementer.md`）を並列に起動する。実装役は最初に`factory task claim <ID>`し、hookがその範囲外と共有ファイル（task定義・CLI・lock・契約・interface）への書込み、`verify`/`done`を拒否する。共有ファイルの統合と`verify`→`done`は主セッションが編集の止まった状態で1つずつ行う。
 
-検査の階層は`tests/{unit,property}`（fast）→`tests/integration`（process）→`tests/scenarios`（故障注入）→`tests/security`。タスクのverifyは受入シナリオとタスク自身のtest fileだけを実行し、全件は回帰taskで行う（[ADR-0033](docs/dev/adr/0033-task-scoped-verification.md)）。実ネットワークは`network`、実Claudeは`real_claude` markerで明示し、通常の検査に含めない。
+検査の階層は`tests/{unit,property}`（fast）→`tests/integration`（process）→`tests/scenarios`（故障注入）→`tests/security`。タスクのverifyは受入シナリオとタスク自身のtest fileだけを実行し、全件は回帰taskで行う（[ADR-0033](docs/dev/adr/0033-task-scoped-verification.md)）。実ネットワークは`network`、実agentは`real_claude`・`real_codex`・`real_opencode` markerで明示し、通常の検査に含めない。
 
 ## 5. 文書の地図
 

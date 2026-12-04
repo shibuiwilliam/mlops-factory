@@ -1,0 +1,86 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G10",
+  "kind": "verify",
+  "task_spec_digest": "sha256:780931ff57732bfc9f4116038e3d839ca6df0934f877afb8af28ff2a31f5d640",
+  "source_digest": "sha256:d36d21977f2013b3a7c6e2b1567b1ba770c305c8d23fdd50dfc3fdb3e9581710",
+  "verified_digest": "sha256:1605b27e07cd28da0966edafda8dfd358c5e69338ab8183c0bbf2032032c19f2",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:f0da7c01c5c77414c7aeed6841f5688f8d65dd69fb8d2edf335e67fb4125653c",
+  "git_head": "6e9ec7cfbd5c315d5b51dffe3519ddbedc396c0e",
+  "git_dirty": true,
+  "started_at": "2026-12-04T21:53:59.917686Z",
+  "ended_at": "2026-12-04T21:54:31.353638Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_g10_agent_isolation.py",
+        "tests/integration/test_dev_loop.py",
+        "tests/security/test_g10_agent_isolation.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpi6g7t_wo/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 29.943,
+      "log_ref": ".factory/evidence/G10/logs/20261204T215359917686-92715ecd-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G10-S1",
+      "status": "pass",
+      "tests_matched": 47,
+      "tests_passed": 47,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G10-S2",
+      "status": "pass",
+      "tests_matched": 9,
+      "tests_passed": 9,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 31.076,
+    "cpu_seconds": 42.66,
+    "tests": 56.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_g10_agent_isolation.py",
+        "tests/integration/test_dev_loop.py",
+        "tests/security/test_g10_agent_isolation.py"
+      ],
+      "run": [
+        "tests/integration/test_g10_agent_isolation.py",
+        "tests/integration/test_dev_loop.py",
+        "tests/security/test_g10_agent_isolation.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G10/verify-20261204T215431353638Z-8dc6b1fe.json",
+  "bookkeeping_changed_after_verify": []
+}

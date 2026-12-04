@@ -5,7 +5,7 @@ title: 隔離した作業treeとOSの境界（開発loop）
 milestone: M15
 depends_on:
 - G09
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -43,14 +43,6 @@ verify_commands:
   - tests/integration/test_g10_agent_isolation.py
   - tests/integration/test_dev_loop.py
   - tests/security/test_g10_agent_isolation.py
-- name: pytest (isolated)
-  kind: pytest
-  args:
-  - -n
-  - '1'
-  - tests/security/test_g10_agent_isolation.py
-  explicit_markers:
-  - isolated
 budget:
   max_minutes: 480
   max_fixes: 3
@@ -61,6 +53,11 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-- 2026-12-05：OSの境界の包みを渡すため`ClaudeRequest`に`argv_prefix`・`extra_env`を足した（既定は空で、Claude Codeの呼び出しは変わらない）。調査：`sandbox-exec`は入れ子で動き、443だけの規則でloopbackを拒み、`uv run --no-sync`が境界の中で動く（2026-12-05、このMac）。G10-S2の試験は明示のmarkerを付けず通常の検査で走る（model・外部networkを使わず、loopbackだけ。skipしない）
+- 2026-12-05：OSの境界の包みを渡すため`ClaudeRequest`に`argv_prefix`・`extra_env`を足した（既定は空で、Claude Codeの呼び出しは変わらない）。調査：`sandbox-exec`は入れ子で動き、443だけの規則でloopbackを拒み、`uv
+  run --no-sync`が境界の中で動く（2026-12-05、このMac）。G10-S2の試験は明示のmarkerを付けず通常の検査で走る（model・外部networkを使わず、loopbackだけ。skipしない）
+- 2026-12-05：独立レビュー（重大1・高3）を直した：unix socketの全面拒否（Dockerに届いた）、homeを既定で読めなくし実行系だけ許す、`none`ではDNSも拒否、LaunchServicesを拒否、agentの状態は呼び出しごとの専用dir（利用者の`~/.claude`は書けない）、treeの`.claude`・`.codex`・`.venv`は読取り専用、残るprocessがある間は取り込まない、取り込みは二段（linkを辿らず読んだbytesだけを書く・衝突と大文字小文字の重なりを拒否・実行bitを保つ）。2つ目のverify
+  command（`-m isolated`）は、G10の試験が`isolated`を持たず0件を選ぶだけなので外した
+- 限界（記録）：取り込んだ後の速い検査・シナリオは境界の外で走るので、agentの書いた試験は検査の間に権限のある環境で動く（その試験のnetworkはpytestのnetguardだけが止める）。keychainのserviceへは境界の中から問い合わせられる。`https`は443の全hostへ届く（hostの許可一覧にはproxyが要る）。実Claude
+  Codeを`isolation="worktree"`で動かしたことは無い（専用の`CLAUDE_CONFIG_DIR`で認証できるかは未確認）
 evidence_refs:
 - tasks/evidence/G10.json

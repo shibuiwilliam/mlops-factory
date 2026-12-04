@@ -229,6 +229,41 @@ def lineage_dependents(digest: str, kind: Annotated[str, typer.Option()] = "cand
 from mlops_factory.approval.cli import permit_app  # noqa: E402  (heavy imports are deferred inside)
 
 app.add_typer(permit_app, name="permit")
+agents_app = typer.Typer(
+    no_args_is_help=True, help="instruction files for each coding agent from one source (G11)"
+)
+app.add_typer(agents_app, name="agents")
+
+
+@agents_app.command("render")
+def agents_render(
+    check: Annotated[
+        bool, typer.Option("--check", help="fail if a generated file differs; write nothing")
+    ] = False,
+    force: Annotated[bool, typer.Option("--force", help="overwrite a generated file edited by hand")] = False,
+) -> None:
+    """Write CLAUDE.md, AGENTS.md (and the agents' generated settings) from the one source (ADR-0080)."""
+    from mlops_factory.agents import render
+
+    root = _root()
+    if check:
+        try:
+            problems = render.check(root)
+        except (render.RenderError, OSError) as exc:
+            problems = [f"the canon cannot be rendered: {exc}"]
+        for line in problems:
+            typer.echo(f"[FAIL] {line}")
+        if problems:
+            raise typer.Exit(EXIT_FAIL)
+        typer.echo(f"[ok  ] generated files match {render.SOURCE}")
+        return
+    try:
+        written = render.write(root, force=force)
+    except (render.RenderError, OSError) as exc:
+        typer.echo(f"render refused: {exc}", err=True)
+        raise typer.Exit(EXIT_FAIL) from exc
+    typer.echo("written: " + (", ".join(written) if written else "nothing (all current)"))
+
 
 from mlops_factory.batch.cli import batch_app  # noqa: E402  (heavy imports are deferred inside)
 

@@ -1,9 +1,9 @@
 """Which commands are for using the factory and which are for building it (K04, ADR-0066).
 
 `factory --help` shows two panels. Command names do not change: the Makefile, the hooks, the manuals and the
-task definitions call them by name. `DEV_COMMANDS` is the one list of development commands that exist
-today; `PLANNED_COMMANDS` places the commands the M7 and M11 tasks add. Every other top-level command is a
-use command.
+task definitions call them by name. `DEV_COMMANDS` is the one list of development commands that exist today;
+`PLANNED_COMMANDS` places the commands the M7, M11 and M15 tasks add. Every other top-level command is a use
+command.
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ PLANNED_COMMANDS: dict[str, str] = {
     "console-check": DEV_PANEL,  # tsc, eslint, vitest, build of the frontend (M7, Y02)
     "console-e2e": DEV_PANEL,  # the real-browser tests of the console (M7, Y06)
     "quick": USE_PANEL,  # run | list | show | report of Quick modeling on a local table (M11, A06)
+    "agents": DEV_PANEL,  # render | render --check of CLAUDE.md, AGENTS.md from one source (M15, G11)
 }
 """Commands that later tasks register (docs/dev/plan/m7.md), with the panel each belongs to. A name here
 need not exist yet; once it is registered it lands in this panel without another edit. Registering a

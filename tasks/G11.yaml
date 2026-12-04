@@ -5,7 +5,7 @@ title: 指示の正本と、各agent向けのfileの生成（factory agents rend
 milestone: M15
 depends_on:
 - G10
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -21,6 +21,9 @@ allowed_paths:
 - opencode.json
 - tests/unit/test_docs.py
 - tests/unit/test_docs_layout.py
+- src/mlops_factory/cli/panels.py
+- tests/unit/test_cli_panels.py
+- docs/dev/materials.md
 inputs:
 - docs/dev/adr/0080-agent-neutral-operation.md
 - docs/design/20-agent-interfaces.md
@@ -53,5 +56,8 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：正本は`src/mlops_factory/agents/instructions/contract.md`。`factory agents render`は開発の欄に置いた（`cli/panels.py`）。AGENTS.mdはCLAUDE.md
+  §1〜6の共通部とagent向けの注意だけを持ち、マイルストーンの注意はCLAUDE.md §7以降を参照させる（16 KiB未満のため）。`.codex/`・`.opencode/`・`opencode.json`はG12・G13が`render.EXTRA`に足す
+- 2026-12-05：独立レビューで直した：AGENTS.mdが「agentのsessionでは人の操作が拒否される」と誤って述べていた（人が起動したCodex・OpenCodeは検出されない）→人の操作者tokenが要り、対話では何も強制されないと明記。生成物の最後の版のdigestを`src/mlops_factory/agents/instructions/generated.json`に置き、手で変えた生成物は`--force`なしでは上書きしない。比較はbytesで、生成先のpathは相対・linkでないことを確かめる
 evidence_refs:
 - tasks/evidence/G11.json

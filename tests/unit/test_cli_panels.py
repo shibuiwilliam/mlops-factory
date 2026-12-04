@@ -64,7 +64,7 @@ def test_command_names_are_unchanged() -> None:
 # ----- H09-S4: the planned M7 commands have a panel before they exist and keep it once registered
 
 PLANNED_USE = {"temporal", "tune", "console", "quick"}  # quick: M11 (A06)
-PLANNED_DEV = {"console-check", "console-e2e"}
+PLANNED_DEV = {"console-check", "console-e2e", "agents"}  # agents: M15 (G11)
 
 
 def _throwaway_app(*names: str) -> typer.Typer:
@@ -114,7 +114,7 @@ def test_a_planned_name_that_is_not_registered_is_allowed() -> None:
 
 def test_a_planned_command_lands_in_its_panel_once_registered() -> None:
     demo = _throwaway_app(
-        "console-e2e", "serve", "temporal", "console-check", "tune", "console", "check", "quick"
+        "console-e2e", "serve", "temporal", "console-check", "tune", "console", "check", "quick", "agents"
     )
     placed = panels.assign(demo)
     assert {n for n, p in placed.items() if p == panels.DEV_PANEL} == PLANNED_DEV | {"check"}

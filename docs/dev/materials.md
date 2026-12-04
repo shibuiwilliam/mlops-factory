@@ -25,7 +25,8 @@
 
 | パス | 説明 |
 |---|---|
-| `CLAUDE.md` | 開発の入口（Claude Codeがルートから読む契約） |
+| `CLAUDE.md` | 開発の入口（Claude Codeがルートから読む契約。factory agents renderの生成物：G11） |
+| `AGENTS.md` | OpenAI Codex・OpenCodeがルートから読む契約（CLAUDE.mdと同じ正本からfactory agents renderで生成：G11） |
 | `DEVELOPMENT.md` | 開発者向けREADME（開発の進め方・構成・守るもの） |
 | `ARCHITECTURE.md` | 開発者向けの全体像（層・依存の向き・状態機械・ポート・保護path・拡張の入口） |
 | `docs/dev/**` | 計画・ADR・引継ぎ・検証報告・開発のrunbook・設計の根拠 |

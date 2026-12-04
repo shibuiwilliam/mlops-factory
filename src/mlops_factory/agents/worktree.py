@@ -12,7 +12,9 @@ is acceptable, and otherwise applies nothing and names each refused path with it
   `sitecustomize.py`);
 - `not_source`: a path the snapshot excludes (secrets, data, runtime state, caches);
 - `symlink` / `not_a_file`: a link or anything but a regular file;
-- `unsafe_path`: absolute, `..`, or not representable.
+- `unsafe_path`: absolute, `..`, or not representable;
+- `path_conflict`: a directory where a file is written, or a parent that is a file or a link;
+- `path_collision`: two names of one file on a case-insensitive or normalizing file system.
 
 This is the controller's check, not the agent's: it holds whatever the agent did inside the tree, but only for
 the files the import applies. What the agent could read or send while it ran is the OS boundary's concern
@@ -24,6 +26,7 @@ from __future__ import annotations
 import os
 import shutil
 import stat
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -34,7 +37,15 @@ from mlops_factory.snapshot import exclusion_reason, take_snapshot
 
 ChangeKind = Literal["added", "modified", "deleted"]
 RefusalReason = Literal[
-    "outside_allowed", "protected", "forbidden_file", "not_source", "symlink", "not_a_file", "unsafe_path"
+    "outside_allowed",
+    "protected",
+    "forbidden_file",
+    "not_source",
+    "symlink",
+    "not_a_file",
+    "unsafe_path",
+    "path_conflict",
+    "path_collision",
 ]
 # Directories the tree never compares: the agent's caches and the links the controller placed there
 IGNORED_DIRS = frozenset(
@@ -161,26 +172,114 @@ def _refusal(root: Path, wt: Worktree, ch: Change, allowed: list[str]) -> Refusa
     return None
 
 
+def _fold(rel: str) -> str:
+    return unicodedata.normalize("NFC", rel).casefold()
+
+
+def _collisions(root: Path, found: list[Change]) -> list[tuple[str, RefusalReason]]:
+    """Two changes that name one file on a case-insensitive or normalizing file system, or an added path that
+    names an existing project file spelled differently (G10 review: a case-only rename deleted the file)."""
+    out: list[tuple[str, RefusalReason]] = []
+    seen: dict[str, str] = {}
+    for ch in found:
+        key = _fold(ch.path)
+        if key in seen and seen[key] != ch.path:
+            out.append((ch.path, "path_collision"))
+        seen.setdefault(key, ch.path)
+        if ch.kind == "added":
+            parent = root / PurePosixPath(ch.path).parent
+            name = PurePosixPath(ch.path).name
+            if parent.is_dir() and any(
+                _fold(e.name) == _fold(name) and e.name != name for e in parent.iterdir()
+            ):
+                out.append((ch.path, "path_collision"))
+    return out
+
+
+def _conflict(root: Path, ch: Change) -> bool:
+    """The project's file system cannot take the change as a file: a directory in the way, or a parent that is
+    a file or a link."""
+    target = root / ch.path
+    for parent in PurePosixPath(ch.path).parents:
+        if str(parent) == ".":
+            break
+        p = root / parent
+        if p.is_symlink() or (p.exists() and not p.is_dir()):
+            return True
+    return target.is_dir() and not target.is_symlink()
+
+
+def _read_regular(path: Path) -> tuple[bytes, int] | None:
+    """The bytes and permission bits of a regular file, read once without following a link (None: not one)."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return None
+        chunks = []
+        while True:
+            chunk = os.read(fd, 1 << 20)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        return b"".join(chunks), stat.S_IMODE(st.st_mode) & 0o777  # never setuid, setgid or sticky
+    finally:
+        os.close(fd)
+
+
 def import_changes(root: Path, wt: Worktree, allowed_paths: list[str]) -> ImportResult:
-    """Apply the tree's changes to the project only if every one is acceptable (else apply none)."""
+    """Apply the tree's changes to the project only if every one is acceptable (else apply none).
+
+    Two phases (G10 review): every change is checked and every added or modified file is read once, without
+    following links, into memory; only then are the bytes that were checked written. Nothing the agent does to
+    the tree after the check changes what lands. The caller imports only after the call's processes are gone.
+    """
     found = changes(wt)
     result = ImportResult()
+    staged: dict[str, tuple[bytes, int]] = {}
     for ch in found:
         why = _refusal(root, wt, ch, allowed_paths)
+        if why is None and _conflict(root, ch):
+            why = "path_conflict"
+        if why is None and ch.kind != "deleted":
+            read = _read_regular(wt.path / ch.path)
+            if read is None:
+                why = "not_a_file"
+            else:
+                staged[ch.path] = read
         if why is not None:
             result.refused.append((ch.path, why))
+    result.refused += _collisions(root, found)
     if result.refused:
         return result
+    temps: list[tuple[Path, Path]] = []
+    try:
+        for ch in found:
+            if ch.kind == "deleted":
+                continue
+            data, mode = staged[ch.path]
+            target = root / ch.path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(f".{target.name}.factory-import-{os.getpid()}")
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            os.chmod(tmp, mode)
+            temps.append((tmp, target))
+    except BaseException:
+        for tmp, _ in temps:
+            tmp.unlink(missing_ok=True)
+        raise
+    for tmp, target in temps:
+        os.replace(tmp, target)
     for ch in found:
-        target = root / ch.path
         if ch.kind == "deleted":
+            target = root / ch.path
             if target.is_file() or target.is_symlink():
                 target.unlink()
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            tmp = target.with_name(target.name + ".factory-import")
-            shutil.copyfile(wt.path / ch.path, tmp)
-            os.replace(tmp, target)
         result.applied.append(ch)
     return result
 

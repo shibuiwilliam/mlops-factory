@@ -57,7 +57,7 @@ def test_an_isolated_loop_runs_a_task_to_done(tmp_path: Path) -> None:
     [
         ({"docs/notes.md": "x\n"}, "outside_allowed"),
         ({"tasks/T01.yaml": "id: T01\n"}, "outside_allowed"),
-        ({".claude/settings.json": "{}\n"}, "outside_allowed"),
+        ({".agents/skills/x/SKILL.md": "x\n"}, "outside_allowed"),
         ({"src/impl/core.cpython-312.pyc": "x"}, "forbidden_file"),
         ({"src/impl/evil.pth": "import os\n"}, "forbidden_file"),
         ({"src/impl/.env": "TOKEN=x\n"}, "not_source"),
@@ -173,3 +173,81 @@ def test_accepted_changes_add_modify_and_delete(tmp_path: Path) -> None:
     (wt.path / ".pytest_cache" / "x").write_text("x")
     assert all(c.path != ".pytest_cache/x" for c in worktree.changes(wt))
     assert json.loads(json.dumps([c.path for c in worktree.changes(wt)])) is not None
+
+
+# ------------------------------------------------------------------ G10 review regressions
+
+
+def test_nothing_is_imported_while_a_process_of_the_call_survives(tmp_path: Path) -> None:
+    """A leftover process could swap a checked file for a link after the check: the import waits for none."""
+    root = tk.make_project(tmp_path, tk.task_spec())
+    shim = tk.fake_claude(tmp_path, [{"write": {"src/impl/core.py": tk.core()}, "daemon": 30, "cost": 0.02}])
+    res = run_loop(root, "T01", _config(shim))  # type: ignore[arg-type]
+    assert (res.state, res.reason) == ("waiting_human", "stray_processes"), res
+    assert not (root / "src/impl/core.py").exists()
+    assert _events(root, res.loop_id, "isolated_import") == []
+
+
+def test_a_case_only_rename_is_a_collision_not_a_deletion(tmp_path: Path) -> None:
+    root, _ = _tree(tmp_path)
+    (root / "src/impl/a.py").write_text("keep\n")
+    wt = worktree.create(root, tmp_path / "wt-case")
+    (wt.path / "src/impl/a.py").rename(wt.path / "src/impl/A.py")
+    res = worktree.import_changes(root, wt, ["src/impl/**"])
+    assert not res.ok and any(w == "path_collision" for _, w in res.refused), res.refused
+    assert (root / "src/impl/a.py").read_text() == "keep\n"
+
+
+def test_a_directory_in_the_way_refuses_everything_before_anything_is_written(tmp_path: Path) -> None:
+    root, _ = _tree(tmp_path)
+    (root / "src/impl/pkg").mkdir(parents=True)
+    (root / "src/impl/pkg/x.py").write_text("x\n")
+    wt = worktree.create(root, tmp_path / "wt-dir")
+    (wt.path / "src/impl/aaa.py").write_text("first\n")  # sorts before the conflict
+    os.unlink(wt.path / "src/impl/pkg/x.py")
+    (wt.path / "src/impl/pkg").rmdir()
+    (wt.path / "src/impl/pkg").write_text("now a file\n")
+    res = worktree.import_changes(root, wt, ["src/impl/**"])
+    assert not res.ok and ("src/impl/pkg", "path_conflict") in res.refused
+    assert not (root / "src/impl/aaa.py").exists()  # all or nothing
+    assert not list((root / "src/impl").glob(".*factory-import*"))
+
+
+def test_the_bytes_checked_are_the_bytes_written_and_modes_are_kept(tmp_path: Path) -> None:
+    root, _ = _tree(tmp_path)
+    (root / "src/impl/run.sh").write_text("#!/bin/sh\n")
+    os.chmod(root / "src/impl/run.sh", 0o755)
+    wt = worktree.create(root, tmp_path / "wt-mode")
+    (wt.path / "src/impl/run.sh").write_text("#!/bin/sh\necho 2\n")
+    os.chmod(wt.path / "src/impl/run.sh", 0o4755)  # setuid never lands
+    res = worktree.import_changes(root, wt, ["src/impl/**"])
+    assert res.ok
+    assert (root / "src/impl/run.sh").read_text() == "#!/bin/sh\necho 2\n"
+    assert (root / "src/impl/run.sh").stat().st_mode & 0o7777 == 0o755
+
+
+def test_a_file_swapped_for_a_link_is_never_followed(tmp_path: Path) -> None:
+    root, _ = _tree(tmp_path)
+    (root / ".factory/operator").mkdir(parents=True)
+    (root / ".factory/operator/token").write_text("OPERATOR-SECRET")
+    wt = worktree.create(root, tmp_path / "wt-link")
+    (wt.path / "src/impl").mkdir(parents=True, exist_ok=True)
+    (wt.path / "src/impl/x.py").symlink_to(root / ".factory/operator/token")
+    res = worktree.import_changes(root, wt, ["src/impl/**"])
+    assert not res.ok and not (root / "src/impl/x.py").exists()
+    assert "OPERATOR-SECRET" not in "".join(
+        p.read_text() for p in (root / "src").rglob("*.py") if p.is_file()
+    )
+
+
+def test_the_loop_leaves_no_tree_behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import tempfile
+
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp))  # this test's trees only (workers run in parallel)
+    root = tk.make_project(tmp_path, tk.task_spec())
+    shim = tk.fake_claude(tmp_path, [{"exit": "error", "cost": 0.02}])
+    res = run_loop(root, "T01", _config(shim))  # type: ignore[arg-type]
+    assert len(_events(root, res.loop_id, "isolated_tree")) >= 1
+    assert list(temp.glob("factory-agent-*")) == []

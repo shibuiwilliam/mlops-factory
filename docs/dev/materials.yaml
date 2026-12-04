@@ -16,7 +16,8 @@ rules:
   - {path: "docs/user/**", category: user, note: ケース別手順書・運用のrunbook・Data Card}
   - {path: "scripts/user/**", category: user, note: 利用の補助（合成の入力を作る）}
   # ---- dev: documents, tasks, tests, tooling
-  - {path: CLAUDE.md, category: dev, note: 開発の入口（Claude Codeがルートから読む契約）}
+  - {path: CLAUDE.md, category: dev, note: 開発の入口（Claude Codeがルートから読む契約。factory agents renderの生成物：G11）}
+  - {path: AGENTS.md, category: dev, note: OpenAI Codex・OpenCodeがルートから読む契約（CLAUDE.mdと同じ正本からfactory agents renderで生成：G11）}
   - {path: DEVELOPMENT.md, category: dev, note: 開発者向けREADME（開発の進め方・構成・守るもの）}
   - {path: ARCHITECTURE.md, category: dev, note: 開発者向けの全体像（層・依存の向き・状態機械・ポート・保護path・拡張の入口）}
   - {path: "docs/dev/**", category: dev, note: 計画・ADR・引継ぎ・検証報告・開発のrunbook・設計の根拠}
