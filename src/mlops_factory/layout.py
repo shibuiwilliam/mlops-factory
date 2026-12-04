@@ -106,6 +106,10 @@ LAYERS: tuple[tuple[str, str], ...] = (
     # not in design 19's table: shared (materials map); the product experiment loop starts Claude with it,
     # it is the current implementation behind the planned AgentProvider port (design 19 §3)
     ("harness.claude_adapter", LAYER_APPLICATION),
+    # not in design 19's table: the agent-neutral guard, adapters, supervisor, broker and render (M15,
+    # ADR-0080); shared (materials map) like claude_adapter, which the product experiment loop uses through
+    # them
+    ("agents", LAYER_APPLICATION),
     # adapters: the implementations of the ports (design 19 §2, P04); only the composition root imports them
     ("adapters", LAYER_ADAPTERS),
     ("plugins", LAYER_ADAPTERS),  # the plugin host (design 19 §2: ports <- adapters / plugins)

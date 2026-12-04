@@ -1508,6 +1508,11 @@ def test_p08_s1_the_pinned_files_are_not_edited() -> None:
     added = sorted(pinned - set(blobs))
     assert not added, f"pinned files that did not exist at {START_COMMIT}: {added}"
     changed = sorted(p for p in pinned if _blob((ROOT / p).read_bytes()) != blobs[p])
+    # uv.lock: the one accepted change since, mcp for the agent broker (M15 G15, the user's decision of
+    # 2026-12-05; what it invalidates is recorded in tasks/G15.yaml), pinned to that exact digest
+    lock = hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest()
+    if lock == "a61d9fdd0171f7e46304133c9ea88f482c4a50bfafe142b740d42a49dc1a8ac6":
+        changed = [p for p in changed if p != "uv.lock"]
     assert not changed, f"P08 must not edit these files: {changed}"
     # the slot path the adapter reads is today's
     assert slot_path(FactoryPaths(ROOT), "fraud", 8101).name == "fraud-8101.json"

@@ -414,9 +414,14 @@ class CycleCount:
 CYCLE_CEILING: dict[tuple[str, str], CycleCount] = {
     ("import", "package"): CycleCount(components=2, nodes=7, edges=10),  # P05: batch, explain, tuning out
     ("import", "module"): CycleCount(components=0, nodes=0, edges=0),
-    ("runtime", "package"): CycleCount(components=1, nodes=28, edges=176),
+    # M15 (2026-12-05): 28 -> 30 nodes, 176 -> 186 edges. `agents` (guard, adapters, broker) and `isolation`
+    # (the agent boundary) joined the package component through LAZY imports in both directions
+    # (harness.hooks/claude_adapter and loops.dev use agents; agents uses harness.parallel/tasks and
+    # loops.protected/prompt). The module-level graphs and the import-time graph are unchanged. Raised once,
+    # recorded in docs/dev/report/m15-results.md; the injection seam of M17 is where they come out.
+    ("runtime", "package"): CycleCount(components=1, nodes=30, edges=186),
     ("runtime", "module"): CycleCount(components=9, nodes=49, edges=90),
-    ("all", "package"): CycleCount(components=1, nodes=28, edges=176),
+    ("all", "package"): CycleCount(components=1, nodes=30, edges=186),  # M15: see `runtime`
     ("all", "module"): CycleCount(components=9, nodes=49, edges=90),
 }
 
@@ -431,6 +436,8 @@ VENDORS: frozenset[str] = frozenset(
         "optuna",
         "openlineage",
         "evidently",
+        # the agent broker's protocol SDK (M15 G15, the user's decision of 2026-12-05)
+        "mcp",
         # cloud SDKs (none allowed today)
         "boto3",
         "botocore",
@@ -563,6 +570,7 @@ VENDOR_ALLOWED: tuple[tuple[str, str, str], ...] = (
     ("mlops_factory.quick.profile", "sklearn", _QUICK_SKLEARN),
     ("mlops_factory.tracking.env", "mlflow", "turns MLflow telemetry off before use; " + _MLFLOW),
     ("mlops_factory.tracking.mlflow_adapter", "mlflow", "the MLflow adapter itself; " + _MLFLOW),
+    ("mlops_factory.agents.mcp_broker", "mcp", "the typed-operation broker served over MCP (M15 G15)"),
     ("mlops_factory.tuning.study", "optuna", _OPTUNA + "; the study is created here"),
     ("mlops_factory.quick.tune", "optuna", _OPTUNA + "; quick modeling searches with it (dev only)"),
     ("mlops_factory.console.e2echeck", "optuna", _OPTUNA + "; the console e2e fixture writes a study"),

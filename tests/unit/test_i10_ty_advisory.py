@@ -64,7 +64,9 @@ PROTECTED_PREFIXES = {
 # digest below. Any other change fails.
 LOCK = "uv.lock"
 LOCK_SHA256_AT_0735158 = "49aad5e61778d1d90e0632a18c96bd3483351953452e3e485be3aae4f788aa1e"
-LOCK_SHA256 = "8dba25352f1eabed27139ff215d059314b739e86020be167976e33a836195d49"
+# the ty migration's lock (I11) plus mcp for the agent broker (M15 G15, the user's decision of 2026-12-05;
+# the invalidated stage caches and candidate provenance are recorded in tasks/G15.yaml)
+LOCK_SHA256 = "a61d9fdd0171f7e46304133c9ea88f482c4a50bfafe142b740d42a49dc1a8ac6"
 ANNOTATION_RULES = ("ANN001", "ANN002", "ANN003", "ANN2")
 STRICT_TY_RULES = (
     "possibly-unresolved-reference",
@@ -490,7 +492,8 @@ def test_the_lock_differs_from_0735158_only_by_the_accepted_change() -> None:
     golden = blobs_at(PINNED_AT, [LOCK])[LOCK]
     assert golden is not None and _sha(golden) == LOCK_SHA256_AT_0735158
     assert _sha((ROOT / LOCK).read_bytes()) == LOCK_SHA256, (
-        "uv.lock changed: only the mypy -> ty migration (I10, I11) was accepted; another change needs a "
+        "uv.lock changed: only the mypy -> ty migration (I10, I11) and mcp (G15) were accepted; another "
+        "change needs a "
         "human decision and the invalidation recorded"
     )
     assert pinned_mismatches([LOCK], lambda p: golden) == [

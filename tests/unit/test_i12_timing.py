@@ -28,12 +28,17 @@ import pytest
 import typer
 import yaml
 
+from mlops_factory.contracts.tasks import OFFLINE_MARKER_EXPR
+
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "scripts" / "dev" / "timing.py"
 COMMITTED = ROOT / "docs" / "dev" / "report" / "m13-speed.md"
 ADR = ROOT / "docs" / "dev" / "adr" / "0078-development-speed-and-ty.md"
 CLI = "mlops_factory.cli.main"
+# the baseline's marker expression (a record of the tree before M13: kept as it was)
 MARK = "not network and not real_claude and not isolated"
+# what the tool runs today: the one offline expression (G06 added the real-agent markers)
+MARK_NOW = OFFLINE_MARKER_EXPR
 
 # The baseline is a record of the tree BEFORE the changes of M13, so what it must hold is written here
 # and does not follow the current commands: the static checks of `factory check`, the console check, the
@@ -760,7 +765,7 @@ def test_s1_the_regression_step_runs_the_pytest_verify_command_of_the_regression
     assert argv[:3] == [sys.executable, "-m", "pytest"]
     start = argv.index(args[0], argv.index("-m", 3) + 2)
     assert argv[start : start + len(args)] == args
-    assert argv[argv.index("-m", 3) + 1] == MARK
+    assert argv[argv.index("-m", 3) + 1] == MARK_NOW
     assert argv[start + len(args) :] == [f"--junitxml={command.junit}"]
     assert command.task == "T13"
 
@@ -794,7 +799,7 @@ def test_s1_the_layer_steps_cover_every_tier_offline(tmp_path: Path) -> None:
     covered: set[str] = set()
     for name in ("unit-property", "integration-security-scenarios"):
         argv = _built(name, tmp_path).argv
-        assert argv[argv.index("-m", 3) + 1] == MARK
+        assert argv[argv.index("-m", 3) + 1] == MARK_NOW
         covered |= {a for a in argv if a.startswith("tests/")}
     dirs = (p for p in (ROOT / "tests").iterdir() if p.is_dir())
     tiers = {f"tests/{p.name}" for p in dirs if any(p.rglob("test_*.py"))}  # tests/support is not a tier

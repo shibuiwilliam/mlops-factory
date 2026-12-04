@@ -78,7 +78,8 @@ REGRESSION_TASK = "T13"
 # Y36 is a console screen task of M12 whose feature verify pytest took 370.5 s (tasks/evidence/Y36.json),
 # the "about 370 s" of ADR-0078.
 DEFAULT_SCREEN_TASK = "Y36"
-OFFLINE_MARK = "not network and not real_claude and not isolated"
+# equal to mlops_factory.contracts.tasks.OFFLINE_MARKER_EXPR (tests/unit/test_i12_timing.py)
+OFFLINE_MARK = "not network and not real_claude and not real_codex and not real_opencode and not isolated"
 VITEST_CACHE = "console/node_modules/.vitest-cache"
 CACHE_DIRS = (
     VITEST_CACHE,

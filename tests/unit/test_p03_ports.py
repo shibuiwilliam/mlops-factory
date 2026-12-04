@@ -441,7 +441,13 @@ def test_p03_s1_port_facts_agree_with_the_current_implementation(tmp_path: Path)
     )
     # the agent adapter: the request has ClaudeRequest's fields (its timeout is the call's timeout_s)
     assert typing.get_args(agent.AgentErrorClass) == typing.get_args(claude_adapter.ErrorClass)
-    claude_fields = {f.name for f in dataclasses.fields(claude_adapter.ClaudeRequest)} - {"timeout_seconds"}
+    # minus the timeout (the call's timeout_s) and the OS boundary's wrapper the dev loop sets (G10: not a
+    # field of the agent call; agents.adapter.Boundary carries it)
+    claude_fields = {f.name for f in dataclasses.fields(claude_adapter.ClaudeRequest)} - {
+        "timeout_seconds",
+        "argv_prefix",
+        "extra_env",
+    }
     assert set(agent.AgentRequest.model_fields) == claude_fields
     # serving: the route and retained releases of router.publish_route, the Blue/Green ports
     assert set(serving.RetainedRelease.model_fields) == set(router.RetainedRelease.model_fields)
