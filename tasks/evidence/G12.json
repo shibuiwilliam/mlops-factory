@@ -1,0 +1,91 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G12",
+  "kind": "verify",
+  "task_spec_digest": "sha256:a378b1573c4aa488e0d0551b688667a94a2b5c8eb051e6a89f1368a49784bab0",
+  "source_digest": "sha256:6e0d50e7a5a17a6b1e1caa191e43c1da0ade7612d482c4f2a533ddd2f733a32b",
+  "verified_digest": "sha256:2d4f3681704e46eda85ffa1f0e1534c20d86f03056aa6e8e13fde3c037169348",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:0b94e2f1227a4359b566523e3c60b662f5c7ea616f01a85856fa3082e261a815",
+  "git_head": "9b5d72fddc5948da5576a58d24310b92f1f04545",
+  "git_dirty": true,
+  "started_at": "2026-12-04T22:06:52.122289Z",
+  "ended_at": "2026-12-04T22:06:57.669079Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_g12_codex_adapter.py",
+        "tests/security/test_g12_codex_guard.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpecm_pdrl/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.512,
+      "log_ref": ".factory/evidence/G12/logs/20261204T220652122289-ee1572e3-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G12-S1",
+      "status": "pass",
+      "tests_matched": 17,
+      "tests_passed": 17,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G12-S2",
+      "status": "pass",
+      "tests_matched": 39,
+      "tests_passed": 39,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G12-S3",
+      "status": "pass",
+      "tests_matched": 17,
+      "tests_passed": 17,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G11": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 5.201,
+    "cpu_seconds": 7.715,
+    "tests": 56.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_g12_codex_adapter.py",
+        "tests/security/test_g12_codex_guard.py"
+      ],
+      "run": [
+        "tests/unit/test_g12_codex_adapter.py",
+        "tests/security/test_g12_codex_guard.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G12/verify-20261204T220657669079Z-187082b6.json",
+  "bookkeeping_changed_after_verify": []
+}

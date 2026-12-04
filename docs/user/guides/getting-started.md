@@ -52,6 +52,18 @@ sequenceDiagram
     CLI->>LG: permit と監査の記録
 ```
 
+## 使えるエージェントと段
+
+工場が起動して任せる仕事は段（T0 対話・T1 提案・T2 限定loop・T3 並列）に分かれ、どの段を任せるかは、agentの能力（構造化した答え・使用量の報告・guard・OSの境界など）で決まる。足りなければ、理由を示して拒否する（[設計20](../../../docs/design/20-agent-interfaces.md)）。
+
+| agent | 任せられる段 | 手順書 |
+|---|---|---|
+| Claude Code | T0〜T3（主な入口） | この文書 |
+| OpenAI Codex | T0だけ（助言。guardの動作は未確認） | [codex.md](../../../docs/user/guides/agents/codex.md) |
+| OpenCode | T0だけ（助言。sandboxではない。この工場では導入していない） | [opencode.md](../../../docs/user/guides/agents/opencode.md) |
+
+できないこと：CodexとOpenCodeには、提案（T1）・限定loop（T2）・並列（T3）を任せられない。人が版を決め、guardが働くことを実行で確かめて記録するまで、工場はそれらを足りない能力を理由に拒否する。対話でCodexやOpenCodeを使うときは、`AGENTS.md`が契約で、保護pathへの書込みを止めるものは無い（助言だけ）。
+
 ## 0. 先に知っておくこと
 
 - **検証用のシステムです。** 本番の銀行取引、設備制御、医療判断、個人への処分には使いません。

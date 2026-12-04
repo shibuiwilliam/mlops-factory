@@ -34,6 +34,9 @@
 | `tests/**` | 単体・性質・統合・故障注入・security検査 |
 | `scripts/dev/**` | 開発の補助（lockの検査） |
 | `.claude/**` | hook・subagent・設定（保護path） |
+| `.codex/**` | OpenAI Codexのprojectのhookとguardのshim（factory agents renderの生成物・保護path。G12） |
+| `.opencode/**` | OpenCodeのguardのplugin（factory agents renderの生成物・保護path。G13） |
+| `opencode.json` | OpenCodeのprojectの設定（共有の無効化。factory agents renderの生成物。G13） |
 | `src/mlops_factory/harness/**` | タスク検証・証拠・hook・並列開発・trace・故障の登録（保護path） |
 | `src/mlops_factory/testing/**` | test補助・fixture生成・smokeの駆動・test kit |
 | `src/mlops_factory/spike.py` | 依存のspike |

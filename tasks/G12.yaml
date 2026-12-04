@@ -5,7 +5,7 @@ title: OpenAI Codexのadapter・translator・設定・偽のCLI
 milestone: M15
 depends_on:
 - G11
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -14,6 +14,9 @@ allowed_paths:
 - tests/unit/test_g12_codex_adapter.py
 - tests/security/test_g12_codex_guard.py
 - docs/user/guides/agents/codex.md
+- tests/unit/test_docs_layout.py
+- docs/dev/materials.yaml
+- docs/dev/materials.md
 inputs:
 - docs/dev/adr/0080-agent-neutral-operation.md
 - docs/design/20-agent-interfaces.md
@@ -53,5 +56,8 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0080）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：実Codexを1回だけ実行した（依頼者の承認、台帳`report:codex`、費用は不明で記録）。projectを信頼していないと`.codex/hooks.json`は実行されない（`--dangerously-bypass-hook-trust`でも）ことを確かめた。adapterは、人が`real_codex`のcanaryで拒否を記録した版に限って`hook_guard`を申告する。hookの入力の形は文書の形の例で試験し、手順書は「未確認」と述べる。台帳は費用不明のため`report:codex`の有料の予約を拒んでおり、canaryの実行には運用者が実額を記録する必要がある
+- 2026-12-05：独立レビューで直した：patchの本文を含むだけのshellの命令はshellとして判定する（重大：screeningを丸ごと迂回できた）、`--ignore-user-config`を使わない（projectの信頼が読まれずhookが動かない）、信頼されないprojectの警告が出た呼び出しは答えにしない、Codexのshellにも工場の印を渡す（`codex
+  sandbox`で確かめた）、commandの無いshellと字下げしたpatchの見出しと知らない`***`行は読めない入力にする、より上の階層のguardを使う（下に置いたshimを使わない）、canaryの記録はhookのfileのdigestに結びつけ、呼び出しの成功とCodexの「hookに止められた」の出力と書込みの無さが揃ったときだけ書く
 evidence_refs:
 - tasks/evidence/G12.json

@@ -25,6 +25,9 @@ rules:
   - {path: "tests/**", category: dev, note: 単体・性質・統合・故障注入・security検査}
   - {path: "scripts/dev/**", category: dev, note: 開発の補助（lockの検査）}
   - {path: ".claude/**", category: dev, note: hook・subagent・設定（保護path）}
+  - {path: ".codex/**", category: dev, note: OpenAI Codexのprojectのhookとguardのshim（factory agents renderの生成物・保護path。G12）}
+  - {path: ".opencode/**", category: dev, note: OpenCodeのguardのplugin（factory agents renderの生成物・保護path。G13）}
+  - {path: opencode.json, category: dev, note: OpenCodeのprojectの設定（共有の無効化。factory agents renderの生成物。G13）}
   # ---- dev: code (the dependency may only go dev -> product, tests/unit/test_architecture_boundaries.py)
   - {path: "src/mlops_factory/harness/claude_adapter.py", category: shared, note: 製品の実験loopも使うClaude起動の基盤（保護path配下のため動かさない）}
   - {path: "src/mlops_factory/harness/**", category: dev, note: タスク検証・証拠・hook・並列開発・trace・故障の登録（保護path）}

@@ -194,11 +194,16 @@ def effective(caps: AgentCapabilities, boundary: Boundary | None) -> frozenset[C
 
 
 def refusal(
-    caps: AgentCapabilities, call: AgentCall, tier: Tier, boundary: Boundary | None = None
+    caps: AgentCapabilities,
+    call: AgentCall,
+    tier: Tier,
+    boundary: Boundary | None = None,
+    adapter_requires: frozenset[Capability] = frozenset(),
 ) -> str | None:
-    """Why this adapter must not run the call at this tier (None: it may)."""
+    """Why this adapter must not run the call at this tier (None: it may). `adapter_requires` is what the
+    agent needs whatever the tier (OpenCode: an OS boundary, since it is no sandbox itself: G13)."""
     have = effective(caps, boundary)
-    missing = sorted(c for c in TIER_REQUIRES[tier] | call.required if c not in have)
+    missing = sorted(c for c in TIER_REQUIRES[tier] | call.required | adapter_requires if c not in have)
     if missing:
         return f"{caps.agent} {caps.version} lacks {', '.join(missing)} required for {tier}"
     return None
@@ -216,7 +221,7 @@ def run_agent(
 ) -> AgentRunResult:
     """The one path that starts an agent, at a tier the caller must name. A call the adapter cannot serve is a
     result, never a process; so is an answer the adapter cannot read."""
-    why = refusal(caps, call, tier, boundary)
+    why = refusal(caps, call, tier, boundary, frozenset(getattr(adapter, "requires", frozenset())))
     if why is not None:
         return AgentRunResult(
             agent=caps.agent, version=caps.version, ok=False, error_class="capability_missing", error=why
@@ -236,20 +241,29 @@ def run_agent(
     if boundary is not None:
         argv = [*boundary.prefix, *argv]
         env.update({k: v for k, v in boundary.env.items() if k not in env or k in BOUNDARY_ENV})
-    done = supervisor.supervise(
-        argv,
-        env=env,
-        call_id=call_id,
-        call_env=adapter.call_env,
-        stdin_text=inv.stdin,
-        timeout_seconds=call.timeout_seconds,
-        cwd=inv.cwd,
-        on_start=on_start,
-        stop=stop,
-    )
+    try:
+        done = supervisor.supervise(
+            argv,
+            env=env,
+            call_id=call_id,
+            call_env=adapter.call_env,
+            stdin_text=inv.stdin,
+            timeout_seconds=call.timeout_seconds,
+            cwd=inv.cwd,
+            on_start=on_start,
+            stop=stop,
+        )
+    except OSError as exc:  # the CLI could not be started (e.g. an argument list too long): a result
+        return AgentRunResult(
+            agent=caps.agent,
+            version=caps.version,
+            ok=False,
+            error_class="cli_error",
+            error=f"not started: {exc}"[-500:],
+        )
     try:
         result = adapter.parse(caps, call, inv, done)
-    except (ValidationError, ValueError, OverflowError, RecursionError) as exc:
+    except (ValidationError, ValueError, OverflowError, RecursionError, AttributeError, TypeError) as exc:
         # an answer outside what the result can hold (a non-finite cost, a deep structure): not passed on
         result = AgentRunResult(
             agent=caps.agent,

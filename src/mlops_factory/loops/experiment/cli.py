@@ -57,11 +57,31 @@ ProfileOpt = Annotated[str, typer.Option(help="lite | standard | extended")]
 ModelOpt = Annotated[
     str | None, typer.Option(help="model under study (default: the contract's comparison model)")
 ]
-ProposerOpt = Annotated[str, typer.Option(help="deterministic | claude")]
+ProposerOpt = Annotated[str, typer.Option(help="deterministic | claude | codex | opencode")]
 HypothesesOpt = Annotated[Path | None, typer.Option(help="JSON list of hypotheses (deterministic proposer)")]
 ClaudeOpt = Annotated[str, typer.Option(help="Claude CLI executable")]
 ClaudeModelOpt = Annotated[str | None, typer.Option(help="Claude model id")]
 MaxTrialsOpt = Annotated[int | None, typer.Option(help="lower the trial cap of the request")]
+
+
+def proposer_refusal(agent: str) -> str:
+    """Why another agent cannot be the proposer (G14, ADR-0080): a proposal is tier T1 (no tools, a per-call
+    cost cap), and the adapter's own capabilities say what it lacks. Read from the code, not assumed."""
+    from mlops_factory.agents.adapter import TIER_REQUIRES
+
+    if agent == "codex":
+        from mlops_factory.agents.codex import REQUIRED_FLAGS, capabilities_of
+
+        caps = capabilities_of(agent, "any", frozenset(REQUIRED_FLAGS) | {"--output-schema"}, hook_ok=True)
+    else:
+        from mlops_factory.agents.opencode import capabilities_of as oc_caps
+
+        caps = oc_caps(agent, "any", frozenset({"--format"}), hook_ok=True)
+    missing = caps.missing(TIER_REQUIRES["T1"])
+    return (
+        f"{agent} cannot be the proposer: a proposal is tier T1 and {agent} lacks {', '.join(missing)} "
+        "(docs/user/guides/agents/)"
+    )
 
 
 def _run(
@@ -87,8 +107,10 @@ def _run(
         p = ClaudeProposer(claude, model=claude_model)
     elif proposer == "deterministic":
         p = DeterministicProposer.from_file(hypotheses) if hypotheses else DeterministicProposer()
+    elif proposer in ("codex", "opencode"):
+        raise typer.BadParameter(proposer_refusal(proposer))
     else:
-        raise typer.BadParameter("proposer must be deterministic or claude")
+        raise typer.BadParameter("proposer must be deterministic, claude, codex or opencode")
     cfg = ExperimentConfig(
         case=case,
         request=request,

@@ -187,8 +187,8 @@
 | G09 | 使用量と費用の記録、agent別の予算 | [m15.md](m15.md) | done | G08 | [G09](../../../tasks/evidence/G09.json) |
 | G10 | 隔離した作業treeとOSの境界（開発loop） | [m15.md](m15.md) | done | G09 | [G10](../../../tasks/evidence/G10.json) |
 | G11 | 指示の正本と、各agent向けのfileの生成（factory agents render） | [m15.md](m15.md) | done | G10 | [G11](../../../tasks/evidence/G11.json) |
-| G12 | OpenAI Codexのadapter・translator・設定・偽のCLI | [m15.md](m15.md) | todo | G11 |  |
-| G13 | OpenCodeのadapter・translator・設定・偽のCLI（OSの境界を必須にする） | [m15.md](m15.md) | todo | G12 |  |
+| G12 | OpenAI Codexのadapter・translator・設定・偽のCLI | [m15.md](m15.md) | done | G11 | [G12](../../../tasks/evidence/G12.json) |
+| G13 | OpenCodeのadapter・translator・設定・偽のCLI（OSの境界を必須にする） | [m15.md](m15.md) | done | G12 | [G13](../../../tasks/evidence/G13.json) |
 | G14 | 提案役・開発loop・工場改善loopのagentの指定と、表示・文書の中立化 | [m15.md](m15.md) | todo | G13 |  |
 | G15 | 型つき操作のbrokerと、agentをまたぐ並列開発 | [m15.md](m15.md) | todo | G14 |  |
 | T15 | M15の全件回帰検査 | [m15.md](m15.md) | todo | G06、G07、G08、G09、G10、G11、G12、G13、G14、G15 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 182、todo 22
+集計：done 184、todo 20

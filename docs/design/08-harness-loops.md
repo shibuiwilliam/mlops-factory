@@ -22,3 +22,12 @@ Claude Codeの呼出しはprint mode、構造化出力、許可ツール、turn�
 `SessionStart`でtaskと残予算を復元し、`PreToolUse`で操作・パス・契約を検査し、`PostToolUse`で結果参照、`PostToolUseFailure`で実行失敗を記録し、`Stop`で完了証拠を照合する。実行前の入力拒否や中断等、これらのhookで捕捉できない結果はadapter/controller側で補足する。hookは短く、hookから学習やClaudeを再帰起動しない。`stop_hook_active`を考慮し、無限の継続を防ぐ。hookは補助であり、重要な制約は実行controller側でも検査する。[Hooks reference](https://code.claude.com/docs/en/hooks)
 
 **M7で加えた実験loopの変更（実装済み）**：実験loopのtrialは、1件ずつpipeline workflow（Temporal）で実行する。パラメータ探索（Optuna）はanomalyとforecastだけで、範囲内の点の選択はOptunaが行う（N02）。停止（改善停滞3回・profile上限・取消）と予算は既存のcontrollerが決める。詳細は[15-orchestration-and-tuning](15-orchestration-and-tuning.md)。
+
+
+## M15：エージェントの指定と隔離（G10・G14）
+
+- 開発loopは`factory loop run <ID> --agent claude|codex|opencode --isolation none|worktree`でagentと隔離を選ぶ。既定は`claude`・`none`で、M14までと同じ動きである。
+- `--isolation worktree`では、呼び出しごとに使い捨ての作業tree（sourceだけの写し）を作り、OSの境界（macOSのSeatbelt。canaryが通ったときだけ）の中でagentを動かす。controllerは、差分が許可の中で保護pathの外のときだけ、確かめたbytesを二段で取り込む（ひとつでも外れれば何も取り込まず、人を待つ）。残るprocessがあれば取り込まない。
+- Claude Code以外のagentは、`--isolation worktree`のときだけ、adapterの能力が段T2に届くときに動く（[設計20](20-agent-interfaces.md) §4）。届かなければ、`agent_refused`として理由つきで開始しない。呼び出しの記録（`claude_started`・`claude_result`。名前は変えない）に`agent`と`agent_version`が残る。G14より前の記録にはそれが無く、Claude Codeとして読む。
+- 実験loopの提案役にCodex・OpenCodeは選べない（提案は段T1で、toolなしの実行と1回の費用の上限が要る）。工場改善loopの比較はClaude Codeの腕だけである。
+- 限界：取り込んだ後の速い検査とシナリオは境界の外で走るので、agentの書いた試験はその間、権限のある環境で動く。

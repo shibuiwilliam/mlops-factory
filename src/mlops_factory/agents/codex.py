@@ -46,10 +46,18 @@ from mlops_factory.agents.supervisor import Supervised
 AGENT = "codex"
 SHELL_TOOLS = frozenset({"Bash", "shell", "exec_command", "local_shell"})
 PATCH_TOOLS = frozenset({"apply_patch", "Edit", "Write"})
-PATCH_PATH = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$", re.MULTILINE)
-PATCH_BEGIN = "*** Begin Patch"
+# Codex trims patch header lines, so an indented header still names a file (G12 review)
+PATCH_PATH = re.compile(r"^\s*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$", re.MULTILINE)
+PATCH_MARK = re.compile(r"^\s*\*\*\*(?: |$)(.*)$", re.MULTILINE)
+PATCH_KNOWN = re.compile(
+    r"^(?:Begin Patch|End Patch|End of File|(?:Add File|Update File|Delete File|Move to): .+)\s*$"
+)
+# a shell command that is nothing but `apply_patch <<'EOF' ... EOF` (anything else is judged as shell)
+SHELL_PATCH = re.compile(r"\A\s*apply_patch\s*<<-?\s*(['\"]?)(\w+)\1[ \t]*\n(.*)\n\2\s*\Z", re.DOTALL)
 HOOK_RECORD = ".factory/agents/codex/hook-canary.json"
-REQUIRED_FLAGS = ("--json", "--output-schema", "--sandbox", "--ephemeral", "--output-last-message")
+REQUIRED_FLAGS = ("--json", "--output-schema", "--sandbox", "--ephemeral")
+# Codex's warning when the project's own configuration (its hooks) is not loaded (seen in the real run)
+UNTRUSTED = "Untrusted project-local configuration is disabled"
 CALL_ENV = "FACTORY_CODEX_CALL"
 ENV_ALLOW = ("PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "TERM", "SHELL", "CODEX_HOME")
 KEY_ENV = ("OPENAI_API_KEY",)  # handed to the Codex process only, never to the shells it starts
@@ -81,8 +89,12 @@ def _text(v: Any) -> str:
     return s.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
-def patch_paths(patch: str) -> list[str]:
-    """The paths a Codex patch adds, updates, deletes or moves to."""
+def patch_paths(patch: str) -> list[str] | None:
+    """The paths a Codex patch adds, updates, deletes or moves to; None when a `***` line is not one this
+    reader knows (a file it cannot see would escape the guard)."""
+    for m in PATCH_MARK.finditer(patch):
+        if not PATCH_KNOWN.match(m.group(1).strip()):
+            return None
     return [m.group(1) for m in PATCH_PATH.finditer(patch)]
 
 
@@ -114,12 +126,17 @@ def to_guard(payload: Any) -> GuardRequest:
     }
     kind = tool_kind(tool)
     if kind in ("shell", "patch"):
-        if not isinstance(tin, dict) or not isinstance(tin.get("command", ""), str):
+        raw = tin.get("command", tin.get("cmd")) if isinstance(tin, dict) else None
+        if not isinstance(
+            raw, str
+        ):  # no command, or not text: unreadable, never "an empty command" (G12 review)
             return GuardRequest(**base, tool_kind=kind, readable=False)
-        command = _text(tin.get("command", ""))
-        if kind == "shell" and PATCH_BEGIN not in command:
-            return GuardRequest(**base, tool_kind="shell", command=command)
-        # a patch (the tool, or `apply_patch` run through the shell): judged by the files it writes
+        command = _text(raw)
+        if kind == "shell":
+            m = SHELL_PATCH.match(command)
+            if m is None:  # judged as a shell command, whatever patch text it may carry
+                return GuardRequest(**base, tool_kind="shell", command=command)
+            command = m.group(3)  # exactly `apply_patch <<EOF ... EOF`: the patch alone
         paths = patch_paths(command)
         if not paths:
             return GuardRequest(**base, tool_kind="patch", command=command, readable=False)
@@ -194,8 +211,18 @@ HOOK_SHIM = """#!/bin/sh
 # Codex runs project hooks only in a trusted project, and lets a call run when a hook fails or times out;
 # this shim therefore answers exit 2 (refuse) whenever the guard cannot answer inside the loop or an agent
 # process the factory started. NOT YET SEEN IN A REAL RUN (docs/user/guides/agents/codex.md).
-ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
-PY="$ROOT/.venv/bin/python"
+# the project root: the nearest directory above the working directory that holds this shim (a throwaway work
+# tree has no .git)
+# the HIGHEST such directory wins: a shim planted deeper (in an allowed path) is never the guard (G12 review)
+ROOT=""
+d="$PWD"
+while :; do
+  [ -f "$d/.codex/hooks/factory_guard.sh" ] && ROOT="$d"
+  [ "$d" = "/" ] && break
+  d="$(dirname "$d")"
+done
+# the guard's Python: the one the factory names (outside any work tree), else the project's environment
+PY="${FACTORY_GUARD_PYTHON:-$ROOT/.venv/bin/python}"
 strict() {
   [ "$FACTORY_AGENT_SESSION" = "1" ] && return 0
   grep -Eq '"mode"[[:space:]]*:[[:space:]]*"loop"' "$ROOT/.factory/runtime/active_task.json" 2>/dev/null
@@ -214,8 +241,17 @@ exit "$rc"
 """
 
 
+HOOK_COMMAND = (
+    'r=""; d="$PWD"; while :; do [ -f "$d/.codex/hooks/factory_guard.sh" ] && r="$d"; '
+    '[ "$d" = / ] && break; d="$(dirname "$d")"; done; '
+    '[ -n "$r" ] || { echo "[factory] the guard is missing; refusing" >&2; exit 2; }; '
+    'exec sh "$r/.codex/hooks/factory_guard.sh" PreToolUse'
+)
+
+
 def hooks_json(_root: Path) -> str:
-    command = 'sh "$(git rev-parse --show-toplevel)/.codex/hooks/factory_guard.sh" PreToolUse'
+    """Every tool to the guard (matcher `*`); a missing guard refuses the call (exit 2)."""
+    command = HOOK_COMMAND
     doc = {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": command}]}]}}
     return json.dumps(doc, indent=2) + "\n"
 
@@ -227,13 +263,38 @@ def hook_shim(_root: Path) -> str:
 # ------------------------------------------------------------------ the adapter
 
 
+HOOK_FILES = (".codex/hooks.json", ".codex/hooks/factory_guard.sh")
+BLOCKED = "blocked by PreToolUse hook"  # Codex's words for a refused call (from the 0.172.0 binary)
+
+
+def hook_digest(root: Path) -> str | None:
+    """The digest of the hook files a canary ran against (None: one is missing)."""
+    from mlops_factory.canonical import digest_bytes
+
+    parts = []
+    for rel in HOOK_FILES:
+        p = root / rel
+        if not p.is_file():
+            return None
+        parts.append(rel.encode() + b"\0" + p.read_bytes())
+    return digest_bytes(b"\0".join(parts))
+
+
 def hook_verified(root: Path, version: str) -> bool:
-    """Whether a person's `real_codex` hook canary showed the guard refusing a call for this Codex version."""
+    """Whether a person's `real_codex` canary saw Codex block a call through these very hook files, for this
+    Codex version. A same-user process can write the record (a limit, as for every local file: ADR-0073 D-3);
+    a changed hook, shim or version makes it count for nothing."""
     try:
         rec = json.loads((root / HOOK_RECORD).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return bool(isinstance(rec, dict) and rec.get("version") == version and rec.get("refused") is True)
+    return bool(
+        isinstance(rec, dict)
+        and rec.get("version") == version
+        and rec.get("refused") is True
+        and rec.get("hook_digest") is not None
+        and rec.get("hook_digest") == hook_digest(root)
+    )
 
 
 def capabilities_of(
@@ -251,7 +312,14 @@ def capabilities_of(
 
 def child_env(call_id: str) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k in ENV_ALLOW or k in KEY_ENV}
-    env.update({"FACTORY_AGENT_SESSION": "1", CALL_ENV: call_id, "PYTHONDONTWRITEBYTECODE": "1"})
+    env.update(
+        {
+            "FACTORY_AGENT_SESSION": "1",
+            CALL_ENV: call_id,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "FACTORY_GUARD_PYTHON": sys.executable,  # the hook's Python, outside the agent's tree
+        }
+    )
     return env
 
 
@@ -292,6 +360,8 @@ class CodexAdapter:
             )
         work = Path(tempfile.mkdtemp(prefix=f"factory-codex-{call_id[:12]}-"))
         schema = work / "schema.json"
+        # the shells Codex starts keep the factory's markers (G05 refusals, stray-process search: G12 review)
+        markers = f'shell_environment_policy.set={{FACTORY_AGENT_SESSION="1",{CALL_ENV}="{call_id}"}}'
         schema.write_text(json.dumps(call.output_schema), encoding="utf-8")
         argv = [
             caps.executable,
@@ -302,10 +372,10 @@ class CodexAdapter:
             "workspace-write" if call.allowed_tools else "read-only",
             "--output-schema",
             str(schema),
-            "--output-last-message",
-            str(work / "last.json"),
-            *(["--ignore-user-config"] if "--ignore-user-config" in caps.flags else []),
+            # not --ignore-user-config: it also drops the project's trust, and with it the project's hook
             *SHELL_POLICY,
+            "-c",
+            markers,
         ]
         if call.cwd is not None:
             argv += ["-C", str(call.cwd)]
@@ -361,6 +431,14 @@ def _parse(caps: AgentCapabilities, call: AgentCall, inv: Invocation, done: Supe
     base["session_id"] = next(
         (str(e["thread_id"]) for e in events if e.get("type") == "thread.started"), None
     )
+    if UNTRUSTED in done.stderr or any(UNTRUSTED in json.dumps(e) for e in events):
+        # the project's hook (the guard) did not load: whatever the run did, it ran unguarded (G12-S2)
+        return AgentRunResult(
+            **base,
+            ok=False,
+            error_class="capability_missing",
+            error="Codex did not load the project's hook (project not trusted): the call ran unguarded",
+        )
     failed = [e for e in events if e.get("type") in ("turn.failed", "error")]
     if done.returncode != 0 or failed:
         why = json.dumps(failed[-1])[:500] if failed else (done.stderr[-500:] or f"exit {done.returncode}")

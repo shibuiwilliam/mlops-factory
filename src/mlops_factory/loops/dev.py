@@ -146,8 +146,14 @@ class LoopConfig:
     # ones; "none" keeps the loop as it was (the agent edits the project in place, the hook screens it).
     isolation: Literal["none", "worktree"] = "none"
     network: Literal["none", "https"] = "https"
-    # the agent CLI's own state it must write inside the boundary, besides ~/.claude and ~/.claude.json
+    # the agent CLI's own private state it must write inside the boundary
     agent_state: tuple[Path, ...] = ()
+    # G14 (ADR-0080, ADR-0082): which coding agent implements. Another agent than Claude Code runs only in the
+    # isolated mode, at tier T2, when its adapter's capabilities and the boundary allow it; `agent_cli` is its
+    # executable, `agent_keys` the provider keys a person chose to hand it (OpenCode).
+    agent: Literal["claude", "codex", "opencode"] = "claude"
+    agent_cli: str | None = None
+    agent_keys: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.fast_checks:
@@ -259,6 +265,10 @@ class _Wall:
             )
 
 
+# the agent names the loop records (a record written before G14 has none: it was Claude Code)
+AGENT_NAMES = {"claude": "claude_code", "codex": "codex", "opencode": "opencode"}
+
+
 @dataclass(frozen=True)
 class _Isolated:
     base: Path
@@ -283,6 +293,7 @@ class DevLoop:
         self.margin = 0.2
         self._cap: ca.CliCapabilities | None = None
         self._trees: dict[str, Path] = {}  # throwaway trees to remove when the loop closes (G10)
+        self._agent_caps: Any = None  # another agent's probed capabilities (G14)
         self._spec: TaskSpec | None = None
         self._base_snap: dict[str, str] = {}
         self._pinned: protected.Pinned = {}
@@ -379,7 +390,36 @@ class DevLoop:
             out.append("loop_settings_missing: .claude/loop-settings.json (the loop's sandbox)")
         if self.cfg.isolation == "worktree":
             out += self._boundary_problems()
+        if self.cfg.agent != "claude":
+            out += self._agent_problems()
         return out
+
+    def _adapter(self) -> Any:
+        """The adapter of another agent than Claude Code (G14)."""
+        if self.cfg.agent == "codex":
+            from mlops_factory.agents.codex import CodexAdapter
+
+            return CodexAdapter(self.cfg.agent_cli or "codex", root=self.root)
+        from mlops_factory.agents.opencode import OpenCodeAdapter
+
+        return OpenCodeAdapter(self.cfg.agent_cli or "opencode", root=self.root, key_env=self.cfg.agent_keys)
+
+    def _agent_problems(self) -> list[str]:
+        """Another agent runs only isolated, and only when its capabilities reach T2 under the boundary."""
+        from mlops_factory.agents import adapter as ad
+
+        if self.cfg.isolation != "worktree":
+            return [f"agent_needs_isolation: {self.cfg.agent} runs only with isolation=worktree (ADR-0080)"]
+        a = self._adapter()
+        try:
+            caps = a.probe()
+        except ad.AdapterRefused as exc:
+            return [f"agent_unavailable: {exc}"]
+        self._agent_caps = caps
+        call = ad.AgentCall(prompt="", output_schema=OUTPUT_SCHEMA)
+        held = ad.Boundary(prefix=(), env={}, holds=True)  # the boundary's own canary is checked above
+        why = ad.refusal(caps, call, "T2", held, frozenset(getattr(a, "requires", frozenset())))
+        return [] if why is None else [f"agent_refused: {why}"]
 
     def _boundary_problems(self) -> list[str]:
         """An isolated loop starts only on a boundary shown to hold (G10): the platform has it, and the canary
@@ -527,6 +567,14 @@ class DevLoop:
         """Live processes of this loop's Claude calls: recorded children (pid + start time) and,
         when the adapter provides it, every process carrying a recorded call id."""
         live = getattr(ca, "live_call_processes", None)
+        if self.cfg.agent != "claude":  # another agent's calls carry its own call variable (G14)
+            from mlops_factory.agents import supervisor
+
+            env_name = self._adapter().call_env
+
+            def live(cid: str) -> list[int]:
+                return supervisor.live_call_processes(cid, env_name)
+
         out: dict[int, psutil.Process] = {}
         ids: set[str] = set()
         for c in view.calls.values():
@@ -848,6 +896,7 @@ class DevLoop:
                 view,
                 "claude_started",
                 attempt=attempt,
+                agent=AGENT_NAMES[self.cfg.agent],
                 prompt_sha256=digest_bytes(prompt.encode()),
                 prompt_chars=len(prompt),
                 template_digest=tdigest,
@@ -855,10 +904,22 @@ class DevLoop:
                 timeout_seconds=round(req.timeout_seconds, 3),
                 settings=_rel(self.root, settings),
             )
-            cap = self._probe()
             on_start = self._on_start(view.loop_id, attempt)
+            if self.cfg.agent == "claude":
+                cap = self._probe()
+                version = cap.version
+
+                def call() -> Any:
+                    return ca.run(cap, req, on_start=on_start)
+
+            else:  # another agent, through the adapter interface at T2 under the boundary (G14)
+                version = self._agent_caps.version if self._agent_caps is not None else "unknown"
+
+                def call() -> Any:
+                    return self._run_agent(req, iso, on_start)
+
             try:
-                res, interrupted, view = self._watched(lambda: ca.run(cap, req, on_start=on_start), view)
+                res, interrupted, view = self._watched(call, view)
             finally:
                 self._clear_active()
             view = store.fold(self.led, view.loop_id)  # `on_start` appended from the call's thread
@@ -873,6 +934,8 @@ class DevLoop:
             view,
             "claude_result",
             attempt=attempt,
+            agent=AGENT_NAMES[self.cfg.agent],
+            agent_version=safe(version, 80),
             ok=res.ok,
             error_class=res.error_class,
             interrupted=interrupted,
@@ -919,6 +982,56 @@ class DevLoop:
                 view, "waiting_human", "spec_unclear", "fixing", question_ref=ref, question_digest=digest
             )
         return self._transition(view, "fast_checks", attempt=attempt, claimed=claimed)
+
+    def _run_agent(self, req: ca.ClaudeRequest, iso: _Isolated | None, on_start: Any) -> ca.ClaudeResult:
+        """One call of another agent at T2 under the boundary; its result in the loop's result shape."""
+        from mlops_factory.agents import adapter as ad
+
+        if iso is None or self._agent_caps is None:
+            return ca.ClaudeResult(
+                ok=False,
+                structured=None,
+                cost_usd=None,
+                cost_unknown=True,
+                num_turns=None,
+                session_id=None,
+                duration_seconds=0.0,
+                exit_code=None,
+                error_class="refused_request",
+                error="another agent runs only isolated, after its capabilities were checked",
+            )
+        call = ad.AgentCall(
+            prompt=req.prompt,
+            output_schema=dict(req.output_schema),
+            allowed_tools=("shell", "apply_patch"),
+            permission_mode="dontAsk",
+            max_budget_usd=req.max_budget_usd,
+            timeout_seconds=req.timeout_seconds,
+            model=req.model,
+            cwd=req.cwd,
+        )
+        boundary = ad.Boundary(prefix=tuple(iso.prefix), env=dict(iso.env), holds=True)
+        r = ad.run_agent(
+            self._adapter(), self._agent_caps, call, tier="T2", boundary=boundary, on_start=on_start
+        )
+        ec = r.error_class
+        return ca.ClaudeResult(
+            ok=r.ok,
+            structured=dict(r.structured) if r.structured is not None else None,
+            cost_usd=r.cost_usd,
+            cost_unknown=r.cost_unknown,
+            num_turns=r.num_turns,
+            session_id=r.session_id,
+            duration_seconds=r.duration_seconds,
+            exit_code=r.exit_code,
+            # a capability that went missing at the call is "unavailable" to the loop (a person looks)
+            error_class="refused_request" if ec == "capability_missing" else ec,
+            error=r.error,
+            unsupported_optional=list(r.unsupported_optional),
+            argv=list(r.argv),
+            call_id=r.call_id,
+            stray_pids=list(r.stray_pids),
+        )
 
     def _isolate(self, lid: str, attempt: int) -> _Isolated:
         """A fresh copy of the sources outside the project, and the boundary around the call (G10)."""
@@ -1535,6 +1648,13 @@ def _parser() -> argparse.ArgumentParser:
     r = sub.add_parser("run", help="run or resume the task's loop")
     r.add_argument("task")
     r.add_argument("--claude", default="claude", help="Claude CLI executable")
+    r.add_argument(
+        "--agent",
+        choices=("claude", "codex", "opencode"),
+        default="claude",
+        help="the coding agent (another than claude needs --isolation worktree and a T2-capable adapter)",
+    )
+    r.add_argument("--isolation", choices=("none", "worktree"), default="none")
     r.add_argument("--json", action="store_true")
     s = sub.add_parser("status", help="show the task's latest loop")
     s.add_argument("task")
@@ -1569,7 +1689,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.task}: no task definition at tasks/{args.task}.yaml", file=sys.stderr)
         return 64
     if args.cmd == "run":
-        res = run_loop(root, args.task, LoopConfig(claude=args.claude))
+        res = run_loop(
+            root, args.task, LoopConfig(claude=args.claude, agent=args.agent, isolation=args.isolation)
+        )
         print(res.model_dump_json(indent=2) if args.json else _line(res))
         if not args.json:
             if res.report:

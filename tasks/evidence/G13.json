@@ -1,0 +1,91 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "G13",
+  "kind": "verify",
+  "task_spec_digest": "sha256:3804ccd670d3baa5c948bd11d35e9d0727dbfb7a13da5e2cba8348511c966168",
+  "source_digest": "sha256:815a201acb49379e8b50588e5e4aad6d7f1e7e248cf4be1565f9d13be9481c26",
+  "verified_digest": "sha256:8fc718681e9c0348aeb6af4459e4055e45e3b263cf48845e300bde2c7dd35382",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:8a7507b3f6a36d84ab3c9e54b6da3bd938c1066e6cb09b2dedaa37a44f822590",
+  "git_head": "9b5d72fddc5948da5576a58d24310b92f1f04545",
+  "git_dirty": true,
+  "started_at": "2026-12-04T22:15:37.935214Z",
+  "ended_at": "2026-12-04T22:15:43.800257Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_g13_opencode_adapter.py",
+        "tests/security/test_g13_opencode_guard.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpe4w8jyef/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.817,
+      "log_ref": ".factory/evidence/G13/logs/20261204T221537935214-781145ce-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "G13-S1",
+      "status": "pass",
+      "tests_matched": 20,
+      "tests_passed": 20,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G13-S2",
+      "status": "pass",
+      "tests_matched": 29,
+      "tests_passed": 29,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "G13-S3",
+      "status": "pass",
+      "tests_matched": 20,
+      "tests_passed": 20,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G12": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 5.527,
+    "cpu_seconds": 8.423,
+    "tests": 49.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_g13_opencode_adapter.py",
+        "tests/security/test_g13_opencode_guard.py"
+      ],
+      "run": [
+        "tests/unit/test_g13_opencode_adapter.py",
+        "tests/security/test_g13_opencode_guard.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/G13/verify-20261204T221543800257Z-beba0e3f.json",
+  "bookkeeping_changed_after_verify": []
+}

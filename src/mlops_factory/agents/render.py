@@ -35,6 +35,20 @@ CLOSE = "<!-- end -->"
 EXTRA: dict[str, Callable[[Path], str]] = {}
 
 
+def _register() -> None:
+    from mlops_factory.agents import codex
+
+    EXTRA.setdefault(".codex/hooks.json", codex.hooks_json)  # G12
+    EXTRA.setdefault(".codex/hooks/factory_guard.sh", codex.hook_shim)
+    from mlops_factory.agents import opencode
+
+    EXTRA.setdefault(opencode.PLUGIN_PATH, opencode.plugin_js)  # G13
+    EXTRA.setdefault("opencode.json", opencode.config_json)
+
+
+_register()
+
+
 class RenderError(ValueError):
     pass
 
