@@ -1,0 +1,76 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V08",
+  "kind": "verify",
+  "task_spec_digest": "sha256:12338c641a96aeae27818d10439cfca0b4c3179e96b01a928bb2746bea758d26",
+  "source_digest": "sha256:46d7c1395d70ce8fc0a44f8cd10bdcb553130fc15678e04996b47caf938319f0",
+  "verified_digest": "sha256:4abd5fdf80930fbaa45154e3e38ac2b2d8b67ee37383ed7668d1950e98b6f1da",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:52b58947b2481a2848a0cc5392fc6e7179df64c0f788395a85d131d438d75ce8",
+  "git_head": "af0763ff8e117dd49d2c3db6570934783ccaf664",
+  "git_dirty": true,
+  "started_at": "2026-12-05T06:23:06.494151Z",
+  "ended_at": "2026-12-05T06:23:15.979869Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v08_contract_versions.py",
+        "tests/integration/test_c03_v1_still_verifies.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp4wssx3ip/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 8.228,
+      "log_ref": ".factory/evidence/V08/logs/20261205T062306494151-bd9f5cc4-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V08-S1",
+      "status": "pass",
+      "tests_matched": 123,
+      "tests_passed": 123,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V06": "done",
+    "V07": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 9.005,
+    "cpu_seconds": 17.301,
+    "tests": 123.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v08_contract_versions.py",
+        "tests/integration/test_c03_v1_still_verifies.py"
+      ],
+      "run": [
+        "tests/unit/test_v08_contract_versions.py",
+        "tests/integration/test_c03_v1_still_verifies.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V08/verify-20261205T062315979869Z-18ae36c6.json",
+  "bookkeeping_changed_after_verify": []
+}

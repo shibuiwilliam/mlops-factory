@@ -41,6 +41,7 @@ import pytest
 import yaml
 
 from mlops_factory.evaluation.bundle import evaluator_files
+from mlops_factory.testing import accepted_pins
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src" / "mlops_factory"
@@ -168,7 +169,8 @@ def pinned_mismatches(paths: list[str], read: Callable[[str], bytes]) -> list[st
         expected = golden[path]
         if expected is None:
             problems.append(f"{path}: not in {PINNED_AT[:7]} (a newly pinned file needs a human decision)")
-        elif sha(read(path)) != sha(expected):
+        elif sha(read(path)) != sha(expected) and not accepted_pins.accepted(path, read(path)):
+            # a change recorded with its exact digest as a human decision (M17) is not a mismatch
             problems.append(f"{path}: sha256 {sha(read(path))} != {sha(expected)} at {PINNED_AT[:7]}")
     return problems
 

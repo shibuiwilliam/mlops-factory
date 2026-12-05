@@ -1,0 +1,25 @@
+# Pinned files whose bytes changed by a recorded human decision (M17, design 19 §7, ADR-0079).
+# Protected path (`contracts/`): only the orchestrating session adds entries, each tied to a task and to the
+# user's decision. The byte-pinning guards (I10, I11, P05, P07, P08) accept a changed pinned file only when
+# its bytes have exactly the sha256 listed here; tests/unit/test_accepted_pins.py checks this table (every
+# entry names its task and decision, and every listed file has exactly that digest now: a stale entry fails).
+# uv.lock is not here: I10 keeps its accepted digest with the history of each accepted change.
+schema_version: factory.accepted-pins/v1
+decisions:
+  m17: "the user's decision of 2026-12-05: M17 protected-path changes approved as new versions; invalidation of every stage cache accepted"
+changes:
+  - path: src/mlops_factory/contracts/base.py
+    sha256: "96e1dde2a0d65495ce389d64a5ee8367411520d203fe84242a0946e399687a89"
+    task: V08
+    decision: m17
+    what: "the open case id of candidate.v3 and its reserved names"
+  - path: src/mlops_factory/contracts/manifests.py
+    sha256: "134aa8952ec2c83a2d90d54787ff868f58490db8bca45ecc8b3ed478623ea596"
+    task: V08
+    decision: m17
+    what: "candidate.v3 (device, execution target, plugin refs)"
+  - path: src/mlops_factory/contracts/registry.py
+    sha256: "c86066c898912cc1835333a18fc3f916e398f6e5e3812d66ff05b745c007b73d"
+    task: V08
+    decision: m17
+    what: "reading candidate v1, v2 and v3"

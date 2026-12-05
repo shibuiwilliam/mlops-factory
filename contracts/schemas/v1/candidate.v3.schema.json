@@ -1,0 +1,614 @@
+{
+  "$defs": {
+    "CandidateTuningRef": {
+      "additionalProperties": false,
+      "description": "The study (a document identified by its digest) and trial the candidate was chosen from.",
+      "properties": {
+        "study_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Study Digest",
+          "type": "string"
+        },
+        "trial_number": {
+          "minimum": 0,
+          "title": "Trial Number",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "study_digest",
+        "trial_number"
+      ],
+      "title": "CandidateTuningRef",
+      "type": "object"
+    },
+    "ContainerImage": {
+      "additionalProperties": false,
+      "description": "A container image, pinned by its content digest (the tag in `ref` is informative only).",
+      "properties": {
+        "digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "ref": {
+          "maxLength": 255,
+          "pattern": "^[a-z0-9][a-z0-9._-]*(?::[0-9]{1,5})?(?:/[a-z0-9][a-z0-9._-]*)*(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?$",
+          "title": "Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "digest"
+      ],
+      "title": "ContainerImage",
+      "type": "object"
+    },
+    "EnvironmentRefV3": {
+      "additionalProperties": false,
+      "description": "`EnvironmentRef` with the device widened to cuda. A separate class: v1's schema bytes are pinned.",
+      "properties": {
+        "device": {
+          "enum": [
+            "cpu",
+            "mps",
+            "cuda"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "machine": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Machine",
+          "type": "string"
+        },
+        "packages": {
+          "additionalProperties": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "default": {},
+          "propertyNames": {
+            "maxLength": 4000,
+            "minLength": 1
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "platform": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Platform",
+          "type": "string"
+        },
+        "python": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Python",
+          "type": "string"
+        }
+      },
+      "required": [
+        "python",
+        "platform",
+        "machine",
+        "device"
+      ],
+      "title": "EnvironmentRefV3",
+      "type": "object"
+    },
+    "ExecutionTarget": {
+      "additionalProperties": false,
+      "description": "Where the run that produced the candidate executed (V09 container, V12 remote).\n\n- `local`: this machine's interpreter; no image, no endpoint.\n- `container`: a Linux container; the image is required and pinned by digest; no endpoint.\n- `remote`: a remote compute endpoint, named by an id (`ENDPOINT_ID_PATTERN`: never an address, a URL\n  or a credential); the image is optional.",
+      "properties": {
+        "arch": {
+          "enum": [
+            "arm64",
+            "x86_64"
+          ],
+          "title": "Arch",
+          "type": "string"
+        },
+        "endpoint_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9-]{1,62}[a-z0-9]$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Endpoint Id"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContainerImage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "enum": [
+            "local",
+            "container",
+            "remote"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "os": {
+          "enum": [
+            "darwin",
+            "linux"
+          ],
+          "title": "Os",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "os",
+        "arch"
+      ],
+      "title": "ExecutionTarget",
+      "type": "object"
+    },
+    "InferenceBackend": {
+      "additionalProperties": false,
+      "description": "The library and file format that serve a candidate. A closed set: an unlisted backend (or a\nmodule path) is refused at parse time, and the loader compares this record with what it loads.",
+      "properties": {
+        "format": {
+          "enum": [
+            "legacy",
+            "skops",
+            "ubjson",
+            "json",
+            "lightgbm_text",
+            "onnx",
+            "safetensors",
+            "npz"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "legacy",
+            "sklearn",
+            "xgboost",
+            "lightgbm",
+            "onnxruntime",
+            "torch",
+            "numpy"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "library": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Library",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "library",
+        "version",
+        "format"
+      ],
+      "title": "InferenceBackend",
+      "type": "object"
+    },
+    "ModelArtifactV2": {
+      "additionalProperties": false,
+      "description": "A bundled file of candidate.v2: `ModelArtifact` plus the native booster loaders (M02).\n\n`xgboost_ubj` is an XGBoost UBJSON file (`.ubj`) and `lightgbm_text` a LightGBM text model (`.txt`),\nboth checked by `mlops_factory.tabular` (native formats only, never pickle). A separate class, not a\nwidened `ModelArtifact`: the v1 schema and every v1 digest stay byte-identical.",
+      "properties": {
+        "digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "loader": {
+          "enum": [
+            "skops",
+            "safetensors",
+            "npz",
+            "json",
+            "xgboost_ubj",
+            "lightgbm_text"
+          ],
+          "title": "Loader",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "trusted_types": {
+          "default": [],
+          "items": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Trusted Types",
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "digest",
+        "loader"
+      ],
+      "title": "ModelArtifactV2",
+      "type": "object"
+    },
+    "PipelineProvenance": {
+      "additionalProperties": false,
+      "description": "Where the candidate was produced: one Temporal workflow, its stage cache keys, and the code.",
+      "properties": {
+        "code_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Code Digest",
+          "type": "string"
+        },
+        "engine": {
+          "const": "temporal",
+          "title": "Engine",
+          "type": "string"
+        },
+        "stage_cache_keys": {
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z0-9][a-z0-9_.:\\-]{0,127}$": {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "title": "Stage Cache Keys",
+          "type": "object"
+        },
+        "workflow_id": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Workflow Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine",
+        "workflow_id",
+        "stage_cache_keys",
+        "code_digest"
+      ],
+      "title": "PipelineProvenance",
+      "type": "object"
+    },
+    "PluginRef": {
+      "additionalProperties": false,
+      "description": "A plugin the candidate uses: id, kind and distribution digest (`factory.plugin-distribution/v1`).",
+      "properties": {
+        "distribution_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Distribution Digest",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9-]{1,62}[a-z0-9]$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "backend",
+            "case",
+            "storage",
+            "compute",
+            "agent"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "distribution_digest"
+      ],
+      "title": "PluginRef",
+      "type": "object"
+    },
+    "RunRef": {
+      "additionalProperties": false,
+      "properties": {
+        "job_id": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Job Id",
+          "type": "string"
+        },
+        "mlflow_model_name": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mlflow Model Name"
+        },
+        "mlflow_model_version": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mlflow Model Version"
+        },
+        "mlflow_run_id": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Mlflow Run Id",
+          "type": "string"
+        },
+        "trial_key": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Trial Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "trial_key",
+        "mlflow_run_id"
+      ],
+      "title": "RunRef",
+      "type": "object"
+    },
+    "TransformRef": {
+      "additionalProperties": false,
+      "properties": {
+        "code_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Code Digest",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "params_digest": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Params Digest",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "code_digest",
+        "params_digest"
+      ],
+      "title": "TransformRef",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.candidate/v3.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "candidate.v3 (V08). The model is the validator; the exported JSON Schema is documentation and is\nweaker: it carries the field types and patterns but not the cross-field rules (a container without an\nimage, `mps` on linux, an environment that contradicts the execution target, duplicate plugin ids, a\nreserved case id are refused by the model only).",
+  "properties": {
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/ModelArtifactV2"
+      },
+      "minItems": 1,
+      "title": "Artifacts",
+      "type": "array"
+    },
+    "case": {
+      "pattern": "^[a-z][a-z0-9_]{0,30}[a-z0-9]$",
+      "title": "Case",
+      "type": "string"
+    },
+    "contracts": {
+      "additionalProperties": {
+        "pattern": "^sha256:[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "propertyNames": {
+        "enum": [
+          "business",
+          "data",
+          "experiment"
+        ]
+      },
+      "title": "Contracts",
+      "type": "object"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "data_manifest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Data Manifest",
+      "type": "string"
+    },
+    "environment": {
+      "$ref": "#/$defs/EnvironmentRefV3"
+    },
+    "execution": {
+      "$ref": "#/$defs/ExecutionTarget"
+    },
+    "git_head": {
+      "anyOf": [
+        {
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Git Head"
+    },
+    "inference_backend": {
+      "$ref": "#/$defs/InferenceBackend"
+    },
+    "inference_config": {
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9_.:\\-]{0,127}$": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "Inference Config",
+      "type": "object"
+    },
+    "input_schema": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Input Schema",
+      "type": "string"
+    },
+    "model_id": {
+      "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+      "title": "Model Id",
+      "type": "string"
+    },
+    "output_schema": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Output Schema",
+      "type": "string"
+    },
+    "pipeline": {
+      "$ref": "#/$defs/PipelineProvenance"
+    },
+    "plugins": {
+      "items": {
+        "$ref": "#/$defs/PluginRef"
+      },
+      "title": "Plugins",
+      "type": "array"
+    },
+    "run": {
+      "$ref": "#/$defs/RunRef"
+    },
+    "schema_version": {
+      "const": "factory.candidate/v3",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seed": {
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "source_snapshot": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Source Snapshot",
+      "type": "string"
+    },
+    "split_manifest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Split Manifest",
+      "type": "string"
+    },
+    "transforms": {
+      "items": {
+        "$ref": "#/$defs/TransformRef"
+      },
+      "title": "Transforms",
+      "type": "array"
+    },
+    "tuning": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CandidateTuningRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "uv_lock": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Uv Lock",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "case",
+    "model_id",
+    "source_snapshot",
+    "git_head",
+    "uv_lock",
+    "contracts",
+    "data_manifest",
+    "split_manifest",
+    "transforms",
+    "artifacts",
+    "input_schema",
+    "output_schema",
+    "run",
+    "environment",
+    "execution",
+    "plugins",
+    "inference_config",
+    "inference_backend",
+    "pipeline",
+    "seed",
+    "created_at"
+  ],
+  "title": "CandidateManifestV3",
+  "type": "object"
+}

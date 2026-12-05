@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from mlops_factory.contracts.base import (
     CaseId,
@@ -20,6 +20,7 @@ from mlops_factory.contracts.base import (
     NonEmptyStr,
     NonNegFloat,
     NonNegInt,
+    OpenCaseId,
     PosInt,
     RelPath,
     Role,
@@ -333,6 +334,175 @@ class CandidateManifestV2(FactoryModel):
         return data
 
 
+# --- candidate.v3 (V08, M17, ADR-0079, design 19 §4 and §7). A new version next to v1 and v2, which are
+# unchanged. v3 is candidate.v2 with:
+# - `case` an open id (`OpenCaseId`) instead of the closed six-case enumeration, so a case added later
+#   (V10) is expressible without editing an enumeration;
+# - `environment.device` widened to `cpu | mps | cuda` (`EnvironmentRefV3`);
+# - `execution`: where the candidate was produced (`local | container | remote`, os, arch, the container
+#   image pinned by its digest, the remote endpoint by id), checked against the recorded environment;
+# - `plugins`: the id, kind and distribution digest of every plugin the candidate depends on (the source
+#   snapshot does not cover site-packages, design 19 §4). Required, so "no plugin" is stated, not implied.
+# The types live in this module, not in a new one: the case packages pin the contracts modules their
+# predictors import (a new module would change the pinned import closure).
+
+DeviceKind = Literal["cpu", "mps", "cuda"]
+ExecutionKind = Literal["local", "container", "remote"]
+TargetOS = Literal["darwin", "linux"]
+TargetArch = Literal["arm64", "x86_64"]
+# `platform.machine()` spellings of each architecture (macOS says arm64, Linux aarch64; amd64 is x86_64)
+MACHINE_ARCH: dict[str, str] = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x86_64", "amd64": "x86_64"}
+# A plugin id and kind, mirrored from `mlops_factory.plugins.manifest` (`PluginId`, `PluginKind`): the
+# contracts package is the kernel layer and may not import plugins. A test compares the two.
+PLUGIN_ID_PATTERN = r"^[a-z][a-z0-9-]{1,62}[a-z0-9]$"
+PluginIdRef = Annotated[str, StringConstraints(pattern=PLUGIN_ID_PATTERN)]
+PluginKindRef = Literal["backend", "case", "storage", "compute", "agent"]
+# An OCI image name with an optional registry host[:port] and tag, without a digest: the digest is the
+# separate `ContainerImage.digest`, so the two can never disagree inside one string.
+IMAGE_REF_PATTERN = (
+    r"^[a-z0-9][a-z0-9._-]*(?::[0-9]{1,5})?(?:/[a-z0-9][a-z0-9._-]*)*(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?$"
+)
+ImageRef = Annotated[str, StringConstraints(pattern=IMAGE_REF_PATTERN, max_length=255)]
+# A remote endpoint is a name the operator configures, never an address or a credential: no ':', '.', '/',
+# '@' (so `host:port`, `user:secret`, an IP address or a URL cannot be written into a digested candidate).
+ENDPOINT_ID_PATTERN = r"^[a-z][a-z0-9-]{1,62}[a-z0-9]$"
+EndpointId = Annotated[str, StringConstraints(pattern=ENDPOINT_ID_PATTERN)]
+
+
+class ContainerImage(FactoryModel):
+    """A container image, pinned by its content digest (the tag in `ref` is informative only)."""
+
+    ref: ImageRef
+    digest: Digest
+
+
+class ExecutionTarget(FactoryModel):
+    """Where the run that produced the candidate executed (V09 container, V12 remote).
+
+    - `local`: this machine's interpreter; no image, no endpoint.
+    - `container`: a Linux container; the image is required and pinned by digest; no endpoint.
+    - `remote`: a remote compute endpoint, named by an id (`ENDPOINT_ID_PATTERN`: never an address, a URL
+      or a credential); the image is optional.
+    """
+
+    kind: ExecutionKind
+    os: TargetOS
+    arch: TargetArch
+    image: ContainerImage | None = None
+    endpoint_id: EndpointId | None = None
+
+    @model_validator(mode="after")
+    def _kind_fields(self) -> ExecutionTarget:
+        if self.kind == "local" and (self.image is not None or self.endpoint_id is not None):
+            raise ValueError("a local execution target has no image and no endpoint_id")
+        if self.kind == "container":
+            if self.image is None:
+                raise ValueError("a container execution target needs image (ref and digest)")
+            if self.endpoint_id is not None:
+                raise ValueError("a container execution target has no endpoint_id")
+            if self.os != "linux":
+                raise ValueError("a container execution target runs linux")
+        if self.kind == "remote" and self.endpoint_id is None:
+            raise ValueError("a remote execution target needs endpoint_id")
+        return self
+
+
+class EnvironmentRefV3(FactoryModel):
+    """`EnvironmentRef` with the device widened to cuda. A separate class: v1's schema bytes are pinned."""
+
+    python: NonEmptyStr
+    platform: NonEmptyStr
+    machine: NonEmptyStr
+    device: DeviceKind
+    packages: dict[NonEmptyStr, NonEmptyStr] = {}
+
+
+class PluginRef(FactoryModel):
+    """A plugin the candidate uses: id, kind and distribution digest (`factory.plugin-distribution/v1`)."""
+
+    id: PluginIdRef
+    kind: PluginKindRef
+    distribution_digest: Digest
+
+
+def platform_os(platform: str) -> str | None:
+    """The OS family of a `platform.platform()` string (`macOS-…`/`Darwin-…` or `Linux-…`), else None."""
+    head = platform.strip().casefold()
+    if head.startswith(("macos", "darwin")):
+        return "darwin"
+    if head.startswith("linux"):
+        return "linux"
+    return None
+
+
+class CandidateManifestV3(FactoryModel):
+    """candidate.v3 (V08). The model is the validator; the exported JSON Schema is documentation and is
+    weaker: it carries the field types and patterns but not the cross-field rules (a container without an
+    image, `mps` on linux, an environment that contradicts the execution target, duplicate plugin ids, a
+    reserved case id are refused by the model only)."""
+
+    schema_version: Literal["factory.candidate/v3"]
+    case: OpenCaseId
+    model_id: Identifier
+    source_snapshot: Digest
+    git_head: NonEmptyStr | None
+    uv_lock: Digest
+    contracts: dict[Literal["business", "data", "experiment"], Digest]
+    data_manifest: Digest
+    split_manifest: Digest
+    transforms: list[TransformRef]
+    artifacts: Annotated[list[ModelArtifactV2], Field(min_length=1)]
+    input_schema: Digest
+    output_schema: Digest
+    run: RunRef
+    environment: EnvironmentRefV3
+    execution: ExecutionTarget
+    plugins: list[PluginRef]
+    inference_config: dict[Identifier, Scalar]
+    inference_backend: InferenceBackend
+    pipeline: PipelineProvenance
+    tuning: CandidateTuningRef | None = None
+    seed: NonNegInt
+    created_at: UtcDateTime
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_dvc_lock(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "dvc_lock" in data:
+            raise ValueError("dvc_lock contradicts pipeline.engine 'temporal': candidate.v3 has no dvc_lock")
+        return data
+
+    @field_validator("plugins")
+    @classmethod
+    def _plugins_unique_sorted(cls, plugins: list[PluginRef]) -> list[PluginRef]:
+        # one entry per id (an id with two digests is a contradiction), kept in id order so the digest of
+        # the document does not depend on the order the writer listed them in
+        ids = [p.id for p in plugins]
+        dupes = sorted({i for i in ids if ids.count(i) > 1})
+        if dupes:
+            raise ValueError(f"plugin ids must be unique: {dupes}")
+        return sorted(plugins, key=lambda p: p.id)
+
+    @model_validator(mode="after")
+    def _environment_matches_execution(self) -> CandidateManifestV3:
+        env, target = self.environment, self.execution
+        arch = MACHINE_ARCH.get(env.machine.casefold())
+        if arch is None:
+            raise ValueError(f"environment.machine {env.machine!r} is not a known architecture")
+        if arch != target.arch:
+            raise ValueError(
+                f"environment.machine {env.machine!r} contradicts execution.arch {target.arch!r}"
+            )
+        os_family = platform_os(env.platform)
+        if os_family != target.os:
+            raise ValueError(f"environment.platform {env.platform!r} contradicts execution.os {target.os!r}")
+        if env.device == "mps" and target.os != "darwin":
+            raise ValueError("device 'mps' needs execution.os 'darwin'")
+        if env.device == "cuda" and target.os != "linux":
+            raise ValueError("device 'cuda' needs execution.os 'linux'")
+        return self
+
+
 class MetricResult(FactoryModel):
     name: Identifier
     value: float | None
@@ -492,3 +662,8 @@ MANIFEST_V2_MODELS: dict[str, type[FactoryModel]] = {
     "candidate_manifest_v2": CandidateManifestV2,
 }
 """Versions added in M7 (C03). Kept apart from MANIFEST_MODELS, which is the v1 set."""
+
+MANIFEST_V3_MODELS: dict[str, type[FactoryModel]] = {
+    "candidate_manifest_v3": CandidateManifestV3,
+}
+"""Versions added in M17 (V08). Kept apart from the v1 and the M7 sets."""

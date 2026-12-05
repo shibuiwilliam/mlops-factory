@@ -9,6 +9,9 @@
   expects one version rejects the other (`parse_candidate` etc. read either explicitly). Their
   schemas are exported into the same directory as v1's; the v1 files are byte-identical
   (`v1_guard` lists their digests).
+- candidate.v3 (V08, M17: open case id, device, execution target, plugins) is added the same way. A
+  reader names the versions it reads: `parse_candidate` still reads v1 and v2 only (its callers predate
+  v3) and refuses a v3 document before validating it; `parse_candidate_any` reads all three.
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ import importlib
 import json
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import yaml
 from pydantic import ValidationError
@@ -35,8 +38,10 @@ from mlops_factory.contracts.experiment_diff import tuning_problems
 from mlops_factory.contracts.manifests import (
     MANIFEST_MODELS,
     MANIFEST_V2_MODELS,
+    MANIFEST_V3_MODELS,
     CandidateManifest,
     CandidateManifestV2,
+    CandidateManifestV3,
     TrialSpec,
     TrialSpecV2,
 )
@@ -91,6 +96,7 @@ _ALL: dict[str, type[FactoryModel]] = {
     **CONTRACT_V2_MODELS,
     **MANIFEST_V2_MODELS,
     **PIPELINE_MODELS,
+    **MANIFEST_V3_MODELS,
 }
 for _model in _ALL.values():
     _version: str = _model.model_fields["schema_version"].annotation.__args__[0]  # type: ignore[union-attr]
@@ -151,18 +157,64 @@ def parse_document(data: Any, *, expect: type[FactoryModel] | None = None) -> Fa
     return doc
 
 
+def _version_of(model: type[FactoryModel]) -> str:
+    """The `schema_version` literal of a document model."""
+    (version,) = get_args(model.model_fields["schema_version"].annotation)
+    return str(version)
+
+
+def _family(version: str) -> str:
+    return version.rpartition("/")[0]
+
+
 def _parse_either(data: Any, v1: type[FactoryModel], v2: type[FactoryModel], what: str) -> FactoryModel:
     """Read a document of either version of `what` (by `schema_version`); no other model is accepted."""
+    return _parse_versions(data, (v1, v2), what)
+
+
+def _parse_versions(data: Any, models: tuple[type[FactoryModel], ...], what: str) -> FactoryModel:
+    """Read a document of one of `models` (chosen by `schema_version`); no other model is accepted.
+
+    A registered version of the same document (same name before `/`) that this reader does not read is
+    refused before validation, so a newer document never reaches a reader that would misread it."""
+    accepted = {_version_of(m) for m in models}
+    if isinstance(data, Mapping):
+        version = data.get("schema_version")
+        if (
+            isinstance(version, str)
+            and version not in accepted
+            and _family(version) in {_family(v) for v in accepted}
+            and model_for(version) is not None
+        ):
+            reads = ", ".join(sorted(accepted))
+            raise DocumentError(f"unknown schema_version for this reader: {version!r} (it reads {reads})")
     doc = parse_document(data)
-    if not isinstance(doc, v1 | v2) or type(doc) not in (v1, v2):
+    if type(doc) not in models:
         raise DocumentError(f"expected a {what} document, got {type(doc).__name__}")
     return doc
 
 
 def parse_candidate(data: Any) -> CandidateManifest | CandidateManifestV2:
-    """A candidate of version v1 (M5, with `dvc_lock`) or v2 (Temporal provenance and backend)."""
+    """A candidate of version v1 (M5, with `dvc_lock`) or v2 (Temporal provenance and backend).
+
+    A v3 candidate is refused (see `parse_candidate_any`): the callers of this reader handle v1 and v2."""
     doc = _parse_either(data, CandidateManifest, CandidateManifestV2, "candidate")
     assert isinstance(doc, CandidateManifest | CandidateManifestV2)
+    return doc
+
+
+CANDIDATE_MODELS: tuple[type[FactoryModel], ...] = (
+    CandidateManifest,
+    CandidateManifestV2,
+    CandidateManifestV3,
+)
+"""Every version of the candidate document, oldest first."""
+
+
+def parse_candidate_any(data: Any) -> CandidateManifest | CandidateManifestV2 | CandidateManifestV3:
+    """A candidate of any version: v1, v2, or v3 (V08: open case id, device, execution target, plugins)."""
+    doc = _parse_versions(data, CANDIDATE_MODELS, "candidate")
+    assert isinstance(doc, CandidateManifest | CandidateManifestV2 | CandidateManifestV3)
     return doc
 
 

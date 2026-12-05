@@ -49,6 +49,7 @@ from mlops_factory.contracts.registry import load_document
 from mlops_factory.evaluation.bundle import evaluator_files
 from mlops_factory.loops.experiment import searching
 from mlops_factory.loops.experiment.hypothesis import SCHEMA, ExperimentHypothesis
+from mlops_factory.testing import accepted_pins
 
 ROOT = Path(__file__).resolve().parents[2]
 P02_TEST = ROOT / "tests" / "unit" / "test_p02_layer_boundaries.py"
@@ -464,7 +465,14 @@ def test_p05_s1_the_pinned_set_is_the_one_the_keys_hash() -> None:
 def test_p05_s1_pinned_files_are_byte_identical_to_the_baseline() -> None:
     pinned = _pinned_paths()
     baseline = _baseline_blobs(pinned)
-    changed = sorted(p for p in pinned if p in baseline and _blob_id((ROOT / p).read_bytes()) != baseline[p])
+    # a change recorded with its exact digest as a human decision (M17) is not a change here
+    changed = sorted(
+        p
+        for p in pinned
+        if p in baseline
+        and _blob_id((ROOT / p).read_bytes()) != baseline[p]
+        and not accepted_pins.accepted(p, (ROOT / p).read_bytes())
+    )
     added = sorted(p for p in pinned if p not in baseline)
     removed = sorted(p for p in baseline if not (ROOT / p).is_file())
     assert not changed, f"pinned files changed since {BASELINE_COMMIT[:12]}: {changed}"

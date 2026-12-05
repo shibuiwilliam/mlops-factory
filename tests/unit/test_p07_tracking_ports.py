@@ -20,6 +20,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 import uuid
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -49,11 +50,13 @@ from mlops_factory.ports.errors import (
 )
 from mlops_factory.ports.registry import CANDIDATE_KEY_TAG
 from mlops_factory.ports.tracking import TRIAL_KEY_TAG, DatasetRef, TrackedRun, TrialUpdate
+from mlops_factory.testing import accepted_pins
 from mlops_factory.testing.kits.ports.conformance import (
     SUITES,
     ExperimentTrackerHarness,
     ModelRegistryHarness,
     NotApplicable,
+    fixture_work,
     run_check,
     run_suite,
 )
@@ -185,7 +188,9 @@ class FaultyCalls(BoundedCalls):
         if self._take("stall", op):
             return self._bounded_run(op, self._hold, timeout_s)
         if self._take("late", op):
-            fn(threading.Event())
+            t0 = time.monotonic()
+            fn(threading.Event())  # the fixture's work in the caller's thread: not the adapter's time
+            fixture_work(time.monotonic() - t0)
             return self._bounded_run(op, self._hold, timeout_s)
         if self._take("lose", op):
             fn(threading.Event())
@@ -846,5 +851,7 @@ def test_p07_s1_the_case_packages_and_the_pinned_tracking_module_are_not_edited(
     lock = hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest()
     if lock == "a61d9fdd0171f7e46304133c9ea88f482c4a50bfafe142b740d42a49dc1a8ac6":
         changed = [p for p in changed if p != "uv.lock"]
+    # the changes recorded with their exact digest as a human decision (M17)
+    changed = [p for p in changed if not accepted_pins.accepted(p, (ROOT / p).read_bytes())]
     assert not changed, f"P07 must not edit these files: {changed}"
     assert Path(mlflow_adapter.__file__).resolve() == ROOT / "src/mlops_factory/tracking/mlflow_adapter.py"

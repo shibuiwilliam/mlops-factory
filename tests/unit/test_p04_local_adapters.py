@@ -53,6 +53,7 @@ from mlops_factory.testing.kits.ports.conformance import (
     NotApplicable,
     ObjectStoreHarness,
     SecretProviderHarness,
+    fixture_work,
     object_digest,
     run_check,
     run_suite,
@@ -131,7 +132,9 @@ class FaultyCalls(BoundedCalls):
         if self._take("stall", op):
             return self._bounded_run(op, self._hold, timeout_s)
         if self._take("late", op):
-            fn(threading.Event())
+            t0 = time.monotonic()
+            fn(threading.Event())  # the fixture's work in the caller's thread: not the adapter's time
+            fixture_work(time.monotonic() - t0)
             return self._bounded_run(op, self._hold, timeout_s)
         if self._take("lose", op):
             fn(threading.Event())

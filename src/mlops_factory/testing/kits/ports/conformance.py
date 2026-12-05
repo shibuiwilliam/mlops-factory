@@ -245,11 +245,27 @@ def raises[E: BaseException](exc: type[E], fn: Callable[[], object], what: str) 
     raise AssertionError(f"{what}: returned, expected {exc.__name__}")
 
 
+_FIXTURE_WORK = threading.local()
+
+
+def fixture_work(seconds: float) -> None:
+    """Called by a harness that does an injected fault's work in the CALLER's thread before the adapter's
+    limit runs (a "late" answer applied synchronously, e.g. launching a stand-in worker): that time is the
+    fixture's, not the adapter's, and `times_out` leaves it out of the bound (T17 prep, 2026-12-05: a slot
+    start took over 0.5 s on a loaded machine before the adapter's 0.05 s limit even began).
+
+    Limit: the excused time is the applied operation itself, so the "late" check does not bound how long
+    the operation's own work takes; the "stalled" check and the held answer after it still fail an adapter
+    that ignores its limit (the `bounded=False` mutations)."""
+    _FIXTURE_WORK.seconds = getattr(_FIXTURE_WORK, "seconds", 0.0) + seconds
+
+
 def times_out(fn: Callable[[], object], what: str) -> None:
-    """`fn` must raise `PortTimeout` within `TIMEOUT_BOUND_S`."""
+    """`fn` must raise `PortTimeout` within `TIMEOUT_BOUND_S`, not counting `fixture_work`."""
+    _FIXTURE_WORK.seconds = 0.0
     t0 = time.monotonic()
     raises(PortTimeout, fn, what)
-    elapsed = time.monotonic() - t0
+    elapsed = time.monotonic() - t0 - _FIXTURE_WORK.seconds
     assert elapsed <= TIMEOUT_BOUND_S, f"{what}: timed out after {elapsed:.2f} s, bound {TIMEOUT_BOUND_S} s"
 
 

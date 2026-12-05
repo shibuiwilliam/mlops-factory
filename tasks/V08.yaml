@@ -6,7 +6,7 @@ milestone: M17
 depends_on:
 - V06
 - V07
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -43,5 +43,8 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05の依頼者の決定：M17の保護pathの変更を新しい版として承認。v1のfileと検査・評価基準・承認policy・予算上限の値・M5の証拠は変えない。stage cacheの無効化を受け入れる。holdoutの再固定・受入評価・M5の候補の扱いは行わない
+- 2026-12-05：新しい版は`factory.candidate/v3`だけ（caseの開いたID（予約語を拒む）・device・実行先（local／container／remote）・pluginの参照）。caseの契約・trial・runの新しい版はV10・V11で決める。v3はまだ受入・固定・配備の読み手が読まない（明示して拒む）。独立レビューで、remoteの`endpoint_id`が`host:port`や資格情報のような文字列を通した（名前の形に狭めた）
+- 2026-12-05：M17で固定のfileを変えるため、変更を承認した記録の表を保護path（`contracts/pins/accepted-changes.yaml`）に置き、byteの固定の検査（I10・I11・P05・P07・P08）は、表のdigestと完全に一致するときだけ変更を受け入れる（主sessionの統合。`tests/unit/test_accepted_pins.py`）。負荷で不安定だった口の適合試験の「遅れて答える」検査は、試験側が呼び出し元のthreadでした作業の時間を期限から除く
 evidence_refs:
 - tasks/evidence/V08.json

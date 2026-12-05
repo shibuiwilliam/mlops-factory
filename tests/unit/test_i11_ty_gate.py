@@ -50,6 +50,7 @@ from mlops_factory.loops.checks import (
 from mlops_factory.loops.dev import LoopConfig, run_loop
 from mlops_factory.loops.factory.taskset import FastCheckSpec
 from mlops_factory.loops.refusals import ENV_REFUSALS
+from mlops_factory.testing import accepted_pins
 from mlops_factory.testing.kits import loops as tk
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -475,7 +476,8 @@ def test_the_pinned_files_are_unchanged_except_the_lock() -> None:
     assert LOCK in pinned
     golden = i10.blobs_at(i10.PINNED_AT, pinned)
     changed = [p for p in pinned if golden[p] is None or _sha((ROOT / p).read_bytes()) != _sha(golden[p])]
-    assert changed == [LOCK]
+    # besides the lock, only the changes recorded with their exact digest as a human decision (M17)
+    assert [p for p in changed if not accepted_pins.accepted(p, (ROOT / p).read_bytes())] == [LOCK]
     assert _sha((ROOT / LOCK).read_bytes()) == LOCK_SHA256_AFTER_G15  # I11's lock plus G15's mcp
     assert set(I11_FILES).isdisjoint(pinned)
 

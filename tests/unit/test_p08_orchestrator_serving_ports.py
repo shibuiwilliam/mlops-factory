@@ -118,11 +118,13 @@ from mlops_factory.release.controller import ControllerConfig
 from mlops_factory.release.slots import ProcessLauncher, SlotBusy
 from mlops_factory.runtime import router as rt
 from mlops_factory.runtime.manifest import ROOT_ENV, read_slot, remove_slot, slot_path, write_slot
+from mlops_factory.testing import accepted_pins
 from mlops_factory.testing.kits.ports.conformance import (
     SUITES,
     NotApplicable,
     OrchestratorHarness,
     ServingTargetHarness,
+    fixture_work,
     run_check,
     run_suite,
 )
@@ -229,7 +231,9 @@ class FaultyCalls(BoundedCalls):
         if self._take("stall", op):
             return self._bounded_run(op, self._hold, timeout_s)
         if self._take("late", op):
-            fn(threading.Event())
+            t0 = time.monotonic()
+            fn(threading.Event())  # the fixture's work in the caller's thread: not the adapter's time
+            fixture_work(time.monotonic() - t0)
             return self._bounded_run(op, self._hold, timeout_s)
         if self._take("lose", op):
             fn(threading.Event())
@@ -1547,6 +1551,8 @@ def test_p08_s1_the_pinned_files_are_not_edited() -> None:
     lock = hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest()
     if lock == "a61d9fdd0171f7e46304133c9ea88f482c4a50bfafe142b740d42a49dc1a8ac6":
         changed = [p for p in changed if p != "uv.lock"]
+    # the changes recorded with their exact digest as a human decision (M17)
+    changed = [p for p in changed if not accepted_pins.accepted(p, (ROOT / p).read_bytes())]
     assert not changed, f"P08 must not edit these files: {changed}"
     # the slot path the adapter reads is today's
     assert slot_path(FactoryPaths(ROOT), "fraud", 8101).name == "fraud-8101.json"

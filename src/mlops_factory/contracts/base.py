@@ -27,6 +27,38 @@ from mlops_factory.canonical import digest_json
 
 CaseId = Literal["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"]
 CASES: tuple[str, ...] = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+OPEN_CASE_ID_PATTERN = r"^[a-z][a-z0-9_]{0,30}[a-z0-9]$"
+RESERVED_CASE_IDS: frozenset[str] = frozenset(
+    {
+        # Python keywords and soft keywords of 3.12 that fit the pattern (a case id names a module
+        # `cases/<case>`; a test checks this set covers `keyword.kwlist` and `keyword.softkwlist`)
+        *("and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif"),
+        *("else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda"),
+        *("nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"),
+        *("case", "match", "type"),
+        # fixed names written beside per-case directories: `<drift>/html`, `<case-runs>/replay`, and the
+        # report roots of `.factory/reports/` (batch, bench, eda, evaluation, experiment, quick)
+        *("html", "replay", "batch", "bench", "eda", "evaluation", "experiment", "quick"),
+        # names that read as a shared or test location rather than a case
+        *("common", "shared", "test", "tests"),
+    }
+)
+
+
+def _open_case_id(value: str) -> str:
+    if value in RESERVED_CASE_IDS:
+        raise ValueError(f"{value!r} is a reserved name, not a case id")
+    return value
+
+
+OpenCaseId = Annotated[str, StringConstraints(pattern=OPEN_CASE_ID_PATTERN), AfterValidator(_open_case_id)]
+"""A case id of the versions added in M17 (V08): any lowercase name of 2..32 characters (letters, digits,
+`_`; starts with a letter, ends with a letter or digit) that is not in `RESERVED_CASE_IDS`, so a case added
+later (V10) is expressible without editing an enumeration. It is a subset of `Identifier`, a Python
+identifier and a safe directory name; the six cases of `CASES` all match. The reserved names are checked by
+the model only (a JSON Schema shows the pattern). Documents of v1 (and the M7 v2 versions) keep the closed
+`CaseId`."""
+
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_.:\-]{0,127}$")]

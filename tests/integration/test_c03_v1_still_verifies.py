@@ -5,6 +5,10 @@ real `.factory/`) still verifies as v1, through the library and through `factory
 a tampered bundle still fails; a v2 candidate in the same store is not read as v1. The v1 artifacts
 (schemas, case contracts, history, policy) match the committed digest list, and the v1 schemas are
 byte-identical to what the models export today.
+
+V08-S1 (M17) adds candidate.v3 next to them: the same v1 checks hold with v3 registered, a v3 candidate in
+the store is verified neither as v1 nor as v2, and v1 documents read through the v3-aware reader keep
+their type, digest and bytes.
 """
 
 from __future__ import annotations
@@ -25,11 +29,13 @@ from mlops_factory.canonical import canonical_bytes, digest_bytes
 from mlops_factory.cli.main import app
 from mlops_factory.contracts.base import CASES
 from mlops_factory.contracts.contracts import EvaluationContract, ExperimentContract
-from mlops_factory.contracts.manifests import CandidateManifest, CandidateManifestV2
+from mlops_factory.contracts.manifests import CandidateManifest, CandidateManifestV2, CandidateManifestV3
 from mlops_factory.contracts.registry import (
+    DocumentError,
     export_schemas,
     load_document,
     parse_candidate,
+    parse_candidate_any,
     parse_document,
 )
 from mlops_factory.contracts.v1_guard import (
@@ -160,6 +166,69 @@ def test_a_v2_candidate_in_the_store_is_not_verified_as_v1(
     assert load_candidate(toy.paths, fc.digest) == fc.manifest
 
 
+def _v3_from(fc: FrozenCandidate) -> dict[str, Any]:
+    """A candidate.v3 document built from a frozen v1 candidate (a seventh case, a container, a plugin)."""
+    doc = copy.deepcopy(fc.manifest.model_dump(mode="json"))
+    d = "sha256:" + "6" * 64
+    doc["schema_version"] = "factory.candidate/v3"
+    del doc["dvc_lock"]
+    doc["case"] = "churn_risk"
+    doc["inference_backend"] = {
+        "kind": "legacy",
+        "library": "mlops_factory",
+        "version": "0",
+        "format": "legacy",
+    }
+    doc["pipeline"] = {
+        "engine": "temporal",
+        "workflow_id": "wf-1",
+        "stage_cache_keys": {"train": d},
+        "code_digest": d,
+    }
+    doc["environment"] = {"python": "3.12.9", "platform": "Linux-6.8", "machine": "aarch64", "device": "cpu"}
+    doc["execution"] = {
+        "kind": "container",
+        "os": "linux",
+        "arch": "arm64",
+        "image": {"ref": "ghcr.io/example/runner:1", "digest": d},
+    }
+    doc["plugins"] = [{"id": "churn-case", "kind": "case", "distribution_digest": d}]
+    return doc
+
+
+def test_a_v3_candidate_in_the_store_is_verified_neither_as_v1_nor_as_v2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    toy = build_toy_project(tmp_path)
+    fc = freeze(toy.paths, toy.inputs, toy.tracking)
+    v3 = parse_candidate_any(_v3_from(fc))
+    assert type(v3) is CandidateManifestV3 and v3.case == "churn_risk"
+    with pytest.raises(DocumentError, match="for this reader"):
+        parse_candidate(_v3_from(fc))  # the v1/v2 reader refuses it before validating
+    v3_digest = DocStore.for_paths(toy.paths).put(v3)
+    assert v3_digest != fc.digest
+
+    check = verify_candidate(toy.paths, v3_digest)
+    assert not check.ok and any("CandidateManifestV3" in p for p in check.problems)
+    code, out = _cli_verify(toy, v3_digest, monkeypatch)
+    assert code != 0 and out["ok"] is False
+    # the v1 candidate next to it is untouched
+    assert verify_candidate(toy.paths, fc.digest).ok
+    assert load_candidate(toy.paths, fc.digest) == fc.manifest
+
+
+def test_v1_candidates_read_through_the_v3_aware_reader_are_unchanged(
+    frozen: tuple[ToyProject, list[FrozenCandidate]],
+) -> None:
+    toy, candidates = frozen
+    for fc in candidates:
+        raw = (object_dir(toy.paths.objects, fc.object_digest) / "candidate.json").read_bytes()
+        doc = parse_candidate_any(json.loads(raw))
+        assert type(doc) is CandidateManifest
+        assert doc.content_digest() == fc.digest and canonical_bytes(doc) == raw
+        assert doc == parse_candidate(json.loads(raw))
+
+
 # Content digests of v1 documents built from fixed examples. They were computed before any v2
 # model existed; a change here means a v1 document no longer serializes the way it did.
 V1_GOLDEN = {
@@ -203,7 +272,7 @@ def test_only_v2_files_may_be_added_next_to_v1() -> None:
     added = set(scan_v1_files(ROOT)) - set(load_v1_digests())
     allowed = {f"contracts/cases/{c}/experiment.v2.yaml" for c in CASES} | {
         f"contracts/schemas/v1/{n}.schema.json"
-        for n in ("candidate.v2", "trial.v2", "contract.experiment.v2", "pipeline.spec.v1")
+        for n in ("candidate.v2", "trial.v2", "contract.experiment.v2", "pipeline.spec.v1", "candidate.v3")
     }
     assert added <= allowed, sorted(added - allowed)
 
