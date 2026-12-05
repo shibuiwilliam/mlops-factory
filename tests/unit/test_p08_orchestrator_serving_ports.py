@@ -413,21 +413,27 @@ def toy_worker(temporal: str) -> Iterator[WorkerThread]:
 
 
 class _CountStarts(Interceptor):
-    """Counts the runs the server says it started (distinct workflow and run ids of `start_workflow`)."""
+    """Counts the runs the server says it started (distinct workflow and run ids of `start_workflow`), and
+    records every workflow id a start was SENT for: a start whose response never arrived (the adapter's own
+    deadline cancelled it on a loaded machine, T15 2026-12-05) may still have started a run on the server,
+    which `OrchestratorH.effects` then reads from the server."""
 
-    def __init__(self, runs: set[tuple[str, str | None]]) -> None:
+    def __init__(self, runs: set[tuple[str, str | None]], sent: set[str]) -> None:
         self.runs = runs
+        self.sent = sent
 
     def intercept_client(self, next: OutboundInterceptor) -> OutboundInterceptor:
-        return _StartOut(next, self.runs)
+        return _StartOut(next, self.runs, self.sent)
 
 
 class _StartOut(OutboundInterceptor):
-    def __init__(self, next: OutboundInterceptor, runs: set[tuple[str, str | None]]) -> None:
+    def __init__(self, next: OutboundInterceptor, runs: set[tuple[str, str | None]], sent: set[str]) -> None:
         super().__init__(next)
         self._runs = runs
+        self._sent = sent
 
     async def start_workflow(self, input: StartWorkflowInput) -> WorkflowHandle[Any, Any]:
+        self._sent.add(input.id)
         handle = await super().start_workflow(input)
         self._runs.add((handle.id, handle.result_run_id))
         return handle
@@ -451,13 +457,16 @@ class OrchestratorH(_Hooks):
         self.paths = FactoryPaths(root)
         self.prefix = f"h{os.getpid()}-{next(_PREFIXES)}-{secrets.token_hex(3)}-"
         self.runs: set[tuple[str, str | None]] = set()
+        self.sent: set[str] = set()
         self.calls = FaultyCalls(bounded=bounded)
         self._adapter = adapter
         self._port = self._new()
 
     async def _connect(self, address: str) -> Client:
         return await Client.connect(
-            address, data_converter=guarded_data_converter(), interceptors=[_CountStarts(self.runs)]
+            address,
+            data_converter=guarded_data_converter(),
+            interceptors=[_CountStarts(self.runs, self.sent)],
         )
 
     def _new(self) -> LocalOrchestrator:
@@ -478,7 +487,25 @@ class OrchestratorH(_Hooks):
         self._port = self._new()  # a new adapter (nothing in memory) over the same server
 
     def effects(self, kind: str) -> int:
-        return len(self.runs) if kind == "run" else 0
+        """The runs started: those whose start answered, plus the run the server holds for every workflow id
+        a start was sent for (its answer may have been cut off). A second run of one id is still counted."""
+        if kind != "run":
+            return 0
+
+        async def held() -> set[tuple[str, str | None]]:
+            client = await Client.connect(self.address, data_converter=guarded_data_converter())
+            found: set[tuple[str, str | None]] = set()
+            for wid in sorted(self.sent):
+                try:
+                    desc = await client.get_workflow_handle(wid).describe()
+                except RPCError as exc:
+                    if exc.status != RPCStatusCode.NOT_FOUND:
+                        raise
+                    continue
+                found.add((wid, desc.run_id))
+            return found
+
+        return len(self.runs | asyncio.run(held()))
 
     def _signal(self, run_id: str, name: str, arg: Any) -> None:
         async def go() -> None:
@@ -1072,7 +1099,14 @@ def test_p08_s1_a_slot_held_by_something_not_ours_is_refused_and_left_alone(
     h.corrupt_candidate(_digest("c2"))
     failed = h.port.start(SlotSpec(case="fraud", slot="green", candidate=_digest("c2")), timeout_s=LONG)
     assert failed.state == "failed" and not h.port.ready("fraud", "green", timeout_s=1.0)
-    assert h.port.find("fraud", "green", timeout_s=LONG) in (None, failed)
+    found = h.port.find("fraud", "green", timeout_s=LONG)
+    if found is not None and found.state == "not_owned":
+        # the free port picked for green was taken by another process of the parallel run after the failed
+        # start (T15, 2026-12-05): a correct answer about something not ours, only if something listens there
+        with socket.create_connection(("127.0.0.1", h.slot_ports["green"]), timeout=5):
+            pass
+    else:
+        assert found in (None, failed)
 
 
 def test_p08_s1_the_default_ports_are_the_release_controllers() -> None:
