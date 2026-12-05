@@ -1,0 +1,114 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V09",
+  "kind": "verify",
+  "task_spec_digest": "sha256:d6b6ef7563807c00d1ed323ade47474ca1b1d13591c39253562d5e1848585970",
+  "source_digest": "sha256:c0b848e9f41a4473e6065d4a9c8af4347eeab8093eab7f6c5051814b7fdb2544",
+  "verified_digest": "sha256:f56c0824a0dde1e952e94b55c675e1bfad64f620db883ad2cf2e9d515395429e",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:28426d139ebc4898135c1800cc641e66d79c7a46d2b4b3a69431d35e8930acfa",
+  "git_head": "c9fa4dc841cf67fe3ec2e37ac7b0094ee3eeb83c",
+  "git_dirty": true,
+  "started_at": "2026-12-05T08:01:15.478596Z",
+  "ended_at": "2026-12-05T08:02:31.582604Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v09_environment_facts.py",
+        "tests/integration/test_v09_container_runner.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp11o16qid/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2.21,
+      "log_ref": ".factory/evidence/V09/logs/20261205T080115478596-64e622b2-0-pytest.log"
+    },
+    {
+      "name": "pytest (isolated)",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "isolated",
+        "-n",
+        "1",
+        "tests/integration/test_v09_container_runner.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp11o16qid/report-1.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 72.522,
+      "log_ref": ".factory/evidence/V09/logs/20261205T080115478596-64e622b2-1-pytest-isolated-.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V09-S1",
+      "status": "pass",
+      "tests_matched": 11,
+      "tests_passed": 11,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V09-S2",
+      "status": "pass",
+      "tests_matched": 51,
+      "tests_passed": 51,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V08": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 75.806,
+    "cpu_seconds": 53.673,
+    "tests": 62.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v09_environment_facts.py",
+        "tests/integration/test_v09_container_runner.py"
+      ],
+      "run": [
+        "tests/unit/test_v09_environment_facts.py",
+        "tests/integration/test_v09_container_runner.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    },
+    {
+      "command": "pytest (isolated)",
+      "requested": [
+        "tests/integration/test_v09_container_runner.py"
+      ],
+      "run": [
+        "tests/integration/test_v09_container_runner.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V09/verify-20261205T080231582604Z-74b62a53.json",
+  "bookkeeping_changed_after_verify": []
+}

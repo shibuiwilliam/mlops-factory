@@ -37,8 +37,16 @@ import pyarrow as pa
 from .snapshot import LedgerSnapshot
 
 CHUNK = 20_000
-CASES_RE = "anomaly|fraud|forecast|recommendation|vision|nlp"
-REPLAY_KEY = re.compile(rf"rp-({CASES_RE})-[0-9a-f]{{20}}")
+# The replay marker `rp-<case>-<20 hex>`, recognised by its SHAPE (V10): the case part is any word of the
+# shape of a case id (`contracts.base.OPEN_CASE_ID_PATTERN`, copied here and bound by a test; a case id has
+# no `-`, so the part is unambiguous). Not by the case registry: registration is per process, and a key must
+# be classified the same way in every process that reads the ledger. For the six built-in cases this is the
+# classification of the earlier six-name pattern; a key whose word is not a built-in case (`rp-html-...`) now
+# counts too (F01's replay driver writes `rp-` keys only for the case it replays; a client's key of this shape
+# counted as a replay before as well, for the six words). Not imported from `contracts`: that edge would join
+# the package import cycle (P02).
+CASE_ID_SHAPE = r"[a-z][a-z0-9_]{0,30}[a-z0-9]"
+REPLAY_KEY = re.compile(rf"rp-({CASE_ID_SHAPE})-[0-9a-f]{{20}}")
 
 SPECS: dict[str, dict[str, str]] = {
     "route_requests": {

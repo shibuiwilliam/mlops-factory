@@ -14,6 +14,7 @@ from typing import Any
 import yaml
 
 from mlops_factory.canonical import digest_bytes, digest_file, digest_json
+from mlops_factory.contracts.case_descriptors import REGISTRY
 from mlops_factory.contracts.manifests import DataManifest, FileEntry, SourceRef
 from mlops_factory.data import fraud_generator as fg
 from mlops_factory.data.fetch import (
@@ -26,14 +27,9 @@ from mlops_factory.data.fetch import (
 )
 from mlops_factory.paths import FactoryPaths
 
-CASE_ASSETS: dict[str, list[str]] = {
-    "anomaly": ["ai4i2020"],
-    "fraud": ["fraud-transactions-v1"],
-    "forecast": ["bike-sharing"],
-    "recommendation": ["online-retail"],
-    "vision": ["fashion-mnist", "model:mobilenetv3_small_100"],
-    "nlp": ["sms-spam", "model:all-MiniLM-L6-v2"],
-}
+# what `factory fetch` gets for each built-in case, from the case descriptors (V10); a plugin case has no data
+# the factory fetches
+CASE_ASSETS: dict[str, list[str]] = {d.id: list(d.source_assets) for d in REGISTRY.builtins()}
 FORBIDDEN_WEIGHT_SUFFIXES = (".bin", ".pt", ".pth", ".pkl", ".h5", ".msgpack", ".onnx", ".ot", ".py")
 
 

@@ -11,6 +11,8 @@ adapters, at today's locations:
 | DataSource | `LocalDataSource` | `data.fetch.fetch_asset`, `assets/assets.yaml` and its lock |
 | SecretProvider | `LocalSecretProvider` | `FactoryPaths.operator / "secrets"` |
 | ComputeRunner | `LocalComputeRunner` | `control/executor.py`, the ledger, `operations.registry` (P06) |
+| ComputeRunner (`kind: remote`) | `RemoteComputeRunner` | a remote HTTP JSON service, by the settings (V12) |
+| ComputeRunner (`kind: container`) | `ContainerComputeRunner` | this Mac's Docker, a pinned image (V09) |
 | ExperimentTracker | `LocalExperimentTracker` | `tracking/mlflow_adapter.py`, `FactoryPaths.mlflow` (P07) |
 | ModelRegistry | `LocalModelRegistry` | the MLflow registry of `tracking/mlflow_adapter.py` (P07) |
 | Orchestrator | `LocalOrchestrator` | the case pipeline workflow on the project's Temporal dev server (P08) |
@@ -32,6 +34,13 @@ with `kind: local`, it is today's `LocalObjectStore` (no change). The file is in
 it decides where the factory's objects (and so its models and data) are copied: a person writes it, the
 agent's file tools are refused under `.factory/`, and it holds secret *names* only (the values come from the
 SecretProvider at each operation, purpose `object_store`). The S3 module is imported only when it is chosen.
+
+The ComputeRunner may be a remote HTTP JSON service (`adapters.remote.compute.RemoteComputeRunner`, V12) when
+the operator's settings file `.factory/operator/compute_runner.yaml` (or an explicit `settings` document) says
+`kind: remote`; without it, or with `kind: local`, it is today's `LocalComputeRunner` (no change). The remote
+is an executor only: the ledger, the budget, the kill switch and the permits stay local, and only the
+operations the settings list run there. Its bearer token is read by secret name (purpose `remote_compute`).
+The remote module is imported only when it is chosen.
 """
 
 from __future__ import annotations
@@ -70,19 +79,32 @@ from mlops_factory.ports.serving import ServingTarget
 from mlops_factory.ports.tracking import ExperimentTracker
 
 if TYPE_CHECKING:
+    from mlops_factory.adapters.remote.transport import Transport as RemoteTransport
     from mlops_factory.adapters.s3.object_store import Transport
 
 OBJECT_STORE_SETTINGS = "object_store.yaml"  # below FactoryPaths.operator
 OBJECT_STORE_SCHEMA = "factory.object-store/v1"
+COMPUTE_RUNNER_SETTINGS = "compute_runner.yaml"  # below FactoryPaths.operator
+COMPUTE_RUNNER_SCHEMA = "factory.compute-runner/v1"
 _MAX_SETTINGS_BYTES = 64 * 1024
 
 
 def _object_store_settings(paths: FactoryPaths) -> Mapping[str, Any] | None:
-    """The operator's settings document, or None when there is none. The file must be a regular file, the
-    user's own, and not writable by group or others (it chooses where objects are copied)."""
-    path = paths.operator / OBJECT_STORE_SETTINGS
+    """The operator's object store settings (it chooses where objects are copied), or None."""
+    return _operator_settings(paths, OBJECT_STORE_SETTINGS, "object store")
+
+
+def _compute_runner_settings(paths: FactoryPaths) -> Mapping[str, Any] | None:
+    """The operator's compute runner settings (it chooses where jobs run), or None."""
+    return _operator_settings(paths, COMPUTE_RUNNER_SETTINGS, "compute runner")
+
+
+def _operator_settings(paths: FactoryPaths, name: str, what: str) -> Mapping[str, Any] | None:
+    """An operator's settings document, or None when there is none. The file must be a regular file, the
+    user's own, and not writable by group or others."""
+    path = paths.operator / name
     refused = (
-        f"{path}: the object store settings must be a regular file of the user's own (not a link), not "
+        f"{path}: the {what} settings must be a regular file of the user's own (not a link), not "
         "writable by group or others"
     )
     try:  # opened without following a link, and checked on the opened file (no swap between check and read)
@@ -99,7 +121,7 @@ def _object_store_settings(paths: FactoryPaths) -> Mapping[str, Any] | None:
             raise ValueError(refused)
         raw = handle.read(_MAX_SETTINGS_BYTES + 1)
     if len(raw) > _MAX_SETTINGS_BYTES:
-        raise ValueError(f"{path}: the object store settings are larger than {_MAX_SETTINGS_BYTES} bytes")
+        raise ValueError(f"{path}: the {what} settings are larger than {_MAX_SETTINGS_BYTES} bytes")
     doc: object = None
     parsed = True
     try:
@@ -108,21 +130,47 @@ def _object_store_settings(paths: FactoryPaths) -> Mapping[str, Any] | None:
         parsed = False
     del raw
     if not parsed:
-        raise ValueError(f"{path}: the object store settings are not YAML")
+        raise ValueError(f"{path}: the {what} settings are not YAML")
     if not isinstance(doc, Mapping):
-        raise ValueError(f"{path}: the object store settings are not a mapping")
+        raise ValueError(f"{path}: the {what} settings are not a mapping")
     return doc
 
 
 def _settings_problem(exc: ValidationError) -> str:
     """The fields that failed and why, without the values given (a value pasted by mistake may be a
-    secret). A `value_error` is the S3 settings' own rule, whose message names the field, never the value."""
+    secret). A `value_error` is the settings' own rule (S3, remote compute), whose message names the field,
+    never the value."""
     out = []
     for e in exc.errors():
         where = ".".join(str(p) for p in e["loc"])
         what = str(e["msg"]).removeprefix("Value error, ") if e["type"] == "value_error" else e["type"]
         out.append(f"{where}: {what}" if where else what)
     return "; ".join(out)
+
+
+def _container_runner(paths: FactoryPaths, doc: Mapping[str, Any]) -> ComputeRunner:
+    """`kind: container` (V09): the listed registered operations run in containers of the pinned image on this
+    Mac's Docker (linux/arm64); the ledger, the budget and the kill switch stay local, as for `local`."""
+    from mlops_factory.adapters.container.compute import ContainerComputeRunner, ContainerSettings
+
+    problem: str | None = None
+    container: ContainerSettings | None = None
+    try:
+        container = ContainerSettings.model_validate(dict(doc))
+    except ValidationError as exc:
+        problem = _settings_problem(exc)
+    # raised outside the handler: the validation error (which quotes the input) is neither chained nor kept
+    if problem is not None or container is None:
+        raise ValueError(f"compute runner settings: {problem}")
+    operations = registry()
+    unknown = [name for name in container.operations if name not in operations]
+    if unknown:
+        raise ValueError(
+            f"compute runner settings: operations: {len(unknown)} name(s) are not registered operations"
+        )
+    return ContainerComputeRunner.from_settings(
+        paths, container, {n: operations[n] for n in container.operations}
+    )
 
 
 def object_store(
@@ -187,10 +235,61 @@ def secret_provider(paths: FactoryPaths) -> SecretProvider:
     return LocalSecretProvider(paths.operator / SECRETS_DIR)
 
 
-def compute_runner(paths: FactoryPaths) -> ComputeRunner:
-    """The project's local runner of ledger jobs: today's `Executor` (process group, limits, token, ledger
-    transitions), the ledger's kill switch, and the registered production operations."""
-    return LocalComputeRunner(paths, registry())
+def compute_runner(
+    paths: FactoryPaths,
+    settings: Mapping[str, Any] | None = None,
+    *,
+    transport: RemoteTransport | None = None,
+) -> ComputeRunner:
+    """The project's runner of ledger jobs: `settings` (the document), else the operator's
+    `.factory/operator/compute_runner.yaml`, else today's local runner.
+
+    `kind: local` is today's `Executor` (process group, limits, token, ledger transitions), the ledger's kill
+    switch, and the registered production operations. `kind: remote` is a `RemoteComputeRunner` that sends the
+    listed registered operations to a remote HTTP JSON service; the ledger, the budget, the kill switch and
+    the permits stay local, and its bearer token is read through `secret_provider(paths)` at each operation.
+    `kind: container` (V09) runs the listed registered operations in containers of the pinned image on this
+    Mac's Docker, with the ledger, the budget and the kill switch local.
+    `transport` replaces the real HTTP transport (tests pass an in-memory one; the product passes none)."""
+    doc = settings if settings is not None else _compute_runner_settings(paths)
+    if doc is None:
+        return LocalComputeRunner(paths, registry())
+    kind = doc.get("kind")
+    if doc.get("schema_version") != COMPUTE_RUNNER_SCHEMA:
+        raise ValueError(f"compute runner settings: schema_version must be {COMPUTE_RUNNER_SCHEMA}")
+    if kind == "local":
+        if set(doc) - {"schema_version", "kind"}:
+            raise ValueError("compute runner settings: kind local takes no other field")
+        return LocalComputeRunner(paths, registry())
+    if kind == "container":
+        return _container_runner(paths, doc)
+    if kind != "remote":
+        raise ValueError("compute runner settings: kind must be local, container or remote")
+    from mlops_factory.adapters.remote.compute import RemoteComputeRunner, RemoteSettings, secret_token
+
+    problem = None
+    remote: RemoteSettings | None = None
+    try:
+        remote = RemoteSettings.model_validate(dict(doc))
+    except ValidationError as exc:
+        problem = _settings_problem(exc)
+    # raised outside the handler: the validation error (which quotes the input) is neither chained nor kept
+    # as the context
+    if problem is not None or remote is None:
+        raise ValueError(f"compute runner settings: {problem}")
+    operations = registry()
+    unknown = [name for name in remote.operations if name not in operations]
+    if unknown:
+        raise ValueError(
+            f"compute runner settings: operations: {len(unknown)} name(s) are not registered operations"
+        )
+    return RemoteComputeRunner.from_settings(
+        paths,
+        remote,
+        {name: operations[name] for name in remote.operations},
+        secret_token(secret_provider(paths), remote.credentials.token),
+        transport=transport,
+    )
 
 
 def mlflow_store(paths: FactoryPaths, *, server: bool = True, tracking_uri: str | None = None) -> MlflowStore:

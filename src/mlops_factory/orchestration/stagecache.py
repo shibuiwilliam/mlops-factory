@@ -2,9 +2,19 @@
 
 Key = digest of {C03's `stage_cache_key` (code digests, declared params, input digests; upstream outputs
 included, so content-addressed reuse works the way DVC's did), the stage's DECLARED OUTPUT SET, and the
-numerics environment (Python version, `.python-version`, the profile's thread caps)}. `uv.lock` is a code
-dependency of every stage, so it is part of the key too. A run outside this machine would add its runner's
-environment digest (`env_digest`, P06, design only); a local key has no such field and is unchanged.
+numerics environment (Python version, `.python-version`, the profile's thread caps, and since V09 the
+operating system and architecture of this machine)}. `uv.lock` is a code dependency of every stage, so it is
+part of the key too. A run outside this machine (a container, V09; a remote endpoint, V12) adds its runner's
+environment digest (`env_digest`, `environment_digest(target)`: kind, OS, architecture, the image's content
+digest, the endpoint id); a local key has no such field.
+
+V09 (key schema v3; every earlier stage cache record misses with `key_changed`, accepted): the environment
+facts gained `os` and `arch` (`platform.system()` and `platform.machine()`, normalised: "darwin"/"linux",
+"arm64"/"x86_64"), so a record made on macOS never matches a key computed on Linux, or on another
+architecture. A container run's key also carries the digest of its execution target, which names the image
+by its content digest, so a record from a local run, from a container, or from another image never matches.
+`orchestration.ledger.code_digest_of` digests the same facts, so V09 also changed every workflow's code
+digest: each case's current request turned stale and its workflow id changed (accepted with the invalidation).
 
 Records live at `.factory/work/<case>/.stage-cache/<stage>.json`:
 
@@ -47,6 +57,7 @@ import psutil
 
 from mlops_factory.canonical import digest_file, digest_json, is_digest
 from mlops_factory.contracts.base import _rel_path as rel_path
+from mlops_factory.contracts.manifests import MACHINE_ARCH, ExecutionTarget
 from mlops_factory.contracts.pipeline_spec import (
     PipelineSpec,
     PipelineSpecError,
@@ -57,8 +68,9 @@ from mlops_factory.orchestration.spec import normalise_params
 from mlops_factory.paths import FactoryPaths
 
 CACHE_SCHEMA = "factory.stage-cache/v1"
-KEY_SCHEMA = "factory.stage-cache.key/v2"
-REMOTE_ENV_FIELD = "runner_environment"  # only in the key of a run outside this machine (P06, design only)
+KEY_SCHEMA = "factory.stage-cache.key/v3"  # v3 (V09): the environment facts name the OS and architecture
+REMOTE_ENV_FIELD = "runner_environment"  # only in the key of a run outside this machine (P06; V09, V12)
+ENVIRONMENT_SCHEMA = "factory.execution-environment/v1"
 CACHE_DIR = ".stage-cache"
 TOKEN_ENV = "FACTORY_JOB_TOKEN"  # noqa: S105 - the env var name the executor puts the job token in
 _NAME = re.compile(r"^[a-z0-9][a-z0-9_\-]{0,63}$")
@@ -201,6 +213,34 @@ def processes_with_token(token: str | None) -> list[psutil.Process]:
     return found
 
 
+def host_platform() -> dict[str, str]:
+    """This machine's operating system and architecture, in the spelling of `ExecutionTarget`
+    (`platform.machine()` says arm64 on macOS and aarch64 on Linux for the same architecture). An unknown
+    value is kept as it is (lower case), so it still separates keys."""
+    system = platform.system().lower()
+    machine = platform.machine().lower()
+    return {"os": system, "arch": MACHINE_ARCH.get(machine, machine)}
+
+
+def environment_digest(target: ExecutionTarget) -> str:
+    """The digest of the environment a run outside this machine executes in: its kind, OS, architecture, the
+    image's CONTENT digest (the tag in `image.ref` is informative only and is left out, so one image under
+    two tags is one environment) and the endpoint id. A local target has none: its environment is the facts
+    of `StageCache.environment_facts`."""
+    if target.kind == "local":
+        raise StageCacheError("a local run has no runner environment digest; its facts are in the key")
+    return digest_json(
+        {
+            "schema": ENVIRONMENT_SCHEMA,
+            "kind": target.kind,
+            "os": target.os,
+            "arch": target.arch,
+            "image": target.image.digest if target.image is not None else None,
+            "endpoint_id": target.endpoint_id,
+        }
+    )
+
+
 class StageCache:
     def __init__(self, root: Path, case: str) -> None:
         self.root = root
@@ -224,13 +264,15 @@ class StageCache:
     # ------------------------------------------------------------------ key
 
     def environment_facts(self, threads: Mapping[str, str] | None = None) -> dict[str, Any]:
-        """What changes numerics without changing a file: interpreter, `.python-version`, thread caps."""
+        """What changes numerics without changing a file: interpreter, `.python-version`, thread caps, and
+        this machine's operating system and architecture (V09)."""
         pv = self.root / ".python-version"
         return {
             "python": platform.python_version(),
             "implementation": platform.python_implementation(),
             "python_version_file": digest_file(pv) if pv.is_file() else None,
             "threads": dict(sorted((threads or {}).items())),
+            **host_platform(),
         }
 
     def key(
@@ -245,10 +287,10 @@ class StageCache:
         """The cache key of `stage`: C03's key over files, params and inputs read from the project tree,
         bound to the declared output set and the numerics environment.
 
-        `env_digest` (P06, design only): the `ComputeRequest.env_digest` of a ComputeRunner that runs the
-        stage outside this machine (none exists yet, M16/M17), whose environment the facts above do not
-        describe. It joins the key only then. A local run passes none (the local runner refuses a request
-        that carries one), and its key is byte-identical to the key before P06."""
+        `env_digest` (P06; V09): the `ComputeRequest.env_digest` of a ComputeRunner that runs the stage
+        outside this machine (`environment_digest(target)`: the container runner's `env_digest`, V09), whose
+        environment the facts above do not describe. It joins the key only then. A local run passes none (the
+        local runner refuses a request that carries one)."""
         base = stage_cache_key_from_files(spec, stage, self.root, normalise_params(spec, stage, params_doc))
         doc: dict[str, Any] = {
             "schema": KEY_SCHEMA,
@@ -475,6 +517,8 @@ __all__ = [
     "RunKind",
     "StageCache",
     "StageCacheError",
+    "environment_digest",
+    "host_platform",
     "process_alive",
     "processes_with_token",
 ]

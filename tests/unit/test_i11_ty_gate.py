@@ -68,6 +68,12 @@ LOCK_SHA256_AFTER_I11 = "8dba25352f1eabed27139ff215d059314b739e86020be167976e33a
 # M15 (G15, the user's decision of 2026-12-05): `mcp>=2.3,<3` for the broker, and what it brings in. The
 # lock then differs from I11's by exactly these packages and the project's own dependency on mcp.
 LOCK_SHA256_AFTER_G15 = "a61d9fdd0171f7e46304133c9ea88f482c4a50bfafe142b740d42a49dc1a8ac6"
+# the commit whose uv.lock is the G15 lock (pushed): I11's own check reads that lock from git, so V09's change
+# below does not blur it
+G15_LOCK_COMMIT = "af0763f"
+# V09 (M17, the user's decision of 2026-12-05): Linux arm64 added to the lock with no version change; the
+# macOS resolution is identical (test_the_v09_lock_keeps_the_macos_resolution)
+LOCK_SHA256_AFTER_V09 = "27750f715a7ec6043e267dadb81eb2543904e9430fb4384ef2bba879635ed8a2"
 G15_ADDED = {"mcp", "mcp-types", "pyjwt", "sse-starlette"}
 LOCK_ADDED = {"ty", *G15_ADDED}
 LOCK_REMOVED = {"mypy", "ast-serialize", "librt", "pathspec"}  # mypy and what only mypy needed
@@ -478,7 +484,7 @@ def test_the_pinned_files_are_unchanged_except_the_lock() -> None:
     changed = [p for p in pinned if golden[p] is None or _sha((ROOT / p).read_bytes()) != _sha(golden[p])]
     # besides the lock, only the changes recorded with their exact digest as a human decision (M17)
     assert [p for p in changed if not accepted_pins.accepted(p, (ROOT / p).read_bytes())] == [LOCK]
-    assert _sha((ROOT / LOCK).read_bytes()) == LOCK_SHA256_AFTER_G15  # I11's lock plus G15's mcp
+    assert _sha((ROOT / LOCK).read_bytes()) == LOCK_SHA256_AFTER_V09  # I11's lock, G15's mcp, V09's Linux
     assert set(I11_FILES).isdisjoint(pinned)
 
 
@@ -487,7 +493,9 @@ def test_the_lock_differs_from_0735158_only_by_the_ty_pin_and_the_mypy_removal()
     before_text = i10.blobs_at(i10.PINNED_AT, [LOCK])[LOCK]
     assert before_text is not None
     before = _packages(before_text.decode())
-    after = _packages((ROOT / LOCK).read_text(encoding="utf-8"))
+    g15 = i10.blobs_at(G15_LOCK_COMMIT, [LOCK])[LOCK]
+    assert g15 is not None and _sha(g15) == LOCK_SHA256_AFTER_G15
+    after = _packages(g15.decode())
     assert set(after) - set(before) == LOCK_ADDED
     assert set(before) - set(after) == LOCK_REMOVED
     differ = sorted(n for n in set(before) & set(after) if before[n] != after[n])
@@ -526,3 +534,129 @@ def test_the_human_decision_and_what_it_invalidates_are_recorded() -> None:
 
 def test_ty_is_installed_next_to_the_interpreter() -> None:
     assert shutil.which("ty", path=str(Path(sys.executable).parent)) is not None
+
+
+def _macos_files(entry: dict[str, Any]) -> list[tuple[str, str]]:
+    """The macOS and platform-independent wheels and the sdist of a lock entry (url name, hash)."""
+    files = [
+        (w["url"].rsplit("/", 1)[1], w.get("hash", ""))
+        for w in entry.get("wheels", [])
+        if "linux" not in w["url"].rsplit("/", 1)[1]
+    ]
+    if entry.get("sdist"):
+        files.append(("sdist", entry["sdist"].get("hash", "")))
+    return sorted(files)
+
+
+# the two environments the lock resolved before V09: what each of them installs must not change
+_DARWIN = [
+    {
+        "sys_platform": "darwin",
+        "platform_machine": machine,
+        "platform_system": "Darwin",
+        "os_name": "posix",
+        "python_version": "3.12",
+        "python_full_version": "3.12.9",
+        "implementation_name": "cpython",
+        "platform_python_implementation": "CPython",
+        "extra": "",
+    }
+    for machine in ("arm64", "x86_64")
+]
+
+
+def _edges(entry: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """Every dependency edge of a lock entry: (section, name, marker), sorted."""
+    out = [("dependencies", d["name"], d.get("marker", "")) for d in entry.get("dependencies", [])]
+    for section in ("optional-dependencies", "dev-dependencies"):
+        for group, deps in entry.get(section, {}).items():
+            out.extend((f"{section}.{group}", d["name"], d.get("marker", "")) for d in deps)
+    return sorted(out)
+
+
+def _per_mac(marker: str) -> tuple[bool, ...]:
+    """Whether the marker holds on each Mac (Apple silicon, Intel); an empty marker always holds."""
+    from packaging.markers import Marker
+
+    return tuple(not marker or Marker(marker).evaluate(env) for env in _DARWIN)
+
+
+def macos_install_problems(before: dict[str, dict[str, Any]], after: dict[str, dict[str, Any]]) -> list[str]:
+    """Why `after` would install something else on a Mac than `before` (empty when nothing changes there)."""
+    problems = [f"{n} left the lock" for n in sorted(set(before) - set(after))]
+    added = set(after) - set(before)
+    for name in sorted(set(before) & set(after)):
+        if before[name]["version"] != after[name]["version"]:
+            problems.append(f"{name}: version changed")
+        if _macos_files(before[name]) != _macos_files(after[name]):
+            problems.append(f"{name}: macOS wheels or sdist changed")
+        old = {(sec, dep): _per_mac(m) for sec, dep, m in _edges(before[name])}
+        new = {(sec, dep): _per_mac(m) for sec, dep, m in _edges(after[name]) if dep not in added}
+        if new != old:
+            problems.append(f"{name}: what a Mac installs through its dependencies changed")
+        for _sec, dep, marker in _edges(after[name]):
+            if dep in added and any(_per_mac(marker)):
+                problems.append(f"{name} -> {dep} (added) holds on a Mac: {marker!r}")
+    return problems
+
+
+def test_the_v09_lock_keeps_the_macos_resolution() -> None:
+    """V09 added Linux arm64 to the lock with no version change. Per Mac (Apple silicon and Intel, by marker
+    evaluation): no package left, no version changed, every package keeps its macOS wheels and sdist with
+    their hashes, every edge between packages the lock had before holds on exactly the same Macs, and no edge
+    into an added package (the CUDA build torch resolves to on Linux aarch64) holds on any Mac."""
+    i10 = _i10()
+    g15 = i10.blobs_at(G15_LOCK_COMMIT, [LOCK])[LOCK]
+    assert g15 is not None and _sha(g15) == LOCK_SHA256_AFTER_G15
+    before = _packages(g15.decode())
+    now_text = (ROOT / LOCK).read_text(encoding="utf-8")
+    after = _packages(now_text)
+    assert set(after) - set(before), "the Linux-only packages of torch's Linux build"
+    assert sum(len(_edges(e)) for e in before.values()) > 100  # the comparison has edges to compare
+    assert macos_install_problems(before, after) == []
+    markers = tomllib.loads(now_text)["resolution-markers"]
+    assert "platform_machine == 'aarch64' and sys_platform == 'linux'" in markers
+    assert len(markers) == 3
+
+
+def test_the_v09_lock_check_catches_a_change_for_a_mac() -> None:
+    """The two mutations of the V09 review fail the check: torch widened from Apple silicon to every Mac, and
+    an edge into an added package whose marker also holds on a Mac."""
+    torch = {"name": "torch", "version": "2.9.0"}
+    old = {
+        "mlops-factory": {
+            "name": "mlops-factory",
+            "version": "0",
+            "dependencies": [{"name": "torch", "marker": "platform_machine == 'arm64'"}],
+        },
+        "torch": torch,
+    }
+    widened = {
+        **old,
+        "mlops-factory": {
+            **old["mlops-factory"],
+            "dependencies": [{"name": "torch", "marker": "sys_platform == 'darwin'"}],
+        },
+    }
+    assert macos_install_problems(old, widened)
+    linux_only = {
+        **old,
+        "torch": {
+            **torch,
+            "dependencies": [
+                {"name": "triton", "marker": "platform_machine == 'aarch64' and sys_platform == 'linux'"}
+            ],
+        },
+        "triton": {"name": "triton", "version": "3"},
+    }
+    assert macos_install_problems(old, linux_only) == []
+    leaky = {
+        **linux_only,
+        "torch": {
+            **torch,
+            "dependencies": [
+                {"name": "triton", "marker": "platform_machine == 'aarch64' or sys_platform == 'darwin'"}
+            ],
+        },
+    }
+    assert macos_install_problems(old, leaky)

@@ -17,7 +17,8 @@
   job waits for an in-process start of that job to finish first.
 - `collect` waits for the end and re-verifies `out/result.json` with `executor.verify_result`.
 - `reap` is the part of W04's reconciliation (`control/dispatch.Controller.reconcile`) that concludes work
-  nobody watches any more, with W04's rules.
+  nobody watches any more, with W04's rules. It leaves alone the jobs a remote runner sent (V12: a remote
+  record in the job's result), which have no local process.
 
 Every call opens its own `Ledger` (SQLite connection) in the thread that uses it and runs through
 `BoundedCalls`, which bounds the caller's wait by `timeout_s`. The kill switch is the ledger's
@@ -500,7 +501,10 @@ class LocalComputeRunner:
             candidates = [
                 j
                 for j in ledger.jobs(states=("reserved", "running"))
-                if j.operation in self.operations and j.job_id not in watched and self._unwatched(j)
+                if j.operation in self.operations
+                and j.job_id not in watched
+                and not _remote(j)
+                and self._unwatched(j)
             ]
             if not candidates:
                 return []
@@ -562,6 +566,14 @@ class LocalComputeRunner:
         except OSError as exc:  # the job is lost either way; the outputs stay where they are
             _record(ledger, job.job_id, "quarantine_failed", self.actor, error=type(exc).__name__)
         return True
+
+
+def _remote(job: Job) -> bool:
+    """A job a remote runner sent (V12: its result holds a remote record, `result_json["remote"]` with the
+    endpoint id): it has no local process, so `reap` leaves it to that runner. A container runner's job (V09)
+    has its local supervising process and is concluded here like any local job."""
+    record = (job.result or {}).get("remote")
+    return isinstance(record, Mapping) and isinstance(record.get("endpoint_id"), str)
 
 
 def _process_with_token(token: str) -> psutil.Process | None:

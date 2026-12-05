@@ -56,7 +56,15 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, StringConstraints, model_validator
 
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_json, is_digest, sha256_hex
-from mlops_factory.contracts.base import Digest, FactoryModel, Identifier, UtcDateTime
+from mlops_factory.contracts.base import (
+    OPEN_CASE_ID_PATTERN,
+    RESERVED_CASE_IDS,
+    Digest,
+    FactoryModel,
+    Identifier,
+    UtcDateTime,
+)
+from mlops_factory.contracts.case_descriptors import is_case
 from mlops_factory.harness.failures import (
     CODE_PATTERN,
     GATE_INFORMATIONAL,
@@ -152,7 +160,6 @@ SPAN_CODES = frozenset(
     | {"fast_checks", "scenarios", "diff_checks"}
 )
 SCENARIO_STATUSES = frozenset({"pass", "fail", "not_passed", "no_test_ran", "unmatched"})
-CASES = frozenset({"anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"})
 PROTECTED_GROUPS = frozenset({"evaluator", "acceptance", "prompts", "hooks", "tasks", "harness"})
 PATH_ROOTS = (
     "src/",
@@ -240,6 +247,15 @@ def _vocab(words: Iterable[str]) -> Matcher:
     return lambda p: p in allowed
 
 
+_CASE_ID = re.compile(OPEN_CASE_ID_PATTERN)
+
+
+def _case_shape(part: str) -> bool:
+    """The shape of a case id (`OpenCaseId`: the pattern, not a reserved name). A stored item is checked by
+    this shape only, so a trace written while a plugin case was registered reads in any process."""
+    return bool(_CASE_ID.match(part)) and part not in RESERVED_CASE_IDS
+
+
 def _rx(rx: re.Pattern[str]) -> Matcher:
     return lambda p: bool(rx.match(p)) and not _SECRETISH.search(p)
 
@@ -277,7 +293,7 @@ SHAPES: dict[str, list[list[Matcher]]] = {
     "forbidden_file": [[_path]],
     "no_own_evidence": [[]],
     "operation": [[lambda p: p in _operations()]],
-    "case": [[_vocab(CASES)]],
+    "case": [[_case_shape]],  # the shape of a case id; `item` keeps only a registered one (V10)
     "reason": [[_vocab(GATE_CODES)]],
     "evidence": [[_vocab(REFUSAL_CODES)]],
     "claude": [[_vocab(CLAUDE_ERRORS | {"unspecified"})]],
@@ -295,7 +311,21 @@ ITEM_PREFIXES = frozenset(SHAPES)
 def item(value: object) -> str:
     """The identifier-only form of an item: redacted, every `[...]` digested, each part checked
     against the grammar of the item's prefix (`SHAPES`); a part that does not fit is digested, an
-    item that fits no shape is digested whole. Idempotent: `item(item(x)) == item(x)`."""
+    item that fits no shape is digested whole. Idempotent: `item(item(x)) == item(x)`.
+
+    Writing side: the case of a `case:<id>` item is kept only when it is a case of the case registry of
+    this process (the built-ins and the registered plugin cases, V10); any other case-shaped word is
+    digested. A stored item is read with `stored_item`, which checks shapes only."""
+    out = stored_item(value)
+    head, sep, case = out.partition(":")
+    if head == "case" and sep and not _HASHED.match(case) and not is_case(case):
+        return f"case:{_hash(case)}"
+    return out
+
+
+def stored_item(value: object) -> str:
+    """`item` without the registry: the form a stored item must already have (the Span validator). A case
+    is checked by its shape only, so the reading process need not have registered it. Idempotent."""
     s = str(redact(str(value))).strip()
     if _HASHED.match(s):
         return s
@@ -392,7 +422,7 @@ class Span(FactoryModel):
         if self.code is not None and self.code not in SPAN_CODES:
             raise ValueError(f"span code {self.code!r} is not a known code")
         for it in self.items:
-            if item(it) != it:
+            if stored_item(it) != it:
                 raise ValueError(f"item {it[:20]!r}... is not in its identifier-only form")
         return self
 

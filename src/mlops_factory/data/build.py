@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from mlops_factory.canonical import digest_bytes, digest_file, digest_json
+from mlops_factory.contracts.case_descriptors import PROFILE_FIELD, REGISTRY, get_case
 from mlops_factory.contracts.contracts import DataContract
 from mlops_factory.contracts.manifests import DataManifest, Exclusion, FileEntry, SourceRef, TransformRef
 from mlops_factory.contracts.registry import load_document
@@ -35,12 +36,12 @@ from mlops_factory.data.fetch import manifest_path
 from mlops_factory.layout import DATA_CARDS_DIR
 from mlops_factory.paths import FactoryPaths
 
-RAW_ASSET = {
-    "anomaly": "ai4i2020",
-    "forecast": "bike-sharing",
-    "recommendation": "online-retail",
-    "vision": "fashion-mnist",
-    "nlp": "sms-spam",
+# the raw asset of each built-in case whose split derives from one fixed asset (fraud's depends on the data
+# profile: `CaseDescriptor.split_parent_asset`); read from the case descriptors (V10)
+RAW_ASSET: dict[str, str] = {
+    d.id: d.split_parent
+    for d in REGISTRY.builtins()
+    if d.split_parent is not None and PROFILE_FIELD not in d.split_parent
 }
 SPLIT_VERSION = "split/1.0.0"
 REVIEW_COLUMNS = [
@@ -86,7 +87,10 @@ def _npz(**arrays: np.ndarray) -> bytes:
 
 def build_case(root: Path, case: str, *, profile: str = "lite") -> dict[str, Any]:
     paths = FactoryPaths(root).ensure()
-    contract = load_document(root / "contracts/cases" / case / "data.yaml", expect=DataContract)
+    desc = get_case(case)  # the case descriptor (V10): its contracts and the raw asset its split derives from
+    if desc.contracts_dir is None:
+        raise va.SchemaError(f"{case}: a plugin case has no data the factory splits")
+    contract = load_document(root / desc.contracts_dir / "data.yaml", expect=DataContract)
     assert isinstance(contract, DataContract)
     result = cs.BUILDERS[case](paths, contract, profile=profile)
     split = result.split
@@ -133,7 +137,7 @@ def build_case(root: Path, case: str, *, profile: str = "lite") -> dict[str, Any
         base,
     )
 
-    parent_id = f"fraud-transactions-v1-{profile}" if case == "fraud" else RAW_ASSET[case]
+    parent_id = desc.split_parent_asset(profile)
     raw_manifest = DataManifest.model_validate_json(manifest_path(paths, parent_id).read_text())
     now = datetime.now(UTC)
     counts = sp.counts(split)

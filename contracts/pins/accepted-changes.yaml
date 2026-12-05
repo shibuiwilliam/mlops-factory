@@ -23,3 +23,8 @@ changes:
     task: V08
     decision: m17
     what: "reading candidate v1, v2 and v3"
+  - path: src/mlops_factory/cases/__init__.py
+    sha256: "0f835f68f2e69a7a2e6c7cd2524b0682946c22f4828064a2bf0d5a826f20ef22"
+    task: V10
+    decision: m17
+    what: "the case adapter lookup reads the case registry (descriptors); a plugin case is refused in-process"

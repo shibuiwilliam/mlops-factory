@@ -1,0 +1,72 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V10",
+  "kind": "verify",
+  "task_spec_digest": "sha256:7a02680fb0481dfbeb09f68cfc08df42b512d72eaf385c74cdd06606f3dbc0d9",
+  "source_digest": "sha256:562b2af10543d5108acb552554d984c3c4047f367ca6dd1f5ddeb00fb773e0a6",
+  "verified_digest": "sha256:cd5520d2c25e15d7c90fc434c9cac9db03ffeb4b834c260bb7ebc457cb2cf0cb",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:28426d139ebc4898135c1800cc641e66d79c7a46d2b4b3a69431d35e8930acfa",
+  "git_head": "c9fa4dc841cf67fe3ec2e37ac7b0094ee3eeb83c",
+  "git_dirty": true,
+  "started_at": "2026-12-05T08:02:50.957271Z",
+  "ended_at": "2026-12-05T08:02:58.572684Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v10_case_descriptors.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpcfj1o8qi/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 6.625,
+      "log_ref": ".factory/evidence/V10/logs/20261205T080250957271-bfc5983a-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V10-S1",
+      "status": "pass",
+      "tests_matched": 11,
+      "tests_passed": 11,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 7.319,
+    "cpu_seconds": 9.679,
+    "tests": 11.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v10_case_descriptors.py"
+      ],
+      "run": [
+        "tests/unit/test_v10_case_descriptors.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V10/verify-20261205T080258572684Z-e0cc9ad7.json",
+  "bookkeeping_changed_after_verify": []
+}

@@ -45,21 +45,22 @@ dev = [
   "types-pyyaml>=6.0",
   "types-psutil>=6.0",
 ]
-# Deep learning groups are locked for Apple Silicon only. Intel Macs run the
-# CPU core path; vision/nlp there are unverified (docs/dev/adr/0003).
+# Deep learning groups are locked for Apple Silicon only, and since V09 for Linux aarch64 too (the container
+# runner's image; there torch resolves to its CUDA build, which the default image does not install). Intel
+# Macs run the CPU core path; vision/nlp there are unverified (docs/dev/adr/0003).
 vision = [
-  "torch>=2.5 ; platform_machine == 'arm64'",
-  "torchvision>=0.20 ; platform_machine == 'arm64'",
-  "timm>=1.0 ; platform_machine == 'arm64'",
-  "safetensors>=0.4 ; platform_machine == 'arm64'",
-  "huggingface-hub>=0.26 ; platform_machine == 'arm64'",
+  "torch>=2.5 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "torchvision>=0.20 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "timm>=1.0 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "safetensors>=0.4 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "huggingface-hub>=0.26 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
 ]
 nlp = [
-  "sentence-transformers>=3.2 ; platform_machine == 'arm64'",
-  "transformers>=4.46 ; platform_machine == 'arm64'",
-  "torch>=2.5 ; platform_machine == 'arm64'",
-  "safetensors>=0.4 ; platform_machine == 'arm64'",
-  "huggingface-hub>=0.26 ; platform_machine == 'arm64'",
+  "sentence-transformers>=3.2 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "transformers>=4.46 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "torch>=2.5 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "safetensors>=0.4 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
+  "huggingface-hub>=0.26 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
 ]
 # M7 (ADR-0070). Boosted trees: native UBJSON/text model files only, never pickle. xgboost and lightgbm need the
 # Homebrew libomp at import (docs/dev/report/m7-spike.md S2-11/12; `make doctor` reports it). A process that
@@ -70,7 +71,7 @@ tabular = [
 ]
 # ONNX Runtime has no x86_64 macOS wheel after 1.23.2 (spike S2-05, S5): arm64 only (Intel stays on the native path).
 onnx = [
-  "onnxruntime>=1.20 ; platform_machine == 'arm64'",
+  "onnxruntime>=1.20 ; platform_machine == 'arm64' or platform_machine == 'aarch64'",
 ]
 reports = [
   "evidently>=0.4",
@@ -81,6 +82,7 @@ reports = [
 environments = [
   "sys_platform == 'darwin' and platform_machine == 'arm64'",
   "sys_platform == 'darwin' and platform_machine == 'x86_64'",
+  "sys_platform == 'linux' and platform_machine == 'aarch64'",  # V09: the container runner's Linux arm64 image
 ]
 default-groups = ["dev", "vision", "nlp", "reports", "tabular", "onnx"]
 

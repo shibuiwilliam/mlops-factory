@@ -900,49 +900,51 @@ def test_p06_s1_limits_and_composition(tmp_path: Path) -> None:
 # ========================================================================= P06-S1: golden stage cache keys
 
 # Computed before P06 edited `orchestration/stagecache.py` (2026-12-03), over `_project(..., real_code=False)`
-# with `_FIXED_INTERPRETER` and the lite profile's thread caps.
+# with `_FIXED_INTERPRETER` and the lite profile's thread caps. Recomputed for V09 (2026-12-05: key schema v3,
+# whose environment facts name the OS and architecture; every earlier record misses, accepted), with the
+# fixture's fixed host (Darwin, arm64). P06 itself left the local key unchanged; V09 changed it.
 GOLDEN_KEYS: dict[str, dict[str, str]] = {
     "anomaly": {
-        "features": "sha256:ba9b4882c919f297715de460bc126e719022923be558e74fc454360a6c2db5aa",
-        "predict_dev": "sha256:ceb3b29f7d23e60f7c92288afb2f72f97648c2de64765ce269cc85a4c08e23f6",
-        "split": "sha256:fd807480501b3b31b2afd7bf3954bd8a7ab9430b045ec9e5bc45a01b90ac8b95",
-        "train": "sha256:c673e8685a873e9413e52cd2a8dfe02cada1e7bed52c4ff2ab2f076994b7715e",
-        "validate": "sha256:57efb77a1dba5d49d651189ef0e94377976df40e95b88e684382a05be5651a05",
+        "features": "sha256:4e7b04c1c0fbb62f4ff57b09287ef28f2f9d4ffe08557833094505a49cf590e9",
+        "predict_dev": "sha256:926a15c6d0b8eec4e547a0d5c26eda6f40b72e20bab779f7a151288438adb639",
+        "split": "sha256:9c9bbf4120ffefc2f530a9181838ec68f95ea03a16bb590f219d8be20ce9bf31",
+        "train": "sha256:429a40d43fd0425e5243d97efb6cf1504355aed69321c2c531174fed936a3b00",
+        "validate": "sha256:e2cb0ee69a8e874079a8d0ee9da0178ae0174346cfdfbc9d6695baac43dd132f",
     },
     "forecast": {
-        "features": "sha256:1edf0c1da422929bd7a697aca05d3178d09dbe19b08d22ee20db61dcd8aff5a5",
-        "predict_dev": "sha256:fc8ae6ffd39e12f2d5bd3f1b356a72b7912e4c59a23ff7ab1af0cb8fc85f71f9",
-        "split": "sha256:8deff4080d7a210069c15329c0a3ccab674ce645b3d5a4916ae1b564acc55bd6",
-        "train": "sha256:9933053d994a428f8c1ced99e2dc3fe193e5e9d48be2b02a06d66f51a426b172",
-        "validate": "sha256:3d3f2a051964fd392d531f2aeeb2630d912c27176b5b34e2b772f8ade4b74c92",
+        "features": "sha256:388f61fc83a0fa4274e88d28b59283b48d8524dd00b69286acedcd395f7f9f6c",
+        "predict_dev": "sha256:2240d8732c11271834b8f2f039688facfe5c0b9fd3c8ea7a6a12c36136f3eb43",
+        "split": "sha256:322354bc888cc496d0a7d8fc32bcdf35f11e62f15739860073936df8138b98e6",
+        "train": "sha256:0aa8ae28d4bdbe1d2fd112bdfa783dc2a53b401a07055ac10729ba871add60cc",
+        "validate": "sha256:c5bd82816a65cf9569df5b18974dc42c59ac84878721ede86da46b9044a318d3",
     },
     "fraud": {
-        "features": "sha256:4823c55b46e435e956fc81ee3868a48f474a631dda11339cba73292338bb802f",
-        "predict_dev": "sha256:f36c0b1c5a61d8aab53a229996d0e6f13c0a4b04ef2570b02a9dc05745ac2f2c",
-        "split": "sha256:2a35c7d6731933c832e03db817a6bba4dfdbf02f1b42e332db3ec9fda3dee7ac",
-        "train": "sha256:2444c92c6374580f2641dc54b65e3c6681a458a310409c44667926f49883db87",
-        "validate": "sha256:fb1ebd4ab4f8e9694a1e8ddb76084a9faeb75835f77d9cce5c525db069ed4c62",
+        "features": "sha256:5d2abfca68228086995a3edb32b1281b1862dcb0338e10f2f3c607dafa6828d6",
+        "predict_dev": "sha256:16f14e07d5e6468dbeee0b0280d0020a420bcf2e48df634363d3dff564d4f65d",
+        "split": "sha256:1ae25b2f524146e4c7ae40c73fd4b67f4796df25310677aba138ab722edbc7be",
+        "train": "sha256:b8470d4b638e300a777f4b95ccef637e5b5f5cfe8ccd7dc71e64c0f3bf50b03f",
+        "validate": "sha256:dfbc624b3739399d4d6c5c156ba94ca73a3b7623a1e89c378a83ef52aec2236a",
     },
     "nlp": {
-        "features": "sha256:60a1927a6727c510bd79b8a1be463ef709f57fb9dea9948bfa2718f5c0aaa8f6",
-        "predict_dev": "sha256:231efc4ff7c32a9b1e98e95b68c98d40cd1509335f124ae882487efba1d4cfd9",
-        "split": "sha256:4e29c0819b00f19520cad02a1c8ddfa6db2d9925942728166a79dea975b3ea20",
-        "train": "sha256:d4c42630d3df04cfba9160d8082c7065086aa6655ddb15001ffef2b348d7766d",
-        "validate": "sha256:05086188334caf7e2c8f896801a809e4b2eb3cb5a683940b2f02a6d2917b906b",
+        "features": "sha256:cd69e8b6cea34dd136e9a9078e689631f86c3806abb8f2d6d8ffac09800daf40",
+        "predict_dev": "sha256:1b1eb035a4cda5a0d0a6dad90ff80de3ea68f71e8fa40bdfdab09003a845d3b0",
+        "split": "sha256:b5b73cf953eabc432eb9078fdd7822d5b4c43527b4695edda7f66b7203b2b25c",
+        "train": "sha256:eb1a07dd26a54fc57f2faae601f4091dda558fa503def9f4d1cb7a059a2ffe57",
+        "validate": "sha256:889b384907b455dc89ae39c6f6a27c623f5083e161725dd700eccb5d7e451360",
     },
     "recommendation": {
-        "features": "sha256:6a5847eecdced2e3ea35b8f9dd246968e7a5b7da17a7ac622b78cfe1f553a73b",
-        "predict_dev": "sha256:6e5daaf0f6d8b25236420492901ef0f3be8fb044c5c3984456043b4e7e7f935d",
-        "split": "sha256:8d459ea9f7fb685406f3eae4a3c130424f58d6fd504d1f267ee77ee21fb5b8cb",
-        "train": "sha256:2a844acf3cae28b964debda8b28e132c4d4c3bc219fa1cadc7002d0682d51e45",
-        "validate": "sha256:b9eed5df14e0a9adddbb441585ef18c48794c2f2dafbca8d551b51e2956e2ca8",
+        "features": "sha256:89eae3256eade007b87b92565d551a0237ad3d26f7f7b88424feacf7685e28fc",
+        "predict_dev": "sha256:7d30199a0b46e617480d1134dfc8f4e9d9fd8f95aaabd9b212e8bd0622069905",
+        "split": "sha256:7cf2bb482b4c64728a1a0b719dc1106a60e517a2af367836e7c8999c957872ac",
+        "train": "sha256:4346fdfee3046373f1fca63ac5473e92ac9fa40c44fd5db224c8a7f46c61eb04",
+        "validate": "sha256:d4a47e33466bd069cce5a8c88150ba651a5d64dd9066dcb2005dffdfacfe0ab4",
     },
     "vision": {
-        "features": "sha256:fa8d4c73a8f4d21f7b001a62a455bf048f79c15ab7cffe3d89dd75b1ac1c2f2c",
-        "predict_dev": "sha256:5139d7e9d386fea7c9f5fac829c2f0fc644ece5b6568973a67d2de399eddd9c8",
-        "split": "sha256:67dafc337dea38b4adfb8dd49b6da22ed6b85b20e6c3c33804d0171d7641162f",
-        "train": "sha256:850ea93050be6aa719d411ea8e1ea2b9796daa37b2e63576434752200a291154",
-        "validate": "sha256:343ed4f1bb17826833681fa25e0f1ec51e8936b1a3388e4224555e4d91817cd2",
+        "features": "sha256:7fdb4e618aef0269f60dd5a2b505487b62101fec66ccd6a8f7eef0878ff7bb9d",
+        "predict_dev": "sha256:fe9fdef3fea70c94ac99434a26bf29a7c648f226a2397441ee60811a5435bd2f",
+        "split": "sha256:ada14dd5c008ab49037823ca784e1c4967dca199b418d8ef261c20c2e867ba5f",
+        "train": "sha256:963ddc5c78efad425227cf078c580c6f187452c4cdd3d57487f154d3be7206e5",
+        "validate": "sha256:b84bec9262de008b5b2b509aa973ec4d32d58d40ae131f44f43c9b0a51d846d6",
     },
 }
 
@@ -951,6 +953,8 @@ GOLDEN_KEYS: dict[str, dict[str, str]] = {
 def _fixed_interpreter(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(platform, "python_version", lambda: "3.12.0")
     monkeypatch.setattr(platform, "python_implementation", lambda: "CPython")
+    monkeypatch.setattr(platform, "system", lambda: "Darwin")  # V09: the OS and architecture are facts
+    monkeypatch.setattr(platform, "machine", lambda: "arm64")
 
 
 def _project(dest: Path, case: str, *, real_code: bool) -> None:
@@ -984,13 +988,14 @@ def _keys(root: Path, case: str, **kw: Any) -> dict[str, str]:
 
 
 def _v2_key_before_p06(root: Path, case: str, stage: str) -> str:
-    """The stage cache key as `StageCache.key` computed it before P06 (the v2 formula, restated)."""
+    """The stage cache key as `StageCache.key` computed it before P06 (the v2 formula, restated), with V09's
+    change: schema v3 and the OS and architecture of this machine in the environment facts."""
     spec = load_spec(root, case)
     threads = dict(get_profile("lite").thread_env)
     pv = root / ".python-version"
     return digest_json(
         {
-            "schema": "factory.stage-cache.key/v2",
+            "schema": "factory.stage-cache.key/v3",
             "stage_key": stage_cache_key_from_files(
                 spec, stage, root, normalise_params(spec, stage, load_params_doc(root, case))
             ),
@@ -1000,6 +1005,8 @@ def _v2_key_before_p06(root: Path, case: str, stage: str) -> str:
                 "implementation": platform.python_implementation(),
                 "python_version_file": digest_file(pv) if pv.is_file() else None,
                 "threads": dict(sorted(threads.items())),
+                "os": platform.system().lower(),
+                "arch": {"aarch64": "arm64", "amd64": "x86_64"}.get(platform.machine(), platform.machine()),
             },
         }
     )

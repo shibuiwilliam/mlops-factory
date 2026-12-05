@@ -67,7 +67,9 @@ LOCK = "uv.lock"
 LOCK_SHA256_AT_0735158 = "49aad5e61778d1d90e0632a18c96bd3483351953452e3e485be3aae4f788aa1e"
 # the ty migration's lock (I11) plus mcp for the agent broker (M15 G15, the user's decision of 2026-12-05;
 # the invalidated stage caches and candidate provenance are recorded in tasks/G15.yaml)
-LOCK_SHA256 = "a61d9fdd0171f7e46304133c9ea88f482c4a50bfafe142b740d42a49dc1a8ac6"
+# + V09: Linux arm64 added with no version change (M17, the user's decision of 2026-12-05; macOS resolution
+# unchanged: tests/unit/test_i11_ty_gate.py::test_the_v09_lock_keeps_the_macos_resolution)
+LOCK_SHA256 = "27750f715a7ec6043e267dadb81eb2543904e9430fb4384ef2bba879635ed8a2"
 ANNOTATION_RULES = ("ANN001", "ANN002", "ANN003", "ANN2")
 STRICT_TY_RULES = (
     "possibly-unresolved-reference",
@@ -494,7 +496,8 @@ def test_the_lock_differs_from_0735158_only_by_the_accepted_change() -> None:
     golden = blobs_at(PINNED_AT, [LOCK])[LOCK]
     assert golden is not None and _sha(golden) == LOCK_SHA256_AT_0735158
     assert _sha((ROOT / LOCK).read_bytes()) == LOCK_SHA256, (
-        "uv.lock changed: only the mypy -> ty migration (I10, I11) and mcp (G15) were accepted; another "
+        "uv.lock changed: only the mypy -> ty migration (I10, I11), mcp (G15) and Linux arm64 (V09) were "
+        "accepted; another "
         "change needs a "
         "human decision and the invalidation recorded"
     )

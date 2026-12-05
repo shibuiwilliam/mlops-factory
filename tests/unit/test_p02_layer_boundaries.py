@@ -328,7 +328,7 @@ OPAQUE_IMPORTS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     (
         "mlops_factory.cases",
         ("mlops_factory.cases",),
-        "`case_module` imports `<package>.<case>[.<name>]` for one of the six case names (its own "
+        "`case_module` imports `<package>.<case>[.<name>]` for a built-in case of the case registry (its own "
         "subpackages)",
     ),
     (

@@ -24,6 +24,12 @@ Modules of the package:
   `dev_row_ids` (threshold drafts from dev, G01).
 
 `mlops_factory.testing.<case>`: `run_smoke(base: Path) -> dict` (`make smoke CASE=<case>`).
+
+`CASES` are the built-in cases: the v1 enumeration `contracts.base.CASES`, which the built-in table of the
+case registry (`mlops_factory.contracts.case_descriptors`, V10) equals (a test binds them). A built-in case
+never imports the registry: this module stays inside the import closure that the stage cache keys and the
+candidate sandbox stage. A plugin case registered there is never imported in-process: `case_module`
+refuses it explicitly (the registry is imported only to tell a plugin case from an unknown name).
 """
 
 from __future__ import annotations
@@ -31,7 +37,9 @@ from __future__ import annotations
 import importlib
 from types import ModuleType
 
-CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+from mlops_factory.contracts.base import CASES
+
+__all__ = ["CASES", "CaseNotImplemented", "case_module", "implemented"]
 
 
 class CaseNotImplemented(LookupError):
@@ -40,8 +48,15 @@ class CaseNotImplemented(LookupError):
 
 def case_module(case: str, name: str = "", *, package: str = "mlops_factory.cases") -> ModuleType:
     """Import `<package>.<case>[.<name>]`. Raises CaseNotImplemented when exactly that module (or
-    the case package) does not exist; an import error *inside* an existing module propagates."""
+    the case package) does not exist, and for a case that is not registered or is a plugin case; an import
+    error *inside* an existing module propagates."""
     if case not in CASES:
+        from mlops_factory.contracts.case_descriptors import REGISTRY  # lazy: never on a built-in case's path
+
+        if REGISTRY.find(case) is not None:
+            raise CaseNotImplemented(
+                f"case {case!r} is a plugin case: it runs in the plugin host, not in-process"
+            )
         raise CaseNotImplemented(f"unknown case {case!r}")
     target = f"{package}.{case}" + (f".{name}" if name else "")
     try:

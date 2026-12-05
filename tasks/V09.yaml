@@ -5,13 +5,13 @@ title: Linuxの依存の固定、containerのComputeRunner、cacheの環境の�
 milestone: M17
 depends_on:
 - V08
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
 - pyproject.toml
 - uv.lock
-- src/mlops_factory/adapters/**
+- src/mlops_factory/adapters/container/**
 - src/mlops_factory/orchestration/stagecache.py
 - tests/unit/test_v09_environment_facts.py
 - tests/integration/test_v09_container_runner.py
@@ -57,5 +57,12 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05の依頼者の決定：uv.lockにLinux arm64を足す（版は変えない）。このMacのDocker（linux/arm64）で実行し、base imageは版とdigestで固定、imageの取得とlockの解決にだけnetworkを使う。containerの適合試験は明示のmarker（`isolated`）で実際に実行する
+- 2026-12-05：lockはmacOSで入るものが変わらない（`tests/unit/test_i11_ty_gate.py`がMac 2種で印を評価して確かめる）。足したのはLinux専用の19 package（Linux
+  aarch64ではtorchがCUDA版に解決される。既定のimageは入れない）。stage cacheの鍵は版3（OS・arch・container imageのdigest）で、今までの記録は全て外れる（受け入れ済み）
+- 2026-12-05：containerのComputeRunnerは`src/mlops_factory/adapters/container/`。jobごとにローカルの監督process（台帳のpidとtoken）がcontainerを動かすので、`factory
+  stop`・kill switch・`factory reconcile`がlocalのjobと同じく効く（保護pathは変えていない）。jobはuid 65534で能力なし、見えるのは`in/`（読取りのみ）と出力の場所だけ。3回の独立レビューで、作成だけのcontainerの採用、jobが置いたlinkを通したhostへの書込み、kill
+  switchが届かない、job自身が監視役を止められる、深い木での大きさの検査のすり抜け、予約した終了符号と名前の誤り、などを直した
+- 2026-12-05：containerで実行してよい操作（`CONTAINER_OPERATIONS`）は空。製品の設定で`kind`を`container`にすると理由つきで拒否する（adapterは検証済みだが、どの操作をcontainerで動かすかは人の決定）
 evidence_refs:
 - tasks/evidence/V09.json

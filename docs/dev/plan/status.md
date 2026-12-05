@@ -197,8 +197,8 @@
 | V07 | S3互換のObjectStoreのplugin（cloudの実証、偽の転送で試験） | [m16.md](m16.md) | done | P08、P09 | [V07](../../../tasks/evidence/V07.json) |
 | T16 | M16の全件回帰検査 | [m16.md](m16.md) | done | V05、V06、V07 | [T16](../../../tasks/evidence/T16.json) |
 | V08 | 契約の新しい版（caseの開いたID・device・実行先・pluginを含むcandidate） | [m17.md](m17.md) | done | V06、V07 | [V08](../../../tasks/evidence/V08.json) |
-| V09 | Linuxの依存の固定、containerのComputeRunner、cacheの環境の事実の拡張 | [m17.md](m17.md) | todo | V08 |  |
-| V10 | caseを記述子とpluginにする | [m17.md](m17.md) | todo | V09 |  |
+| V09 | Linuxの依存の固定、containerのComputeRunner、cacheの環境の事実の拡張 | [m17.md](m17.md) | done | V08 | [V09](../../../tasks/evidence/V09.json) |
+| V10 | caseを記述子とpluginにする | [m17.md](m17.md) | done | V09 | [V10](../../../tasks/evidence/V10.json) |
 | V11 | 評価器をservingと固定の表から分け、固定されたPythonのコメントを新しい版で英語にする | [m17.md](m17.md) | todo | V10 |  |
 | V12 | cloudの実行基盤（remoteのComputeRunner）の実証 | [m17.md](m17.md) | todo | V11 |  |
 | T17 | M17の全件回帰検査 | [m17.md](m17.md) | todo | V08、V09、V10、V11、V12 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 192、todo 12
+集計：done 194、todo 10

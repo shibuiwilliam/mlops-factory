@@ -5,7 +5,7 @@ title: caseを記述子とpluginにする
 milestone: M17
 depends_on:
 - V09
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -46,5 +46,9 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05の依頼者の決定：M17の保護pathの変更を新しい版として承認（v1・評価基準・承認policy・予算上限・M5の証拠は変えない。stage cacheの無効化を受け入れる）
+- 2026-12-05：caseの記述子は`src/mlops_factory/contracts/case_descriptors.py`（組み込みの6caseの表と登録簿）。本体の外のcaseは、manifestの`kind`が`case`のpluginで、許可一覧にあるidとdigestのものだけ、そのprocessの間だけ登録でき、本体のprocessではimportしない（plugin
+  hostで動く）。caseの契約（business・data・experiment）の新しい版は作らない：7つ目のcaseを固定・受入・配備に通すかは人の決定。v1の一覧（`contracts.base.CASES`・console・TS・LOADERSなど）は残し、記述子と一致することを試験で縛る
+- 2026-12-05：6caseの読み取りが変わらないことは、元のcommit（c9fa4dc）のsourceを試験の時に取り出して比べる。意図した変更が1つ：再生（replay）の鍵は名前の形で判定するので、組み込みでないcaseの形の語の鍵（`rp-html-…`）も再生として数える（実際の鍵は組み込みのcaseだけが作る）。独立レビューで、caseの読み込みが早すぎてfraud・visionの試験と異常検知のsandboxが壊れた点、登録した間に書いたtraceが他のprocessで読めない点を直した
 evidence_refs:
 - tasks/evidence/V10.json

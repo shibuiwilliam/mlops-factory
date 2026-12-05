@@ -1549,7 +1549,10 @@ def test_p08_s1_the_pinned_files_are_not_edited() -> None:
     # uv.lock: the one accepted change since, mcp for the agent broker (M15 G15, the user's decision of
     # 2026-12-05; what it invalidates is recorded in tasks/G15.yaml), pinned to that exact digest
     lock = hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest()
-    if lock == "a61d9fdd0171f7e46304133c9ea88f482c4a50bfafe142b740d42a49dc1a8ac6":
+    if lock in (
+        "a61d9fdd0171f7e46304133c9ea88f482c4a50bfafe142b740d42a49dc1a8ac6",
+        "27750f715a7ec6043e267dadb81eb2543904e9430fb4384ef2bba879635ed8a2",
+    ):  # G15, then V09 (Linux arm64, M17)
         changed = [p for p in changed if p != "uv.lock"]
     # the changes recorded with their exact digest as a human decision (M17)
     changed = [p for p in changed if not accepted_pins.accepted(p, (ROOT / p).read_bytes())]
