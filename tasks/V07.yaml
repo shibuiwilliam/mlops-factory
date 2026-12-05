@@ -6,11 +6,11 @@ milestone: M16
 depends_on:
 - P08
 - P09
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
-- plugins/s3_objectstore/**
+- src/mlops_factory/adapters/s3/**
 - tests/unit/test_v07_s3_objectstore.py
 - docs/user/guides/plugins/s3-objectstore.md
 - src/mlops_factory/composition.py
@@ -18,7 +18,7 @@ inputs:
 - docs/dev/adr/0079-ports-adapters-plugins.md
 - docs/design/19-ports-and-plugins.md
 outputs:
-- 内容addressで不変のobjectの写しを置くadapter（SDKはpluginの別環境）
+- 内容addressで不変のobjectの写しを置くadapter（SDKなし・標準libraryのSigV4。工場の中のadapter）
 - 設定と限界の手順書
 acceptance_scenarios:
 - id: V07-S1
@@ -49,5 +49,8 @@ notes:
 - SDKの依存の追加、network、資格情報は人の決定。実接続の試験は`network`の明示で人が行う
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05の依頼者の決定：SDKを足さず、署名（SigV4）とHTTPを標準libraryで書く。依存とuv.lockは変えない。試験は偽の転送で、実接続と資格情報は使わない（実接続の試験は`network`のmarkerで人が行う）
+- 2026-12-05：置き場所を`plugins/s3_objectstore/`から`src/mlops_factory/adapters/s3/`に変えた。pluginの別processは「SDKの別環境」のためだったが、SDKを使わないので要らない。また、別processにすると資格情報を子processへ渡すことになり、V07-S2に反する。設計19
+  §2の「vendorのadapterは`adapters/<vendor>/`、importするのはcomposition rootだけ」に従う
 evidence_refs:
 - tasks/evidence/V07.json

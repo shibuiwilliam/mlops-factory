@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V07",
+  "kind": "verify",
+  "task_spec_digest": "sha256:234ecd76860a6fcb6181a90ab95d775339ba5b5df014fe885c364a45c2029914",
+  "source_digest": "sha256:53e7507fe476008c36500c551c5d1b720cedeb7aa252dc145b460909a72037cc",
+  "verified_digest": "sha256:be3687cb5aa934465d30e6598c6407b12580f460e7d59a2602d586622b518384",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:bfb8e30ea835ededee965b9593942150058e8e033944b34840cb868136f5871a",
+  "git_head": "0d51599acfc316d9a2a4b3012b42310802be1e99",
+  "git_dirty": true,
+  "started_at": "2026-12-05T01:45:23.371713Z",
+  "ended_at": "2026-12-05T01:45:28.782321Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v07_s3_objectstore.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp8pi7594a/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.196,
+      "log_ref": ".factory/evidence/V07/logs/20261205T014523371713-ad579717-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V07-S1",
+      "status": "pass",
+      "tests_matched": 75,
+      "tests_passed": 75,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V07-S2",
+      "status": "pass",
+      "tests_matched": 75,
+      "tests_passed": 75,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V07-S3",
+      "status": "pass",
+      "tests_matched": 75,
+      "tests_passed": 75,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "P08": "done",
+    "P09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 5.011,
+    "cpu_seconds": 5.071,
+    "tests": 75.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v07_s3_objectstore.py"
+      ],
+      "run": [
+        "tests/unit/test_v07_s3_objectstore.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V07/verify-20261205T014528782321Z-6d811d87.json",
+  "bookkeeping_changed_after_verify": []
+}
