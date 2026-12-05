@@ -69,6 +69,7 @@ CLI・console は入口。adapter を import するのは composition root だ�
 |---|---|
 | `pipeline.yaml`の`code_deps`にあるfile（82。`uv.lock`を含む） | stage cacheの鍵。再学習と`provenance_mismatch` |
 | 評価器の構成file（16） | holdoutに固定した評価器のdigest（evaluation_ownerの再固定） |
+| （M17のV11以降）評価器の版2の構成file（16。候補の読み込みの`serving/loader.py`・`interfaces/predictor.py`は含まない） | 同上。候補の読み込みの変更は、候補ごとのsnapshotの照合で、その候補の受入だけを無効にする |
 | caseのpackage・`serving/loader.py`・`interfaces/predictor.py` | 固定した候補の受入（M5の候補はM7以降すでに拒否） |
 | recommendationが固定するmodule | 読込み（serving）まで拒否 |
 | 契約v1のschema（caseの列挙を埋め込む） | 新しい版が要る |

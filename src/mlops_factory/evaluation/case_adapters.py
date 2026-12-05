@@ -729,7 +729,8 @@ NLP_LENGTH = re.compile(r"^(?:(\d{1,5}) <= )?文字数 (<|<=|>|>=) (\d{1,5})$")
 
 
 def length_mask(definition: str, lengths: np.ndarray) -> np.ndarray | None:
-    """`文字数 <op> N` or `A <= 文字数 < B` (characters = code points); None if not of these forms."""
+    """`<length> <op> N` or `A <= <length> < B`, where `<length>` is the contract's word for the number of
+    characters (the literal in `NLP_LENGTH`; characters = code points); None if not of these forms."""
     m = NLP_LENGTH.match(definition)
     if m is None:
         return None

@@ -5,7 +5,7 @@ title: cloudの実行基盤（remoteのComputeRunner）の実証
 milestone: M17
 depends_on:
 - V11
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -45,7 +45,9 @@ notes:
 - 開始の前に人の決定が要る（内容は計画の注意と関連するADR）
 - 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
 - 2026-12-05の依頼者の決定：SDKを足さず、偽の転送だけで試験する（汎用のHTTPのremote runner）。実cloudでの実行は未確認のまま、資格情報と費用は使わない
-- 2026-12-05：置き場所を`plugins/remote_runner/`から`src/mlops_factory/adapters/remote/`に変えた（V07と同じ理由：SDKが無いので別環境は要らず、bearer tokenを子processへ渡さない）。V09と並行するため、範囲を`adapters/remote/**`と`adapters/local/compute.py`に狭めた
-- 2026-12-05：独立レビューで直したもの。`factory reconcile`（保護path、変えていない）がremoteのjobを`lost`にした後もrunnerが回復できるようにした（持ち主の記録を`result_json["remote"]`に置く）。MLflowのrun idを持つ`external_run_id`を上書きしていた（使わない）。長すぎる出力の名前でjobが永遠に`running`のままになった。素の404でjobを`lost`にした（型のある答えを要する）。手順書の「未確認」の検査を厳しくした
+- 2026-12-05：置き場所を`plugins/remote_runner/`から`src/mlops_factory/adapters/remote/`に変えた（V07と同じ理由：SDKが無いので別環境は要らず、bearer
+  tokenを子processへ渡さない）。V09と並行するため、範囲を`adapters/remote/**`と`adapters/local/compute.py`に狭めた
+- 2026-12-05：独立レビューで直したもの。`factory reconcile`（保護path、変えていない）がremoteのjobを`lost`にした後もrunnerが回復できるようにした（持ち主の記録を`result_json["remote"]`に置く）。MLflowのrun
+  idを持つ`external_run_id`を上書きしていた（使わない）。長すぎる出力の名前でjobが永遠に`running`のままになった。素の404でjobを`lost`にした（型のある答えを要する）。手順書の「未確認」の検査を厳しくした
 evidence_refs:
 - tasks/evidence/V12.json

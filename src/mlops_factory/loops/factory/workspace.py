@@ -33,7 +33,7 @@ from typing import Any
 
 import yaml
 
-from mlops_factory.evaluation.bundle import evaluator_files, package_root
+from mlops_factory.evaluation.bundle import evaluator_files, loading_files, package_root
 from mlops_factory.layout import PLAN_DIR
 
 PROJECT = "proj"
@@ -196,7 +196,7 @@ def layer_sources() -> dict[str, Path]:
     out: dict[str, Path] = {rel: repo / rel for rel in COPIES}
     for agent in sorted((repo / ".claude" / "agents").glob("*.md")):
         out[f".claude/agents/{agent.name}"] = agent
-    for member, path in evaluator_files(package_root()).items():
+    for member, path in (evaluator_files(package_root()) | loading_files(package_root())).items():
         out[f"src/mlops_factory/{member}"] = path
     out[TEMPLATE] = package_root() / "loops" / "prompts" / "dev_task.md"
     return out

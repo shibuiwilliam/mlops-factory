@@ -133,10 +133,12 @@ def path_category(raw: str) -> str:
     rel = normalize_rel(str(raw))
     if rel is None or rel == "":
         return "invalid_path"
-    from mlops_factory.evaluation.bundle import evaluator_files, package_root
+    from mlops_factory.evaluation.bundle import evaluator_files, loading_files, package_root
     from mlops_factory.loops.protected import GROUPS
 
-    members = [f"src/mlops_factory/{m}" for m in evaluator_files(package_root())]
+    members = [
+        f"src/mlops_factory/{m}" for m in evaluator_files(package_root()) | loading_files(package_root())
+    ]
     for code, patterns in PATH_RULES:
         if match_any(rel, patterns) or (code == "evaluator" and match_any(rel, members)):
             return code

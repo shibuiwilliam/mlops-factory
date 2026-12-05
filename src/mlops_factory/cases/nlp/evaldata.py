@@ -3,8 +3,9 @@
 Joins the saved dev predictions (`.factory/work/nlp/predictions/<model>/dev.parquet`, no labels, no
 text) with the dev labels (spam = 1), the length-slice masks and the duplicate groups (the contract's
 CI cluster key) from the D02 split. Slice definitions come from the evaluation contract and are
-parsed strictly (`文字数 < b`, `a <= 文字数 < b`, `文字数 >= a`); they are never evaluated as code and
-must still be the bounds the train stage reports (`text.LENGTH_SLICES`). `metric_params` passes the
+parsed strictly (`<length> < b`, `a <= <length> < b`, `<length> >= a`, where `<length>` is the
+contract's word for the number of characters, `_LEN`); they are never evaluated as code and must
+still be the bounds the train stage reports (`text.LENGTH_SLICES`). `metric_params` passes the
 frozen dev threshold to `ham_false_positive_rate`. Only arrays leave this module (lengths are used
 for masks; texts are not returned); nothing is printed.
 """

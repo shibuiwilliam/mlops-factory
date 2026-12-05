@@ -96,8 +96,6 @@ MUTATION_FILE = re.compile(r"^tests/[a-z]+/test_y\d\d_\w+_mutations\.py$")
 
 # file -> (reason it keeps Japanese in a comment or docstring, the most lines of such comments it may have)
 ALLOWED: dict[str, tuple[str, int]] = {
-    "src/mlops_factory/cases/nlp/evaldata.py": (PINNED_REASON, 1),
-    "src/mlops_factory/evaluation/case_adapters.py": (PINNED_REASON, 1),
     "src/mlops_factory/contracts/experiment_diff.py": (EXAMPLE_REASON, 1),
     # the document tests quote the Japanese words, headings and markers that they look for
     "tests/unit/test_k05_m7_docs.py": (QUOTED_REASON, 9),

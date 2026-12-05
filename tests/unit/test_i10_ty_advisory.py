@@ -170,7 +170,10 @@ def pinned_mismatches(paths: list[str], read: Callable[[str], bytes]) -> list[st
     for path in paths:
         expected = golden[path]
         if expected is None:
-            problems.append(f"{path}: not in {PINNED_AT[:7]} (a newly pinned file needs a human decision)")
+            if not accepted_pins.accepted(path, read(path)):  # a new pinned file recorded as a decision (M17)
+                problems.append(
+                    f"{path}: not in {PINNED_AT[:7]} (a newly pinned file needs a human decision)"
+                )
         elif sha(read(path)) != sha(expected) and not accepted_pins.accepted(path, read(path)):
             # a change recorded with its exact digest as a human decision (M17) is not a mismatch
             problems.append(f"{path}: sha256 {sha(read(path))} != {sha(expected)} at {PINNED_AT[:7]}")

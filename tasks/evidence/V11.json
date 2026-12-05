@@ -1,0 +1,72 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V11",
+  "kind": "verify",
+  "task_spec_digest": "sha256:f5c6e06f4d4a1197b8edfa452c40d759f7219d7ecf32c6396e61cce39f14dd97",
+  "source_digest": "sha256:e8f1461102a5e7ca2ba3910a19a88f7b41b9640c8d1ca39036b2c742cf82475b",
+  "verified_digest": "sha256:4fc7be3064b7ed3c2e4cc99d20583213446e4036d325004d72ed9d6313ef5632",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:e75446022b1346c57207f7e9bfd9847aec4c0bd818b2648514146db4fc1518bd",
+  "git_head": "d59a8885ec5a97a271aba58a1d89328eadca2d09",
+  "git_dirty": true,
+  "started_at": "2026-12-05T08:44:31.747115Z",
+  "ended_at": "2026-12-05T08:44:59.352782Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v11_evaluator_decoupling.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmptapupsuj/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 26.533,
+      "log_ref": ".factory/evidence/V11/logs/20261205T084431747115-78273015-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V11-S1",
+      "status": "pass",
+      "tests_matched": 5,
+      "tests_passed": 5,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V10": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 27.337,
+    "cpu_seconds": 43.841,
+    "tests": 5.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v11_evaluator_decoupling.py"
+      ],
+      "run": [
+        "tests/unit/test_v11_evaluator_decoupling.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V11/verify-20261205T084459352782Z-b727abb7.json",
+  "bookkeeping_changed_after_verify": []
+}

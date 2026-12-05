@@ -30,7 +30,7 @@ from typing import Any
 import yaml
 
 from mlops_factory.control.ledger import Ledger
-from mlops_factory.evaluation.bundle import evaluator_files, package_root
+from mlops_factory.evaluation.bundle import evaluator_files, loading_files, package_root
 from mlops_factory.layout import PLAN_DIR
 from mlops_factory.loops.dev import LoopConfig
 from mlops_factory.loops.store import ENTITY
@@ -167,7 +167,7 @@ def make_project(dest: Path, *specs: dict[str, Any]) -> Path:
         shutil.copy2(REPO / rel, root / rel)
     for agent in sorted((REPO / ".claude" / "agents").glob("*.md")):
         shutil.copy2(agent, root / ".claude" / "agents" / agent.name)
-    for member, path in evaluator_files(package_root()).items():
+    for member, path in (evaluator_files(package_root()) | loading_files(package_root())).items():
         target = root / "src" / "mlops_factory" / member
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)

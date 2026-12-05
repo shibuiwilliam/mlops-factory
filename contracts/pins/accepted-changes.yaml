@@ -28,3 +28,33 @@ changes:
     task: V10
     decision: m17
     what: "the case adapter lookup reads the case registry (descriptors); a plugin case is refused in-process"
+  - path: src/mlops_factory/cases/nlp/evaldata.py
+    sha256: "0273c39c9790ac5251a792dd8870f8afadf6d75168d2d288098c28befb73e14c"
+    task: V11
+    decision: m17
+    what: "comments in English (K15's pinned file, as part of the new evaluator version); code unchanged"
+  - path: src/mlops_factory/evaluation/acceptance.py
+    sha256: "8595424cc53383147a8124545340f8858c9f7fe243218646bb20071d54d0a160"
+    task: V11
+    decision: m17
+    what: "evaluator v2: metrics from read-back saved predictions; a v1 pin is refused (re-pin required)"
+  - path: src/mlops_factory/evaluation/bundle.py
+    sha256: "07cf6040f86eaa4e8c960d99251e160d4d2df5027b659556a2921964ad372709"
+    task: V11
+    decision: m17
+    what: "evaluator bundle v2 without the serving loading path; v1 bundles still verify"
+  - path: src/mlops_factory/evaluation/case_adapters.py
+    sha256: "c55ea5b144169984bdd3df2de22e1486922945aa996913ffa518d572555072af"
+    task: V11
+    decision: m17
+    what: "comments in English (K15's pinned file); code unchanged"
+  - path: src/mlops_factory/evaluation/saved.py
+    sha256: "23740097be2d577b0c9fb39d3ee440dd1b2fbb0169683f94253a5fdee86865ee"
+    task: V11
+    decision: m17
+    what: "evaluator v2: storing and reading back saved predictions (new file)"
+  - path: src/mlops_factory/evaluation/recheck.py
+    sha256: "3b8a4cb7bfa0ca7ce78625e76af33923768ecf56ba918e9908f0f3b0c333abee"
+    task: V11
+    decision: m17
+    what: "evaluator v2: independent recomputation of a report from its saved predictions (new file)"

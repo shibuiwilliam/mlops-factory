@@ -5,6 +5,7 @@
     run_acceptance(paths, candidate, request_id=..., ...)     -> submit + evaluate (resend-safe)
     evidence_problems(paths, report_digest)                   -> [] when the report is current evidence
     repin_evaluator(paths, holdout=..., request=..., context=...)  the evaluation_owner's re-pin
+    judge(evaluation, y_true=..., candidate=..., ...)         -> (GateResult, slice results)
 
 Admission (`submit`) checks, before any slot is consumed: the request id is an Identifier; the
 candidate (and baseline) bundles re-hash (R02 `require_intact`); the code they execute is the code
@@ -12,11 +13,17 @@ their source snapshots recorded (`candidate_code_problems`); the candidate was f
 current business/data/experiment contracts; the acceptance file is the one listed in the
 candidate's (and the baseline's) split manifest; then it exports the evaluator bundle and lets the
 intake ledger apply the evaluator pin and the one-evaluation / 2-per-request / 10-per-holdout rules.
+A holdout pinned to an earlier evaluator version (`bundle.LAYOUT_V1`) is refused before any slot is
+used (`evaluator_changed`, the detail naming both versions and the re-pin): this evaluator never
+evaluates under another version's pin; the evaluation_owner re-pins the holdout (`repin_evaluator`)
+after the independent check (`recheck`).
 
 Evaluation (`evaluate`) takes the run lease, then re-checks against what was recorded at admission:
 the live evaluator source and the holdout's pin (X19), the loaded evaluator code itself
 (`bundle.loaded_code_problems`, no monkeypatch), every protected contract digest, the candidate
-and baseline bundles and code, and the acceptance file. Then, on the trusted side:
+and baseline bundles and code, the candidate loading path (`serving/loader.py`,
+`interfaces/predictor.py`: recorded at admission since evaluator version 2, which no longer hashes
+them; a report is not current evidence after they change) and the acceptance file. Then, on the trusted side:
 
 1. the acceptance file is read once; its digest is checked on those bytes, and inputs and labels
    are parsed from the same bytes. The case's history files (G04: the split files a request's
@@ -35,12 +42,16 @@ and baseline bundles and code, and the acceptance file. Then, on the trusted sid
    partial metric;
 4. after the models ran: the bundles, the acceptance and history files on disk and the loaded code
    are checked again (anything changed while a candidate ran is refused); the predictions are
-   stored content-addressed under `.factory/operator/evaluations/<case>/predictions/`;
+   stored content-addressed under `.factory/operator/evaluations/<case>/predictions/` (`saved`) and
+   read back: the metrics are computed from the stored values (evaluator version 2), which must
+   equal what the models returned (otherwise `saved.SavedPredictionsError`: a storage failure, left
+   `running` and recoverable like a disk error, never a report);
 5. only then are the labels decoded and joined by row id; slice masks come from the inputs (vision:
    from the labels, after scoring);
-6. the G01 gate recomputes the metrics from these predictions, with each model's frozen parameters
-   (`inference_config`, e.g. the threshold) as `candidate_params` / `baseline_params` (ADR-0022)
-   and the CI clusters/blocks and day ids the adapter derives from the evaluation contract;
+6. the G01 gate (`judge`) recomputes the metrics from the saved predictions, with each model's
+   frozen parameters (`inference_config`, e.g. the threshold) as `candidate_params` /
+   `baseline_params` (ADR-0022) and the CI clusters/blocks and day ids the adapter derives from the
+   evaluation contract;
 7. the report is written to the operator area (`.factory/operator/evaluations/<case>/reports/`),
    the intake ledger records its digest (`complete`), and only then is it published: saved with
    `interfaces.evaluation.save_report` (the canonical store G03 reads) and attached to the lineage
@@ -62,7 +73,6 @@ Nothing here prints; refusal details carry counts, schema names and digests, nev
 from __future__ import annotations
 
 import hashlib
-import io
 import math
 import sys
 import time
@@ -76,7 +86,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pandas as pd
 
 from mlops_factory.canonical import (
     CanonicalError,
@@ -100,6 +109,7 @@ from mlops_factory.contracts.registry import DocumentError, load_document
 from mlops_factory.control.crash import crash_point
 from mlops_factory.control.ledger import Ledger, LedgerError
 from mlops_factory.evaluation import bundle as eb
+from mlops_factory.evaluation import saved as sv
 from mlops_factory.evaluation.case_adapters import ADAPTERS, adapter_for
 from mlops_factory.evaluation.cases import (
     AcceptanceDataError,
@@ -140,6 +150,11 @@ from mlops_factory.objects import ObjectError, object_dir, verify
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.policy.decide import OperationRequest, PolicyContext, decide
 from mlops_factory.serving.loader import LoadedCandidate, check_predictor, load_predictor
+
+# the saved-prediction store moved to `saved` (V11); these names stay importable from here
+predictions_path = sv.predictions_path
+store_predictions = sv.store_predictions
+read_predictions = sv.read_predictions
 
 PROTECTED_CONTRACTS: tuple[str, ...] = ("business", "data", "experiment", "evaluation")
 CANDIDATE_CONTRACTS: tuple[str, ...] = ("business", "data", "experiment")
@@ -370,9 +385,11 @@ def _snapshot_files(paths: FactoryPaths, man: CandidateManifest) -> dict[str, st
 def candidate_code_problems(paths: FactoryPaths, man: CandidateManifest) -> list[str]:
     """Differences between the code a candidate executes here and what its source snapshot recorded.
 
-    The case package (`cases/<case>/**/*.py`) must be exactly the snapshot's. `serving/loader.py`
-    and `interfaces/predictor.py` must match when the snapshot lists them (a project snapshot
-    always does); they are pinned with the evaluator digest as well."""
+    The case package (`cases/<case>/**/*.py`) must be exactly the snapshot's. The loading path
+    (`serving/loader.py`, `interfaces/predictor.py`) and `interfaces/cases.py` must match when the
+    snapshot lists them (a project snapshot always does). Since evaluator version 2 the loading path
+    is not in the evaluator digest: this check (and the runtime check of the loaded modules) is what
+    pins it, per candidate."""
     try:
         snap = _snapshot_files(paths, man)
     except (OSError, LineageError, CanonicalError, ValueError) as exc:
@@ -403,6 +420,20 @@ def candidate_code_problems(paths: FactoryPaths, man: CandidateManifest) -> list
     return problems
 
 
+def _loading_digests() -> dict[str, str]:
+    """{member: digest} of the running candidate loading path, recorded at admission (version 2)."""
+    return {rel: digest_file(p) for rel, p in eb.loading_files(None).items()}
+
+
+def _loading_changed(rec: IntakeRecord) -> list[str]:
+    """Loading-path files that differ from the ones recorded at admission (none recorded: version 1)."""
+    recorded = rec.inputs.get("loading")
+    if not isinstance(recorded, Mapping):
+        return []
+    live = _loading_digests()
+    return sorted(n for n in live.keys() | recorded.keys() if live.get(n) != recorded.get(n))
+
+
 def _require_candidate_code(paths: FactoryPaths, man: CandidateManifest, role: str) -> None:
     problems = candidate_code_problems(paths, man)
     if problems:
@@ -411,8 +442,10 @@ def _require_candidate_code(paths: FactoryPaths, man: CandidateManifest, role: s
 
 
 def _evaluator_runtime_problems() -> list[str]:
-    """The loaded evaluator is the hashed code: modules, the metric registry and the adapters."""
-    modules = eb.evaluator_modules()
+    """The loaded evaluator is the hashed code: modules, the metric registry and the adapters. The
+    candidate loading path (not hashed since version 2, checked per candidate snapshot) gets the same
+    loaded-code checks."""
+    modules = {**eb.evaluator_modules(), **eb.loading_modules()}
     problems = eb.loaded_code_problems(modules, expected_files=modules)
     metrics_mod = sys.modules.get("mlops_factory.evaluation.metrics")
     metrics_file = eb._real(metrics_mod.__file__) if metrics_mod and metrics_mod.__file__ else ""
@@ -470,38 +503,11 @@ def _require_case_runtime(case: str, predictor: object | None = None) -> None:
 # ----------------------------------------------------------------------------- stores
 
 
-def predictions_path(paths: FactoryPaths, case: str, digest: str) -> Path:
-    if not is_digest(digest):
-        raise ValueError(f"not a digest: {digest!r}")
-    return paths.operator / "evaluations" / case / "predictions" / f"{digest.removeprefix('sha256:')}.parquet"
-
-
 def pending_report_path(paths: FactoryPaths, case: str, digest: str) -> Path:
     """The operator-area copy of a report, written before the ledger records it."""
     if not is_digest(digest):
         raise ValueError(f"not a digest: {digest!r}")
     return paths.operator / "evaluations" / case / "reports" / f"{digest.removeprefix('sha256:')}.json"
-
-
-def store_predictions(
-    paths: FactoryPaths, case: str, row_ids: Sequence[str], values: np.ndarray, column: str
-) -> str:
-    """Write `row_id` + prediction (no labels) once, content-addressed; returns the file digest."""
-    frame = pd.DataFrame({"row_id": pd.Series(list(row_ids), dtype="string"), column: values})
-    buf = io.BytesIO()
-    frame.to_parquet(buf, index=False)
-    data = buf.getvalue()
-    digest = digest_bytes(data)
-    write_once(predictions_path(paths, case, digest), data)
-    return digest
-
-
-def read_predictions(paths: FactoryPaths, case: str, digest: str) -> pd.DataFrame:
-    """Stored acceptance predictions, after re-checking the file digest (operator/G03 use)."""
-    path = predictions_path(paths, case, digest)
-    if digest_file(path) != digest:
-        raise LineageError(f"acceptance predictions {digest} do not match their content")
-    return pd.read_parquet(path)
 
 
 def _report_bytes(report: EvaluationReport) -> bytes:
@@ -637,6 +643,9 @@ def _submit(
         evaluator = eb.export_bundle(paths, evaluator_root)
     except eb.EvaluatorBundleError as exc:
         raise EvaluationRefused("evaluator_bundle", _short(exc)) from exc
+    refusal = pin_version_refusal(paths, intake, holdout, evaluator)
+    if refusal is not None:
+        raise refusal  # before `admit`: no holdout or request slot is used
     inputs = {
         "candidate_object": bundle_object_digest(man),
         "baseline_object": base_object,
@@ -647,6 +656,7 @@ def _submit(
         "max_per_request": evaluation.max_candidates_per_request,
         "max_per_holdout": evaluation.max_candidates_per_holdout,
         "evaluator_root_default": eb.is_default_root(evaluator_root),
+        "loading": _loading_digests(),
     }
     return intake.admit(
         candidate=candidate,
@@ -802,6 +812,13 @@ def _prepare(paths: FactoryPaths, intake: Intake, rec: IntakeRecord, hooks: _Hoo
     try:
         eb.require_live(paths, rec.evaluator, hooks.evaluator_root)
     except eb.EvaluatorChanged as exc:
+        layout = eb.bundle_layout(paths, rec.evaluator)
+        if layout is not None and layout != eb.LAYOUT:
+            raise EvaluationRefused(
+                "evaluator_changed",
+                f"admitted under evaluator version {layout} ({rec.evaluator}); this evaluator is version "
+                f"{eb.LAYOUT} ({exc.live}): {REPIN_REQUIRED}",
+            ) from exc
         raise EvaluationRefused("evaluator_changed", _short(str(exc))) from exc
     except eb.EvaluatorBundleError as exc:
         raise EvaluationRefused("evaluator_bundle", _short(exc)) from exc
@@ -824,6 +841,11 @@ def _prepare(paths: FactoryPaths, intake: Intake, rec: IntakeRecord, hooks: _Hoo
     if bundle_object_digest(man) != rec.inputs["candidate_object"]:
         raise EvaluationRefused("candidate_changed", "the candidate bundle differs from the admitted one")
     _require_candidate_code(paths, man, "candidate")
+    loading = _loading_changed(rec)
+    if loading:
+        raise EvaluationRefused(
+            "candidate_code_changed", f"the candidate loading path changed since admission: {loading}"
+        )
     base_man = None
     if rec.baseline is not None:
         base_man = _intact(paths, rec.baseline, reason="baseline_changed")
@@ -1024,11 +1046,18 @@ def _run(
     _require_evaluator_runtime()
     _require_case_runtime(rec.case)
 
-    predictions = store_predictions(paths, rec.case, inputs.row_ids, cand, adapter.prediction_column)
+    # stored first, then read back: the metrics are computed from the saved predictions (version 2)
+    predictions = sv.store_predictions(paths, rec.case, inputs.row_ids, cand, adapter.prediction_column)
+    cand = _saved(paths, rec.case, predictions, inputs.row_ids, adapter.prediction_column, cand, "candidate")
     notes: list[str] = [*hooks.notes(), *inputs.notes, *frozen_notes]
     if base is not None:
-        base_predictions = store_predictions(paths, rec.case, inputs.row_ids, base, adapter.prediction_column)
-        notes.append(f"note: baseline predictions {base_predictions} (same rows, same evaluator run)")
+        base_predictions = sv.store_predictions(
+            paths, rec.case, inputs.row_ids, base, adapter.prediction_column
+        )
+        base = _saved(
+            paths, rec.case, base_predictions, inputs.row_ids, adapter.prediction_column, base, "baseline"
+        )
+        notes.append(sv.baseline_note(base_predictions))
 
     # labels are decoded only now, from the verified bytes, and joined by row id
     try:
@@ -1038,24 +1067,18 @@ def _run(
     except AcceptanceDataError as exc:
         raise EvaluationRefused("acceptance_data", str(exc)) from exc
     try:
-        gate = evaluate_gate(
+        gate, slices = judge(
             prep.evaluation,
-            GateInputs(
-                y_true=y_true,
-                candidate=cand,
-                baseline=base,
-                slices=masks,
-                clusters=inputs.clusters,
-                blocks=inputs.blocks,
-                days=inputs.days,
-            ),
+            y_true=y_true,
+            candidate=cand,
+            baseline=base,
+            masks=masks,
+            inputs=inputs,
             candidate_params=cand_params,
             baseline_params=base_params,
-            seed=SEED,
         )
     except (GateError, MetricParamError) as exc:
         raise EvaluationRefused("gate_error", _short(exc)) from exc
-    slices = _slice_results(prep.evaluation, gate, y_true, cand, base, masks, cand_params, base_params)
     return build_report(
         contract=prep.evaluation,
         contract_digest=rec.evaluation_contract,
@@ -1074,6 +1097,60 @@ def _run(
         created_at=datetime.fromisoformat(rec.admitted_at.replace("Z", "+00:00")),
         notes=notes,
     )
+
+
+def _saved(
+    paths: FactoryPaths,
+    case: str,
+    digest: str,
+    row_ids: Sequence[str],
+    column: str,
+    returned: np.ndarray,
+    role: str,
+) -> np.ndarray:
+    """The stored predictions read back; they must be exactly what the model returned (a difference is a
+    storage failure, `SavedPredictionsError`: the run stays recoverable, nothing is reported)."""
+    values = sv.saved_values(paths, case, digest, row_ids, column)
+    if not sv.same_values(values, returned):
+        raise sv.SavedPredictionsError(
+            f"{role}: the stored predictions {digest} differ from the model's outputs"
+        )
+    return values
+
+
+def judge(
+    evaluation: EvaluationContract,
+    *,
+    y_true: np.ndarray,
+    candidate: np.ndarray,
+    baseline: np.ndarray | None,
+    masks: Mapping[str, np.ndarray],
+    inputs: AcceptanceInputs,
+    candidate_params: Mapping[str, Mapping[str, float]],
+    baseline_params: Mapping[str, Mapping[str, float]] | None,
+) -> tuple[GateResult, list[SliceResult]]:
+    """The gate and the slice estimates from saved predictions (the acceptance run and `recheck`).
+
+    Raises GateError / MetricParamError like `evaluate_gate`."""
+    gate = evaluate_gate(
+        evaluation,
+        GateInputs(
+            y_true=y_true,
+            candidate=candidate,
+            baseline=baseline,
+            slices=masks,
+            clusters=inputs.clusters,
+            blocks=inputs.blocks,
+            days=inputs.days,
+        ),
+        candidate_params=candidate_params,
+        baseline_params=baseline_params,
+        seed=SEED,
+    )
+    slices = _slice_results(
+        evaluation, gate, y_true, candidate, baseline, masks, candidate_params, baseline_params
+    )
+    return gate, slices
 
 
 def _point(fn: Any, truth: np.ndarray | None, pred: np.ndarray, params: Mapping[str, float]) -> float | None:
@@ -1120,6 +1197,33 @@ def _slice_results(
 
 # ----------------------------------------------------------------------------- evaluator pins
 
+REPIN_REQUIRED = (
+    "a re-pin is required: the evaluation_owner re-pins the holdout to this evaluator "
+    "(change_evaluator, acceptance.repin_evaluator) after the independent check (evaluation.recheck); "
+    "the earlier version's bundle and reports are kept unchanged"
+)
+
+
+def pin_version_refusal(
+    paths: FactoryPaths, intake: Intake, holdout: str, live: str
+) -> EvaluationRefused | None:
+    """The refusal (`evaluator_changed`, naming the re-pin) for a holdout pinned to an earlier evaluator
+    version.
+
+    None when the holdout has no pin, is pinned to `live`, or is pinned to another bundle of the current
+    version or to a bundle that does not verify (the intake refuses those as `evaluator_changed`)."""
+    pin = intake.pin(holdout)
+    if pin is None or pin.evaluator == live:
+        return None
+    layout = eb.bundle_layout(paths, pin.evaluator)
+    if layout is None or layout == eb.LAYOUT:
+        return None
+    return EvaluationRefused(
+        "evaluator_changed",
+        f"holdout {holdout} is pinned to evaluator {pin.evaluator} of version {layout}; this evaluator is "
+        f"version {eb.LAYOUT} ({live}) and never evaluates under an earlier version's pin: {REPIN_REQUIRED}",
+    )
+
 
 def repin_evaluator(
     paths: FactoryPaths,
@@ -1135,7 +1239,9 @@ def repin_evaluator(
     `evaluator` defaults to the live evaluator (exported first). The request must name this holdout
     and evaluator in its evidence (`holdout`, `evaluator`) and pass `decide` (a human role with its
     token, a new version with an independent acceptance check); anything else is refused and
-    audited. Reports judged under the previous pin stop being current evidence."""
+    audited. Reports judged under the previous pin stop being current evidence; they and the previous
+    bundle are never rewritten. A holdout pinned to an earlier evaluator version (`bundle.LAYOUT_V1`) is
+    re-pinned the same way; `recheck.recheck_holdout` is the independent check to run first."""
     target = evaluator or eb.export_bundle(paths, evaluator_root)
     with Ledger(paths.control_db) as led:
         intake = Intake(led)
@@ -1232,7 +1338,16 @@ def evidence_problems(
     try:
         eb.require_live(paths, report.evaluator, evaluator_root)
     except eb.EvaluatorChanged as exc:
-        problems.append(f"evaluator_changed: {_short(str(exc))}")
+        layout = eb.bundle_layout(paths, report.evaluator)
+        if layout is not None and layout != eb.LAYOUT:
+            problems.append(
+                f"evaluator_changed: the report was judged by evaluator version {layout}, the live evaluator "
+                f"is version {eb.LAYOUT}; the report stays that version's evidence, unchanged; current "
+                "evidence needs a re-pin of the holdout by the evaluation_owner (change_evaluator) and a new "
+                "evaluation"
+            )
+        else:
+            problems.append(f"evaluator_changed: {_short(str(exc))}")
     except eb.EvaluatorBundleError as exc:
         problems.append(f"evaluator_bundle: {_short(exc)}")
     man: CandidateManifest | None = None
@@ -1252,6 +1367,11 @@ def evidence_problems(
                 problems.append(
                     "baseline_code_changed: the code the baseline executes differs from its snapshot"
                 )
+    if rec is not None and _loading_changed(rec):
+        problems.append(
+            "candidate_code_changed: the candidate loading path changed since this evaluation: "
+            f"{_loading_changed(rec)}"
+        )
     case = rec.case if rec is not None else (man.case if man is not None else None)
     if case is not None:
         problems += _contract_problems(paths, case, report, man)
@@ -1297,7 +1417,9 @@ __all__ = [
     "candidate_code_problems",
     "evaluate",
     "evidence_problems",
+    "judge",
     "pending_report_path",
+    "pin_version_refusal",
     "predictions_path",
     "read_predictions",
     "repin_evaluator",

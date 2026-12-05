@@ -1,18 +1,35 @@
-"""Content-addressed bundle of the acceptance evaluator's source (G02, ADR-0024).
+"""Content-addressed bundle of the acceptance evaluator's source (G02, ADR-0024; version 2: V11).
 
-The evaluator is the code that turns a frozen candidate's predictions into an EvaluationReport:
-every module in `mlops_factory/evaluation/*.py` (metrics, bootstrap, gate, thresholds, acceptance,
-intake, report, case adapters, the trusted request builders and this bundle module itself),
-`interfaces/evaluation.py`, `interfaces/cases.py` (G04: the request/response contract and the
-history rules the trusted builders implement, ADR-0035), and the trusted loading path it runs
-candidates through: `serving/loader.py` and `interfaces/predictor.py` (integration fix: they run
-inside the evaluator but no digest covered them). Adding a member is a new evaluator version: a
-holdout pinned to an earlier version refuses it until the evaluation_owner re-pins
-(`acceptance.repin_evaluator`); reports made under the earlier version are never rewritten.
+The evaluator is the code that turns a frozen candidate's predictions into an EvaluationReport. Two
+versions of its file set exist; the live source is always the current one (`LAYOUT`):
+
+- `factory.evaluator-bundle/v2` (V11, the current version): every module in
+  `mlops_factory/evaluation/*.py` (metrics, bootstrap, gate, thresholds, acceptance, intake, report,
+  the case adapters, the trusted request builders, the saved-prediction store `saved`, the
+  independent check `recheck` and this bundle module itself), `interfaces/evaluation.py` and
+  `interfaces/cases.py` (G04: the request/response contract and the history rules the trusted
+  builders implement, ADR-0035). That is what computes the evaluation: the requests, the labels,
+  the metrics from the saved predictions, the gate, the report and the intake rules.
+- `factory.evaluator-bundle/v1` (G02 to M17): the same files plus the candidate loading path,
+  `serving/loader.py` and `interfaces/predictor.py` (with its pinned `LOADERS` table).
+
+Version 2 separates the evaluator from serving: the loading path (`LOADING_MEMBERS`) runs the
+candidate, so it is candidate-side code. It is no longer in the evaluator digest; it is verified
+against each candidate's frozen source snapshot (`acceptance.candidate_code_problems`, with the case
+package), recorded per evaluation at admission (a change afterwards refuses the run and makes its
+report stale) and, in the running process, given the same loaded-code checks as the evaluator
+(`loading_modules`). A change to serving or to the loaders table therefore needs candidates frozen
+with that code, not a re-pin of every holdout.
+
+A new file set, or a change to any member, is a new evaluator version: a holdout pinned to an
+earlier version refuses it until the evaluation_owner re-pins (`acceptance.repin_evaluator`); the
+earlier bundle and the reports made under it are never rewritten (`verify_bundle` re-hashes a stored
+bundle of either version with its own members; `bundle_layout` names its version).
 
     evaluator_digest()            digest of the live source, computed without copying
     export_bundle(paths)          copy the source into the object store; returns the same digest
-    verify_bundle(paths, digest)  re-hash a stored bundle (members, meta, required modules)
+    verify_bundle(paths, digest)  re-hash a stored bundle of either version (members, meta, required modules)
+    bundle_layout(paths, digest)  the version of a stored bundle (None: not a verifiable evaluator bundle)
     require_live(digest)          refuse (`EvaluatorChanged`) when the live source differs
     loaded_code_problems(names)   the *loaded* modules are the code in their files (no monkeypatch)
     namespace_problems(modules)   the loaded modules' state equals their hashed source re-executed
@@ -40,9 +57,10 @@ acceptance run additionally compares every request with the one built before any
 ran, `acceptance._request_digest`).
 
 Limits: modules outside these files (canonical, contracts, lineage, numpy...) are not part of the
-digest; their integrity rests on the source snapshot, uv.lock and the protected-path hooks. In the
-native profile the same OS user can change the files and the object store; the digest detects a
-change, it does not prevent one.
+digest; their integrity rests on the source snapshot, uv.lock and the protected-path hooks. The
+loading path is checked against a candidate's snapshot only when the snapshot lists it (a project
+snapshot always does; a fixture project may not). In the native profile the same OS user can change
+the files and the object store; the digest detects a change, it does not prevent one.
 """
 
 from __future__ import annotations
@@ -62,10 +80,13 @@ from mlops_factory.canonical import digest_file, digest_json
 from mlops_factory.objects import ObjectError, object_dir, put, read_meta, verify
 from mlops_factory.paths import FactoryPaths
 
-LAYOUT = "factory.evaluator-bundle/v1"
+LAYOUT_V1 = "factory.evaluator-bundle/v1"
+LAYOUT = "factory.evaluator-bundle/v2"
 BUNDLE_META: dict[str, object] = {"kind": "evaluator_bundle", "layout": LAYOUT}
+BUNDLE_META_V1: dict[str, object] = {"kind": "evaluator_bundle", "layout": LAYOUT_V1}
 INTERFACE_MEMBER = "interfaces/evaluation.py"
 CASE_INTERFACE_MEMBER = "interfaces/cases.py"
+# the candidate loading path: a member of version 1 only (candidate-side code since version 2)
 LOADING_MEMBERS: tuple[str, ...] = ("serving/loader.py", "interfaces/predictor.py")
 REQUIRED_MEMBERS: tuple[str, ...] = (
     "evaluation/__init__.py",
@@ -78,12 +99,22 @@ REQUIRED_MEMBERS: tuple[str, ...] = (
     "evaluation/gate.py",
     "evaluation/intake.py",
     "evaluation/metrics.py",
+    "evaluation/recheck.py",
     "evaluation/report.py",
+    "evaluation/saved.py",
     "evaluation/thresholds.py",
     INTERFACE_MEMBER,
     CASE_INTERFACE_MEMBER,
+)
+# what a stored bundle of version 1 must hold (its evaluation modules, the interfaces, the loading path)
+REQUIRED_MEMBERS_V1: tuple[str, ...] = (
+    *(m for m in REQUIRED_MEMBERS if m not in ("evaluation/recheck.py", "evaluation/saved.py")),
     *LOADING_MEMBERS,
 )
+LAYOUTS: dict[str, tuple[dict[str, object], tuple[str, ...]]] = {
+    LAYOUT_V1: (BUNDLE_META_V1, REQUIRED_MEMBERS_V1),
+    LAYOUT: (BUNDLE_META, REQUIRED_MEMBERS),
+}
 _PLAIN_DECORATORS = frozenset({"staticmethod", "classmethod", "property"})
 
 
@@ -108,15 +139,14 @@ def package_root() -> Path:
 
 
 def evaluator_files(root: Path | None = None) -> dict[str, Path]:
-    """{member name: path} of the evaluator source below `root` (default: the running package)."""
+    """{member name: path} of the current evaluator version's source below `root` (default: the running
+    package). The loading path is not a member (see `loading_files`)."""
     base = (root or package_root()).resolve()
     files: dict[str, Path] = {}
     for p in sorted((base / "evaluation").glob("*.py")):
         files[f"evaluation/{p.name}"] = p
     files[INTERFACE_MEMBER] = base / "interfaces" / "evaluation.py"
     files[CASE_INTERFACE_MEMBER] = base / "interfaces" / "cases.py"
-    for rel in LOADING_MEMBERS:
-        files[rel] = base / rel
     problems = []
     for name, p in files.items():
         if p.is_symlink():
@@ -127,6 +157,15 @@ def evaluator_files(root: Path | None = None) -> dict[str, Path]:
     if problems:
         raise EvaluatorBundleError("evaluator source is incomplete: " + "; ".join(problems))
     return files
+
+
+def loading_files(root: Path | None = None) -> dict[str, Path]:
+    """{member name: path} of the candidate loading path (`serving/loader.py`, `interfaces/predictor.py`).
+
+    Not part of the evaluator digest since version 2; callers that protect or stage the code acceptance
+    runs (a development loop's pins, a project copy) take these files together with `evaluator_files`."""
+    base = (root or package_root()).resolve()
+    return {rel: base / rel for rel in LOADING_MEMBERS}
 
 
 def member_digests(root: Path | None = None) -> dict[str, str]:
@@ -163,18 +202,31 @@ def export_bundle(paths: FactoryPaths, root: Path | None = None) -> str:
 
 
 def verify_bundle(paths: FactoryPaths, digest: str) -> dict[str, str]:
-    """Re-hash a stored evaluator bundle. Returns {member: digest}."""
+    """Re-hash a stored evaluator bundle of either version. Returns {member: digest}."""
     try:
         members = verify(paths.objects, digest)
         meta = read_meta(paths.objects, digest)
     except (ObjectError, OSError, ValueError) as exc:
         raise EvaluatorBundleError(f"evaluator bundle {digest} does not verify: {exc}") from exc
-    if meta != BUNDLE_META:
+    layout = next((name for name, (want, _req) in LAYOUTS.items() if meta == want), None)
+    if layout is None:
         raise EvaluatorBundleError(f"object {digest} is not an evaluator bundle")
-    missing = [m for m in REQUIRED_MEMBERS if m not in members]
+    missing = [m for m in LAYOUTS[layout][1] if m not in members]
     if missing:
         raise EvaluatorBundleError(f"evaluator bundle {digest} lacks {missing}")
     return members
+
+
+def bundle_layout(paths: FactoryPaths, digest: str) -> str | None:
+    """The version (`LAYOUT_V1`, `LAYOUT`) of the stored evaluator bundle `digest`, after re-hashing it;
+    None when the object is missing or is not a verifiable evaluator bundle."""
+    try:
+        verify_bundle(paths, digest)
+        meta = read_meta(paths.objects, digest)
+    except (EvaluatorBundleError, ObjectError, OSError, ValueError, KeyError):
+        return None
+    layout = meta.get("layout")
+    return layout if isinstance(layout, str) and layout in LAYOUTS else None
 
 
 def changed_members(registered: dict[str, str], live: dict[str, str]) -> tuple[str, ...]:
@@ -212,6 +264,12 @@ def module_name(member: str) -> str:
 def evaluator_modules() -> dict[str, Path]:
     """{module name: hashed source file} of the running evaluator."""
     return {module_name(rel): p.resolve() for rel, p in evaluator_files(None).items()}
+
+
+def loading_modules() -> dict[str, Path]:
+    """{module name: source file} of the running candidate loading path (checked like the evaluator's
+    modules at runtime, and against each candidate's snapshot; not part of the digest)."""
+    return {module_name(rel): p.resolve() for rel, p in loading_files(None).items()}
 
 
 # ----------------------------------------------------------------------------- loaded code

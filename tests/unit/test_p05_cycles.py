@@ -46,7 +46,7 @@ import yaml
 from mlops_factory.cases import case_module
 from mlops_factory.contracts.contracts import DataContract, EvaluationContract
 from mlops_factory.contracts.registry import load_document
-from mlops_factory.evaluation.bundle import evaluator_files
+from mlops_factory.evaluation.bundle import evaluator_files, loading_files
 from mlops_factory.loops.experiment import searching
 from mlops_factory.loops.experiment.hypothesis import SCHEMA, ExperimentHypothesis
 from mlops_factory.testing import accepted_pins
@@ -398,6 +398,8 @@ def _pinned_paths() -> set[str]:
             out.update(str(p) for p in stage.get("code_deps") or [])
     package = ROOT / "src" / PKG
     out.update(p.resolve().relative_to(ROOT).as_posix() for p in evaluator_files(package).values())
+    # V11: the candidate loading path is pinned per candidate snapshot, no longer in the evaluator bundle
+    out.update(p.resolve().relative_to(ROOT).as_posix() for p in loading_files(package).values())
     out.update(
         p.relative_to(ROOT).as_posix()
         for p in (package / "cases").rglob("*")
@@ -444,7 +446,7 @@ def test_p05_s1_the_pinned_set_is_the_one_the_keys_hash() -> None:
     pinned = _pinned_paths()
     for must in (
         "src/mlops_factory/pipelines/stage.py",  # every stage's code dep
-        "src/mlops_factory/serving/loader.py",  # evaluator bundle (LOADING_MEMBERS)
+        "src/mlops_factory/serving/loader.py",  # candidate loading path (LOADING_MEMBERS, V11)
         "src/mlops_factory/evaluation/acceptance.py",
         "src/mlops_factory/cases/fraud/pipeline.py",
         "src/mlops_factory/cases/__init__.py",
@@ -473,7 +475,9 @@ def test_p05_s1_pinned_files_are_byte_identical_to_the_baseline() -> None:
         and _blob_id((ROOT / p).read_bytes()) != baseline[p]
         and not accepted_pins.accepted(p, (ROOT / p).read_bytes())
     )
-    added = sorted(p for p in pinned if p not in baseline)
+    added = sorted(
+        p for p in pinned if p not in baseline and not accepted_pins.accepted(p, (ROOT / p).read_bytes())
+    )
     removed = sorted(p for p in baseline if not (ROOT / p).is_file())
     assert not changed, f"pinned files changed since {BASELINE_COMMIT[:12]}: {changed}"
     assert not added, f"files added to a pinned set since {BASELINE_COMMIT[:12]}: {added}"

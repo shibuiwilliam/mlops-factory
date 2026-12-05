@@ -1,0 +1,80 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V12",
+  "kind": "verify",
+  "task_spec_digest": "sha256:6f8f8ba7b45896fd29107d8b369c4990410097a6093226b39871e68abcc6bc99",
+  "source_digest": "sha256:5ac906a1e6df1a293b3583da3ff672dd45f0ef396de487e232479baecc828e36",
+  "verified_digest": "sha256:caa1788a7139b59dd72753e9ac3803170c0cb3827f732a60a4b33706ef90f46c",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:e75446022b1346c57207f7e9bfd9847aec4c0bd818b2648514146db4fc1518bd",
+  "git_head": "d59a8885ec5a97a271aba58a1d89328eadca2d09",
+  "git_dirty": true,
+  "started_at": "2026-12-05T08:45:07.124810Z",
+  "ended_at": "2026-12-05T08:45:11.735805Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v12_remote_runner.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmphehniv1s/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.011,
+      "log_ref": ".factory/evidence/V12/logs/20261205T084507124810-8e6851c5-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V12-S1",
+      "status": "pass",
+      "tests_matched": 91,
+      "tests_passed": 91,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V12-S2",
+      "status": "pass",
+      "tests_matched": 91,
+      "tests_passed": 91,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V11": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 4.372,
+    "cpu_seconds": 6.034,
+    "tests": 91.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v12_remote_runner.py"
+      ],
+      "run": [
+        "tests/unit/test_v12_remote_runner.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V12/verify-20261205T084511735805Z-d2a6f418.json",
+  "bookkeeping_changed_after_verify": []
+}

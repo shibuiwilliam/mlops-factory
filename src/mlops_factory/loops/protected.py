@@ -189,11 +189,12 @@ def evaluator_base(root: Path) -> Path:
 
 
 def _evaluator(root: Path) -> dict[str, str]:
-    from mlops_factory.evaluation.bundle import EvaluatorBundleError, evaluator_files
+    from mlops_factory.evaluation.bundle import EvaluatorBundleError, evaluator_files, loading_files
 
     base = evaluator_base(root).resolve()
     try:
-        files = evaluator_files(base)
+        # V11: the evaluator bundle v2 no longer holds the candidate loading path; the loop still protects it
+        files = evaluator_files(base) | loading_files(base)
     except EvaluatorBundleError as exc:
         # an incomplete evaluator is pinned as such: becoming complete (or vice versa) is a change
         return {"<evaluator>": digest_bytes(str(exc).encode())}
