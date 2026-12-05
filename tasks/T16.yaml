@@ -7,7 +7,7 @@ depends_on:
 - V05
 - V06
 - V07
-status: todo
+status: done
 kind: regression
 owner_role: agent
 allowed_paths: []
