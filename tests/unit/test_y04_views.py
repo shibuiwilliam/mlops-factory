@@ -515,6 +515,8 @@ def test_vitest_runs_every_view_test_and_none_is_skipped_except_the_recorded_ans
         "quickLive.test.tsx",  # Y31: runs on the real quick run's answers (its integration test)
         "trackingLive.test.tsx",  # Y32: runs on the real MLflow store's answers (its integration test)
         "evaluationsLive.test.tsx",  # Y33: runs on the real reports and dev metrics (its integration test)
+        # V05: runs on a real quick run of a new family (test_v05_quick_descriptors, where a skip fails)
+        "quickFamilyLive.test.tsx",
     }, skipped[:5]
 
 
