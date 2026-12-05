@@ -45,10 +45,11 @@ CLI・console は入口。adapter を import するのは composition root だ�
 
 ## 4. plugin
 
-- **manifest**（dataだけ。importせずに読む）：id、版、APIの版、種類（backend・case・storage・compute・agent）、対応する課題と形式、device、networkの要否、決定性、隔離の要件、配布物のdigest。
+- **manifest**（dataだけ。importせずに読む）：id、版、APIの版、種類（backend・case・storage・compute・agent）、対応する課題と形式、device、networkの要否、決定性、隔離の要件、実行の環境（`environment`：`stdlib`（既定）または`project`。V06、[ADR-0083](../dev/adr/0083-plugin-project-environment.md)）、配布物のdigest。`environment`は既定の`stdlib`のときはdigestの対象に含めない（V06の前のmanifestのdigestは変わらない）。`project`はdigestに含まれるので、切り替えると人の許可一覧の承認をやり直す。
 - **発見と許可**：entry pointの群`mlops_factory.plugins`で見つけても、読み込むのは、人が持つ許可一覧にあるidと配布物のdigestだけ。許可一覧は`contracts/`の下に置く（保護path）。
-- **実行**：別process（`python -I`）、環境変数の許可一覧、fileでの受け渡し（JSON・Parquet・npz）。pickle・joblib・`trust_remote_code`・候補のdataに書かれたmodule名の読込みは使わない。
-- **残る限界（P09の実装と独立レビュー、2026-12-03）**：pluginの子processは本体と同じOSのユーザーで動くので、利用者のfile・鍵・`.factory`・台帳・MLflowを読め、socketを開け、同じユーザーの他のprocessに触れられる。manifestの`network`は宣言で、遮断ではない。session・環境・作業directoryをすべて抜け出す子processは、監視の間隔の間に取り逃しうる。venvに入れた配布物の`.pth`はinterpreterの起動時に実行されるので、子は`-I -S -B`で起動し、発見は`sys.path`の外の明示した場所に限り、`RECORD`に`.pth`がある配布物は拒否する（その結果、pluginは当面、標準libraryだけを使える）。Parquetとnpzは、metadataと各memberのheaderだけを検査する。OSのsandboxが無い限り、これらは除けない。
+- **実行**：別process（`python -I -S -B`）、環境変数の許可一覧、fileでの受け渡し（JSON・Parquet・npz）。pickle・joblib・`trust_remote_code`・候補のdataに書かれたmodule名の読込みは使わない。
+- **実行の環境**：`stdlib`のpluginの既定のpathは標準libraryだけである。`project`のpluginには、hostが自分のinterpreterから求めた、工場の固定された環境（本体の`uv.lock`のvenv）のsite-packagesを、標準libraryの後ろに1つ足す（manifestや環境変数からは取らない。venvの中で、hostと同じinterpreterのときだけ。用意できなければ読み込む前に拒否する）。子は`-S`のままなので、そのdirectoryの`.pth`は自動では動かず、工場自身のパッケージ（editableの`.pth`）は既定のpathに無い。**これは既定のpathで、強制ではない**：子は同じOSのユーザーのprocessでsandboxは無く、pluginが自分で`site.main()`や`site.addsitedir()`を呼べば、どちらの環境でも工場のパッケージを含め、そのinterpreterが読めるものを読める。統制は、人が確認したcodeを許可一覧にdigestで載せることである。
+- **残る限界（P09の実装と独立レビュー、2026-12-03）**：pluginの子processは本体と同じOSのユーザーで動くので、利用者のfile・鍵・`.factory`・台帳・MLflowを読め、socketを開け、同じユーザーの他のprocessに触れられる。manifestの`network`は宣言で、遮断ではない。session・環境・作業directoryをすべて抜け出す子processは、監視の間隔の間に取り逃しうる。venvに入れた配布物の`.pth`はinterpreterの起動時に実行されるので、子は`-I -S -B`で起動し、発見は`sys.path`の外の明示した場所に限り、`RECORD`に`.pth`がある配布物は拒否する（自動で動く`.pth`は無い。pluginの既定のpathは、`stdlib`なら標準libraryだけ、`project`なら工場の固定された環境のsite-packagesも。どちらも既定で、強制ではない：上の「実行の環境」）。Parquetとnpzは、metadataと各memberのheaderだけを検査する。OSのsandboxが無い限り、これらは除けない。
 - **証拠**：source snapshotは`site-packages`を含まないので、候補がpluginを使う場合は、pluginのidと配布物のdigestを候補の契約に入れる（新しい版。M17）。それまで、pluginはdevだけの経路（quick）に限り、受入評価に使わない。
 
 ## 5. 手元に残すもの

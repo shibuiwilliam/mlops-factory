@@ -956,7 +956,7 @@ JAPANESE_SNAPSHOT: dict[str, str] = {
     "fields.json field.quick_event_kind": "8a6af73ac1a4523e",
     "fields.json field.quick_event_values": "6aa711f56d2bfa23",
     "fields.json field.quick_experiment": "89333550ceaa194d",
-    "fields.json field.quick_family": "df8a462878891939",
+    "fields.json field.quick_family": "7c6c79d9a2686d87",
     "fields.json field.quick_importance_value": "5247d55e7285a994",
     "fields.json field.quick_interval": "5c4b2f1f42be7155",
     "fields.json field.quick_metric": "18df70e0ea822edb",

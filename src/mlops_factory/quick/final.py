@@ -67,11 +67,14 @@ split, so that every split uses one `class_order`.
 
 from __future__ import annotations
 
+import contextvars
 import io
+import itertools
+import time
 import zipfile
 import zlib
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -81,6 +84,7 @@ import pandas as pd
 from mlops_factory.canonical import digest_file
 from mlops_factory.quick import features, metrics, models
 from mlops_factory.quick.errors import QuickError, Reason, safe_class_labels
+from mlops_factory.quick.families import FamilyContext, Purpose, run_context
 from mlops_factory.quick.limits import Limits
 from mlops_factory.quick.manifest import atomic_write_bytes
 from mlops_factory.quick.results import (
@@ -103,6 +107,8 @@ _MODEL_STEMS = {"final": "final_model", "dummy": "final_dummy", "linear": "final
 _FEATURE_STEMS = {"tree": "final_features_tree", "linear": "final_features_linear"}
 _RESIDUAL_QUANTILES = ((0.05, "q05"), (0.25, "q25"), (0.5, "q50"), (0.75, "q75"), (0.95, "q95"))
 _ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
+# whether the last `_search_stage` of this context was cut by the run's time (V06, a plugin family only)
+_IMPORTANCE_CUT: contextvars.ContextVar[bool] = contextvars.ContextVar("quick_importance_cut", default=False)
 
 __all__ = [
     "IMPORTANCE_REPEATS",
@@ -231,7 +237,15 @@ class FinalInputs:
     (`profile.final_roles`); `class_order` comes from `encode_target` (it names the classes of the report;
     its length must be `n_classes` for classification); `tune` is the `TuneResult` (best family and
     parameters, `time_cut`). `n_boot` and `importance_repeats` are the design's 1000 and 5 unless a test
-    shrinks them.
+    shrinks them. `run_dir` and `project_root` (V05) give every model call its `families.FamilyContext`;
+    `boosters_ok` (the pipeline's answer of `boosters.available_boosters()`, None: ask the probe) and `gates`
+    say whether the chosen family can still be used (a resume in another environment): one that cannot is
+    `QuickError(no_model)` with `why=family_unavailable`, before the test split is claimed.
+    `before_call` (V06; the pipeline's kill switch check) runs before each model call of this step: before
+    each refit, the search-stage fit, each importance column or batch, and each test prediction; a
+    `QuickError` it raises stops the step. `deadline` (V06; a `time.monotonic()` value, the end of the run's
+    `--minutes`) bounds the permutation importance of a family whose backend scores many matrices in one call
+    (`predict_many`, the plugin families): see `_search_stage`. The families scored in this process ignore it.
     """
 
     task: TaskKind
@@ -248,6 +262,18 @@ class FinalInputs:
     tune: TuneResult
     n_boot: int = N_BOOT
     importance_repeats: int = IMPORTANCE_REPEATS
+    run_dir: Path | None = None
+    project_root: Path | None = None
+    boosters_ok: bool | None = None
+    gates: Mapping[str, bool] | None = None
+    before_call: Callable[[], None] | None = None
+    deadline: float | None = None
+
+
+def _checkpoint(inputs: FinalInputs) -> None:
+    """The kill switch check between model calls (nothing when the caller gave none)."""
+    if inputs.before_call is not None:
+        inputs.before_call()
 
 
 # ------------------------------------------------------------------------------------------ the models
@@ -273,6 +299,17 @@ def _best_family(inputs: FinalInputs) -> str:
     return models.linear_family(inputs.task) if chosen == "linear_baseline" else str(chosen)
 
 
+def _check_family_usable(inputs: FinalInputs) -> None:
+    """The chosen family must be registered and usable in THIS process (a resume may run where a plugin is
+    no longer allowed or the boosters do not load): otherwise `no_model`, named, before the claim."""
+    family = _best_family(inputs)
+    answer = models.family_usable(family, inputs.boosters_ok, gates=inputs.gates)
+    if not answer.ok:
+        raise QuickError(
+            Reason.no_model, why="family_unavailable", family=family, cause=answer.reason or "unavailable"
+        )
+
+
 def _members(inputs: FinalInputs) -> list[_Member]:
     best = _best_family(inputs)
     linear = models.linear_family(inputs.task)
@@ -283,10 +320,28 @@ def _members(inputs: FinalInputs) -> list[_Member]:
     ]
 
 
-def _fresh(inputs: FinalInputs, member_name: str, family: str) -> models.QuickModel:
+def _context(inputs: FinalInputs, family: str, label: str, purpose: Purpose) -> FamilyContext:
+    return run_context(
+        seed=inputs.seed,
+        family=family,
+        label=label,
+        purpose=purpose,
+        run_dir=inputs.run_dir,
+        project_root=inputs.project_root,
+    )
+
+
+def _fresh(
+    inputs: FinalInputs, member_name: str, family: str, purpose: Purpose = "final"
+) -> models.QuickModel:
     """An unfitted model: the best configuration (`final`) or an untuned baseline."""
     n_jobs = inputs.limits.cpu_threads
-    kwargs: dict[str, Any] = {"n_classes": inputs.n_classes, "profile": inputs.limits.profile}
+    label = f"{purpose}-{member_name}".replace("_", "-")
+    kwargs: dict[str, Any] = {
+        "n_classes": inputs.n_classes,
+        "profile": inputs.limits.profile,
+        "context": _context(inputs, "dummy" if member_name == "dummy" else family, label, purpose),
+    }
     if member_name == "dummy":
         return models.make_baseline("dummy", inputs.task, inputs.seed, n_jobs, **kwargs)
     if member_name == "linear" or inputs.tune.best_family == "linear_baseline":
@@ -317,12 +372,13 @@ def _refit_and_save(inputs: FinalInputs, directory: Path) -> None:
         wanted.add(path)
     for member in _members(inputs):
         matrix = fitted[member.features_kind][1]
+        _checkpoint(inputs)
         model = _fresh(inputs, member.name, member.family).fit(matrix, y)
         path, _digest = models.save_model(model, directory, _MODEL_STEMS[member.name])
         wanted.add(path)
     # a file of an earlier attempt with another family's suffix would sit in models/ unused: remove it
     for stem in _MODEL_STEMS.values():
-        for suffix in (models.SKLEARN_SUFFIX, *models.BOOSTER_SUFFIX.values()):
+        for suffix in models.model_suffixes():
             stale = directory / f"{stem}{suffix}"
             if stale not in wanted and stale.exists() and not stale.is_symlink():
                 stale.unlink()
@@ -369,6 +425,7 @@ def _load_member(
         profile=inputs.limits.profile,
         n_classes=inputs.n_classes,
         expected_digest=model_digest,
+        context=_context(inputs, member.family, f"load-{member.name}", "load"),
     )
     return model, features.load_features(features_path, expected_digest=features_digest)
 
@@ -487,16 +544,32 @@ def _residual_quantiles(y: np.ndarray, scores: np.ndarray) -> dict[str, float]:
 
 def _search_stage(inputs: FinalInputs) -> tuple[float | None, tuple[ImportanceEntry, ...]]:
     """The best configuration fitted on TRAIN only, scored on VALID, and the permutation importance of every
-    source column on valid. Neither the test split nor the final (train + valid) model is used."""
+    source column on valid. Neither the test split nor the final (train + valid) model is used. Whether the
+    run's time cut the importance is left in `_IMPORTANCE_CUT` for `run_final` (the return value keeps the
+    shape of M11)."""
+    value, entries, cut = _search_stage_timed(inputs)
+    _IMPORTANCE_CUT.set(cut)
+    return value, entries
+
+
+def _search_stage_timed(inputs: FinalInputs) -> tuple[float | None, tuple[ImportanceEntry, ...], bool]:
+    """`_search_stage` and whether the run's time cut the importance (only for a backend with
+    `predict_many`; the families scored in this process are never cut)."""
     task, metric, k = inputs.task, inputs.metric, inputs.n_classes
     family = _best_family(inputs)
     linear_type = models.needs_scaling(family)
     plan = features.build_feature_plan(inputs.roles, inputs.train.frame, for_linear=linear_type)
     fitted, x_train = features.fit_transform(plan, inputs.train.frame)
     member = "linear" if inputs.tune.best_family == "linear_baseline" else "final"
-    model = _fresh(inputs, member, family).fit(x_train, inputs.train.y)
+    _checkpoint(inputs)
+    model = _fresh(inputs, member, family, "search_stage").fit(x_train, inputs.train.y)
     valid_frame = inputs.valid.frame
     y_valid = np.asarray(inputs.valid.y)
+    sign = 1.0 if metrics.direction(metric) == "maximize" else -1.0  # a bigger drop in quality = bigger value
+    rng = np.random.default_rng(np.random.SeedSequence([int(inputs.seed), zlib.crc32(b"quick-importance")]))
+    backend = model.descriptor.backend
+    if callable(getattr(backend, "predict_many", None)) and callable(getattr(backend, "batch_size", None)):
+        return _batched_importance(inputs, model, fitted, y_valid, sign, rng)
 
     def score(frame: pd.DataFrame) -> float | None:
         return metrics.compute(
@@ -504,10 +577,9 @@ def _search_stage(inputs: FinalInputs) -> tuple[float | None, tuple[ImportanceEn
         )
 
     base = score(valid_frame)
-    sign = 1.0 if metrics.direction(metric) == "maximize" else -1.0  # a bigger drop in quality = bigger value
-    rng = np.random.default_rng(np.random.SeedSequence([int(inputs.seed), zlib.crc32(b"quick-importance")]))
     entries: list[ImportanceEntry] = []
     for ref in inputs.roles.features:
+        _checkpoint(inputs)
         drops: list[float] = []
         for _ in range(max(0, inputs.importance_repeats)):
             permutation = rng.permutation(
@@ -515,10 +587,7 @@ def _search_stage(inputs: FinalInputs) -> tuple[float | None, tuple[ImportanceEn
             )  # drawn even when `base` is undefined: fixed stream
             if base is None:
                 continue
-            shuffled = valid_frame.copy(deep=False)
-            column = valid_frame.iloc[:, ref.position].iloc[permutation]
-            column.index = valid_frame.index
-            shuffled.isetitem(ref.position, column)
+            shuffled = _permuted(valid_frame, ref, permutation)
             value = score(shuffled)
             if value is not None:
                 drops.append(sign * (base - value))
@@ -526,7 +595,90 @@ def _search_stage(inputs: FinalInputs) -> tuple[float | None, tuple[ImportanceEn
         entries.append(
             ImportanceEntry(source=ColumnRef(position=ref.position, name=ref.name), importance=importance)
         )
-    return base, tuple(entries)
+    return base, tuple(entries), False
+
+
+def _permuted(valid_frame: pd.DataFrame, ref: ColumnRef, permutation: np.ndarray) -> pd.DataFrame:
+    shuffled = valid_frame.copy(deep=False)
+    column = valid_frame.iloc[:, ref.position].iloc[permutation]
+    column.index = valid_frame.index
+    shuffled.isetitem(ref.position, column)
+    return shuffled
+
+
+def _batched_importance(
+    inputs: FinalInputs,
+    model: models.QuickModel,
+    fitted: features.FittedFeatures,
+    y_valid: np.ndarray,
+    sign: float,
+    rng: np.random.Generator,
+) -> tuple[float | None, tuple[ImportanceEntry, ...], bool]:
+    """The importance of a family whose backend scores many matrices in one call (V06: a plugin family, one
+    process per batch instead of one per column and repeat). The same permutation stream, the same
+    arithmetic and the same entries as the in-process path; the valid matrix and the permuted ones are
+    scored in batches of `backend.batch_size(...)` matrices. Before each batch the kill switch is checked and
+    the run's `deadline`: when it has passed (or a batch runs out of the time left), the remaining columns get
+    no value (`importance` None, as an undefined one) and the step records `time_cut` (the same flag as a cut
+    search; no other text). A column is given a value only when all its repeats were scored."""
+    from mlops_factory.plugins.errors import PluginFailed
+
+    task, metric, k = inputs.task, inputs.metric, inputs.n_classes
+    valid_frame = inputs.valid.frame
+    refs = list(inputs.roles.features)
+    repeats = max(0, inputs.importance_repeats)
+    backend: Any = model.descriptor.backend
+    context = replace(model.call_context, deadline=inputs.deadline)
+    base_matrix = features.transform(fitted, valid_frame)
+    width = int(k or 0) if task == "multiclass" else 1
+    size = backend.batch_size(base_matrix.shape[0], base_matrix.shape[1], width)
+
+    def jobs() -> Iterator[tuple[int | None, np.ndarray | None]]:
+        yield None, None
+        for index in range(len(refs)):
+            for _ in range(repeats):
+                yield index, rng.permutation(len(valid_frame))  # the in-process path's stream
+
+    base: float | None = None
+    values: dict[int, list[float | None]] = {i: [] for i in range(len(refs))}
+    cut = False
+    pending = jobs()
+    while True:
+        batch = list(itertools.islice(pending, size))
+        if not batch:
+            break
+        _checkpoint(inputs)
+        if inputs.deadline is not None and time.monotonic() >= inputs.deadline:
+            cut = True
+            break
+        matrices = [
+            base_matrix
+            if index is None or perm is None
+            else features.transform(fitted, _permuted(valid_frame, refs[index], perm))
+            for index, perm in batch
+        ]
+        try:
+            scored = backend.predict_many(model, matrices, context)
+        except PluginFailed as err:
+            if err.code != "timeout" or inputs.deadline is None:
+                raise
+            cut = True
+            break
+        for (index, _perm), scores in zip(batch, scored, strict=True):
+            value = metrics.compute(task, metric, y_valid, scores, n_classes=k)
+            if index is None:
+                base = value
+            else:
+                values[index].append(value)
+    entries: list[ImportanceEntry] = []
+    for index, ref in enumerate(refs):
+        drops = [sign * (base - v) for v in values[index] if base is not None and v is not None]
+        complete = len(values[index]) == repeats
+        importance = float(np.mean(drops)) if drops and complete else None
+        entries.append(
+            ImportanceEntry(source=ColumnRef(position=ref.position, name=ref.name), importance=importance)
+        )
+    return base, tuple(entries), cut
 
 
 # ------------------------------------------------------------------------------------------- the step
@@ -546,7 +698,7 @@ def _check_inputs(inputs: FinalInputs) -> None:
         expected = 2 if inputs.task == "binary" else int(inputs.n_classes or 0)
         if len(inputs.class_order) != expected:
             raise _bad("class_order_length")
-    _best_family(inputs)
+    _check_family_usable(inputs)
 
 
 def run_final(ctx: StepContext, inputs: FinalInputs) -> FinalResult:
@@ -563,7 +715,9 @@ def run_final(ctx: StepContext, inputs: FinalInputs) -> FinalResult:
         _refit_and_save(inputs, directory)  # steps 1 and 2
     claimed = _claim_digests(inputs, directory)
     action = ctx.test_claim_action(claimed)  # test_already_used when another model was claimed
+    _IMPORTANCE_CUT.set(False)
     valid_value, importances = _search_stage(inputs)  # train and valid only: never after the claim
+    importance_cut = _IMPORTANCE_CUT.get()
     if action is TestClaimAction.CLAIM:
         ctx.claim_test(claimed)  # step 3: persisted before any test X or y is touched
     test = _test_data(inputs)  # the first read of the test split
@@ -575,7 +729,7 @@ def run_final(ctx: StepContext, inputs: FinalInputs) -> FinalResult:
         scores = _predict_and_save(ctx, inputs, test, directory, path)  # step 4
     predictions_digest = ctx.manifest.test_claim.predictions_digest if ctx.manifest.test_claim else None
     return _evaluate(
-        inputs, test, scores, claimed, predictions_digest, valid_value, importances
+        inputs, test, scores, claimed, predictions_digest, valid_value, importances, importance_cut
     )  # steps 5, 6
 
 
@@ -588,6 +742,7 @@ def _predict_and_save(
     scores: dict[str, np.ndarray] = {}
     for member in _members(inputs):
         model, feats = _load_member(inputs, member, directory, claim.model_digests[member.name])
+        _checkpoint(inputs)
         scores[member.name] = model.predict_scores(features.transform(feats, test.frame))
     atomic_write_bytes(path, _npz_bytes(scores))
     ctx.save_predictions_digest(digest_file(path))
@@ -602,6 +757,7 @@ def _evaluate(
     predictions_digest: str | None,
     valid_value: float | None,
     importances: tuple[ImportanceEntry, ...],
+    importance_cut: bool = False,
 ) -> FinalResult:
     task, metric, k = inputs.task, inputs.metric, inputs.n_classes
     y = np.asarray(test.y)
@@ -656,7 +812,7 @@ def _evaluate(
         class_report=class_report,
         confusion=confusion,
         residual_quantiles=residuals,
-        time_cut=inputs.tune.time_cut,
+        time_cut=inputs.tune.time_cut or importance_cut,
         valid_value_optimistic=True,
         importance_model="search_stage_train_only",
         importance_repeats=inputs.importance_repeats,

@@ -3420,11 +3420,8 @@ export interface components {
             readonly dropped?: boolean | null;
             /** Failed Trials */
             readonly failed_trials?: number | null;
-            /**
-             * Family
-             * @enum {string}
-             */
-            readonly family: "logistic" | "ridge" | "hgb" | "lightgbm" | "xgboost" | "linear_baseline";
+            /** Family */
+            readonly family: string;
             /** Skipped Budget */
             readonly skipped_budget?: boolean | null;
             /** Time Cut */
@@ -3467,7 +3464,7 @@ export interface components {
             /** Attempt */
             readonly attempt?: number | null;
             /** Best Family */
-            readonly best_family?: ("logistic" | "ridge" | "hgb" | "lightgbm" | "xgboost" | "linear_baseline") | null;
+            readonly best_family?: string | null;
             readonly best_search_value: components["schemas"]["Measure"];
             /** Classes */
             readonly classes: readonly components["schemas"]["QuickClassItem"][];
@@ -3500,7 +3497,7 @@ export interface components {
             /** Model Digest */
             readonly model_digest?: string | null;
             /** Model Family */
-            readonly model_family?: ("logistic" | "ridge" | "hgb" | "lightgbm" | "xgboost" | "linear_baseline") | null;
+            readonly model_family?: string | null;
             /** Profile */
             readonly profile?: ("lite" | "standard" | "extended") | null;
             /** Report Path */
@@ -3659,7 +3656,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            readonly code: "leak_suspect" | "class_imbalance" | "small_data" | "duplicate_rows" | "numeric_as_class" | "many_missing" | "screen_time_cut" | "booster_unavailable" | "family_skipped_budget" | "trial_failed" | "family_failed" | "no_trials_completed" | "other";
+            readonly code: "leak_suspect" | "class_imbalance" | "small_data" | "duplicate_rows" | "numeric_as_class" | "many_missing" | "screen_time_cut" | "booster_unavailable" | "family_unavailable" | "family_skipped_budget" | "trial_failed" | "family_failed" | "no_trials_completed" | "other";
             /** Count */
             readonly count?: number | null;
             /** Step */

@@ -1,0 +1,84 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V06",
+  "kind": "verify",
+  "task_spec_digest": "sha256:db485e9cdb59e5c8f8236ddb8b97cfcd1500b28f8c1b7a30279ad061e429f023",
+  "source_digest": "sha256:bcb5ad7d819a1070d065c15d86ba9d2b11f619f521a781ca04c8baee71d830bc",
+  "verified_digest": "sha256:79923c03ea9777f2ba50b162864cb1b771efc4079b3ba9ef6b7f08512dc5b054",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:3982cd10a77d2b72b24b64d4b5522cbf9ab02e964b60a952a012195dda47ad0b",
+  "git_head": "cfcabe513bd53d84f03c7e6e3ecc9f17b471a59e",
+  "git_dirty": true,
+  "started_at": "2026-12-05T02:29:19.745630Z",
+  "ended_at": "2026-12-05T02:32:03.697301Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_v06_torch_plugin.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpqf2ak4ok/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 50.322,
+      "log_ref": ".factory/evidence/V06/logs/20261205T022919745630-48733824-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 112.346,
+      "log_ref": ".factory/evidence/V06/logs/20261205T022919745630-48733824-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V06-S1",
+      "status": "pass",
+      "tests_matched": 13,
+      "tests_passed": 13,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V05": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 163.661,
+    "cpu_seconds": 449.354,
+    "tests": 13.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_v06_torch_plugin.py"
+      ],
+      "run": [
+        "tests/integration/test_v06_torch_plugin.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V06/verify-20261205T023203697301Z-8afdd0f4.json",
+  "bookkeeping_changed_after_verify": []
+}

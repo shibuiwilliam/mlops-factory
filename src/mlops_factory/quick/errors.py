@@ -97,6 +97,9 @@ class WarningCode(StrEnum):
     many_missing = "many_missing"
     screen_time_cut = "screen_time_cut"
     booster_unavailable = "booster_unavailable"
+    # V05: a family behind another gate (a plugin's allow-list entry, ...) that this process cannot use; the
+    # detail is "<family> <reason code>" (`families.UNAVAILABLE_REASONS`). The boosters keep their own code.
+    family_unavailable = "family_unavailable"
     family_skipped_budget = "family_skipped_budget"
     trial_failed = "trial_failed"
     family_failed = "family_failed"

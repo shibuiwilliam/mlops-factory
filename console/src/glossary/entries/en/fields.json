@@ -469,7 +469,7 @@
   },
   "field.quick_family": {
     "term": "Model family",
-    "meaning": "The family of models searched (logistic, ridge, hgb, lightgbm, xgboost).",
+    "meaning": "The family of models searched (logistic, ridge, hgb, lightgbm, xgboost; also torch_mlp, run as a plugin in a separate process, when a person put the plugin on the allow-list).",
     "reading": "The final model's family is the best family of the search (or linear_baseline).",
     "caution": "A family name is a kind, not a ranking of performance."
   },

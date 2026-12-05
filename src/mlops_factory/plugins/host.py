@@ -15,8 +15,20 @@ writes exactly those bytes into a fresh working directory and runs the entry fil
 site-packages and no `.pth` file runs; no bytecode written) in its own session, with an environment built
 from an allow-list (the parent's environment is not inherited), stdin closed, a time limit (the
 manifest's, or less), a size limit per written file (RLIMIT_FSIZE), a limit on the bytes and files under
-the working directory (polled), and the working directory as cwd. A plugin therefore runs on the standard
-library only until a per-plugin environment exists (M16). When the run ends for any reason, every process
+the working directory (polled), and the working directory as cwd. A plugin whose manifest says
+`environment = "stdlib"` (the default) therefore has the standard library only on its path. One that says
+`environment = "project"` (V06; the value is part of the digest the allow-list approves) also gets the
+site-packages directory of the factory's own virtual environment: the host resolves it from its own
+interpreter (`sysconfig` purelib of `sys.prefix`, only inside a virtual environment and only for the host's
+own interpreter; never from the manifest or the environment) and the child is started as
+`python -I -S -B -c PROJECT_BOOTSTRAP <site-packages> <entry> ...`: that fixed text appends the one
+directory to `sys.path` (after the standard library, so it cannot shadow it) and runs the staged entry file
+as `__main__` in the child. `-S` still holds, so no `.pth` file of that directory runs automatically: the
+factory's own package (an editable install through a `.pth` file) is not on the child's path by default,
+and the environment of the child is the same minimal one. This is a default, not a boundary: the child is a
+process of the same user, and a plugin that calls `site.main()` or `site.addsitedir(...)` itself (in either
+environment) reaches the factory's package. The control is the person's approval of the reviewed code on
+the allow-list, pinned by its digest (design 19 §4, ADR-0083). When the run ends for any reason, every process
 of it that can be found is killed (`processes.ProcessWatch`); only then are the outputs read, once, without
 following links, and checked and returned as bytes (no path into the working directory is returned, so a
 process that escaped cannot change what was checked). Inputs and outputs are files only: JSON, Parquet or
@@ -36,6 +48,7 @@ import resource
 import stat
 import subprocess
 import sys
+import sysconfig
 import time
 import uuid
 import zipfile
@@ -72,6 +85,15 @@ ENV_ALLOW_LIST: frozenset[str] = frozenset(HOST_SET_ENV) | PLUGIN_ENV_ALLOWED
 # it and cannot withhold it, so a check of the plugin's environment allows it besides ENV_ALLOW_LIST
 PLATFORM_ENV: frozenset[str] = frozenset({"__CF_USER_TEXT_ENCODING"})
 PYTHON_FLAGS: tuple[str, ...] = ("-I", "-S", "-B")
+# the only code the host passes to a child (`environment = "project"`): argv[1] is the site-packages
+# directory the host resolved, argv[2] the staged entry file; the entry runs as `__main__` with its own argv
+PROJECT_BOOTSTRAP = (
+    "import runpy, sys\n"
+    "site_dir, entry = sys.argv[1], sys.argv[2]\n"
+    "sys.path.append(site_dir)\n"
+    "sys.argv = [entry, *sys.argv[3:]]\n"
+    "runpy.run_path(entry, run_name='__main__')\n"
+)
 MAX_INPUT_FILES = 64
 MAX_INPUT_BYTES = 256 * 1024 * 1024
 MAX_OUTPUT_FILES = 64
@@ -184,6 +206,25 @@ class PluginHost:
         self._allow = allow_list
         self._python = python or sys.executable
 
+    def project_site_packages(self) -> Path:
+        """The site-packages directory of the host's own virtual environment (`environment = "project"`).
+
+        Resolved from this process only: inside a virtual environment (`sys.prefix` differs from
+        `sys.base_prefix`), for the host's own interpreter (a host built with another `python` cannot vouch
+        for that interpreter's packages), and inside `sys.prefix`. Refused (`env_not_allowed`) otherwise."""
+        if self._python != sys.executable:
+            raise PluginRefused("env_not_allowed", "the project environment is the host interpreter's only")
+        if sys.prefix == sys.base_prefix:
+            raise PluginRefused("env_not_allowed", "the host does not run in a virtual environment")
+        prefix = Path(sys.prefix).resolve()
+        site_dir = Path(sysconfig.get_path("purelib", vars={"base": sys.prefix})).resolve()
+        if prefix not in site_dir.parents or not site_dir.is_dir():
+            raise PluginRefused("env_not_allowed", "the virtual environment has no site-packages directory")
+        return site_dir
+
+    def _site_packages_for(self, manifest: PluginManifest) -> Path | None:
+        return self.project_site_packages() if manifest.environment == "project" else None
+
     # ------------------------------------------------------------------ admission (data only)
 
     def admit(self, root: Path, *, expected_id: str | None = None) -> AdmittedPlugin:
@@ -202,6 +243,7 @@ class PluginHost:
             raise PluginRefused("digest_mismatch", "the plugin's files do not have the listed digest")
         if manifest.entry not in {p for p, _ in dist.files}:
             raise PluginRefused("entry_invalid", "the entry file is not part of the distribution")
+        self._site_packages_for(manifest)  # a project environment this host cannot provide is refused now
         return AdmittedPlugin(manifest=manifest, distribution=dist, digest=actual)
 
     def admit_discovered(self, found: DiscoveredPlugin) -> AdmittedPlugin:
@@ -245,6 +287,7 @@ class PluginHost:
         if stage not in PLUGIN_STAGES:
             raise PluginRefused("stage_not_allowed", f"plugins serve {PLUGIN_STAGES} only until M17")
         manifest = self._verify(plugin)
+        work_dir = Path(work_dir).absolute()  # the child's cwd is work_dir: its paths must not be relative
         layout = self._prepare(work_dir)
         input_bytes = self._copy_inputs(inputs, layout["in"], manifest)
         self._stage(plugin.distribution, layout["plugin"])
@@ -255,10 +298,14 @@ class PluginHost:
         code_bytes = sum(len(b) for _, b in plugin.distribution.files)
         work_budget = input_bytes + code_bytes + 2 * manifest.isolation.max_output_bytes + fsize
         work_budget += WORK_SCRATCH_BYTES
+        site_dir = self._site_packages_for(manifest)
+        entry = str(layout["plugin"] / manifest.entry)
+        # stdlib: the entry file is the script; project: the fixed bootstrap appends the host's site-packages
+        launch = [entry] if site_dir is None else ["-c", PROJECT_BOOTSTRAP, str(site_dir), entry]
         command = [
             self._python,
             *PYTHON_FLAGS,
-            str(layout["plugin"] / manifest.entry),
+            *launch,
             "--input-dir",
             str(layout["in"]),
             "--output-dir",

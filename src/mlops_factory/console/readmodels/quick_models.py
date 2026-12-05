@@ -2,9 +2,10 @@
 `factory quick run` (ADR-0076), listed and shown one by one. Read-only.
 
 What a string in these responses can be: a word of a closed vocabulary (a `Literal`: the states, the ten step
-names, the four verdict words, the metrics, the families, the reason and warning codes, the audit kinds), a
-shaped identifier (a run id, a digest, the experiment name `quick/<run id>`, a path of the closed source set,
-one of three command lines) or the marker `text-sha256:<16 hex>` of what could not be shown. The only names
+names, the four verdict words, the metrics, the reason and warning codes, the audit kinds), a shaped
+identifier (a run id, a digest, the experiment name `quick/<run id>`, a model family's word (V05: families are
+declared by descriptors, so the shape is checked, not a list), a path of the closed source set, one of three
+command lines) or the marker `text-sha256:<16 hex>` of what could not be shown. The only names
 that come from a person's data are a column's name and a target class's label. Both are shown only when they
 have the shape of the report's own safe names (and are not secret-shaped); anything else is its marker, and
 the class names only under the design 18 section 5.4.2 condition (at most 20 classes, 40 characters). They
@@ -22,6 +23,8 @@ import datetime as dt
 from typing import Annotated, Literal
 
 from pydantic import Field
+
+from mlops_factory.quick.families import FAMILY_NAME_MAX, FAMILY_NAME_PATTERN
 
 from ..schemas import ConsoleResponse
 from .models import (
@@ -81,7 +84,16 @@ QuickMetric = Literal[
     "average_precision", "roc_auc", "f1", "log_loss", "accuracy", "macro_f1", "mae", "rmse", "r2"
 ]
 QuickVerdict = Literal["better", "worse", "no_detectable_difference", "inconclusive"]
+# the families of M11 and the linear baseline (a vocabulary the Tracking reader compares with) ...
 QuickFamily = Literal["logistic", "ridge", "hgb", "lightgbm", "xgboost", "linear_baseline"]
+# ... and what a field accepts (V05): a family is declared by a descriptor of quick modeling, so a family
+# added later is shown by its shape, not refused: an M11 word, or a QUALIFIED word (two to four lower-case
+# parts joined by `_`, at most 32 characters; `linear_baseline` is one). The shape has ONE definition, the
+# owner's (`quick.families`, a module without machine-learning imports); it matches no plain word or free
+# text. The Tracking screens use the same one (`tracking_vocab`).
+QUICK_FAMILY_PATTERN = FAMILY_NAME_PATTERN
+QUICK_FAMILY_MAX = FAMILY_NAME_MAX
+QuickFamilyName = Annotated[str, Field(pattern=QUICK_FAMILY_PATTERN, max_length=QUICK_FAMILY_MAX)]
 QuickBaseline = Literal["dummy", "linear"]
 QuickStrategy = Literal["time", "group", "stratified", "random"]
 QuickIntervalMethod = Literal["paired_bootstrap", "cluster_bootstrap", "block_bootstrap"]
@@ -97,6 +109,7 @@ QuickWarningCode = Literal[
     "many_missing",
     "screen_time_cut",
     "booster_unavailable",
+    "family_unavailable",
     "family_skipped_budget",
     "trial_failed",
     "family_failed",
@@ -221,7 +234,7 @@ class QuickFamilyItem(ConsoleResponse):
     chose by it, so it is optimistic. A count or a flag the summary does not record (absent, or not a number
     or a boolean) is null: not recorded, never 0 or false."""
 
-    family: QuickFamily
+    family: QuickFamilyName
     allocated_trials: int | None = None
     completed_trials: int | None = None
     failed_trials: int | None = None
@@ -332,7 +345,7 @@ class QuickRunDetailResponse(BareHeader):
     trials_completed: Measure
     trials_failed: Measure
     families: list[QuickFamilyItem]
-    best_family: QuickFamily | None = None
+    best_family: QuickFamilyName | None = None
     best_search_value: Measure
     valid_value: Measure
     dummy_value: Measure
@@ -343,7 +356,7 @@ class QuickRunDetailResponse(BareHeader):
     importance_model: QuickImportanceModel | None = None
     importances: list[QuickImportanceItem]
     classes: list[QuickClassItem]
-    model_family: QuickFamily | None = None
+    model_family: QuickFamilyName | None = None
     model_digest: Digest | None = None
     run_path: SourcePath | None = None
     report_path: SourcePath | None = None
@@ -358,6 +371,8 @@ class QuickRunDetailResponse(BareHeader):
 
 
 __all__ = [
+    "QUICK_FAMILY_MAX",
+    "QUICK_FAMILY_PATTERN",
     "RUN_ID_PATTERN",
     "ProfileWord",
     "QuickAuditKind",
@@ -370,6 +385,7 @@ __all__ = [
     "QuickEventItem",
     "QuickFamily",
     "QuickFamilyItem",
+    "QuickFamilyName",
     "QuickImportanceItem",
     "QuickIntervalItem",
     "QuickIntervalMethod",

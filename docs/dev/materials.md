@@ -58,6 +58,7 @@
 | `pipelines/**` | ケース別のpipeline定義（pipeline.yaml）とparams |
 | `assets/**` | 出典・license・revisionの台帳 |
 | `fixtures/**` | 小さな非機密・再生成可能入力（smokeとtestが読む） |
+| `plugins/torch_tabular/**` | torchの表形式モデルのplugin（V06。quickが許可一覧に載せたprojectでplugin hostの別processで実行する。製品はimportしない） |
 | `docs/design/**` | 仕様の正本（利用者も開発者も参照する） |
 | `docs/README.md` | どちらを読むかの地図 |
 | `LICENSE` | ライセンス |

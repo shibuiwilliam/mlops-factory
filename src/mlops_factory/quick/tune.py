@@ -8,11 +8,12 @@ PIPELINE's job: the study is closed and flushed when `run_tune` returns).
 What the search does
 
 - Allocation (`allocate_trials`): the usable families in the priority order hgb, linear (logistic / ridge),
-  lightgbm, xgboost (`models.available_families`; a booster that is not available is not counted). Every
-  family gets `floor(trials / F)`, the remainder goes to the first families one by one, so the sum is
-  EXACTLY `trials`. With `trials < F` only the first `trials` families search (one trial each); the rest
-  get a `family_skipped_budget` warning. The baselines are not tuned and are never skipped (the baseline
-  step evaluates them).
+  lightgbm, xgboost, then any family registered after them by its descriptor's priority
+  (`models.available_families`; a family behind a closed gate, such as a booster that is not available, is
+  not counted). Every family gets `floor(trials / F)`, the remainder goes to the first families one by
+  one, so the sum is EXACTLY `trials`. With `trials < F` only the first `trials` families search (one
+  trial each); the rest get a `family_skipped_budget` warning. The baselines are not tuned and are never
+  skipped (the baseline step evaluates them).
 - Time (`time_slice`): when a family starts, it gets the remaining time times
   (its remaining trials / the remaining trials of every family not yet finished). A family that ends early
   gives its unused time to the later ones; a slow first family cannot take the later families' time.
@@ -41,16 +42,17 @@ What the search does
   the model (`TuneResult.optimistic`).
 - Safety: a study path with `?`, `#` or `%`, a symlink at the file or the three directories above it, or a
   file that is not an SQLite database is refused (`path_refused` / `run_corrupt`). Parameters in the result
-  are the numbers of the family's search space (`models.SEARCH_SPACES`), nothing else.
+  are the numbers of the family's search space (`models.search_space`), nothing else.
 """
 
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import math
 import re
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -66,6 +68,7 @@ from mlops_factory.canonical import digest_json
 from mlops_factory.quick import metrics, models
 from mlops_factory.quick.boosters import BoosterStatus
 from mlops_factory.quick.errors import QuickError, Reason, WarningCode
+from mlops_factory.quick.families import BOOSTER_GATE, run_context
 from mlops_factory.quick.limits import Limits
 from mlops_factory.quick.metrics import Direction
 from mlops_factory.quick.results import (
@@ -115,13 +118,17 @@ class TuneInputs:
     """Everything `run_tune` needs. No test row is in here.
 
     `tree` and `linear` are the matrices of the two feature plans (`features.build_feature_plan` with
-    `for_linear` False / True, fitted on train): the logistic and ridge families read `linear`, every other
-    family reads `tree`. `metric` is the primary metric (the direction follows `metrics.direction`).
+    `for_linear` False / True, fitted on train): a family whose descriptor reads `linear` (logistic, ridge)
+    reads `linear`, every other family reads `tree`. `metric` is the primary metric (the direction follows
+    `metrics.direction`).
     `boosters` is the answer of `boosters.available_boosters()` (the booster families are searched only when
     it says so). `budget_seconds` is the time left for the search counted from the call (None: no limit);
     `clock` is `time.monotonic` unless a test injects one. `before_trial` is the kill-switch check: it may
     raise `QuickError` (exit 75). `baseline_valid_value` is the linear baseline's valid value, used only
-    when no trial completes in time.
+    when no trial completes in time. `run_dir` and `project_root` (V05) give every model call its
+    `families.FamilyContext` (a work directory `<run_dir>/work/<family>/trial-<NNN>`, the project whose
+    plugin allow-list applies, and the deadline of the trial's time share); `gates` answers gates other
+    than `boosters` (a gate nobody answers is asked with the family's probe).
     """
 
     task: TaskKind
@@ -138,6 +145,9 @@ class TuneInputs:
     before_trial: Callable[[], None] | None = None
     clock: Callable[[], float] = field(default=time.monotonic)
     baseline_valid_value: float | None = None
+    run_dir: Path | None = None
+    project_root: Path | None = None
+    gates: Mapping[str, bool] | None = None
 
 
 # ----------------------------------------------------------------------------------------- allocation
@@ -208,7 +218,7 @@ def study_name(family: str) -> str:
 
 def _distributions(family: str) -> dict[str, BaseDistribution]:
     out: dict[str, BaseDistribution] = {}
-    for spec in models.SEARCH_SPACES[family]:
+    for spec in models.search_space(family):
         if spec.integer:
             out[spec.name] = IntDistribution(int(spec.low), int(spec.high), log=spec.log)
         else:
@@ -274,9 +284,25 @@ def _class_name(exc: BaseException) -> str:
     return name if _CLASS_NAME.fullmatch(name) else "Exception"
 
 
+# the trial being evaluated: (its work label, the `time.monotonic()` deadline of its time share)
+_TRIAL: contextvars.ContextVar[tuple[str, float | None] | None] = contextvars.ContextVar(
+    "quick_tune_trial", default=None
+)
+
+
 def _evaluate(inputs: TuneInputs, family: str, params: dict[str, float | int]) -> float | None:
     """Fit on train, score on valid: the only place a value of the search is made."""
     data = inputs.linear if models.needs_scaling(family) else inputs.tree
+    label, deadline = _TRIAL.get() or ("trial", None)
+    context = run_context(
+        seed=inputs.seed,
+        family=family,
+        label=label,
+        purpose="trial",
+        run_dir=inputs.run_dir,
+        project_root=inputs.project_root,
+        deadline=deadline,
+    )
     model = models.make_model(
         family,
         inputs.task,
@@ -285,6 +311,7 @@ def _evaluate(inputs: TuneInputs, family: str, params: dict[str, float | int]) -
         inputs.limits.cpu_threads,
         n_classes=inputs.n_classes,
         profile=inputs.limits.profile,
+        context=context,
     )
     model.fit(data.X_train, data.y_train)
     scores = model.predict_scores(data.X_valid)
@@ -294,8 +321,9 @@ def _evaluate(inputs: TuneInputs, family: str, params: dict[str, float | int]) -
     return float(value)
 
 
-def _run_one_trial(inputs: TuneInputs, fam: _Family) -> bool:
-    """Ask, evaluate, tell one trial. Returns True when it completed, False when it failed."""
+def _run_one_trial(inputs: TuneInputs, fam: _Family, *, seconds_left: float | None = None) -> bool:
+    """Ask, evaluate, tell one trial. Returns True when it completed, False when it failed. `seconds_left`
+    is what remains of the family's time share (the trial's deadline in its `FamilyContext`)."""
     number = len(fam.study.get_trials(deepcopy=False))
     with _storage_guard("study_unreadable"):
         fam.study.sampler = TPESampler(
@@ -305,6 +333,8 @@ def _run_one_trial(inputs: TuneInputs, fam: _Family) -> bool:
         trial = fam.study.ask(_distributions(fam.name))
         params = {k: v for k, v in trial.params.items()}
     value: float | None
+    deadline = None if seconds_left is None else time.monotonic() + max(0.0, seconds_left)
+    token = _TRIAL.set((f"trial-{number:03d}", deadline))
     try:
         value = _evaluate(inputs, fam.name, cast("dict[str, float | int]", params))
     except Exception as exc:  # noqa: BLE001 - only the class name is kept (a QuickError is a failure too)
@@ -313,6 +343,8 @@ def _run_one_trial(inputs: TuneInputs, fam: _Family) -> bool:
     else:
         if value is None:
             _count_failure(fam, None)
+    finally:
+        _TRIAL.reset(token)
     with _storage_guard("study_unreadable"):
         if value is None:
             fam.study.tell(trial, state=TrialState.FAIL)
@@ -348,7 +380,8 @@ def _search(inputs: TuneInputs, fams: list[_Family], deadline: float | None) -> 
                 fam.time_cut = cut = True
                 break
             began = now
-            _run_one_trial(inputs, fam)
+            ends = [t for t in (deadline, slice_end) if t is not None]
+            _run_one_trial(inputs, fam, seconds_left=min(ends) - now if ends else None)
             if fam.remaining > 0 and clock() - began > max_trial:
                 fam.time_cut = cut = True  # the soft per-trial limit: the next trial would likely be as slow
                 break
@@ -359,7 +392,7 @@ def _search(inputs: TuneInputs, fams: list[_Family], deadline: float | None) -> 
 
 
 def _params_of(family: str, trial: FrozenTrial) -> dict[str, float | int]:
-    names = {spec.name for spec in models.SEARCH_SPACES[family]}
+    names = {spec.name for spec in models.search_space(family)}
     if set(trial.params) != names:
         raise QuickError(Reason.run_corrupt, why="study_params_mismatch")
     out: dict[str, float | int] = {}
@@ -418,7 +451,7 @@ def _history(fams: list[_Family]) -> tuple[TrialPoint, ...]:
             else:
                 continue
             params = {
-                k: v for k, v in t.params.items() if k in {s.name for s in models.SEARCH_SPACES[fam.name]}
+                k: v for k, v in t.params.items() if k in {s.name for s in models.search_space(fam.name)}
             }
             points.append(
                 TrialPoint(
@@ -438,6 +471,16 @@ def _booster_warnings(inputs: TuneInputs) -> list[StepWarning]:
     return [w for w in inputs.boosters.warnings() if (w.detail or "").split(" ")[0] in wanted]
 
 
+def _unavailable_warnings(unusable: Mapping[str, Any]) -> list[StepWarning]:
+    """`family_unavailable` ("<family> <reason code>") for each family behind a gate other than `boosters`
+    that the process cannot use (the boosters keep `booster_unavailable`, as in M11)."""
+    return [
+        StepWarning(code=WarningCode.family_unavailable, detail=f"{name} {answer.reason or 'unavailable'}")
+        for name, answer in unusable.items()
+        if models.descriptor(name).requires != BOOSTER_GATE
+    ]
+
+
 def run_tune(inputs: TuneInputs) -> TuneResult:
     """Search the families and return the `TuneResult` (see the module text for every rule)."""
     if inputs.trials < 1:
@@ -446,10 +489,12 @@ def run_tune(inputs: TuneInputs) -> TuneResult:
     t0 = clock()
     deadline = None if inputs.budget_seconds is None else t0 + max(0.0, float(inputs.budget_seconds))
     direction = metrics.direction(inputs.metric)
-    families = models.available_families(inputs.task, inputs.boosters.available)
+    answers = models.family_availability(inputs.task, inputs.boosters.available, gates=inputs.gates)
+    families = tuple(name for name, answer in answers if answer.ok)
     allocation = allocate_trials(inputs.trials, families)
     url = storage_url(inputs.study_path)
     warnings: list[StepWarning] = _booster_warnings(inputs)
+    warnings.extend(_unavailable_warnings({name: answer for name, answer in answers if not answer.ok}))
     warnings.extend(
         StepWarning(code=WarningCode.family_skipped_budget, detail=name) for name in allocation.skipped
     )

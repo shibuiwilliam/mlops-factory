@@ -5,7 +5,7 @@ title: quickのモデル族を記述子にする
 milestone: M16
 depends_on:
 - G15
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -14,6 +14,9 @@ allowed_paths:
 - src/mlops_factory/console/readmodels/quick_models.py
 - console/openapi.json
 - console/src/**
+- src/mlops_factory/console/readmodels/quick.py
+- src/mlops_factory/console/readmodels/tracking_vocab.py
+- tests/unit/test_a01_quick_core.py
 inputs:
 - docs/dev/adr/0079-ports-adapters-plugins.md
 - docs/design/19-ports-and-plugins.md
@@ -47,5 +50,7 @@ budget:
 protected_digests: {}
 notes:
 - 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：独立レビューの結果で範囲を足した。quickの読み取り（`quick.py`）と、Trackingの語彙（`tracking_vocab.py`）は、決まった族の一覧で新しい族を落としていたので、族の名前の形（`quick/families.py`の一つの定義）で受け入れるようにした。`test_a01_quick_core.py`は警告の符号の一覧に`family_unavailable`を足すため
+- 今の族の結果が変わらないことは、元のcommit（e0f1be7）のsourceを試験の時に取り出して同じ文書を作り、比べて確かめる（機械に固定した値を持たない）
 evidence_refs:
 - tasks/evidence/V05.json

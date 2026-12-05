@@ -20,7 +20,15 @@ from __future__ import annotations
 import re
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 from pydantic_core import InitErrorDetails
 
 from mlops_factory.canonical import digest_json
@@ -31,6 +39,7 @@ from mlops_factory.quick.errors import (
     ExclusionReason,
     WarningCode,
 )
+from mlops_factory.quick.families import FAMILY_NAME_MAX, FAMILY_NAME_PATTERN, RESERVED_NAMES
 
 STEP_NAMES: tuple[str, ...] = (
     "intake",
@@ -59,7 +68,23 @@ Treatment = Literal[
 DtypeKind = Literal["numeric", "bool", "datetime", "object"]
 # design 18 section 6.3: verdicts describe a difference, never a pass or a fail
 Verdict = Literal["better", "worse", "no_detectable_difference", "inconclusive"]
+# the families of M11 (a vocabulary the console compares with). A record's field accepts any family by its
+# shape (`FamilyName`, V05: an M11 word or a qualified word, `families.FAMILY_NAME_PATTERN`); the families
+# themselves are declared once, by `models.BUILTIN_FAMILIES`
 Family = Literal["logistic", "ridge", "hgb", "lightgbm", "xgboost"]
+
+
+def _not_reserved(value: str) -> str:
+    if value in RESERVED_NAMES:
+        raise ValueError("a reserved word is not a searched family")
+    return value
+
+
+FamilyName = Annotated[
+    str,
+    StringConstraints(pattern=FAMILY_NAME_PATTERN, max_length=FAMILY_NAME_MAX),
+    AfterValidator(_not_reserved),
+]
 IntervalMethod = Literal["paired_bootstrap", "cluster_bootstrap", "block_bootstrap"]
 
 
@@ -258,7 +283,7 @@ class BaselineResult(StepResult):
 
 
 class FamilyTune(Part):
-    family: Family
+    family: FamilyName
     allocated_trials: int = Field(ge=0)
     completed: int = Field(ge=0)
     failed: int = Field(ge=0)
@@ -270,7 +295,7 @@ class FamilyTune(Part):
 
 
 class TrialPoint(Part):
-    family: Family
+    family: FamilyName
     number: int = Field(ge=0)
     value: float | None = None
     state: Literal["complete", "fail", "pruned"] = "complete"
@@ -286,7 +311,7 @@ class TuneResult(StepResult):
     direction: Literal["minimize", "maximize"]
     trials_requested: int = Field(ge=1)
     families: tuple[FamilyTune, ...]
-    best_family: Family | Literal["linear_baseline"] | None = None
+    best_family: FamilyName | Literal["linear_baseline"] | None = None
     best_value: float | None = None
     best_params: dict[str, float | int | str | bool] = Field(default_factory=dict)
     history: tuple[TrialPoint, ...] = ()
@@ -348,7 +373,7 @@ class FinalResult(StepResult):
 
     primary_metric: str
     direction: Literal["minimize", "maximize"]
-    best_family: Family | Literal["linear_baseline"]
+    best_family: FamilyName | Literal["linear_baseline"]
     n_test: int = Field(ge=0)
     test_value: float | None = None
     dummy_value: float | None = None

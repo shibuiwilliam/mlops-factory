@@ -455,6 +455,7 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 | `many_missing` | profile | 警告 | 残した列に欠損が 30% を超える列がある | —（実行は続く） |
 | `screen_time_cut` | screen | 警告 | screen の時間の上限（`--minutes` の20%）で、残りの列の検査を打ち切った | —（実行は続く） |
 | `booster_unavailable` | tune | 警告 | libomp・パッケージが無い、または無効化されている。ブースター族を外す（どの族か書く） | —（実行は続く） |
+| `family_unavailable` | tune | 警告 | ブースター以外の門（gate）を持つ族を、この process が使えない（V05）。その族を外し、`<族> <理由コード>` を書く。理由コードは閉じた一覧（`plugin_refused`・`plugin_missing`・`dependency_missing`・`not_on_allow_list` など）で、probe の文は記録しない。plugin の族は、許可一覧にその plugin の id が**載っているのに**使えないときだけ警告し、載っていないときは候補にせず何も記録しない（§7.1） | —（実行は続く） |
 | `family_skipped_budget` | tune | 警告 | `trials` が利用できる族の数より少なく、優先順の後ろの族を探索しない | —（実行は続く） |
 | `trial_failed` | tune | 警告 | 失敗した trial の件数 | —（実行は続く） |
 | `family_failed` | tune | 警告 | ある族の trial がすべて失敗し、その族を除いた | —（実行は続く） |
@@ -517,9 +518,14 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 | 二値分類 | `logistic`・`hgb`（HistGradientBoosting）・`lightgbm`・`xgboost` | ブースター（lightgbm・xgboost）は `available_boosters()` が使えると判定したときだけ（§10） |
 | 多クラス分類 | `logistic`・`hgb` | boosters の objective は binary と regression だけのため、多クラスではブースターを使わない |
 | 回帰 | `ridge`・`hgb`・`lightgbm`・`xgboost` | ブースターは同上。線形は `ridge` |
+| 二値・多クラス・回帰 | `torch_mlp`（plugin。V06） | 人が許可一覧（`contracts/plugins/allow-list.yaml`）に plugin `torch-tabular` を載せた project でだけ候補になる。別 process で動く |
 
 - ブースターが使えないときは、警告 `booster_unavailable`（どの族か）を残して続ける。使えない族は F（族の数）に数えない（§7.2）。
 - `hgb` の `random_state` は seed から導き、`early_stopping=False` とする（決定性のため。§11.1）。
+
+**plugin の族 `torch_mlp`（V06、[設計19](19-ports-and-plugins.md) §4）**：小さな PyTorch の MLP（CPU だけ。標準化した `linear` の特徴量を読む）。コードは plugin `torch-tabular`（`plugins/torch_tabular/`。data だけの manifest と1つの entry file）で、quick の process は torch を import しない。fit と予測は、それぞれ plugin host の1回の実行（`python -I -S -B` の別 process、許可一覧の id と配布物の digest で許可、file だけの受け渡し：`config.json`・`train.npz`・`rows.npz`・`model.npz`・`scores.npz`）である。manifest の `environment = "project"` により、host が工場の固定された環境の site-packages を子 process の path に足すので、numpy と torch を使える。工場自身のパッケージは既定の path に無い（`-S` のため `.pth` が自動では動かない）が、これは強制ではない（同じ OS のユーザーの process で sandbox は無く、plugin が自分で `site` を動かせば届く）。人が許可一覧で、確認した code を digest で承認することが統制である（[設計19](19-ports-and-plugins.md) §4、ADR-0083）。この値は digest に含まれ、変えると許可一覧の承認をやり直す。モデルは配列だけの `.npz`（`torch.save`・pickle は使わない）で、読み込みは digest の一致と構造の検査の後だけ。決定性は seed・`torch.use_deterministic_algorithms`・スレッド数（profile の `cpu_threads`）による。探索空間は幅 8〜64（対数・整数）、層 1〜2、学習率 1e-4〜1e-1（対数）、L2（weight decay）1e-6〜1e-2（対数）、エポック 10〜100。割当の順と同点の順はどちらも既存の族の後ろである。
+
+**plugin の族が候補になる条件（警告の方針）**：族の宣言はコードに組み込みだが、実行の間だけ、その project の許可一覧が plugin の id を**載せている**ときに登録する。載っていなければ「求められていない」ので候補にせず、警告も記録もしない（このため、許可一覧に載せない project の実行の記録は V06 の前と同じである）。載っているのに使えない（digest が違う・ファイルが無い・torch が無い・host が環境を用意できない・一覧が壊れている）ときは、候補だが使えない族として外し、警告 `family_unavailable`（§5.12）を理由コードつきで残す。許可一覧に載せるのは人の決定で、エージェントは載せない。
 
 ### 7.2 trial の割当
 
@@ -560,6 +566,11 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 | `xgboost` | L2 の正則化 | 1e-3〜10（対数） |
 | `logistic` | 逆の正則化の強さ C | 1e-3〜100（対数） |
 | `ridge` | alpha | 1e-3〜1000（対数） |
+| `torch_mlp` | 幅（隠れ層の unit 数） | 8〜64（対数・整数） |
+| `torch_mlp` | 層の数 | 1〜2 |
+| `torch_mlp` | 学習率 | 1e-4〜1e-1（対数） |
+| `torch_mlp` | L2 の正則化（weight decay） | 1e-6〜1e-2（対数） |
+| `torch_mlp` | エポック数 | 10〜100 |
 
 ### 7.4 上限と選択
 
@@ -693,6 +704,9 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 - 探索の値は楽観的である。選んだ調整済みのモデルと、調整しない `linear` の比較は、調整の差を含む。
 - **決定性の主張は狭い**：同じデータ（SHA-256）・引数・ライブラリの版・スレッド数で、`--minutes` に切られなければ、分割は同一で、指標は浮動小数の誤差の範囲で同じ。時間で切られたときは `time_cut: true` を記録し、再現を主張しない。`hgb` は `random_state` を seed から導き `early_stopping=False`。ブースターの決定性は `tabular/params.py` のフラグに従う。
 - 多クラスにはブースターを使わない。
+- **plugin の族（`torch_mlp`）は dev の評価だけ**である。値は他の族と同じく楽観的で、受入評価・holdout・permit・配備・Registry には接続しない（plugin host は `dev` 以外の stage を拒否する）。許可一覧への登録は人の決定である。子 process は本体と同じ OS のユーザーで動き、OS の sandbox は無い（[設計19](19-ports-and-plugins.md) §4 の限界）。
+- **plugin の族の費用と時間**：呼び出しごとに torch を import する process を起動する（Mac で1回に数秒）。trial は fit と予測の2回である。最終の評価は、探索段の fit・permutation importance の予測（全ての並べ替えの行列を1回の process でまとめて予測する。1回の入力は float32 で 48 MiB、出力は 48 MiB までに分け、超える分だけ process が増える）・再学習・test の予測で、列の数によらず4回である（実装の測定、合成の160行・`--trials 3`：12列でも40列でも最終の評価の process は4回、約11〜18秒。まとめる前は12列で64回・約162秒だった）。kill switch は最終の評価のモデルの呼び出しの間ごとに確かめ、立っていれば次の呼び出しを始めずに止める（再開できる）。permutation importance の予測は `--minutes` の残りで打ち切り、時間が尽きていれば残りの列の重要度を記録せず（値なし）、`time_cut: true` を記録する（探索の打ち切りと同じ記録）。探索の呼び出しは trial の時間の配分で打ち切られ、失敗した trial になる。この process 内で動く族（scikit-learn・ブースター）の重要度は従来どおりで、この打ち切りを受けない。
+- **plugin への入力の大きさ**：plugin host は1回の入力を合計 256 MiB までに制限する。fit の入力は train の行列（float32、行 × 列 × 4 バイト）と目的変数なので、train の行 × 特徴量の列がおよそ 6,000 万を超えると fit が拒否され、その trial は失敗する。予測は行列ごとに同じ制限を受ける。
 - 時系列の特性（季節・自己相関の特徴量）は作らない。
 - **引数の列名の予約語**：`--target`・`--exclude` などの列名が `start`・`done`・`verify`・`release`・`sweep` のどれかと完全に一致すると、subagent・loop の hook が拒否する（語の一部として含むだけなら対象外。対話の Claude Code では起きない）。手順書に書く。
 - Claude Code の許可は人が設定する。この機能は許可を自動で付けない（§3.1 の4件は依頼者が追加した事実である）。
@@ -784,6 +798,8 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 | A03 | `models.py` | ベースラインと候補モデル |
 | A03 | `metrics.py` | 指標（統一した関数）・未定義の扱い・信頼区間の方法 |
 | A03 | `boosters.py` | `available_boosters()`（§10） |
+| V05 | `families.py` | 族の宣言（`FamilyDescriptor`・`FamilyRegistry`・門と probe・`FamilyContext`） |
+| V06 | `torch_family.py` | plugin の族 `torch_mlp`（plugin host での fit・予測・保存・読込み、許可一覧による登録。§7.1） |
 | A04 | `tune.py` | 探索（Optuna。trial の割当・失敗・時間の配分。§5.9） |
 | A04 | `final.py` | 最終の評価（test は1回。宣言と保存の順序。区間・重要度・verdict。§5.10） |
 | A05 | `record.py` | MLflow と台帳の記録（§8） |
@@ -804,4 +820,5 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 - **試験の所在**：A01〜A07 の試験は、`tests/unit/`・`tests/integration/`・`tests/security/` の `test_a0N_quick_*` にある（§12）。試験は合成のデータで、CLI の経路、排他（73）、kill switch（75）、再開、出力に値を出さないことを含む。試験の数は書かない。
 - **確認していないこと**：利用者の実データでの実行、Claude Code からの依頼への応答、`.claude/settings.json` の許可による Claude Code からの実行は、記録が無い（未確認）。
 - **測定された限界**：§6.4 の二つの偏り（二値の Average Precision と、多クラスの macro-F1）は、A07 の評価で測ったものとして §6.4 に書いてある。利用者向けの手順書（[quick の手順書](../user/guides/quick-modeling.md) の 8 章）にも同じ限界を書く。
+- **族の宣言と plugin の族（M16）**：V05 の族の宣言（`families.py`）と、V06 の plugin の族 `torch_mlp`（`torch_family.py`・`plugins/torch_tabular/`）のコードがある。状態の正本は [V05](../../tasks/V05.yaml)・[V06](../../tasks/V06.yaml) である。V06 の試験（`tests/integration/test_v06_torch_plugin.py`）は試験の中で作る許可一覧を使い、実際の許可一覧は空のままである。
 - **残り**：全件回帰（T11）の結果は`tasks/T11.yaml`が正本である。

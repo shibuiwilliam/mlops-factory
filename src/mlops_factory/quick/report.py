@@ -167,6 +167,7 @@ WARNING_JA: dict[str, str] = {
     "many_missing": "欠損が30%を超える列がある",
     "screen_time_cut": "screen の時間の上限で、残りの列の検査を打ち切った",
     "booster_unavailable": "ブースター族を使えず、候補から外した",
+    "family_unavailable": "使えない族（plugin など）があり、候補から外した",
     "family_skipped_budget": "trial 数が族の数より少なく、後ろの族を探索しなかった",
     "trial_failed": "失敗した trial がある",
     "family_failed": "ある族の trial がすべて失敗し、その族を除いた",

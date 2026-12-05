@@ -1,0 +1,28 @@
+# Manifest of the torch tabular plugin (V06, design 19 §4, design 18 §7.1). Data only: the host reads it as
+# TOML and never imports the plugin. `distribution_digest` covers every other field (`environment` included)
+# and every file of this directory (see mlops_factory.plugins.manifest); recompute it with
+# `digest_plugin_root` after any change.
+# `environment = "project"`: the host appends the site-packages directory of the factory's locked environment
+# to the plugin's path (numpy, torch). The factory's own package is not on that path by default; this is not
+# enforced (same user, no sandbox): the person's approval of this reviewed code is the control (ADR-0083).
+# The plugin is NOT on the real allow-list (contracts/plugins/allow-list.yaml): adding it is a person's
+# decision; tests use their own list.
+schema_version = "factory.plugin-manifest/v1"
+id = "torch-tabular"
+version = "0.1.0"
+api_version = 1
+kind = "backend"
+problems = ["binary", "multiclass", "regression"]
+formats = ["json", "npz"]
+device = "cpu"
+network = false
+deterministic = true
+entry = "torch_mlp.py"
+environment = "project"
+distribution_digest = "sha256:1f5d84fd7e0bffebf9a0d0a3081accfadebcd3007399887d88cd95ba068950b7"
+
+[isolation]
+process = "separate"
+max_seconds = 600
+max_output_bytes = 67108864
+env = []

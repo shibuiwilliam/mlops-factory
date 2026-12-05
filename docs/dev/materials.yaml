@@ -45,6 +45,7 @@ rules:
   - {path: "pipelines/**", category: shared, note: ケース別のpipeline定義（pipeline.yaml）とparams}
   - {path: "assets/**", category: shared, note: 出典・license・revisionの台帳}
   - {path: "fixtures/**", category: shared, note: 小さな非機密・再生成可能入力（smokeとtestが読む）}
+  - {path: "plugins/torch_tabular/**", category: shared, note: torchの表形式モデルのplugin（V06。quickが許可一覧に載せたprojectでplugin hostの別processで実行する。製品はimportしない）}
   - {path: "plugins/**", category: dev, note: 合成のtoy plugin（P09。pluginのhostの試験が使う。製品はimportしない）}
   - {path: "docs/design/**", category: shared, note: 仕様の正本（利用者も開発者も参照する）}
   - {path: "docs/README.md", category: shared, note: どちらを読むかの地図}

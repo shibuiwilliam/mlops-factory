@@ -22,13 +22,13 @@ from __future__ import annotations
 import io
 import logging
 import math
-import re
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from mlops_factory.quick.errors import MAX_LABEL_CHARS, SAFE_LABEL_RE, SAFE_NAME_RE
+from mlops_factory.quick.families import FAMILY_NAME_RE
 from mlops_factory.quick.results import (
     ClassReport,
     FinalResult,
@@ -53,7 +53,7 @@ DPI = 100
 MAX_IMPORTANCE_BARS = 15
 MAX_ANNOTATED_CLASSES = 12  # a confusion matrix of more classes is drawn without the numbers in the cells
 _AXIS_LABEL_CHARS = 40
-_FAMILY_RE = re.compile(r"^[a-z]{1,20}$")
+_FAMILY_RE = FAMILY_NAME_RE  # the shape of a family word (`families`); anything else is drawn as `other`
 
 __all__ = [
     "DPI",

@@ -40,6 +40,8 @@ from .files import directory_state
 from .ledger import open_reader
 from .models import Measure, Reason
 from .quick_models import (
+    QUICK_FAMILY_MAX,
+    QUICK_FAMILY_PATTERN,
     RUN_ID_PATTERN,
     QuickAuditKind,
     QuickBaseline,
@@ -49,7 +51,6 @@ from .quick_models import (
     QuickCountName,
     QuickEventCount,
     QuickEventItem,
-    QuickFamily,
     QuickFamilyItem,
     QuickImportanceItem,
     QuickImportanceModel,
@@ -107,7 +108,7 @@ STEPS = literal_words(QuickStepName)
 TASKS = literal_words(QuickTask)
 METRICS = literal_words(QuickMetric)
 VERDICTS = literal_words(QuickVerdict)
-FAMILIES = literal_words(QuickFamily)
+FAMILY_RX = re.compile(QUICK_FAMILY_PATTERN)  # V05: any family by its shape, not a closed list
 BASELINES = literal_words(QuickBaseline)
 STRATEGIES = literal_words(QuickStrategy)
 METHODS = literal_words(QuickIntervalMethod)
@@ -604,16 +605,23 @@ def _events(rm: ReadModels, run_id: str, src: Sources) -> tuple[list[QuickEventI
     return out, len(rows) > MAX_EVENTS
 
 
+def _family(value: object) -> str | None:
+    """A family word of the summary when it has the family shape (`QUICK_FAMILY_PATTERN`), else None."""
+    if isinstance(value, str) and len(value) <= QUICK_FAMILY_MAX and FAMILY_RX.fullmatch(value):
+        return value
+    return None
+
+
 def _families(facts: dict[str, Any], ctx: _Ctx) -> list[QuickFamilyItem]:
     out: list[QuickFamilyItem] = []
     for f in _list(_dict(facts.get("search")).get("families"))[:MAX_FAMILIES]:
         f = _dict(f)
-        family = word_or_none(f.get("family"), FAMILIES)
+        family = _family(f.get("family"))
         if family is None:
             continue
         out.append(
             QuickFamilyItem(
-                family=family,  # ty: ignore[invalid-argument-type]
+                family=family,
                 allocated_trials=as_int(f.get("allocated_trials"), 0, 10**6),
                 completed_trials=as_int(f.get("completed"), 0, 10**6),
                 failed_trials=as_int(f.get("failed"), 0, 10**6),
@@ -742,7 +750,7 @@ def run_detail(rm: ReadModels, run_id: str) -> QuickRunDetailResponse | None:
     search = _dict(facts.get("search"))
     digests = _dict(facts.get("model_digests"))
     final_digest = digests.get("final")
-    best = word_or_none(facts.get("best_family"), FAMILIES)
+    best = _family(facts.get("best_family"))
     try:
         families, comparisons = _families(facts, ctx), _comparisons(facts, ctx)
         interval, warnings = _interval(facts, ctx), _warnings(facts)
@@ -781,7 +789,7 @@ def run_detail(rm: ReadModels, run_id: str) -> QuickRunDetailResponse | None:
         trials_completed=ctx.count(metric="trials_completed", raw=search.get("trials_completed")),
         trials_failed=ctx.count(metric="trials_failed", raw=search.get("trials_failed")),
         families=families,
-        best_family=best,  # ty: ignore[invalid-argument-type]
+        best_family=best,
         best_search_value=ctx.number(
             metric="best_search_value", raw=search.get("best_value"), note=NOTE_OPTIMISTIC
         ),
@@ -794,7 +802,7 @@ def run_detail(rm: ReadModels, run_id: str) -> QuickRunDetailResponse | None:
         importance_model=word_or_none(facts.get("importance_model"), IMPORTANCE_MODELS),  # ty: ignore[invalid-argument-type]
         importances=importances,
         classes=classes,
-        model_family=best,  # ty: ignore[invalid-argument-type]
+        model_family=best,
         model_digest=final_digest
         if isinstance(final_digest, str) and DIGEST_RX.fullmatch(final_digest)
         else None,

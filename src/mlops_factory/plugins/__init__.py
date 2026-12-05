@@ -25,9 +25,14 @@ Inherent limits (there is no OS sandbox; the host is a process boundary and a se
   are read once after the kill and returned as bytes, so a survivor cannot change what was checked, but it
   can keep running and write elsewhere.
 - `.pth` files: a `.pth` in a site directory runs at every interpreter start, also under `-I`. The child
-  runs with `-S` (no site directory, so no site-packages: plugins use the standard library only until a
-  per-plugin environment exists, M16); discovery reads an explicit plugin location that must not be on the
-  host's `sys.path`, and a distribution that installs a `.pth` is refused. A `.pth` already in the host's
+  runs with `-S` (no `site`, so no `.pth` runs automatically). A plugin's import path is the standard
+  library (`environment = "stdlib"`, the default) or, for `environment = "project"` (V06, ADR-0083), also
+  the site-packages directory of the factory's own environment, which the host appends; the factory's own
+  package (an editable `.pth`) is not on that path by default. This is a default, not a boundary: a plugin
+  that runs `site` itself reaches every package of the user's interpreter, the factory's included (same
+  user, no sandbox); the person's approval of the reviewed code on the allow-list is the control.
+  Discovery reads an explicit plugin location that must not be on the host's `sys.path`, and a
+  distribution that installs a `.pth` is refused. A `.pth` already in the host's
   own site-packages has run before any check: installing a plugin into the factory's environment is not
   supported.
 - Disk: each file the child writes is limited (RLIMIT_FSIZE) and the working directory is polled for

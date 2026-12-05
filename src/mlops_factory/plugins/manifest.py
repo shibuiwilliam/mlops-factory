@@ -17,12 +17,29 @@ Distribution digest (`factory.plugin-distribution/v1`), defined precisely:
 
 with `digest_json` the canonical JSON SHA-256 of `mlops_factory.canonical` (ADR-0004) and `files` every
 regular file under the root except the manifest file, sorted by path. Covering the manifest's other fields
-makes a changed entry, network flag or format list a different distribution; leaving out its own
-`distribution_digest` field avoids a circular digest. A symlink, a non-regular file, too many files or too
-many bytes make the distribution invalid (refused, not skipped), and so do a `.pth` file (code that a
-Python start-up would run from a site directory) and two names that are equal under NFC + casefold (one
-would overwrite the other on a case-insensitive file system, so the digested bytes would not be the ones
-that run).
+makes a changed entry, network flag, format list or environment a different distribution; leaving out its
+own `distribution_digest` field avoids a circular digest. The field `environment` (V06) is part of the
+manifest JSON only when it is not the default `stdlib`: a manifest that does not name it, or names
+`stdlib`, has the digest it had before the field existed, and switching a plugin to `project` is a new
+distribution that the human allow-list must approve again.
+
+`environment` says what the host puts on the plugin process's import path (design 19 §4, ADR-0083):
+
+- `stdlib` (the default): the standard library only (`python -I -S -B`: no site directory).
+- `project`: also the packages of the factory's own locked environment (the site-packages directory of the
+  host's virtual environment, resolved by the host from its own interpreter, never from the manifest or
+  the environment). The child still runs with `-I -S -B`, so no `.pth` file of that directory runs
+  automatically: the factory's own package (installed through a `.pth` file) is not on the path by default.
+
+Both are the DEFAULT path, not an enforced limit: the child is a process of the same user without a sandbox,
+and a plugin that runs `site` itself (`site.main()`, `site.addsitedir(...)`) can import whatever the user's
+interpreter can, the factory's package included. The control is the person's approval of the reviewed code
+on the allow-list (pinned by the digest, which covers `environment`).
+
+A symlink, a non-regular file, too many files or too many bytes make the distribution invalid (refused, not
+skipped), and so do a `.pth` file (code that a Python start-up would run from a site directory) and two
+names that are equal under NFC + casefold (one would overwrite the other on a case-insensitive file system,
+so the digested bytes would not be the ones that run).
 """
 
 from __future__ import annotations
@@ -57,6 +74,10 @@ PLUGIN_KINDS: tuple[str, ...] = ("backend", "case", "storage", "compute", "agent
 ExchangeFormat = Literal["json", "parquet", "npz"]
 EXCHANGE_FORMATS: tuple[str, ...] = ("json", "parquet", "npz")
 FORMAT_SUFFIX: dict[str, str] = {"json": ".json", "parquet": ".parquet", "npz": ".npz"}
+# what a plugin's process can import (see the module text); `stdlib` is the default
+PluginEnvironment = Literal["stdlib", "project"]
+PLUGIN_ENVIRONMENTS: tuple[str, ...] = ("stdlib", "project")
+DEFAULT_ENVIRONMENT = "stdlib"
 # names that ask for code-carrying serialisation; refused by name before validation (a clearer reason)
 FORBIDDEN_FORMAT_WORDS: tuple[str, ...] = ("pickle", "pkl", "joblib", "dill", "cloudpickle", "marshal")
 # environment variables a plugin may ask the host to pass through (values are the parent's, if set);
@@ -104,6 +125,17 @@ class ManifestBody(_Strict):
     deterministic: bool
     isolation: IsolationRequirements
     entry: EntryPath
+    environment: PluginEnvironment = "stdlib"
+
+
+def body_json(body: ManifestBody) -> dict[str, Any]:
+    """The JSON of a manifest body that the distribution digest covers: without `distribution_digest`, and
+    without `environment` when it is the default (see the module text)."""
+    data = body.model_dump(mode="json")
+    data.pop("distribution_digest", None)
+    if data.get("environment") == DEFAULT_ENVIRONMENT:
+        data.pop("environment")
+    return data
 
 
 class PluginManifest(ManifestBody):
@@ -112,9 +144,7 @@ class PluginManifest(ManifestBody):
     distribution_digest: Digest
 
     def body(self) -> dict[str, Any]:
-        data = self.model_dump(mode="json")
-        data.pop("distribution_digest")
-        return data
+        return body_json(self)
 
 
 @dataclass(frozen=True)
@@ -306,4 +336,4 @@ def digest_plugin_root(root: Path) -> str:
     _refuse_forbidden_formats(raw)
     body: ManifestBody = _validate(ManifestBody, raw, name)
     _check_entry(body.entry)
-    return distribution_digest(body.model_dump(mode="json"), read_distribution(root, name))
+    return distribution_digest(body_json(body), read_distribution(root, name))

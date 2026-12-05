@@ -827,7 +827,7 @@
   },
   "field.quick_family": {
     "term": "Model family",
-    "meaning": "探索したモデルの族（logistic・ridge・hgb・lightgbm・xgboost）。",
+    "meaning": "探索したモデルの族（logistic・ridge・hgb・lightgbm・xgboost。許可一覧に人が載せたときは、別processのpluginで動く torch_mlp も）。",
     "reading": "最終のモデルの族は、探索で最良だった族（または linear_baseline）。",
     "caution": "族の名前は種類で、性能の順位ではない。",
     "source": {

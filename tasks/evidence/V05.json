@@ -1,0 +1,92 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:f0396fe326676b8de0905320efcb528cdb216959d1f10b4f42c7df974a9fa66a",
+  "source_digest": "sha256:6cf9196f721a1f9f19773fb12127779c17a1de32a2fae1e7f7fb3d053da620b5",
+  "verified_digest": "sha256:586c263da4aaf39c730a2e0cf2f4370de29c7123a7d09ef1173c74507644e84e",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:a29e15e410354f4e7b4fbf02c273ab700229d477b6b690b2db92195b6bda264c",
+  "git_head": "cfcabe513bd53d84f03c7e6e3ecc9f17b471a59e",
+  "git_dirty": true,
+  "started_at": "2026-12-05T02:21:02.294129Z",
+  "ended_at": "2026-12-05T02:23:11.227010Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v05_quick_descriptors.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpe76y32pd/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 15.861,
+      "log_ref": ".factory/evidence/V05/logs/20261205T022102294129-fe97c478-0-pytest.log"
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 111.713,
+      "log_ref": ".factory/evidence/V05/logs/20261205T022102294129-fe97c478-1-factory-console-check.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V05-S1",
+      "status": "pass",
+      "tests_matched": 15,
+      "tests_passed": 15,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V05-S2",
+      "status": "pass",
+      "tests_matched": 15,
+      "tests_passed": 15,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "G15": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 128.685,
+    "cpu_seconds": 378.031,
+    "tests": 15.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v05_quick_descriptors.py"
+      ],
+      "run": [
+        "tests/unit/test_v05_quick_descriptors.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V05/verify-20261205T022311227010Z-3b5fe4fd.json",
+  "bookkeeping_changed_after_verify": []
+}

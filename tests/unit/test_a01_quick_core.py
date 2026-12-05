@@ -544,6 +544,7 @@ def test_exclusion_and_warning_codes_follow_the_design() -> None:
         "many_missing",
         "screen_time_cut",
         "booster_unavailable",
+        "family_unavailable",
         "family_skipped_budget",
         "trial_failed",
         "family_failed",

@@ -5,7 +5,7 @@ title: torchの表形式モデルを別processのpluginとしてquickに足す�
 milestone: M16
 depends_on:
 - V05
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -15,6 +15,16 @@ allowed_paths:
 - console/src/glossary/entries/**
 - docs/design/18-quick-modeling.md
 - tests/integration/test_v06_torch_plugin.py
+- src/mlops_factory/plugins/host.py
+- src/mlops_factory/plugins/manifest.py
+- src/mlops_factory/plugins/__init__.py
+- docs/design/19-ports-and-plugins.md
+- docs/dev/adr/0083-plugin-project-environment.md
+- ARCHITECTURE.md
+- DEVELOPMENT.md
+- docs/dev/materials.yaml
+- docs/dev/materials.md
+- tests/unit/test_y27_glossary_en.py
 inputs:
 - docs/dev/adr/0079-ports-adapters-plugins.md
 - docs/design/19-ports-and-plugins.md
@@ -46,5 +56,8 @@ protected_digests: {}
 notes:
 - torchは固定済みの依存で、本体の`uv.lock`を変えない
 - 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05の依頼者の決定：plugin hostの変更（保護path）を承認。manifestの`environment = "project"`のpluginだけが、本体の固定済みの依存（torchなど）を読める。`python
+  -I -S -B`のままで、site・.pthは実行しない（ADR-0083）。本当の許可一覧（`contracts/plugins/allow-list.yaml`）は空のまま、登録は人が行う
+- 2026-12-05：独立レビューで直したもの。finalの並べ替えの重要度（permutation importance）の計算でpluginのprocessを列の数だけ起動していた（12列で64回・162秒）→ まとめて1回にし、期限と停止を確かめる（12列でもfinalのprocessは4回）。「工場のpackageはimportできない」は既定のpathの話で強制ではない、と全ての文書を直した。modelのfileの形の検査を厳しくした
 evidence_refs:
 - tasks/evidence/V06.json

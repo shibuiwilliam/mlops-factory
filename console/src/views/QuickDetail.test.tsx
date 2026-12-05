@@ -231,6 +231,33 @@ describe("QuickDetail", () => {
     expect(used?.nextElementSibling?.textContent).toBe("not recorded");
   });
 
+  it("a family declared after M11 (V05: a descriptor of quick modeling) is shown by its own word, not refused", async () => {
+    const added = quickDetail(QUICK_RUN_A, {
+      families: [
+        ...quickDetail(QUICK_RUN_A).families,
+        {
+          family: "toy_mean",
+          allocated_trials: 2,
+          completed_trials: 2,
+          failed_trials: 0,
+          skipped_budget: false,
+          dropped: false,
+          time_cut: false,
+          best_value: fx.measured("best_value", 0.91, "score", { note: "quick modeling: valid value of a search-stage model, optimistic after selection" }),
+        },
+      ],
+      best_family: "toy_mean",
+      model_family: "toy_mean",
+    });
+    open(`/quick/${QUICK_RUN_A}`, { [`GET /api/quick/${QUICK_RUN_A}`]: () => json(200, added) });
+    const table = await screen.findByRole("table", { name: "Model families of the search" });
+    const row = table.querySelector("tr[data-family='toy_mean']") as HTMLElement;
+    expect(row.querySelector("code")?.textContent).toBe("toy_mean");
+    expect(table.querySelector("tr[data-family='hgb']")).not.toBeNull();
+    const family = [...view().querySelectorAll("dt")].find((d) => d.textContent.startsWith("Model family"));
+    expect(family?.nextElementSibling?.textContent).toContain("toy_mean");
+  });
+
   it("a run that is running says not measured where a model family would be, not that none is recorded", async () => {
     open(`/quick/${QUICK_RUN_B}`, { [`GET /api/quick/${QUICK_RUN_B}`]: () => json(200, runningQuickDetail(QUICK_RUN_B)) });
     await screen.findByRole("table", { name: "The ten steps and their state" });

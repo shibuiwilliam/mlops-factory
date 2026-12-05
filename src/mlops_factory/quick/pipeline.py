@@ -12,7 +12,8 @@ out as stored is `run_corrupt`, never silently used).
 
 Process rules (design 18 section 10): importing this module imports no table, model, tracking, plotting or
 ledger library; each step imports what it uses when it runs. The booster libraries are asked once, at the
-start of an execution, before anything that could load torch (`boosters.available_boosters()`).
+start of an execution, before anything that could load torch (`boosters.available_boosters()`). The torch
+family (V06, `torch_family`) runs in plugin processes only: this process never imports torch.
 
 The per-run lock `quick-<run id>.lock` (`run_lock`) is held while a run executes and while `quick report`
 rebuilds the report, so that the two never write the report at the same time (busy: exit 73).
@@ -462,6 +463,8 @@ def _step_tune(run: _Run, ctx: StepContext) -> StepResult:
             budget_seconds=max(0.0, left) * TUNE_TIME_SHARE,
             before_trial=run.kill,
             baseline_valid_value=baseline.linear.valid_value,
+            run_dir=run.paths.run_dir,
+            project_root=run.fpaths.root,
         )
     )
     ctx.record_artifact("study_db")  # the study is closed: its digest is what a resume checks
@@ -511,6 +514,11 @@ def _step_final(run: _Run, ctx: StepContext) -> StepResult:
             valid=data.valid,
             test=lambda: _test_data(run, data, split_result),  # read only after the claim is persisted
             tune=ctx.prior("tune", TuneResult),
+            run_dir=run.paths.run_dir,
+            project_root=run.fpaths.root,
+            boosters_ok=run.boosters.available,
+            before_call=run.kill,  # V06: the kill switch between the model calls of the step
+            deadline=run.started + run.request.minutes * 60.0,  # bounds a plugin family's importance
         ),
     )
     ctx.record_artifact("models")  # after the claim: its digests pin these files from now on
@@ -645,7 +653,10 @@ def execute(session: RunSession, *, before_step: Callable[[str], None] | None = 
             before_step(name)
         session.before_step(name)
 
-    with _thread_limits(session.limits.cpu_threads):
+    from mlops_factory.quick.torch_family import enrolled_plugin_families
+
+    # V06: a built-in plugin family joins the run when the project's allow-list names its plugin
+    with _thread_limits(session.limits.cpu_threads), enrolled_plugin_families(run.fpaths.root):
         return run_steps(
             session.store,
             session.manifest,

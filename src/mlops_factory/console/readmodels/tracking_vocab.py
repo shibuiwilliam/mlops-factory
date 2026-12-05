@@ -18,6 +18,9 @@ KNOWN LIMIT: the suffix of a prefix family (`hp.<name>`, `best_param.<name>`, `c
 checked for shape, not for meaning: a name that looks like plain words is shown.
 
 The words are copied from their owners (`cases.*`, `quick.*`, `contracts.manifests`); a test compares them.
+The quick families are the exception (V05): a family is declared by a descriptor, so a quick family word is
+accepted by its shape, the one definition `quick.families.FAMILY_NAME_BODY` (in a trial key, and as the value
+of the parameters `family` and `best_family`); `QUICK_FAMILIES` stays as the words of M11.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ import math
 import re
 
 from mlops_factory.contracts.base import CASES
+from mlops_factory.quick.families import FAMILY_NAME_BODY, FAMILY_NAME_MAX
 
 from . import vocab
 from .build import marker
@@ -185,7 +189,9 @@ ALIASES: tuple[str, ...] = ("live", "champion", "challenger")
 # ----------------------------------------------------------------------------- shapes
 
 _DIR_ALT = "|".join(re.escape(m) for m in sorted(MODEL_DIRS, key=len, reverse=True))
-_FAMILY_ALT = "|".join(QUICK_FAMILIES)
+_FAMILY_ALT = FAMILY_NAME_BODY  # V05: any quick family by its shape (the M11 words are of that shape)
+QUICK_FAMILY_RX = re.compile(FAMILY_NAME_BODY)
+QUICK_FAMILY_PARAMS: frozenset[str] = frozenset({"family", "best_family"})
 TRIAL_KEYS: tuple[str, ...] = (
     rf"(?:{_CASE_ALT})-(?:{_DIR_ALT})-[0-9a-f]{{20}}",
     rf"quick-{QUICK_RUN}-(?:baseline-(?:dummy|linear)|final|(?:{_FAMILY_ALT})-trial-[0-9]{{3,5}})",
@@ -381,7 +387,8 @@ _WORD_ALT = "|".join(re.escape(w) for w in sorted(PARAM_WORDS, key=lambda w: (-l
 # what a shown text value of a parameter may be: a digest, a marker, a quick run id, a revision, a list of
 # integers or a word of the vocabulary
 PARAM_VALUE_PATTERN = (
-    rf"^(?:{DIGEST}|{MARK}|{QUICK_RUN}|[0-9a-f]{{40}}|{INT_LIST_RX.pattern}|true|false|{_WORD_ALT})$"
+    rf"^(?:{DIGEST}|{MARK}|{QUICK_RUN}|[0-9a-f]{{40}}|{INT_LIST_RX.pattern}|true|false|{_WORD_ALT}"
+    rf"|{FAMILY_NAME_BODY})$"
 )
 
 
@@ -411,6 +418,8 @@ def shown_param(name: str, value: str) -> tuple[int | float | str, str]:
         return value, "word"
     if name in ("encoder.revision", "backbone.revision") and REVISION_RX.fullmatch(value):
         return value, "word"
+    if name in QUICK_FAMILY_PARAMS and len(value) <= FAMILY_NAME_MAX and QUICK_FAMILY_RX.fullmatch(value):
+        return value, "word"  # a quick family, by its shape (V05)
     if value in PARAM_WORDS:
         return value, "word"
     return marker(value), "withheld"
