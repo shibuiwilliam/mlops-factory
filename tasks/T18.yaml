@@ -9,7 +9,7 @@ depends_on:
 - K18
 - K19
 - K20
-status: todo
+status: done
 kind: regression
 owner_role: agent
 allowed_paths: []
@@ -58,5 +58,8 @@ notes:
 - 編集が止まった状態で、負荷の低いときに、caffeinateの下で単独で実行する（ADR-0064・ADR-0075。回帰taskの共通期限は3600秒）
 - 静的検査は、I05で足す静的検査だけのflagを使い、pytestを重ねて走らせない（検査の範囲は減らさない）
 - 2026-11-30に定義（ADR-0081）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 1回目（2026-12-05）は11,132件中1件だけ失敗した。tests/integration/test_dashboard.py の test_every_value_links_to_its_source で、worldの書込みが残したWALを読取りの最後のcloseがcheckpointし、内容は同じまま台帳のbyteが変わった（試験側の競合）。比べる前にWALをcheckpointするよう試験を直し、2回目を実行する
+- 2回目（2026-12-05）はdashboardが通り、別の1件が失敗した。tests/unit/test_p09_plugin_host.py の test_a_setsid_grandchild_is_killed_and_cannot_change_an_accepted_output[marker]
+  で、試験の孫processはpluginの終了の1秒後に書き換える。負荷（load約17）でhostの掃除が1秒を超え、先に書かれた。hostは掃除の後に出力を読むので、返すbyteは検査したbyteと同じ（掃除の前の書込みはplugin自身の出力）。試験の待ちを5秒、確認を6秒に延ばし、3回目を実行する
 evidence_refs:
 - tasks/evidence/T18.json

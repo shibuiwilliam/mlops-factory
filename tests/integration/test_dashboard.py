@@ -1178,6 +1178,12 @@ def test_every_value_links_to_its_source(
     root = Path(world.root)
     # reading a project with predictions, feedback, review, A/B, loop and drift records writes nothing
     # (F01's and F02's readers run on the in-memory copy)
+    # the world's writers may leave a WAL that a reader's last close would checkpoint (same rows, new bytes):
+    # fold it in first, so the comparison sees only what the build writes
+    for db in root.rglob("*.sqlite"):
+        if Path(f"{db}-wal").is_file():
+            with closing(sqlite3.connect(db)) as con:
+                con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     before = tree_digest(root)
     build(root, tmp_path / "again")
     assert tree_digest(root) == before

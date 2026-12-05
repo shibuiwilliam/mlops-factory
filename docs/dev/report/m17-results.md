@@ -1,6 +1,6 @@
 # M17の結果（版を上げる変更：candidate v3・Linuxのlockとcontainer・caseの記述子・評価器の新しい版・remoteの実行）
 
-> 状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`、一覧は[status.md](../plan/status.md)。この文書は状態を主張しない。決定は[ADR-0084](../adr/0084-m17-versioned-changes.md)、計画は[m17.md](../plan/m17.md)。2026-12-05に記録した。全件回帰（T17）の結果は`tasks/T17.yaml`が正本。
+> 状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`、一覧は[status.md](../plan/status.md)。この文書は状態を主張しない。決定は[ADR-0084](../adr/0084-m17-versioned-changes.md)、計画は[m17.md](../plan/m17.md)。2026-12-05に記録した。全件回帰（T17）は2026-12-05に2回目で通った（結果の正本は`tasks/T17.yaml`）。
 
 ## 依頼者の決定（2026-12-05）
 

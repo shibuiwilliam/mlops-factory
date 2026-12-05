@@ -1,6 +1,6 @@
 # M18の結果（文書の英語版）
 
-> 状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`、一覧は[status.md](../plan/status.md)。この文書は状態を主張しない。決定は[ADR-0081](../adr/0081-english-documents-and-comments.md)、計画は[m18.md](../plan/m18.md)。2026-12-05に記録した。全件回帰（T18）の結果は`tasks/T18.yaml`が正本。
+> 状態の正本は`tasks/<ID>.yaml`と`tasks/evidence/<ID>.json`、一覧は[status.md](../plan/status.md)。この文書は状態を主張しない。決定は[ADR-0081](../adr/0081-english-documents-and-comments.md)、計画は[m18.md](../plan/m18.md)。2026-12-05に記録した。全件回帰（T18）は2026-12-05に3回目で通った（結果の正本は`tasks/T18.yaml`）。
 
 ## 実装したもの
 

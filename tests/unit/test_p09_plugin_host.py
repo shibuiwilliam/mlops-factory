@@ -366,7 +366,7 @@ GRANDCHILD = (
     "deadline = time.monotonic() + 30\n"
     "while os.getppid() == int(sys.argv[2]) and time.monotonic() < deadline:\n"
     "    time.sleep(0.02)\n"
-    "time.sleep(1.0)\n"
+    "time.sleep(5.0)\n"
     "open(sys.argv[1] + '/r.json', 'w').write('{\"tampered\": true}')\n"
     "time.sleep(60)\n"
 )
@@ -396,7 +396,9 @@ def test_a_setsid_grandchild_is_killed_and_cannot_change_an_accepted_output(
     outputs = {o.name: o for o in run.outputs}
     gc_pid = json.loads(outputs["gc.json"].content)["pid"]
     assert run.killed_processes >= 1
-    time.sleep(2.0)  # past the moment the grandchild would have rewritten the file
+    # past the moment the grandchild would have rewritten the file. It waits 5 s after the plugin exits, so
+    # the host's sweep may be slow under load: a write before the sweep would be the plugin's own output
+    time.sleep(6.0)
     assert not _alive(gc_pid)
     assert json.loads(outputs["r.json"].content) == {"ok": True}
     work_file = next(tmp_path.glob("work-*/out/r.json"))

@@ -9,7 +9,7 @@ depends_on:
 - V10
 - V11
 - V12
-status: todo
+status: done
 kind: regression
 owner_role: agent
 allowed_paths: []
