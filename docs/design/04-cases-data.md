@@ -29,3 +29,5 @@
 - SMSには電話番号等が含まれ得る。生本文をログやLLMへ出さない。送信者や時刻を推測で補わず、正規化した重複群を分割単位にする。日本語への有効性は対象外とする。
 
 **M7で加えた比較モデル（実装済み、dev評価だけ）**：fraudとforecastの比較モデルに、XGBoost・LightGBMの候補を足した（dependency group `tabular`、M02・M03）。M7では評価基準・禁止特徴・分割・主指標を変えていない。受入評価は実行していない。他のケースの基準・比較モデルは変えていない（[ADR-0070](../dev/adr/0070-tabular-models-and-serving-backends.md)）。
+
+**M17で加えたcaseの記述子（V10で実装、`tasks/V10.yaml`）**：組み込みの6case（上の表）は、`src/mlops_factory/contracts/case_descriptors.py`の1つの表（`BUILTIN_CASES`。id・課題・主指標・取得する資産・分割の元）にまとめた。今までの一覧（契約v1の`CaseId`、コンソール、`LOADERS`など）は残し、記述子と一致することを試験で縛る。本体の外のcaseは、manifestの種類が`case`のpluginで、人が持つ許可一覧にidと配布物のdigestがあるものだけを、登録したprocessの間だけ登録できる。そのcaseは本体のprocessでimportせず、工場が取得・分割するdataを持たない。契約v1のcaseは閉じた列挙のままなので、pluginのcaseは固定・受入評価・配備に通らない（caseの契約の新しい版は作っていない。通すかは人の決定）。pluginのcaseを登録する製品の呼び出し元もまだ無い。6caseの禁止特徴・分割・主指標・評価基準は変えていない（[ADR-0084](../dev/adr/0084-m17-versioned-changes.md)）。

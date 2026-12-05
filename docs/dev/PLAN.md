@@ -25,10 +25,10 @@
 | M12: 管理コンソールで全ての開発・実験・推論を表示する（計画。状態は`tasks/<ID>.yaml`が正本） | quick run・MLflowの実験とRegistry・評価と受入の結果・実験loopと探索の詳細・データと報告・推論の内訳・全実行の時系列を、読み取りだけで表示する。開始の操作は足さない（ADR-0077、設計17 §8） | H15、Y31–Y38、K14、T12 | [m12.md](plan/m12.md) |
 | M13: 開発の高速化・tyへの移行・安全の先行修正・コメントの英語化（計画。状態は`tasks/<ID>.yaml`が正本） | 同じbuildと試験の繰返しをなくし、型検査をtyにし、人の操作に認証を足し、コードのコメントを英語にする（ADR-0078・0080・0081） | H16、G05、I01–I12、K15、T13 | [m13.md](plan/m13.md) |
 | M14: ports・adapters・plugin hostへの再設計（計画） | コア・周辺・外部接続の口・pluginを分ける。挙動は変えない（ADR-0079、設計19） | P02–P09、T14 | [m14.md](plan/m14.md) |
-| M15: エージェントに依存しない操作面とCodex・OpenCode（計画） | 保証をcontrollerとOSの境界に置き、Claude Code以外のagentで操作する（ADR-0080、設計20） | G06–G15、T15 | [m15.md](plan/m15.md) |
-| M16: MLライブラリとcloudの実証（計画） | torchの表形式モデルのpluginと、S3互換のObjectStore（固定したものは無効にしない） | V05–V07、T16 | [m16.md](plan/m16.md) |
-| M17: 版を上げる変更（計画。人の決定が前提） | 契約の新しい版、Linuxの実行、caseのplugin化、評価器の分離、remoteの実行の実証（無効化をまとめる） | V08–V12、T17 | [m17.md](plan/m17.md) |
-| M18: 文書の英語版（計画） | 利用者の入口、手順書、設計、開発者向けの順で英語版を足す（ADR-0081） | K16–K20、T18 | [m18.md](plan/m18.md) |
+| M15: エージェントに依存しない操作面とCodex・OpenCode（結果は[m15-results.md](report/m15-results.md)。状態は`tasks/<ID>.yaml`が正本） | 保証をcontrollerとOSの境界に置き、Claude Code以外のagentで操作する（ADR-0080、設計20） | G06–G15、T15 | [m15.md](plan/m15.md) |
+| M16: MLライブラリとcloudの実証（結果は[m16-results.md](report/m16-results.md)。状態は`tasks/<ID>.yaml`が正本） | torchの表形式モデルのpluginと、S3互換のObjectStore（固定したものは無効にしない） | V05–V07、T16 | [m16.md](plan/m16.md) |
+| M17: 版を上げる変更（人の決定が前提。結果は[m17-results.md](report/m17-results.md)。状態は`tasks/<ID>.yaml`が正本） | 契約の新しい版、Linuxの実行、caseのplugin化、評価器の分離、remoteの実行の実証（無効化をまとめる） | V08–V12、T17 | [m17.md](plan/m17.md) |
+| M18: 文書の英語版（結果は[m18-results.md](report/m18-results.md)。状態は`tasks/<ID>.yaml`が正本） | 利用者の入口、手順書、設計、開発者向けの順で英語版を足す（ADR-0081） | K16–K20、T18 | [m18.md](plan/m18.md) |
 
 M2以降の各マイルストーンは、最後に全件の回帰task（`T0n`）を単独で実行してから完了とする。feature taskの検証は関係するテストだけで行い、回帰taskを待たない（ADR-0033）。順序の正本は各タスクの依存IDとする。日数の断定はせず、M2時点の実測から残工数を見積もる。通常の検査や学習のたびにClaudeを呼ぶ構成にはしない。LLMなしのdeterministic経路と、LLMによる変更提案経路を分けて比較する。
 

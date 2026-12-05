@@ -30,6 +30,9 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 - [M7 のコードの地図](#m7-のコードの地図)
 - [M11 のコードの地図](#m11-のコードの地図)
 - [M12 のコードの地図](#m12-のコードの地図)
+- [エージェントの指示と guard（M15）](#エージェントの指示と-guardm15)
+- [M15 から M18 のコードの地図](#m15-から-m18-のコードの地図)
+- [英語版の文書（M18）](#英語版の文書m18)
 - [動かしてはいけないもの](#動かしてはいけないもの)
 - [変更の種類ごとの手順](#変更の種類ごとの手順)
 - [守る制約](#守る制約)
@@ -41,13 +44,13 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 | 順 | 文書 | 何がわかるか |
 |---|---|---|
 | 1 | [CLAUDE.md](CLAUDE.md) | 常に守る開発契約（作業の進め方、制約、入口のコマンド） |
-| 2 | [docs/dev/PLAN.md](docs/dev/PLAN.md) | 実装計画の索引、マイルストーン（M0〜M10）、タスク一覧 |
-| 3 | [docs/dev/handoff/](docs/dev/handoff/) | 最新の引継ぎ（[2026-11-27-m10](docs/dev/handoff/2026-11-27-m10.md)）：状態、未解決、次の操作 |
+| 2 | [docs/dev/PLAN.md](docs/dev/PLAN.md) | 実装計画の索引、マイルストーン（M0〜M18）、タスク一覧 |
+| 3 | [docs/dev/handoff/](docs/dev/handoff/) | 最新の引継ぎ（[2026-12-05-m17-m18](docs/dev/handoff/2026-12-05-m17-m18.md)）：状態、未解決、次の操作 |
 | 4 | [docs/dev/plan/status.md](docs/dev/plan/status.md) | タスク状態の一覧（生成物） |
 | 5 | `tasks/<ID>.yaml`、[docs/dev/plan/](docs/dev/plan/) | 対象タスクの入力・完了条件・検証コマンド、マイルストーン別の詳細（M7 は [m7.md](docs/dev/plan/m7.md)） |
 | 6 | [docs/design/](docs/design/01-purpose.md) | 仕様の正本（利用者も参照する） |
 | 7 | [docs/dev/adr/](docs/dev/adr/) | 設計判断の理由と検証。詳細設計を変えるときはここに残す（M7 の結果は ADR-0067〜0071 の「結果」節） |
-| 8 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md)、[m8](docs/dev/report/m8-results.md)、[m9](docs/dev/report/m9-results.md)、[m10](docs/dev/report/m10-results.md) | M7 から M10 の結果、測定値、限界、未解決の所見 |
+| 8 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md)、[m8](docs/dev/report/m8-results.md)、[m9](docs/dev/report/m9-results.md)、[m10](docs/dev/report/m10-results.md)、[m15](docs/dev/report/m15-results.md)、[m16](docs/dev/report/m16-results.md)、[m17](docs/dev/report/m17-results.md)、[m18](docs/dev/report/m18-results.md) | M7 から M18 の結果、測定値、限界、未解決の所見 |
 | 9 | [docs/dev/research/](docs/dev/research/README.md)（`REPORT.md`は非公開） | 設計の根拠にした調査 |
 
 構成の全体像（層、依存の向き、データと証拠の流れ、状態機械、プロセスとポート、保護 path、拡張の入口、設計判断の索引）は [ARCHITECTURE.md](ARCHITECTURE.md) にあります。コードを読む前に、まずこの文書を読むと全体の地図になります。利用者に説明する全体像は [MLOPS_FACTORY.md](MLOPS_FACTORY.md) にあり、利用者向けの文書と食い違わないように、両方を合わせて直してください。
@@ -58,8 +61,8 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 
 - **タスクの状態の正本**は、タスクごとの `tasks/<ID>.yaml` の `status` 欄です。完了の証拠は `tasks/evidence/<ID>.json` にあります。会話での「完了」は根拠になりません。
 - **一覧**は [docs/dev/plan/status.md](docs/dev/plan/status.md) です（生成物。`make status` で作り直します）。
-- **マイルストーンの結果と限界**は、報告にあります（[M7](docs/dev/report/m7-results.md)、[M8](docs/dev/report/m8-results.md)、[M9](docs/dev/report/m9-results.md)、[M10](docs/dev/report/m10-results.md)）。
-- **最新の引継ぎ**は [docs/dev/handoff/](docs/dev/handoff/) にあります。日付の新しいファイル（[2026-11-27-m10](docs/dev/handoff/2026-11-27-m10.md)）から読みます。
+- **マイルストーンの結果と限界**は、報告にあります（[M7](docs/dev/report/m7-results.md)、[M8](docs/dev/report/m8-results.md)、[M9](docs/dev/report/m9-results.md)、[M10](docs/dev/report/m10-results.md)、[M15](docs/dev/report/m15-results.md)、[M16](docs/dev/report/m16-results.md)、[M17](docs/dev/report/m17-results.md)、[M18](docs/dev/report/m18-results.md)）。
+- **最新の引継ぎ**は [docs/dev/handoff/](docs/dev/handoff/) にあります。日付の新しいファイル（[2026-12-05-m17-m18](docs/dev/handoff/2026-12-05-m17-m18.md)）から読みます。
 - 計画の索引は [docs/dev/PLAN.md](docs/dev/PLAN.md) にあります。次の表は、マイルストーンが何であるかの一覧で、各行の内容は計画の内容です（達成の記録ではありません）。
 
 | マイルストーン | 内容（計画） | 計画の場所 |
@@ -77,19 +80,25 @@ MLOps Factory を**使って**機械学習の開発をする場合は、[README.
 | M10 | Claude Code を主な入口にする、コンソールの英日切替、全体像の 2 文書 | [m10.md](docs/dev/plan/m10.md) |
 | M11 | 表形式データの素早い検証（quick） | [m11.md](docs/dev/plan/m11.md) |
 | M12 | 管理コンソールで開発・実験・推論の記録を表示する（読み取り） | [m12.md](docs/dev/plan/m12.md) |
+| M13 | 開発の高速化、型検査の ty への移行、安全の先行修正、コメントの英語化 | [m13.md](docs/dev/plan/m13.md) |
+| M14 | ports・adapters・plugin host への再設計（挙動は変えない） | [m14.md](docs/dev/plan/m14.md) |
+| M15 | エージェントに依存しない操作面と、OpenAI Codex・OpenCode の対応 | [m15.md](docs/dev/plan/m15.md) |
+| M16 | ML ライブラリと cloud の実証：quick のモデル族の記述子、torch の plugin、S3 互換の ObjectStore | [m16.md](docs/dev/plan/m16.md) |
+| M17 | 版を上げる変更：candidate v3、Linux の lock と container、case の記述子、評価器の新しい版、remote の実行 | [m17.md](docs/dev/plan/m17.md) |
+| M18 | 文書の英語版 | [m18.md](docs/dev/plan/m18.md) |
 
 ## 開発環境
 
 ```bash
 make setup PROFILE=lite     # uv.lock どおりに依存を入れる（ネットワーク使用）
 make check                  # 高速検査：format / lint / type / schema / docs + 速い単体・性質テスト（offline）
-make test                   # 全件を offline で並列実行（network / real_claude / isolated は除く）
+make test                   # 全件を offline で並列実行（network / real_claude / real_codex / real_opencode / isolated は除く）
 make status                 # タスク状態の一覧 docs/dev/plan/status.md を再生成
 ```
 
 - Python 3.12、[uv](https://docs.astral.sh/uv/)、git。コマンドは `uv run --frozen factory ...` の薄いラッパーです（`uv run factory --help`）。
-- 命令は `--help` で 2 つのパネル（利用／開発）に分かれます。開発の命令は `check` `verify` `task` `snapshot` `schema` `fixtures` `scenarios` `failures` `trace` `loop` `factory-loop` `console-check` `console-e2e` です。
-- **依存の group**：`dev`、`vision`・`nlp`（arm64 だけ）、`reports`、`tabular`（xgboost・lightgbm）、`onnx`（onnxruntime。arm64 だけ）。`default-groups` に全部が入っています。XGBoost・LightGBM は **Homebrew の libomp** が import に要ります（`make doctor` が報告する。導入は人が行い、setup は brew を実行しません）。
+- 命令は `--help` で 2 つのパネル（利用／開発）に分かれます。開発の命令は `check` `verify` `task` `snapshot` `schema` `fixtures` `scenarios` `failures` `trace` `loop` `factory-loop` `console-check` `console-e2e` `agents` です。
+- **依存の group**：`dev`、`vision`・`nlp`（arm64 だけ）、`reports`、`tabular`（xgboost・lightgbm）、`onnx`（onnxruntime。arm64 だけ）。`default-groups` に全部が入っています。G15 の broker のため、本体の依存に `mcp` を足しました（M15）。`uv.lock` は M17 で Linux arm64（`linux/aarch64`）の環境も解決します（container の image のため。macOS の解決は変えていない）。XGBoost・LightGBM は **Homebrew の libomp** が import に要ります（`make doctor` が報告する。導入は人が行い、setup は brew を実行しません）。
 - **Node（22.13 以上・25 未満）と npm** は人が導入します。`make console-setup`（`npm ci --ignore-scripts`、ネットワーク）と `make console-browser`（Chromium の取得、ネットワーク、一度だけ）を、人が実行します。
 - このディレクトリだけを変更対象とし、他案件の未コミット変更を巻き戻しません（[ADR-0001](docs/dev/adr/0001-project-boundary-and-storage.md)）。
 
@@ -156,10 +165,12 @@ flowchart TB
     FAST --> PROC --> SCEN --> SEC --> REG
 ```
 
-network・real_claude・isolated の marker は、`-m` で明示したときだけ動きます（通常の検査には含まれません）。
+network・real_claude・real_codex・real_opencode・isolated の marker は、`-m` で明示したときだけ動きます（通常の検査には含まれません）。
 
 - タスクの `verify` は、受入シナリオとタスク自身のテストだけを回します。全件は回帰タスクで行います（[ADR-0033](docs/dev/adr/0033-task-scoped-verification.md)）。
-- **marker**：実ネットワークは `network`、実 Claude は `real_claude`（費用が出ます）、Docker 隔離は `isolated`。いずれも `-m` で明示したときだけ動き、通常の検査には含まれません。
+- **marker**：実ネットワークは `network`、実 Claude は `real_claude`（費用が出ます）、実 Codex・実 OpenCode は `real_codex`・`real_opencode`（費用が出て、source を送ります）、Docker は `isolated`。いずれも `-m` で明示したときだけ動き、通常の検査には含まれません（offline の marker の式は `Makefile` の `make test` と同じ 1 つ）。
+- **`isolated`（Docker。明示したときだけ）**：`isolated` の profile（`tests/security/test_q02_isolated.py`）と、M17 の container の ComputeRunner（`tests/integration/test_v09_container_runner.py`）。Docker Desktop が要ります。container の試験は、`uv.lock` の Linux arm64 の解決から作る image を使い、無ければ module の fixture が作ります（base image の取得と pip が network を使う）。手で作る・確かめる・消すときは `uv run python -m mlops_factory.adapters.container.image build|status|remove` です。Docker や image が無いときは skip ではなく失敗します。
+- **`network` だけの試験（人が実行する）**：実 S3・MinIO への往復（`tests/unit/test_v07_s3_objectstore.py`）と、実 remote への往復（`tests/unit/test_v12_remote_runner.py`）。人が `FACTORY_S3_TEST_*`・`FACTORY_REMOTE_TEST_*` の環境変数（endpoint と、secret の**名前**。資格情報そのものは置かない）を設定し、`-m network` で選んだときだけ動きます（変数が無いか `FACTORY_NO_NETWORK` があれば skip）。実 S3 と実 cloud での動作は未確認です（M16・M17 の結果）。それ以外の試験は、偽の転送と loopback の server を使います。
 - Temporal を使う検査は、取得済みの `temporal` の CLI が要ります。無い環境では、理由つきで失敗します（スキップを成功にしません）。
 - **xgboost・lightgbm・torch は、同じ pytest の process で import しない**（後述の守る制約）。
 
@@ -206,10 +217,10 @@ sequenceDiagram
 
 | 命令 | 何をするか | 上限・注意 |
 |---|---|---|
-| `make loop TASK=<ID>`（`factory loop`） | リポジトリの 1 タスクを Claude に回させる開発ループ | 最大 3 回の修正・同一失敗 2 回・15 分・見積もり 2 USD のいずれかで停止 |
+| `make loop TASK=<ID>`（`factory loop`） | リポジトリの 1 タスクを Claude に回させる開発ループ。M15 から `--agent`（claude・codex・opencode）と `--isolation`（none・worktree）を選べる（Claude 以外は `--isolation worktree` が要る） | 最大 3 回の修正・同一失敗 2 回・15 分・見積もり 2 USD のいずれかで停止 |
 | `factory factory-loop` | 工場改善ループ：固定したタスク集合でハーネス構成を比較する | 保持タスク集合は版 2（`fixtures/factory_tasks/`） |
 
-実 Claude を呼ぶ検査は `-m real_claude` で明示したときだけで、費用は見積もりです。hook は補助であり、重要な制約は controller 側でも検査されます。
+実 Claude を呼ぶ検査は `-m real_claude` で明示したときだけで、費用は見積もりです。hook は補助であり、重要な制約は controller 側でも検査されます。Codex・OpenCode は今は段 T0（対話・助言）だけです（M15 の結果）。
 
 ## コードと資料の地図
 
@@ -278,6 +289,43 @@ sequenceDiagram
 
 画面を足すときの登録先は [ARCHITECTURE.md](ARCHITECTURE.md) の 8 章にあります。状態の正本は `tasks/<ID>.yaml` です。
 
+## エージェントの指示と guard（M15）
+
+M15 で、開発の保証を特定のエージェントの hook ではなく、controller と OS の境界に置きました（[ADR-0080](docs/dev/adr/0080-agent-neutral-operation.md)、[設計 20](docs/design/20-agent-interfaces.md)、[M15 の結果](docs/dev/report/m15-results.md)）。
+
+- **指示の正本は 1 つ**：`CLAUDE.md` と `AGENTS.md`（とエージェントの生成された設定）は、`src/mlops_factory/agents/instructions/contract.md` から `uv run factory agents render` で作る生成物です。`CLAUDE.md` を直接編集しません。正本を直したら `render` を実行し、`uv run factory agents render --check` で生成物が一致することを確かめます（手で編集された生成物は `--force` が無ければ上書きしない）。
+- **guard**：hook の判定は `factory.guard/v1`（`src/mlops_factory/agents/guard.py`）の 1 か所で、各エージェントの translator（Claude Code は `agents/claude_code.py`）が tool の呼び出しを渡します。開発ループの中と、工場が起動したエージェントの中では、知らない tool・MCP の tool・読めない入力・guard 自身の失敗を拒否します。対話では助言です。guard は保証ではありません（shell の命令は文字の検査をすり抜けうる）。保証は controller（固定した保護 path、証拠、台帳）と OS の境界（G10）にあります。
+- **broker**：`uv run factory agents broker` は、型つきの操作を MCP の tool として stdio で出します（G15）。人の操作は出しません。G15 は、`task done` の前に claim の範囲と実際の変更を照合する検査も足しました。
+- **使い捨ての作業 tree**：開発ループの `--isolation worktree` は、使い捨ての作業 tree で動かし、二段で取り込みます（許可の外・保護 path・bytecode・link・衝突は全部拒否）。macOS の Seatbelt の境界は canary で確かめました（M15 の結果）。
+- **人の決定が要るもの**：Codex の project の信頼と canary の実行、Codex の実費の記録（台帳の `report:codex` は費用不明で有料の実行を拒む）、OpenCode の導入。OpenCode での動作は未確認です。
+
+## M15 から M18 のコードの地図
+
+| 場所 | 中身 | 関連する ADR・task |
+|---|---|---|
+| `src/mlops_factory/agents/` | エージェントに依存しない操作面。`guard.py`（`factory.guard/v1`）、`claude_code.py`・`codex.py`・`opencode.py`（translator と adapter）、`adapter.py`、`supervisor.py`（process の監督）、`usage.py`（費用の出所）、`worktree.py`（使い捨ての作業 tree）、`render.py`（指示の生成）、`broker.py`・`mcp_broker.py`（broker）、`instructions/contract.md`（指示の正本） | ADR-0080・0082。G06〜G15 |
+| `src/mlops_factory/quick/families.py`、`plugins/torch_tabular/`、`contracts/plugins/allow-list.yaml` | quick のモデル族の記述子（`FamilyDescriptor`）。torch の表形式モデルの plugin（族 `torch_mlp`。`environment = "project"`）。許可一覧への登録は依頼者の承認（2026-12-05） | ADR-0083。V05・V06 |
+| `src/mlops_factory/adapters/s3/` | S3 互換の ObjectStore（SDK なし。署名は標準 library）。既定は local のまま。実 S3 は未確認 | V07 |
+| `src/mlops_factory/contracts/manifests.py` ほか | `factory.candidate/v3`（case の開いた ID と予約語、device、実行先、plugin の参照）。v1・v2 は変えない | ADR-0084。V08 |
+| `src/mlops_factory/adapters/container/` | container の ComputeRunner（`compute.py`、`docker.py`、`image.py`、手元の監督 process の `supervise.py`）。stage cache の鍵は版 3（OS・arch・image の digest）で、それ以前の記録は全部外れる。container で実行してよいと宣言した操作は無く、製品の設定で `kind: container` を選ぶと理由つきで拒否する（宣言は人の決定） | ADR-0084。V09 |
+| `src/mlops_factory/contracts/case_descriptors.py` | case の記述子。本体の外の case は plugin として、その process の間だけ登録する（固定・受入・配備には通さない。人の決定） | ADR-0084。V10 |
+| `src/mlops_factory/evaluation/saved.py`、`src/mlops_factory/evaluation/recheck.py` | 評価器の版 2（指標は保存した予測の読み戻しから計算。serving の読み込みは digest から外し、候補ごとの snapshot で確かめる。版 1 に固定した holdout は「再固定が要る」と拒否する。独立の再計算） | ADR-0084。V11 |
+| `src/mlops_factory/adapters/remote/` | remote の ComputeRunner（SDK なし。偽の転送と loopback で試験）。実 cloud は未確認 | ADR-0084。V12 |
+| `contracts/pins/accepted-changes.yaml` | byte を固定した file の、人の決定で受け入れた変更の表（後述） | M17 |
+| `README.en.md`、`docs/en/`、`scripts/dev/doc_i18n.py` | 文書の英語版と、その鮮度・対応の検査（後述） | ADR-0081。K16〜K20 |
+
+利用者向けの手順書は `docs/user/guides/agents/`（Codex・OpenCode）と `docs/user/guides/plugins/`（container・remote・S3）にあります。状態の正本は `tasks/<ID>.yaml` です。
+
+## 英語版の文書（M18）
+
+利用者・設計・開発者向けの文書には英語版があります（`README.en.md`、`docs/en/`。規則と対訳表は [docs/en/README.md](docs/en/README.md)）。**正本は日本語のまま**です（[ADR-0081](docs/dev/adr/0081-english-documents-and-comments.md)）。
+
+- 英語版の先頭の行は、元の文書の sha256 を持ちます（`<!-- translation-of: <元の path> sha256:<hex> -->`。`docs/en/CONTRIBUTING.md` は `derived-from:`）。
+- **日本語の文書を直したら、その英語版も直し、先頭の sha256 を `shasum -a 256 <元の文書>` の値に更新します。** この文書（`DEVELOPMENT.md`）を直したときは、`docs/en/DEVELOPMENT.md` と `docs/en/CONTRIBUTING.md` の両方の digest を更新します。
+- code block・inline code・URL は元と一字一句同じにし、相対 link は解決すること（英語版があればそちらへ）。
+- `uv run --frozen python scripts/dev/doc_i18n.py status` が全件の状態（`fresh`・`stale`・`missing`）と問題を示します。通常の検査は「古い」英語版を失敗にしません。公開の前に `status --strict` で、古い・無い英語版も失敗にして確かめます。
+- 英語の文章そのものは機械では確かめません（anchor も検査しない）。
+
 ## 動かしてはいけないもの
 
 `tasks/`、`contracts/`、`.claude/`、`src/mlops_factory/{evaluation,policy,harness,control}/`、`assets/audit-exceptions.yaml` は、ケース契約の**保護 path** です。評価基準・承認ポリシー・保護された評価器・予算上限を、実験候補の合格のために変更してはなりません。
@@ -285,6 +333,8 @@ sequenceDiagram
 これらを変える開発タスクでは、新しい版と独立した受入検査を作り、既存実験の証拠を遡及して書き換えません。場所を動かすことも同じ扱いで、M5 の候補の証拠に波及します（ADR-0066）。
 
 M7 でも、受入データ（holdout）を実装・検査・探索に使わず、新しい受入評価を実行していません。
+
+**byte を固定した file**：保護された評価器・契約・`uv.lock` などの一部の file は、固定の検査（I10・I11・P05・P07・P08）が byte の digest で固定しています。固定した file を変えてよいのは、人の決定が記録されたときだけです。そのとき主セッションが `contracts/pins/accepted-changes.yaml`（保護 path）に、変えた file の**正確な sha256**、その `task`、根拠の `decision`（日付つきの人の決定）、`what` を 1 行ずつ足します。固定の検査は、表にある digest とちょうど一致する byte だけを受け入れます。`tests/unit/test_accepted_pins.py` が表を検査します（各項目が task と決定を持つ、表の file が今その digest を持つ。file が変わって古くなった項目は失敗する）。`uv.lock` は表に載せず、I10 が受け入れた変更の履歴とともに digest を持ちます。
 
 保護 path の扱いを図にします。評価基準、承認 policy、保護された評価器、予算上限は、候補の合格のために変えません。
 
@@ -311,6 +361,9 @@ flowchart LR
 | 詳細設計を変える | `docs/design/` と [docs/dev/adr/](docs/dev/adr/) に理由と検証を残す |
 | 評価・policy・budget を変える | 新しい版と独立した受入検査を作る（保護 path） |
 | 失敗を直す | 再現ケース → 原因 → 修正 → 回帰検査 |
+| `CLAUDE.md`・`AGENTS.md` を直す | 正本の `src/mlops_factory/agents/instructions/contract.md` を直し、`uv run factory agents render` で作り直す（`--check` で一致を確かめる） |
+| byte を固定した file を変える | 人の決定の後で、`contracts/pins/accepted-changes.yaml` に正確な sha256・task・decision を記録する（`tests/unit/test_accepted_pins.py`） |
+| 日本語の文書を直す | 英語版の対応する部分を直し、先頭の sha256 を更新する（`scripts/dev/doc_i18n.py status`） |
 | コマンドを足す | `panels.py` で利用／開発のどちらかに割り当てる（`tests/unit/test_cli_panels.py`） |
 | 利用者向けの文書を直す | そのマイルストーンの回帰タスク（T0n）の前に直す。直した後は、その回帰を再実行する |
 | console の API を変える | OpenAPI の生成物を作り直す（`npm run gen:api`）。`console-check` の drift 検査を通す |
@@ -330,16 +383,18 @@ flowchart LR
 
 ## 回帰は最後に
 
-**回帰タスク（T0n。M7 は T07、M10 は T10）は、編集が止まった状態で単独で実行します。** 回帰の完了後に `tasks/**`、`docs/dev/plan/status.md`、`docs/dev/handoff/**`、`docs/dev/report/**` 以外のファイルを 1 文字でも編集すると、coverage が `partial` に戻り、回帰の再実行が必要になります（[ADR-0064](docs/dev/adr/0064-final-acceptance-tooling.md)）。README の数値の修正も対象です。
+**回帰タスク（T0n。M7 は T07、M10 は T10、M15〜M18 は T15〜T18）は、編集が止まった状態で、負荷の少ない機械で単独で実行します。** verify の期限は、回帰タスクが 3600 秒、それ以外が 1800 秒です（[ADR-0075](docs/dev/adr/0075-regression-verify-deadline.md)。期限は保護 path で、延長は人の決定）。 回帰の完了後に `tasks/**`、`docs/dev/plan/status.md`、`docs/dev/handoff/**`、`docs/dev/report/**` 以外のファイルを 1 文字でも編集すると、coverage が `partial` に戻り、回帰の再実行が必要になります（[ADR-0064](docs/dev/adr/0064-final-acceptance-tooling.md)）。README の数値の修正も対象です。
 
-マイルストーンの文書（ADR・手順書・README・この文書）は、そのマイルストーンの回帰タスク（T0n）の前に確定させます。回帰の通過の後に文書を更新した場合は、その回帰を再実行します。
+マイルストーンの文書（ADR・手順書・README・この文書と、その英語版）は、そのマイルストーンの回帰タスク（T0n）の前に確定させます。回帰の通過の後に文書を更新した場合は、その回帰を再実行します。
 
 ## 未解決と既知の限界
 
-最新の一覧は [引継ぎ（2026-11-27-m10）](docs/dev/handoff/2026-11-27-m10.md)と [M10 の結果](docs/dev/report/m10-results.md) にあります。M7 の未解決は [M7 の結果](docs/dev/report/m7-results.md) にあります。主なものです。
+最新の一覧は [引継ぎ（2026-12-05-m17-m18）](docs/dev/handoff/2026-12-05-m17-m18.md)と [M17 の結果](docs/dev/report/m17-results.md) にあります。M10 までの一覧は [引継ぎ（2026-11-27-m10）](docs/dev/handoff/2026-11-27-m10.md)と [M10 の結果](docs/dev/report/m10-results.md) にあります。M7 の未解決は [M7 の結果](docs/dev/report/m7-results.md) にあります。主なものです。
 
-- **回帰の記録（日付つき）**：M7 の全件回帰（T07）は 2026-11-23 に通過しました。M10 の全件回帰は T10 です。状態の正本は `tasks/<ID>.yaml`、証拠は `tasks/evidence/<ID>.json` で、この文書は状態を主張しません。通過の後に保護対象外のファイルを編集したら、その回帰を再実行する（ADR-0064）。
+- **回帰の記録（日付つき）**：M7 の全件回帰（T07）は 2026-11-23 に通過しました。M10 の全件回帰は T10、M15〜M18 は T15〜T18 です。状態の正本は `tasks/<ID>.yaml`、証拠は `tasks/evidence/<ID>.json` で、この文書は状態を主張しません。通過の後に保護対象外のファイルを編集したら、その回帰を再実行する（ADR-0064）。
 - M5 の候補はコードに固定されている（M7 のコード変更で受入は `candidate_code_changed` になる）。再固定か、コードの復元かは人が決める。
+- M17 の人の決定：container で実行してよい操作の宣言（今は空）、本体の外の case を固定・受入・配備に通すか、holdout の再固定（評価器の版 2 は、版 1 に固定した holdout を拒否する）と M5 の候補の扱い。推奨は [M17 の結果](docs/dev/report/m17-results.md) にあり、決定ではありません。
+- 実 S3・実 remote の cloud・OpenCode での動作は未確認。Codex・OpenCode は段 T0（対話・助言）だけ。
 - DVC は退役したが、ADR-0013・`docs/design/03-stack.md`・CLAUDE.md §3 はまだ DVC を記述している。`src/mlops_factory/cases/anomaly/candidate.py` の 13〜14 行のコメントも `dvc.lock` のまま。`assets/audit-exceptions.yaml` の古い diskcache の項目は保護 path のため未変更。
 - Temporal の所見 F1–F11（[m7-measurements](docs/dev/report/m7-measurements.md)）：lost の予算保留の解放（API だけ）、孤児を待つ `reconcile`、`owner_dead` の印を解除する CLI が無い、Temporal DB の破損の事前検査が無い、など。
 - `factory candidate freeze --model xgboost|lightgbm` は `provenance_missing` で拒否される（`cli/main.py` の `candidate_freeze` が `pipeline` の由来を渡さない。booster 候補を固定できるのは Python API だけ。M02・M03 のテストが実行）。

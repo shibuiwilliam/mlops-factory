@@ -106,7 +106,7 @@ uv run factory quick report <run id>
 | `primary_metric` | 主指標の名前 |
 | `test_value` | 最終モデルの test の主指標 |
 | `dummy_value`・`linear_value` | ベースラインの test の主指標（どちらも test の値） |
-| `best_family` | 選ばれたモデルの族（例：`hgb`・`logistic`・`ridge`・`lightgbm`・`xgboost`。探索で完了した試行が無いときは `linear_baseline`） |
+| `best_family` | 選ばれたモデルの族（例：`hgb`・`logistic`・`ridge`・`lightgbm`・`xgboost`・`torch_mlp`。探索で完了した試行が無いときは `linear_baseline`） |
 | `verdict_vs_dummy`・`verdict_vs_linear` | ベースラインとの比較の判定（[7 章](#7-レポートの読み方)の語） |
 | `report`・`summary` | レポートと `summary.json` の場所（プロジェクトからの相対パス）。まだ無いときは `null` |
 | `steps` | 10 手順の状態。`[{"step": 名前, "state": "pending" または "done" または "failed"}]` の形 |
@@ -168,6 +168,21 @@ flowchart TD
 - kill switch は、図の点だけでなく、各手順の前にも確認します。
 - 途中で止まったときは、完了した手順が残ります。`--resume` で続けると、完了した手順は飛ばします（[6 章](#6-結果の場所と再開)）。
 - `--minutes` が切るのは探索だけです。探索に割り当てるのは、探索を始める時点の残り時間の一部で、最終の評価、記録、レポートは時間では切られません。実際の時間は `--minutes` を超えることがあります。
+
+### モデルの族
+
+探索（手順 `tune`）の候補になるモデルの族は、課題ごとに次のとおりです（[設計 18](../../design/18-quick-modeling.md) の 7.1 章）。族はコードの中の宣言（記述子）で、利用者が設定するものはありません。
+
+| 族を使う課題 | 族 |
+|---|---|
+| 二値分類 | `logistic`・`hgb`・`lightgbm`・`xgboost`・`torch_mlp` |
+| 多クラス分類 | `logistic`・`hgb`・`torch_mlp` |
+| 回帰 | `ridge`・`hgb`・`lightgbm`・`xgboost`・`torch_mlp` |
+
+- `lightgbm` と `xgboost` は、この環境で使えると判定したときだけ候補になります。使えないときは、警告 `booster_unavailable` を残して続けます。
+- `torch_mlp` は、小さな PyTorch の MLP（CPU だけ）です。plugin `torch-tabular` として、別の process で動きます。候補になるのは、project の plugin の許可一覧（`contracts/plugins/allow-list.yaml`）が `torch-tabular` を載せているときだけです。このプロジェクトの許可一覧は、依頼者の承認により `torch-tabular` を載せています。許可一覧に載せるのは人の決定で、Claude Code は載せません。plugin のコードが変わると、承認し直すまで使われません。
+- `torch_mlp` は、呼び出しのたびに torch を読み込む process を起動するので、そのたびに数秒かかります。ほかの族と同じく dev の評価だけで、探索の値は楽観的です。
+- 許可一覧に載っているのに使えない族（plugin が無い、digest が合わない、torch が無いなど）は、候補から外し、警告 `family_unavailable` を理由コード（例：`plugin_missing`・`plugin_refused`・`dependency_missing`）つきで残します。実行は続きます。許可一覧に載っていない plugin の族は、候補にせず、警告も残しません。
 
 ## 6. 結果の場所と再開
 
@@ -262,7 +277,7 @@ uv run factory console serve      # http://127.0.0.1:8300/ を開き、左の一
 - **`linear` は調整しません。** 探索で選んだモデルとの比較は、調整の差を含みます。
 - **`--minutes` は探索の上限です。** 再開のたびに時計は数え直します。時間で切られた実行は、同じ結果を再現するとは主張しません（レポートに書かれます）。
 - **決定性の主張は狭いです。** 同じデータ、引数、版、スレッド数で、時間で切られなければ、分割は同じで、指標は浮動小数の誤差の範囲で同じです。
-- **できないこと。** 時系列の特性（季節、自己相関）の特徴量、文章や画像、深層学習、目的変数の複数化、アンサンブル、特徴量の選択の探索、モデルの配備と推論、データの取得（`make fetch` のような取得）は、この機能の範囲にありません。
+- **できないこと。** 時系列の特性（季節、自己相関）の特徴量、文章や画像、深層学習（小さな MLP の族 `torch_mlp` を除く）、目的変数の複数化、アンサンブル、特徴量の選択の探索、モデルの配備と推論、データの取得（`make fetch` のような取得）は、この機能の範囲にありません。
 - **確認していないこと。** 利用者の実データでの実行。Claude Code からの依頼に対する応答。Claude Code の許可（人が設定する）による実行。（[9 章](#9-確認状況)）
 
 ## 9. 確認状況
@@ -283,6 +298,7 @@ uv run factory console serve      # http://127.0.0.1:8300/ を開き、左の一
 | レポートの 13 の節の順と、判定の語 | ◎ | 試験（開発者向け：`tests/unit/test_a05_quick_report.py`） |
 | 出力とレポートに、データの値を出さないこと | ◎ | 試験（開発者向け：`tests/security/test_a07_quick_security.py`、`tests/integration/test_a05_quick_record.py`） |
 | `lightgbm`・`xgboost` の候補の学習（別の process で） | ◎ | 試験（開発者向け：`tests/integration/test_a03_quick_boosters.py`） |
+| `torch_mlp` の候補の学習と記録（plugin の別の process で。試験の中で作った許可一覧で） | ◎ | 試験（開発者向け：`tests/integration/test_v06_torch_plugin.py`） |
 | 多クラスの `macro_f1` の偏り（固定した 1 つの seed の信号の無い表で、`dummy` に対して `better`、`linear` に対して `better` でない） | ◎ | 試験（開発者向け：`tests/integration/test_a07_quick_evaluation.py`） |
 | 二値の `average_precision` の偽の `better` の割合 | △ | 記述のみ。[設計 18](../../design/18-quick-modeling.md) の 6.4 章に書かれている。試験は、固定した少数の seed の表で、信号の無い表が `better` にならないことを確かめるだけ（開発者向け：`tests/integration/test_a07_quick_evaluation.py`） |
 | 実データ（利用者の CSV）での実行 | □ | 記録も試験も無い |

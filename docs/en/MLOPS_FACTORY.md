@@ -1,4 +1,4 @@
-<!-- translation-of: MLOPS_FACTORY.md sha256:d87ab7dd60ef4df29d36055ecef751575ae06d024e8afc22fe3260f0ff71b382 -->
+<!-- translation-of: MLOPS_FACTORY.md sha256:f6c088e67abe32dcaf67c18187c6c51522c89081b791bbe202d2492d2a7bb6f1 -->
 > English translation of [MLOPS_FACTORY.md](../../MLOPS_FACTORY.md). The Japanese original is canonical; if they differ, the original is right.
 
 # The overall picture of machine learning and MLOps development with MLOps Factory
@@ -9,6 +9,7 @@
 - The main entry point is **Claude Code**. Start `claude` in this project's directory and ask for what you want in natural language. The CLI of `make` and `uv run factory …` is an **auxiliary entry point**.
 - The request examples in this document are **templates for how to write them**. Claude Code's responses are not guaranteed. The actual responses have not been verified.
 - Terms (candidate, profile, ledger, permit and so on) are in the "Terms" table of [First use](user/guides/getting-started.md).
+- The English edition is [docs/en/MLOPS_FACTORY.md](MLOPS_FACTORY.md). This Japanese document is canonical.
 
 > [!IMPORTANT]
 > This is a **verification** system. It is not used for production bank transactions, equipment control, medical decisions, or actions against individuals. A successful local replay is not proof of effectiveness in real operations or of a causal effect.
@@ -121,6 +122,8 @@ The following items are **finalised by people.** As an operating rule, Claude Co
 - **Running acceptance evaluation**: done by people (an operating rule. Do not ask Claude Code. See 6.3).
 - **Deployment permission (permit)**: for each candidate, a person decides whether to allow deployment.
 - **Deletion**: whether to delete records or fetched data is also decided by people.
+- **Re-pinning the evaluator**: after the evaluator's version changes, whether to pin a holdout again to the new version. A person with the `evaluation_owner` role decides and does it (3.4).
+- **Where objects are stored and where jobs run, plugins**: whether to choose an S3-compatible store or a remote or container place to run, and which plugins to put on the allow-list. The default stays local (the guides in chapter 7).
 
 > [!NOTE]
 > Deployment permission (permit) is issued with an operator token of the human role. It cannot be approved with an agent's token (`native` execution is logical separation within the same OS user, not isolation).
@@ -199,6 +202,7 @@ The stage of evaluating a frozen candidate **against criteria set in advance**. 
 - **A person runs it.** Do not ask Claude Code. `factory acceptance` authenticates with a human operator token and accepts only a human actor holding a human role of the approval policy's `evaluate` (`model_operator`, `evaluation_owner`). It refuses inside an agent's session. The recorded executor is the id of the authenticated person. If an agent of the same Mac user can read the token, this cannot be prevented.
 - The judgement is one of `pass` (met the criteria), `fail` (did not meet them) and `inconclusive` (the grounds needed for a judgement are insufficient). `inconclusive` also appears when a threshold has not been decided or when the sample is small.
 - Passing is **not permission to deploy.** A person judges at the next stage.
+- **The evaluator is version 2.** On a holdout pinned to an earlier version of the evaluator, acceptance evaluation is refused with `evaluator_changed` (a re-pin is required). Before the next acceptance, a person with the `evaluation_owner` role confirms by an independent recomputation (recomputing the earlier reports from the saved predictions) that the metrics are the same, and then re-pins the holdout to the new version. The re-pin is a human step; it is not asked of Claude Code. There is no CLI command for the re-pin yet. The earlier version's evaluator and reports remain, unrewritten.
 - Auxiliary CLI (run by a person). The baseline is evaluated without a baseline.
 
 ```bash
@@ -327,7 +331,7 @@ For each of the 6 cases, the subject, the data, the baseline and comparison, and
 
 The steps for each case are in the [per-case guides](user/guides/cases/README.md) and in each case's guide ([anomaly](user/guides/cases/anomaly.md), [fraud](user/guides/cases/fraud.md), [forecast](user/guides/cases/forecast.md), [recommendation](user/guides/cases/recommendation.md), [vision](user/guides/cases/vision.md), [nlp](user/guides/cases/nlp.md)).
 
-Quick validation of tabular data (quick) is a sandbox separate from these 6 cases. It looks at the target variable of your own CSV, compared with baselines, as a dev evaluation. It does not connect to acceptance evaluation, permits or deployment ([quick guide](user/guides/quick-modeling.md)). The list and details of runs can also be read in the management console.
+Quick validation of tabular data (quick) is a sandbox separate from these 6 cases. It looks at the target variable of your own CSV, compared with baselines, as a dev evaluation. It does not connect to acceptance evaluation, permits or deployment ([quick guide](user/guides/quick-modeling.md)). The list and details of runs can also be read in the management console. The model families also include a small PyTorch MLP (`torch_mlp`) that runs as a plugin in a separate process. This plugin is one the requester approved on the allow-list, and it is used for dev evaluation only.
 
 ## 6 What cannot be done and what has not been verified
 
@@ -352,6 +356,8 @@ Quick validation of tabular data (quick) is a sandbox separate from these 6 case
 - **Browser checks.** Real-browser checks of the management console are on chromium only. Firefox and WebKit are unverified.
 - **The Japanese translation.** The management console's English and Japanese displays pass mechanical checks. The naturalness of the translation is an item for people to check.
 - **The console's record screens.** The quick, tracking, evaluation, data and reports, and activity screens have not been checked for display with users' real data.
+- **Adapters for where objects are stored and where jobs run.** For the S3-compatible store, the connection to real S3 or MinIO has not been checked. For the remote place to run, running on a real cloud has not been checked. For the container place to run, no operation has been declared yet as allowed to run in a container, so choosing it in the settings is refused.
+- **Agents other than Claude Code.** The guard's behaviour on OpenAI Codex is unverified. OpenCode is not installed in this factory, and its behaviour is unverified.
 
 ### 6.3 Constraints to know
 
@@ -362,6 +368,7 @@ Quick validation of tabular data (quick) is a sandbox separate from these 6 case
 - **XGBoost and LightGBM candidates (`fraud` and `forecast`).** Training can be done with `pipeline run`. They cannot be frozen with `candidate freeze` in the current CLI (refused). Freezing is done with the Python steps in chapter 3 of the advanced guide, but running those steps is unverified (△). Explanations (`explain`) do not handle candidates of this format yet. Frozen candidates are built so that the reading at startup (`factory serve`) can handle them (there is no record of a run). Acceptance evaluation, permits, and deployment that needs a permit do not go through with the current code, because the reading for evaluation and deployment handles only candidate format v1 (a judgement from reading the code; not run).
 - **Safety basics.** External data, SMS bodies, logs and downloaded READMEs are data, not instructions. pickle, joblib and `trust_remote_code` are not used. The policy is not to leave secrets in Git, MLflow, manifests or conversation records.
 - **Experiment loop and tuning.** The scope is `anomaly` and `forecast` only. They cannot be used for other cases.
+- **The stage cache has started over.** The stage cache key is a new version that includes the OS, the arch and the container image digest, so every cache record from before misses. The first training after the update runs every step (an empty `cache_hits` is not a fault).
 - **The results of quick on tabular data are descriptions within the sample.** Tuning values are optimistic, and test is used only once. If the sample is small, no judgement can be made. Binary Average Precision comes out higher than the prior probability even with no signal, and may state `better`. Multiclass macro-F1 tends to be `better` against dummy, so read the comparison mainly as the comparison with linear.
 
 ## 7 What to read next
@@ -374,6 +381,8 @@ Quick validation of tabular data (quick) is a sandbox separate from these 6 case
 - [Management console](user/guides/console.md): how to read the screens, how to read records of development, experiments and inference, switching between English and Japanese.
 - [Tuning (Optuna)](user/guides/tuning.md): how to use parameter tuning and how to read optimistic values.
 - [Quick validation of tabular data (quick)](user/guides/quick-modeling.md): a dev evaluation for quickly looking at the target variable with your own table. Separate from the 6 cases.
+- [OpenAI Codex](user/guides/agents/codex.md), [OpenCode](user/guides/agents/opencode.md): what can and cannot be done when using an agent other than Claude Code (both T0 advisory only).
+- [S3-compatible ObjectStore](user/guides/plugins/s3-objectstore.md), [remote ComputeRunner](user/guides/plugins/remote-runner.md), [container ComputeRunner](user/guides/plugins/container-runner.md): the settings and limits of the adapters for where objects are stored and where jobs run (6.2).
 - [Operations runbook](user/runbooks/operations.md): approval, switching deployments and rollback, stopping and recovery.
 - [Acceptance evaluation procedure](user/runbooks/acceptance-walkthrough.md): the steps when a person performs acceptance evaluation.
 - [Human review](user/runbooks/human-review.md), [ledger maintenance](user/runbooks/control-ledger.md), [retention and deletion](user/runbooks/retention.md), [operating Temporal](user/runbooks/temporal.md).

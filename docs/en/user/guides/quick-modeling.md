@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/quick-modeling.md sha256:ab712431eeb2513eee6860bcf8dd5a09cb7788ea9f103bad8732b195b1c2e531 -->
+<!-- translation-of: docs/user/guides/quick-modeling.md sha256:3c1575fad40ffed993dc2c8caa64d3df00dd1f1b9160b12d2cca1ca13e2befb9 -->
 > English translation of [docs/user/guides/quick-modeling.md](../../../user/guides/quick-modeling.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Guide to quick verification of tabular data (quick modeling)
@@ -109,7 +109,7 @@ The roles of `list`, `show` and `report` are as follows.
 | `primary_metric` | The name of the primary metric |
 | `test_value` | The final model's primary metric on the test |
 | `dummy_value`・`linear_value` | The baselines' primary metric on the test (both are test values) |
-| `best_family` | The model family chosen (example: `hgb`, `logistic`, `ridge`, `lightgbm`, `xgboost`. `linear_baseline` when search has no completed trial) |
+| `best_family` | The model family chosen (example: `hgb`, `logistic`, `ridge`, `lightgbm`, `xgboost`, `torch_mlp`. `linear_baseline` when search has no completed trial) |
 | `verdict_vs_dummy`・`verdict_vs_linear` | The verdicts of the comparison with the baselines (the terms in [chapter 7](#7-reading-the-report)) |
 | `report`・`summary` | The locations of the report and `summary.json` (paths relative to the project). `null` when they do not exist yet |
 | `steps` | The states of the 10 steps. In the form `[{"step": 名前, "state": "pending" または "done" または "failed"}]` |
@@ -171,6 +171,21 @@ flowchart TD
 - The kill switch is checked not only at the points in the figure but also before each step.
 - When it stops partway, the completed steps remain. When you continue with `--resume`, completed steps are skipped ([chapter 6](#6-where-results-go-and-resuming)).
 - `--minutes` cuts off only the search. What is allotted to the search is part of the remaining time at the point the search starts; the final evaluation, recording and the report are not cut off by time. The actual time can exceed `--minutes`.
+
+### Model families
+
+The model families that are candidates in the search (the step `tune`) are, per task, as follows (chapter 7.1 of [design 18](../../design/18-quick-modeling.md)). A family is a declaration (descriptor) in the code; there is nothing for the user to configure.
+
+| Tasks the family is used for | Families |
+|---|---|
+| Binary classification | `logistic`, `hgb`, `lightgbm`, `xgboost`, `torch_mlp` |
+| Multiclass classification | `logistic`, `hgb`, `torch_mlp` |
+| Regression | `ridge`, `hgb`, `lightgbm`, `xgboost`, `torch_mlp` |
+
+- `lightgbm` and `xgboost` are candidates only when they are judged usable in this environment. When they are not usable, the run leaves the warning `booster_unavailable` and continues.
+- `torch_mlp` is a small PyTorch MLP (CPU only). It runs as the plugin `torch-tabular`, in a separate process. It is a candidate only when the project's plugin allow-list (`contracts/plugins/allow-list.yaml`) lists `torch-tabular`. This project's allow-list lists `torch-tabular` by the requester's approval. Putting a plugin on the allow-list is a human decision; Claude Code does not put it there. When the plugin's code changes, it is not used until it is approved again.
+- `torch_mlp` starts a process that imports torch on every call, so each call takes a few seconds. Like the other families, it is dev evaluation only, and the search values are optimistic.
+- A family that is on the allow-list but cannot be used (the plugin is missing, the digest does not match, torch is missing, and so on) is removed from the candidates, and the run leaves the warning `family_unavailable` with a reason code (example: `plugin_missing`, `plugin_refused`, `dependency_missing`). The run continues. A plugin family that is not on the allow-list is not made a candidate, and no warning is left.
 
 ## 6. Where results go and resuming
 
@@ -265,7 +280,7 @@ The verdict terms are as follows.
 - **`linear` is not tuned.** The comparison with the model chosen by search includes the difference due to tuning.
 - **`--minutes` is the limit for the search.** The clock is counted afresh on every resumption. For a run cut off by time, it is not claimed that the same result is reproduced (this is written in the report).
 - **The determinism claim is narrow.** With the same data, arguments, versions and number of threads, and if not cut off by time, the split is the same and the metrics are the same within floating-point error.
-- **What it cannot do.** Time-series-specific features (seasonality, autocorrelation), text and images, deep learning, multiple targets, ensembles, search over feature selection, deployment of the model and inference, and fetching data (fetching like `make fetch`) are outside the scope of this feature.
+- **What it cannot do.** Time-series-specific features (seasonality, autocorrelation), text and images, deep learning (except the small MLP family `torch_mlp`), multiple targets, ensembles, search over feature selection, deployment of the model and inference, and fetching data (fetching like `make fetch`) are outside the scope of this feature.
 - **What is not verified.** Runs on users' real data. Responses to requests from Claude Code. Runs through Claude Code's permissions (set by a human). ([chapter 9](#9-verification-status))
 
 ## 9. Verification status
@@ -286,6 +301,7 @@ The meaning of the marks follows [the README's verification status marks](../../
 | The order of the report's 13 sections, and the verdict terms | ◎ | Tests (for developers: `tests/unit/test_a05_quick_report.py`) |
 | Not putting data values into the output and the report | ◎ | Tests (for developers: `tests/security/test_a07_quick_security.py`, `tests/integration/test_a05_quick_record.py`) |
 | Training of `lightgbm` and `xgboost` candidates (in a separate process) | ◎ | Tests (for developers: `tests/integration/test_a03_quick_boosters.py`) |
+| Training and recording of `torch_mlp` candidates (in the plugin's separate process; with an allow-list made in the test) | ◎ | Tests (for developers: `tests/integration/test_v06_torch_plugin.py`) |
 | The bias of multiclass `macro_f1` (on a no-signal table with one fixed seed, `better` against `dummy` and not `better` against `linear`) | ◎ | Tests (for developers: `tests/integration/test_a07_quick_evaluation.py`) |
 | The rate of false `better` for binary `average_precision` | △ | Described only. Written in chapter 6.4 of [design 18](../../design/18-quick-modeling.md). The test only confirms, on tables with a small fixed set of seeds, that a no-signal table does not become `better` (for developers: `tests/integration/test_a07_quick_evaluation.py`) |
 | Runs on real data (users' CSVs) | □ | No record and no test |

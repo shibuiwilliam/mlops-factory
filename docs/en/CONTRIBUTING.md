@@ -1,4 +1,4 @@
-<!-- derived-from: DEVELOPMENT.md sha256:433d8342e490351661ea6dfc7f630e6690188302caf3373926c818eb767d06ce -->
+<!-- derived-from: DEVELOPMENT.md sha256:6f1e3184fce39c6f812b3af66c088801c8799593b65786151b6cdf12358e82ec -->
 > Derived from [DEVELOPMENT.md](../../DEVELOPMENT.md) (Japanese, canonical).
 
 # Contributing to MLOps Factory
@@ -37,13 +37,27 @@ This is a short guide for people (and Claude Code) who change MLOps Factory itse
 | security | `tests/security` |
 
 - A task's verify runs only its acceptance scenarios and its own tests; the full run belongs to the milestone's regression task T0n ([ADR-0033](../dev/adr/0033-task-scoped-verification.md)).
-- Real network (`network`), real Claude (`real_claude`, which costs money) and Docker isolation (`isolated`) run only when given explicitly with `-m`.
-- Run the regression task alone, while editing has stopped. Editing files outside `tasks/**`, `docs/dev/plan/status.md`, `docs/dev/handoff/**` and `docs/dev/report/**` after it has passed requires re-running it ([ADR-0064](../dev/adr/0064-final-acceptance-tooling.md)). Finalise a milestone's documents before its regression task.
+- Real network (`network`), real Claude (`real_claude`, which costs money), real Codex and OpenCode (`real_codex`, `real_opencode`, which cost money and send source) and Docker (`isolated`) run only when given explicitly with `-m`.
+- `isolated` covers the isolated profile and the container ComputeRunner; it needs Docker Desktop and the image built from the Linux arm64 resolution of `uv.lock` (`uv run python -m mlops_factory.adapters.container.image build`). Without them those tests fail; they do not skip.
+- The real S3 and real remote round trips are `network`-only: a person sets the `FACTORY_S3_TEST_*` or `FACTORY_REMOTE_TEST_*` variables (secret names, never credentials) and selects `-m network`.
+- Run the regression task alone, while editing has stopped, on a quiet machine. Its verify deadline is 3600 seconds (1800 seconds for other tasks; [ADR-0075](../dev/adr/0075-regression-verify-deadline.md)). Editing files outside `tasks/**`, `docs/dev/plan/status.md`, `docs/dev/handoff/**` and `docs/dev/report/**` after it has passed requires re-running it ([ADR-0064](../dev/adr/0064-final-acceptance-tooling.md)). Finalise a milestone's documents, and their English editions, before its regression task.
+
+## Agent instructions
+
+- `CLAUDE.md` and `AGENTS.md` are generated: change `src/mlops_factory/agents/instructions/contract.md` and run `uv run factory agents render` (`--check` confirms they agree). Do not edit `CLAUDE.md` directly.
+- The hook's decisions come from one guard, `factory.guard/v1` (`src/mlops_factory/agents/guard.py`). It is strict inside the development loop and in agents the factory started, and advice elsewhere; it is not a guarantee. `uv run factory agents broker` serves typed operations as MCP tools, never a person's operation ([ADR-0080](../dev/adr/0080-agent-neutral-operation.md)).
 
 ## Protected paths
 
 - `tasks/`, `contracts/`, `.claude/`, `src/mlops_factory/{evaluation,policy,harness,control}/` and `assets/audit-exceptions.yaml` are protected paths. Do not move them.
 - Evaluation criteria, approval policies, protected evaluators and budget limits must not be changed to make an experiment candidate pass. A development task that changes them creates a new version and an independent acceptance check, and does not retroactively rewrite the evidence of existing experiments. Record changes to the detailed design in [docs/dev/adr/](../dev/adr/) with the reason and verification.
+- Some files are pinned by the digest of their bytes. A pinned file may change only after a recorded human decision: the main session adds its exact sha256, its `task` and its `decision` to `contracts/pins/accepted-changes.yaml`, and `tests/unit/test_accepted_pins.py` checks the table (a stale entry fails).
+
+## Documents and their English editions
+
+- The Japanese documents are canonical; the English editions are in `README.en.md` and `docs/en/` ([ADR-0081](../dev/adr/0081-english-documents-and-comments.md)).
+- When you change a Japanese document, change its English edition and update the sha256 in its first line (`shasum -a 256 <original>`). A change to `DEVELOPMENT.md` also updates the digest of this guide.
+- `uv run --frozen python scripts/dev/doc_i18n.py status` lists every edition and its state; `--strict` also fails on stale and missing editions.
 
 ## Human decisions
 

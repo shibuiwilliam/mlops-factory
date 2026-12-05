@@ -22,3 +22,9 @@
 OpenLineageのJob/Run/Datasetに、契約・候補・評価・releaseの参照を拡張facetとして結び付ける。MLflowのモデル由来だけで全リネージが揃うとは扱わない。`prediction → release → candidate → run → split → raw data`と、`feedback → review → 新しいsnapshot → 次のrun`を両方向に辿れることを検査する。[OpenLineage object model](https://openlineage.io/docs/spec/object-model/)
 
 **M7で加えた契約の版（実装済み、C03）**：`CandidateManifest`に新しい版`candidate.v2`を追加した（推論backendの記録`inference_backend`、pipelineの由来＝workflow id・stage cache key・code digest。`dvc_lock`は持たない）。experiment契約v2、`pipeline.spec.v1`、`trial.v2`も版として追加した。v1の文書・schema・digestは変えず、M5で固定した候補はv1のまま検証できる。由来を持つ`candidate.v2`はfraudとforecastのbooster候補だけで、他は`candidate.v1`のまま（[m7-results](../dev/report/m7-results.md) 4章）。
+
+**M17で加えた版（V08・V09で実装、`tasks/V08.yaml`・`tasks/V09.yaml`）**：
+
+- `CandidateManifest`の新しい版`factory.candidate/v3`：caseの開いたID（形と予約語）、device、実行先（`local`、imageの内容のdigestを持つ`container`、名前の形のendpoint idを持つ`remote`）、pluginの参照（id・種類・配布物のdigest）。v1・v2は変えない。v3を読むのは全ての版を読む`parse_candidate_any`（`contracts/registry.py`）だけで、受入・固定・配備の読み手はv1とv2を読み、v3は明示して拒む。v3の候補を作る製品の経路もまだ無い。
+- stage cacheの鍵の版3（`factory.stage-cache.key/v3`）：環境の事実にOSとarchを入れ、containerの実行ではimageの内容のdigestを持つ実行先のdigestも入れる。手元のmacOS・container・別のimageの記録は互いに一致しない。今までの全ての記録は外れ（`key_changed`）、固定した候補のprovenanceの照合（`uv.lock`のdigest）は以後一致しない（受け入れ済み）。
+- 固定したfileの変更の記録：byteを固定する検査（I10・I11・P05・P07・P08）は、保護path`contracts/pins/accepted-changes.yaml`にtaskと人の決定とともに記録した正確なsha256と一致する変更だけを受け入れる。表は`tests/unit/test_accepted_pins.py`が検査し、古くなった項目は失敗にする。`uv.lock`はこの表に無く、I10が受け入れたdigestの履歴を持つ（[ADR-0084](../dev/adr/0084-m17-versioned-changes.md)、[m17-results](../dev/report/m17-results.md)）。

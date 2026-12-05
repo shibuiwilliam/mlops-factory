@@ -31,4 +31,14 @@
 | 命令 | 内容 |
 |---|---|
 | `factory agents render [--check] [--force]` | 1つの正本（`src/mlops_factory/agents/instructions/contract.md`）から`CLAUDE.md`・`AGENTS.md`・Codexのhook・OpenCodeのplugin・`opencode.json`を作る。`--check`は差分で失敗し、何も書かない。手で変えた生成物は`--force`なしでは上書きしない |
+| `factory agents broker [--agent <名前>]` | brokerの型のある操作を、stdioのMCPのtoolとして提供する（G15）。人の操作は提供しない。`--agent`はagentの名前で、記録に残す |
 | `factory loop run <ID> --agent claude\|codex\|opencode --isolation none\|worktree` | 開発loopのagentと隔離を選ぶ（既定は`claude`・`none`）。Claude Code以外は隔離と段T2の能力が要る |
+
+**M17・M18で足した入口**
+
+| 入口 | 内容 |
+|---|---|
+| `python -m mlops_factory.adapters.container.image build\|status\|remove [--group G]` | containerのComputeRunnerのimage（V09）。`build`は`uv.lock`のLinux arm64の解決からhashを確かめて作る（base imageの取得とpipにnetworkを使う。人が実行する）。`status`はrefとdigestを示し、`remove`はこの工場のlabelと名前の接頭辞の両方を持つものだけを消す。containerで実行してよい操作は今は無い |
+| `uv run python scripts/dev/doc_i18n.py status [--strict]` | 開発用（M18、K16）。英語版の一覧と状態（`fresh`・`stale`・問題）を示し、元とのcode block・inline code・URLの一致とlinkの解決を検査する。`--strict`は`stale`と欠けた英語版でも失敗する |
+
+S3互換のObjectStore（V07）とremote・containerのComputeRunner（V09・V12）は命令を持たず、人が書くcomposition rootの設定（`.factory/operator/object_store.yaml`・`.factory/operator/compute_runner.yaml`）で選ぶ（設定が無ければ今までのlocal）。評価器の再固定と独立の再計算（V11）もPythonの関数で、`factory`の命令は無い（[設計19](19-ports-and-plugins.md)、[設計06](06-evaluation.md)）。

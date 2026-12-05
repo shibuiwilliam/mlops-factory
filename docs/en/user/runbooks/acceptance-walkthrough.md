@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/runbooks/acceptance-walkthrough.md sha256:e25f68ac2be64e464d03175886baf9e31b6aa133278825d02258773cb94abf9f -->
+<!-- translation-of: docs/user/runbooks/acceptance-walkthrough.md sha256:5f310c6260dc23f76afb018226ce4453ae9689364964cd7a6e7ab90e0b381f5d -->
 > English translation of [docs/user/runbooks/acceptance-walkthrough.md](../../../user/runbooks/acceptance-walkthrough.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Acceptance evaluation procedure (done by a human)
@@ -13,6 +13,7 @@ This is the procedure for evaluating a frozen candidate with the thresholds and 
 - **A human has decided the thresholds.** If the thresholds in the evaluation contract (`contracts/cases/<case>/evaluation.yaml`) are not decided, the verdict is `inconclusive` (`threshold_pending`). Deciding the thresholds is a human's job. Do not move the thresholds after seeing the result.
 - **A human has decided the loss assumptions.** If the business contract (`loss_assumptions` in `contracts/cases/<case>/business.yaml`) stays unknown, the contract treats it as an item that blocks the release approval (`approve_release`).
 - **The candidate is frozen with the current code.** A candidate is evaluated with the state of the code at the time it was frozen. If the code is changed after freezing, the evaluation is refused with `candidate_code_changed` (§2).
+- **The holdout is pinned to the current evaluator.** In M17 the version of the evaluator was raised (version 2). For a holdout pinned to an evaluator of the earlier version (version 1), the acceptance evaluation is refused with `evaluator_changed` (the detail says that a re-pin is required). In an environment where acceptance evaluations were run in M5, those holdouts are pinned to version 1. Before the next acceptance evaluation, a human re-pins the holdout to the current evaluator (§3).
 - **There is room in the number of attempts.** Check the limits below (§4).
 
 ## 2. About the M5 candidates
@@ -24,9 +25,11 @@ A human chooses one of the following.
 - **Re-pin**: freeze a new candidate with the current code and evaluate it. It is treated as a new candidate, so about 8 slots remain in the holdout of each case (M5 used 2 per case. The limit is 10).
 - **Restore**: go back to the code of M5 and evaluate with the existing candidate.
 
-Which one to choose is a human's judgement. Do not change the evaluation criteria so that a candidate passes.
+Which one to choose is a human's judgement. Do not change the evaluation criteria so that a candidate passes. Even when Re-pin is chosen, if the holdout is pinned to the evaluator of version 1, the holdout must be re-pinned first (§3).
 
 ## 3. Procedure
+
+**First: re-pin the holdout to the evaluator (a human does this).** When the acceptance evaluation is refused with `evaluator_changed` and the detail says that a re-pin is required, that holdout is pinned to an evaluator of an earlier version. The re-pin is done by a human whom the approval policy allows to change the evaluator (`change_evaluator`) (evaluation_owner). Claude Code (the agent role) is not allowed to. The human first confirms the current evaluator's metrics with the independent recheck, and then re-pins. There is no `factory` command for the re-pin (for developers: `repin_evaluator` in `src/mlops_factory/evaluation/acceptance.py`; the independent recheck is `src/mlops_factory/evaluation/recheck.py`). The evaluator and the evaluation reports from before the re-pin remain without being rewritten. No re-pin was done in M17. Whether to re-pin is a human decision.
 
 ### 3.1 Freeze the candidates
 
@@ -92,3 +95,4 @@ The acceptance data (holdout) is read only by the evaluator. It is not shown to 
 - Design decisions on the acceptance evaluation: [ADR-0064](../../../dev/adr/0064-final-acceptance-tooling.md) (for developers)
 - M5 results: [ADR-0065](../../../dev/adr/0065-m5-results.md) (for developers)
 - M7 results and how the M5 candidates are handled: [M7 results](../../../dev/report/m7-results.md) (for developers)
+- Version 2 of the evaluator and the re-pin of the holdout: [M17 results](../../../dev/report/m17-results.md) (for developers)

@@ -54,3 +54,10 @@ flowchart LR
 | ブラウザの入口 | ＋管理コンソール（`console/`のTypeScript、`127.0.0.1:8300`のFastAPI backend） | 読取りの画面と、既存policyを通す操作。review操作は保留と却下だけ（訂正・承認は未実装） | [17](17-management-console.md)、ADR-0071 |
 
 Temporalは`127.0.0.1`のdev serverを単一構成で使い（開発用。HAや本番向けではない）、Docker・外部DB・clusterにしない。再試行の責任は重複させない（学習は自動retryしない）。Kubernetes等を使わない方針は変わらない。
+
+**M16・M17で加えたもの（[ADR-0083](../dev/adr/0083-plugin-project-environment.md)、[ADR-0084](../dev/adr/0084-m17-versioned-changes.md)）**：状態の正本は`tasks/V06.yaml`・`tasks/V07.yaml`・`tasks/V09.yaml`・`tasks/V12.yaml`（いずれもdone）。上の表の採用は変えていない。
+
+- **依存の固定**：`uv.lock`の解決の対象にLinux arm64（`pyproject.toml`の`[tool.uv]`の`environments`）を足した（V09）。macOSで入るものは変えていない（Mac 2種で印を評価して確かめる）。Linux専用に足したのは19 packageで、Linux aarch64ではtorchがCUDA版に解決されるので、既定のcontainerのimageには`vision`・`nlp`の群を入れない。
+- **Docker**：containerのComputeRunner（V09）だけが、このMacのDocker Desktop（linux/arm64）を使う。imageは`uv.lock`のLinux arm64の解決からhashを確かめて作り（base imageはdigestで固定）、内容のdigestで識別する。containerで実行してよい操作は今は無い（人の決定）。Temporal・外部DB・clusterをDockerにしない方針（下の段落）は変わらない。
+- **cloud**：cloudのSDKは足していない（依頼者の決定）。S3互換のObjectStore（V07、`src/mlops_factory/adapters/s3/`）とremoteのComputeRunner（V12、`src/mlops_factory/adapters/remote/`）は、標準libraryのHTTP（S3の署名SigV4も標準library）で書き、偽の転送とloopbackのserverで試験した。実cloud・実S3・HTTPSでの動作は未確認。どちらも既定はlocalのままで、composition rootの設定で人が選ぶ。
+- **plugin**：torchの表形式のplugin（V06、`plugins/torch_tabular/`）は、本体の固定済みのtorchを実行の環境`project`で使い、依存を足していない。

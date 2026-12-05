@@ -92,6 +92,18 @@ CLI・console は入口。adapter を import するのは composition root だ�
   - quickの記録が失敗したときに記録する例外の名前は、口の導入の前と同じである（例：`TrackingConflict`）。
 - **確かめていないこと**：Orchestratorの適合試験は、試験用の小さなworkflowで実行した（pipelineのworkflowそのものには、同値の検査だけをかけた）。ServingTargetの適合試験は、workerを代役にして実行した（本物のworkerは`tests/integration/test_runtime_releases.py`が確かめる）。
 
-## 9. 未確認
+## 9. M16・M17の実装で決めたこと（2026-12-05）
 
-Linuxのwheel、containerでの実行、cloudのSDK、別環境のpluginと`uv`・snapshot・materialsの規則の共存、TypeScript側の依存は未検証である。
+状態の正本は`tasks/V05.yaml`〜`tasks/V12.yaml`と`tasks/evidence/`（いずれもdone）。M17の全件回帰の結果は`tasks/T17.yaml`が正本である。決定は[ADR-0083](../dev/adr/0083-plugin-project-environment.md)と[ADR-0084](../dev/adr/0084-m17-versioned-changes.md)、結果は[m16-results](../dev/report/m16-results.md)と[m17-results](../dev/report/m17-results.md)。
+
+- **S3互換のObjectStore（V07）**：`src/mlops_factory/adapters/s3/`。SDKを使わず、署名（SigV4）とHTTPは標準library。内容addressで不変、manifestを最後に置き、取得したbyteを手元でdigestで再検証する。composition rootの設定（`.factory/operator/object_store.yaml`の`kind: s3`）で選び、既定はlocalのまま。資格情報はSecretProviderの名前で受け取り、記録・log・子processに出さない。ObjectStoreの口を使う製品のコードはまだ無い（候補の固定などは`objects.py`を使う）。実接続（HTTPS、本物のS3）は未確認。
+- **remoteのComputeRunner（V12）**：`src/mlops_factory/adapters/remote/`。汎用のHTTPのJSONのservice（SDKなし）。台帳・予算・kill switch・permitは手元に残り、remoteは実行だけをする。出力はdigestで取得し、手元で再検証してから`succeeded`を記録する。`factory reconcile`が`lost`にしたjobも、台帳に置いた持ち主の記録で回復する。設定（`.factory/operator/compute_runner.yaml`の`kind: remote`）で選ぶ。試験は偽の転送とloopbackのserverで、実cloudとHTTPSでの実行は未確認。
+- **containerのComputeRunner（V09）**：`src/mlops_factory/adapters/container/`。このMacのDocker（linux/arm64）で、`uv.lock`からhashを確かめて作ったimage（`python -m mlops_factory.adapters.container.image`）を内容のdigestで指す。jobごとに手元の監督processを台帳に記録するので、`factory stop`・kill switch・`factory reconcile`が手元のjobと同じく効く。jobはuid 65534で能力なし・networkなしで動き、出力は手元でlinkを辿らずに調べてから移す。containerで実行してよい操作（`CONTAINER_OPERATIONS`）は空で、`kind: container`の設定は理由つきで拒否される（宣言は人の決定）。
+- **pluginの実行の環境`project`（V06）**：§4の「実行の環境」のとおり。`torch-tabular`（`plugins/torch_tabular/`、quickのモデル族`torch_mlp`）は、依頼者の承認で本当の許可一覧（`contracts/plugins/allow-list.yaml`）に載った。用途はquickのdevの評価だけである。quickのモデル族は記述子（`src/mlops_factory/quick/families.py`、V05）で宣言する。
+- **caseのplugin（V10）**：caseの記述子（`src/mlops_factory/contracts/case_descriptors.py`）に、組み込みの6caseの表がある。本体の外のcaseは、種類が`case`で許可一覧にあるpluginだけを、そのprocessの間だけ登録でき、本体のprocessではimportしない。契約v1のcaseは閉じたままで、pluginのcaseは固定・受入・配備に通らない（人の決定）。登録する製品の呼び出し元は無い。
+- **候補の契約（V08）**：`factory.candidate/v3`がpluginの参照（id・種類・配布物のdigest）と実行先を持つ。受入・固定・配備の読み手はv3を明示して拒むので、§4の「pluginを使う候補の受入」はまだ無く、pluginは今もdevだけの経路（quick）に限る。
+- **固定のfileの変更（§7）**：byteを固定する検査は、`contracts/pins/accepted-changes.yaml`（保護path）にtaskと人の決定とともに記録したdigestと一致する変更だけを受け入れる。stage cacheの鍵は版3（OS・arch・imageのdigest）になり、今までの記録は全て外れた（受け入れ済み）。評価器は版2（§7の表の3行目、[設計06](06-evaluation.md)）。
+
+## 10. 未確認
+
+cloudでの実際の実行と保存（本物のS3・remoteの実cloud・HTTPS）、このMac（Apple silicon、Docker Desktop、linux/arm64）以外でのcontainerの実行、別環境のpluginと`uv`・snapshot・materialsの規則の共存、TypeScript側の依存は未検証である。cloudのSDKは使っていない。Linuxのwheelは`uv.lock`のLinux arm64の解決とimageのbuildで、containerでの実行はこのMacのDockerでの適合試験（marker `isolated`）で確かめた（V09）が、製品の操作をcontainerで実行したことはまだ無い。

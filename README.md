@@ -161,13 +161,13 @@ flowchart TB
 | データ | 公開データの取得（出典・ライセンス・SHA-256 を記録）、時点整合な分割、EDA |
 | 学習・実験 | パイプラインは **Temporal** のワークフローで実行（`factory pipeline run`）。変わった工程だけ再実行（stage cache）。表形式モデル（XGBoost・LightGBM。fraud と forecast）。MLflow への実験記録とモデル登録、リネージ追跡 |
 | パラメータ探索 | **Optuna** による探索（`factory tune`）。`anomaly` と `forecast` の範囲内だけ。探索で選んだ値は楽観的な値として表示する |
-| 評価 | dev での探索と、固定した候補の**受入評価**を分離。保存された予測から評価器が再計算し、証拠不足は `inconclusive` |
+| 評価 | dev での探索と、固定した候補の**受入評価**を分離。保存された予測から評価器が再計算し、証拠不足は `inconclusive`。評価器は版 2 です。以前の版に固定された holdout では、`evaluation_owner` の人が再固定するまで受入が拒否されます（[下記](#受入評価について先に読む)） |
 | 推論・配備 | FastAPI のオンライン推論（推論ライブラリはモデルごとに選ぶ）、非同期の推論 job（`/v1/jobs`）、バッチ推論（ワークフロー）、Blue-Green 切替と rollback、A/B テスト。推論記録を永続化してから応答（できなければ 503） |
 | 管理コンソール | ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・パイプライン・探索を見る（`factory console serve`、`127.0.0.1:8300`）。quick の実行・MLflow の実験・評価の報告・データと記録・実行の時系列も読める（読み取りだけ）。**ログインはありません。閲覧も操作も認証なしです。** 停止・解除・取消・review の保留と却下は、起動時に決まる操作の主体（登録済みの人の actor）の権限で行い、既存の policy が判定する。**このMacの任意のプロセス（agent の `curl` を含む）が操作できます**（受け入れた限界。[手順書](docs/user/guides/console.md)の 3 章）。permit の発行・失効はコンソールではできない（CLI と :8200 の審査画面） |
 | 運用 | ドリフト検知、遅延ラベルの取り込み、人手レビュー、説明（診断用途）、観測ダッシュボード |
 | ループ | 実験ループ（Claude が仮説を提案。`anomaly` と `forecast` のみ）と運用ループ（診断）。予算と停止条件を持ち、プロセス終了後も再開可能 |
 | 人の責任 | 目的・損失仮定・基準変更・配備許可は人が決める。**配備許可（permit）の承認は、エージェントの自己承認を拒否する。** ただしコンソールは呼び出し元を認証しないので、同じMacの任意のprocessは解決済みの主体として停止・解除・取消・review の保留・却下を実行できる（受け入れた限界） |
-| 表形式データの素早い検証（quick） | 手元の CSV・TSV・Parquet で、目的変数がどこまで予測できそうかを、ベースラインと比べて見る（`uv run factory quick run`。Claude Code に頼むこともできる）。**dev の評価だけ**の砂場で、6 ケースの受入評価・permit・配備には接続しません。結果は、この標本での記述です（[手順書](docs/user/guides/quick-modeling.md)） |
+| 表形式データの素早い検証（quick） | 手元の CSV・TSV・Parquet で、目的変数がどこまで予測できそうかを、ベースラインと比べて見る（`uv run factory quick run`。Claude Code に頼むこともできる）。**dev の評価だけ**の砂場で、6 ケースの受入評価・permit・配備には接続しません。結果は、この標本での記述です（[手順書](docs/user/guides/quick-modeling.md)）。モデルの族には、plugin として別の process で動く小さな PyTorch の MLP（`torch_mlp`）も入ります。この plugin は、依頼者が許可一覧で承認したものです。plugin のコードが変わると、承認をやり直すまで使われません |
 
 上の「人の責任」の行の限界（受け入れた限界）の決定の記録は、次のとおりです（開発者向け：[ADR-0073](docs/dev/adr/0073-console-usability.md) の D-3）。
 
@@ -414,6 +414,7 @@ flowchart TB
 - **受入は候補ごとに 1 回です。** 1 要求で 2 候補まで、同一 holdout の累計は 10 候補までです。
 - **合格（pass）は配備の許可ではありません。** 配備には人が permit を出します。
 - **受入の実行は人が行います。** 人の操作者の token（role は `model_operator` か `evaluation_owner`）が要り、台帳には認証した actor の id が記録されます。`--actor` は省けます（付ける場合は認証した id と一致しないと拒否されます）。agent のセッションの中では拒否されます。
+- **評価器の版が上がりました（版 2）。** 以前の版の評価器に固定された holdout では、受入評価が `evaluator_changed`（再固定が要る）で拒否されます。次の受入の前に、`evaluation_owner` の役割の人が、独立の再計算（保存した予測から以前の報告を計算し直す）で同じ指標になることを確かめてから、holdout を新しい版に再固定します（再固定のときに、この確認は自動では行われません）。再固定は人の手順で、Claude Code には任せません。再固定の CLI のコマンドはまだありません。以前の版の評価器と報告は、書き換えずに残ります。
 - M7 では、新しい受入評価を実行していません。M5 の 6 ケースの結果（すべて `inconclusive`）は、M5 の記録にあります（開発者向け：[ADR-0065](docs/dev/adr/0065-m5-results.md)）。
 
 ### 人の承認と操作者の token
@@ -440,6 +441,8 @@ permit の発行（`permit issue`）、actor の登録（`permit actor-add`）�
 | workflow の取消 | `uv run factory temporal workflow cancel <id>` | △ 記述のみ |
 
 Temporal の運用（止まった・worker が死んだ・復旧）は[Temporal の運用手順](docs/user/runbooks/temporal.md)にあります。
+
+**stage cache は作り直しになりました。** stage cache の鍵が版 3 になり、OS・arch・container の image の digest を含むようになったため、それより前の cache の記録はすべて外れます。更新のあとで初めて学習するときは、すべての stage を実行します（`cache_hits` が空でも故障ではありません）。
 
 ### 探索（Optuna）
 
@@ -589,11 +592,14 @@ contracts/ assets/   ケース契約・policy／データの出典と license �
 | 読みたいこと | 場所 |
 |---|---|
 | 使い始める（読む順） | [全体像](MLOPS_FACTORY.md)、[はじめて使う](docs/user/guides/getting-started.md)、[サンプルを動かす](docs/user/guides/samples.md)、[応用](docs/user/guides/advanced.md) |
-| 目的、資源、構成、ケース、契約、評価、推論、ハーネス、人の関与、セキュリティ、コマンド、ドリフト、説明、Temporal・Optuna、推論ライブラリ、コンソール、quick の仕様 | [docs/design/](docs/design/)（01〜18。コマンドの仕様は [11-commands](docs/design/11-commands.md)、脅威モデルは [14-threat-model](docs/design/14-threat-model.md)） |
+| 目的、資源、構成、ケース、契約、評価、推論、ハーネス、人の関与、セキュリティ、コマンド、ドリフト、説明、Temporal・Optuna、推論ライブラリ、コンソール、quick、port と plugin、agent の操作面の仕様 | [docs/design/](docs/design/)（01〜20。コマンドの仕様は [11-commands](docs/design/11-commands.md)、脅威モデルは [14-threat-model](docs/design/14-threat-model.md)） |
 | ケース別の手順書（構築・実行・削除、Claude Code 併用） | [docs/user/guides/cases/](docs/user/guides/cases/README.md) |
 | 管理コンソール・探索・Temporal の手順 | [console](docs/user/guides/console.md)、[tuning](docs/user/guides/tuning.md)、[temporal](docs/user/runbooks/temporal.md) |
 | 運用手順・復旧 | [docs/user/runbooks/](docs/user/runbooks/) |
 | 表形式データの素早い検証（quick） | [quick の手順書](docs/user/guides/quick-modeling.md) |
+| Claude Code 以外の agent で使う | [OpenAI Codex](docs/user/guides/agents/codex.md)（T0 だけ。guard の動作は未確認）、[OpenCode](docs/user/guides/agents/opencode.md)（T0 だけ。この工場では導入しておらず、動作は未確認） |
+| 保存先と実行先の adapter（既定は手元のまま。選ぶのは人） | [S3 互換の ObjectStore](docs/user/guides/plugins/s3-objectstore.md)（実際の S3・MinIO への接続は未確認）、[remote の ComputeRunner](docs/user/guides/plugins/remote-runner.md)（実際の cloud での実行は未確認）、[container の ComputeRunner](docs/user/guides/plugins/container-runner.md)（container で実行してよい操作がまだ宣言されていないので、設定で選んでも拒否されます） |
+| 英語版 | [README.en.md](README.en.md)、[docs/en/](docs/en/README.md)（英語版の一覧。日本語の文書が正本です） |
 | M7 の結果と限界 | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md)、[実機確認の記録](docs/dev/report/m7-usage-check.md)（開発者向け） |
 | 設計判断の履歴 | [docs/dev/adr/](docs/dev/adr/)（開発者向け） |
 | MLOps Factory 自体の開発（開発者向け） | [DEVELOPMENT.md](DEVELOPMENT.md)、構成の全体像は [ARCHITECTURE.md](ARCHITECTURE.md)、[文書全体の地図](docs/README.md) |

@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/03-stack.md sha256:c7a79d4f32354030a58c86fe38e46023f835b5bf1d6a609abd3b10c1bf2f921e -->
+<!-- translation-of: docs/design/03-stack.md sha256:170134e55cb7b25653c3b767a980a27f694b67aeb447bc4eb701dd5463bbb35c -->
 > English translation of [docs/design/03-stack.md](../../design/03-stack.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Adopted stack
@@ -57,3 +57,10 @@ The table and diagram above are the **current** stack after M7. In M7 ([m7.md](.
 | Browser entry point | + management console (TypeScript in `console/`, FastAPI backend on `127.0.0.1:8300`) | Read-only screens and operations that go through the existing policy. Review operations are hold and reject only (correction and approval not implemented) | [17](17-management-console.md), ADR-0071 |
 
 Temporal is used as a single `127.0.0.1` dev server (for development; not for HA or production), and is not turned into Docker, an external DB or a cluster. Responsibility for retries is not duplicated (training is not retried automatically). The policy of not using Kubernetes and the like is unchanged.
+
+**What was added in M16 and M17 ([ADR-0083](../../dev/adr/0083-plugin-project-environment.md), [ADR-0084](../../dev/adr/0084-m17-versioned-changes.md))**: the canonical source of the state is `tasks/V06.yaml`, `tasks/V07.yaml`, `tasks/V09.yaml` and `tasks/V12.yaml` (all done). The choices in the table above were not changed.
+
+- **Pinning of dependencies**: Linux arm64 was added to the environments `uv.lock` resolves for (`environments` in `[tool.uv]` of `pyproject.toml`) (V09). What is installed on macOS was not changed (confirmed by evaluating the markers for the two kinds of Mac). 19 Linux-only packages were added; on Linux aarch64 torch resolves to the CUDA build, so the `vision` and `nlp` groups are not installed in the default container image.
+- **Docker**: only the container ComputeRunner (V09) uses this Mac's Docker Desktop (linux/arm64). The image is built from the Linux arm64 resolution of `uv.lock` with hash checking (the base image is pinned by digest) and is identified by its content digest. There is no operation allowed to run in a container yet (a human decision). The policy of not turning Temporal, an external DB or a cluster into Docker (the paragraph below) is unchanged.
+- **Cloud**: no cloud SDK was added (the requester's decision). The S3-compatible ObjectStore (V07, `src/mlops_factory/adapters/s3/`) and the remote ComputeRunner (V12, `src/mlops_factory/adapters/remote/`) are written with the standard library's HTTP (S3's SigV4 signing is also the standard library) and were tested with fake transports and a loopback server. Behaviour against a real cloud, real S3 and HTTPS is unverified. For both the default stays local, and a person chooses them in the composition root's settings.
+- **Plugins**: the torch tabular plugin (V06, `plugins/torch_tabular/`) uses the main body's pinned torch through the execution environment `project` and adds no dependency.

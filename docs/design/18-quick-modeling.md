@@ -820,5 +820,5 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 - **試験の所在**：A01〜A07 の試験は、`tests/unit/`・`tests/integration/`・`tests/security/` の `test_a0N_quick_*` にある（§12）。試験は合成のデータで、CLI の経路、排他（73）、kill switch（75）、再開、出力に値を出さないことを含む。試験の数は書かない。
 - **確認していないこと**：利用者の実データでの実行、Claude Code からの依頼への応答、`.claude/settings.json` の許可による Claude Code からの実行は、記録が無い（未確認）。
 - **測定された限界**：§6.4 の二つの偏り（二値の Average Precision と、多クラスの macro-F1）は、A07 の評価で測ったものとして §6.4 に書いてある。利用者向けの手順書（[quick の手順書](../user/guides/quick-modeling.md) の 8 章）にも同じ限界を書く。
-- **族の宣言と plugin の族（M16）**：V05 の族の宣言（`families.py`）と、V06 の plugin の族 `torch_mlp`（`torch_family.py`・`plugins/torch_tabular/`）のコードがある。状態の正本は [V05](../../tasks/V05.yaml)・[V06](../../tasks/V06.yaml) である。V06 の試験（`tests/integration/test_v06_torch_plugin.py`）は試験の中で作る許可一覧を使い、実際の許可一覧は空のままである。
+- **族の宣言と plugin の族（M16）**：V05 の族の宣言（`families.py`）と、V06 の plugin の族 `torch_mlp`（`torch_family.py`・`plugins/torch_tabular/`）のコードがある。状態の正本は [V05](../../tasks/V05.yaml)・[V06](../../tasks/V06.yaml) である。V06 の試験（`tests/integration/test_v06_torch_plugin.py`）は試験の中で作る許可一覧を使う。実際の許可一覧には、2026-12-05 に依頼者の承認で `torch-tabular` を載せた（変えたら承認をやり直す）。
 - **残り**：全件回帰（T11）の結果は`tasks/T11.yaml`が正本である。

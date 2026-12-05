@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/11-commands.md sha256:81ea2baf36a455045c7e81ecefa37560debce1bdf55210ca76652438890ffd22 -->
+<!-- translation-of: docs/design/11-commands.md sha256:818cf3fe3c7d28b0c8bdd5ed1891bf742df10195f9d7c8f832dfea0f399a2f2a -->
 > English translation of [docs/design/11-commands.md](../../design/11-commands.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Command contract and handoff
@@ -34,4 +34,14 @@ A handoff keeps the task ID, changes, commands run, exit codes, evidence referen
 | Command | Content |
 |---|---|
 | `factory agents render [--check] [--force]` | Generates `CLAUDE.md`, `AGENTS.md`, the Codex hook, the OpenCode plugin and `opencode.json` from one canonical source (`src/mlops_factory/agents/instructions/contract.md`). `--check` fails on a diff and writes nothing. Generated files changed by hand are not overwritten without `--force` |
+| `factory agents broker [--agent <名前>]` | Serves the broker's typed operations as MCP tools on stdio (G15). No person's operation is offered. `--agent` is the agent's name and is kept in the records |
 | `factory loop run <ID> --agent claude\|codex\|opencode --isolation none\|worktree` | Chooses the agent and isolation of the development loop (defaults `claude` and `none`). Agents other than Claude Code need isolation and tier T2 capability |
+
+**Entry points added in M17 and M18**
+
+| Entry point | Content |
+|---|---|
+| `python -m mlops_factory.adapters.container.image build\|status\|remove [--group G]` | The image of the container ComputeRunner (V09). `build` builds it from the Linux arm64 resolution of `uv.lock` with hash checking (it uses the network for pulling the base image and for pip; a person runs it). `status` shows the ref and the digest, and `remove` deletes only objects that carry both this factory's label and its name prefix. There is no operation allowed to run in a container yet |
+| `uv run python scripts/dev/doc_i18n.py status [--strict]` | For development (M18, K16). Lists the English editions and their state (`fresh`, `stale`, a problem), and checks that code blocks, inline code and URLs match the original and that links resolve. `--strict` also fails on `stale` and on missing English editions |
+
+The S3-compatible ObjectStore (V07) and the remote and container ComputeRunners (V09, V12) have no commands; they are chosen in the composition root's settings that a person writes (`.factory/operator/object_store.yaml`, `.factory/operator/compute_runner.yaml`) (without the settings, the local ones as before). The re-pin of the evaluator and the independent recomputation (V11) are also Python functions; there is no `factory` command for them ([design 19](19-ports-and-plugins.md), [design 06](06-evaluation.md)).

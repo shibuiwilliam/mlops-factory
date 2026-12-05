@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/getting-started.md sha256:23ddbf1c42a90b698069d267f6cf0ab0f800d2c1cc744c89117660bfe4116edd -->
+<!-- translation-of: docs/user/guides/getting-started.md sha256:5bfd0308dfae469b5511a08ef4ca6fcdd45180715bc177b505606b4a1140f68a -->
 > English translation of [docs/user/guides/getting-started.md](../../../user/guides/getting-started.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Getting started (introduction)
@@ -348,7 +348,7 @@ Press Ctrl-C in terminal A.
 
 The steps so far go as far as trying a candidate. Acceptance evaluation (`make acceptance`) and deployment permission (the permit) only have meaning when the following conditions are met. For details, read [the README's about acceptance evaluation](../../../../README.en.md#about-acceptance-evaluation-read-first).
 
-- M5 candidates are pinned to the code. Because the code was changed in M7, with the current code acceptance is refused with `candidate_code_changed`. A new acceptance needs the candidates to be frozen again (a human decides).
+- M5 candidates are pinned to the code. Because the code was changed in M7, with the current code acceptance is refused with `candidate_code_changed`. A new acceptance needs the candidates to be frozen again (a human decides). Also, because the version of the evaluator was raised in M17, for a holdout pinned to an evaluator of the earlier version, acceptance is refused with `evaluator_changed`. Re-pinning the holdout to the current evaluator is done by a human (evaluation_owner) ([acceptance walkthrough](../runbooks/acceptance-walkthrough.md)).
 - The evaluation thresholds are confirmed by a human. If they are not confirmed, it cannot be decided, with `threshold_pending`.
 - Acceptance is once per candidate. Up to 2 candidates per request, and up to 10 candidates cumulatively for the same holdout.
 - Acceptance is run by a human. It authenticates with a human operator token (`model_operator` or `evaluation_owner`), and the id of the authenticated person is kept in the record.

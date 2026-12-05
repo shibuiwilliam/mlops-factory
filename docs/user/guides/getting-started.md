@@ -345,7 +345,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 
 ここまでの手順は、候補を試すところまでです。受入評価（`make acceptance`）と配備の許可（permit）は、次の条件を満たすときだけ意味を持ちます。詳しくは [README の受入評価について](../../../README.md#受入評価について先に読む) を読んでください。
 
-- M5 の候補は code に固定されています。M7 で code を変えたため、今の code では受入が `candidate_code_changed` で拒否されます。新しい受入には、候補の固定のし直しが要ります（人が決めます）。
+- M5 の候補は code に固定されています。M7 で code を変えたため、今の code では受入が `candidate_code_changed` で拒否されます。新しい受入には、候補の固定のし直しが要ります（人が決めます）。また、M17 で評価器の版を上げたため、前の版の評価器に固定された holdout では受入が `evaluator_changed` で拒否されます。holdout を今の評価器に固定し直すのは人（evaluation_owner）です（[受入評価の手順](../runbooks/acceptance-walkthrough.md)）。
 - 評価閾値は人が確定します。未確定なら `threshold_pending` で判定できません。
 - 受入は候補ごとに 1 回です。1 要求で 2 候補まで、同一 holdout の累計は 10 候補までです。
 - 受入の実行は人が行います。人の操作者 token（`model_operator` か `evaluation_owner`）で認証し、記録には認証した人の id が残ります。

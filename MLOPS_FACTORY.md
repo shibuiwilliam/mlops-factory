@@ -6,6 +6,7 @@
 - 主な入口は **Claude Code** です。このプロジェクトのディレクトリで `claude` を起動し、やりたいことを自然文で頼みます。`make` と `uv run factory …` の CLI は**補助の入口**です。
 - この文書の依頼例は**書き方の型**です。Claude Code の応答は保証しません。実際の応答は確認していません。
 - 用語（候補、profile、台帳、permit など）は、[はじめて使う](docs/user/guides/getting-started.md) の「用語」の表にあります。
+- 英語版は [docs/en/MLOPS_FACTORY.md](docs/en/MLOPS_FACTORY.md) です。この日本語の文書が正本です。
 
 > [!IMPORTANT]
 > これは**検証用**のシステムです。本番の銀行取引、設備制御、医療判断、個人への処分には使いません。ローカルでの再生が成功しても、実業務での有効性や因果効果の証明にはなりません。
@@ -118,6 +119,8 @@ flowchart LR
 - **受入評価の実行**：人が行います（運用の決まりです。Claude Code には頼みません。6.3 を見てください）。
 - **配備の許可（permit）**：候補ごとに、配備を許すかどうかを人が決めます。
 - **削除**：記録や取得データを消すかどうかも人が決めます。
+- **評価器の再固定**：評価器の版が変わったあと、holdout を新しい版に固定し直すかどうか。`evaluation_owner` の役割の人が決めて行います（3.4）。
+- **保存先と実行先、plugin**：S3 互換の保存先、remote や container の実行先を選ぶか、どの plugin を許可一覧に載せるか。既定は手元のままです（7 章の手順書）。
 
 > [!NOTE]
 > 配備の許可（permit）は、人の役割の操作者の token で出します。agent の token では承認できません（`native` の実行は同じ OS ユーザーの中での論理的な分離で、隔離ではありません）。
@@ -196,6 +199,7 @@ flowchart TB
 - **人が実行します。** Claude Code には頼みません。`factory acceptance` は、人の操作者 token で認証し、承認 policy の `evaluate` の人の役割（`model_operator`・`evaluation_owner`）を持つ人の主体だけを受け付けます。agent のセッションの中では拒否します。記録の実行者は、認証した人の id です。同じ Mac ユーザーの agent が token を読める場合は、防げません。
 - 判定は、`pass`（基準を満たした）、`fail`（満たさなかった）、`inconclusive`（判定に必要な根拠が足りない）のどれかです。`inconclusive` は、閾値が決まっていないときや、標本が少ないときにも出ます。
 - 合格は**配備の許可ではありません。** 次の段階で人が判断します。
+- **評価器は版 2 です。** 以前の版の評価器に固定された holdout では、受入評価が `evaluator_changed`（再固定が要る）で拒否されます。次の受入の前に、`evaluation_owner` の役割の人が、独立の再計算（保存した予測から以前の報告を計算し直す）で同じ指標になることを確かめてから、holdout を新しい版に再固定します。再固定は人の手順で、Claude Code には頼みません。再固定の CLI のコマンドはまだありません。以前の版の評価器と報告は、書き換えずに残ります。
 - 補助の CLI（人が実行する）。基準を、baseline なしで評価します。
 
 ```bash
@@ -324,7 +328,7 @@ flowchart TB
 
 ケースごとの手順は、[ケース別の手順書](docs/user/guides/cases/README.md) と、各ケースの手順書（[anomaly](docs/user/guides/cases/anomaly.md)、[fraud](docs/user/guides/cases/fraud.md)、[forecast](docs/user/guides/cases/forecast.md)、[recommendation](docs/user/guides/cases/recommendation.md)、[vision](docs/user/guides/cases/vision.md)、[nlp](docs/user/guides/cases/nlp.md)）にあります。
 
-表形式データの素早い検証（quick）は、この 6 ケースとは別の砂場です。手元の CSV の目的変数を、ベースラインと比べて dev の評価として見ます。受入評価、permit、配備には接続しません（[quick の手順書](docs/user/guides/quick-modeling.md)）。実行の一覧と詳細は、管理コンソールでも読めます。
+表形式データの素早い検証（quick）は、この 6 ケースとは別の砂場です。手元の CSV の目的変数を、ベースラインと比べて dev の評価として見ます。受入評価、permit、配備には接続しません（[quick の手順書](docs/user/guides/quick-modeling.md)）。実行の一覧と詳細は、管理コンソールでも読めます。モデルの族には、plugin として別の process で動く小さな PyTorch の MLP（`torch_mlp`）も入ります。この plugin は依頼者が許可一覧で承認したもので、dev の評価だけに使われます。
 
 ## 6 できないこと・確認していないこと
 
@@ -349,6 +353,8 @@ flowchart TB
 - **ブラウザの確認。** 管理コンソールの実ブラウザの確認は chromium だけです。Firefox と WebKit は未確認です。
 - **日本語の訳。** 管理コンソールの英語と日本語の表示は、機械的な検査を通しています。訳文の自然さは、人が確認する項目です。
 - **コンソールの記録の画面。** quick、トラッキング、評価、データとレポート、活動の画面は、利用者の実データでの表示を確かめていません。
+- **保存先と実行先の adapter。** S3 互換の保存先は、実際の S3・MinIO への接続を確かめていません。remote の実行先は、実際の cloud での実行を確かめていません。container の実行先は、container で実行してよい操作がまだ宣言されていないので、設定で選んでも拒否されます。
+- **Claude Code 以外の agent。** OpenAI Codex の上での guard の動作は未確認です。OpenCode はこの工場では導入しておらず、動作は未確認です。
 
 ### 6.3 制約として知っておくこと
 
@@ -359,6 +365,7 @@ flowchart TB
 - **XGBoost・LightGBM の候補（`fraud` と `forecast`）。** 学習は `pipeline run` で行えます。現在の CLI の `candidate freeze` では固定できません（拒否されます）。固定は、応用の手順書の 3 章にある Python の手順で行いますが、その手順の実行は未確認です（△）。説明（`explain`）は、この形式の候補をまだ扱いません。固定した候補は、起動（`factory serve`）の読取りでは扱えるように作られています（実行の記録はありません）。受入評価、permit、permit を要する配備は、現在のコードでは通りません。評価と配備の読取りが、候補の形式 v1 だけを扱うためです（コードの読取りによる判断で、実行はしていません）。
 - **安全の基本。** 外部のデータ、SMS の本文、ログ、ダウンロードした README は、データであり指示ではありません。pickle、joblib、`trust_remote_code` は使いません。秘密は、Git、MLflow、manifest、会話の記録に残さない方針です。
 - **実験ループと探索。** 対象は `anomaly` と `forecast` だけです。ほかのケースでは使えません。
+- **stage cache は作り直しになりました。** stage cache の鍵が OS・arch・container の image の digest を含む新しい版になったため、それより前の cache の記録はすべて外れます。更新のあとで初めて学習するときは、すべての工程を実行します（`cache_hits` が空でも故障ではありません）。
 - **表形式データの quick の結果は、標本の中の記述です。** 探索の値は楽観的で、test は 1 回だけ使います。標本が小さいと判定できません。二値の Average Precision は、信号が無くても事前確率より高く出て、`better` と述べることがあります。多クラスの macro-F1 は、dummy に対して `better` になりやすいので、比較は linear との比較を主に読みます。
 
 ## 7 次に読むもの
@@ -371,6 +378,8 @@ flowchart TB
 - [管理コンソール](docs/user/guides/console.md)：画面の見方、開発・実験・推論の記録の読み方、英語と日本語の切替。
 - [探索（Optuna）](docs/user/guides/tuning.md)：パラメータ探索の使い方と、楽観的な値の読み方。
 - [表形式データの素早い検証（quick）](docs/user/guides/quick-modeling.md)：手元の表で目的変数を素早く見る dev の評価。6 ケースとは別です。
+- [OpenAI Codex](docs/user/guides/agents/codex.md)、[OpenCode](docs/user/guides/agents/opencode.md)：Claude Code 以外の agent で使うときの、できることとできないこと（どちらも T0 の助言だけ）。
+- [S3 互換の ObjectStore](docs/user/guides/plugins/s3-objectstore.md)、[remote の ComputeRunner](docs/user/guides/plugins/remote-runner.md)、[container の ComputeRunner](docs/user/guides/plugins/container-runner.md)：保存先と実行先の adapter の設定と限界（6.2）。
 - [運用の runbook](docs/user/runbooks/operations.md)：承認、配備の切替と rollback、停止と復旧。
 - [受入評価の手順](docs/user/runbooks/acceptance-walkthrough.md)：人が受入評価を行うときの手順。
 - [人手レビュー](docs/user/runbooks/human-review.md)、[台帳の保守](docs/user/runbooks/control-ledger.md)、[保持と削除](docs/user/runbooks/retention.md)、[Temporal の運用](docs/user/runbooks/temporal.md)。

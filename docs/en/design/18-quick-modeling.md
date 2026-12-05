@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/18-quick-modeling.md sha256:f9c4c32a8cc835966b1cfd941d35105d9f27f43265e95ffa972d5073c7737503 -->
+<!-- translation-of: docs/design/18-quick-modeling.md sha256:a9726ff81a692dc2a8075f6da8ee60c9f192ffed66e80610212c4803fa4dc30f -->
 > English translation of [docs/design/18-quick-modeling.md](../../design/18-quick-modeling.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Quick modeling (quickly checking local tabular data)
@@ -823,5 +823,5 @@ On 2026-11-28, the decisions of the specification's owner (1–20 of decisions.m
 - **Where the tests are**: the tests of A01–A07 are in `test_a0N_quick_*` in `tests/unit/`, `tests/integration/` and `tests/security/` (§12). The tests use synthetic data and include the CLI path, exclusivity (73), the kill switch (75), resume, and not outputting values. The number of tests is not written.
 - **What has not been checked**: there is no record of runs on users' real data, of responses to requests from Claude Code, or of runs from Claude Code under the permissions in `.claude/settings.json` (unverified).
 - **Measured limits**: the two biases in §6.4 (binary Average Precision and multiclass macro-F1) are written in §6.4 as measured in the A07 evaluation. The user guide (chapter 8 of [the quick guide](../user/guides/quick-modeling.md)) also writes the same limits.
-- **Family declarations and the plugin family (M16)**: the code of V05's family declarations (`families.py`) and of V06's plugin family `torch_mlp` (`torch_family.py`, `plugins/torch_tabular/`) exists. The canonical source of status is [V05](../../../tasks/V05.yaml) and [V06](../../../tasks/V06.yaml). V06's tests (`tests/integration/test_v06_torch_plugin.py`) use an allow-list created inside the test, and the actual allow-list remains empty.
+- **Family declarations and the plugin family (M16)**: the code of V05's family declarations (`families.py`) and of V06's plugin family `torch_mlp` (`torch_family.py`, `plugins/torch_tabular/`) exists. The canonical source of status is [V05](../../../tasks/V05.yaml) and [V06](../../../tasks/V06.yaml). V06's tests (`tests/integration/test_v06_torch_plugin.py`) use an allow-list created inside the test. The actual allow-list lists `torch-tabular`, by the requester's approval of 2026-12-05 (a change to the plugin needs a new approval).
 - **Remaining**: for the result of the full regression (T11), `tasks/T11.yaml` is canonical.

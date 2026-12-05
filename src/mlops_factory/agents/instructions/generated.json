@@ -3,6 +3,6 @@
   ".codex/hooks/factory_guard.sh": "sha256:2ce60ca8f450ac8bfb8a1072b1fcc24dd991c5b237e0b2d8a4578a363c260235",
   ".opencode/plugins/factory-guard.js": "sha256:59392f88edc2a77ca4dd56ca199eec417ad3c872e6a085083e4e0c7a56bf4bdc",
   "AGENTS.md": "sha256:4f1cdada4a33ddc29a72f15e947d2b44589d5055f12ee9fa430cd7cc202c2b8c",
-  "CLAUDE.md": "sha256:77a2502fb44b93c4a26267e9b34aef4575fa7dd83448000291f93783ccbd8f90",
+  "CLAUDE.md": "sha256:804b0ee2c12c5dc220f6eded4a25ba43e7d25cdcb63b73bbae8890bfb9a88c2e",
   "opencode.json": "sha256:6f2a853bfba8f5af1f601bdf0ace3784f923a347cf10c04689b982f9c722ee34"
 }

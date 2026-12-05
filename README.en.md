@@ -1,4 +1,4 @@
-<!-- translation-of: README.md sha256:77205eb336385fb5ade4b9d788a32d4e325040dd95b8c3588ca3a8d3a4e98754 -->
+<!-- translation-of: README.md sha256:fe72d4783cb8bae23314b6ac714f3c52f7c7deca6c2d8010a9de24b1f65a8c58 -->
 > English translation of [README.md](README.md). The Japanese original is canonical; if they differ, the original is right.
 
 # MLOps Factory
@@ -162,13 +162,13 @@ If you first want to know the overall picture, read [MLOPS_FACTORY.md](docs/en/M
 | Data | Fetching public data (recording source, licence and SHA-256), point-in-time-consistent splits, EDA |
 | Training and experiments | Pipelines run as **Temporal** workflows (`factory pipeline run`). Only changed stages are re-run (stage cache). Tabular models (XGBoost, LightGBM; fraud and forecast). Experiment records and model registration in MLflow, lineage tracking |
 | Parameter tuning | Tuning with **Optuna** (`factory tune`). Only within the ranges of `anomaly` and `forecast`. Values chosen by tuning are shown as optimistic values |
-| Evaluation | Tuning on dev is separated from **acceptance evaluation** of a frozen candidate. The evaluator recomputes from saved predictions, and insufficient evidence is `inconclusive` |
+| Evaluation | Tuning on dev is separated from **acceptance evaluation** of a frozen candidate. The evaluator recomputes from saved predictions, and insufficient evidence is `inconclusive`. The evaluator is version 2. On a holdout pinned to an earlier version, acceptance is refused until a person with `evaluation_owner` re-pins it ([below](#about-acceptance-evaluation-read-first)) |
 | Inference and deployment | Online inference with FastAPI (the inference library is chosen per model), asynchronous inference jobs (`/v1/jobs`), batch inference (workflow), Blue-Green switching and rollback, A/B tests. Responds after persisting the inference record (503 if it cannot) |
 | Management console | In a browser, view Getting Started, models, candidates, deployments, inference, monitoring, the ledger, pipelines and tuning (`factory console serve`, `127.0.0.1:8300`). It can also read quick runs, MLflow experiments, evaluation reports, data and records, and the timeline of runs (read-only). **There is no login. Both viewing and operating are unauthenticated.** Stop, release, cancel, and holding and rejecting a review are done with the authority of the operating actor decided at startup (a registered human actor), and the existing policy decides. **Any process on this Mac (including an agent's `curl`) can operate it** (an accepted limitation; chapter 3 of the [guide](docs/en/user/guides/console.md)). Permits cannot be issued or revoked in the console (the CLI and the review screen on :8200) |
 | Operations | Drift detection, ingesting delayed labels, human review, explanations (for diagnosis), observation dashboard |
 | Loops | Experiment loop (Claude proposes hypotheses; `anomaly` and `forecast` only) and operations loop (diagnosis). They have budgets and stop conditions and can be resumed after the process ends |
 | Human responsibility | Purpose, loss assumptions, criteria changes and deployment permission are decided by people. **Approval of deployment permission (permit) refuses self-approval by the agent.** However, because the console does not authenticate the caller, any process on the same Mac can, as the resolved actor, stop, release, cancel, and hold or reject a review (an accepted limitation) |
-| Quick validation of tabular data (quick) | With your own CSV, TSV or Parquet, see how far the target variable looks predictable, compared with baselines (`uv run factory quick run`; you can also ask Claude Code). A sandbox for **dev evaluation only**; it does not connect to the 6 cases' acceptance evaluation, permits or deployment. The results are a description of this sample ([guide](docs/en/user/guides/quick-modeling.md)) |
+| Quick validation of tabular data (quick) | With your own CSV, TSV or Parquet, see how far the target variable looks predictable, compared with baselines (`uv run factory quick run`; you can also ask Claude Code). A sandbox for **dev evaluation only**; it does not connect to the 6 cases' acceptance evaluation, permits or deployment. The results are a description of this sample ([guide](docs/en/user/guides/quick-modeling.md)). The model families also include a small PyTorch MLP (`torch_mlp`) that runs as a plugin in a separate process. This plugin is one the requester approved on the allow-list. If the plugin's code changes, it is not used until the approval is redone |
 
 The record of the decision on the limitation in the "Human responsibility" row above (an accepted limitation) is as follows (for developers: D-3 in [ADR-0073](docs/dev/adr/0073-console-usability.md)).
 
@@ -415,6 +415,7 @@ Acceptance evaluation (`make acceptance`) is meaningful only when the following 
 - **Acceptance is once per candidate.** Up to 2 candidates per request, and up to 10 candidates cumulatively on the same holdout.
 - **Passing (pass) is not permission to deploy.** For deployment, a person issues a permit.
 - **Acceptance is run by a person.** It needs a human operator token (with role `model_operator` or `evaluation_owner`), and the id of the authenticated actor is recorded in the ledger. `--actor` can be omitted (if given, it is refused unless it matches the authenticated id). It is refused inside an agent's session.
+- **The evaluator's version went up (version 2).** On a holdout pinned to an earlier version of the evaluator, acceptance evaluation is refused with `evaluator_changed` (a re-pin is required). Before the next acceptance, a person with the `evaluation_owner` role confirms by an independent recomputation (recomputing the earlier reports from the saved predictions) that the metrics are the same, and then re-pins the holdout to the new version (this confirmation is not done automatically at the re-pin). The re-pin is a human step and is not left to Claude Code. There is no CLI command for the re-pin yet. The earlier version's evaluator and reports remain, unrewritten.
 - In M7, no new acceptance evaluation has been run. The M5 results for the 6 cases (all `inconclusive`) are in the M5 record (for developers: [ADR-0065](docs/dev/adr/0065-m5-results.md)).
 
 ### Human approval and the operator token
@@ -441,6 +442,8 @@ Issuing a permit (`permit issue`), registering an actor (`permit actor-add`), re
 | Cancel a workflow | `uv run factory temporal workflow cancel <id>` | △ Description only |
 
 Operating Temporal (it stopped, the worker died, recovery) is in the [Temporal operations procedure](docs/en/user/runbooks/temporal.md).
+
+**The stage cache has started over.** The stage cache key is now version 3 and includes the OS, the arch and the container image digest, so every cache record from before misses. The first training after the update runs every stage (an empty `cache_hits` is not a fault).
 
 ### Tuning (Optuna)
 
@@ -590,11 +593,14 @@ Training run records are in `.factory/work/<case>/pipeline-run.json`, and frozen
 | What you want to read | Where |
 |---|---|
 | Getting started (reading order) | [Overall picture](docs/en/MLOPS_FACTORY.md), [First use](docs/en/user/guides/getting-started.md), [Running the samples](docs/en/user/guides/samples.md), [Advanced](docs/en/user/guides/advanced.md) |
-| Specifications of purpose, resources, structure, cases, contracts, evaluation, inference, harness, human involvement, security, commands, drift, explanations, Temporal and Optuna, inference libraries, the console, and quick | [docs/design/](docs/en/design/) (01–18. The command specification is [11-commands](docs/en/design/11-commands.md), and the threat model is [14-threat-model](docs/en/design/14-threat-model.md)) |
+| Specifications of purpose, resources, structure, cases, contracts, evaluation, inference, harness, human involvement, security, commands, drift, explanations, Temporal and Optuna, inference libraries, the console, quick, ports and plugins, and the agent interfaces | [docs/design/](docs/en/design/) (01–20. The command specification is [11-commands](docs/en/design/11-commands.md), and the threat model is [14-threat-model](docs/en/design/14-threat-model.md)) |
 | Per-case guides (build, run, delete; used with Claude Code) | [docs/user/guides/cases/](docs/en/user/guides/cases/README.md) |
 | Management console, tuning and Temporal procedures | [console](docs/en/user/guides/console.md), [tuning](docs/en/user/guides/tuning.md), [temporal](docs/en/user/runbooks/temporal.md) |
 | Operations procedures and recovery | [docs/user/runbooks/](docs/en/user/runbooks/) |
 | Quick validation of tabular data (quick) | [quick guide](docs/en/user/guides/quick-modeling.md) |
+| Using an agent other than Claude Code | [OpenAI Codex](docs/en/user/guides/agents/codex.md) (T0 only. The guard's behaviour is unverified), [OpenCode](docs/en/user/guides/agents/opencode.md) (T0 only. Not installed in this factory; its behaviour is unverified) |
+| Adapters for where objects are stored and where jobs run (the default stays local; a person chooses) | [S3-compatible ObjectStore](docs/en/user/guides/plugins/s3-objectstore.md) (connection to real S3 or MinIO unverified), [remote ComputeRunner](docs/en/user/guides/plugins/remote-runner.md) (running on a real cloud unverified), [container ComputeRunner](docs/en/user/guides/plugins/container-runner.md) (no operation has been declared yet as allowed to run in a container, so choosing it in the settings is refused) |
+| English editions | [README.en.md](README.en.md), [docs/en/](docs/en/README.md) (the list of English editions. The Japanese documents are canonical) |
 | M7 results and limitations | [docs/dev/report/m7-results.md](docs/dev/report/m7-results.md), [record of the hands-on check](docs/dev/report/m7-usage-check.md) (for developers) |
 | History of design decisions | [docs/dev/adr/](docs/dev/adr/) (for developers) |
 | Developing MLOps Factory itself (for developers) | [DEVELOPMENT.md](docs/en/DEVELOPMENT.md), the overall structure in [ARCHITECTURE.md](docs/en/ARCHITECTURE.md), [map of all documents](docs/en/docs-map.md) |

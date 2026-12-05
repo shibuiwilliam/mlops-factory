@@ -10,6 +10,7 @@
 - **閾値を人が決めている。** 評価の契約（`contracts/cases/<case>/evaluation.yaml`）の閾値が決まっていないと、判定は `inconclusive`（`threshold_pending`）になります。閾値を決めるのは人です。結果を見てから閾値を動かさないでください。
 - **損失の仮定を人が決めている。** 業務の契約（`contracts/cases/<case>/business.yaml` の `loss_assumptions`）が unknown のままだと、契約では配備の承認（`approve_release`）を止める項目として扱われます。
 - **候補は今のコードで固定されている。** 候補は、固定したときのコードの状態で評価されます。固定したあとにコードを変えると、評価は `candidate_code_changed` で拒否されます（§2）。
+- **holdout が今の評価器に固定されている。** M17 で評価器の版を上げました（版 2）。前の版（版 1）の評価器に固定された holdout では、受入評価は `evaluator_changed` で拒否されます（詳細に、固定し直し（re-pin）が要ると書かれます）。M5 で受入評価をした環境では、その holdout は版 1 に固定されています。次の受入評価の前に、人が holdout を今の評価器に固定し直します（§3）。
 - **試行の回数に余裕がある。** 下の上限（§4）を確認してください。
 
 ## 2. M5 の候補について
@@ -21,9 +22,11 @@ M5 で固定した候補は、M5 のときのコードに固定されていま�
 - **再固定**：今のコードで、新しい候補を固定して評価する。新しい候補として扱うため、各ケースの holdout の枠は約 8 件残ります（M5 で各ケース 2 件を使用済み。上限は 10）。
 - **復元**：M5 のときのコードに戻して、既存の候補で評価する。
 
-どちらにするかは人の判断です。評価の基準を、候補が通るように変えてはいけません。
+どちらにするかは人の判断です。評価の基準を、候補が通るように変えてはいけません。再固定を選んだときも、holdout が版 1 の評価器に固定されていれば、先に holdout の固定し直しが要ります（§3）。
 
 ## 3. 手順
+
+**最初に：holdout の評価器の固定し直し（人が行う）。** 受入評価が `evaluator_changed` で拒否され、詳細に re-pin が要ると書かれているときは、その holdout が前の版の評価器に固定されています。固定し直すのは、承認 policy で評価器の変更（`change_evaluator`）を許された人（evaluation_owner）です。Claude Code（agent の役割）には許されていません。人は先に独立の再計算で今の評価器の指標を確かめ、それから固定し直します。固定し直しの `factory` のコマンドはありません（開発者向け：`src/mlops_factory/evaluation/acceptance.py` の `repin_evaluator`、独立の再計算は `src/mlops_factory/evaluation/recheck.py`）。固定し直す前の評価器と評価報告は、書き換えられずに残ります。M17 では固定し直しを行っていません。固定し直すかどうかは人の決定です。
 
 ### 3.1 候補を固定する
 
@@ -89,3 +92,4 @@ uv run factory report cards --case <case> --candidate <候補のdigest> --out <�
 - 受入評価の設計判断：[ADR-0064](../../dev/adr/0064-final-acceptance-tooling.md)（開発者向け）
 - M5 の結果：[ADR-0065](../../dev/adr/0065-m5-results.md)（開発者向け）
 - M7 の結果と、M5 の候補の扱い：[M7 の結果](../../dev/report/m7-results.md)（開発者向け）
+- 評価器の版 2 と、holdout の固定し直し：[M17 の結果](../../dev/report/m17-results.md)（開発者向け）

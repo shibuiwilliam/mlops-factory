@@ -1,4 +1,4 @@
-<!-- translation-of: DEVELOPMENT.md sha256:433d8342e490351661ea6dfc7f630e6690188302caf3373926c818eb767d06ce -->
+<!-- translation-of: DEVELOPMENT.md sha256:6f1e3184fce39c6f812b3af66c088801c8799593b65786151b6cdf12358e82ec -->
 > English translation of [DEVELOPMENT.md](../../DEVELOPMENT.md). The Japanese original is canonical; if they differ, the original is right.
 
 # MLOps Factory developer README
@@ -33,6 +33,9 @@ If you do machine learning development **using** MLOps Factory, start from [READ
 - [Map of the M7 code](#map-of-the-m7-code)
 - [Map of the M11 code](#map-of-the-m11-code)
 - [Map of the M12 code](#map-of-the-m12-code)
+- [Agent instructions and the guard (M15)](#agent-instructions-and-the-guard-m15)
+- [Map of the M15 to M18 code](#map-of-the-m15-to-m18-code)
+- [English editions of the documents (M18)](#english-editions-of-the-documents-m18)
 - [What must not be moved](#what-must-not-be-moved)
 - [Steps by kind of change](#steps-by-kind-of-change)
 - [Constraints to keep](#constraints-to-keep)
@@ -44,13 +47,13 @@ If you do machine learning development **using** MLOps Factory, start from [READ
 | Order | Document | What it tells you |
 |---|---|---|
 | 1 | [CLAUDE.md](../../CLAUDE.md) | The development contract to keep at all times (how to work, constraints, entry commands) |
-| 2 | [docs/dev/PLAN.md](../dev/PLAN.md) | Index of the implementation plan, milestones (M0 to M10), task list |
-| 3 | [docs/dev/handoff/](../dev/handoff/) | The latest handoff ([2026-11-27-m10](../dev/handoff/2026-11-27-m10.md)): state, open issues, next actions |
+| 2 | [docs/dev/PLAN.md](../dev/PLAN.md) | Index of the implementation plan, milestones (M0 to M18), task list |
+| 3 | [docs/dev/handoff/](../dev/handoff/) | The latest handoff ([2026-12-05-m17-m18](../dev/handoff/2026-12-05-m17-m18.md)): state, open issues, next actions |
 | 4 | [docs/dev/plan/status.md](../dev/plan/status.md) | List of task states (generated) |
 | 5 | `tasks/<ID>.yaml`, [docs/dev/plan/](../dev/plan/) | The target task's inputs, completion conditions and verification commands; details per milestone (M7 is [m7.md](../dev/plan/m7.md)) |
 | 6 | [docs/design/](design/01-purpose.md) | The canonical specification (users also refer to it) |
 | 7 | [docs/dev/adr/](../dev/adr/) | Reasons for and verification of design decisions. Record changes to the detailed design here (the M7 results are in the "Results" section of ADR-0067 to 0071) |
-| 8 | [docs/dev/report/m7-results.md](../dev/report/m7-results.md), [m8](../dev/report/m8-results.md), [m9](../dev/report/m9-results.md), [m10](../dev/report/m10-results.md) | Results, measurements, limits and open findings of M7 to M10 |
+| 8 | [docs/dev/report/m7-results.md](../dev/report/m7-results.md), [m8](../dev/report/m8-results.md), [m9](../dev/report/m9-results.md), [m10](../dev/report/m10-results.md), [m15](../dev/report/m15-results.md), [m16](../dev/report/m16-results.md), [m17](../dev/report/m17-results.md), [m18](../dev/report/m18-results.md) | Results, measurements, limits and open findings of M7 to M18 |
 | 9 | [docs/dev/research/](../dev/research/README.md) (`REPORT.md` is not public) | The research the design is based on |
 
 The overall picture of the structure (layers, dependency direction, flow of data and evidence, state machines, processes and ports, protected paths, extension points, index of design decisions) is in [ARCHITECTURE.md](ARCHITECTURE.md). Reading it first, before the code, gives you a map of the whole. The overall picture explained to users is in [MLOPS_FACTORY.md](MLOPS_FACTORY.md); fix both together so that they do not disagree with the user documents.
@@ -61,8 +64,8 @@ The map of all documents is in [docs/README.md](docs-map.md), and the classifica
 
 - **The canonical source of a task's state** is the `status` field of each task's `tasks/<ID>.yaml`. The evidence of completion is in `tasks/evidence/<ID>.json`. "Done" in a conversation is not grounds for anything.
 - **The list** is [docs/dev/plan/status.md](../dev/plan/status.md) (generated; rebuild it with `make status`).
-- **Milestone results and limits** are in the reports ([M7](../dev/report/m7-results.md), [M8](../dev/report/m8-results.md), [M9](../dev/report/m9-results.md), [M10](../dev/report/m10-results.md)).
-- **The latest handoff** is in [docs/dev/handoff/](../dev/handoff/). Read from the file with the newest date ([2026-11-27-m10](../dev/handoff/2026-11-27-m10.md)).
+- **Milestone results and limits** are in the reports ([M7](../dev/report/m7-results.md), [M8](../dev/report/m8-results.md), [M9](../dev/report/m9-results.md), [M10](../dev/report/m10-results.md), [M15](../dev/report/m15-results.md), [M16](../dev/report/m16-results.md), [M17](../dev/report/m17-results.md), [M18](../dev/report/m18-results.md)).
+- **The latest handoff** is in [docs/dev/handoff/](../dev/handoff/). Read from the file with the newest date ([2026-12-05-m17-m18](../dev/handoff/2026-12-05-m17-m18.md)).
 - The index of the plan is in [docs/dev/PLAN.md](../dev/PLAN.md). The following table lists what each milestone is; each row's content is the content of the plan (not a record of achievement).
 
 | Milestone | Content (plan) | Where the plan is |
@@ -80,19 +83,25 @@ The map of all documents is in [docs/README.md](docs-map.md), and the classifica
 | M10 | Make Claude Code the main entry point, English/Japanese switching in the console, the two overall-picture documents | [m10.md](../dev/plan/m10.md) |
 | M11 | Quick validation of tabular data (quick) | [m11.md](../dev/plan/m11.md) |
 | M12 | Show the records of development, experiments and inference in the management console (read-only) | [m12.md](../dev/plan/m12.md) |
+| M13 | Faster development, moving type checking to ty, early safety fixes, English code comments | [m13.md](../dev/plan/m13.md) |
+| M14 | Redesign into ports, adapters and a plugin host (behaviour unchanged) | [m14.md](../dev/plan/m14.md) |
+| M15 | An agent-neutral operating surface, and support for OpenAI Codex and OpenCode | [m15.md](../dev/plan/m15.md) |
+| M16 | Proving ML libraries and the cloud: descriptors of quick's model families, the torch plugin, an S3-compatible ObjectStore | [m16.md](../dev/plan/m16.md) |
+| M17 | Version-raising changes: candidate v3, the Linux lock and containers, case descriptors, a new evaluator version, remote execution | [m17.md](../dev/plan/m17.md) |
+| M18 | English editions of the documents | [m18.md](../dev/plan/m18.md) |
 
 ## Development environment
 
 ```bash
 make setup PROFILE=lite     # uv.lock どおりに依存を入れる（ネットワーク使用）
 make check                  # 高速検査：format / lint / type / schema / docs + 速い単体・性質テスト（offline）
-make test                   # 全件を offline で並列実行（network / real_claude / isolated は除く）
+make test                   # 全件を offline で並列実行（network / real_claude / real_codex / real_opencode / isolated は除く）
 make status                 # タスク状態の一覧 docs/dev/plan/status.md を再生成
 ```
 
 - Python 3.12, [uv](https://docs.astral.sh/uv/), git. The commands are thin wrappers around `uv run --frozen factory ...` (`uv run factory --help`).
-- In `--help`, commands are split into two panels (use / development). The development commands are `check` `verify` `task` `snapshot` `schema` `fixtures` `scenarios` `failures` `trace` `loop` `factory-loop` `console-check` `console-e2e`.
-- **Dependency groups**: `dev`, `vision` and `nlp` (arm64 only), `reports`, `tabular` (xgboost, lightgbm), `onnx` (onnxruntime; arm64 only). All of them are in `default-groups`. XGBoost and LightGBM need **Homebrew's libomp** to import (`make doctor` reports it. A human installs it; setup does not run brew).
+- In `--help`, commands are split into two panels (use / development). The development commands are `check` `verify` `task` `snapshot` `schema` `fixtures` `scenarios` `failures` `trace` `loop` `factory-loop` `console-check` `console-e2e` `agents`.
+- **Dependency groups**: `dev`, `vision` and `nlp` (arm64 only), `reports`, `tabular` (xgboost, lightgbm), `onnx` (onnxruntime; arm64 only). All of them are in `default-groups`. For the G15 broker, `mcp` was added to the main dependencies (M15). Since M17, `uv.lock` also resolves the Linux arm64 (`linux/aarch64`) environment (for the container image; the macOS resolution did not change). XGBoost and LightGBM need **Homebrew's libomp** to import (`make doctor` reports it. A human installs it; setup does not run brew).
 - **Node (22.13 or later, below 25) and npm** are installed by a human. A human runs `make console-setup` (`npm ci --ignore-scripts`, network) and `make console-browser` (fetches Chromium, network, once).
 - Only this directory is subject to change, and uncommitted changes of other projects are not reverted ([ADR-0001](../dev/adr/0001-project-boundary-and-storage.md)).
 
@@ -159,10 +168,12 @@ flowchart TB
     FAST --> PROC --> SCEN --> SEC --> REG
 ```
 
-The network, real_claude and isolated markers run only when given explicitly with `-m` (they are not included in the normal checks).
+The network, real_claude, real_codex, real_opencode and isolated markers run only when given explicitly with `-m` (they are not included in the normal checks).
 
 - A task's `verify` runs only the acceptance scenarios and the task's own tests. Everything is run in the regression task ([ADR-0033](../dev/adr/0033-task-scoped-verification.md)).
-- **Markers**: real network is `network`, real Claude is `real_claude` (it costs money), Docker isolation is `isolated`. Each runs only when given explicitly with `-m` and is not included in the normal checks.
+- **Markers**: real network is `network`, real Claude is `real_claude` (it costs money), real Codex and real OpenCode are `real_codex` and `real_opencode` (they cost money and send source), Docker is `isolated`. Each runs only when given explicitly with `-m` and is not included in the normal checks (the offline marker expression is the single one used by `make test` in the `Makefile`).
+- **`isolated` (Docker; only when given explicitly)**: the `isolated` profile (`tests/security/test_q02_isolated.py`) and M17's container ComputeRunner (`tests/integration/test_v09_container_runner.py`). Docker Desktop is needed. The container tests use the image built from the Linux arm64 resolution of `uv.lock`; if it does not exist, a module fixture builds it (pulling the base image and pip use the network). To build, check or remove it by hand, use `uv run python -m mlops_factory.adapters.container.image build|status|remove`. Without Docker or the image, they fail rather than skip.
+- **`network`-only tests (a person runs them)**: a round trip to a real S3 or MinIO (`tests/unit/test_v07_s3_objectstore.py`) and a round trip to a real remote (`tests/unit/test_v12_remote_runner.py`). They run only when a person sets the `FACTORY_S3_TEST_*` and `FACTORY_REMOTE_TEST_*` environment variables (an endpoint and the **names** of secrets; never the credentials themselves) and selects them with `-m network` (they skip when the variables are missing or `FACTORY_NO_NETWORK` is set). Operation against real S3 and a real cloud is unverified (results of M16 and M17). The other tests use a fake transport and a loopback server.
 - Checks that use Temporal need the fetched `temporal` CLI. In an environment without it, they fail with a reason (a skip is not made into a success).
 - **Do not import xgboost, lightgbm and torch in the same pytest process** (see the constraints to keep below).
 
@@ -209,10 +220,10 @@ sequenceDiagram
 
 | Command | What it does | Limits and notes |
 |---|---|---|
-| `make loop TASK=<ID>` (`factory loop`) | A development loop that has Claude work through one task of the repository | Stops at whichever comes first: at most 3 fixes, the same failure twice, 15 minutes, or an estimated 2 USD |
+| `make loop TASK=<ID>` (`factory loop`) | A development loop that has Claude work through one task of the repository. Since M15, `--agent` (claude, codex, opencode) and `--isolation` (none, worktree) can be chosen (an agent other than Claude needs `--isolation worktree`) | Stops at whichever comes first: at most 3 fixes, the same failure twice, 15 minutes, or an estimated 2 USD |
 | `factory factory-loop` | Factory improvement loop: compares harness configurations on a fixed task set | The held task set is version 2 (`fixtures/factory_tasks/`) |
 
-Checks that call real Claude run only when given explicitly with `-m real_claude`, and the cost is an estimate. The hook is auxiliary; important constraints are also checked on the controller side.
+Checks that call real Claude run only when given explicitly with `-m real_claude`, and the cost is an estimate. The hook is auxiliary; important constraints are also checked on the controller side. Codex and OpenCode are at tier T0 (conversation and advice) only for now (M15 results).
 
 ## Map of code and materials
 
@@ -281,6 +292,43 @@ The details of the directory structure are in [layout.md](../dev/plan/layout.md)
 
 Where to register a new screen is in chapter 8 of [ARCHITECTURE.md](ARCHITECTURE.md). The canonical source of state is `tasks/<ID>.yaml`.
 
+## Agent instructions and the guard (M15)
+
+In M15, the guarantees of development were placed in the controller and an OS boundary, not in the hook of a particular agent ([ADR-0080](../dev/adr/0080-agent-neutral-operation.md), [design 20](design/20-agent-interfaces.md), [M15 results](../dev/report/m15-results.md)).
+
+- **One canonical source for the instructions**: `CLAUDE.md` and `AGENTS.md` (and the agents' generated settings) are generated by `uv run factory agents render` from `src/mlops_factory/agents/instructions/contract.md`. Do not edit `CLAUDE.md` directly. After changing the source, run `render`, and confirm that the generated files agree with `uv run factory agents render --check` (a generated file edited by hand is not overwritten without `--force`).
+- **Guard**: the hook's decision is made in one place, `factory.guard/v1` (`src/mlops_factory/agents/guard.py`); each agent's translator (for Claude Code, `agents/claude_code.py`) hands it the tool call. Inside the development loop and inside an agent the factory started, it refuses an unknown tool, an MCP tool, an unreadable input and a failure of the guard itself. Interactively it is advice. The guard is not a guarantee (a shell command can slip past the text screening). The guarantees are in the controller (pinned protected paths, evidence, the ledger) and in the OS boundary (G10).
+- **Broker**: `uv run factory agents broker` serves typed operations as MCP tools on stdio (G15). No person's operation is offered. G15 also added a check, before `task done`, that compares a claim's scope with the actual changes.
+- **Disposable working tree**: the development loop's `--isolation worktree` runs in a disposable working tree and takes changes in through two stages (anything outside the allowance, protected paths, bytecode, links and collisions are all refused). The macOS Seatbelt boundary was checked with a canary (M15 results).
+- **What needs a human decision**: trusting the project in Codex and running its canary, recording Codex's actual cost (the ledger's `report:codex` has an unknown cost, so paid runs are refused), and installing OpenCode. Operation in OpenCode is unverified.
+
+## Map of the M15 to M18 code
+
+| Location | Contents | Related ADRs and tasks |
+|---|---|---|
+| `src/mlops_factory/agents/` | The agent-neutral operating surface. `guard.py` (`factory.guard/v1`), `claude_code.py`, `codex.py` and `opencode.py` (translators and adapters), `adapter.py`, `supervisor.py` (process supervision), `usage.py` (the source of costs), `worktree.py` (the disposable working tree), `render.py` (generating the instructions), `broker.py` and `mcp_broker.py` (the broker), `instructions/contract.md` (the canonical source of the instructions) | ADR-0080, 0082. G06 to G15 |
+| `src/mlops_factory/quick/families.py`, `plugins/torch_tabular/`, `contracts/plugins/allow-list.yaml` | Descriptors of quick's model families (`FamilyDescriptor`). The plugin of a torch tabular model (family `torch_mlp`; `environment = "project"`). Its registration on the allow-list was approved by the requester (2026-12-05) | ADR-0083. V05, V06 |
+| `src/mlops_factory/adapters/s3/` | An S3-compatible ObjectStore (no SDK; signing with the standard library). The default stays local. Real S3 is unverified | V07 |
+| `src/mlops_factory/contracts/manifests.py` and others | `factory.candidate/v3` (an open case ID with reserved names, device, execution target, plugin references). v1 and v2 are unchanged | ADR-0084. V08 |
+| `src/mlops_factory/adapters/container/` | The container ComputeRunner (`compute.py`, `docker.py`, `image.py`, and `supervise.py`, the local supervising process). The stage-cache key is version 3 (OS, arch, image digest), and every earlier record misses. No operation has been declared as allowed to run in a container, so choosing `kind: container` in the product settings is refused with a reason (the declaration is a human decision) | ADR-0084. V09 |
+| `src/mlops_factory/contracts/case_descriptors.py` | Case descriptors. A case outside the main body is registered as a plugin only for the life of that process (it is not passed to freezing, acceptance or deployment; a human decision) | ADR-0084. V10 |
+| `src/mlops_factory/evaluation/saved.py`, `src/mlops_factory/evaluation/recheck.py` | Evaluator version 2 (metrics are computed from read-back saved predictions. The serving loading path is taken out of the digest and checked per candidate snapshot. A holdout pinned to version 1 is refused as "re-pin required". An independent recomputation) | ADR-0084. V11 |
+| `src/mlops_factory/adapters/remote/` | The remote ComputeRunner (no SDK; tested with a fake transport and loopback). A real cloud is unverified | ADR-0084. V12 |
+| `contracts/pins/accepted-changes.yaml` | The table of changes to byte-pinned files accepted by a human decision (see below) | M17 |
+| `README.en.md`, `docs/en/`, `scripts/dev/doc_i18n.py` | The English editions of the documents and the check of their freshness and correspondence (see below) | ADR-0081. K16 to K20 |
+
+The guides for users are in `docs/user/guides/agents/` (Codex, OpenCode) and `docs/user/guides/plugins/` (container, remote, S3). The canonical source of state is `tasks/<ID>.yaml`.
+
+## English editions of the documents (M18)
+
+The user, design and developer documents have English editions (`README.en.md`, `docs/en/`; the rules and the term table are in [docs/en/README.md](README.md)). **The Japanese documents stay canonical** ([ADR-0081](../dev/adr/0081-english-documents-and-comments.md)).
+
+- The first line of an English edition holds the sha256 of the original document (`<!-- translation-of: <元の path> sha256:<hex> -->`; `docs/en/CONTRIBUTING.md` has `derived-from:`).
+- **When you change a Japanese document, change its English edition too, and update the sha256 in its first line to the value of `shasum -a 256 <元の文書>`.** When you change this document (`DEVELOPMENT.md`), update the digests of both `docs/en/DEVELOPMENT.md` and `docs/en/CONTRIBUTING.md`.
+- Code blocks, inline code and URLs are kept byte-identical to the original, and relative links must resolve (to the English edition where one exists).
+- `uv run --frozen python scripts/dev/doc_i18n.py status` shows the state of every edition (`fresh`, `stale`, `missing`) and its problems. The normal checks do not fail on a "stale" English edition. Before publishing, confirm with `status --strict`, which also fails on stale and missing editions.
+- The English text itself is not checked by machine (anchors are not checked either).
+
 ## What must not be moved
 
 `tasks/`, `contracts/`, `.claude/`, `src/mlops_factory/{evaluation,policy,harness,control}/` and `assets/audit-exceptions.yaml` are the **protected paths** of the case contracts. Evaluation criteria, approval policies, protected evaluators and budget limits must not be changed to make an experiment candidate pass.
@@ -288,6 +336,8 @@ Where to register a new screen is in chapter 8 of [ARCHITECTURE.md](ARCHITECTURE
 In a development task that changes them, create a new version and an independent acceptance check, and do not retroactively rewrite the evidence of existing experiments. Moving their location is treated the same way and affects the evidence of the M5 candidates (ADR-0066).
 
 In M7 too, the acceptance data (holdout) was not used for implementation, checks or search, and no new acceptance evaluation was run.
+
+**Byte-pinned files**: some files, such as protected evaluators, contracts and `uv.lock`, are pinned by the digest of their bytes by the pinning checks (I10, I11, P05, P07, P08). A pinned file may change only when a human decision has been recorded. The main session then adds, one entry per file, to `contracts/pins/accepted-changes.yaml` (a protected path): the file's **exact sha256**, its `task`, the `decision` it rests on (a dated human decision) and `what`. The pinning checks accept only bytes whose digest exactly matches the one in the table. `tests/unit/test_accepted_pins.py` checks the table (every entry has a task and a decision, and every listed file has that digest now; an entry made stale by a change of its file fails). `uv.lock` is not in the table; I10 keeps its digest together with the history of each accepted change.
 
 The diagram shows how protected paths are handled. Evaluation criteria, the approval policy, protected evaluators and budget limits are not changed to make a candidate pass.
 
@@ -314,6 +364,9 @@ flowchart LR
 | Change the detailed design | Record the reason and verification in `docs/design/` and [docs/dev/adr/](../dev/adr/) |
 | Change evaluation, policy or budget | Create a new version and an independent acceptance check (protected path) |
 | Fix a failure | Reproduction case → cause → fix → regression check |
+| Change `CLAUDE.md` or `AGENTS.md` | Change the source, `src/mlops_factory/agents/instructions/contract.md`, and regenerate with `uv run factory agents render` (confirm agreement with `--check`) |
+| Change a byte-pinned file | After a human decision, record the exact sha256, task and decision in `contracts/pins/accepted-changes.yaml` (`tests/unit/test_accepted_pins.py`) |
+| Fix a Japanese document | Fix the corresponding part of its English edition and update the sha256 in its first line (`scripts/dev/doc_i18n.py status`) |
 | Add a command | Assign it to either use or development in `panels.py` (`tests/unit/test_cli_panels.py`) |
 | Fix user documents | Fix them before that milestone's regression task (T0n). After fixing, re-run that regression |
 | Change the console API | Regenerate the OpenAPI generated files (`npm run gen:api`). Make the drift check of `console-check` pass |
@@ -333,16 +386,18 @@ This is a summary. Details are in §3 of [CLAUDE.md](../../CLAUDE.md) and in [do
 
 ## Regression last
 
-**The regression task (T0n; M7 is T07, M10 is T10) is run alone, while editing has stopped.** If, after the regression is complete, you edit even one character of any file other than `tasks/**`, `docs/dev/plan/status.md`, `docs/dev/handoff/**` and `docs/dev/report/**`, the coverage goes back to `partial` and the regression must be re-run ([ADR-0064](../dev/adr/0064-final-acceptance-tooling.md)). Fixing numbers in the README counts too.
+**The regression task (T0n; M7 is T07, M10 is T10, M15 to M18 are T15 to T18) is run alone, while editing has stopped, on a machine with little load.** The verify deadline is 3600 seconds for regression tasks and 1800 seconds for the others ([ADR-0075](../dev/adr/0075-regression-verify-deadline.md); the deadline is in a protected path, and extending it is a human decision). If, after the regression is complete, you edit even one character of any file other than `tasks/**`, `docs/dev/plan/status.md`, `docs/dev/handoff/**` and `docs/dev/report/**`, the coverage goes back to `partial` and the regression must be re-run ([ADR-0064](../dev/adr/0064-final-acceptance-tooling.md)). Fixing numbers in the README counts too.
 
-A milestone's documents (ADRs, guides, READMEs, this document) are finalised before that milestone's regression task (T0n). If documents are updated after the regression has passed, re-run that regression.
+A milestone's documents (ADRs, guides, READMEs, this document, and their English editions) are finalised before that milestone's regression task (T0n). If documents are updated after the regression has passed, re-run that regression.
 
 ## Open issues and known limits
 
-The latest list is in the [handoff (2026-11-27-m10)](../dev/handoff/2026-11-27-m10.md) and the [M10 results](../dev/report/m10-results.md). M7's open issues are in the [M7 results](../dev/report/m7-results.md). The main ones:
+The latest list is in the [handoff (2026-12-05-m17-m18)](../dev/handoff/2026-12-05-m17-m18.md) and the [M17 results](../dev/report/m17-results.md). The list up to M10 is in the [handoff (2026-11-27-m10)](../dev/handoff/2026-11-27-m10.md) and the [M10 results](../dev/report/m10-results.md). M7's open issues are in the [M7 results](../dev/report/m7-results.md). The main ones:
 
-- **Regression record (dated)**: M7's full regression (T07) passed on 2026-11-23. M10's full regression is T10. The canonical source of state is `tasks/<ID>.yaml` and the evidence is `tasks/evidence/<ID>.json`; this document does not claim any state. If you edit files outside the protected set after a pass, re-run that regression (ADR-0064).
+- **Regression record (dated)**: M7's full regression (T07) passed on 2026-11-23. M10's full regression is T10, and M15 to M18's are T15 to T18. The canonical source of state is `tasks/<ID>.yaml` and the evidence is `tasks/evidence/<ID>.json`; this document does not claim any state. If you edit files outside the protected set after a pass, re-run that regression (ADR-0064).
 - The M5 candidates are pinned to the code (with M7's code changes, acceptance becomes `candidate_code_changed`). Whether to re-pin or to restore the code is decided by a human.
+- M17's human decisions: declaring the operations allowed to run in a container (empty for now), whether cases outside the main body are passed to freezing, acceptance and deployment, re-pinning the holdouts (evaluator version 2 refuses a holdout pinned to version 1) and what to do with the M5 candidates. Recommendations are in the [M17 results](../dev/report/m17-results.md); they are not decisions.
+- Operation on real S3, a real remote cloud and OpenCode is unverified. Codex and OpenCode are at tier T0 (conversation and advice) only.
 - DVC has been retired, but ADR-0013, `docs/design/03-stack.md` and CLAUDE.md §3 still describe DVC. The comment on lines 13–14 of `src/mlops_factory/cases/anomaly/candidate.py` still says `dvc.lock`. The old diskcache entry in `assets/audit-exceptions.yaml` is unchanged because it is a protected path.
 - Temporal findings F1–F11 ([m7-measurements](../dev/report/m7-measurements.md)): releasing a lost budget hold (API only), `reconcile` waiting for orphans, no CLI to clear the `owner_dead` mark, no advance check for Temporal DB corruption, and so on.
 - `factory candidate freeze --model xgboost|lightgbm` is refused with `provenance_missing` (`candidate_freeze` in `cli/main.py` does not pass the `pipeline` provenance. Booster candidates can be frozen only through the Python API; the M02 and M03 tests run it).
