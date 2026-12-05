@@ -352,6 +352,20 @@ def stable(value: Any) -> Any:
     return value
 
 
+def same_build(read: Any, other: Any, what: str, tries: int = 5) -> tuple[Any, Any]:
+    """Two bodies of one dashboard build. A dashboard read is computed `as_of` its build (cohort maturity
+    depends on it), and the console rebuilds after a 2 s TTL; on a loaded machine two reads in a row can come
+    from two builds and differ (T16, 2026-12-05). Read both again until their `as_of` agree (bounded); a body
+    without `as_of`, or a route that builds afresh for every request (the budget: `fresh=True`), is compared
+    as its last pair."""
+    a, b = read(), other()
+    for _ in range(tries):
+        if not (isinstance(a, dict) and isinstance(b, dict)) or a.get("as_of") == b.get("as_of"):
+            return a, b
+        a, b = read(), other()
+    return a, b
+
+
 STATE = (
     "SELECT name, value, set_by, reason FROM flags ORDER BY name",
     "SELECT job_id, state FROM jobs ORDER BY job_id",
@@ -496,9 +510,17 @@ def test_every_read_route_answers_a_stranger_like_a_page_and_holds_nothing_secre
                 # reading is open and shows no more and no less to a page, or to a request with a token
                 assert anon.status == human.get(full).status, (route, query, anon.status)
                 if anon.status == 200:
-                    assert stable(anon.json()) == stable(human.get(full).json()), (route, query)
-                    with_token = raw(stack.port, "GET", full, headers=token_headers)
-                    assert stable(with_token.json()) == stable(anon.json()), (route, query)
+                    page, first = same_build(lambda full=full: human.get(full).json(), anon.json, full)
+                    assert stable(page) == stable(first), (route, query)
+                    responses: list[Any] = []
+
+                    def token_read(full: str = full, responses: list[Any] = responses) -> Any:
+                        responses.append(raw(stack.port, "GET", full, headers=token_headers))
+                        return responses[-1].json()
+
+                    token, first = same_build(token_read, anon.json, full)
+                    assert stable(token) == stable(first), (route, query)
+                    with_token = responses[-1]
                     assert human.token not in with_token.everything()
                     compared += 1
                 n += 1

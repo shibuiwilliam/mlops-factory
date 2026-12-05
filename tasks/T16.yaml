@@ -58,5 +58,6 @@ notes:
 - 静的検査は、I05で足す静的検査だけのflagを使い、pytestを重ねて走らせない（検査の範囲は減らさない）
 - 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
 - 2026-12-05：1回目は1件（`test_y04_views`）。V05の新しい`quickFamilyLive.test.tsx`は、本物のquickのrunの答えでだけ走る（`test_v05_quick_descriptors`が実行し、そこではskipを失敗とする）が、skipしてよい一覧に無かった。一覧に足して2回目を実行した
+- 2026-12-05：2回目は1件（`tests/security/test_y10_console_open_read.py`、M16では触っていない）。dashboardの読み取りはbuildの時刻（`as_of`）で計算し（cohortの成熟がそれで決まる）、2秒のTTLで作り直す。負荷のもとで、比べる2回の読み取りが別のbuildから来て違った。同じbuild（`as_of`が同じ）の2回を比べるように試験を直した（毎回作り直す予算の画面は、前と同じく最後の組を比べる）。3回目を実行した
 evidence_refs:
 - tasks/evidence/T16.json
