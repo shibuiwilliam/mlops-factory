@@ -43,4 +43,5 @@ G06〜G15のすべてを、実装と別のsubagentが敵対的にレビューし
 - `mcp`の追加で`uv.lock`が変わり、stageのcache keyと固定した候補のprovenanceの照合は以後一致しない。
 - 1回目のT15（2026-12-05）は20件が通らなかった（taskごとの検証が走らせない、全体の検査）。直したもの：新しい`agents`の層の登録と、`mcp`の置き場所（P02）、`uv.lock`の承認済みの変更（mcp）をI10・P07・P08の固定に記録、timingの道具のmarker式（I12）、口の事実の検査からOSの境界の欄を除く（P03）。P08の時間切れとdashboardの1件は負荷による不安定で、単独では通った。
 - **packageの単位のimportの循環の上限を28→30 node、176→186 edgeに上げた**（P02、`tests/unit/test_p02_layer_boundaries.py`に理由を記録）。`agents`と`isolation`が、遅延importの双方向（`harness`・`loops`→`agents`、`agents`→`harness`・`loops`）で循環に入った。moduleの単位とimport時の循環は変わらない。上限は本来下げる方向にだけ変える約束なので、M17の注入の口で取り除く。
+- 2回目のT15は2件（P08のServingTargetの再送の検査）が通らなかった。slotの`state`は生きた問い合わせで、負荷のもとで2回の読み取りが食い違う。同じslotか（case・slot・candidate・upstream）で比べるように直した。
 - pushは、依頼者の決定どおり、T15とT16が通った後に行う。

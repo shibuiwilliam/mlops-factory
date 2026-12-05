@@ -859,6 +859,14 @@ def _switch(
     )
 
 
+def _same_slot(a: Any, b: Any) -> bool:
+    """The same slot: case, name, candidate and upstream. `state` is a live probe (starting or ready) that may
+    differ between two reads of one slot on a loaded machine (T15, 2026-12-05); the launch count is checked
+    on its own."""
+    keys = ("case", "slot", "candidate", "upstream")
+    return a is not None and b is not None and all(getattr(a, k) == getattr(b, k) for k in keys)
+
+
 def serving_target_timeout(h: ServingTargetHarness, tmp: Path) -> None:
     h.stall_next("start")
     times_out(lambda: h.port.start(SLOT, timeout_s=SHORT_S), "stalled start")
@@ -866,7 +874,7 @@ def serving_target_timeout(h: ServingTargetHarness, tmp: Path) -> None:
     times_out(lambda: h.port.start(SLOT, timeout_s=SHORT_S), "start that answers late")
     found = h.port.find("fraud", "blue", timeout_s=LONG_S)
     assert found is not None and found.candidate == CANDIDATE, "the late start was not applied"
-    assert h.port.start(SLOT, timeout_s=LONG_S) == found, "a re-sent start returned another slot"
+    assert _same_slot(h.port.start(SLOT, timeout_s=LONG_S), found), "a re-sent start returned another slot"
     assert h.port.ready("fraud", "blue", timeout_s=LONG_S) and h.effects("launch") == 1, (
         "one ready launch expected"
     )
@@ -891,7 +899,7 @@ def serving_target_lost_response(h: ServingTargetHarness, tmp: Path) -> None:
     raises(OutcomeUnknown, lambda: h.port.start(SLOT, timeout_s=LONG_S), "start, response lost")
     found = h.port.find("fraud", "blue", timeout_s=LONG_S)
     assert found is not None and found.candidate == CANDIDATE, "find does not confirm the start"
-    assert h.port.start(SLOT, timeout_s=LONG_S) == found, "a re-sent start returned another slot"
+    assert _same_slot(h.port.start(SLOT, timeout_s=LONG_S), found), "a re-sent start returned another slot"
     assert h.effects("launch") == 1, "re-sending a start whose response was lost launched twice"
     h.lose_next("switch_route")
     raises(OutcomeUnknown, lambda: _switch(h, 1, None), "switch_route, response lost")
