@@ -191,7 +191,7 @@
 | G13 | OpenCodeのadapter・translator・設定・偽のCLI（OSの境界を必須にする） | [m15.md](m15.md) | done | G12 | [G13](../../../tasks/evidence/G13.json) |
 | G14 | 提案役・開発loop・工場改善loopのagentの指定と、表示・文書の中立化 | [m15.md](m15.md) | done | G13 | [G14](../../../tasks/evidence/G14.json) |
 | G15 | 型つき操作のbrokerと、agentをまたぐ並列開発 | [m15.md](m15.md) | done | G14 | [G15](../../../tasks/evidence/G15.json) |
-| T15 | M15の全件回帰検査 | [m15.md](m15.md) | todo | G06、G07、G08、G09、G10、G11、G12、G13、G14、G15 |  |
+| T15 | M15の全件回帰検査 | [m15.md](m15.md) | done | G06、G07、G08、G09、G10、G11、G12、G13、G14、G15 | [T15](../../../tasks/evidence/T15.json) |
 | V05 | quickのモデル族を記述子にする | [m16.md](m16.md) | todo | G15 |  |
 | V06 | torchの表形式モデルを別processのpluginとしてquickに足す（ライブラリの実証） | [m16.md](m16.md) | todo | V05 |  |
 | V07 | S3互換のObjectStoreのplugin（cloudの実証、偽の転送で試験） | [m16.md](m16.md) | todo | P08、P09 |  |
@@ -209,4 +209,4 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | todo | K16、G15、V06、V07 |  |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | todo | K16、K17、K18、K19、K20 |  |
 
-集計：done 186、todo 18
+集計：done 187、todo 17
