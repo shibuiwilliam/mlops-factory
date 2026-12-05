@@ -704,7 +704,7 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 - 探索の値は楽観的である。選んだ調整済みのモデルと、調整しない `linear` の比較は、調整の差を含む。
 - **決定性の主張は狭い**：同じデータ（SHA-256）・引数・ライブラリの版・スレッド数で、`--minutes` に切られなければ、分割は同一で、指標は浮動小数の誤差の範囲で同じ。時間で切られたときは `time_cut: true` を記録し、再現を主張しない。`hgb` は `random_state` を seed から導き `early_stopping=False`。ブースターの決定性は `tabular/params.py` のフラグに従う。
 - 多クラスにはブースターを使わない。
-- **plugin の族（`torch_mlp`）は dev の評価だけ**である。値は他の族と同じく楽観的で、受入評価・holdout・permit・配備・Registry には接続しない（plugin host は `dev` 以外の stage を拒否する）。許可一覧への登録は人の決定である。子 process は本体と同じ OS のユーザーで動き、OS の sandbox は無い（[設計19](19-ports-and-plugins.md) §4 の限界）。
+- **plugin の族（`torch_mlp`）は dev の評価だけ**である。値は他の族と同じく楽観的で、受入評価・holdout・permit・配備・Registry には接続しない（plugin host は `dev` 以外の stage を拒否する）。許可一覧への登録は人の決定である（2026-12-05 に依頼者が承認し、`torch-tabular` は今の digest で許可一覧にある。この project の quick の run では `torch_mlp` が候補になる）。子 process は本体と同じ OS のユーザーで動き、OS の sandbox は無い（[設計19](19-ports-and-plugins.md) §4 の限界）。
 - **plugin の族の費用と時間**：呼び出しごとに torch を import する process を起動する（Mac で1回に数秒）。trial は fit と予測の2回である。最終の評価は、探索段の fit・permutation importance の予測（全ての並べ替えの行列を1回の process でまとめて予測する。1回の入力は float32 で 48 MiB、出力は 48 MiB までに分け、超える分だけ process が増える）・再学習・test の予測で、列の数によらず4回である（実装の測定、合成の160行・`--trials 3`：12列でも40列でも最終の評価の process は4回、約11〜18秒。まとめる前は12列で64回・約162秒だった）。kill switch は最終の評価のモデルの呼び出しの間ごとに確かめ、立っていれば次の呼び出しを始めずに止める（再開できる）。permutation importance の予測は `--minutes` の残りで打ち切り、時間が尽きていれば残りの列の重要度を記録せず（値なし）、`time_cut: true` を記録する（探索の打ち切りと同じ記録）。探索の呼び出しは trial の時間の配分で打ち切られ、失敗した trial になる。この process 内で動く族（scikit-learn・ブースター）の重要度は従来どおりで、この打ち切りを受けない。
 - **plugin への入力の大きさ**：plugin host は1回の入力を合計 256 MiB までに制限する。fit の入力は train の行列（float32、行 × 列 × 4 バイト）と目的変数なので、train の行 × 特徴量の列がおよそ 6,000 万を超えると fit が拒否され、その trial は失敗する。予測は行列ごとに同じ制限を受ける。
 - 時系列の特性（季節・自己相関の特徴量）は作らない。

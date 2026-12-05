@@ -37,12 +37,12 @@ V05〜V07のすべてを、実装と別のsubagentが敵対的にレビューし
 ## 限界と、決めていないこと
 
 - S3の実接続（HTTPS、本物のS3・MinIO）は未確認。DNSの名前解決は期限の外。`exists`・`verify`には一覧の権限が要る。memberはmemoryに載せ、5 GiBを超えるものは拒む。削除は無い。ObjectStoreの口を使う製品のコードはまだ無い（候補の固定などは`objects.py`を使う）ので、「端から端まで」はcomposition rootを通る範囲。
-- torchのpluginは、本当の許可一覧（`contracts/plugins/allow-list.yaml`、空）に人が登録するまで、どのrunでも使われない。呼び出しごとにtorchをimportするprocessを起動する（約2〜4秒）。入力はhostの256 MiBの上限に縛られる。
+- torchのplugin（`torch-tabular`）は、依頼者の承認（2026-12-05、M16の完了の後）で本当の許可一覧（`contracts/plugins/allow-list.yaml`）に載せた。このprojectのquickのrunでは`torch_mlp`が候補になる。pluginを変えるとdigestが変わり、承認をやり直すまで使われない。呼び出しごとにtorchをimportするprocessを起動する（約2〜4秒）。入力はhostの256 MiBの上限に縛られる。
 - pluginが`site`を自分で呼べば工場のpackageもimportできる（同じuserのprocessで、sandboxではない）。
 - quickは今もdevの評価だけで、受入・permit・配備・Registryに接続しない。
 
-## 人の決定が要るもの
+## 人の決定（2026-12-05、M16の完了の後）
 
-- torchのpluginを許可一覧に登録するか。
-- S3の実接続の試験（`network`のmarker）と、そのための資格情報・bucket。
-- 日本語の文書の確認。
+- torchのpluginの許可一覧への登録：**承認**（登録した）。
+- S3の実接続の試験（`network`のmarker）：**不要**。実接続は未確認のままで、試験はoffの`network`のmarkerに残す。
+- 日本語の文書：**確認済み（OK）**。

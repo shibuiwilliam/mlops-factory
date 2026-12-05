@@ -5,8 +5,8 @@
 # `environment = "project"`: the host appends the site-packages directory of the factory's locked environment
 # to the plugin's path (numpy, torch). The factory's own package is not on that path by default; this is not
 # enforced (same user, no sandbox): the person's approval of this reviewed code is the control (ADR-0083).
-# The plugin is NOT on the real allow-list (contracts/plugins/allow-list.yaml): adding it is a person's
-# decision; tests use their own list.
+# On the real allow-list (contracts/plugins/allow-list.yaml) by the requester's approval of 2026-12-05, for
+# this exact digest; any change to the plugin needs a new approval. Tests use their own list.
 schema_version = "factory.plugin-manifest/v1"
 id = "torch-tabular"
 version = "0.1.0"

@@ -58,6 +58,7 @@ notes:
 - 2026-11-30に定義（ADR-0079）。状態の正本はこのファイル。計画であり、実装済みを主張しない
 - 2026-12-05の依頼者の決定：plugin hostの変更（保護path）を承認。manifestの`environment = "project"`のpluginだけが、本体の固定済みの依存（torchなど）を読める。`python
   -I -S -B`のままで、site・.pthは実行しない（ADR-0083）。本当の許可一覧（`contracts/plugins/allow-list.yaml`）は空のまま、登録は人が行う
+- 2026-12-05（M16の完了の後）：依頼者が`torch-tabular`の許可一覧への登録を承認した。そのdigestで登録した（試験`test_p09_plugin_boundaries`の`HUMAN_APPROVED`にも記録）
 - 2026-12-05：独立レビューで直したもの。finalの並べ替えの重要度（permutation importance）の計算でpluginのprocessを列の数だけ起動していた（12列で64回・162秒）→ まとめて1回にし、期限と停止を確かめる（12列でもfinalのprocessは4回）。「工場のpackageはimportできない」は既定のpathの話で強制ではない、と全ての文書を直した。modelのfileの形の検査を厳しくした
 evidence_refs:
 - tasks/evidence/V06.json

@@ -13,6 +13,11 @@
 # The digest covers every file of the plugin root and every manifest field except `distribution_digest`
 # (see mlops_factory.plugins.manifest); compute it with
 #   uv run python -c "from pathlib import Path; from mlops_factory.plugins import digest_plugin_root; print(digest_plugin_root(Path('<plugin root>')))"
-# after reading the plugin's code. The list starts empty: no plugin is admitted.
+# after reading the plugin's code. The list started empty (P09); entries are added only by a human decision.
 schema_version: factory.plugin-allow-list/v1
-plugins: []
+plugins:
+  - id: torch-tabular
+    distribution_digest: "sha256:1f5d84fd7e0bffebf9a0d0a3081accfadebcd3007399887d88cd95ba068950b7"
+    approved_by: "the requester (project owner)"
+    approved_on: "2026-12-05"
+    reason: "M16 V06: the torch tabular MLP family of quick modeling (dev evaluation only, never acceptance or deployment); environment = project (ADR-0083); reviewed code of plugins/torch_tabular"

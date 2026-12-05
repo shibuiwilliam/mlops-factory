@@ -135,9 +135,17 @@ def test_a_plugin_not_on_the_allow_list_is_refused(tmp_path: Path, canary: Path)
     refused(lambda: PluginHost(allow("other-plugin", digest)).admit(root), "not_allowed", canary)
 
 
+# The entries of the real list, each a human decision (id -> approved digest). P09 started it empty; the
+# requester approved torch-tabular on 2026-12-05 (M16 V06, ADR-0083). A new entry is a new human decision and
+# is recorded here too, so an entry added without one fails this test.
+HUMAN_APPROVED = {
+    "torch-tabular": "sha256:1f5d84fd7e0bffebf9a0d0a3081accfadebcd3007399887d88cd95ba068950b7",
+}
+
+
 def test_the_real_allow_list_is_human_held_and_admits_nothing_by_default() -> None:
     listed = load_allow_list(ROOT / ALLOW_LIST_PATH)
-    assert listed.plugins == ()
+    assert {e.id: e.distribution_digest for e in listed.plugins} == HUMAN_APPROVED
     toy = ROOT / "plugins" / "toy"
     with pytest.raises(PluginRefused) as info:
         PluginHost(listed).admit(toy)

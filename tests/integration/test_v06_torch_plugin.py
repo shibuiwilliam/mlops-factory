@@ -164,14 +164,16 @@ def build_probe(root: Path, environment: str | None) -> str:
     return digest
 
 
-def test_s1_the_torch_manifest_asks_for_the_project_environment_and_is_not_on_the_real_list() -> None:
+def test_s1_the_torch_manifest_asks_for_the_project_environment_and_is_on_the_real_list() -> None:
     manifest = parse_manifest(TORCH_PLUGIN_ROOT)
     assert manifest.id == TORCH_PLUGIN_ID and manifest.environment == "project"
     assert manifest.network is False and manifest.device == "cpu" and manifest.deterministic is True
     assert set(manifest.formats) == {"json", "npz"} and manifest.isolation.env == ()
     assert digest_plugin_root(TORCH_PLUGIN_ROOT) == manifest.distribution_digest
-    # the real list is human-held and stays empty: enabling the family is a person's decision
-    assert load_allow_list(ROOT / ALLOW_LIST_PATH).entry(TORCH_PLUGIN_ID) is None
+    # the real list is human-held: the requester approved this plugin on 2026-12-05, for this exact digest
+    entry = load_allow_list(ROOT / ALLOW_LIST_PATH).entry(TORCH_PLUGIN_ID)
+    assert entry is not None and entry.distribution_digest == manifest.distribution_digest
+    assert entry.approved_on == "2026-12-05"
     # the toy (no `environment` field) keeps its digest of P09
     assert parse_manifest(TOY).environment == "stdlib"
     assert digest_plugin_root(TOY) == parse_manifest(TOY).distribution_digest

@@ -21,7 +21,7 @@ torchは本体の`uv.lock`の依存（arm64）として既に固定されてい�
 2. **`environment`はdigestの対象**である。ただし既定の`stdlib`のときはdigestの本体に含めない。そのため、V06の前のmanifest（toyなど）のdigestは変わらず、許可一覧の承認もそのまま使える。`project`へ切り替えると別の配布物になり、人が許可一覧の承認をやり直す。
 3. **`project`のpathはhostが決める**。hostが自分のinterpreterから、venvのsite-packages（`sys.prefix`のpurelib）を求める。venvの中で、hostと同じinterpreterで、`sys.prefix`の下にあるときだけ使う。manifestや環境変数からは取らない。用意できないhostは、読み込む前（admission）に拒否する（`env_not_allowed`）。
 4. **子は`-I -S -B`のまま**起動する。`project`のときは、固定の短いcode（`PROJECT_BOOTSTRAP`）を`-c`で渡す。このcodeは、そのdirectoryを1つ`sys.path`の末尾（標準libraryの後ろ）に足し、配置したentry fileを`__main__`として実行する。`.pth`は自動では動かないので、工場自身のパッケージ（editableの`.pth`）は既定のpathに無い。子の環境変数は`stdlib`と同じ最小の集合である。
-5. **torchのplugin**（`plugins/torch_tabular/`、id `torch-tabular`）を`environment = "project"`で置く。quickの族`torch_mlp`は組み込みの記述子だが、projectの許可一覧がそのidを載せた実行の間だけ候補になる。**実際の許可一覧（`contracts/plugins/allow-list.yaml`）は空のまま**で、載せるのは人の決定である。試験は自分の許可一覧を使う。
+5. **torchのplugin**（`plugins/torch_tabular/`、id `torch-tabular`）を`environment = "project"`で置く。quickの族`torch_mlp`は組み込みの記述子だが、projectの許可一覧がそのidを載せた実行の間だけ候補になる。実際の許可一覧（`contracts/plugins/allow-list.yaml`）に載せるのは人の決定である。試験は自分の許可一覧を使う。**2026-12-05に依頼者が`torch-tabular`の登録を承認し、そのdigest（`sha256:1f5d84fd…50b7`）で許可一覧に載せた**。pluginのコードかmanifestを変えるとdigestが変わり、承認をやり直すまで族は使われない。
 
 ## 結果と限界
 
