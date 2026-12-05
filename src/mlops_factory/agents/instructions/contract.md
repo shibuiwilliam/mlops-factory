@@ -89,9 +89,7 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 
 <!-- for: claude_md -->
 ## 7. M7（実装済み）：基盤の刷新（[ADR-0067](docs/dev/adr/0067-m7-plan.md)、[m7.md](docs/dev/plan/m7.md)、[結果](docs/dev/report/m7-results.md)）
-
 M7のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`。全件回帰T07の結果も`tasks/T07.yaml`が正本（この文書は結果を主張しない）。実装した範囲・しなかった範囲・限界は[m7-results.md](docs/dev/report/m7-results.md)。
-
 - **Temporal**（[ADR-0068](docs/dev/adr/0068-temporal-orchestration.md)）：パイプラインの定義・実行。台帳が予算・承認の正本。学習は自動retryしない。同値検査（J04）の後にDVCを退役。
 - **Optuna**（[ADR-0069](docs/dev/adr/0069-optuna-tuning.md)）：範囲内の点の選択。`TUNABLES`の内側・devだけ・試行上限は不変。探索のdev値は楽観的と表示。対象はanomalyとforecastだけ。
 - **dependency group `tabular`**（XGBoost・LightGBM）と**モデル族ごとの推論backend**（[ADR-0070](docs/dev/adr/0070-tabular-models-and-serving-backends.md)）：native形式でpickleなし。M5の候補は`legacy`で不変。候補はfraudとforecastのboosterだけ。非同期推論はjob方式。
@@ -99,7 +97,6 @@ M7のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.
 - M7でも、評価基準・承認policy・予算上限・M5の証拠と契約v1を変えず、M7では受入評価を実行しない。M5の候補はコード固定のため、受入の再実行には再固定か復元が要る（人の決定）。予算の改定などは人の決定（ADR-0067）。
 
 ## 8. M9（管理コンソールの使いやすさ）：（[ADR-0073](docs/dev/adr/0073-console-usability.md)、[m9.md](docs/dev/plan/m9.md)、[結果](docs/dev/report/m9-results.md)）
-
 M9のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`（H11、Y12〜Y20、Y22、Y23、K07、T09。Y21は取り下げ・欠番）。この文書は状態を主張しない。実装した範囲・しなかった範囲・限界は[m9-results.md](docs/dev/report/m9-results.md)。
 
 - **表示**：Project・Modelの選択（URLの問い合わせだけに保存。サーバにもlocalStorageにも保存しない）、説明チップと用語集、手書きSVGの図（表に切替え可。測っていない値を0として描かない。devの値は「楽観的」と表示）、数値は小数4桁以上を第3位に四捨五入（`<0.001`。正確な値はtitle・`data-raw`）、日時は`yyyy-mm-dd hh:mm:ss (tz)`、ライトの配色、詳細画面とResourceLink、Getting Started（ナビの先頭、13画面）。**表示だけを変え、比較・閾値・保存は元の値。**
@@ -129,6 +126,9 @@ M12のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>
 
 ## 12. M15（エージェントに依存しない操作面・Codex・OpenCode）：（[ADR-0080](docs/dev/adr/0080-agent-neutral-operation.md)、[ADR-0082](docs/dev/adr/0082-agents-and-tiers-in-user-docs.md)、[設計20](docs/design/20-agent-interfaces.md)、[結果](docs/dev/report/m15-results.md)）
 状態の正本は`tasks/<ID>.yaml`（G06〜G15、T15）。**このファイルと`AGENTS.md`は`factory agents render`の生成物**（正本は`src/mlops_factory/agents/instructions/contract.md`）。hookのguardは`factory.guard/v1`（`src/mlops_factory/agents/guard.py`）で、loopの中と工場が起動したagentの中では知らないtoolと失敗を拒む。Codex・OpenCodeは今は段T0（助言）だけ。開発loopの`--agent`・`--isolation worktree`、brokerは`factory agents broker`（MCP）。**人の決定が要るもの**：Codexのprojectの信頼とcanaryの実行、Codexの実費の記録（台帳の`report:codex`は費用不明で有料の実行を拒む）、OpenCodeの導入、push。
+
+## 13. M16（quickのモデル族の記述子・torchのplugin・S3互換のObjectStore）：（[ADR-0083](docs/dev/adr/0083-plugin-project-environment.md)、[m16.md](docs/dev/plan/m16.md)、[結果](docs/dev/report/m16-results.md)）
+状態の正本は`tasks/<ID>.yaml`（V05〜V07、T16）。quickのモデル族は`src/mlops_factory/quick/families.py`の記述子で、族を足すのは記述子を足すこと（今の族の結果は元のcommitと比べて変わらない）。torchの族`torch_mlp`はplugin（`plugins/torch_tabular/`）で、`environment = "project"`のpluginは本体の固定済みの依存を既定のpathに持つが、工場のpackageを読めないことは強制ではない（人の許可一覧の承認が制御）。本当の許可一覧は空で、登録は人が行う。S3互換のObjectStoreは`src/mlops_factory/adapters/s3/`（SDKなし・標準libraryのSigV4、composition rootの設定で選ぶ。既定はlocal）で、実接続は未確認。**人の決定が要るもの**：torchのpluginの許可一覧への登録、S3の実接続の試験（`network`）と資格情報、push。
 <!-- end -->
 <!-- for: agents_md -->
 ## 7. エージェントごとの注意（AGENTS.md：OpenAI Codex・OpenCode向け）
