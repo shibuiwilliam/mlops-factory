@@ -5,7 +5,7 @@ title: 英語版の置き場・鮮度の検査・翻訳の規則
 milestone: M18
 depends_on:
 - H16
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -39,5 +39,7 @@ budget:
 protected_digests: {}
 notes:
 - 2026-11-30に定義（ADR-0081）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：英語版の先頭に`translation-of`（または`derived-from`）と元のsha256を置き、`scripts/dev/doc_i18n.py status`が新しい・古い・問題を一覧にする（`--strict`は公開の前の確認で古いものも失敗にする）。元のcode
+  block・inline code・URLは一字一句同じであることを検査する。anchor（`#…`）は検査しない。依頼者の指示（速く完了させる）で独立レビューは省いた
 evidence_refs:
 - tasks/evidence/K16.json

@@ -65,8 +65,11 @@ def test_s1_pyproject_declares_tabular_group_in_default_groups() -> None:
 
 def test_s1_lock_pins_both_libraries_for_arm64_and_x86_64_macos() -> None:
     environments = PYPROJECT["tool"]["uv"]["environments"]
-    assert len(environments) == 2
-    assert LOCK["supported-markers"] == [ARM, INTEL]
+    # the two Macs, and since V09 (M17, the user's decision of 2026-12-05) Linux arm64 for the container image
+    linux = "sys_platform == 'linux' and platform_machine == 'aarch64'"
+    assert len(environments) == 3 and linux in environments
+    assert LOCK["supported-markers"][:2] == [ARM, INTEL]
+    assert LOCK["supported-markers"][2:] == ["platform_machine == 'aarch64' and sys_platform == 'linux'"]
     for library in ("xgboost", "lightgbm"):
         package = _lock_package(library)
         wheels = [w["url"].rsplit("/", 1)[-1] for w in package["wheels"]]

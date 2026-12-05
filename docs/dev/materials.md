@@ -17,6 +17,9 @@
 | パス | 説明 |
 |---|---|
 | `README.md` | 利用者向けREADME（MLOps Factoryを使ってML開発をする人の入口） |
+| `README.en.md` | READMEの英語版（K17。正本は日本語。scripts/dev/doc_i18n.pyが鮮度を検査） |
+| `docs/en/user/**` | 利用者向けの手順書の英語版（K18） |
+| `docs/en/MLOPS_FACTORY.md` | 利用者向けの全体像の英語版（K17） |
 | `MLOPS_FACTORY.md` | 利用者向けの全体像（ML・MLOps開発の流れ、自動と人の決定、各段階の証拠、できないこと） |
 | `docs/user/**` | ケース別手順書・運用のrunbook・Data Card |
 | `scripts/user/**` | 利用の補助（合成の入力を作る） |
@@ -25,6 +28,7 @@
 
 | パス | 説明 |
 |---|---|
+| `docs/en/*.md` | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・CONTRIBUTING。K20） |
 | `CLAUDE.md` | 開発の入口（Claude Codeがルートから読む契約。factory agents renderの生成物：G11） |
 | `AGENTS.md` | OpenAI Codex・OpenCodeがルートから読む契約（CLAUDE.mdと同じ正本からfactory agents renderで生成：G11） |
 | `DEVELOPMENT.md` | 開発者向けREADME（開発の進め方・構成・守るもの） |
@@ -49,6 +53,9 @@
 
 | パス | 説明 |
 |---|---|
+| `docs/en/design/**` | 設計文書の英語版（K19） |
+| `docs/en/README.md` | 英語版の置き場・鮮度・対訳表の規則（K16） |
+| `docs/en/docs-map.md` | docs/README.mdの英語版（K18） |
 | `src/mlops_factory/harness/claude_adapter.py` | 製品の実験loopも使うClaude起動の基盤（保護path配下のため動かさない） |
 | `src/mlops_factory/loops/__init__.py` | loopsパッケージ（製品のloopが親packageとして読む） |
 | `src/mlops_factory/loops/refusals.py` | loopがClaudeのsession内で動かない規則（製品loopと開発loopが共有） |

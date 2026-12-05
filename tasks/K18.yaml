@@ -5,7 +5,7 @@ title: 利用者向けの手順書とrunbookの英語版
 milestone: M18
 depends_on:
 - K17
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -38,5 +38,6 @@ budget:
 protected_digests: {}
 notes:
 - 2026-11-30に定義（ADR-0081）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：英語版の`開発者向け`の印は`for developers`（大文字小文字を区別しない）として、K08と材料の検査で受け入れる。`docs/user/guides/cases/fraud.md`の閉じていないbacktickを直した（元の文書の誤り）
 evidence_refs:
 - tasks/evidence/K18.json

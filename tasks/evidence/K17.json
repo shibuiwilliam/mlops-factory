@@ -1,0 +1,72 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K17",
+  "kind": "verify",
+  "task_spec_digest": "sha256:a13b29f352c470fbe8ae9beea1b5f52a54a1e20b868aa6a54af026f257b47d60",
+  "source_digest": "sha256:cb20dcbd9b8e588f0819eb7e9aadbeaafd31f1711165008270fd4eaee778d8c1",
+  "verified_digest": "sha256:80ca93b7e574d2f4b2f174cc133ba97fa9cbfcb50c02260f0a716c84c1c1cad8",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:e4dd2db191a65331dc4a03bb8a724486cfce4db742d6c8022b4730fad621c117",
+  "git_head": "000257aaa4ccf8aa3dd88c683f3679f8b04bcee6",
+  "git_dirty": true,
+  "started_at": "2026-12-05T09:26:54.869796Z",
+  "ended_at": "2026-12-05T09:26:56.449513Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k17_english_entry_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpb18y6gmt/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.028,
+      "log_ref": ".factory/evidence/K17/logs/20261205T092654869796-4697f516-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K17-S1",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K16": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 1.324,
+    "cpu_seconds": 1.996,
+    "tests": 2.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k17_english_entry_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_k17_english_entry_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K17/verify-20261205T092656449513Z-fbf51f28.json",
+  "bookkeeping_changed_after_verify": []
+}

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OLD_DOC_DIRS = ("adr", "plan", "handoff", "report", "guides", "runbooks", "cards")
 ROOT_FILES_ALLOWED = {
     "README.md",
+    "README.en.md",  # K17: the English edition of the README (user)
     "CLAUDE.md",
     "opencode.json",  # G13: OpenCode's project settings (sharing off; generated)
     "AGENTS.md",  # G11: OpenAI Codex and OpenCode read it (generated with CLAUDE.md from one source)
@@ -60,14 +61,20 @@ LOCAL_DIRS = {
 }
 OLD_REF = re.compile(r"(?<![\w.\-])docs/(adr|plan|handoff|report|cards|guides|runbooks)(?![\w\-])")
 # these two discuss the old locations on purpose (the move table)
-OLD_REF_EXEMPT = {"docs/dev/plan/m6.md", "docs/dev/adr/0066-separate-dev-and-user-materials.md"}
+# docs/en/DEVELOPMENT.md is the English edition of the root DEVELOPMENT.md (not scanned here); its
+# `REPORT.md` line links to docs/dev/research/ right before the name (K20)
+OLD_REF_EXEMPT = {
+    "docs/dev/plan/m6.md",
+    "docs/dev/adr/0066-separate-dev-and-user-materials.md",
+    "docs/en/DEVELOPMENT.md",
+}
 THIS_FILE = "tests/unit/test_docs_layout.py"
 
 
 def test_docs_top_level_is_split() -> None:
     children = {p.name for p in (ROOT / "docs").iterdir() if p.name != ".DS_Store"}
     assert {"design", "user", "dev"} <= children, children
-    assert children <= {"README.md", "design", "user", "dev"}, f"unexpected under docs/: {children}"
+    assert children <= {"README.md", "design", "user", "dev", "en"}, f"unexpected under docs/: {children}"
     assert {p.name for p in (ROOT / "docs/user").iterdir()} >= {"guides", "runbooks", "cards"}
     assert {p.name for p in (ROOT / "docs/dev").iterdir() if p.is_dir()} >= {
         "plan",

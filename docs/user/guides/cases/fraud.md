@@ -42,7 +42,7 @@ make smoke CASE=fraud
 
 > 型：`fraud` の基準（`baseline`）と比較モデル（`hgb`）を `factory pipeline run --case fraud` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価は実行しないこと（人が行います）。受入は 1 要求 2 候補までなので、やり直しはしないこと。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。
 
-**実験ループは使えません。** `factory experiment run fraud` は、dev での比較がまだ無いため `case_not_supported`（終了 64）で拒否されます。調整できるパラメータ候補は ``train.hgb.class_weight`・`train.logreg.class_weight`（実装済みの値は `balanced` のみ）` です。変更を試すときは、`pipelines/fraud/params.yaml` の値を人が決めるか、対話セッションで Claude Code に**変更案と理由**を出させ、人が採否を決めてください（評価基準や契約は変えない）。
+**実験ループは使えません。** `factory experiment run fraud` は、dev での比較がまだ無いため `case_not_supported`（終了 64）で拒否されます。調整できるパラメータ候補は `train.hgb.class_weight`・`train.logreg.class_weight`（実装済みの値は `balanced` のみ）です。変更を試すときは、`pipelines/fraud/params.yaml` の値を人が決めるか、対話セッションで Claude Code に**変更案と理由**を出させ、人が採否を決めてください（評価基準や契約は変えない）。
 
 ## 3. 学習・候補固定・評価
 

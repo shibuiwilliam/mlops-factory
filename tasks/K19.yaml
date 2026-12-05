@@ -8,7 +8,7 @@ depends_on:
 - G15
 - V06
 - V07
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -39,5 +39,6 @@ budget:
 protected_digests: {}
 notes:
 - 2026-11-30に定義（ADR-0081）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：設計文書20件の英語版。見出しの数と順を元と比べて縛る
 evidence_refs:
 - tasks/evidence/K19.json

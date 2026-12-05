@@ -5,7 +5,7 @@ title: 利用者の入口の英語版（README・getting-started・全体像）
 milestone: M18
 depends_on:
 - K16
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -40,5 +40,6 @@ protected_digests: {}
 notes:
 - '`README.md`に英語版への案内を1行足す必要がある場合は、主セッションが行う'
 - 2026-11-30に定義（ADR-0081）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+- 2026-12-05：`README.md`の先頭に英語版への1行を足した（主session）。英語の文章の確認は人が行う
 evidence_refs:
 - tasks/evidence/K17.json

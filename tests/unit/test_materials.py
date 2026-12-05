@@ -18,6 +18,12 @@ PLAIN = re.compile(r"docs/dev/[\w./\-]*")
 # a user document may point at these development documents as supplementary reading (rationale and results)
 USER_MAY_LINK = ("docs/dev/adr/", "docs/dev/report/")
 DEV_MARK = "開発者向け"
+# the same marker in the English editions (K16-K18: README.en.md, docs/en/**), matched case-insensitively
+DEV_MARK_EN = "for developers"
+
+
+def _marked(line: str) -> bool:
+    return DEV_MARK in line or DEV_MARK_EN in line.lower()
 
 
 def _files() -> list[str]:
@@ -79,11 +85,11 @@ def test_user_docs_do_not_depend_on_dev_docs() -> None:
                 resolved = (ROOT / rel).parent.joinpath(target).resolve().relative_to(ROOT).as_posix()
                 if MAP.category_of(resolved) != "dev" and MAP.category_of(resolved + "/_") != "dev":
                     continue
-                if f"{resolved}/".startswith(USER_MAY_LINK) or DEV_MARK in line:
+                if f"{resolved}/".startswith(USER_MAY_LINK) or _marked(line):
                     continue
                 offenders.append(f"{rel}:{n} -> {resolved}")
             for ref in PLAIN.findall(line):
-                if f"{ref}/".startswith(USER_MAY_LINK) or DEV_MARK in line or ref == "docs/dev/":
+                if f"{ref}/".startswith(USER_MAY_LINK) or _marked(line) or ref == "docs/dev/":
                     continue
                 offenders.append(f"{rel}:{n} (text) -> {ref}")
     assert not offenders, (

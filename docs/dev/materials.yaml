@@ -12,6 +12,13 @@ categories:
 rules:
   # ---- user
   - {path: README.md, category: user, note: 利用者向けREADME（MLOps Factoryを使ってML開発をする人の入口）}
+  - {path: README.en.md, category: user, note: READMEの英語版（K17。正本は日本語。scripts/dev/doc_i18n.pyが鮮度を検査）}
+  - {path: "docs/en/user/**", category: user, note: 利用者向けの手順書の英語版（K18）}
+  - {path: docs/en/MLOPS_FACTORY.md, category: user, note: 利用者向けの全体像の英語版（K17）}
+  - {path: "docs/en/design/**", category: shared, note: 設計文書の英語版（K19）}
+  - {path: docs/en/README.md, category: shared, note: 英語版の置き場・鮮度・対訳表の規則（K16）}
+  - {path: docs/en/docs-map.md, category: shared, note: docs/README.mdの英語版（K18）}
+  - {path: "docs/en/*.md", category: dev, note: 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・CONTRIBUTING。K20）}
   - {path: MLOPS_FACTORY.md, category: user, note: 利用者向けの全体像（ML・MLOps開発の流れ、自動と人の決定、各段階の証拠、できないこと）}
   - {path: "docs/user/**", category: user, note: ケース別手順書・運用のrunbook・Data Card}
   - {path: "scripts/user/**", category: user, note: 利用の補助（合成の入力を作る）}

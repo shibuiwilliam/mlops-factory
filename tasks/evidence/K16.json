@@ -1,0 +1,72 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K16",
+  "kind": "verify",
+  "task_spec_digest": "sha256:5c82cad74b8b1b284394c29f89706c4f857ecccf602fdc8e3e2fba9365ce1316",
+  "source_digest": "sha256:e5234affa3e6d1782687a2e1f5cff99c9b252ee015e8e3ead5370ae8413b0593",
+  "verified_digest": "sha256:82061ab07590bd5f5b6f19171ba4123e69418c9f188fa28db4d81b4cb5e378b0",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:e4dd2db191a65331dc4a03bb8a724486cfce4db742d6c8022b4730fad621c117",
+  "git_head": "000257aaa4ccf8aa3dd88c683f3679f8b04bcee6",
+  "git_dirty": true,
+  "started_at": "2026-12-05T09:26:50.822087Z",
+  "ended_at": "2026-12-05T09:26:52.531189Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k16_doc_i18n.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp8nm_9pbe/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.099,
+      "log_ref": ".factory/evidence/K16/logs/20261205T092650822087-96a7ff10-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K16-S1",
+      "status": "pass",
+      "tests_matched": 9,
+      "tests_passed": 9,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H16": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 1.426,
+    "cpu_seconds": 2.283,
+    "tests": 9.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k16_doc_i18n.py"
+      ],
+      "run": [
+        "tests/unit/test_k16_doc_i18n.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K16/verify-20261205T092652531189Z-08e37e7a.json",
+  "bookkeeping_changed_after_verify": []
+}

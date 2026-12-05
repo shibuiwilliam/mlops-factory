@@ -1,0 +1,75 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K20",
+  "kind": "verify",
+  "task_spec_digest": "sha256:8ebc78e64c32e00f4ce82a9b6235f690a7949b1a5f973c62d67c63c9cdaf6b80",
+  "source_digest": "sha256:6508e49475b252acaf14b1c91de1e5246b69c658b23bd10add4765a0c095e73d",
+  "verified_digest": "sha256:8019891e9a6569dd6b627b7f97a5116eb2310e60148194964fc699b4b940374b",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:e4dd2db191a65331dc4a03bb8a724486cfce4db742d6c8022b4730fad621c117",
+  "git_head": "000257aaa4ccf8aa3dd88c683f3679f8b04bcee6",
+  "git_dirty": true,
+  "started_at": "2026-12-05T09:27:07.900147Z",
+  "ended_at": "2026-12-05T09:27:09.737526Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k20_english_developer_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpg4fa117v/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.171,
+      "log_ref": ".factory/evidence/K20/logs/20261205T092707900147-87213a95-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K20-S1",
+      "status": "pass",
+      "tests_matched": 2,
+      "tests_passed": 2,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K16": "done",
+    "G15": "done",
+    "V06": "done",
+    "V07": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 1.529,
+    "cpu_seconds": 2.415,
+    "tests": 2.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k20_english_developer_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_k20_english_developer_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K20/verify-20261205T092709737526Z-a6e29961.json",
+  "bookkeeping_changed_after_verify": []
+}
