@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import fnmatch
 import io
 import json
 import os
 import shutil
+import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from pathlib import Path, PurePosixPath
+from typing import Any, cast, get_args
 
 import yaml
 
 from mlops_factory.canonical import digest_bytes, digest_file, digest_json
+from mlops_factory.contracts.base import CaseId
 from mlops_factory.contracts.case_descriptors import REGISTRY
 from mlops_factory.contracts.manifests import DataManifest, FileEntry, SourceRef
 from mlops_factory.data import fraud_generator as fg
@@ -98,55 +101,157 @@ def materialize_fraud(root: Path, profile: str) -> tuple[DataManifest, str]:
     return man, "generated"
 
 
-def fetch_model(root: Path, model_id: str, *, offline: bool = False) -> tuple[DataManifest, str]:
+# the only host the hub client may use (passed to the client, not set in the environment) (D04)
+HF_ENDPOINT = "https://huggingface.co"
+HF_METADATA_DIR = ".cache"  # the hub client's per-download bookkeeping; never part of a published tree
+
+
+def model_case(model_id: str, spec: dict[str, Any]) -> CaseId:
+    """The case a pinned model belongs to: `case` in its models.yaml entry, else the one case whose descriptor
+    lists `model:<id>`. An unknown or ambiguous model is an error; the case is never guessed from the name."""
+    declared = spec.get("case")
+    owners = [c for c, items in CASE_ASSETS.items() if f"model:{model_id}" in items]
+    if declared is not None:
+        if declared not in get_args(CaseId) or (owners and declared not in owners):
+            raise FetchError(f"{model_id}: case {declared!r} is not a case that uses this model")
+        return cast(CaseId, declared)
+    if len(owners) != 1 or owners[0] not in get_args(CaseId):
+        raise FetchError(f"{model_id}: cannot tell which case uses this model (found {owners})")
+    return cast(CaseId, owners[0])
+
+
+def _default_downloader(**kwargs: Any) -> Any:
+    from huggingface_hub import snapshot_download
+
+    return snapshot_download(**kwargs)
+
+
+def _manifest_revision(man: DataManifest) -> str | None:
+    for note in man.notes:
+        if note.startswith("revision "):
+            return note.removeprefix("revision ").strip()
+    return None
+
+
+def _matches_spec(man: DataManifest, spec: dict[str, Any]) -> bool:
+    """Whether the stored manifest describes the version models.yaml names now: the same repo and commit, and
+    every file the entry asks for (and nothing it does not)."""
+    if _manifest_revision(man) != spec["revision"]:
+        return False
+    if man.source.url != f"https://huggingface.co/{spec['repo_id']}/tree/{spec['revision']}":
+        return False
+    patterns = list(spec["allow_patterns"])
+    have = {f.path for f in man.files}
+    wanted_exact = {p for p in patterns if not any(c in p for c in "*?[")}
+    return wanted_exact <= have and all(any(fnmatch.fnmatchcase(h, p) for p in patterns) for h in have)
+
+
+def _safe_rel(rel: str) -> PurePosixPath:
+    """A relative path inside a model directory: no empty, absolute, `.` or `..` parts."""
+    parts = rel.split("/")  # not PurePosixPath.parts: that silently drops "." and empty parts
+    if any(part in ("", ".", "..") for part in parts) or "\\" in rel or parts[0] == HF_METADATA_DIR:
+        raise FetchError(f"unsafe file path in a model manifest: {rel!r}")
+    return PurePosixPath(rel)
+
+
+def _tree(base: Path, what: str) -> dict[str, Path]:
+    """Every file under `base` (relative posix path -> path), without the hub client's metadata directory.
+    A symlink, a special file or a forbidden weight/code suffix is refused: the tree must be plain files."""
+    out: dict[str, Path] = {}
+    for p in sorted(base.rglob("*")):
+        rel = p.relative_to(base)
+        if rel.parts[0] == HF_METADATA_DIR:
+            if p == base / HF_METADATA_DIR and (p.is_symlink() or not p.is_dir()):
+                raise FetchError(f"{what}: {HF_METADATA_DIR} is not a plain directory")
+            if p.is_symlink():
+                raise FetchError(f"{what}: {rel.as_posix()} is a symlink")
+            continue
+        if p.is_symlink():
+            raise FetchError(f"{what}: {rel.as_posix()} is a symlink")
+        if p.is_dir():
+            continue
+        if not p.is_file():
+            raise FetchError(f"{what}: {rel.as_posix()} is not a regular file")
+        if p.name.endswith(FORBIDDEN_WEIGHT_SUFFIXES):
+            raise FetchError(f"{what}: refused non-safetensors file {rel.as_posix()}")
+        out[rel.as_posix()] = p
+    return out
+
+
+def fetch_model(
+    root: Path,
+    model_id: str,
+    *,
+    offline: bool = False,
+    downloader: Callable[..., Any] | None = None,
+) -> tuple[DataManifest, str]:
+    """Fetch one pinned public model. A local copy counts as fetched only if it matches the version in
+    models.yaml, the digests in the lock and its manifest's file list exactly; anything else in the
+    directory, or a file that differs from the lock, is refused. The download is anonymous (`token=False`,
+    so neither an environment token nor a token file nor netrc credentials are sent) and names its endpoint
+    itself. `downloader` replaces `huggingface_hub.snapshot_download` (tests)."""
     paths = FactoryPaths(root).ensure()
     spec = yaml.safe_load((root / "assets/models.yaml").read_text())["models"][model_id]
+    case = model_case(model_id, spec)
     asset = f"model-{model_id.lower()}"
     local = paths.models / model_id
-    cached = _verify_model(paths, asset, local)
+    lock = load_lock(root)
+    cached = _verify_model(paths, asset, local, spec, lock)
     if cached is not None:
         return cached, "cached"
     if offline:
-        raise FetchError(f"{model_id}: no verified local copy and offline mode is on")
+        raise FetchError(
+            f"{model_id}: no verified local copy of revision {spec['revision']} and offline mode is on"
+        )
     os.environ["HF_HOME"] = str(paths.hf_home)
-    os.environ["HF_ENDPOINT"] = "https://huggingface.co"  # the only host the hub client may use
-    from huggingface_hub import snapshot_download
 
-    # review fix #12: download into a staging dir, check file types and pins, then publish
-    staging = paths.models / f".incoming-{model_id}"
-    shutil.rmtree(staging, ignore_errors=True)
-    snapshot_download(
-        repo_id=spec["repo_id"],
-        revision=spec["revision"],
-        allow_patterns=spec["allow_patterns"],
-        local_dir=staging,
-    )
-    files = sorted(
-        p for p in staging.rglob("*") if p.is_file() and ".cache" not in p.relative_to(staging).parts
-    )
-    bad = [p.name for p in files if p.name.endswith(FORBIDDEN_WEIGHT_SUFFIXES)]
-    if bad:
+    # review fix #12: download into a staging dir, check file types and pins, then publish. The directory is
+    # unique to this call, so two fetches never write into the same one.
+    staging = Path(tempfile.mkdtemp(prefix=f".incoming-{model_id}-", dir=paths.models))
+    try:
+        download = downloader or _default_downloader
+        download(
+            repo_id=spec["repo_id"],
+            revision=spec["revision"],
+            allow_patterns=spec["allow_patterns"],
+            local_dir=staging,
+            token=False,  # an anonymous request, whatever the environment, the token file or netrc holds
+            endpoint=HF_ENDPOINT,
+        )
+        shutil.rmtree(
+            staging / HF_METADATA_DIR, ignore_errors=True
+        )  # the published tree is the manifest's files
+        files = _tree(staging, f"{model_id}")
+        entries = []
+        new_pins: dict[str, str] = {}
+        for rel, p in files.items():
+            _safe_rel(rel)
+            digest = digest_file(p)
+            key = f"{asset}/{rel}"
+            if lock["files"].get(key) not in (None, digest):
+                raise FetchError(
+                    f"{key}: digest differs from the pinned value in the lock "
+                    f"(models.yaml revision {spec['revision']}); a new version needs a reviewed lock update"
+                )
+            new_pins[key] = digest
+            entries.append(FileEntry(path=rel, digest=digest, bytes=p.stat().st_size))
+        # the files must still be what was checked: re-hash them right before they are published
+        if _tree(staging, f"{model_id}").keys() != files.keys() or any(
+            digest_file(files[e.path]) != e.digest for e in entries
+        ):
+            raise FetchError(f"{model_id}: the downloaded files changed while they were being checked")
+        lock["files"].update(new_pins)
+        shutil.rmtree(local, ignore_errors=True)
+        os.replace(staging, local)
+    except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
-        raise FetchError(f"{model_id}: refused non-safetensors files {bad}")
-    lock = load_lock(root)
-    entries = []
-    for p in files:
-        rel = p.relative_to(staging).as_posix()
-        digest = digest_file(p)
-        key = f"{asset}/{rel}"
-        if lock["files"].get(key) not in (None, digest):
-            shutil.rmtree(staging, ignore_errors=True)
-            raise FetchError(f"{key}: digest differs from the pinned value")
-        lock["files"][key] = digest
-        entries.append(FileEntry(path=rel, digest=digest, bytes=p.stat().st_size))
-    shutil.rmtree(local, ignore_errors=True)
-    os.replace(staging, local)
+        raise
     now = datetime.now(UTC)
     man = DataManifest(
         schema_version="factory.manifest.data/v1",
         asset_id=asset,
         kind="raw",
-        case="vision" if "mobilenet" in model_id else "nlp",
+        case=case,
         source=SourceRef(
             url=f"https://huggingface.co/{spec['repo_id']}/tree/{spec['revision']}",
             publisher=spec["repo_id"].split("/")[0],
@@ -164,15 +269,55 @@ def fetch_model(root: Path, model_id: str, *, offline: bool = False) -> tuple[Da
     return man, "downloaded"
 
 
-def _verify_model(paths: FactoryPaths, asset: str, local: Path) -> DataManifest | None:
+def _verify_model(
+    paths: FactoryPaths, asset: str, local: Path, spec: dict[str, Any], lock: dict[str, Any]
+) -> DataManifest | None:
+    """The stored manifest if it is the version models.yaml names and the directory holds exactly the files it
+    lists, each matching both the manifest and the lock; None if there is nothing usable (missing, another
+    version, a file gone, no lock entry); FetchError if a present file, an extra file, a symlink or a
+    forbidden file, or the manifest, disagrees with the lock or the manifest."""
     mp = manifest_path(paths, asset)
     if not mp.exists():
         return None
-    man = DataManifest.model_validate_json(mp.read_text())
+    try:
+        man = DataManifest.model_validate_json(mp.read_text())
+    except ValueError as e:  # pydantic's ValidationError, or unreadable JSON
+        raise FetchError(
+            f"{asset}: the stored manifest is invalid ({type(e).__name__}); remove it to fetch again"
+        ) from e
     for f in man.files:
-        p = local / f.path
-        if not p.is_file() or digest_file(p) != f.digest:
+        _safe_rel(f.path)
+    if not _matches_spec(man, spec):
+        return None
+    pinned = lock["files"]
+    for f in man.files:
+        key = f"{asset}/{f.path}"
+        want = pinned.get(key)
+        if want is None:
             return None
+        if want != f.digest:
+            raise FetchError(f"{key}: manifest digest differs from the pinned value in the lock")
+    if not local.is_dir():
+        return None
+    if local.is_symlink():
+        raise FetchError(f"{local.name}: the model directory is a symlink")
+    present = _tree(local, local.name)
+    extra = sorted(set(present) - {f.path for f in man.files})
+    if extra:
+        raise FetchError(
+            f"{local.name}: files the manifest does not list: {extra}; "
+            "remove the model directory to fetch it again"
+        )
+    for f in man.files:
+        key = f"{asset}/{f.path}"
+        p = present.get(f.path)
+        if p is None:
+            return None
+        if digest_file(p) != pinned[key]:
+            raise FetchError(
+                f"{key}: local file differs from the pinned value in the lock; refusing to use it "
+                "(remove the model directory to fetch it again)"
+            )
     return man
 
 
