@@ -15,6 +15,10 @@ allowed_paths:
 - .claude/agents/factory-implementer.md
 - docs/dev/report/m23-results.md
 - tests/unit/test_h23_speed_docs.py
+- src/mlops_factory/agents/instructions/contract.md
+- src/mlops_factory/agents/instructions/generated.json
+- CLAUDE.md
+- AGENTS.md
 inputs:
 - docs/dev/adr/0089-parallel-verification-and-test-speed.md
 - docs/dev/runbooks/parallel-development.md

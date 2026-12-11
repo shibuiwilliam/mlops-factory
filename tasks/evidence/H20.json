@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H20",
+  "kind": "verify",
+  "task_spec_digest": "sha256:5db7e36153b00d439b0e7a0b2cd996e0b5321d13ca7273d1171c6edfbde5193b",
+  "source_digest": "sha256:d6314de12b0f42caee6c81966bb6f55dcef623f7694638d826430d85fd0f27fe",
+  "verified_digest": "sha256:d839e7bb6c51041e777f5461bc1d5b68781b6deed1da0bb38425df84fdf8b601",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:98d308aa045aca3cb28140e48ba7d34d7bec40408d59e898c117623c971c539b",
+  "git_head": "bb12ca1d1718f704b61de2e69821cdc14ff31156",
+  "git_dirty": false,
+  "started_at": "2026-12-11T13:05:21.708684Z",
+  "ended_at": "2026-12-11T13:05:30.283474Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_h20_flaky_rerun.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpsgex7bxd/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpsgex7bxd/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 7.889,
+      "log_ref": ".factory/evidence/H20/logs/20261211T130521708684-374cb8f4-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H20-S1",
+      "status": "pass",
+      "tests_matched": 42,
+      "tests_passed": 42,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H20-S2",
+      "status": "pass",
+      "tests_matched": 42,
+      "tests_passed": 42,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H19": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 8.319,
+    "cpu_seconds": 25.48,
+    "tests": 42.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_h20_flaky_rerun.py"
+      ],
+      "run": [
+        "tests/unit/test_h20_flaky_rerun.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H20/verify-20261211T130530283474Z-9b3c8758.json",
+  "verified_at_rev": "bb12ca1d1718f704b61de2e69821cdc14ff31156",
+  "bookkeeping_changed_after_verify": []
+}

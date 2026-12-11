@@ -43,10 +43,10 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 | 診断（setup前でも動く） | `make doctor PROFILE=lite` |
 | 高速検査（ネットワーク不要） | `make check` |
 | タスクの検証と証拠（そのタスクに関係するテストだけ） | `make verify TASK=W01` |
-| 全件の回帰検査（マイルストーンの終わりに回帰task `T0n`として単独で。feature taskの完了は待たない） | `make verify TASK=T02`（手元では`make test`） |
+| 全件の回帰検査（マイルストーンの終わりに回帰task `T0n`として単独で。feature taskの完了は待たない） | `factory verify T02 --lane`（手元では`make test`） |
 | タスク状態の一覧再生成 | `uv run factory task status --write` |
 
-**並列開発**（[ADR-0014](docs/dev/adr/0014-parallel-subagents.md)、[設計20](docs/design/20-agent-interfaces.md) §4）：並列の実装役（段T3）はClaude Codeのsubagentだけが使う。Codex・OpenCodeでは並列の実装役を起動しない（型つき操作のbroker（G15）とsubagentの識別が揃うまで）。`verify`/`done`は主担当が編集の止まった状態で1つずつ行う。
+**並列開発**（[ADR-0014](docs/dev/adr/0014-parallel-subagents.md)、[設計20](docs/design/20-agent-interfaces.md) §4）：並列の実装役（段T3）はClaude Codeのsubagentだけが使う。Codex・OpenCodeでは並列の実装役を起動しない（型つき操作のbroker（G15）とsubagentの識別が揃うまで）。`verify`/`done`は主担当が行う（commitした版を検証レーンで）。
 
 検査の階層は`tests/{unit,property}`（fast）→`tests/integration`（process）→`tests/scenarios`（故障注入）→`tests/security`。タスクのverifyは受入シナリオとタスク自身のtest fileだけを実行し、全件は回帰taskで行う（[ADR-0033](docs/dev/adr/0033-task-scoped-verification.md)）。実ネットワークは`network`、実agentは`real_claude`・`real_codex`・`real_opencode` markerで明示し、通常の検査に含めない。
 

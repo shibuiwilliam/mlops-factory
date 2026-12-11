@@ -43,10 +43,10 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 | 診断（setup前でも動く） | `make doctor PROFILE=lite` |
 | 高速検査（ネットワーク不要） | `make check` |
 | タスクの検証と証拠（そのタスクに関係するテストだけ） | `make verify TASK=W01` |
-| 全件の回帰検査（マイルストーンの終わりに回帰task `T0n`として単独で。feature taskの完了は待たない） | `make verify TASK=T02`（手元では`make test`） |
+| 全件の回帰検査（マイルストーンの終わりに回帰task `T0n`として単独で。feature taskの完了は待たない） | `factory verify T02 --lane`（手元では`make test`） |
 | タスク状態の一覧再生成 | `uv run factory task status --write` |
 
-**並列開発**（[ADR-0014](docs/dev/adr/0014-parallel-subagents.md)、[runbook](docs/dev/runbooks/parallel-development.md)）：`uv run factory task plan`で依存と`allowed_paths`が衝突しないbatchを作り、taskごとに実装役サブエージェント（`.claude/agents/factory-implementer.md`）を並列に起動する。実装役は最初に`factory task claim <ID>`し、hookがその範囲外と共有ファイル（task定義・CLI・lock・契約・interface）への書込み、`verify`/`done`を拒否する。共有ファイルの統合と`verify`→`done`は主セッションが編集の止まった状態で1つずつ行う。
+**並列開発**（[ADR-0014](docs/dev/adr/0014-parallel-subagents.md)、[runbook](docs/dev/runbooks/parallel-development.md)）：`uv run factory task plan`で依存と`allowed_paths`が衝突しないbatchを作り、taskごとに実装役サブエージェント（`.claude/agents/factory-implementer.md`）を並列に起動する。実装役は最初に`factory task claim <ID>`し、hookがその範囲外と共有ファイル（task定義・CLI・lock・契約・interface）への書込み、`verify`/`done`を拒否する。主セッションは共有ファイルを統合し、taskごとにcommitして検証レーン（`factory verify <ID> --lane`→`factory task done <ID> --at <rev>`。本体は編集を続けられる。[ADR-0089](docs/dev/adr/0089-parallel-verification-and-test-speed.md)）で完了する。編集中の確認は`make test-changed`（検証ではない）。
 
 検査の階層は`tests/{unit,property}`（fast）→`tests/integration`（process）→`tests/scenarios`（故障注入）→`tests/security`。タスクのverifyは受入シナリオとタスク自身のtest fileだけを実行し、全件は回帰taskで行う（[ADR-0033](docs/dev/adr/0033-task-scoped-verification.md)）。実ネットワークは`network`、実agentは`real_claude`・`real_codex`・`real_opencode` markerで明示し、通常の検査に含めない。
 

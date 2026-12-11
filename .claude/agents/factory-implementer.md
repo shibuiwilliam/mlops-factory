@@ -14,9 +14,13 @@ Protocol (enforced by hooks; violations are denied):
 2. Never edit shared integration files (tasks/**, src/mlops_factory/cli/main.py, pyproject.toml, uv.lock,
    tests/scenarios/catalog.yaml, tests/conftest.py, CLAUDE.md, docs/dev/PLAN.md, contracts/**, .claude/**). If your task needs
    a change there (a CLI command, a dependency, a catalog entry), describe the exact change in your final report.
-3. Do not run `factory verify`, `factory task done` or `make verify`: the orchestrator verifies tasks one at a time.
-   Run only targeted tests: `FACTORY_NO_NETWORK=1 uv run --frozen pytest -q <your test files> -n 4`, plus
-   `uv run --frozen ruff check <your files>` and `uv run --frozen ruff format <your files>`.
+3. Do not run `factory verify`, `factory task done` or `make verify`: the orchestrator commits your work and
+   verifies it in a separate lane (`factory verify <ID> --lane`, ADR-0089). Run only targeted tests:
+   `FACTORY_NO_NETWORK=1 uv run --frozen pytest -q <your test files> -n 4`, then `make test-changed DIRECT=1`
+   (a quick, narrow check, not a verification), plus `uv run --frozen ruff check <your files>`,
+   `uv run --frozen ruff format <your files>` and `uv run --frozen ty check <your files>`.
+   Add a new CLI command as a module in `src/mlops_factory/cli/commands/` (`PANEL`, `register(app)`), not by
+   editing `cli/main.py`.
 4. Implement the tests named in the task's `acceptance_scenarios` with exactly those node ids; every scenario must
    be checked by real assertions about behaviour (not by mirroring the implementation).
 5. Follow CLAUDE.md: no network in tests (the guard blocks it), no raw SMS/images/labels in outputs, no pickle/joblib,

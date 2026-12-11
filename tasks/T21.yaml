@@ -39,7 +39,8 @@ verify_commands:
   kind: pytest
   args:
   - -n
-  - '8'
+  - auto
+  - --maxprocesses=14
   - tests
 - name: factory check (static)
   kind: factory
@@ -54,6 +55,6 @@ budget:
   max_llm_usd_estimated: 0.0
 protected_digests: {}
 notes:
-- 編集が止まった状態で、負荷の低いときに、caffeinateの下で単独で実行する（ADR-0064・ADR-0075。回帰taskの共通期限は3600秒）
+- M23以降は`factory verify <ID> --lane`でcommit済みの版を検証し`done --at`で記録する。本体の編集は止めなくてよい。負荷の低いときに、caffeinateの下で実行する（ADR-0089。回帰taskの共通期限は3600秒）
 - 2026-12-11に定義（ADR-0087）。状態の正本はこのファイル。計画であり、実装済みを主張しない
 evidence_refs: []
