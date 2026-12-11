@@ -2151,5 +2151,15 @@
       "doc": "docs/design/17-management-console.md",
       "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
     }
+  },
+  "metric.running_count": {
+    "term": "running_count",
+    "meaning": "記録上、実行中の項目の数（実行状況の欄）。",
+    "reading": "読めない出所があるとき、出所の読む範囲を打ち切ったとき、またはいずれかの項目のleaseや期限が切れているときは未測定で、0とは示さない。期限切れの項目は、ほかに実行中の項目があっても別に並べ、実行中に数えない。",
+    "caution": "記録に基づく数で、動いているprocessやTemporalへの問い合わせの結果ではない。ProjectやModelでは絞らない。",
+    "source": {
+      "doc": "docs/design/17-management-console.md",
+      "heading": "8.7 Activity（`/activity`）＋ Overview の追加"
+    }
   }
 }

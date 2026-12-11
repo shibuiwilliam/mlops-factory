@@ -209,7 +209,7 @@ def test_the_client_sends_the_selection_exactly_on_the_routes_that_take_it() -> 
             continue
         carries = "scopeParams(" in calls[path]
         # the kill switch is global and is read WITHOUT a selection (one flag, shared by the banner)
-        expected = kind in {"scoped", "global"} and path != "/api/kill-switch"
+        expected = kind in {"scoped", "global"} and path not in {"/api/kill-switch", "/api/activity/now"}
         assert carries == expected, f"{path} ({kind}): carries the selection = {carries}"
 
 
@@ -218,7 +218,7 @@ def test_every_scoped_query_has_the_selection_in_its_key_and_the_kill_switch_has
     hooks = re.findall(r"export function (use\w+)\(([^)]*)\)[^{]*\{(.*?)\n\}", text, re.DOTALL)
     assert len(hooks) >= 20
     for name, _args, body in hooks:
-        if name in {"useKillSwitch", "useCandidate"}:
+        if name in {"useKillSwitch", "useCandidate", "useActivityNow"}:
             assert "scope" not in body.lower(), name
             continue
         assert "useScopeQuery()" in body, f"{name} does not read the selection"

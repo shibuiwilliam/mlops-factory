@@ -41,7 +41,7 @@ const choose = (select: HTMLSelectElement, value: string) => {
   fireEvent.change(select, { target: { value } });
 };
 const optionsOf = (select: HTMLSelectElement) => [...select.options].map((o) => o.textContent);
-const scopedCalls = (calls: { url: string }[]) => calls.filter((c) => c.url.startsWith("/api/") && !/^\/api\/(me|csrf|health|kill-switch)/.test(c.url));
+const scopedCalls = (calls: { url: string }[]) => calls.filter((c) => c.url.startsWith("/api/") && !/^\/api\/(me|csrf|health|kill-switch|activity\/now)/.test(c.url));
 
 describe("the Project and Model selector", () => {
   it("is at the top of every page: before the view, with labelled selects, a first option All projects and the six cases", () => {

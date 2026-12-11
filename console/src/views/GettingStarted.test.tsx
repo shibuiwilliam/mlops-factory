@@ -223,8 +223,8 @@ describe("Getting Started: reachable and complete (Y19-S1)", () => {
     const { calls } = await open();
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(calls.every((c) => c.method === "GET")).toBe(true);
-    // only the layout's reads: who operates, and the kill switch (no list, no detail, no operation)
-    for (const c of calls) expect(["/api/me", "/api/kill-switch"], c.url).toContain(c.url.split("?")[0]);
+    // only the layout's reads: who operates, the kill switch and what is running now (no list, no detail, no operation)
+    for (const c of calls) expect(["/api/me", "/api/kill-switch", "/api/activity/now"], c.url).toContain(c.url.split("?")[0]);
   });
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router";
 import { useMe } from "./api/me";
+import { ActivityPane } from "./components/ActivityPane";
 import { ChipAnnouncer, InfoChip } from "./components/InfoChip";
 import { KillSwitchBanner } from "./components/KillSwitchBanner";
 import { OperationsBar } from "./components/OperationsBar";
@@ -52,6 +53,7 @@ export function App() {
         <OperationsBar me={me} />
         <KillSwitchBanner />
       </div>
+      <ActivityPane />
       <FirstVisitBanner
         onClosed={() => {
           main.current?.focus();

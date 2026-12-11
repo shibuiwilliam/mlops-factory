@@ -1264,5 +1264,11 @@
     "meaning": "The number of experiments the MLflow store records.",
     "reading": "The same as the total of the Tracking list. Not measured, with the reason, when the store is not there or cannot be read.",
     "caution": "It includes deleted experiments and the default one."
+  },
+  "metric.running_count": {
+    "term": "running_count",
+    "meaning": "The number of items recorded as running (the run status pane).",
+    "reading": "Not measured, and never shown as 0, when a source cannot be read, when a source window was cut, or when any item's lease or deadline has expired. Such stale items are listed apart even when other items are running, and are not counted as running.",
+    "caution": "It is a count of records, not the result of looking at live processes or of asking Temporal. Not narrowed by Project or Model."
   }
 }

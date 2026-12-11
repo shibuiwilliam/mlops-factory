@@ -288,3 +288,9 @@ nav.breadcrumbs a { display: inline; padding: 0; }
 .glossary-results p { margin: 0.25rem 0; }
 .glossary-results summary { cursor: pointer; color: var(--link); }
 [data-testid="glossary-lookup"] input { font: inherit; padding: 0.2rem 0.4rem; min-width: 16rem; }
+.activity-pane { margin: 0.5rem 1rem; }
+.activity-pane p { margin: 0.25rem 0; }
+.activity-pane-items { margin: 0.25rem 0 0.5rem; padding-left: 1.25rem; }
+.activity-pane a, .activity-pane code, .activity-pane li { overflow-wrap: anywhere; }
+.activity-pane-details { max-height: 16rem; overflow-y: auto; }
+.activity-pane-details:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

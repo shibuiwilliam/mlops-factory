@@ -6,6 +6,7 @@
 import type {
   Activity,
   ActivityItem,
+  ActivityNow,
   ActivityRecent,
   ActivityStoreItem,
   CandidateDevMetrics,
@@ -772,6 +773,34 @@ export function activity(
   };
 }
 
+/** A source of the light read of what is running (Y39), read completely. */
+export function activityNowStore(origin: ActivityNow["stores"][number]["origin"], over: Partial<ActivityNow["stores"][number]> = {}): ActivityNow["stores"][number] {
+  return { origin, store: "present", problem: null, read_bound: 20, cut: false, final_cut: false, unreadable_count: 0, ...over };
+}
+
+const ACTIVITY_NOW_ORIGINS: readonly ActivityNow["stores"][number]["origin"][] = ["quick", "pipeline", "loop", "batch", "async_job", "job", "acceptance", "release_operation"];
+
+export function activityNowItem(over: Partial<ActivityNow["running"][number]> = {}): ActivityNow["running"][number] {
+  return { kind: "quick", phase: "running", run_state: "running", started_at: NOW, ended_at: null, case: null, resource_kind: "quick", resource_id: QUICK_RUN_A, source_ids: ["src-000000000001"], ...over };
+}
+
+/** What is running now (Y39): idle and complete by default (nothing running, no result found); `over` says the rest. */
+export function activityNow(over: Partial<ActivityNow> = {}): ActivityNow {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    activity: "idle",
+    running: [],
+    running_count: measured("running_count", 0),
+    stale: [],
+    latest_failure: null,
+    latest_completion: null,
+    results_complete: true,
+    stores: ACTIVITY_NOW_ORIGINS.map((origin) => activityNowStore(origin)),
+    ...over,
+  };
+}
+
 export function activityRecent(over: Partial<ActivityRecent> = {}): ActivityRecent {
   return {
     ...header,
@@ -940,6 +969,7 @@ export function readRoutes(over: Routes = {}, who: object = ME): Routes {
     "GET /api/data/cards": ok(dataCards()),
     "GET /api/data/runs": ok(caseRuns()),
     "GET /api/activity": ok(activity()),
+    "GET /api/activity/now": ok(activityNow()),
     "GET /api/activity/recent": ok(activityRecent()),
     "GET /api/inference/by-candidate": ok(inferenceGroups("candidate")),
     "GET /api/inference/by-release": ok(inferenceGroups("release")),
@@ -973,7 +1003,7 @@ export function withScope<T extends object>(
 export function scopedReads(scope: Parameters<typeof withScope>[1], only?: (key: string) => boolean): Routes {
   const out: Routes = {};
   for (const [key, handler] of Object.entries(readRoutes())) {
-    const reads = key.startsWith("GET /api/") && !/\/api\/(me|csrf|kill-switch)$/.test(key) && !key.includes("/candidates/sha256");
+    const reads = key.startsWith("GET /api/") && !/\/api\/(me|csrf|kill-switch|activity\/now)$/.test(key) && !key.includes("/candidates/sha256");
     if (!reads || (only !== undefined && !only(key))) continue;
     out[key] = async (call) => json(200, withScope((await (await handler(call)).json()) as object, scope));
   }
