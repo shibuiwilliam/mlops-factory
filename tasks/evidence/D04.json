@@ -1,0 +1,82 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "D04",
+  "kind": "verify",
+  "task_spec_digest": "sha256:4fd488c040637902b3334558aa08cc6a21ee790268fc6b429d8fda6690742ef1",
+  "source_digest": "sha256:81a96f60539fc8c6c1e98b2d76921a0d2cc1934f48f091aa3737809eb043f440",
+  "verified_digest": "sha256:e771ed9e8e9d6209deb5b4ed3383c558c8f23b1e95871434be8e82867eea4b22",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:377493a7ac00240f10c63e89491e83d5b4938bd682d24de60f14e333b910b6ba",
+  "git_head": "588c0f310c572868d923f422d451fe358838fd70",
+  "git_dirty": false,
+  "started_at": "2026-12-11T22:52:09.232148Z",
+  "ended_at": "2026-12-11T22:52:47.909853Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_d04_model_pinning.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpbxg0ldr2/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpbxg0ldr2/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 16.635,
+      "log_ref": ".factory/evidence/D04/logs/20261211T225209232148-d0b5ee2f-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "D04-S1",
+      "status": "pass",
+      "tests_matched": 21,
+      "tests_passed": 21,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H17": "done",
+    "H23": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 38.008,
+    "cpu_seconds": 12.911,
+    "tests": 21.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_d04_model_pinning.py"
+      ],
+      "run": [
+        "tests/unit/test_d04_model_pinning.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/D04/verify-20261211T225247909853Z-b4ca31d8.json",
+  "verified_at_rev": "588c0f310c572868d923f422d451fe358838fd70",
+  "bookkeeping_changed_after_verify": []
+}
