@@ -1,0 +1,83 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H23",
+  "kind": "verify",
+  "task_spec_digest": "sha256:3c3b31fa78935fd674c0f54c5b84a7bf82ab8d5b1011ccdc8ab809b5011e53bf",
+  "source_digest": "sha256:8b0c2795a3ae7f0c019f05d0381553f4022bdc78aecbd813b1f78d962efff007",
+  "verified_digest": "sha256:731525a45f782a803e8058e1c3e8125283c0e47ade8a2451d4878240c3520052",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:b421556a1c7d4f57b003cdfdd50edf21cbba0b2e05f5937eeffcbc66829816b2",
+  "git_head": "bba0e134904d7422be0826965e10c791056685dc",
+  "git_dirty": false,
+  "started_at": "2026-12-11T13:05:57.458329Z",
+  "ended_at": "2026-12-11T13:06:00.057077Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_h23_speed_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpl55j3vzd/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpl55j3vzd/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 1.903,
+      "log_ref": ".factory/evidence/H23/logs/20261211T130557458329-2abd3c95-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H23-S1",
+      "status": "pass",
+      "tests_matched": 3,
+      "tests_passed": 3,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H20": "done",
+    "H21": "done",
+    "H22": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 2.323,
+    "cpu_seconds": 3.205,
+    "tests": 3.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_h23_speed_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_h23_speed_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H23/verify-20261211T130600057077Z-6fe762bb.json",
+  "verified_at_rev": "bba0e134904d7422be0826965e10c791056685dc",
+  "bookkeeping_changed_after_verify": []
+}

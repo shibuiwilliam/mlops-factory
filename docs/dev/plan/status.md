@@ -242,7 +242,7 @@
 | H20 | 失敗した試験だけの直列の再実行（不安定な試験の記録） | [m23.md](m23.md) | done | H19 | [H20](../../../tasks/evidence/H20.json) |
 | H21 | 変更の影響を受ける試験だけを実行する（make test-changed） | [m23.md](m23.md) | done | H18 | [H21](../../../tasks/evidence/H21.json) |
 | H22 | CLIの新しいcommandを別のmoduleとして足せるようにする | [m23.md](m23.md) | done | H18 | [H22](../../../tasks/evidence/H22.json) |
-| H23 | 手順書とagent定義の更新、実測の報告 | [m23.md](m23.md) | todo | H20、H21、H22 |  |
+| H23 | 手順書とagent定義の更新、実測の報告 | [m23.md](m23.md) | done | H20、H21、H22 | [H23](../../../tasks/evidence/H23.json) |
 | T23 | M23の全件回帰検査 | [m23.md](m23.md) | todo | H18、H19、H20、H21、H22、H23 |  |
 
-集計：done 209、todo 31
+集計：done 210、todo 30
