@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/getting-started.md sha256:5bfd0308dfae469b5511a08ef4ca6fcdd45180715bc177b505606b4a1140f68a -->
+<!-- translation-of: docs/user/guides/getting-started.md sha256:8b95aa8c7b7a00e4186dd00c8d362f144f0ede01d93b42f6dd9bbbb9d8e5f9d6 -->
 > English translation of [docs/user/guides/getting-started.md](../../../user/guides/getting-started.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Getting started (introduction)
@@ -140,7 +140,46 @@ Excluding steps 2 and 5, which use the network, and **training on real data** (w
 
 Quick modeling does everything from understanding the data, splitting, features, baselines, search, evaluation and recording to the report automatically, given only a CSV and the name of the target column. The sample run took about 16 seconds. The result is a description from **the dev evaluation only**, and it is not connected to acceptance evaluation, permits or deployment ([the quick guide](quick-modeling.md)).
 
-1. Create the sample CSV (synthetic data. 2,000 rows, 5 columns. No network needed. Put it outside `.factory`).
+1. Prepare the sample CSV (synthetic data. 2,000 rows, 5 columns. No network needed). How to create it is in "Doing quick modeling directly with the CLI (auxiliary)" below.
+
+2. Ask Claude Code.
+
+   **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
+
+   > Template: Take the churned column of /tmp/quick-sample/churn.csv as the target variable and run a quick validation of tabular data (quick modeling). Report whether the run succeeded to the end, the verdicts against the do-nothing baseline and a simple linear model, and the test value, which is used only once at the end. Do not put data rows or column values into the conversation.
+   > Template: For the quick modeling run you just did, report whether it succeeded or failed to the end and the exit code, then read its summary and report the primary metric, the verdict and the location of the report. Add that the conclusion is a description within the dev range of this sample.
+
+3. The result comes back as a report of what you asked for. How to read the output, and the expected output, are in "Doing quick modeling directly with the CLI (auxiliary)" below.
+
+Next, the templates for asking Claude Code about the 6 cases are as follows, by stage. A template states the goal, the constraints to keep and what to report in sentences, and carries no commands or options. Claude Code runs the CLI of the steps below behind the scenes.
+
+**Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
+
+- **Preparation (steps 1–2)**
+  > Template: Run the diagnosis of this project and, if there are failing lines, propose how to deal with them. Setting up the environment uses the network, so ask me before running it.
+  > Template: From the diagnosis output, report only the lines for the workflow engine (Temporal) and memory.
+  > Template: Before setting up the environment, list the steps that use the network.
+- **Confirmation (steps 3–4)**
+  > Template: Run the fast check and the small end-to-end check one at a time, and report only whether each succeeded or failed and the summary (the number of models).
+  > Template: If the fast check fails, report the first stage that failed and the cause. Do not write it as a success.
+  > Template: Add to the summary of the small end-to-end check that the data is synthetic and that accuracy is not looked at.
+- **Fetching and training (steps 5–6)**
+  > Template: Fetch the anomaly data and report the result of the integrity check (SHA-256). Then train anomaly and report whether it ran to the end, and which steps ran and which were reused.
+  > Template: Report the place where the record of the fetch (manifest) is kept.
+  > Template: Run the training again and report whether no step ran and every step was reused.
+- **Candidates and startup (steps 7–10)**
+  > Template: Freeze the anomaly baseline model as a candidate and note its identifier (digest). Starting that candidate keeps running, so I will do that in a separate terminal; you only check, after it starts, the response (that it is ready and the shape of the prediction response).
+  > Template: Check that the origin of the frozen candidate can be traced without gaps, and report the result.
+  > Template: If the candidate is not ready within 3 seconds of starting, report whether the communication port it tried to use is already in use.
+- **Stopping (step 11)**
+  > Template: After I stop the candidate I started in a separate terminal, check that the port it used is free and report it.
+  > Template: Check that the workflow engine (Temporal) started for training has stopped, and report it.
+
+### Doing quick modeling directly with the CLI (auxiliary)
+
+These are the same tools that Claude Code runs behind the scenes. People who do not use Claude Code can run them as is.
+
+1. Create the sample CSV (put it outside `.factory`).
 
    ```bash
    mkdir -p /tmp/quick-sample
@@ -160,14 +199,7 @@ Quick modeling does everything from understanding the data, splitting, features,
    EOF
    ```
 
-2. Ask Claude Code.
-
-   **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
-
-   > Template: Use `churned` in `/tmp/quick-sample/churn.csv` as the target and verify it with quick. Report the exit code, the state, the verdicts against dummy and linear, and the test value. Do not put values of data rows or columns into the conversation.
-   > Template: Read the summary of the run id that was run (`quick show`) and report the primary metric, the verdict and the location of the report. Add that the conclusion is a description within the dev sample.
-
-   The CLI that Claude Code runs behind the scenes is as follows. People who do not use Claude Code can run it as is.
+2. Run quick modeling and read the summary of the result.
 
    ```bash
    uv run factory quick run --data /tmp/quick-sample/churn.csv --target churned --trials 10 --minutes 2
@@ -177,30 +209,6 @@ Quick modeling does everything from understanding the data, splitting, features,
 3. Read the output. One line of JSON and exit code 0 are returned. With this sample, `"state": "succeeded"`, `"task": "binary"`, `"primary_metric": "average_precision"`, all 10 steps were `done`, and `verdict_vs_dummy` and `verdict_vs_linear` were `better`. `dummy_value` is about 0.63, and the final model's test value is about 0.92 (values may change with the seed and version). `<run id>` is the `run_id` in the output. Read the report from the "結論" (conclusion) section of `.factory/reports/quick/<run id>/report.md`. ○ (an excerpt of the output of one run by the author on this Mac on 2026-11-29. Not a record of a run by the repository's tests. Runs on real data and Claude Code's response are unverified).
 
 The verdict `better` is **a dev description for this sample**, not a verdict that it passes or that it may be deployed. When you try it on your own table, change `--data` and `--target` (do not put values of data rows or columns into the conversation).
-
-Next, the templates for asking Claude Code about the 6 cases are as follows, by stage. Claude Code runs the CLI of the steps below behind the scenes.
-
-**Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
-
-- **Preparation (steps 1–2)**
-  > Template: Run the diagnosis in this project and, if there are [FAIL] lines, propose how to deal with them. Environment setup uses the network, so ask for confirmation before running it.
-  > Template: From the diagnosis output, report only the temporal and memory lines.
-  > Template: Before setting up the environment, list the steps that use the network.
-- **Confirmation (steps 3–4)**
-  > Template: Run the fast check and the small end-to-end check one at a time, and report only the exit codes and the JSON summary (the number of models).
-  > Template: If the fast check fails, report the first stage that failed and the cause. Do not write that it succeeded.
-  > Template: Report the summary of the small end-to-end check, adding that it is synthetic data and that accuracy was not looked at.
-- **Fetching and training (steps 5–6)**
-  > Template: Fetch the anomaly data and report the result of the SHA-256 check. Then train anomaly and report state, ran and cache_hits.
-  > Template: Report the location of the fetched manifest (`.factory/data/manifests/`).
-  > Template: Run the training again and report whether ran is empty and the stages are listed in cache_hits.
-- **Candidates and startup (steps 7–10)**
-  > Template: Freeze the anomaly baseline as a candidate and note the digest. Starting that candidate on port 8101 is done in a separate terminal; ask Claude Code only to check the shape of the /readyz and /v1/predict results.
-  > Template: Check the lineage of the frozen candidate and report the value of complete.
-  > Template: If startup does not return /readyz within 3 seconds, report what is using the port.
-- **Stopping (step 11)**
-  > Template: After a human stops port 8101, started in a separate terminal, with Ctrl-C, check that the port is free and report.
-  > Template: Check with temporal status whether the Temporal started for training has stopped, and report.
 
 ### Doing it directly with the CLI (auxiliary)
 

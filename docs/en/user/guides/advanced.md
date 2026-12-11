@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/advanced.md sha256:5f9299ef408609083c7d813b17810718041bd8268fb4d2aaa17d7f33f21b209b -->
+<!-- translation-of: docs/user/guides/advanced.md sha256:f48a67278a5c026b2ad8005e4e2fde774e9cab03bad4d9afb78eaecabbe77246 -->
 > English translation of [docs/user/guides/advanced.md](../../../user/guides/advanced.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Advanced use (Temporal, search, tabular models, batch, asynchronous inference, management console, deployment, operations)
@@ -42,7 +42,7 @@ Choosing the agent in a development loop: `uv run factory loop run <ID> --agent 
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Keep the Temporal server and worker resident, train anomaly, and report state, ran and cache_hits. When stopping, stop the worker first, then the server."
+Template: "Keep the workflow engine (Temporal) resident, train anomaly, and report whether it ran to the end and which steps ran and which were reused. When stopping, stop the side that executes work first, then the engine itself."
 
 **Purpose**: `pipeline run` and `temporal run` run training as a Temporal workflow. If the server and worker are kept resident, you can start and check the same request any number of times, and if it stops midway it can resume from where it left off.
 
@@ -127,7 +127,7 @@ The result of the last `pipeline run` is written to `.factory/work/<case>/pipeli
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Run the anomaly search with a trial limit of 1, and report final.outcome and whether the dev values were labelled 'optimistic'."
+Template: "Run the anomaly search with a trial limit of 1, and report the final outcome and whether the dev values were labelled 'optimistic'."
 
 **Purpose**: choose parameter points from within the range allowed by the contract, and compare them by dev evaluation. The result of the search is **neither a candidate nor an acceptance evaluation**.
 
@@ -165,7 +165,7 @@ Note (exit 0 of `--reproduce`): exit 0 of this check was confirmed by tests thro
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Train fraud and report the list of trained candidates. Check and report whether freezing a candidate is refused by the CLI. Freezing a booster is done by a human after checking the procedure in §3."
+Template: "Train fraud and report the list of trained candidates. Check and report whether the operation that freezes a gradient-boosting (booster) candidate is refused. Freezing a booster is done by a human after checking the procedure in §3, so you do not do it."
 
 **Purpose**: for fraud and forecast, XGBoost and LightGBM candidates can be trained. `pipeline run` trains them. With the current CLI, freezing a candidate is refused only for fraud's XGBoost and LightGBM (see below).
 
@@ -227,7 +227,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Run batch inference with --wait on the anomaly input (Parquet), and report chunks_run and coverage. Do not include the asynchronous job's token in the request; a human enters it."
+Template: "Run batch inference on the anomaly input (Parquet), waiting until it finishes, and report the number of chunks processed and the share of the input that could be predicted. Authentication for the asynchronous job is done by a human, so you do not handle it."
 
 **Purpose**: run inference on a large amount of input at once (batch), or create an inference job and fetch the result later (asynchronous). Both go through the same Predictor, release and records as online inference.
 
@@ -275,7 +275,7 @@ The content of `<request.json>` has the shape `{"records": [<record>, <record>]}
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Start the management console in a separate terminal (ask Claude Code only to check the operating subject shown on the start line, or the Read-only display), and stop it with Ctrl-C."
+Template: "The management console keeps running, so I will start it in a separate terminal and stop it myself. You only check the operating subject shown on the start line, or the read-only display."
 
 **Purpose**: view Getting Started, models, candidates, deployment, inference, monitoring, the control ledger, pipelines and search in a browser. You can also read quick runs, MLflow records, evaluation reports, data and records, and the timeline of runs (these are read-only). Stop, release, cancel and review operations can be performed with the permissions of the operating subject decided at start. Issuing and revoking permits is done not in the console but with the CLI and the review screen (:8200). **The source of truth for state is the control ledger and evidence; the console is only an entry point for display and operations.**
 
@@ -328,7 +328,7 @@ Template: "Start the management console in a separate terminal (ask Claude Code 
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Start make demo (anomaly) in a separate terminal, and ask Claude Code only to check that it stops at waiting_human. Do not ask it to issue the permit or to run release deploy (a human does those)."
+Template: "I will start the demo entry point for anomaly in a separate terminal. You only check that, because no deployment permission exists, it is stopped in the state of waiting for a human's approval. Issuing the deployment permission and switching the deployment are done by a human, so they are not requested."
 
 **Purpose**: deploy a candidate for which a human has issued a permit to the inference route (router). It can also be stopped in an emergency.
 
@@ -400,7 +400,7 @@ Template: "Get the explanation of one record, and report whether 'not causal' wa
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Run the anomaly experiment loop with the deterministic proposer for up to 1 trial, and report final.outcome and the estimated cost. When using the Claude proposer, check the cost estimate first."
+Template: "Run an improvement experiment for anomaly with the deterministic proposer for up to 1 trial, and report the final outcome and the estimated cost. When having Claude propose, check the cost estimate first."
 
 **Purpose**: try parameter candidates a finite number of times. The proposer is chosen from a deterministic one (no cost) and Claude (costs money).
 
@@ -422,7 +422,7 @@ Template: "Run the anomaly experiment loop with the deterministic proposer for u
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Run the audit of expired records and report the number remaining. Deletion (ttl) is done by a human after judging it."
+Template: "Audit the expired records and report the number remaining. Deletion is done by a human after judging it, so you do not delete."
 
 **Purpose**: delete records past their period (inference records 30 days, input payloads 7 days), and keep a record that they were deleted.
 

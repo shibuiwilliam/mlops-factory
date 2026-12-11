@@ -39,7 +39,7 @@
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「Temporal の server と worker を常駐させて、anomaly を学習し、state・ran・cache_hits を報告して。止めるときは worker、server の順に止めて。」
+型：「ワークフロー基盤（Temporal）を常駐させて anomaly を学習し、最後まで進んだか、実行した工程と再利用した工程を報告して。止めるときは、実行を担う側、基盤本体の順に止めて。」
 
 **目的**：`pipeline run` と `temporal run` は、Temporal の workflow で学習を実行します。server と worker を常駐させると、同じ request を何度でも開始・確認でき、途中で止まっても続きから再開できます。
 
@@ -124,7 +124,7 @@ uv run factory temporal stop
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly の探索を、試行の上限を 1 にして回し、final.outcome と、dev の値に『楽観的』と表示されたかを報告して。」
+型：「anomaly の探索を、試行の上限を 1 にして回し、最終の結果と、dev の値に『楽観的』と表示されたかを報告して。」
 
 **目的**：契約で許された範囲の中から、パラメータの点を選んで dev の評価で比べます。探索の結果は**候補ではなく、受入評価でもありません**。
 
@@ -162,7 +162,7 @@ uv run factory temporal stop
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「fraud を学習して、学習された候補の一覧を報告して。候補の固定が CLI で拒否されるかを確かめて報告して。booster の固定は、§3 の手順を人が確かめて行う。」
+型：「fraud を学習して、学習された候補の一覧を報告して。勾配ブースティング（booster）の候補を固定する操作が拒否されるかを確かめて報告して。booster の固定は、§3 の手順を人が確かめて行うので、あなたは行わないこと。」
 
 **目的**：fraud と forecast では、XGBoost・LightGBM の候補を学習できます。`pipeline run` が学習します。候補の固定は、現在の CLI では fraud の XGBoost・LightGBM だけ拒否されます（下を参照）。
 
@@ -224,7 +224,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly の入力（Parquet）でバッチ推論を --wait で実行し、chunks_run と coverage を報告して。非同期 job の token は依頼に含めず、人が入力する。」
+型：「anomaly の入力（Parquet）でバッチ推論を、終わるまで待って実行し、処理した区画の数と、入力のうち予測できた割合を報告して。非同期の job の認証は人が行うので、あなたは扱わないこと。」
 
 **目的**：大量の入力をまとめて推論する（バッチ）、または推論の job を作って後から結果を取る（非同期）。どちらも、オンラインの推論と同じ Predictor・release・記録を通ります。
 
@@ -272,7 +272,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「管理コンソールは別の端末で起動し（Claude Code には、起動の行に出る操作の主体、または Read-only の表示の確認だけを頼む）、止めるときは Ctrl-C。」
+型：「管理コンソールは、起動し続ける操作なので別の端末で私が起動し、止めるのも私が行う。あなたは、起動の行に出る操作の主体、または読み取り専用の表示の確認だけを担当して。」
 
 **目的**：ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・pipeline・探索を見ます。quick の実行、MLflow の記録、評価の報告、データと記録、実行の時系列も読めます（これらは読み取りだけです）。停止・解除・取消・review の操作を、起動時に決まる操作の主体の権限で行えます。permit の発行・失効は、コンソールではなく CLI と審査画面（:8200）で行います。**状態の正本は台帳と証拠で、コンソールは表示と操作の入口にすぎません。**
 
@@ -325,7 +325,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「make demo（anomaly）は別の端末で起動し、Claude Code には waiting_human で止まることの確認だけを頼む。permit の発行と release deploy は依頼しない（人が行う）。」
+型：「anomaly のデモの入口は、別の端末で私が起動する。あなたは、配備の許可が無いので人の承認を待つ状態で止まっていることの確認だけを担当して。配備の許可の発行と配備の切替は人が行うので、依頼しない。」
 
 **目的**：人が permit を出した候補を、推論の経路（router）へ配備します。緊急に止めることもできます。
 
@@ -397,7 +397,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly の実験ループを、決定的な提案者で試行 1 件まで回し、final.outcome と見積もりの費用を報告して。Claude の提案者を使うときは、費用の見積もりを先に確かめること。」
+型：「anomaly の改善の実験を、決定的な提案者で試行 1 件まで回し、最終の結果と見積もりの費用を報告して。Claude に提案させるときは、費用の見積もりを先に確かめること。」
 
 **目的**：パラメータの候補を、有限の回数だけ試します。提案者は、決定的なもの（費用なし）と Claude（費用あり）から選びます。
 
@@ -419,7 +419,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「期限切れの記録の監査（audit）を実行して、残存の件数を報告して。削除（ttl）は人が判断して行う。」
+型：「期限切れの記録の監査をして、残っている件数を報告して。削除は人が判断して行うので、あなたは削除しないこと。」
 
 **目的**：期限を過ぎた記録（推論の記録は 30 日、入力の payload は 7 日）を消し、消したことを記録に残します。
 

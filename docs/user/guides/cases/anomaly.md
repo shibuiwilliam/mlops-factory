@@ -32,19 +32,23 @@ make smoke CASE=anomaly
 
 ## 2. Claude Code に頼む
 
-プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。 下は書き方の型です。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。 下は書き方の型で、コマンドは書かず、目的・守ってほしい制約・報告してほしいことを文で書きます（コマンドは § 3 の CLI（補助）にあります）。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
 **構築**
 
-> 型：このプロジェクトの作業ルールに従って、`anomaly` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=anomaly`、`uv run factory data split --case anomaly`、`make check`、`make smoke CASE=anomaly` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。データ行は会話に出さず、EDA の報告と manifest だけを読むこと。
+> 型：このプロジェクトの作業ルールに従って、anomaly ケースを小さい資源の設定（lite）で構築して。診断、環境の構築、データの取得、データの検査と分割、高速検査、小さな縦断確認の順に、1 つずつ実行し、各手順の成功・失敗と所要時間を表で報告して。失敗は成功と書かず、原因を示して。データ行は会話に出さず、EDA の報告と manifest だけを読むこと。ネットワークを使う手順は、実行の前に私に確認して。
 
 **学習から評価まで**
 
-> 型：`anomaly` の基準（`baseline`）と比較モデル（`iforest`）を `factory pipeline run --case anomaly` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価は実行しないこと（人が行います）。受入は 1 要求 2 候補までなので、やり直しはしないこと。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。
+> 型：anomaly の基準モデルと異常検知の比較モデル（isolation forest）を学習して、それぞれを候補として固定し、識別子（digest）を控えて。dev での評価（主指標の値と、基準との比較）の結果を報告して。受入評価は人が行うので、実行しないこと。受入は 1 要求 2 候補までなので、やり直しはしないこと。判定が決まらない（inconclusive）や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。
+
+**結果の確認**
+
+> 型：anomaly の学習と候補の固定の結果を読んで、各工程が最後まで進んだか、固定した候補の由来が欠けずにたどれるか、dev の主指標（AP とアラート率 5% 下の再現率）を基準と比べてどうかを報告して。dev の値は探索で選んだ値を含みうる楽観的な値なので、その旨を添えて。合格や配備してよいとは書かないこと。評価報告がすでにあるなら、その判定と理由コードを要約して報告し、判定や閾値を変えないこと。
 
 **実験ループ（Claude が仮説を提案）**
 
-> 型：`anomaly` の実験ループを `uv run factory experiment run anomaly --request req-anomaly-exp1 --proposer claude --max-trials 1` で実行して。終了後に `factory experiment status --request req-anomaly-exp1` の `final.outcome`・`budget.used.llm_usd_estimated`・dev の指標と信頼区間を報告して。`incumbent_kept` は正常な結果。受入評価の合格とは書かないこと。
+> 型：anomaly の改善の実験を、仮説を提案する方式で、試行は 1 回だけ回して。終わったら、最終の結果、使った費用の見積もり、dev の指標と信頼区間を報告して。現状維持になっても正常な結果として書き、受入評価の合格とは書かないこと。
 
 Claude が提案できるのは、次のパラメータの変更だけです（コードは触れません）：`train.iforest.n_estimators`・`max_samples`・`max_features`。費用は見積もりで、上限は 1 要求あたり推定 2 USD です。
 

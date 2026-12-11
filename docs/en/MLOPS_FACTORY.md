@@ -1,4 +1,4 @@
-<!-- translation-of: MLOPS_FACTORY.md sha256:f6c088e67abe32dcaf67c18187c6c51522c89081b791bbe202d2492d2a7bb6f1 -->
+<!-- translation-of: MLOPS_FACTORY.md sha256:772c60572f2a42f87f8ef3a4a129c172ca51a4f259829c5a004fb7ccb2b2e299 -->
 > English translation of [MLOPS_FACTORY.md](../../MLOPS_FACTORY.md). The Japanese original is canonical; if they differ, the original is right.
 
 # The overall picture of machine learning and MLOps development with MLOps Factory
@@ -158,7 +158,7 @@ flowchart TB
     H3 --> H1
 ```
 
-Each stage below is written in the order "what it does", "request templates for Claude Code", "auxiliary CLI", and "human involvement". The request templates are **examples of how to write them, and Claude Code's responses are not guaranteed**.
+Each stage below is written in the order "what it does", "request templates for Claude Code", "auxiliary CLI", and "human involvement". The request templates are **examples of how to write them, and Claude Code's responses are not guaranteed**. A template states the goal, the constraints to keep and what to report in sentences, and carries no commands or options; the commands are in the "auxiliary CLI" lines.
 
 ### 3.1 Data
 
@@ -166,8 +166,8 @@ The stage of fetching data and checking the results of the checks. Do not put ro
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Fetch the anomaly data and report the result of the SHA-256 check. Do not put data rows into the conversation.
-> Template: Report only the location of the manifest from the anomaly fetch and the result of the check.
+> Template: Fetch the anomaly data and report the result of the integrity check (SHA-256). Do not put data rows into the conversation.
+> Template: Report only the location of the fetch record (manifest) for anomaly and the result of the check.
 
 - Auxiliary CLI: `make fetch CASE=anomaly` (uses the network).
 - Human involvement: confirming the right to use the data is done by a person.
@@ -178,8 +178,8 @@ The stage of training the chosen case and checking the results of the stages. On
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Train anomaly and report state, ran and cache_hits. Do not write a failure as a success; show the cause.
-> Template: Run the training again and report whether ran is empty and the stages are listed in cache_hits.
+> Template: Train anomaly and report whether it ran to the end, and which steps actually ran and which were reused. Do not write a failure as a success; show the cause.
+> Template: Run the training again and report whether no step ran and every step was reused.
 
 - Auxiliary CLI: `uv run factory pipeline run --case anomaly`. The training stages run as a Temporal workflow, and the dev server and worker are started and stopped for this run.
 
@@ -189,8 +189,8 @@ The stage of making a trained model into a candidate identifiable by digest. A f
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Freeze the anomaly baseline as a candidate and note the digest.
-> Template: Check the lineage of the frozen candidate and report the result.
+> Template: Freeze the anomaly baseline model as a candidate and note its identifier (digest).
+> Template: Check that the origin of the frozen candidate (which data, code and training it was made from) can be traced without gaps, and report the result.
 
 - Auxiliary CLI: `uv run factory candidate freeze --case anomaly --model baseline --request-id <自分で決めた一意の文字列> --reservation-id <自分で決めた一意の文字列>`.
 - A candidate is identified by a `sha256:…` digest. The guides state that freezing the same content again gives the same digest (a description; re-freezing has not been confirmed hands-on).
@@ -217,7 +217,7 @@ Having Claude Code read it (only a summary of the judgement) is fine.
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Summarise and report the judgement and reason codes of the frozen candidate's evaluation report. Do not change the judgement or move the thresholds.
+> Template: Read the evaluation report of the frozen candidate that a human produced, and summarize only its verdict and reason codes. Do not change the verdict or move the thresholds.
 
 ### 3.5 Human approval (permit)
 
@@ -233,7 +233,7 @@ The stage of deploying a candidate that a person has permitted, with the Blue-Gr
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Report the startup state of make demo (waiting or deployed), including whether there is an approval. If it is waiting, show the reason it is waiting.
+> Template: Report the startup state of the demo (waiting or deployed), including whether an approval exists. If it is waiting, show the reason it is waiting. Starting it keeps running, so I will do that in a separate terminal. Do not touch the deployment permission.
 
 - Auxiliary CLI: `make demo CASE=anomaly PROFILE=lite`. Without a permit it stops at `waiting_human` and shows the URL of the review screen. This is the specification, not a fault.
 - Switching deployments is done on the condition of a permit that a person allowed. The state of the candidate and the route is recorded before and after the switch.
@@ -256,8 +256,8 @@ The stage of trying hypotheses in the experiment loop and building the next cand
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Run the anomaly experiment loop once within the budget limit, and report the reason for stopping and the number of trials.
-> Template: Report the state of the experiments for this improvement request (hypotheses, trials, reason for stopping).
+> Template: Run an improvement experiment for anomaly once, within the budget limit, and report the reason it stopped and the number of trials. Write keeping the status quo as a normal result.
+> Template: Report the state of that improvement experiment (hypotheses, trials, the reason it stopped).
 
 - Auxiliary CLI: `uv run factory experiment run anomaly --proposer claude` (`anomaly` and `forecast` only).
 - When improvement stops, do not force it to continue; treat keeping the status quo as a normal result. When redoing, record it as a new trial or a new candidate.

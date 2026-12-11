@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/quick-modeling.md sha256:3c1575fad40ffed993dc2c8caa64d3df00dd1f1b9160b12d2cca1ca13e2befb9 -->
+<!-- translation-of: docs/user/guides/quick-modeling.md sha256:3cb65bc9f02d2b8a5678f28b95421d4ca692c98305d44278075f24bcc7164b71 -->
 > English translation of [docs/user/guides/quick-modeling.md](../../../user/guides/quick-modeling.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Guide to quick verification of tabular data (quick modeling)
@@ -37,20 +37,23 @@ The input limits are the following guidelines per profile. The default is `lite`
 
 **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
 
-> Template: "Use `<目的変数の列>` in `<CSV のパス>` as the target and verify it with quick. Report the exit code, the state, the verdicts against the baselines, and the test value. Do not put values of data rows or columns into the conversation."
-> Template: "Read the summary (`quick show`) of run id `<run id>` and report the primary metric, the verdict and the location of the report. Add that the conclusion is a description within the dev sample."
-> Template: "Continue the stopped run id `<run id>` with `--resume` and report the exit code and the state."
-> Template: "List the recent runs with `quick list` and report their state and primary metric."
+> Template: "Take (the column to predict) of (the path of my CSV) as the target and run a quick validation of tabular data (quick modeling). Report whether the run succeeded to the end, the verdicts against the baselines, and the test value, which is used only once at the end. Do not put values of data rows or columns into the conversation."
+> Template: "For the run whose identifier I will tell you, report whether it succeeded or failed to the end and the exit code, then read its summary and report the primary metric, the verdict and the location of the report. Add that the conclusion is a description within the dev sample."
+> Template: "Resume the stopped run (the run identifier) from where it stopped, and report whether it succeeded and its current state. Do not start over from the beginning."
+> Template: "List the recent runs, newest first, and report the state and primary metric of each."
 > Template: "Do not use this result for acceptance evaluation. Do not use it for deployment decisions either. Report it, stating clearly that it is a dev evaluation."
 
-- For Claude Code to run `factory quick …`, permission is needed. The permission is set by a human (for developers: `permissions.allow` in `.claude/settings.json`). The permissions currently set are only for commands starting with `uv run factory quick run`・`list`・`show`・`report`. Commands in a form not covered by this permission are not automatically allowed by the settings.
-- When an argument is exactly one of the single words `start`, `done`, `verify`, `release` or `sweep` (for example `--target done`), the hooks of Claude Code's subagents and loops refuse it. Column names that merely contain one as part of a word, such as `start_date`, are not affected. This does not happen in interactive Claude Code.
 - It is a human who decides acceptance evaluation or deployment from the result. Claude Code does not do it on your behalf (chapter 2 of [the overview](../../MLOPS_FACTORY.md)).
 - **Do not put data rows into the conversation.** Claude Code reading a CSV outside `.factory` is not technically prevented (the hooks only stop reads under `.factory` (except the allowed locations) and secret files). In requests, handle only column names and summaries, and do not paste row values.
 
 ## 3. Using the CLI directly (auxiliary)
 
 These are the same tools that Claude Code runs behind the scenes. People who do not use Claude Code, and automation, can use them directly.
+
+**Permissions when you leave it to Claude Code (auxiliary)**
+
+- For Claude Code to run `factory quick …`, permission is needed. The permission is set by a human (for developers: `permissions.allow` in `.claude/settings.json`). The permissions currently set are only for commands starting with `uv run factory quick run`・`list`・`show`・`report`. Commands in a form not covered by this permission are not automatically allowed by the settings.
+- When an argument is exactly one of the single words `start`, `done`, `verify`, `release` or `sweep` (for example `--target done`), the hooks of Claude Code's subagents and loops refuse it. Column names that merely contain one as part of a word, such as `start_date`, are not affected. This does not happen in interactive Claude Code.
 
 ```bash
 uv run factory quick run --data <CSV または Parquet のパス> --target <目的変数の列>

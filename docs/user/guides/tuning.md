@@ -19,7 +19,7 @@
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly の探索を、決定的な提案者で、試行の上限を小さくして回して。終わったら、終了コードと、現職を維持したか採用があったかを報告して。」
+型：「anomaly の探索を、決定的な提案者で、試行の上限を小さくして回して。終わったら、成功したかと、現職を維持したか採用があったかを報告して。」
 
 ```bash
 uv run factory tune run anomaly --request req-anomaly-tune-1
@@ -68,7 +68,7 @@ uv run factory tune report --request req-anomaly-tune-1      # 報告（JSON）�
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「探索の再現の検査をして、終了コードと、その意味（一致・不一致・再現できない）を報告して。不一致や再現できないを成功と書かないこと。」
+型：「探索の再現の検査をして、結果とその意味（一致・不一致・再現できない）を報告して。不一致や再現できないを成功と書かないこと。」
 
 ```bash
 uv run factory tune report --request req-anomaly-tune-1 --reproduce

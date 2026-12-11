@@ -100,7 +100,7 @@ claude                      # 起動時にフックが、作業ルールと対�
 
 最初の依頼の型です（ケース名だけ置き換えます）。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：このプロジェクトの作業ルールに従って、`<case>` ケースを `lite` で構築して。`make doctor PROFILE=lite` → `make setup PROFILE=lite` → `make fetch CASE=<case>` → `uv run factory data split --case <case>` → `make check` → `make smoke CASE=<case>` の順に、1 コマンドずつ実行し、各コマンドの終了コードと所要時間を表で報告して。失敗は成功と書かず、原因と再現手順を示して。生のデータ行・SMS・画像・ラベルは会話に出さないこと。
+> 型：このプロジェクトの作業ルールに従って、（ケース名）ケースを小さい資源の設定（lite）で構築して。診断、環境の構築、データの取得、データの検査と分割、高速検査、小さな縦断確認の順に、1 つずつ実行し、各手順の成功・失敗と所要時間を表で報告して。失敗は成功と書かず、原因と再現手順を示して。生のデータ行・SMS・画像・ラベルは会話に出さないこと。ネットワークを使う手順は、実行の前に私に確認して。
 
 依頼のコツです。
 
@@ -168,7 +168,7 @@ permit の発行・取消、actor の登録、kill switch の解除（`resume`�
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：`<case>` を lite で構築して。各コマンドを 1 つずつ実行し、終了コードを表で報告して。
+> 型：（ケース名）を小さい資源の設定で構築して。各手順を 1 つずつ実行し、成功したか失敗したかを表で報告して。
 
 ```bash
 make doctor PROFILE=lite          # 診断（setup 前でも動く）
@@ -185,7 +185,8 @@ make smoke CASE=<case>            # 小さな縦断確認
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：`<case>` を学習して、基準と比較候補を固定し、それぞれの digest を控えて。
+> 型：（ケース名）を学習して、基準と比較候補を固定し、それぞれの識別子（digest）を控えて。受入評価は人が行うので、実行しないこと。
+> 型：学習と固定の結果を読んで、各工程が最後まで進んだか、固定した候補の由来が欠けずにたどれるかを報告して。判定や合格には触れないこと。
 
 ```bash
 uv run factory pipeline run --case <case>        # Temporal の workflow（validate→split→features→train→predict_dev。変わらない stage は cache hit）
@@ -248,7 +249,7 @@ uv run factory acceptance --case <case> --candidate <候補のdigest> --request-
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：固定した候補の 8101 番での起動は別の端末で行い（Claude Code には /readyz と /v1/predict の応答の確認だけを頼む）。停止は Ctrl-C で。
+> 型：固定した候補を試しに起動したい。起動し続ける操作は別の端末で私が行い、止めるのも私が行う。あなたは起動後の応答（準備できた状態か、合成の入力への予測の応答の形）の確認だけを担当して。応答の中身は品質の証拠ではないと添えること。
 
 ```bash
 uv run factory serve --candidate <digest> --port 8101       # 別の端末で。Ctrl-C で停止
@@ -287,7 +288,7 @@ uv run factory permit issue --report <評価報告のdigest> --review <showのdi
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：`make demo` は別の端末で起動し（Claude Code には、permit が無いうちは `waiting_human` で止まることの確認だけを頼む）、配備の許可は人が行います。
+> 型：デモの入口は起動し続ける操作なので、別の端末で私が起動する。配備の許可が無いうちは、配備せずに人の承認を待つ状態で止まっているはずなので、あなたはその状態と待っている理由の確認だけを担当して。配備の許可には触れないこと。
 
 **最初の配備は `release deploy` ではなく、`make demo`（supervisor が行う）です。** permit を出した後に、この順で行います。
 
@@ -308,7 +309,7 @@ uv run factory release rollback --case <case> --reason "<理由>"      # 前の�
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：`<case>` のダッシュボードを作って、出力の場所を報告して。レビューと遅延ラベルの判断は人が行います。
+> 型：（ケース名）の運用の状況をまとめたダッシュボードを作って、出力の場所を報告して。人手レビューと遅れて届くラベルの判断は人が行うので、あなたは決めないこと。
 
 | 目的 | コマンド | 印 | 注意 |
 |---|---|---|---|
@@ -328,7 +329,7 @@ uv run factory release rollback --case <case> --reason "<理由>"      # 前の�
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：`make stop` を実行して、kill switch が立ったことを報告して。解除は、原因を確かめてから人が決めます。
+> 型：工場の動作をすべて止めて、停止の記録（kill switch）が立ったことを報告して。解除は、原因を確かめてから人が決めるので、あなたは解除しないこと。
 
 | 目的 | 操作 | 後始末 |
 |---|---|---|

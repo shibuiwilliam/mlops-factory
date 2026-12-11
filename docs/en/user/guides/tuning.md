@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/tuning.md sha256:febbf9cde94fba57924d8b805a5fc4f8ef0499d8bfcdfce18b0b9f6b20098b0a -->
+<!-- translation-of: docs/user/guides/tuning.md sha256:873a3b90885c22ad1b80b3b59e7d7064613ac19d5c2fc1df6f914932a5cd0b31 -->
 > English translation of [docs/user/guides/tuning.md](../../../user/guides/tuning.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Parameter search guide (Optuna. anomaly and forecast)
@@ -22,7 +22,7 @@ The verification status is at [the end](#7-verification-status) (◎ a test or r
 
 **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
 
-Template: "Run the anomaly search with the deterministic proposer and a small trial limit. When it finishes, report the exit code and whether the incumbent was kept or something was adopted."
+Template: "Run the anomaly search with the deterministic proposer and a small trial limit. When it finishes, report whether it succeeded and whether the incumbent was kept or something was adopted."
 
 ```bash
 uv run factory tune run anomaly --request req-anomaly-tune-1
@@ -71,7 +71,7 @@ What to look at in the output of `tune report`:
 
 **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
 
-Template: "Run the reproduction check of the search and report the exit code and its meaning (match, mismatch, cannot reproduce). Do not write a mismatch or cannot-reproduce as a success."
+Template: "Run the reproduction check of the search and report the result and its meaning (match, mismatch, cannot reproduce). Do not write a mismatch or cannot-reproduce as a success."
 
 ```bash
 uv run factory tune report --request req-anomaly-tune-1 --reproduce

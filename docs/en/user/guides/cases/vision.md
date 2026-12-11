@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/cases/vision.md sha256:ea8793981ff28883e66301ae53c366968b943d6df01c3b76490ecc414e8ef481 -->
+<!-- translation-of: docs/user/guides/cases/vision.md sha256:21a18df9696fef654974531128bbda23b2c3c971e7f96a9530aea716233742f3 -->
 > English translation of [docs/user/guides/cases/vision.md](../../../../user/guides/cases/vision.md). The Japanese original is canonical; if they differ, the original is right.
 
 # vision: guide for 10-class classification of clothing images (setup → run → delete, with Claude Code)
@@ -35,17 +35,21 @@ make smoke CASE=vision
 
 ## 2. Asking Claude Code
 
-Start `claude` in the project and ask as follows (the common cautions are in [README §4](README.md#4-using-claude-code-common)). Below are templates for how to write the request. **Template (an example of how to write it) — the response of Claude Code is not guaranteed (unverified unless there is a record of a real Claude run)**
+Start `claude` in the project and ask as follows (the common cautions are in [README §4](README.md#4-using-claude-code-common)). Below are templates for how to write the request; they carry no commands and state the goal, the constraints to keep and what to report in sentences (the commands are in the CLI (auxiliary) of § 3). **Template (an example of how to write it) — the response of Claude Code is not guaranteed (unverified unless there is a record of a real Claude run)**
 
 **Setup**
 
-> Template: Following this project's working rules, set up `vision` with `lite`. Run `make doctor PROFILE=lite`, `make setup PROFILE=lite`, `make fetch CASE=vision`, `uv run factory data split --case vision`, `make check`, `make smoke CASE=vision` one at a time, and report the exit codes and the elapsed times in a table. Do not write a failure as a success; show the cause. Do not put image bytes or base64 into the conversation (only aggregate values).
+> Template: Following this project's working rules, set up the vision case with the small resource setting (lite). Run the diagnosis, the environment setup, the data fetch, the data check and split, the fast check and the small end-to-end check one step at a time, and report whether each step succeeded or failed, with the elapsed time, in a table. Do not write a failure as a success; show the cause. Do not put image bytes or base64 into the conversation (only aggregate values). Ask me before running a step that uses the network.
 
 **From training to evaluation**
 
-> Template: Train the baseline (`baseline`) and the comparison model (`cnn`) of `vision` with `factory pipeline run --case vision`, freeze each with `factory candidate freeze`, and do not run the acceptance evaluation (a human does it). Acceptance allows at most 2 candidates per request, so do not redo it. `inconclusive` and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
+> Template: Train the pixel linear-classification baseline and the small CNN comparison model for vision, freeze each as a candidate, and note its identifier (digest). Report the dev evaluation (the main metric values and the comparison with the baseline). Acceptance evaluation is done by a human, so do not run it. Acceptance is limited to 2 candidates per request, so do not redo it. Inconclusive and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
 
-**The experiment loop cannot be used.** `factory experiment run vision` is refused with `case_not_supported` (exit 64) because there is no dev comparison yet. The candidate parameters that can be tuned are ``train.cnn.epochs`・`batch_size`・`lr`・`hflip_p`、`train.mobilenet.epochs`・`lr`・`weight_decay``. To try a change, either a human decides the values in `pipelines/vision/params.yaml`, or you have Claude Code produce a **proposed change and its reasons** in an interactive session and a human decides whether to adopt it (do not change the evaluation criteria or the contracts).
+**Checking the results**
+
+> Template: Read the results of training and freezing vision, and report whether each step ran to the end, whether the lineage of each frozen candidate can be traced without gaps, and how the dev values of the main metric (macro-F1) compare with the baseline. Add that dev values can be optimistic because they may include values chosen by a search. Do not write that it passed or that it may be deployed. If an evaluation report already exists, summarize its verdict and reason codes and do not change the verdict or the thresholds.
+
+**The experiment loop cannot be used.** Running the experiment loop for vision is refused with `case_not_supported` (exit 64) because there is no dev comparison yet. The candidate parameters that can be tuned are ``train.cnn.epochs`・`batch_size`・`lr`・`hflip_p`、`train.mobilenet.epochs`・`lr`・`weight_decay``. To try a change, either a human decides the values in `pipelines/vision/params.yaml`, or you have Claude Code produce a **proposed change and its reasons** in an interactive session and a human decides whether to adopt it (do not change the evaluation criteria or the contracts).
 
 ## 3. Training, candidate freeze, evaluation
 

@@ -34,20 +34,23 @@
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：「`<CSV のパス>` の `<目的変数の列>` を目的変数にして、quick で検証して。終了コード、state、ベースラインとの判定、test の値を報告して。データの行や列の値は会話に出さないこと。」
-> 型：「run id `<run id>` の要約（`quick show`）を読んで、主指標、判定、レポートの場所を報告して。結論は dev の標本内の記述だと添えて。」
-> 型：「止まった run id `<run id>` を `--resume` で続けて、終了コードと state を報告して。」
-> 型：「`quick list` で最近の実行を並べて、state と主指標を報告して。」
+> 型：「（自分の CSV のパス）の（予測したい列）を目的変数にして、表形式データの素早い検証（クイックモデリング）をして。実行が最後まで成功したか、ベースラインとの判定、最後に 1 回だけ使う test の値を報告して。データの行や列の値は会話に出さないこと。」
+> 型：「実行の識別子を私が伝える実行について、最後まで成功したか失敗したかと終了コードを報告したうえで、その要約を読んで、主指標、判定、レポートの場所を報告して。結論は dev の標本内の記述だと添えて。」
+> 型：「止まった実行（実行の識別子）を続きから再開して、成功したかと今の状態を報告して。最初からやり直さないこと。」
+> 型：「最近の実行を新しい順に並べて、それぞれの状態と主指標を報告して。」
 > 型：「この結果は受入評価には使わないこと。配備の判断にも使わないこと。dev の評価だと明記して報告して。」
 
-- Claude Code が `factory quick …` を実行するには、許可が要ります。許可は人が設定します（開発者向け：`.claude/settings.json` の `permissions.allow`）。いま設定してある許可は、`uv run factory quick run`・`list`・`show`・`report` で始まるコマンドだけです。この許可に当たらない形のコマンドは、設定からは自動で許可されません。
-- 引数がちょうど `start`・`done`・`verify`・`release`・`sweep` の 1 語のとき（たとえば `--target done`）は、Claude Code の subagent と loop の hook が拒否します。`start_date` のように語の一部として含むだけの列名は対象外です。対話の Claude Code では起きません。
 - 結果から受入評価や配備を決めるのは人です。Claude Code はそれを代行しません（[全体像](../../../MLOPS_FACTORY.md)の 2 章）。
 - **データの行を会話に出さないでください。** `.factory` の外にある CSV を Claude Code が読むことは、技術的には止められていません（hook が止めるのは、`.factory` の下の読取り（許す場所を除く）と秘密のファイルだけです）。依頼では列名と要約だけを扱い、行の値を貼らないでください。
 
 ## 3. CLI で直接行う（補助）
 
 Claude Code が裏で実行するのと同じ道具です。Claude Code を使わない人と、自動化が直接使えます。
+
+**Claude Code に任せるときの許可（補助）**
+
+- Claude Code が `factory quick …` を実行するには、許可が要ります。許可は人が設定します（開発者向け：`.claude/settings.json` の `permissions.allow`）。いま設定してある許可は、`uv run factory quick run`・`list`・`show`・`report` で始まるコマンドだけです。この許可に当たらない形のコマンドは、設定からは自動で許可されません。
+- 引数がちょうど `start`・`done`・`verify`・`release`・`sweep` の 1 語のとき（たとえば `--target done`）は、Claude Code の subagent と loop の hook が拒否します。`start_date` のように語の一部として含むだけの列名は対象外です。対話の Claude Code では起きません。
 
 ```bash
 uv run factory quick run --data <CSV または Parquet のパス> --target <目的変数の列>

@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/cases/forecast.md sha256:6e6602978397729ac6182bbff898bcd1359a878620b010b10c716a874748b15c -->
+<!-- translation-of: docs/user/guides/cases/forecast.md sha256:3cb208ee9ddb0ed2b67e328f0477c99b53e77b1980a52ef5451e304eb3caceef -->
 > English translation of [docs/user/guides/cases/forecast.md](../../../../user/guides/cases/forecast.md). The Japanese original is canonical; if they differ, the original is right.
 
 # forecast: guide for demand forecasting for the next hour (setup → run → delete, with Claude Code)
@@ -35,19 +35,23 @@ make smoke CASE=forecast
 
 ## 2. Asking Claude Code
 
-Start `claude` in the project and make requests as follows (common cautions are in [README §4](README.md#4-using-claude-code-common)). Below are templates for how to write them. **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
+Start `claude` in the project and make requests as follows (common cautions are in [README §4](README.md#4-using-claude-code-common)). Below are templates for how to write them; they carry no commands and state the goal, the constraints to keep and what to report in sentences (the commands are in the CLI (auxiliary) of § 3). **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
 **Setup**
 
-> Template: Following this project's working rules, set up `forecast` with `lite`. Run `make doctor PROFILE=lite`, `make setup PROFILE=lite`, `make fetch CASE=forecast`, `uv run factory data split --case forecast`, `make check`, `make smoke CASE=forecast` one at a time, and report the exit codes and elapsed times in a table. Do not write a failure as a success; show the cause.
+> Template: Following this project's working rules, set up the forecast case with the small resource setting (lite). Run the diagnosis, the environment setup, the data fetch, the data check and split, the fast check and the small end-to-end check one step at a time, and report whether each step succeeded or failed, with the elapsed time, in a table. Do not write a failure as a success; show the cause. Do not put series rows into the conversation; read only the EDA report and the manifest. Ask me before running a step that uses the network.
 
 **From training to evaluation**
 
-> Template: Train the baseline (`baseline`) and the comparison model (`hgb`) for `forecast` with `factory pipeline run --case forecast`, freeze each with `factory candidate freeze`, and do not run acceptance evaluation (a human does it). Acceptance is limited to 2 candidates per request, so do not redo it. `inconclusive` and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
+> Template: Train the baseline model and the gradient-boosting (HistGradientBoosting) comparison model for forecast, freeze each as a candidate, and note its identifier (digest). Report the dev evaluation (the main metric values and the comparison with the baseline). Acceptance evaluation is done by a human, so do not run it. Acceptance is limited to 2 candidates per request, so do not redo it. Inconclusive and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
+
+**Checking the results**
+
+> Template: Read the results of training and freezing forecast, and report whether each step ran to the end, whether the lineage of each frozen candidate can be traced without gaps, and how the dev values of the main metric (forecast error) compare with the baseline. Add that dev values can be optimistic because they may include values chosen by a search. Do not write that it passed or that it may be deployed. If an evaluation report already exists, summarize its verdict and reason codes and do not change the verdict or the thresholds.
 
 **Experiment loop (Claude proposes hypotheses)**
 
-> Template: Run the experiment loop for `forecast` with `uv run factory experiment run forecast --request req-forecast-exp1 --proposer claude --max-trials 1`. When it finishes, report `final.outcome`・`budget.used.llm_usd_estimated`・the dev metrics and confidence intervals from `factory experiment status --request req-forecast-exp1`. `incumbent_kept` is a normal result. Do not write it as a pass in acceptance evaluation.
+> Template: Run the improvement experiment for forecast, with the method where Claude proposes hypotheses, for one trial only. When it finishes, report the final outcome, the estimated cost used, and the dev metrics and confidence intervals. Write keeping the incumbent as a normal result, and do not write it as a pass in acceptance evaluation.
 
 Claude can propose only changes to the following parameters (it does not touch code): `train.hgb.max_iter`・`learning_rate`・`max_leaf_nodes`・`min_samples_leaf`・`l2_regularization`・`loss`. The cost is an estimate, and the limit is an estimated 2 USD per request.
 

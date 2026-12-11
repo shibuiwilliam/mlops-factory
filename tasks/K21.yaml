@@ -22,6 +22,10 @@ allowed_paths:
 - docs/en/user/guides/samples.md
 - docs/user/guides/quick-modeling.md
 - docs/en/user/guides/quick-modeling.md
+- docs/user/guides/advanced.md
+- docs/en/user/guides/advanced.md
+- docs/user/guides/tuning.md
+- docs/en/user/guides/tuning.md
 - tests/unit/test_k21_natural_prompts.py
 - tests/unit/test_k08_m10_docs.py
 - tests/unit/test_k09_overview_docs.py

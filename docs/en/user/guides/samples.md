@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/samples.md sha256:59c88fed77bd97005ba0e14bb075034967036c8cd5c93652967578f10f974f39 -->
+<!-- translation-of: docs/user/guides/samples.md sha256:6913456097596edf2533b814987702a6c974479d08fbb9b9fb8feb5c9bd41db1 -->
 > English translation of [docs/user/guides/samples.md](../../../user/guides/samples.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Running the samples
@@ -21,7 +21,7 @@ The marks on each step mean the following (◎ run, ○ recorded, △ described)
 
 **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
 
-Template: "Check the 6 cases one case at a time with smoke, and report in a table the exit code and the summary (the number of models and the number of candidates) for each case. Do not use `all`."
+Template: "Check the small end-to-end run of each of the 6 cases, one case at a time and separately, and report in a table whether each case succeeded or failed and the summary (the number of models and the number of candidates). Do not run the 6 cases together in one go. Add that this is a check on small synthetic data and not evidence of performance."
 
 For each case, run the following command one at a time.
 
@@ -46,7 +46,7 @@ make smoke CASE=<case> PROFILE=lite
 
 **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
 
-Template: "Start make demo for anomaly in a separate terminal, and ask Claude Code only to confirm that it stopped at waiting_human. Check whether a release is needed after stopping it, and report."
+Template: "The entry point of the demo keeps running, so I will start it for anomaly in a separate terminal. You only check that, because no deployment permission exists, it is stopped in the waiting state. After I stop it, check whether it is in a state that needs clearing, and report. Do not touch the deployment permission."
 
 ```bash
 make demo CASE=anomaly PROFILE=lite
@@ -125,7 +125,7 @@ uv run factory tune report --request <id>
 
 **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
 
-Template: "Run anomaly from building to stopping, one step at a time, and report the exit code of each step in a table. Acceptance evaluation (step 10) is done by a human, so do not include it in the request. Steps that keep running (serve, demo) are started by a human in a separate terminal; ask Claude Code only to check the responses."
+Template: "Run anomaly from building to stopping, one step at a time, and report in a table whether each step succeeded or failed. Acceptance evaluation is done by a human, so do not include it in the request. Steps that keep running are started by me in a separate terminal; you only check the responses after they start. Do not write a failure as a success; show the cause."
 
 Do one case (`anomaly`) in order from building to stopping. Steps 1 to 5 are the same as in [Getting started](getting-started.md).
 

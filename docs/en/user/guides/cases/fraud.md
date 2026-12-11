@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/cases/fraud.md sha256:1c8b608151f9ba460a4b8bd182ec91540e4542ff33fe796ae0c98931068cea7b -->
+<!-- translation-of: docs/user/guides/cases/fraud.md sha256:151e342ffaa1525e8867134abf390a18e5131c1999a90db55c172fda368d3687 -->
 > English translation of [docs/user/guides/cases/fraud.md](../../../../user/guides/cases/fraud.md). The Japanese original is canonical; if they differ, the original is right.
 
 # fraud: guide for detecting transactions that need review (setup → run → delete, with Claude Code)
@@ -35,17 +35,21 @@ make smoke CASE=fraud
 
 ## 2. Asking Claude Code
 
-Start `claude` in the project and make requests as follows (common cautions are in [README §4](README.md#4-using-claude-code-common)). Below are templates for how to write them. **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
+Start `claude` in the project and make requests as follows (common cautions are in [README §4](README.md#4-using-claude-code-common)). Below are templates for how to write them; they carry no commands and state the goal, the constraints to keep and what to report in sentences (the commands are in the CLI (auxiliary) of § 3). **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
 **Setup**
 
-> Template: Following this project's working rules, set up `fraud` with `lite`. Run `make doctor PROFILE=lite`, `make setup PROFILE=lite`, `make fetch CASE=fraud`, `uv run factory data split --case fraud`, `make check`, `make smoke CASE=fraud` one at a time, and report the exit codes and elapsed times in a table. Do not write a failure as a success; show the cause.
+> Template: Following this project's working rules, set up the fraud case with the small resource setting (lite). Run the diagnosis, the environment setup, the data fetch, the data check and split, the fast check and the small end-to-end check one step at a time, and report whether each step succeeded or failed, with the elapsed time, in a table. Do not write a failure as a success; show the cause. Do not put transaction rows into the conversation; read only the EDA report and the manifest. Ask me before running a step that uses the network.
 
 **From training to evaluation**
 
-> Template: Train the baseline (`baseline`) and the comparison model (`hgb`) for `fraud` with `factory pipeline run --case fraud`, freeze each with `factory candidate freeze`, and do not run acceptance evaluation (a human does it). Acceptance is limited to 2 candidates per request, so do not redo it. `inconclusive` and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
+> Template: Train the amount-rule baseline and the gradient-boosting (HistGradientBoosting) comparison model for fraud, freeze each as a candidate, and note its identifier (digest). Report the dev evaluation (the main metric values and the comparison with the baseline). Acceptance evaluation is done by a human, so do not run it. Acceptance is limited to 2 candidates per request, so do not redo it. Inconclusive and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
 
-**The experiment loop cannot be used.** `factory experiment run fraud` is refused with `case_not_supported` (exit 64) because there is no comparison on dev yet. The candidate parameters that can be adjusted are `train.hgb.class_weight` and `train.logreg.class_weight` (the only implemented value is `balanced`). To try a change, either a human decides the values in `pipelines/fraud/params.yaml`, or you have Claude Code produce a **proposed change and its reasons** in an interactive session and a human decides whether to adopt it (do not change evaluation criteria or contracts).
+**Checking the results**
+
+> Template: Read the results of training and freezing fraud, and report whether each step ran to the end, whether the lineage of each frozen candidate can be traced without gaps, and how the dev values of the main metrics (Average Precision and recall within the daily review limit) compare with the baseline. Add that dev values can be optimistic because they may include values chosen by a search. Do not write that it passed or that it may be deployed. If an evaluation report already exists, summarize its verdict and reason codes and do not change the verdict or the thresholds.
+
+**The experiment loop cannot be used.** Running the experiment loop for fraud is refused with `case_not_supported` (exit 64) because there is no comparison on dev yet. The candidate parameters that can be adjusted are `train.hgb.class_weight` and `train.logreg.class_weight` (the only implemented value is `balanced`). To try a change, either a human decides the values in `pipelines/fraud/params.yaml`, or you have Claude Code produce a **proposed change and its reasons** in an interactive session and a human decides whether to adopt it (do not change evaluation criteria or contracts).
 
 ## 3. Training, candidate freeze, evaluation
 

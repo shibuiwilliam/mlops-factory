@@ -1,4 +1,4 @@
-<!-- translation-of: README.md sha256:fe72d4783cb8bae23314b6ac714f3c52f7c7deca6c2d8010a9de24b1f65a8c58 -->
+<!-- translation-of: README.md sha256:a6b9e3172f712244c3b51b7f23b227c73c14758092dbb7d4aa37950a13a9f785 -->
 > English translation of [README.md](README.md). The Japanese original is canonical; if they differ, the original is right.
 
 # MLOps Factory
@@ -227,8 +227,8 @@ EOF
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Take `churned` in `/tmp/quick-sample/churn.csv` as the target variable and validate it with quick. Report the exit code, the state, the verdicts against dummy and linear, and the test value. Do not put data rows or column values into the conversation.
-> Template: Read the summary of the run id that was run (`quick show`) and report the primary metric, the verdict and the location of the report. Add that the conclusion is a description within the dev sample.
+> Template: Take the churned column of /tmp/quick-sample/churn.csv as the target variable and run a quick validation of tabular data (quick modeling). Report whether the run succeeded to the end, the verdicts against the do-nothing baseline and a simple linear model, and the test value, which is used only once at the end. Do not put data rows or column values into the conversation.
+> Template: For the quick modeling run you just did, report whether it succeeded or failed to the end and the exit code, then read its summary and report the primary metric, the verdict and the location of the report. Add that the conclusion is a description within the dev range of this sample.
 
 **(3) Doing it directly with the CLI** (the same command that Claude Code runs behind the scenes)
 
@@ -265,22 +265,22 @@ Steps 3 and 4 below are the flow of the 6 cases.
 
 ### 3. Ask Claude Code (the main entry point)
 
-Start `claude` in the project and ask for what you want in natural language. Below are **templates for how to write it**.
+Start `claude` in the project and ask for what you want in natural language. Below are **templates for how to write it**. A template states the goal, the constraints to keep and what to report in sentences, and carries no commands or options (Claude Code chooses the commands; the auxiliary CLI is in "Doing it directly with the CLI (auxiliary)" below). The actual responses to such natural requests have not been verified (a person checks them, in a paid run).
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
 - **Data and small checks**
-  > Template: Fetch the anomaly data and report the result of the SHA-256 check. Do not put data rows into the conversation.
-  > Template: Run the small end-to-end check (smoke) for anomaly and report only the exit code and a summary (number of models, number of candidates).
-  > Template: Report the smoke result with a note that it is a check on a small synthetic fixture and not evidence of performance.
+  > Template: Fetch the anomaly data and report the result of the integrity check (SHA-256). Do not put data rows into the conversation.
+  > Template: Run the small end-to-end check for anomaly and report only whether it succeeded or failed and the summary (the number of models and candidates).
+  > Template: Add to the report of that end-to-end check that it is a check on small synthetic data and not evidence of performance.
 - **Training and freezing candidates**
-  > Template: Train anomaly and report state, ran and cache_hits. Do not write a failure as a success; show the cause.
-  > Template: Freeze the anomaly baseline as a candidate and note the digest. Freeze the comparison model (iforest) the same way.
-  > Template: Run the training again and report whether ran is empty and the stages are listed in cache_hits.
+  > Template: Train anomaly and report whether it ran to the end, and which steps actually ran and which were reused. Do not write a failure as a success; show the cause.
+  > Template: Freeze the anomaly baseline model as a candidate and note its identifier (digest). Freeze the comparison model the same way.
+  > Template: Run the training again and report whether no step ran and every step was reused.
 - **Trying one candidate (no permit needed)**
-  > Template: Start the frozen candidate on port 8101 in another terminal (ask Claude Code only to confirm that /readyz returns ready), and stop it with Ctrl-C.
-  > Template: Call /v1/predict once with a synthetic sample input and report only the HTTP status and the shape of the response.
-  > Template: Report with a note that the response is for a synthetic input and is not evidence of quality.
+  > Template: I want to try the frozen candidate by starting it. Starting it keeps running, so I will do that in a separate terminal; you explain how to start it and only check, after it starts, that the prediction entry point is ready.
+  > Template: Call the prediction once with a synthetic sample input and report only the status of the response and its shape.
+  > Template: Add that the response is for a synthetic input and is not evidence of quality.
 - **What people do (do not ask Claude Code)**: running acceptance evaluation, issuing and revoking permits, entering the operator token, `permit actor-add`, `permit serve` (the review screen on :8200), releasing the kill switch (`resume`), permitting deployment. The agent (Claude Code) does not do these on anyone's behalf, and self-approval by the agent is refused.
 
 ### 4. Doing it directly with the CLI (auxiliary)

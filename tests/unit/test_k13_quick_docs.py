@@ -861,8 +861,10 @@ def test_the_prompt_examples_carry_the_label_and_ask_for_no_human_only_act() -> 
     assert token_deploy_problems(BODY, rel(GUIDE)) == []
     assert fenced_acceptance_problems(BODY, rel(GUIDE)) == []
     joined = "\n".join(BODY.splitlines()[g.start - 1] for g in groups)
-    # the examples are about the four commands of the CLI, and the first one keeps rows out of the conversation
-    assert "quick" in joined and "--resume" in joined and "quick list" in joined and "quick show" in joined
+    # the examples ask in natural language for the four operations of the CLI (run, show, resume, list; K21: they
+    # carry no command), and the first one keeps rows out of the conversation
+    for operation in ("クイックモデリング", "その要約を読んで", "続きから再開", "最近の実行を新しい順に"):
+        assert operation in joined, f"no prompt example asks for: {operation}"
     first = BODY.splitlines()[groups[0].start - 1]
     assert "データの行や列の値は会話に出さないこと" in first
     assert "受入評価には使わないこと" in BODY and "配備の判断にも使わないこと" in BODY

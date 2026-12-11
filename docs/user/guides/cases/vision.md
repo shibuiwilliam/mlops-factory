@@ -32,17 +32,21 @@ make smoke CASE=vision
 
 ## 2. Claude Code に頼む
 
-プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。 下は書き方の型です。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
+プロジェクトで `claude` を起動し、次のように依頼します（共通の注意は[README §4](README.md#4-claude-code-の使い方共通)）。 下は書き方の型で、コマンドは書かず、目的・守ってほしい制約・報告してほしいことを文で書きます（コマンドは § 3 の CLI（補助）にあります）。**型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
 **構築**
 
-> 型：このプロジェクトの作業ルールに従って、`vision` を `lite` で構築して。`make doctor PROFILE=lite`、`make setup PROFILE=lite`、`make fetch CASE=vision`、`uv run factory data split --case vision`、`make check`、`make smoke CASE=vision` を 1 つずつ実行し、終了コードと所要時間を表で報告して。失敗は成功と書かず、原因を示して。画像のバイト列や base64 は会話に出さないこと（集計値だけ）。
+> 型：このプロジェクトの作業ルールに従って、vision ケースを小さい資源の設定（lite）で構築して。診断、環境の構築、データの取得、データの検査と分割、高速検査、小さな縦断確認の順に、1 つずつ実行し、各手順の成功・失敗と所要時間を表で報告して。失敗は成功と書かず、原因を示して。画像のバイト列や base64 は会話に出さないこと（集計値だけ）。ネットワークを使う手順は、実行の前に私に確認して。
 
 **学習から評価まで**
 
-> 型：`vision` の基準（`baseline`）と比較モデル（`cnn`）を `factory pipeline run --case vision` で学習し、それぞれ `factory candidate freeze` で固定して、受入評価は実行しないこと（人が行います）。受入は 1 要求 2 候補までなので、やり直しはしないこと。`inconclusive` や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。
+> 型：vision の画素の線形分類の基準と小型 CNN の比較モデルを学習して、それぞれを候補として固定し、識別子（digest）を控えて。dev での評価（主指標の値と、基準との比較）の結果を報告して。受入評価は人が行うので、実行しないこと。受入は 1 要求 2 候補までなので、やり直しはしないこと。判定が決まらない（inconclusive）や現状維持は正常な結果なので、合格にするために閾値や契約を変えないこと。
 
-**実験ループは使えません。** `factory experiment run vision` は、dev での比較がまだ無いため `case_not_supported`（終了 64）で拒否されます。調整できるパラメータ候補は ``train.cnn.epochs`・`batch_size`・`lr`・`hflip_p`、`train.mobilenet.epochs`・`lr`・`weight_decay`` です。変更を試すときは、`pipelines/vision/params.yaml` の値を人が決めるか、対話セッションで Claude Code に**変更案と理由**を出させ、人が採否を決めてください（評価基準や契約は変えない）。
+**結果の確認**
+
+> 型：vision の学習と候補の固定の結果を読んで、各工程が最後まで進んだか、固定した候補の由来が欠けずにたどれるか、dev の主指標（macro-F1）を基準と比べてどうかを報告して。dev の値は探索で選んだ値を含みうる楽観的な値なので、その旨を添えて。合格や配備してよいとは書かないこと。評価報告がすでにあるなら、その判定と理由コードを要約して報告し、判定や閾値を変えないこと。
+
+**実験ループは使えません。** vision の実験ループの実行は、dev での比較がまだ無いため `case_not_supported`（終了 64）で拒否されます。調整できるパラメータ候補は ``train.cnn.epochs`・`batch_size`・`lr`・`hflip_p`、`train.mobilenet.epochs`・`lr`・`weight_decay`` です。変更を試すときは、`pipelines/vision/params.yaml` の値を人が決めるか、対話セッションで Claude Code に**変更案と理由**を出させ、人が採否を決めてください（評価基準や契約は変えない）。
 
 ## 3. 学習・候補固定・評価
 

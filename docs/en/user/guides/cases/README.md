@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/cases/README.md sha256:623cb240d8eb1169c0e75a6c2e8e2c6cab6f1ee61296b0d118dd66eae2de8c2d -->
+<!-- translation-of: docs/user/guides/cases/README.md sha256:6caeb038b007e07af992d29ebb730f7de0649e3d7a3c63a1f35f0bdd92897079 -->
 > English translation of [docs/user/guides/cases/README.md](../../../../user/guides/cases/README.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Per-case guides: setup, run, stop, delete (with Claude Code)
@@ -103,7 +103,7 @@ claude                      # 起動時にフックが、作業ルールと対�
 
 This is the template for the first request (replace only the case name). **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Following this project's working rules, set up the `<case>` case with `lite`. Run `make doctor PROFILE=lite` → `make setup PROFILE=lite` → `make fetch CASE=<case>` → `uv run factory data split --case <case>` → `make check` → `make smoke CASE=<case>` in that order, one command at a time, and report each command's exit code and elapsed time in a table. Do not write a failure as a success; show the cause and the steps to reproduce it. Do not put raw data rows, SMS, images or labels into the conversation.
+> Template: Following this project's working rules, set up the (case name) case with the small resource setting (lite). Run the diagnosis, the environment setup, the data fetch, the data check and split, the fast check and the small end-to-end check in that order, one at a time, and report whether each step succeeded or failed, with the elapsed time, in a table. Do not write a failure as a success; show the cause and the steps to reproduce it. Do not put raw data rows, SMS, images or labels into the conversation. Ask me before running a step that uses the network.
 
 Tips for making requests:
 
@@ -171,7 +171,7 @@ Replace `<case>` with each case's ID.
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Set up `<case>` with lite. Run each command one at a time and report the exit codes in a table.
+> Template: Set up (case name) with the small resource setting. Run each step one at a time and report whether each succeeded or failed in a table.
 
 ```bash
 make doctor PROFILE=lite          # 診断（setup 前でも動く）
@@ -188,7 +188,8 @@ With `--offline`, `fetch` only checks the files already fetched (`uv run factory
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Train `<case>`, freeze the baseline and the comparison candidate, and note down each digest.
+> Template: Train (case name), freeze the baseline and the comparison candidate, and note down each identifier (digest). Acceptance evaluation is done by a human, so do not run it.
+> Template: Read the results of training and freezing, and report whether each step ran to the end and whether the origin of each frozen candidate can be traced without gaps. Do not mention a verdict or a pass.
 
 ```bash
 uv run factory pipeline run --case <case>        # Temporal の workflow（validate→split→features→train→predict_dev。変わらない stage は cache hit）
@@ -251,7 +252,7 @@ uv run factory acceptance --case <case> --candidate <候補のdigest> --request-
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Starting the frozen candidate on port 8101 is done in a separate terminal (only ask Claude Code to check the responses of /readyz and /v1/predict). Stop it with Ctrl-C.
+> Template: I want to try the frozen candidate by starting it. Starting it keeps running, and stopping it too, so I will do both in a separate terminal. You only check the response after it starts (that it is ready, and the shape of the prediction response to a synthetic input). Add that the content of the response is not evidence of quality.
 
 ```bash
 uv run factory serve --candidate <digest> --port 8101       # 別の端末で。Ctrl-C で停止
@@ -290,7 +291,7 @@ Read the metrics, confidence intervals and verdict reasons in the evaluation rep
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Start `make demo` in a separate terminal (only ask Claude Code to confirm that it stops at `waiting_human` while there is no permit); deployment permission is given by a human.
+> Template: The entry point of the demo keeps running, so I will start it in a separate terminal. While no deployment permission exists, it should be stopped in the state of waiting for a human's approval; you only check that state and the reason it is waiting. Do not touch the deployment permission.
 
 **The first deployment is not `release deploy` but `make demo` (done by the supervisor).** After issuing a permit, do it in this order.
 
@@ -311,7 +312,7 @@ Without a permit, `make demo` **does not deploy** and stops at `waiting_human` (
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Build the dashboard for `<case>` and report where the output is. Review and decisions on delayed labels are made by a human.
+> Template: Build the dashboard that summarizes the operation of (case name) and report where the output is. Decisions on human review and delayed labels are made by a human, so you do not decide them.
 
 | Purpose | Command | Mark | Notes |
 |---|---|---|---|
@@ -331,7 +332,7 @@ Drift is a starting point for diagnosis; on its own it does not trigger retraini
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Run `make stop` and report that the kill switch has been set. Clearing it is decided by a human after checking the cause.
+> Template: Stop all operations of the factory and report that the stop record (the kill switch) has been set. Clearing it is decided by a human after the cause is confirmed, so you do not clear it.
 
 | Purpose | Operation | Cleanup |
 |---|---|---|
