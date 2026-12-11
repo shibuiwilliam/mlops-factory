@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import Field, StringConstraints, model_validator
 
@@ -106,35 +106,42 @@ class TaskBudget(FactoryModel):
     max_llm_usd_estimated: NonNegFloat = 2.0
 
 
+# The one list of milestones (ADR-0089). The schema (`factory schema export`), the v1 guard and the
+# coverage report read it; adding a milestone changes this alias and the generated schema only.
+Milestone = Literal[
+    "M0",
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5",
+    "M6",
+    "M7",
+    "M8",
+    "M9",
+    "M10",
+    "M11",
+    "M12",
+    "M13",
+    "M14",
+    "M15",
+    "M16",
+    "M17",
+    "M18",
+    "M19",
+    "M20",
+    "M21",
+    "M22",
+    "M23",
+]
+MILESTONES: tuple[str, ...] = get_args(Milestone)
+
+
 class TaskSpec(FactoryModel):
     schema_version: Literal["factory.task/v1"]
     id: TaskId
     title: NonEmptyStr
-    milestone: Literal[
-        "M0",
-        "M1",
-        "M2",
-        "M3",
-        "M4",
-        "M5",
-        "M6",
-        "M7",
-        "M8",
-        "M9",
-        "M10",
-        "M11",
-        "M12",
-        "M13",
-        "M14",
-        "M15",
-        "M16",
-        "M17",
-        "M18",
-        "M19",
-        "M20",
-        "M21",
-        "M22",
-    ]
+    milestone: Milestone
     depends_on: list[TaskId]
     status: TaskStatus
     kind: TaskKind = "feature"

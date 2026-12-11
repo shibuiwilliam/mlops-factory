@@ -1,0 +1,46 @@
+# Task H19 — see docs/dev/plan/m23.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H19
+title: 検証レーン（verify --lane と done --at）
+milestone: M23
+depends_on:
+- H18
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/harness/lanes.py
+- src/mlops_factory/harness/tasks.py
+- src/mlops_factory/cli/main.py
+- tests/integration/test_h19_lane_verify.py
+inputs:
+- docs/dev/adr/0089-parallel-verification-and-test-speed.md
+- src/mlops_factory/harness/tasks.py
+outputs:
+- commit済みの版を独立した作業ツリーで検証し、証拠を持ち帰るfactory verify --lane
+- その版の証拠で完了を記録するfactory task done --at
+acceptance_scenarios:
+- id: H19-S1
+  description: レーンは版を取り出し、実行時の入力を写し（operator/は写さない）、その中で検証し、本体を編集しても証拠は合格で、終わるとレーンを消す
+  checks:
+  - tests/integration/test_h19_lane_verify.py
+- id: H19-S2
+  description: done --atは、祖先でない版、持ち場が版の後で変わったfeature、依存が未完了のtaskを拒み、版を記録する
+  checks:
+  - tests/integration/test_h19_lane_verify.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_h19_lane_verify.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 2026-12-11に定義（ADR-0089）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

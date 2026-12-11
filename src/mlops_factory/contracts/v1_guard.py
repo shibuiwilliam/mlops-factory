@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from mlops_factory.canonical import digest_bytes, digest_file
+from mlops_factory.contracts.tasks import MILESTONES
 
 DIGESTS_FILE = Path(__file__).with_name("v1_digests.json")
 V1_PATTERNS: tuple[str, ...] = (
@@ -38,12 +39,13 @@ SCHEMA_VERSION = "factory.v1-digests/1"
 
 
 TASK_SCHEMA = "contracts/schemas/v1/task.v1.schema.json"
-TASK_MILESTONES_NOW = tuple(f"M{i}" for i in range(23))
+TASK_MILESTONES_NOW = MILESTONES
 TASK_MILESTONES_LISTED = tuple(f"M{i}" for i in range(6))
 
 
 def _task_schema_matches(path: Path, listed: str) -> bool:
-    """task.v1.schema.json: enum exactly M0..M22, and equal to the listed form once the enum is M0..M5."""
+    """task.v1.schema.json: its enum is exactly the task model's `MILESTONES`, and the file equals the
+    listed form once the enum is M0..M5."""
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
         enum = doc["properties"]["milestone"]["enum"]

@@ -1,0 +1,46 @@
+# Task H20 — see docs/dev/plan/m23.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H20
+title: 失敗した試験だけの直列の再実行（不安定な試験の記録）
+milestone: M23
+depends_on:
+- H19
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/harness/rerun.py
+- src/mlops_factory/harness/tasks.py
+- src/mlops_factory/harness/evidence.py
+- src/mlops_factory/cli/main.py
+- tests/unit/test_h20_flaky_rerun.py
+inputs:
+- docs/dev/adr/0089-parallel-verification-and-test-speed.md
+- src/mlops_factory/harness/evidence.py
+outputs:
+- 上限つきで1回だけの直列の再実行と、証拠への記録
+acceptance_scenarios:
+- id: H20-S1
+  description: 上限以内の失敗が直列の再実行で全部通れば合格になり、再実行した試験と両方のcommandが証拠に残る
+  checks:
+  - tests/unit/test_h20_flaky_rerun.py
+- id: H20-S2
+  description: 再実行でも失敗する、上限を超える、期限切れ・収集の失敗の場合は不合格のままである
+  checks:
+  - tests/unit/test_h20_flaky_rerun.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_h20_flaky_rerun.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 2026-12-11に定義（ADR-0089）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

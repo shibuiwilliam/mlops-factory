@@ -1,4 +1,4 @@
-"""ADR-0085..0088: the M19-M22 plan is consistent.
+"""The plans from M19 on are consistent (ADR-0085..0089).
 
 Tasks match the plan documents, the graph is sound, tasks that may run together do not edit the
 same files, and every change to a protected path says that a human approves it first. These checks
@@ -18,14 +18,18 @@ from mlops_factory.pathrules import match_any
 
 ROOT = Path(__file__).resolve().parents[2]
 TASKS = all_tasks(ROOT)
-MILESTONES = ("M19", "M20", "M21", "M22")
-NEW = {i: t for i, t in TASKS.items() if t.milestone in MILESTONES}
-ADRS = (
-    "docs/dev/adr/0085-console-activity-and-tool-links.md",
-    "docs/dev/adr/0086-rename-demo-cases.md",
-    "docs/dev/adr/0087-huggingface-import.md",
-    "docs/dev/adr/0088-goal-driven-discovery.md",
+# Every milestone planned from M19 on, found from the plan documents: a new plan needs no new test
+# (ADR-0089).
+MILESTONES = tuple(
+    f"M{n}"
+    for n in sorted(
+        int(f.stem[1:])
+        for f in (ROOT / "docs/dev/plan").glob("m[0-9]*.md")
+        if re.fullmatch(r"m[0-9]+", f.stem)
+    )
+    if n >= 19
 )
+NEW = {i: t for i, t in TASKS.items() if t.milestone in MILESTONES}
 PROTECTED = (
     "src/mlops_factory/harness/**",
     "src/mlops_factory/evaluation/**",
@@ -193,12 +197,14 @@ def test_no_task_touches_runtime_state_or_acceptance_data() -> None:
 
 def test_the_adrs_and_the_index_state_that_this_is_a_plan() -> None:
     # An ADR is "proposed" until its milestone is implemented; the milestone then rewrites the state.
-    for rel in ADRS:
-        text = (ROOT / rel).read_text(encoding="utf-8")
-        assert "## 状態\n\n提案（実装前）" in text or "## 状態\n\n採用" in text, rel
     index = (ROOT / "docs/dev/PLAN.md").read_text(encoding="utf-8")
     for milestone in MILESTONES:
         assert f"plan/{milestone.lower()}.md" in index, milestone
+        linked = re.findall(r"\]\(\.\./(adr/[0-9]{4}[a-z0-9-]*\.md)\)", _plan(milestone))
+        assert linked, f"{milestone}: the plan links no ADR"
+        for rel in linked:
+            text = (ROOT / "docs/dev" / rel).read_text(encoding="utf-8")
+            assert "## 状態\n\n提案（実装前）" in text or "## 状態\n\n採用" in text, rel
 
 
 def test_the_rename_keeps_the_holdout_count_before_it_switches_names() -> None:

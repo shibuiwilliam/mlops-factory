@@ -5,6 +5,7 @@ title: 利用者向け文書の依頼の型を、コマンドを書かない自�
 milestone: M19
 depends_on:
 - H17
+- H23
 status: todo
 kind: feature
 owner_role: agent

@@ -25,7 +25,7 @@ import yaml
 from pydantic import ValidationError
 
 from mlops_factory.contracts.base import Role
-from mlops_factory.contracts.tasks import TaskSpec
+from mlops_factory.contracts.tasks import MILESTONES, TaskSpec
 from mlops_factory.harness.evidence import EvidenceRecord, judge
 from mlops_factory.harness.tasks import TaskError, load_task
 from mlops_factory.layout import HUMAN_DECISIONS, TRACEABILITY_DOC
@@ -53,31 +53,6 @@ OUT_OF_SCOPE_ROWS: tuple[tuple[str, str], ...] = (
     ("高可用性（HA）", "single_mac_no_ha"),
 )
 
-MILESTONES = (
-    "M0",
-    "M1",
-    "M2",
-    "M3",
-    "M4",
-    "M5",
-    "M6",
-    "M7",
-    "M8",
-    "M9",
-    "M10",
-    "M11",
-    "M12",
-    "M13",
-    "M14",
-    "M15",
-    "M16",
-    "M17",
-    "M18",
-    "M19",
-    "M20",
-    "M21",
-    "M22",
-)
 
 _ITEM = re.compile(r"^([A-Z])(\d{2})(?:[–\-]([A-Z])?(\d{2}))?$")
 

@@ -1,0 +1,66 @@
+# Task H18 — see docs/dev/plan/m23.md. Status is canonical here.
+schema_version: factory.task/v1
+id: H18
+title: M23の土台（milestoneの一覧の一元化・件数の固定の解消・planの検査の汎用化・ADR-0089）
+milestone: M23
+depends_on:
+- H17
+status: done
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/dev/PLAN.md
+- docs/dev/adr/0089-*.md
+- docs/dev/plan/m23.md
+- src/mlops_factory/contracts/tasks.py
+- src/mlops_factory/contracts/v1_guard.py
+- src/mlops_factory/report/coverage.py
+- contracts/schemas/v1/task.v1.schema.json
+- tests/unit/test_h18_m23_foundation.py
+- tests/unit/test_m19_m22_plan.py
+- tests/unit/test_docs.py
+- tests/unit/test_h10_m8_foundation.py
+- tests/unit/test_h11_m9_foundation.py
+- tests/unit/test_h12_m10_foundation.py
+- tests/unit/test_h14_m11_foundation.py
+- tests/unit/test_h15_m12_foundation.py
+- tests/unit/test_h16_m13_foundation.py
+- tests/unit/test_h17_m19_foundation.py
+- tests/integration/test_c03_v1_still_verifies.py
+inputs:
+- docs/dev/adr/0089-parallel-verification-and-test-speed.md
+- tasks/H17.yaml
+outputs:
+- milestoneの一覧を型の1か所にし、schema・v1ガード・集計がそこから読む
+- 計画のtask数の固定した値を、見出しと定義の一致の検査にする
+- M19以降の計画をまとめて検査する汎用の検査と、ADR-0089・M23の計画
+acceptance_scenarios:
+- id: H18-S1
+  description: 一覧は1か所で、schema・v1ガード・集計がそれと一致し、v1ガードは契約v1を変更とみなさない
+  checks:
+  - tests/unit/test_h18_m23_foundation.py
+- id: H18-S2
+  description: M19以降のすべての計画がtaskと一致し、計画の見出しとtaskの定義は同じ集合である
+  checks:
+  - tests/unit/test_m19_m22_plan.py
+  - tests/unit/test_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_h18_m23_foundation.py
+  - tests/unit/test_m19_m22_plan.py
+  - tests/unit/test_docs.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 依頼者が2026-12-11に承認した
+- 2026-12-11に定義（ADR-0089）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs:
+- tasks/evidence/H18.json

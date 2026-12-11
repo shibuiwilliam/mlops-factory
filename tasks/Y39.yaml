@@ -5,6 +5,7 @@ title: 実行状況の軽い読み取り（実行中、または直近の失敗�
 milestone: M19
 depends_on:
 - H17
+- H23
 status: todo
 kind: feature
 owner_role: agent

@@ -209,10 +209,10 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | done | K16、G15、V06、V07 | [K20](../../../tasks/evidence/K20.json) |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | done | K16、K17、K18、K19、K20 | [T18](../../../tasks/evidence/T18.json) |
 | H17 | M19〜M22の土台（milestoneの追加・planの検査・v1ガードの更新・ADR-0085〜0088） | [m19.md](m19.md) | done | K20 | [H17](../../../tasks/evidence/H17.json) |
-| K21 | 利用者向け文書の依頼の型を、コマンドを書かない自然な依頼にする | [m19.md](m19.md) | todo | H17 |  |
+| K21 | 利用者向け文書の依頼の型を、コマンドを書かない自然な依頼にする | [m19.md](m19.md) | todo | H17、H23 |  |
 | G16 | 自然な依頼からケースの手順を実行するproject skill（factory-case） | [m19.md](m19.md) | todo | K21 |  |
-| D04 | 固定モデルの取得の検査を直す（版の照合、tokenを送らない） | [m19.md](m19.md) | todo | H17 |  |
-| Y39 | 実行状況の軽い読み取り（実行中、または直近の失敗と完了） | [m19.md](m19.md) | todo | H17 |  |
+| D04 | 固定モデルの取得の検査を直す（版の照合、tokenを送らない） | [m19.md](m19.md) | todo | H17、H23 |  |
+| Y39 | 実行状況の軽い読み取り（実行中、または直近の失敗と完了） | [m19.md](m19.md) | todo | H17、H23 |  |
 | Y40 | ヘッダの下の実行状況の欄（資源の画面へのリンクつき、en・ja） | [m19.md](m19.md) | todo | Y39 |  |
 | Y41 | 外部リンクの部品と、MLflowのexperiment・run・モデル版へのリンク | [m19.md](m19.md) | todo | Y40 |  |
 | Y42 | Temporalのworkflowへのリンク（pipeline・tuning・非同期の推論job） | [m19.md](m19.md) | todo | Y41 |  |
@@ -237,5 +237,12 @@
 | A12 | 目的の形の依頼を受けるskill（discover-measures）と作業ルールの入口 | [m22.md](m22.md) | todo | A11 |  |
 | A13 | 設計21と手順書、合成データでの通しの例（日本語・英語版） | [m22.md](m22.md) | todo | A12 |  |
 | T22 | M22の全件回帰検査 | [m22.md](m22.md) | todo | A08、A09、A10、A11、A12、A13 |  |
+| H18 | M23の土台（milestoneの一覧の一元化・件数の固定の解消・planの検査の汎用化・ADR-0089） | [m23.md](m23.md) | done | H17 | [H18](../../../tasks/evidence/H18.json) |
+| H19 | 検証レーン（verify --lane と done --at） | [m23.md](m23.md) | todo | H18 |  |
+| H20 | 失敗した試験だけの直列の再実行（不安定な試験の記録） | [m23.md](m23.md) | todo | H19 |  |
+| H21 | 変更の影響を受ける試験だけを実行する（make test-changed） | [m23.md](m23.md) | todo | H18 |  |
+| H22 | CLIの新しいcommandを別のmoduleとして足せるようにする | [m23.md](m23.md) | todo | H18 |  |
+| H23 | 手順書とagent定義の更新、実測の報告 | [m23.md](m23.md) | todo | H20、H21、H22 |  |
+| T23 | M23の全件回帰検査 | [m23.md](m23.md) | todo | H18、H19、H20、H21、H22、H23 |  |
 
-集計：done 204、todo 29
+集計：done 205、todo 35

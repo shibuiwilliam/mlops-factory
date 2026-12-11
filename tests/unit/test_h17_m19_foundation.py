@@ -17,7 +17,7 @@ from mlops_factory.harness.tasks import all_tasks
 from mlops_factory.report.coverage import MILESTONES
 
 ROOT = Path(__file__).resolve().parents[2]
-EVERY = tuple(f"M{i}" for i in range(23))
+EVERY = tuple(f"M{i}" for i in range(len(task_contract.MILESTONES)))  # one list (ADR-0089)
 COUNTS = {"M19": 10, "M20": 7, "M21": 5, "M22": 7}
 
 

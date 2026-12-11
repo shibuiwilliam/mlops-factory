@@ -1,0 +1,86 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H18",
+  "kind": "verify",
+  "task_spec_digest": "sha256:fd3c60bd462e1ce6d26ba4a71a942c3b5af62eed274ce9c2cf7dd81d27d69aa6",
+  "source_digest": "sha256:7f4ab86b33d5c801a4145f3e636db8f3ef4c29d364da654bb8c0874f2e19a2b2",
+  "verified_digest": "sha256:5d187a75169b464089de11fc3fdfc03119d7d247eb9ac3f80f95687dc0c1b496",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:469bbaa6edc35eb26c76b51967c7bb401996378139e504d57c01c2f2f965c74f",
+  "git_head": "612a38805f444bfbcb26f67e6dc744c64f802158",
+  "git_dirty": true,
+  "started_at": "2026-12-11T12:17:12.235359Z",
+  "ended_at": "2026-12-11T12:17:22.016096Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python3",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_h18_m23_foundation.py",
+        "tests/unit/test_m19_m22_plan.py",
+        "tests/unit/test_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp8rzxj0jm/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.782,
+      "log_ref": ".factory/evidence/H18/logs/20261211T121712235359-e46950b0-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H18-S1",
+      "status": "pass",
+      "tests_matched": 4,
+      "tests_passed": 4,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H18-S2",
+      "status": "pass",
+      "tests_matched": 322,
+      "tests_passed": 322,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H17": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 9.304,
+    "cpu_seconds": 7.668,
+    "tests": 326.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_h18_m23_foundation.py",
+        "tests/unit/test_m19_m22_plan.py",
+        "tests/unit/test_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_h18_m23_foundation.py",
+        "tests/unit/test_m19_m22_plan.py",
+        "tests/unit/test_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H18/verify-20261211T121722016096Z-7d08c4af.json",
+  "bookkeeping_changed_after_verify": []
+}

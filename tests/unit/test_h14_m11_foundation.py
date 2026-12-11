@@ -21,7 +21,7 @@ from mlops_factory.harness.tasks import all_tasks
 from mlops_factory.report.coverage import MILESTONES
 
 ROOT = Path(__file__).resolve().parents[2]
-EVERY = tuple(f"M{i}" for i in range(23))
+EVERY = tuple(f"M{i}" for i in range(len(task_contract.MILESTONES)))  # one list (ADR-0089)
 M11_IDS = {"H14", "A01", "A02", "A03", "A04", "A05", "A06", "A07", "K13", "T11"}
 QUICK_TASKS = ("A01", "A02", "A03", "A04", "A05", "A06", "A07")
 QUICK_DIR = "src/mlops_factory/quick/"

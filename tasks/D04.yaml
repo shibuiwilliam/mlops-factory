@@ -5,6 +5,7 @@ title: 固定モデルの取得の検査を直す（版の照合、tokenを送�
 milestone: M19
 depends_on:
 - H17
+- H23
 status: todo
 kind: feature
 owner_role: agent
