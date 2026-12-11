@@ -69,6 +69,8 @@ OLD_REF_EXEMPT = {
     "docs/en/DEVELOPMENT.md",
 }
 THIS_FILE = "tests/unit/test_docs_layout.py"
+# a git work tree (a verification lane, H19) has `.git` as a file that points at the repository
+LOCAL_FILES = {".DS_Store", ".git"}
 
 
 def test_docs_top_level_is_split() -> None:
@@ -101,7 +103,7 @@ def test_nothing_is_left_at_the_old_locations() -> None:
 
 
 def test_root_and_scripts_are_clean() -> None:
-    files = {p.name for p in ROOT.iterdir() if p.is_file() and p.name != ".DS_Store"}
+    files = {p.name for p in ROOT.iterdir() if p.is_file()} - LOCAL_FILES
     dirs = {p.name for p in ROOT.iterdir() if p.is_dir()} - LOCAL_DIRS - {"__pycache__"}
     assert files <= ROOT_FILES_ALLOWED, f"unexpected top-level files: {sorted(files - ROOT_FILES_ALLOWED)}"
     assert dirs <= ROOT_DIRS_ALLOWED, f"unexpected top-level directories: {sorted(dirs - ROOT_DIRS_ALLOWED)}"

@@ -14,6 +14,7 @@ allowed_paths:
 - src/mlops_factory/cli/main.py
 - tests/integration/test_h19_lane_verify.py
 - src/mlops_factory/report/coverage.py
+- tests/unit/test_docs_layout.py
 inputs:
 - docs/dev/adr/0089-parallel-verification-and-test-speed.md
 - src/mlops_factory/harness/tasks.py

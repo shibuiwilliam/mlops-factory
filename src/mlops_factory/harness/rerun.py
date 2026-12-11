@@ -24,11 +24,30 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
-if TYPE_CHECKING:
-    from mlops_factory.harness.evidence import CommandResult
+
+class _Command(Protocol):
+    """The fields of `harness.evidence.CommandResult` this module reads. Not imported: `evidence`
+    imports this module, and a type-only import back would close an import cycle (P02)."""
+
+    @property
+    def name(self) -> str: ...
+    @property
+    def argv(self) -> list[str]: ...
+    @property
+    def exit_code(self) -> int: ...
+    @property
+    def retried_by(self) -> str | None: ...
+    @property
+    def failed_tests(self) -> list[str]: ...
+    @property
+    def passed_tests(self) -> list[str]: ...
+    @property
+    def error_count(self) -> int: ...
+
 
 RERUN_LIMIT = 10
 RERUN_SUFFIX = " [serial rerun of failed]"
@@ -105,7 +124,7 @@ def eligible_failures(exit_code: int, outcomes: dict[str, str], collection: Path
     return failed
 
 
-def passed_on_rerun(commands: list[CommandResult], index: int) -> bool:
+def passed_on_rerun(commands: Sequence[_Command], index: int) -> bool:
     """Whether the non-zero command at `index` is answered by the serial re-run recorded right after it."""
     first = commands[index]
     if first.exit_code != 1 or first.error_count or first.retried_by != rerun_name(first.name):
@@ -120,7 +139,7 @@ def passed_on_rerun(commands: list[CommandResult], index: int) -> bool:
     return sorted(ran) == wanted and sorted(again.passed_tests) == wanted
 
 
-def flaky_tests(commands: list[CommandResult]) -> list[str]:
+def flaky_tests(commands: Sequence[_Command]) -> list[str]:
     """The tests that failed and then passed in the serial re-run."""
     return sorted({t for i, c in enumerate(commands) if passed_on_rerun(commands, i) for t in c.failed_tests})
 
