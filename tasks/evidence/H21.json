@@ -1,0 +1,85 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H21",
+  "kind": "verify",
+  "task_spec_digest": "sha256:5d150ffdfe7464e408969deb378bfdd554293bb47fddeb91f4ca8dbfff183416",
+  "source_digest": "sha256:a9815d8bd0dbf6188cff636bae1b5ec8180e16e01ff07476673394d5d65abc09",
+  "verified_digest": "sha256:99970036e1539c21df85bb4d0f91f02cdbfd81f07b79d773e0a12a6b7e517d26",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:227beb80e707b463690dda1b1910a9f311e5859af548745fb5dac55915980479",
+  "git_head": "64fc2232c0ad7d940735d05c92e345ccdda3a3b1",
+  "git_dirty": false,
+  "started_at": "2026-12-11T12:53:26.008128Z",
+  "ended_at": "2026-12-11T12:53:36.302759Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_h21_affected.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpldr_e0q_/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 9.62,
+      "log_ref": ".factory/evidence/H21/logs/20261211T125326008128-7126a8c7-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": []
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H21-S1",
+      "status": "pass",
+      "tests_matched": 58,
+      "tests_passed": 58,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H21-S2",
+      "status": "pass",
+      "tests_matched": 58,
+      "tests_passed": 58,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H18": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 10.027,
+    "cpu_seconds": 16.128,
+    "tests": 58.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_h21_affected.py"
+      ],
+      "run": [
+        "tests/unit/test_h21_affected.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H21/verify-20261211T125336302759Z-d22d42b3.json",
+  "verified_at_rev": "64fc2232c0ad7d940735d05c92e345ccdda3a3b1",
+  "bookkeeping_changed_after_verify": []
+}
