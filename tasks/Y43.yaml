@@ -1,0 +1,50 @@
+# Task Y43 — see docs/dev/plan/m19.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y43
+title: M19のコンソールの仕様と手順書、実ブラウザの検査
+milestone: M19
+depends_on:
+- K21
+- Y40
+- Y42
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/design/17-management-console.md
+- docs/en/design/17-management-console.md
+- docs/user/guides/console.md
+- docs/en/user/guides/console.md
+- console/e2e/**
+- tests/unit/test_y43_m19_console_docs.py
+inputs:
+- docs/dev/adr/0085-console-activity-and-tool-links.md
+- docs/design/17-management-console.md
+- docs/user/guides/console.md
+outputs:
+- 設計17の追記と手順書（日本語・英語版）。MLflowとTemporalの画面は認証なしで書けることの注意
+- console-e2eの巡回に欄とリンクを足す
+acceptance_scenarios:
+- id: Y43-S1
+  description: 設計と手順書が欄・リンク・限界を書き、英語版がfreshである。e2eの検査の対象に欄とリンクがある
+  checks:
+  - tests/unit/test_y43_m19_console_docs.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_y43_m19_console_docs.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

@@ -1,0 +1,53 @@
+# Task V13 — see docs/dev/plan/m20.md. Status is canonical here.
+schema_version: factory.task/v1
+id: V13
+title: case idの対応の一本化（旧名と新名の表。挙動は変えない）
+milestone: M20
+depends_on:
+- D04
+- G16
+- Y43
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/caseids.py
+- src/mlops_factory/layout.py
+- src/mlops_factory/data/**
+- src/mlops_factory/pipelines/**
+- src/mlops_factory/abtest/**
+- src/mlops_factory/bench/**
+- src/mlops_factory/monitoring/**
+- src/mlops_factory/explain/**
+- src/mlops_factory/labeling/**
+- src/mlops_factory/testing/**
+- src/mlops_factory/console/**
+- src/mlops_factory/serving/**
+- src/mlops_factory/cli/main.py
+- tests/unit/test_v13_case_ids.py
+inputs:
+- docs/dev/adr/0086-rename-demo-cases.md
+- src/mlops_factory/contracts/base.py
+- src/mlops_factory/contracts/case_descriptors.py
+outputs:
+- case idと旧名の対応を持つ1つのmoduleと、名前を直書きしている箇所の置き換え
+acceptance_scenarios:
+- id: V13-S1
+  description: 名前の対応は1か所にあり、6ケースの結果・記録・識別は置き換えの前後で変わらない
+  checks:
+  - tests/unit/test_v13_case_ids.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_v13_case_ids.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0086）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

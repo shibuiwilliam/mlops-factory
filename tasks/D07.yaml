@@ -1,0 +1,48 @@
+# Task D07 — see docs/dev/plan/m21.md. Status is canonical here.
+schema_version: factory.task/v1
+id: D07
+title: 固定したencoderで文章の列を埋め込むpluginと、quickからの利用
+milestone: M21
+depends_on:
+- D06
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- plugins/text_embed/**
+- src/mlops_factory/quick/**
+- src/mlops_factory/console/readmodels/**
+- contracts/plugins/allow-list.yaml
+- tests/integration/test_d07_text_embed.py
+inputs:
+- docs/dev/adr/0087-huggingface-import.md
+- plugins/torch_tabular
+- src/mlops_factory/quick/families.py
+outputs:
+- network無しの別processの埋め込みplugin、--text-columnと--encoder
+acceptance_scenarios:
+- id: D07-S1
+  description: 合成の小さなencoderで、文章の列が埋め込みになって学習・評価され、boosterとのprocessの衝突が無い
+  checks:
+  - tests/integration/test_d07_text_embed.py
+- id: D07-S2
+  description: 承認されていないdigestのpluginは使われず、理由を示す
+  checks:
+  - tests/integration/test_d07_text_embed.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_d07_text_embed.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- pluginのdigestの承認は人が行う
+- 2026-12-11に定義（ADR-0087）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

@@ -1,0 +1,49 @@
+# Task Y42 — see docs/dev/plan/m19.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y42
+title: Temporalのworkflowへのリンク（pipeline・tuning・非同期の推論job）
+milestone: M19
+depends_on:
+- Y41
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/**
+- console/openapi.json
+- console/src/**
+- tests/integration/test_y42_temporal_links.py
+inputs:
+- docs/dev/adr/0085-console-activity-and-tool-links.md
+- src/mlops_factory/console/readmodels/pipelines.py
+- console/src/views/Pipelines.tsx
+outputs:
+- workflow id（あればrun id）が記録にある項目のTemporal UIへのリンク
+acceptance_scenarios:
+- id: Y42-S1
+  description: pipeline・tuning・非同期の推論jobは、記録のidからリンクする。idの記録が無い種類（quick・case run・受入、判別できないbatch）にはリンクを出さない
+  checks:
+  - tests/integration/test_y42_temporal_links.py
+- id: Y42-S2
+  description: serverが止まっていれば、リンクでなく理由つきの文字列にする
+  checks:
+  - tests/integration/test_y42_temporal_links.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_y42_temporal_links.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

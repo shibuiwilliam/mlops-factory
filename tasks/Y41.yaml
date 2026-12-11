@@ -1,0 +1,55 @@
+# Task Y41 — see docs/dev/plan/m19.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y41
+title: 外部リンクの部品と、MLflowのexperiment・run・モデル版へのリンク
+milestone: M19
+depends_on:
+- Y40
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/**
+- console/openapi.json
+- console/src/**
+- tests/integration/test_y41_mlflow_links.py
+- tests/unit/test_y41_external_links.py
+inputs:
+- docs/dev/adr/0085-console-activity-and-tool-links.md
+- src/mlops_factory/console/readmodels/tracking.py
+- console/src/links/resources.ts
+outputs:
+- loopbackだけの外部リンクの部品、MLflowのbase URLと idの読み取り、追跡・候補・評価・quickの画面のリンク
+acceptance_scenarios:
+- id: Y41-S1
+  description: リンクはコンソールが読んだidと、serverの記録のloopbackのhostとportだけから作り、ownership tokenを返さない。serverが止まっていれば理由つきの文字列にする
+  checks:
+  - tests/integration/test_y41_mlflow_links.py
+- id: Y41-S2
+  description: 評価の画面は候補のrunと版にリンクし、受入の記録がMLflowに無いことを示す
+  checks:
+  - tests/integration/test_y41_mlflow_links.py
+- id: Y41-S3
+  description: 外部のanchorを作るのは専用の部品だけで、loopback以外を拒み、rel=noopener noreferrerを持つ
+  checks:
+  - tests/unit/test_y41_external_links.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_y41_mlflow_links.py
+  - tests/unit/test_y41_external_links.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

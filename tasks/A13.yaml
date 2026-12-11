@@ -1,0 +1,41 @@
+# Task A13 — see docs/dev/plan/m22.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A13
+title: 設計21と手順書、合成データでの通しの例（日本語・英語版）
+milestone: M22
+depends_on:
+- A12
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- docs/design/21-discovery.md
+- docs/en/design/21-discovery.md
+- docs/user/guides/discovery.md
+- docs/en/user/guides/discovery.md
+- tests/integration/test_a13_discovery_walkthrough.py
+inputs:
+- docs/dev/adr/0088-goal-driven-discovery.md
+- docs/design/18-quick-modeling.md
+outputs:
+- 設計21、discoveryの手順書と合成データの例
+acceptance_scenarios:
+- id: A13-S1
+  description: 文書の例のcommandは合成データで端から端まで動き、KPIの改善や因果を主張せず、英語版はfresh
+  checks:
+  - tests/integration/test_a13_discovery_walkthrough.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_a13_discovery_walkthrough.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0088）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

@@ -130,6 +130,10 @@ class TaskSpec(FactoryModel):
         "M16",
         "M17",
         "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
     ]
     depends_on: list[TaskId]
     status: TaskStatus

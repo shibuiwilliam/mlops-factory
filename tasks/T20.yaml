@@ -1,0 +1,61 @@
+# Task T20 — see docs/dev/plan/m20.md. Status is canonical here.
+schema_version: factory.task/v1
+id: T20
+title: M20の全件回帰検査
+milestone: M20
+depends_on:
+- V13
+- V14
+- V15
+- V16
+- V17
+- V18
+status: todo
+kind: regression
+owner_role: agent
+allowed_paths: []
+inputs:
+- docs/dev/adr/0086-rename-demo-cases.md
+outputs:
+- オフラインの全件検査と静的検査の証拠（tasks/evidence/T20.json）
+acceptance_scenarios:
+- id: T20-S1
+  description: 単体・性質検査がすべて通る
+  checks:
+  - tests/unit/
+  - tests/property/
+- id: T20-S2
+  description: 統合検査がすべて通る
+  checks:
+  - tests/integration/
+- id: T20-S3
+  description: 故障注入シナリオがすべて通る
+  checks:
+  - tests/scenarios/
+- id: T20-S4
+  description: security検査がすべて通る
+  checks:
+  - tests/security/
+verify_commands:
+- name: pytest (offline, all tiers)
+  kind: pytest
+  args:
+  - -n
+  - '8'
+  - tests
+- name: factory check (static)
+  kind: factory
+  args:
+  - check
+  - --static
+  - --workers
+  - '8'
+budget:
+  max_minutes: 120
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 編集が止まった状態で、負荷の低いときに、caffeinateの下で単独で実行する（ADR-0064・ADR-0075。回帰taskの共通期限は3600秒）
+- 2026-12-11に定義（ADR-0086）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

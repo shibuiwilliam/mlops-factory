@@ -1,0 +1,38 @@
+# Task D06 — see docs/dev/plan/m21.md. Status is canonical here.
+schema_version: factory.task/v1
+id: D06
+title: 取り込んだ表形式のdatasetをquickで使う
+milestone: M21
+depends_on:
+- D05
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/quick/**
+- tests/integration/test_d06_quick_asset.py
+inputs:
+- docs/dev/adr/0087-huggingface-import.md
+- src/mlops_factory/quick/intake.py
+outputs:
+- factory quick run --asset hf:<id> --target <列>と、出所の記録
+acceptance_scenarios:
+- id: D06-S1
+  description: 固定したdatasetだけをquickの入力にでき、実行の記録に出所と版が残り、値は出力に出ない
+  checks:
+  - tests/integration/test_d06_quick_asset.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_d06_quick_asset.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0087）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

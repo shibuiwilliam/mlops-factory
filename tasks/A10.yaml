@@ -1,0 +1,39 @@
+# Task A10 — see docs/dev/plan/m22.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A10
+title: 表形式の雛形：scaffold・evaluate・report（quickへの橋渡し）
+milestone: M22
+depends_on:
+- A09
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/discovery/**
+- src/mlops_factory/cli/main.py
+- tests/integration/test_a10_discovery_tabular.py
+inputs:
+- docs/dev/adr/0088-goal-driven-discovery.md
+- src/mlops_factory/quick/report.py
+outputs:
+- project.json、quickの実行との対応、devの結果と限界とオンラインで確かめる計画の報告
+acceptance_scenarios:
+- id: A10-S1
+  description: 決定した表形式の案がquickで評価され、報告はdevの値・限界・未検証のKPIの連鎖を書き、受入・permit・配備に接続しない
+  checks:
+  - tests/integration/test_a10_discovery_tabular.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_a10_discovery_tabular.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0088）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

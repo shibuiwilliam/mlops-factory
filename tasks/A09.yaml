@@ -1,0 +1,47 @@
+# Task A09 — see docs/dev/plan/m22.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A09
+title: 施策の案の検査と、人が選ぶ関門（discover propose・decide）
+milestone: M22
+depends_on:
+- A08
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/discovery/**
+- src/mlops_factory/approval/**
+- src/mlops_factory/agents/broker.py
+- src/mlops_factory/cli/main.py
+- tests/unit/test_a09_discovery_gate.py
+- tests/security/test_a09_discovery_gate.py
+inputs:
+- docs/dev/adr/0088-goal-driven-discovery.md
+- src/mlops_factory/approval/cli.py
+outputs:
+- options.jsonの検査、操作者tokenを使うdecide、brokerでの拒否
+acceptance_scenarios:
+- id: A09-S1
+  description: 案は3〜5件で何もしない案を含み、KPIへの仮定の連鎖を未検証として持つ。KPIの改善の断言は拒む
+  checks:
+  - tests/unit/test_a09_discovery_gate.py
+- id: A09-S2
+  description: decideは人のtokenが要り、agentのsessionとbrokerで拒む。digestの合う決定が無ければ先へ進めない
+  checks:
+  - tests/security/test_a09_discovery_gate.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_a09_discovery_gate.py
+  - tests/security/test_a09_discovery_gate.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0088）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

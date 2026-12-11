@@ -38,12 +38,12 @@ SCHEMA_VERSION = "factory.v1-digests/1"
 
 
 TASK_SCHEMA = "contracts/schemas/v1/task.v1.schema.json"
-TASK_MILESTONES_NOW = tuple(f"M{i}" for i in range(19))
+TASK_MILESTONES_NOW = tuple(f"M{i}" for i in range(23))
 TASK_MILESTONES_LISTED = tuple(f"M{i}" for i in range(6))
 
 
 def _task_schema_matches(path: Path, listed: str) -> bool:
-    """task.v1.schema.json: enum exactly M0..M18, and equal to the listed form once the enum is M0..M5."""
+    """task.v1.schema.json: enum exactly M0..M22, and equal to the listed form once the enum is M0..M5."""
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
         enum = doc["properties"]["milestone"]["enum"]

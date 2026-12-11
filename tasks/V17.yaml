@@ -1,0 +1,47 @@
+# Task V17 — see docs/dev/plan/m20.md. Status is canonical here.
+schema_version: factory.task/v1
+id: V17
+title: CLI・Makefile・コンソールなど利用者の面を新しい名前にする
+milestone: M20
+depends_on:
+- V16
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- Makefile
+- src/mlops_factory/cli/**
+- src/mlops_factory/console/**
+- console/**
+- scripts/user/**
+- tests/**
+inputs:
+- docs/dev/adr/0086-rename-demo-cases.md
+- Makefile
+- console/src/components/CaseList.ts
+outputs:
+- CLIの引数と表示、Makefile、サンプル入力、コンソールの一覧と履歴の対応づけ
+acceptance_scenarios:
+- id: V17-S1
+  description: 利用者の面は新しい名前だけを受け付けて表示し、旧名の履歴は同じcaseにまとめて示す（二重のcaseを作らない）
+  checks:
+  - tests/integration/test_v17_demo_surfaces.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_v17_demo_surfaces.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0086）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

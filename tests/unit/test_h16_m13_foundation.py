@@ -22,8 +22,8 @@ from mlops_factory.harness.tasks import all_tasks
 from mlops_factory.report.coverage import MILESTONES
 
 ROOT = Path(__file__).resolve().parents[2]
-EVERY = tuple(f"M{i}" for i in range(19))
-NEW = EVERY[13:]
+EVERY = tuple(f"M{i}" for i in range(23))
+NEW = EVERY[13:19]
 COUNTS = {"M13": 16, "M14": 9, "M15": 11, "M16": 4, "M17": 6, "M18": 6}
 
 

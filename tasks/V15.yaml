@@ -1,0 +1,48 @@
+# Task V15 — see docs/dev/plan/m20.md. Status is canonical here.
+schema_version: factory.task/v1
+id: V15
+title: 新しいcase idの契約と型（contracts/cases/<case>_demo、旧記録の読取り）
+milestone: M20
+depends_on:
+- V14
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- contracts/cases/*_demo/**
+- contracts/schemas/**
+- contracts/pins/accepted-changes.yaml
+- src/mlops_factory/contracts/**
+- tests/unit/test_v15_demo_contracts.py
+inputs:
+- docs/dev/adr/0086-rename-demo-cases.md
+- contracts/cases/recommendation/evaluation.yaml
+- src/mlops_factory/contracts/registry.py
+outputs:
+- 6ケース分の新しい契約file（値は変えない）と、新しいidを受ける契約の版
+acceptance_scenarios:
+- id: V15-S1
+  description: 新しい契約はcase idと版の他は旧契約と同じ値で、旧fileとv1の固定は変わらない
+  checks:
+  - tests/unit/test_v15_demo_contracts.py
+- id: V15-S2
+  description: 新しいidの文書が読め、旧い候補・台帳・lineageの記録も読める
+  checks:
+  - tests/unit/test_v15_demo_contracts.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_v15_demo_contracts.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- v1のschemaを書き換えず、新しい版を足す。版の分け方は着手時にADRへ追記する
+- 2026-12-11に定義（ADR-0086）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

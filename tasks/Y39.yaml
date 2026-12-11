@@ -1,0 +1,52 @@
+# Task Y39 — see docs/dev/plan/m19.md. Status is canonical here.
+schema_version: factory.task/v1
+id: Y39
+title: 実行状況の軽い読み取り（実行中、または直近の失敗と完了）
+milestone: M19
+depends_on:
+- H17
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/console/**
+- console/openapi.json
+- console/src/api/**
+- console/src/screens.json
+- tests/integration/test_y39_activity_now.py
+- tests/integration/test_y08_console_open_read.py
+inputs:
+- docs/dev/adr/0085-console-activity-and-tool-links.md
+- src/mlops_factory/console/readmodels/activity.py
+outputs:
+- GET /api/activity/now（読む量に上限。release操作を含む。理由の本文と値は返さない）
+acceptance_scenarios:
+- id: Y39-S1
+  description: 実行中の項目を返す。無ければ直近の失敗と直近の完了を、終了の時刻と資源の種類・idつきで返す。読めない元は読めないと示し、0件にしない
+  checks:
+  - tests/integration/test_y39_activity_now.py
+- id: Y39-S2
+  description: GETだけで、確認済みの読み取りの一覧に載り、理由の本文・引数・値を返さない
+  checks:
+  - tests/integration/test_y39_activity_now.py
+  - tests/integration/test_y08_console_open_read.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_y39_activity_now.py
+  - tests/integration/test_y08_console_open_read.py
+- name: factory console-check
+  kind: factory
+  args:
+  - console-check
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

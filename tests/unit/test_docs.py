@@ -42,10 +42,12 @@ def test_all_planned_tasks_survive_the_split() -> None:
     and the ten M11 tasks (ADR-0076: H14, A01-A07, K13, T11),
     and the eleven M12 tasks (ADR-0077: H15, Y31-Y38, K14, T12),
     and the fifty-two M13-M18 tasks (ADR-0078..0081: H16, G05-G15, I01-I12, K15-K20, P02-P09,
-    V05-V12, T13-T18)."""
+    V05-V12, T13-T18),
+    and the twenty-nine M19-M22 tasks (ADR-0085..0088: H17, K21, G16, D04-D08, Y39-Y43, V13-V18,
+    A08-A13, T19-T22)."""
     text = "".join(p.read_text() for p in sorted((ROOT / "docs/dev/plan").glob("m[0-9]*.md")))
     ids = re.findall(r"^## ([A-Z][0-9]{2}):", text, re.M)
-    assert len(ids) == len(set(ids)) == 204
+    assert len(ids) == len(set(ids)) == 233
     added = {"H06", "O02", "O03", "T02", "T03", "G04", "U07", "E01"}
     added |= {"E04", "S08", "S09", "H07", "T04", "H08", "T05"}
     assert added <= set(ids)

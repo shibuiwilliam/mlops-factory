@@ -1,0 +1,39 @@
+# Task G16 — see docs/dev/plan/m19.md. Status is canonical here.
+schema_version: factory.task/v1
+id: G16
+title: 自然な依頼からケースの手順を実行するproject skill（factory-case）
+milestone: M19
+depends_on:
+- K21
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- .claude/skills/factory-case/**
+- tests/unit/test_g16_case_skill.py
+inputs:
+- docs/dev/adr/0085-console-activity-and-tool-links.md
+- docs/user/guides/cases/README.md
+outputs:
+- .claude/skills/factory-case/（依頼の解釈、手順の順序、終了コードの報告、人の操作の拒否）
+acceptance_scenarios:
+- id: G16-S1
+  description: skillの手順のcommandは実在するCLIで、ケースの手順書の順序と一致し、受入評価・permit・token・生の行の出力を指示しない
+  checks:
+  - tests/unit/test_g16_case_skill.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/unit/test_g16_case_skill.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

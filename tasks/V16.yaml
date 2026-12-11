@@ -1,0 +1,59 @@
+# Task V16 — see docs/dev/plan/m20.md. Status is canonical here.
+schema_version: factory.task/v1
+id: V16
+title: 6ケースのpackage・pipeline・登録を<case>_demoに切り替える
+milestone: M20
+depends_on:
+- V15
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/cases/**
+- pipelines/**
+- assets/**
+- src/mlops_factory/caseids.py
+- src/mlops_factory/data/**
+- src/mlops_factory/evaluation/case_adapters.py
+- src/mlops_factory/interfaces/**
+- src/mlops_factory/backends/**
+- src/mlops_factory/serving/**
+- src/mlops_factory/isolation/**
+- src/mlops_factory/orchestration/**
+- src/mlops_factory/loops/**
+- src/mlops_factory/tracking/**
+- src/mlops_factory/lineage/**
+- src/mlops_factory/quick/**
+- tests/**
+inputs:
+- docs/dev/adr/0086-rename-demo-cases.md
+- src/mlops_factory/data/cases.py
+- pipelines/recommendation/pipeline.yaml
+outputs:
+- cases/<case>_demoとpipelines/<case>_demo、登録・分割・stage・追跡の新しい名前
+acceptance_scenarios:
+- id: V16-S1
+  description: 6ケースのsmokeが新しいidで通り、旧名を新しい入力に渡すと新しい名前を示して拒む
+  checks:
+  - tests/integration/test_v16_demo_switch.py
+- id: V16-S2
+  description: 同じ生データの分割は、改名の前と同じrow idの集合になる
+  checks:
+  - tests/integration/test_v16_demo_switch.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_v16_demo_switch.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 保護pathの変更を含む。開始の前に人の承認が要る
+- 旧idの固定候補で受入を行うなら、この taskの前に人が行う
+- 2026-12-11に定義（ADR-0086）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

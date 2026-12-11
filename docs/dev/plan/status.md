@@ -208,5 +208,34 @@
 | K19 | 設計文書の英語版 | [m18.md](m18.md) | done | K16、G15、V06、V07 | [K19](../../../tasks/evidence/K19.json) |
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | done | K16、G15、V06、V07 | [K20](../../../tasks/evidence/K20.json) |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | done | K16、K17、K18、K19、K20 | [T18](../../../tasks/evidence/T18.json) |
+| H17 | M19〜M22の土台（milestoneの追加・planの検査・v1ガードの更新・ADR-0085〜0088） | [m19.md](m19.md) | done | K20 | [H17](../../../tasks/evidence/H17.json) |
+| K21 | 利用者向け文書の依頼の型を、コマンドを書かない自然な依頼にする | [m19.md](m19.md) | todo | H17 |  |
+| G16 | 自然な依頼からケースの手順を実行するproject skill（factory-case） | [m19.md](m19.md) | todo | K21 |  |
+| D04 | 固定モデルの取得の検査を直す（版の照合、tokenを送らない） | [m19.md](m19.md) | todo | H17 |  |
+| Y39 | 実行状況の軽い読み取り（実行中、または直近の失敗と完了） | [m19.md](m19.md) | todo | H17 |  |
+| Y40 | ヘッダの下の実行状況の欄（資源の画面へのリンクつき、en・ja） | [m19.md](m19.md) | todo | Y39 |  |
+| Y41 | 外部リンクの部品と、MLflowのexperiment・run・モデル版へのリンク | [m19.md](m19.md) | todo | Y40 |  |
+| Y42 | Temporalのworkflowへのリンク（pipeline・tuning・非同期の推論job） | [m19.md](m19.md) | todo | Y41 |  |
+| Y43 | M19のコンソールの仕様と手順書、実ブラウザの検査 | [m19.md](m19.md) | todo | K21、Y40、Y42 |  |
+| T19 | M19の全件回帰検査 | [m19.md](m19.md) | todo | H17、K21、G16、D04、Y39、Y40、Y41、Y42、Y43 |  |
+| V13 | case idの対応の一本化（旧名と新名の表。挙動は変えない） | [m20.md](m20.md) | todo | D04、G16、Y43 |  |
+| V14 | 評価器：holdoutの識別を引き継ぎ、人の再固定のcommandを足す | [m20.md](m20.md) | todo | V13 |  |
+| V15 | 新しいcase idの契約と型（contracts/cases/<case>_demo、旧記録の読取り） | [m20.md](m20.md) | todo | V14 |  |
+| V16 | 6ケースのpackage・pipeline・登録を<case>_demoに切り替える | [m20.md](m20.md) | todo | V15 |  |
+| V17 | CLI・Makefile・コンソールなど利用者の面を新しい名前にする | [m20.md](m20.md) | todo | V16 |  |
+| V18 | 改名の文書と作業ルール（日本語・英語版・CLAUDE.md・AGENTS.md） | [m20.md](m20.md) | todo | V17 |  |
+| T20 | M20の全件回帰検査 | [m20.md](m20.md) | todo | V13、V14、V15、V16、V17、V18 |  |
+| D05 | Hugging Faceの許可一覧・ライセンスの関門・inspect・fetch | [m21.md](m21.md) | todo | V18 |  |
+| D06 | 取り込んだ表形式のdatasetをquickで使う | [m21.md](m21.md) | todo | D05 |  |
+| D07 | 固定したencoderで文章の列を埋め込むpluginと、quickからの利用 | [m21.md](m21.md) | todo | D06 |  |
+| D08 | Hugging Face取込みの仕様・手順書と、実接続の確認の記録 | [m21.md](m21.md) | todo | D07 |  |
+| T21 | M21の全件回帰検査 | [m21.md](m21.md) | todo | D05、D06、D07、D08 |  |
+| A08 | 目的の整理と、目的変数なしのデータ調査（factory discover init・profile） | [m22.md](m22.md) | todo | V18 |  |
+| A09 | 施策の案の検査と、人が選ぶ関門（discover propose・decide） | [m22.md](m22.md) | todo | A08 |  |
+| A10 | 表形式の雛形：scaffold・evaluate・report（quickへの橋渡し） | [m22.md](m22.md) | todo | A09 |  |
+| A11 | 推薦の雛形（user・item・時刻、人気順・item cosine・SVD、時間分割） | [m22.md](m22.md) | todo | A10 |  |
+| A12 | 目的の形の依頼を受けるskill（discover-measures）と作業ルールの入口 | [m22.md](m22.md) | todo | A11 |  |
+| A13 | 設計21と手順書、合成データでの通しの例（日本語・英語版） | [m22.md](m22.md) | todo | A12 |  |
+| T22 | M22の全件回帰検査 | [m22.md](m22.md) | todo | A08、A09、A10、A11、A12、A13 |  |
 
-集計：done 203、todo 1
+集計：done 204、todo 29

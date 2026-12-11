@@ -1,0 +1,42 @@
+# Task A11 — see docs/dev/plan/m22.md. Status is canonical here.
+schema_version: factory.task/v1
+id: A11
+title: 推薦の雛形（user・item・時刻、人気順・item cosine・SVD、時間分割）
+milestone: M22
+depends_on:
+- A10
+status: todo
+kind: feature
+owner_role: agent
+allowed_paths:
+- src/mlops_factory/discovery/**
+- tests/integration/test_a11_discovery_ranking.py
+inputs:
+- docs/dev/adr/0088-goal-driven-discovery.md
+- src/mlops_factory/cases/recommendation/models.py
+outputs:
+- 利用者のデータの推薦のdev評価（Recall@10・NDCG@10・coverage）。検索はnot_supportedと示す
+acceptance_scenarios:
+- id: A11-S1
+  description: 時間で分割し、基準と2方式を比べ、指標は評価の指標の実装を読み取りで使う。evaluation/は変えない
+  checks:
+  - tests/integration/test_a11_discovery_ranking.py
+- id: A11-S2
+  description: 検索の案はnot_supportedと表示され、scaffoldを拒む
+  checks:
+  - tests/integration/test_a11_discovery_ranking.py
+verify_commands:
+- name: pytest
+  kind: pytest
+  args:
+  - -n
+  - '4'
+  - tests/integration/test_a11_discovery_ranking.py
+budget:
+  max_minutes: 240
+  max_fixes: 3
+  max_llm_usd_estimated: 0.0
+protected_digests: {}
+notes:
+- 2026-12-11に定義（ADR-0088）。状態の正本はこのファイル。計画であり、実装済みを主張しない
+evidence_refs: []

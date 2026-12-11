@@ -14,7 +14,7 @@ from mlops_factory.report.coverage import MILESTONES
 
 ROOT = Path(__file__).resolve().parents[2]
 # M9: H11 (ADR-0073), M10: H12 (ADR-0074), M11: H14 (ADR-0076), M12: H15 (ADR-0077)
-EVERY = tuple(f"M{i}" for i in range(19))
+EVERY = tuple(f"M{i}" for i in range(23))
 
 
 def test_the_task_model_the_schema_the_guard_and_the_coverage_agree_on_the_milestones() -> None:
