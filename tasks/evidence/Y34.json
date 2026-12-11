@@ -2,25 +2,27 @@
   "schema_version": "factory.evidence/v1",
   "task": "Y34",
   "kind": "verify",
-  "task_spec_digest": "sha256:066956047c83ef2006c52d236d8f1474392344b58e6f27fac955c0b8583d9c44",
-  "source_digest": "sha256:84b19a23652a646367ffd2882c9df6d11faa2d52ddef124cd38e50b38891ac15",
-  "code_digest": "sha256:b9b83f813cc9bde3688eaebb7ce87f17544088bdb45edda87a6614c689c42528",
-  "git_head": "649c4b0188474665e28c0b3b12464446af44033d",
-  "git_dirty": true,
-  "started_at": "2026-11-29T15:48:51.869805Z",
-  "ended_at": "2026-11-29T15:57:44.034192Z",
+  "task_spec_digest": "sha256:b43381e684f8e2b456f86e05075c0a575aff6ef1744798788f03a6bb3afaa5f9",
+  "source_digest": "sha256:a0045e2e2ccc61423364855dc50a4c25a3e399373a255c9ff56df334a4efe2c4",
+  "verified_digest": "sha256:28d096b213a96278de199958460591cd8e6bb01058c88fd7dd8dae435ad91974",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:be5f58e36620f41203532f37204e5f617e3487001f12198445bbb2312010bb24",
+  "git_head": "f4687667b097040ce817a80551886e3b5e97ca13",
+  "git_dirty": false,
+  "started_at": "2026-12-11T14:02:40.292876Z",
+  "ended_at": "2026-12-11T14:07:21.771182Z",
   "commands": [
     {
       "name": "pytest",
       "argv": [
-        ".venv/bin/python3",
+        ".venv/bin/python",
         "-m",
         "pytest",
         "-q",
         "-p",
         "mlops_factory.harness.pytest_report",
         "-m",
-        "not network and not real_claude and not isolated",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
         "-n",
         "4",
         "tests/unit/test_y34_development_depth.py",
@@ -37,23 +39,34 @@
         "tests/unit/test_y27_glossary_en.py",
         "tests/unit/test_y29_view_texts.py",
         "tests/unit/test_k07_m9_docs.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpsnube_kt/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpx35wtuf7/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpx35wtuf7/collection-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 451.073,
-      "log_ref": ".factory/evidence/Y34/logs/20261129T154851869805-4367cad3-0-pytest.log"
+      "duration_seconds": 189.137,
+      "log_ref": ".factory/evidence/Y34/logs/20261211T140240292876-e1e2c6e5-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
     },
     {
       "name": "factory console-check",
       "argv": [
-        ".venv/bin/python3",
+        ".venv/bin/python",
         "-m",
         "mlops_factory.cli.main",
         "console-check"
       ],
       "exit_code": 0,
-      "duration_seconds": 80.031,
-      "log_ref": ".factory/evidence/Y34/logs/20261129T154851869805-4367cad3-1-factory-console-check.log"
+      "duration_seconds": 91.05,
+      "log_ref": ".factory/evidence/Y34/logs/20261211T140240292876-e1e2c6e5-1-factory-console-check.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
     }
   ],
   "scenarios": [
@@ -79,9 +92,9 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 531.984,
-    "cpu_seconds": 1708.761,
-    "tests": 1023.0
+    "wall_seconds": 281.204,
+    "cpu_seconds": 736.626,
+    "tests": 931.0
   },
   "selection": [
     {
@@ -122,7 +135,12 @@
       "dropped": []
     }
   ],
+  "flaky_rerun": [],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/Y34/verify-20261129T155744034192Z-45248575.json"
+  "local_evidence_ref": ".factory/evidence/Y34/verify-20261211T140721771182Z-bcdb0109.json",
+  "verified_at_rev": "f4687667b097040ce817a80551886e3b5e97ca13",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/handoff/2026-12-11-m23.md"
+  ]
 }
