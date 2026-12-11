@@ -7,7 +7,7 @@ UV ?= uv
 RUN = $(UV) run --frozen factory
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help setup doctor check preflight test test-all fetch smoke demo verify done loop stop acceptance status fixtures console-setup console-check console-build console-audit console-browser console-e2e
+.PHONY: help setup doctor check preflight test test-changed test-all fetch smoke demo verify done loop stop acceptance status fixtures console-setup console-check console-build console-audit console-browser console-e2e
 
 help:
 	@echo "利用（利用者）  PROFILE=$(PROFILE) CASE=$(CASE)"
@@ -15,6 +15,7 @@ help:
 	@echo "開発（開発者）  TASK=<ID> WORKERS=$(WORKERS)"
 	@echo "  make check | test | verify | done | status | loop"
 	@echo "  make preflight   (static checks + document tests before a long verify; not a verification, no evidence)"
+	@echo "  make test-changed [BASE=<rev>] [DIRECT=1]   (only the tests the changed files affect; not a verification, no evidence)"
 	@echo "  make console-setup | console-check | console-e2e | console-build | console-audit   (frontend; Node is installed by a human)"
 
 setup:  ## network: PyPI (uv sync from the lock only)
@@ -33,6 +34,9 @@ preflight:  ## no network: factory check --static, then the document tests; NOT 
 
 test:  ## all offline tiers in parallel (no real network, no real Claude)
 	FACTORY_NO_NETWORK=1 $(UV) run --frozen pytest -q -n $(WORKERS) -m "not network and not real_claude and not real_codex and not real_opencode and not isolated" tests
+
+test-changed:  ## no network: the tests that the changed files affect; NOT a verification, writes no evidence
+	$(UV) run --frozen python scripts/dev/affected.py --workers $(WORKERS) $(if $(BASE),--base $(BASE)) $(if $(filter 1,$(DIRECT)),--direct)
 
 fetch:
 	$(RUN) fetch --case $(CASE)
