@@ -2,15 +2,15 @@
   "schema_version": "factory.evidence/v1",
   "task": "H20",
   "kind": "verify",
-  "task_spec_digest": "sha256:5db7e36153b00d439b0e7a0b2cd996e0b5321d13ca7273d1171c6edfbde5193b",
-  "source_digest": "sha256:d6314de12b0f42caee6c81966bb6f55dcef623f7694638d826430d85fd0f27fe",
-  "verified_digest": "sha256:d839e7bb6c51041e777f5461bc1d5b68781b6deed1da0bb38425df84fdf8b601",
+  "task_spec_digest": "sha256:b4036523a521a3f0e0cc4d34a3a1abc5f6e19cf2970349de8dd6123419f76ab2",
+  "source_digest": "sha256:1009f377d68dcc3d3a88d91e7e47526b309343e2ad9920eff977afd6e2713d0d",
+  "verified_digest": "sha256:31fda461493b12f53ad6e957d38d52a0d3998faf9697385a089178b9b0d5a149",
   "bookkeeping_changed": [],
-  "code_digest": "sha256:98d308aa045aca3cb28140e48ba7d34d7bec40408d59e898c117623c971c539b",
-  "git_head": "bb12ca1d1718f704b61de2e69821cdc14ff31156",
+  "code_digest": "sha256:b45541f666e7c76a4445b49b4a27c87675a8d02f8f8d06545b8116ee786a9288",
+  "git_head": "643c7f03f799b2564c2d340fb35b94e85ca89e2d",
   "git_dirty": false,
-  "started_at": "2026-12-11T13:05:21.708684Z",
-  "ended_at": "2026-12-11T13:05:30.283474Z",
+  "started_at": "2026-12-11T13:34:13.648674Z",
+  "ended_at": "2026-12-11T13:34:22.398130Z",
   "commands": [
     {
       "name": "pytest",
@@ -26,14 +26,14 @@
         "-n",
         "4",
         "tests/unit/test_h20_flaky_rerun.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpsgex7bxd/report-0.json",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpvkn49ctn/report-0.json",
         "-p",
         "mlops_factory.harness.rerun",
-        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpsgex7bxd/collection-0.json"
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpvkn49ctn/collection-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 7.889,
-      "log_ref": ".factory/evidence/H20/logs/20261211T130521708684-374cb8f4-0-pytest.log",
+      "duration_seconds": 8.051,
+      "log_ref": ".factory/evidence/H20/logs/20261211T133413648674-390e56cd-0-pytest.log",
       "retried_by": null,
       "failed_tests": [],
       "passed_tests": [],
@@ -63,8 +63,8 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 8.319,
-    "cpu_seconds": 25.48,
+    "wall_seconds": 8.484,
+    "cpu_seconds": 25.117,
     "tests": 42.0
   },
   "selection": [
@@ -83,7 +83,9 @@
   "flaky_rerun": [],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/H20/verify-20261211T130530283474Z-9b3c8758.json",
-  "verified_at_rev": "bb12ca1d1718f704b61de2e69821cdc14ff31156",
-  "bookkeeping_changed_after_verify": []
+  "local_evidence_ref": ".factory/evidence/H20/verify-20261211T133422398130Z-d4ea99fe.json",
+  "verified_at_rev": "643c7f03f799b2564c2d340fb35b94e85ca89e2d",
+  "bookkeeping_changed_after_verify": [
+    "tasks/evidence/H19.json"
+  ]
 }

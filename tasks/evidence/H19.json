@@ -2,15 +2,15 @@
   "schema_version": "factory.evidence/v1",
   "task": "H19",
   "kind": "verify",
-  "task_spec_digest": "sha256:351a4922a955d72964761f852caffcc25ede73fa0ef972d00f64d26b38b394ea",
-  "source_digest": "sha256:c0aea68485b197e2287b443f72a4dafcc9ad49849e2b5b1ee7a320f2bc75d826",
-  "verified_digest": "sha256:97f15a5db90f602f9c1aecafd3c2f72c34252134332ef51e49f237048988a1a1",
+  "task_spec_digest": "sha256:118427f654fbb76d181633d63f9c5a752d29f6d98e7460aaf35191c206c4a17b",
+  "source_digest": "sha256:1009f377d68dcc3d3a88d91e7e47526b309343e2ad9920eff977afd6e2713d0d",
+  "verified_digest": "sha256:31fda461493b12f53ad6e957d38d52a0d3998faf9697385a089178b9b0d5a149",
   "bookkeeping_changed": [],
-  "code_digest": "sha256:d816cfa349542ec734ee222cef905de560bbc254ea031f0d3cc3a870b4735d42",
-  "git_head": "55b45fcbcfbf94c3ae6664af323139cbda254834",
+  "code_digest": "sha256:b45541f666e7c76a4445b49b4a27c87675a8d02f8f8d06545b8116ee786a9288",
+  "git_head": "643c7f03f799b2564c2d340fb35b94e85ca89e2d",
   "git_dirty": false,
-  "started_at": "2026-12-11T12:43:12.439045Z",
-  "ended_at": "2026-12-11T12:43:38.120914Z",
+  "started_at": "2026-12-11T13:33:33.999830Z",
+  "ended_at": "2026-12-11T13:33:56.548425Z",
   "commands": [
     {
       "name": "pytest",
@@ -26,11 +26,18 @@
         "-n",
         "4",
         "tests/integration/test_h19_lane_verify.py",
-        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpixushea4/report-0.json"
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpjidnh8oq/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpjidnh8oq/collection-0.json"
       ],
       "exit_code": 0,
-      "duration_seconds": 24.431,
-      "log_ref": ".factory/evidence/H19/logs/20261211T124312439045-999704f4-0-pytest.log"
+      "duration_seconds": 21.76,
+      "log_ref": ".factory/evidence/H19/logs/20261211T133333999830-f125649d-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
     }
   ],
   "scenarios": [
@@ -56,8 +63,8 @@
   },
   "protected_mismatch": [],
   "resources": {
-    "wall_seconds": 25.4,
-    "cpu_seconds": 80.25,
+    "wall_seconds": 22.288,
+    "cpu_seconds": 70.253,
     "tests": 70.0
   },
   "selection": [
@@ -73,9 +80,10 @@
       "dropped": []
     }
   ],
+  "flaky_rerun": [],
   "status": "pass",
   "reasons": [],
-  "local_evidence_ref": ".factory/evidence/H19/verify-20261211T124338120914Z-70bc3361.json",
-  "verified_at_rev": "55b45fcbcfbf94c3ae6664af323139cbda254834",
+  "local_evidence_ref": ".factory/evidence/H19/verify-20261211T133356548425Z-e13f3f4b.json",
+  "verified_at_rev": "643c7f03f799b2564c2d340fb35b94e85ca89e2d",
   "bookkeeping_changed_after_verify": []
 }
