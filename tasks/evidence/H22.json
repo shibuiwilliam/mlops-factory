@@ -1,0 +1,79 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H22",
+  "kind": "verify",
+  "task_spec_digest": "sha256:49ff08b996dd9b26a41e2969f71eab15b58143b6b3050bc3d4a69543618e625e",
+  "source_digest": "sha256:c0aea68485b197e2287b443f72a4dafcc9ad49849e2b5b1ee7a320f2bc75d826",
+  "verified_digest": "sha256:97f15a5db90f602f9c1aecafd3c2f72c34252134332ef51e49f237048988a1a1",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:d816cfa349542ec734ee222cef905de560bbc254ea031f0d3cc3a870b4735d42",
+  "git_head": "55b45fcbcfbf94c3ae6664af323139cbda254834",
+  "git_dirty": false,
+  "started_at": "2026-12-11T12:43:12.439023Z",
+  "ended_at": "2026-12-11T12:43:21.649366Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_h22_cli_modules.py",
+        "tests/unit/test_cli_panels.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp836xm3g9/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 8.024,
+      "log_ref": ".factory/evidence/H22/logs/20261211T124312439023-043a3057-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H22-S1",
+      "status": "pass",
+      "tests_matched": 62,
+      "tests_passed": 62,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H18": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 8.931,
+    "cpu_seconds": 18.566,
+    "tests": 73.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_h22_cli_modules.py",
+        "tests/unit/test_cli_panels.py"
+      ],
+      "run": [
+        "tests/unit/test_h22_cli_modules.py",
+        "tests/unit/test_cli_panels.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H22/verify-20261211T124321649366Z-44f522d4.json",
+  "verified_at_rev": "55b45fcbcfbf94c3ae6664af323139cbda254834",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/plan/status.md",
+    "tasks/evidence/H19.json"
+  ]
+}

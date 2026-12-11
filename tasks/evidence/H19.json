@@ -1,0 +1,81 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "H19",
+  "kind": "verify",
+  "task_spec_digest": "sha256:351a4922a955d72964761f852caffcc25ede73fa0ef972d00f64d26b38b394ea",
+  "source_digest": "sha256:c0aea68485b197e2287b443f72a4dafcc9ad49849e2b5b1ee7a320f2bc75d826",
+  "verified_digest": "sha256:97f15a5db90f602f9c1aecafd3c2f72c34252134332ef51e49f237048988a1a1",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:d816cfa349542ec734ee222cef905de560bbc254ea031f0d3cc3a870b4735d42",
+  "git_head": "55b45fcbcfbf94c3ae6664af323139cbda254834",
+  "git_dirty": false,
+  "started_at": "2026-12-11T12:43:12.439045Z",
+  "ended_at": "2026-12-11T12:43:38.120914Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_h19_lane_verify.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpixushea4/report-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 24.431,
+      "log_ref": ".factory/evidence/H19/logs/20261211T124312439045-999704f4-0-pytest.log"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "H19-S1",
+      "status": "pass",
+      "tests_matched": 70,
+      "tests_passed": 70,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "H19-S2",
+      "status": "pass",
+      "tests_matched": 70,
+      "tests_passed": 70,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H18": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 25.4,
+    "cpu_seconds": 80.25,
+    "tests": 70.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_h19_lane_verify.py"
+      ],
+      "run": [
+        "tests/integration/test_h19_lane_verify.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/H19/verify-20261211T124338120914Z-70bc3361.json",
+  "verified_at_rev": "55b45fcbcfbf94c3ae6664af323139cbda254834",
+  "bookkeeping_changed_after_verify": []
+}
