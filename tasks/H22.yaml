@@ -29,6 +29,7 @@ verify_commands:
   - -n
   - '4'
   - tests/unit/test_h22_cli_modules.py
+  - tests/unit/test_cli_panels.py
 budget:
   max_minutes: 240
   max_fixes: 3
