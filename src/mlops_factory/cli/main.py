@@ -20,6 +20,7 @@ import typer
 
 from mlops_factory.bench.cli import bench_app
 from mlops_factory.cli import panels
+from mlops_factory.cli.discovery import register_commands
 from mlops_factory.harness.crash_matrix import matrix_cmd
 from mlops_factory.layout import STATUS_DOC
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
@@ -684,14 +685,34 @@ def check(
 
 
 @app.command()
-def verify(task: str) -> None:
+def verify(
+    task: str,
+    lane: Annotated[
+        bool,
+        typer.Option(
+            "--lane", help="verify a commit in its own work tree; this tree can be edited meanwhile"
+        ),
+    ] = False,
+    rev: Annotated[
+        str | None, typer.Option("--rev", help="with --lane: the commit to verify (default HEAD)")
+    ] = None,
+    keep: Annotated[bool, typer.Option("--keep", help="with --lane: keep the lane's directory")] = False,
+) -> None:
     """Run a task's verification and write an evidence record."""
     from mlops_factory.harness.tasks import TaskError
     from mlops_factory.harness.tasks import verify as run_verify
 
+    if not lane and (rev is not None or keep):
+        typer.echo("--rev and --keep need --lane", err=True)
+        raise typer.Exit(EXIT_USAGE)
     root = _root()
     try:
-        out = run_verify(root, task)
+        if lane:
+            from mlops_factory.harness.lanes import verify_in_lane
+
+            out = verify_in_lane(root, task, "HEAD" if rev is None else rev, keep, log=typer.echo)
+        else:
+            out = run_verify(root, task)
     except TaskError as exc:
         typer.echo(f"verify error: {exc}", err=True)
         raise typer.Exit(EXIT_FAIL) from exc
@@ -719,13 +740,19 @@ def task_done(
             help="complete although files outside the task's claim changed; the list is recorded (G15)",
         ),
     ] = False,
+    at: Annotated[
+        str | None,
+        typer.Option(
+            "--at", help="complete from the evidence of a clean tree at this commit (verify --lane)"
+        ),
+    ] = None,
 ) -> None:
     """Mark a task done from its latest passing evidence (refuses otherwise)."""
     from mlops_factory.harness.tasks import TaskError, complete, status_markdown
 
     root = _root()
     try:
-        summary = complete(root, task, acknowledge_outside=acknowledge_outside)
+        summary = complete(root, task, acknowledge_outside=acknowledge_outside, at=at)
     except TaskError as exc:
         typer.echo(f"refused: {exc}", err=True)
         raise typer.Exit(EXIT_FAIL) from exc
@@ -1245,7 +1272,7 @@ from mlops_factory.quick.cli import quick_app  # noqa: E402  (M11: light import,
 
 app.add_typer(quick_app, name="quick")
 
-panels.assign(app)  # K04: every command is a use or a development command (ADR-0066)
+panels.assign(app, register_commands(app))  # K04: use/dev panels (ADR-0066); H22: cli/commands/
 
 
 def main(argv: list[str] | None = None) -> int:

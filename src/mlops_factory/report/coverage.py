@@ -270,6 +270,7 @@ def _read_evidence(root: Path, spec: TaskSpec) -> tuple[EvidenceRecord | None, T
             raise ValueError("not an object")
         data.pop("local_evidence_ref", None)  # the committed summary's extra key
         data.pop("bookkeeping_changed_after_verify", None)  # I07: records written after the evidence
+        data.pop("verified_at_rev", None)  # H19: the commit a verification lane checked
         ev = EvidenceRecord.model_validate(data)
     except (OSError, ValueError, ValidationError) as exc:
         return partial(f"{ref} is not a valid evidence record: {str(exc).splitlines()[0][:160]}")

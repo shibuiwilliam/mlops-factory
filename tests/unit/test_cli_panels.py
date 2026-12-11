@@ -9,6 +9,7 @@ import typer
 from typer.testing import CliRunner
 
 from mlops_factory.cli import panels
+from mlops_factory.cli.discovery import register_commands
 from mlops_factory.cli.main import app
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +36,11 @@ def _by_name() -> dict[str, str | None]:
     return out
 
 
+def _discovered() -> dict[str, str]:
+    """{name: panel} of what the modules of `cli/commands/` add, with the panel each declares (H22)."""
+    return {panels._name(n, ""): p for n, p in register_commands(typer.Typer()).items()}
+
+
 def test_every_command_has_a_panel() -> None:
     by_name = _by_name()
     missing = sorted(n for n, p in by_name.items() if p not in {panels.USE_PANEL, panels.DEV_PANEL})
@@ -45,8 +51,10 @@ def test_dev_commands_are_not_in_the_user_panel() -> None:
     by_name = _by_name()
     in_dev = {n for n, p in by_name.items() if p == panels.DEV_PANEL}
     planned_dev = {n for n, p in panels.PLANNED_COMMANDS.items() if p == panels.DEV_PANEL}
-    # the development panel holds DEV_COMMANDS plus the planned development commands that exist by now
-    assert in_dev == set(panels.DEV_COMMANDS) | (planned_dev & set(by_name))
+    discovered_dev = {n for n, p in _discovered().items() if p == panels.DEV_PANEL}
+    # the development panel holds DEV_COMMANDS plus the planned development commands that exist by now,
+    # plus the commands of modules that declare it
+    assert in_dev == set(panels.DEV_COMMANDS) | (planned_dev & set(by_name)) | discovered_dev
     assert set(by_name) >= panels.DEV_COMMANDS, "DEV_COMMANDS names a command that does not exist"
     for name in ("task", "verify", "snapshot", "trace", "failures", "scenarios", "factory-loop", "loop"):
         assert by_name[name] == panels.DEV_PANEL, name
@@ -58,7 +66,7 @@ def test_command_names_are_unchanged() -> None:
     # the 42 names stay; the only additions are the planned M7 commands (H09), once a task registers them
     names = set(_by_name())
     assert names >= COMMAND_NAMES
-    assert names - COMMAND_NAMES <= set(panels.PLANNED_COMMANDS)
+    assert names - COMMAND_NAMES - set(_discovered()) <= set(panels.PLANNED_COMMANDS)
 
 
 # ----- H09-S4: the planned M7 commands have a panel before they exist and keep it once registered

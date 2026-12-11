@@ -27,8 +27,8 @@
 
 ## 決定
 
-1. **検証レーン**。`factory verify <ID> --lane`は、commit済みの版（既定はHEAD）を`.factory/lanes/`の独立した作業ツリー（`git worktree`）に取り出し、実行時の入力（`.factory`のdata・models・reports・objects・lineageと台帳の写し。`operator/`は写さない）とfrontendの依存をcopy-on-writeで置き、その中で今の検証をそのまま実行する。証拠は本体の`.factory/evidence/`に持ち帰る。本体は検証の間も編集でき、レーンは同時に複数作れる。
-2. **レーンの証拠での完了**。`factory task done <ID> --at <rev>`は、その版のレーンの証拠が合格で、版がHEADの祖先であるときに限る。featureのtaskは、そのtaskの持ち場（共有でない`allowed_paths`）が版の後で変わっていれば拒む。回帰は版を証拠の要約に記録する（その版で全件が通った、という主張だけをする）。検査の内容と合格の条件は変えない。
+1. **検証レーン**。`factory verify <ID> --lane`は、commit済みの版（既定はHEAD）を、projectの外の一時領域（`<TMPDIR>/mlops-factory-lanes/<projectのdigest>/`。`FACTORY_LANES_DIR`で変えられる）の独立した作業ツリー（`git worktree`）に取り出し、実行時の入力（`.factory`のdata・models・reports・objects・lineageと台帳の写し。`operator/`は写さない）とfrontendの依存をcopy-on-writeで置き、その中で今の検証をそのまま実行する。証拠は本体の`.factory/evidence/`に持ち帰る。本体は検証の間も編集でき、レーンは同時に複数作れる。`.factory`の下に置かないのは、`.factory`の保存上限（環境だけで約1.9GB）を食わず、上限の検査を緩めないため。
+2. **レーンの証拠での完了**。`factory task done <ID> --at <rev>`は、次をすべて満たすときに限る：(a) その版のレーンが作った証拠（レーンの印つき。作業ツリーで実行した`verify`の証拠は使えない）が合格、(b) 版がHEADの祖先、(c) その版の時点で依存がすべて`done`、(d) featureのtaskは、`allowed_paths`（共有fileを含み、`tasks/**`を除く）が版の後で変わっていない、(e) その版の後の版のレーンで失敗したまま、が無い。回帰は版を証拠の要約に記録する（その版で全件が通った、という主張だけをする）。検査の内容と合格の条件は変えない。
 3. **不安定な試験の再実行**。pytestが終了1で、失敗した試験が上限（10件）以内のときだけ、失敗した試験を同じ版・直列で1回だけ再実行する。全部が通ったときに限り合格とし、再実行した試験の一覧と両方のcommandを証拠に残す。期限切れ、収集の失敗、上限超え、版が変わった場合は再実行しない。再実行に残る試験は不安定な試験として直す対象にする。
 4. **影響する試験だけの実行**。`make test-changed`は、変更したfileからimportと参照をたどって関係する試験を選ぶ。分からない種類の変更は全件にする。**検証ではなく、証拠を作らない。**
 5. **共有の衝突点を減らす**。milestoneの一覧は型の1か所にし、schema・v1ガード・集計はそこから読む。計画のtask数の固定した値は、見出しとtaskの定義の一致の検査にする。CLIの新しいcommandは`cli/commands/`のmoduleを足すだけで登録できる。

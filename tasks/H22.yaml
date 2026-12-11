@@ -11,6 +11,7 @@ owner_role: agent
 allowed_paths:
 - src/mlops_factory/cli/**
 - tests/unit/test_h22_cli_modules.py
+- tests/unit/test_cli_panels.py
 inputs:
 - docs/dev/adr/0089-parallel-verification-and-test-speed.md
 - src/mlops_factory/cli/main.py

@@ -13,6 +13,7 @@ allowed_paths:
 - src/mlops_factory/harness/tasks.py
 - src/mlops_factory/cli/main.py
 - tests/integration/test_h19_lane_verify.py
+- src/mlops_factory/report/coverage.py
 inputs:
 - docs/dev/adr/0089-parallel-verification-and-test-speed.md
 - src/mlops_factory/harness/tasks.py
@@ -25,7 +26,7 @@ acceptance_scenarios:
   checks:
   - tests/integration/test_h19_lane_verify.py
 - id: H19-S2
-  description: done --atは、祖先でない版、持ち場が版の後で変わったfeature、依存が未完了のtaskを拒み、版を記録する
+  description: done --atは、レーン以外の証拠、祖先でない版、版の時点で依存が未完了、持ち場（共有fileを含む）が版の後で変わったfeature、後の版で失敗したtaskを拒み、版を記録する
   checks:
   - tests/integration/test_h19_lane_verify.py
 verify_commands:

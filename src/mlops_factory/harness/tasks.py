@@ -6,6 +6,10 @@ A feature task runs only the tests relevant to it (`select_targets`, ADR-0033); 
 suite is a regression task of its own, run at a milestone boundary.
 `complete(task)` marks a task done only when the latest evidence passes, was
 produced from the current source snapshot and all dependencies are done.
+`complete(task, at=rev)` (H19, ADR-0089 decision 2) takes instead the latest evidence a verification lane
+(`harness.lanes`) brought back for that commit: the commit must be in HEAD's history, every dependency must
+have been done at it, no lane may have failed on a later commit since, and, for a feature task, the paths
+the task may change (shared files too) must still be as the commit has them.
 """
 
 from __future__ import annotations
@@ -46,7 +50,14 @@ from mlops_factory.layout import PLAN_DIR, STATUS_DOC
 from mlops_factory.obs.log import tail_text
 from mlops_factory.pathrules import fold, match_any, normalize_rel
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.snapshot import Snapshot, take_snapshot
+from mlops_factory.snapshot import (
+    Snapshot,
+    _worktree_differs,  # one definition of "this file is not what git recorded"
+    git_lines,
+    git_toplevel,
+    take_snapshot,
+    unsafe_git_config,
+)
 
 TASK_HEADING = re.compile(r"^## ([A-Z][0-9]{2}): (.+)$", re.M)
 CHILD_ENV_ALLOW = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM", "UV_CACHE_DIR", "HF_HUB_OFFLINE")
@@ -365,6 +376,43 @@ def write_tolerated_sidecar(ev_path: Path, snap: Snapshot) -> Path:
     return side
 
 
+# What a lane writes next to each record it brings back (`<evidence>.lane`, not matched by `verify-*.json`).
+# `done --at` takes no other evidence: a run in the project's own work tree can pass on files git does not
+# report (assume-unchanged, `info/exclude`), so "clean at this commit" is not "this commit was verified".
+# A record, not a proof: whoever can write `.factory` can write one.
+LANE_SUFFIX = ".lane"
+LANE_SCHEMA = "factory.lane-evidence/v1"
+
+
+def write_lane_marker(ev_path: Path, task_id: str, rev: str, evidence_sha256: str) -> Path:
+    side = ev_path.with_name(ev_path.name + LANE_SUFFIX)
+    doc = {"schema_version": LANE_SCHEMA, "task": task_id, "rev": rev, "evidence_sha256": evidence_sha256}
+    aside = side.with_name(f".tmp-{uuid.uuid4().hex}")
+    aside.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    aside.replace(side)
+    return side
+
+
+def _from_lane(ev_path: Path, ev: EvidenceRecord) -> bool:
+    """Whether a lane brought this record back. A marker that does not fit its record refuses."""
+    side = ev_path.with_name(ev_path.name + LANE_SUFFIX)
+    if not os.path.lexists(side):
+        return False
+    try:
+        doc = json.loads(side.read_text(encoding="utf-8"))
+        expected = {
+            "schema_version": LANE_SCHEMA,
+            "task": ev.task,
+            "rev": ev.git_head,
+            "evidence_sha256": digest_file(ev_path),
+        }
+    except (OSError, ValueError) as exc:
+        raise TaskError(f"unreadable lane marker {side.name}: {str(exc)[:200]}") from exc
+    if doc != expected:
+        raise TaskError(f"{ev_path.name} or its lane marker was changed after the lane brought it back")
+    return True
+
+
 def changed_since_evidence(ev_path: Path, snap: Snapshot) -> list[str] | None:
     """Tolerated paths added, removed or modified since the evidence was written; None when there is no
     record of that state (evidence written before I07)."""
@@ -548,13 +596,163 @@ def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyO
     return VerifyOutcome(record, path)
 
 
-def complete(root: Path, task_id: str, *, acknowledge_outside: bool = False) -> Path:
+# ------------------------------------------------------------- a committed version (H19, ADR-0089)
+
+
+def resolve_commit(root: Path, rev: str) -> str:
+    """The full commit id `rev` names. Only for a project that is the top of its own git work tree with a
+    safe configuration (a checkout or a lane would otherwise run what the configuration names)."""
+    top = git_toplevel(root)
+    if top is None or not os.path.samefile(top, root):
+        raise TaskError(f"{root} is not the top of its own git work tree: a revision cannot be used")
+    unsafe = unsafe_git_config(root)
+    if unsafe:
+        raise TaskError(f"unsafe git configuration: {', '.join(unsafe)}")
+    found = None
+    if rev and not rev.startswith("-"):
+        found = git_lines(root, "rev-parse", "--verify", "--quiet", "--end-of-options", rev + "^{commit}")
+    if not found:
+        raise TaskError(f"{rev!r} does not name a commit")
+    return found[0].strip()
+
+
+def changed_against(root: Path, commit: str, patterns: list[str]) -> list[str]:
+    """The paths matching `patterns` whose working tree differs from `commit`: modified, deleted, or
+    present (tracked or untracked and not ignored) although the commit does not have it. Files are hashed
+    here; no `git diff` or `git status`, which can run content filters."""
+    if not patterns:
+        return []
+    algo = git_lines(root, "rev-parse", "--show-object-format")
+    listed = git_lines(root, "ls-tree", "-r", "-z", "--full-tree", commit)
+    present = git_lines(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    if not algo or listed is None or present is None:
+        raise TaskError(f"git cannot compare the working tree with {commit[:12]}")
+    filemode = git_lines(root, "config", "--type=bool", "--get", "core.filemode")
+    tree: dict[str, tuple[str, str]] = {}
+    for line in listed:
+        meta, _, path = line.partition("\t")
+        mode, _kind, oid = meta.split(" ")
+        tree[path] = (mode, oid)
+    out = []
+    for rel in sorted(set(tree) | set(present)):
+        if not match_any(rel, patterns):
+            continue
+        entry = tree.get(rel)
+        if entry is None:
+            differs = os.path.lexists(root / rel)
+        else:
+            honour = not filemode or filemode[0].strip() != "false"
+            differs = _worktree_differs(root / rel, entry[0], entry[1], algo[0].strip(), honour)
+        if differs:
+            out.append(rel)
+    return out
+
+
+def changed_in_task(root: Path, commit: str, spec: TaskSpec) -> list[str]:
+    """What differs from `commit` among the paths the task may change: its own and the shared files it
+    lists (a CLI command is the task's work too). Task records (`tasks/**`) are left out: `done` writes
+    them, and the definition itself is compared by its digest."""
+    return [p for p in changed_against(root, commit, spec.allowed_paths) if not match_any(p, ("tasks/**",))]
+
+
+@dataclass(frozen=True)
+class _Run:
+    path: Path
+    ev: EvidenceRecord
+    from_lane: bool
+
+
+def _runs(evidence_dir: Path, task_id: str) -> list[_Run]:
+    """Every verify record of the task, newest first. One that cannot be read refuses: it might be the
+    failure that an older pass must not stand in for."""
+    out = []
+    for path in sorted(evidence_dir.glob("verify-*.json"), reverse=True):
+        try:
+            ev = EvidenceRecord.model_validate_json(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise TaskError(f"unreadable evidence {path.name}: {str(exc)[:200]}") from exc
+        if ev.task != task_id:
+            raise TaskError(f"{task_id}: evidence belongs to {ev.task}")
+        out.append(_Run(path, ev, _from_lane(path, ev)))
+    return out
+
+
+def _lane_run_at(runs: list[_Run], commit: str) -> _Run | None:
+    """The latest record a lane brought back from a clean tree at `commit`."""
+    return next(
+        (r for r in runs if r.from_lane and r.ev.git_head == commit and r.ev.git_dirty is False), None
+    )
+
+
+def _is_ancestor(root: Path, older: str, newer: str) -> bool:
+    return git_lines(root, "merge-base", "--is-ancestor", older, newer) is not None
+
+
+def _check_no_later_failure(root: Path, task_id: str, runs: list[_Run], chosen: _Run, commit: str) -> None:
+    """Refuse when the task is known to fail on this version or after it.
+
+    - A newer run of a clean tree at the same commit that did not pass, in place or not.
+    - A lane that failed on a commit descending from this one, unless a lane run after it passed on that
+      commit or on a descendant of it. Running the old commit again does not answer the later failure."""
+    for r in runs[: runs.index(chosen)]:
+        if r.ev.git_head == commit and r.ev.git_dirty is False and r.ev.status != "pass":
+            raise TaskError(f"{task_id}: a newer verification at {commit[:12]} did not pass ({r.path.name})")
+    passed: list[str] = []  # commits of the lane passes newer than the run looked at
+    for r in runs:
+        head = r.ev.git_head
+        if not r.from_lane or head is None:
+            continue
+        if r.ev.status == "pass":
+            if r.ev.git_dirty is False:
+                passed.append(head)
+        elif (
+            head != commit
+            and _is_ancestor(root, commit, head)
+            and not any(_is_ancestor(root, head, later) for later in passed)
+        ):
+            raise TaskError(
+                f"{task_id}: a lane failed at {head[:12]}, which descends from {commit[:12]} "
+                f"({r.path.name}); fix it and verify the new commit"
+            )
+
+
+def _check_version(root: Path, spec: TaskSpec, commit: str, runs: list[_Run], chosen: _Run) -> None:
+    """What replaces "the source did not change since verification" for `done --at`."""
+    if not _is_ancestor(root, commit, "HEAD"):
+        raise TaskError(f"{spec.id}: {commit[:12]} is not an ancestor of HEAD")
+    # the statuses of the verified version, as the record has them: a dependency finished (and so perhaps
+    # changed) afterwards was not what the task was verified against
+    at_rev = chosen.ev.dependencies
+    unfinished = sorted(d for d in {*spec.depends_on, *at_rev} if at_rev.get(d) != "done")
+    if unfinished:
+        raise TaskError(
+            f"{spec.id}: dependencies were not done at {commit[:12]}: {unfinished}; "
+            "commit them and verify the new commit"
+        )
+    if spec.kind == "feature":
+        changed = changed_in_task(root, commit, spec)
+        if changed:
+            raise TaskError(
+                f"{spec.id}: the task's paths changed after {commit[:12]}: "
+                f"{', '.join(changed[:MAX_CHANGED_NAMED])}; commit and verify again"
+            )
+    protected = _protected(root, spec)
+    if protected:
+        raise TaskError(f"{spec.id}: protected digest changed: {', '.join(protected)}")
+    _check_no_later_failure(root, spec.id, runs, chosen, commit)
+
+
+def complete(root: Path, task_id: str, *, acknowledge_outside: bool = False, at: str | None = None) -> Path:
     """Mark a task done from its latest passing evidence. Raises TaskError otherwise.
+
+    With `at`, the evidence is the latest one a lane brought back for that commit (see the module docstring);
+    the summary records it as `verified_at_rev`. Every other check is the same.
 
     G15-S2: first, what changed since the task was claimed is compared with the claim. An edited baseline
     refuses; a change outside the claim refuses unless the orchestrator acknowledges it, and the
     acknowledgement and every changed shared file are recorded in the ledger."""
     spec = load_task(root, task_id)
+    commit = None if at is None else resolve_commit(root, at)
     from mlops_factory.harness.parallel import scope_report
 
     report = scope_report(root, task_id)
@@ -565,10 +763,23 @@ def complete(root: Path, task_id: str, *, acknowledge_outside: bool = False) -> 
             f"{task_id}: changed outside its claim since it was claimed: {report.outside[:10]}; review them, "
             f"then `factory task done {task_id} --acknowledge-outside` (recorded in the ledger)"
         )
-    found = latest_evidence(FactoryPaths(root).evidence / task_id)
-    if found is None:
-        raise TaskError(f"{task_id}: no verify evidence; run `make verify TASK={task_id}`")
-    ev_path, ev = found
+    ev_dir = FactoryPaths(root).evidence / task_id
+    version: tuple[list[_Run], _Run] | None = None  # `done --at`: the task's records and the one taken
+    if commit is None:
+        found = latest_evidence(ev_dir)
+        if found is None:
+            raise TaskError(f"{task_id}: no verify evidence; run `make verify TASK={task_id}`")
+        ev_path, ev = found
+    else:
+        runs = _runs(ev_dir, task_id)
+        chosen = _lane_run_at(runs, commit)
+        if chosen is None:
+            raise TaskError(
+                f"{task_id}: no verify evidence from a lane at {commit[:12]} (a run in this work tree does "
+                f"not count); run `factory verify {task_id} --lane --rev {commit[:12]}`"
+            )
+        version = (runs, chosen)
+        ev_path, ev = chosen.path, chosen.ev
     if ev.task != task_id:
         raise TaskError(f"{task_id}: evidence belongs to {ev.task}")
     recomputed, why = judge(
@@ -583,7 +794,9 @@ def complete(root: Path, task_id: str, *, acknowledge_outside: bool = False) -> 
     if ev.task_spec_digest != spec.content_digest():
         raise TaskError(f"{task_id}: task definition changed after verification; re-run verify")
     current_snap = take_snapshot(root)
-    if not source_current(ev, current_snap):
+    if commit is not None and version is not None:
+        _check_version(root, spec, commit, *version)
+    elif not source_current(ev, current_snap):
         raise TaskError(
             f"{task_id}: source changed after verification ({ev.source_digest[:19]} != "
             f"{current_snap.digest[:19]}); re-run verify"
@@ -614,6 +827,8 @@ def complete(root: Path, task_id: str, *, acknowledge_outside: bool = False) -> 
     for c in data["commands"]:
         c.pop("output_tail", None)  # keep the committed summary small; logs stay in .factory
     data["local_evidence_ref"] = str(ev_path.relative_to(root))
+    if commit is not None:
+        data["verified_at_rev"] = commit
     # records (hand-off, status page, report text, summaries) written after the evidence: null when the
     # evidence predates the record of that state
     data["bookkeeping_changed_after_verify"] = changed_since_evidence(ev_path, current_snap)
