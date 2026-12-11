@@ -150,6 +150,10 @@ PLAIN = "exploop-req-plain-1"
 SEARCH = "exploop-req-search-1"
 PAUSE = "exploop-req-pause-1"
 
+# `world` is expensive (about a minute of loop runs) and module scoped: without a group, every xdist
+# worker that is handed one of these tests builds it again (M23: about 900 CPU seconds with 14 workers).
+pytestmark = pytest.mark.xdist_group("y34_world")
+
 
 @dataclass
 class World:
@@ -950,7 +954,7 @@ def _replace(content: Callable[[Path], None]) -> Callable[[FactoryPaths], None]:
     return make
 
 
-@pytest.mark.timeout(60)  # a pipe that is opened would block for ever
+@pytest.mark.timeout(60, func_only=True)  # a pipe that is opened would block for ever (the body only)
 @pytest.mark.parametrize(
     "breaking",
     [
@@ -1163,7 +1167,7 @@ def test_s2_one_trial_that_cannot_be_shown_refuses_it_and_the_best(
     assert found["best_trial"] is None and found["best_dev_value"]["state"] == "refused"
 
 
-@pytest.mark.timeout(60)
+@pytest.mark.timeout(60, func_only=True)
 @pytest.mark.parametrize(
     ("breaking", "state"),
     [
