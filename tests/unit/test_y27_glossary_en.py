@@ -1203,7 +1203,7 @@ JAPANESE_SNAPSHOT: dict[str, str] = {
     "metrics.json metric.row_count": "ece4af881e324ca0",
     "metrics.json metric.run_count": "b631e13bb36a4e93",
     "metrics.json metric.running": "b9464f7524bf3368",
-    "metrics.json metric.running_count": "ffe929878661c51b",
+    "metrics.json metric.running_count": "c42af1bc17c0598c",
     "metrics.json metric.running_total": "39f1da6a2b98fe76",
     "metrics.json metric.scanned": "4ef7ca4057581545",
     "metrics.json metric.search_count": "5b160991278230f4",
