@@ -21,6 +21,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/activity/now": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Activity Now Read */
+        readonly get: operations["activity_now_read_api_activity_now_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/activity/recent": {
         readonly parameters: {
             readonly query?: never;
@@ -933,6 +950,110 @@ export interface components {
              */
             readonly kind: "quick" | "pipeline" | "tuning" | "experiment_loop" | "batch" | "async_job" | "case_run" | "acceptance";
             readonly run_count: components["schemas"]["Measure"];
+        };
+        /**
+         * ActivityNowItem
+         * @description One run, as the records say it. `started_at` and `ended_at` are null when the record gives no usable
+         *     time (never a guess). `resource_kind` names the detail screen that `resource_id` opens; null when there
+         *     is none (`resource_id` is then shown as text). No reason, argument, path or value is a field.
+         */
+        readonly ActivityNowItem: {
+            /** Case */
+            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            /** Ended At */
+            readonly ended_at?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            readonly kind: "quick" | "pipeline" | "loop" | "batch" | "async_job" | "job" | "acceptance" | "release_operation";
+            /**
+             * Phase
+             * @enum {string}
+             */
+            readonly phase: "running" | "failed" | "completed";
+            /** Resource Id */
+            readonly resource_id: string;
+            /** Resource Kind */
+            readonly resource_kind?: ("quick" | "workflow" | "loop" | "job" | "evaluation" | "release") | null;
+            /**
+             * Run State
+             * @enum {string}
+             */
+            readonly run_state: "running" | "queued" | "observing" | "proposing" | "checking" | "comparing" | "started" | "green_ready" | "checked" | "shadowed" | "admitted" | "switching" | "routed" | "recorded" | "succeeded" | "completed" | "frozen" | "kept" | "failed" | "tolerance_exceeded" | "refused" | "halted" | "aborted" | "rolled_back" | "lost" | "unknown";
+            /** Source Ids */
+            readonly source_ids: readonly string[];
+            /** Started At */
+            readonly started_at?: string | null;
+        };
+        /**
+         * ActivityNowResponse
+         * @description What is running, from the records (Temporal is not asked). `running` lists the running items, newest
+         *     first; when there is none, `latest_failure` and `latest_completion` are the newest item of each phase by
+         *     its end time (they are null when running items exist, and null when no readable source has one).
+         *     `activity` is `idle` only when every source was read and none has a running item: with a source that
+         *     could not be read it is `unknown`, and `running_count` is not measured (never 0).
+         */
+        readonly ActivityNowResponse: {
+            /**
+             * Activity
+             * @enum {string}
+             */
+            readonly activity: "running" | "idle" | "unknown";
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            readonly latest_completion?: components["schemas"]["ActivityNowItem"] | null;
+            readonly latest_failure?: components["schemas"]["ActivityNowItem"] | null;
+            /** Results Complete */
+            readonly results_complete: boolean;
+            /** Running */
+            readonly running: readonly components["schemas"]["ActivityNowItem"][];
+            readonly running_count: components["schemas"]["Measure"];
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+            /** Stale */
+            readonly stale: readonly components["schemas"]["ActivityNowItem"][];
+            /** Stores */
+            readonly stores: readonly components["schemas"]["ActivityNowStore"][];
+        };
+        /**
+         * ActivityNowStore
+         * @description What was read of one source. `read_bound` is how many rows of one phase are read at most; `cut`: more
+         *     running rows may exist than were read (null when the source was not read); `final_cut`: a newer final
+         *     result may lie beyond what was read; `unreadable_count`: rows read
+         *     whose end time or id cannot be used (null when the source was not read).
+         */
+        readonly ActivityNowStore: {
+            /** Cut */
+            readonly cut?: boolean | null;
+            /** Final Cut */
+            readonly final_cut?: boolean | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            readonly origin: "quick" | "pipeline" | "loop" | "batch" | "async_job" | "job" | "acceptance" | "release_operation";
+            /** Problem */
+            readonly problem?: ("symlink_in_path" | "not_a_directory" | "not_a_file" | "linked_file" | "unreadable" | "not_a_database" | "missing_column" | "missing_table" | "locked" | "needs_recovery" | "changed_during_read") | null;
+            /** Read Bound */
+            readonly read_bound: number;
+            /**
+             * Store
+             * @enum {string}
+             */
+            readonly store: "present" | "missing" | "refused" | "unreadable";
+            /** Unreadable Count */
+            readonly unreadable_count?: number | null;
         };
         /**
          * ActivityRecentResponse
@@ -4763,6 +4884,60 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly activity_now_read_api_activity_now_get: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description accepted and ignored: not a list */
+                readonly limit?: number | null;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                /** @description accepted and ignored: not a list */
+                readonly offset?: number | null;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ActivityNowResponse"];
                 };
             };
             /** @description no such resource */

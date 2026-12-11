@@ -98,7 +98,8 @@ case runs of the whole factory (each names its case; the Project filter is for c
 design 17 section 8.0), so a `project` or `model` is only echoed.
 
 Global as well: `/api/activity` and `/api/activity/recent` (Y37): one time series of every recorded run (quick
-runs have no case) and two counts of the whole factory.
+runs have no case) and two counts of the whole factory. `/api/activity/now` (Y39) is a shell route: what is
+running anywhere, for every screen.
 
 by_id: `/api/development/{loop}` (Y34), `/api/evaluations/{report}` and `/api/devmetrics/{digest}` (Y33),
 `/api/quick/{run}` (Y31),

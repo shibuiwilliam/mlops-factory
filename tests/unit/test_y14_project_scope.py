@@ -416,6 +416,7 @@ def test_s2_every_read_route_is_classified_and_the_class_matches_its_parameters_
         "/api/data/runs",
         "/api/activity",  # Y37: every recorded run of the factory, and the two Overview counts
         "/api/activity/recent",
+        "/api/activity/now",
     }
 
 

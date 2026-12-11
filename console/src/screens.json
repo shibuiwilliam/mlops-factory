@@ -242,6 +242,7 @@
   ],
   "shellApi": {
     "/api/kill-switch": "global",
+    "/api/activity/now": "global",
     "/api/health": "not_data",
     "/api/me": "not_data",
     "/api/csrf": "not_data"

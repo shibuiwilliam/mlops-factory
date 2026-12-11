@@ -429,6 +429,7 @@ REVIEWED_GET_ROUTES = frozenset(
         "/api/releases/permits",
         "/api/activity",  # (Y37; read only: no file, row or process)
         "/api/activity/recent",
+        "/api/activity/now",  # (Y39; a light read of what is running: no file, row or process)
         "/api/data/cards",  # (Y35)
         "/api/data/manifests",
         "/api/data/runs",
@@ -493,6 +494,35 @@ def test_the_get_routes_are_the_reviewed_allowlist(app: Any) -> None:
     # write (guarded by the session and the human role, `test_every_write_route_is_closed...`)
     others = {(m, p) for (m, p) in api_routes(app) if m not in ("GET", "HEAD")}
     assert {m for (m, _p) in others} <= {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def test_activity_now_is_a_get_only_read_with_a_closed_answer(app: Any, anonymous: TestClient) -> None:
+    """Y39-S2: the light read of what is running answers a viewer, accepts no other method, and its answer
+    model has no field that can hold a reason, an argument, a path or a value."""
+    methods = {m for (m, p) in api_routes(app) if p == "/api/activity/now"}
+    assert methods == {"GET"}, methods
+    assert anonymous.get("/api/activity/now").status_code == 200
+    for method in ("post", "put", "patch", "delete"):
+        assert getattr(anonymous, method)("/api/activity/now").status_code in (401, 403, 405), method
+    schemas = app.openapi()["components"]["schemas"]
+    fields = {
+        name: set(schemas[name]["properties"])
+        for name in ("ActivityNowResponse", "ActivityNowItem", "ActivityNowStore")
+    }
+    forbidden = {"reason", "args", "arguments", "argv", "path", "value", "detail", "message", "error", "text"}
+    for name, names in fields.items():
+        assert not names & forbidden, (name, names & forbidden)
+    assert fields["ActivityNowItem"] == {
+        "kind",
+        "phase",
+        "run_state",
+        "started_at",
+        "ended_at",
+        "case",
+        "resource_kind",
+        "resource_id",
+        "source_ids",
+    }
 
 
 def _file_digests(root: Path) -> dict[str, str]:

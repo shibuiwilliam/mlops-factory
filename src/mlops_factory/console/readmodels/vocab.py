@@ -234,6 +234,8 @@ OWN_PHRASES: tuple[str, ...] = (
     "not established: whether a loop searches parameters cannot be read",
     "not established: a record cannot be read, so it may be a recent run",
     "quick runs created in the last 7 days",
+    # what is running now (Y39)
+    "not established: a run is recorded as running but its lease or deadline has passed",
 )
 NOTE_PHRASES: tuple[str, ...] = tuple(dict.fromkeys(DASHBOARD_PHRASES + OWN_PHRASES))
 NOTE_TEMPLATES: tuple[tuple[re.Pattern[str], str], ...] = (

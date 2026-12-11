@@ -1256,6 +1256,48 @@ export const isActivityRecent = obj<S["ActivityRecentResponse"]>({
   tracking_experiments: isMeasure,
 });
 
+const nowKind = lit("quick", "pipeline", "loop", "batch", "async_job", "job", "acceptance", "release_operation");
+const isActivityNowItem = obj<S["ActivityNowItem"]>({
+  kind: nowKind,
+  phase: lit("running", "failed", "completed"),
+  run_state: lit(
+    "running", "queued", "observing", "proposing", "checking", "comparing", "started", "green_ready", "checked",
+    "shadowed", "admitted", "switching", "routed", "recorded", "succeeded", "completed", "frozen", "kept", "failed",
+    "tolerance_exceeded", "refused", "halted", "aborted", "rolled_back", "lost", "unknown",
+  ),
+  started_at: opt(str),
+  ended_at: opt(str),
+  case: opt(lit(...cases)),
+  resource_kind: opt(lit("quick", "workflow", "loop", "job", "evaluation", "release")),
+  resource_id: word,
+  source_ids: sourceIds,
+});
+const isActivityNowStore = obj<S["ActivityNowStore"]>({
+  origin: nowKind,
+  store: activityStore,
+  problem: opt(
+    lit(
+      "symlink_in_path", "not_a_directory", "not_a_file", "linked_file", "unreadable", "not_a_database",
+      "missing_column", "missing_table", "locked", "needs_recovery", "changed_during_read",
+    ),
+  ),
+  read_bound: num,
+  cut: opt(bool),
+  final_cut: opt(bool),
+  unreadable_count: opt(num),
+});
+export const isActivityNow = obj<S["ActivityNowResponse"]>({
+  ...scoped,
+  activity: lit("running", "idle", "unknown"),
+  running: arr(isActivityNowItem),
+  running_count: isMeasure,
+  stale: arr(isActivityNowItem),
+  latest_failure: nullable(isActivityNowItem),
+  latest_completion: nullable(isActivityNowItem),
+  results_complete: bool,
+  stores: arr(isActivityNowStore),
+});
+
 const inferenceStore = lit("present", "missing", "refused", "unreadable", "over_bound");
 const inferenceProblem = lit(
   "symlink_in_path",

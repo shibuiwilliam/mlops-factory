@@ -157,10 +157,116 @@ class ActivityRecentResponse(Header):
     tracking_experiments: Measure
 
 
+# -- the light read of what is running now (Y39, ADR-0085)
+NowKind = Literal["quick", "pipeline", "loop", "batch", "async_job", "job", "acceptance", "release_operation"]
+NowPhase = Literal["running", "failed", "completed"]
+# the kind of detail screen an item opens (`ActivityLink` and the release screen)
+NowResource = Literal["quick", "workflow", "loop", "job", "evaluation", "release"]
+# the writers' own state words of the eight sources, as far as this read selects them
+NowState = Literal[
+    "running",
+    "queued",
+    "observing",
+    "proposing",
+    "checking",
+    "comparing",
+    "started",
+    "green_ready",
+    "checked",
+    "shadowed",
+    "admitted",
+    "switching",
+    "routed",
+    "recorded",
+    "succeeded",
+    "completed",
+    "frozen",
+    "kept",
+    "failed",
+    "tolerance_exceeded",
+    "refused",
+    "halted",
+    "aborted",
+    "rolled_back",
+    "lost",
+    "unknown",
+]
+NowActivity = Literal["running", "idle", "unknown"]
+NowRef = Annotated[
+    str,
+    Field(
+        pattern=(
+            rf"^(?:[0-9]{{8}}-{_UUID}"
+            rf"|pipeline-(?:{_CASES})-[0-9]{{10}}-[0-9]{{10}}-[0-9]{{9}}"
+            r"|exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}"
+            r"|job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}"
+            r"|eval-[0-9a-f]{16}|sha256:[0-9a-f]{64}|rel-[0-9a-f]{64}"
+            r"|text-sha256:[0-9a-f]{16})$"
+        ),
+        max_length=100,
+    ),
+]
+
+
+class ActivityNowItem(ConsoleResponse):
+    """One run, as the records say it. `started_at` and `ended_at` are null when the record gives no usable
+    time (never a guess). `resource_kind` names the detail screen that `resource_id` opens; null when there
+    is none (`resource_id` is then shown as text). No reason, argument, path or value is a field."""
+
+    kind: NowKind
+    phase: NowPhase
+    run_state: NowState
+    started_at: dt.datetime | None = None
+    ended_at: dt.datetime | None = None
+    case: CaseName | None = None
+    resource_kind: NowResource | None = None
+    resource_id: NowRef
+    source_ids: Annotated[list[SourceId], Field(min_length=1, max_length=2)]
+
+
+class ActivityNowStore(ConsoleResponse):
+    """What was read of one source. `read_bound` is how many rows of one phase are read at most; `cut`: more
+    running rows may exist than were read (null when the source was not read); `final_cut`: a newer final
+    result may lie beyond what was read; `unreadable_count`: rows read
+    whose end time or id cannot be used (null when the source was not read)."""
+
+    origin: NowKind
+    store: ActivityStore
+    problem: ActivityProblem | None = None
+    read_bound: int
+    cut: bool | None = None
+    final_cut: bool | None = None
+    unreadable_count: int | None = None
+
+
+class ActivityNowResponse(Header):
+    """What is running, from the records (Temporal is not asked). `running` lists the running items, newest
+    first; when there is none, `latest_failure` and `latest_completion` are the newest item of each phase by
+    its end time (they are null when running items exist, and null when no readable source has one).
+    `activity` is `idle` only when every source was read and none has a running item: with a source that
+    could not be read it is `unknown`, and `running_count` is not measured (never 0)."""
+
+    activity: NowActivity
+    running: list[ActivityNowItem]
+    running_count: Measure
+    # recorded as running, but the record's own lease, deadline or heartbeat says nobody holds it: listed
+    # apart, never counted as running
+    stale: list[ActivityNowItem]
+    latest_failure: ActivityNowItem | None = None
+    latest_completion: ActivityNowItem | None = None
+    # false: a latest result that is null may exist beyond what was read (a source not read, a window cut, a
+    # row that could not be read), so null is "not found", not "none"
+    results_complete: bool
+    stores: list[ActivityNowStore]
+
+
 __all__ = [
     "ActivityItem",
     "ActivityKind",
     "ActivityKindCount",
+    "ActivityNowItem",
+    "ActivityNowResponse",
+    "ActivityNowStore",
     "ActivityOrigin",
     "ActivityRecentResponse",
     "ActivityResponse",

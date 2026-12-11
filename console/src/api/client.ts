@@ -102,6 +102,7 @@ export type ActivityItem = Schemas["ActivityItem"];
 export type ActivityStoreItem = Schemas["ActivityStoreItem"];
 export type ActivityKindCount = Schemas["ActivityKindCount"];
 export type ActivityRecent = Schemas["ActivityRecentResponse"];
+export type ActivityNow = Schemas["ActivityNowResponse"];
 export type InferenceGroups = Schemas["InferenceGroupsResponse"];
 export type InferenceGroupItem = Schemas["InferenceGroupItem"];
 export type InferenceGroupBy = InferenceGroups["by"];
@@ -217,6 +218,8 @@ export interface ApiClient {
   /** Activity (Y37): every recorded run as one time series, and the two counts of the Overview, view only. */
   activity(q: PageQuery): Promise<Activity>;
   activityRecent(q?: ScopeQuery): Promise<ActivityRecent>;
+  /** What is running now, for every screen (Y39): not filtered by Project, so no selection is sent. */
+  activityNow(): Promise<ActivityNow>;
   releases(q: PageQuery): Promise<Releases>;
   operations(q: PageQuery): Promise<RowsPage>;
   permits(q: PageQuery): Promise<RowsPage>;
@@ -515,6 +518,7 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
     dataRuns: (q = {}) => scoped(q, () => getAt("/api/data/runs", `/api/data/runs${queryString(scopeParams(q))}`, shape.isCaseRuns)),
     activity: (q) =>
       paged(q, () => getAt("/api/activity", `/api/activity${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isActivity)),
+    activityNow: () => getAt("/api/activity/now", "/api/activity/now", shape.isActivityNow),
     activityRecent: (q = {}) =>
       scoped(q, () => getAt("/api/activity/recent", `/api/activity/recent${queryString(scopeParams(q))}`, shape.isActivityRecent)),
     releases: (q) => paged(q, () => getAt("/api/releases", `/api/releases${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isReleases)),

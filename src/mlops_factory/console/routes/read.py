@@ -20,6 +20,7 @@
 | `/api/inference/by-candidate`, `/by-release`, `/by-backend` | answered attempts by group (Y36) |
 | `/api/inference/job-summary`, `/explanations` | batch and async job counts; explanation state (Y36) |
 | `/api/activity`, `/api/activity/recent` | every recorded run in one time series; two Overview counts (Y37) |
+| `/api/activity/now` | what is running now, else the latest failure and completion; a light read (Y39) |
 | `/api/drift`, `/api/feedback`, `/api/review-queue` | the dashboard's drift, label/quality and review rows |
 | `/api/ledger/jobs`, `/api/ledger/budget`, `/api/kill-switch` | jobs, budget, the stop flag (read now) |
 
@@ -49,9 +50,19 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from mlops_factory.paths import FactoryPaths
 
-from ..readmodels import activity, api, data_reports, details, evaluations, loop_detail, quick, tracking
+from ..readmodels import (
+    activity,
+    activity_now,
+    api,
+    data_reports,
+    details,
+    evaluations,
+    loop_detail,
+    quick,
+    tracking,
+)
 from ..readmodels import inference as inference_breakdown
-from ..readmodels.activity_models import ActivityRecentResponse, ActivityResponse
+from ..readmodels.activity_models import ActivityNowResponse, ActivityRecentResponse, ActivityResponse
 from ..readmodels.dashboard import DashboardUnavailable, ReadModels, StoreUnreadable
 from ..readmodels.data_reports_models import (
     CardsResponse,
@@ -433,6 +444,10 @@ def build_read_router() -> APIRouter:
     @router.get("/activity/recent", response_model=ActivityRecentResponse)
     def activity_recent(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> ActivityRecentResponse:
         return _activity(lambda: activity.recent(rm, q))
+
+    @router.get("/activity/now", response_model=ActivityNowResponse)
+    def activity_now_read(rm: Models, q: Annotated[ScopeOnlyQuery, Query()]) -> ActivityNowResponse:
+        return _activity(lambda: activity_now.now(rm, q))
 
     @router.get("/inference", response_model=DashboardRowsResponse)
     def inference(rm: Models, q: Annotated[PageQuery, Query()]) -> DashboardRowsResponse:

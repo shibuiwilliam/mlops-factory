@@ -5,6 +5,7 @@ import { useScopeQuery } from "../scope/useScope";
 import { useApi } from "./context";
 import type {
   Activity,
+  ActivityNow,
   ActivityRecent,
   AsyncJobs,
   AsyncJobsQuery,
@@ -233,6 +234,11 @@ export function useActivity(q: PageQuery): Q<Activity> {
   const api = useApi();
   const scope = useScopeQuery();
   return usePolled(["activity", q.limit, q.offset, ...scopeKey(scope)], () => sent(scope, api.activity({ ...q, ...scope })));
+}
+/** What is running now (Y39). The answer is about the whole factory, so no Project or Model is sent. */
+export function useActivityNow(): Q<ActivityNow> {
+  const api = useApi();
+  return usePolled(["activity-now"], () => api.activityNow());
 }
 export function useActivityRecent(): Q<ActivityRecent> {
   const api = useApi();

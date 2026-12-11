@@ -330,6 +330,7 @@ READS: tuple[str, ...] = (
     "/api/inference/explanations",
     "/api/activity",  # the Activity screen (Y37): the time series, and the Overview's two counts
     "/api/activity/recent",
+    "/api/activity/now",
     # the detail routes (Y18): one resource by its id (the `by_id` class)
     "/api/cases/{case}",
     "/api/releases/{release}",

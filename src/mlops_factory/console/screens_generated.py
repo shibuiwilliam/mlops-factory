@@ -172,6 +172,7 @@ ROUTE_CLASSES: dict[str, str] = {
     "/api/activity": "global",
     "/api/activity/recent": "global",
     "/api/kill-switch": "global",
+    "/api/activity/now": "global",
     "/api/health": "not_data",
     "/api/me": "not_data",
     "/api/csrf": "not_data",

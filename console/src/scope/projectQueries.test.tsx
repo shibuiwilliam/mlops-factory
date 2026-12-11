@@ -60,12 +60,13 @@ export const ROUTE_CLASSES: Readonly<Record<string, "scoped" | "global" | "by_id
   "/api/activity": "global",
   "/api/activity/recent": "global",
   "/api/kill-switch": "global",
+  "/api/activity/now": "global",
   "/api/health": "not_data",
   "/api/me": "not_data",
   "/api/csrf": "not_data",
   // @generated screens:route-classes end
 };
-const NOT_SENT_A_SELECTION = new Set(["/api/kill-switch", "/api/me", "/api/csrf", "/api/health"]);
+const NOT_SENT_A_SELECTION = new Set(["/api/kill-switch", "/api/activity/now", "/api/me", "/api/csrf", "/api/health"]);
 
 /** The route a concrete path belongs to: a path with an id in it is the route of its kind (`/api/cases/anomaly` is `/api/cases/{case}`). */
 const BY_ID: Readonly<Record<string, string>> = {
