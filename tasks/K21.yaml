@@ -6,7 +6,7 @@ milestone: M19
 depends_on:
 - H17
 - H23
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -67,4 +67,5 @@ protected_digests: {}
 notes:
 - 自然な依頼に対する実Claudeの応答は未確認と書き続ける。実際の確認は人が行う（有料）
 - 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/K21.json

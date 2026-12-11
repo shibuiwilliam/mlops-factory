@@ -1,0 +1,101 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "K21",
+  "kind": "verify",
+  "task_spec_digest": "sha256:652a47ea66fde8de3e78e32c52e35d83cea67ceac659e18835a2e48d04635e63",
+  "source_digest": "sha256:9aad90913bcce01723e8b374363556a80626692ab5ecb369c10f7f8ffcad04a3",
+  "verified_digest": "sha256:19d7e5f26267546e342b72da796cfe9fdfd18395aac71ced3badddde05a7d1a0",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:121a9a13b7e41e34d86f107f8d17ed4bc0e6c34fb194a052441deaec06debf3a",
+  "git_head": "ad2a95080241301f506e23c026e8221b673d31c1",
+  "git_dirty": false,
+  "started_at": "2026-12-11T23:11:47.951291Z",
+  "ended_at": "2026-12-11T23:12:02.484345Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_k21_natural_prompts.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k13_quick_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp95bjpb58/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp95bjpb58/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 13.373,
+      "log_ref": ".factory/evidence/K21/logs/20261211T231147951291-c778ab47-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "K21-S1",
+      "status": "pass",
+      "tests_matched": 219,
+      "tests_passed": 219,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "K21-S2",
+      "status": "pass",
+      "tests_matched": 769,
+      "tests_passed": 769,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H17": "done",
+    "H23": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 14.261,
+    "cpu_seconds": 19.744,
+    "tests": 769.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_k21_natural_prompts.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k13_quick_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_k21_natural_prompts.py",
+        "tests/unit/test_k08_m10_docs.py",
+        "tests/unit/test_k09_overview_docs.py",
+        "tests/unit/test_k13_quick_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/K21/verify-20261211T231202484345Z-c0cfef3f.json",
+  "verified_at_rev": "ad2a95080241301f506e23c026e8221b673d31c1",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/plan/status.md"
+  ]
+}
