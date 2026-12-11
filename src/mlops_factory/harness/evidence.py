@@ -3,6 +3,8 @@
 An evidence record can be `pass` only if every command exited 0, at least one
 acceptance scenario exists, every scenario ran at least one test and all of
 its tests passed. Skipped, missing or errored checks are never a pass.
+The one exception to "exited 0" is a pytest command whose failed tests all
+passed in the recorded serial re-run (`harness.rerun`, H20).
 """
 
 from __future__ import annotations
@@ -14,7 +16,15 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from mlops_factory.contracts.base import Digest, FactoryModel, NonEmptyStr, NonNegFloat, UtcDateTime
+from mlops_factory.contracts.base import (
+    Digest,
+    FactoryModel,
+    NonEmptyStr,
+    NonNegFloat,
+    NonNegInt,
+    UtcDateTime,
+)
+from mlops_factory.harness.rerun import flaky_tests, passed_on_rerun
 
 EVIDENCE_SCHEMA = "factory.evidence/v1"
 
@@ -26,6 +36,11 @@ class CommandResult(FactoryModel):
     duration_seconds: NonNegFloat
     log_ref: str | None = None
     output_tail: str = ""
+    # H20: the one serial re-run of failed tests; absent in older evidence
+    retried_by: str | None = None  # on a failed command: the name of the command that ran its failures again
+    failed_tests: list[str] = []  # on a failed command: the ids run again
+    passed_tests: list[str] = []  # on the re-run: those of the ids that passed
+    error_count: NonNegInt = 0  # pytest: setup, teardown and crash errors; never answered by a re-run
 
 
 class ScenarioResult(FactoryModel):
@@ -69,6 +84,7 @@ class EvidenceRecord(FactoryModel):
     protected_mismatch: list[str] = []
     resources: dict[str, float] = {}
     selection: list[Selection] = []
+    flaky_rerun: list[str] = []  # tests that failed, then passed in the serial re-run (H20)
     status: Literal["pass", "fail"]
     reasons: list[str] = []
 
@@ -79,6 +95,8 @@ class EvidenceRecord(FactoryModel):
         )
         if self.status == "pass" and recomputed != "pass":
             raise ValueError("evidence claims pass but its commands/scenarios do not")
+        if self.flaky_rerun != flaky_tests(self.commands):
+            raise ValueError("flaky_rerun does not list the tests the recorded re-runs passed")
         return self
 
 
@@ -90,8 +108,8 @@ def judge(
     protected_mismatch: list[str],
 ) -> tuple[str, list[str]]:
     reasons: list[str] = []
-    for c in commands:
-        if c.exit_code != 0:
+    for i, c in enumerate(commands):
+        if c.exit_code != 0 and not passed_on_rerun(commands, i):
             reasons.append(f"command {c.name} exited {c.exit_code}")
     if require_scenarios and not scenarios:
         reasons.append("no acceptance scenarios: an empty report cannot pass")

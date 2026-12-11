@@ -724,6 +724,8 @@ def verify(
         typer.echo(
             f"[{'ok  ' if s.status == 'pass' else 'FAIL'}] {s.id:<8} {s.tests_passed}/{s.tests_matched} tests"
         )
+    for t in rec.flaky_rerun:
+        typer.echo(f"[flaky] {t} (failed, then passed in the one serial re-run)")
     for r in rec.reasons:
         typer.echo(f"  - {r}")
     typer.echo(f"evidence: {out.path.relative_to(root)}  status={rec.status}")

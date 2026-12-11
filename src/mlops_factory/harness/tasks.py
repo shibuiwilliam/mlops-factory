@@ -4,6 +4,7 @@
 maps pytest outcomes onto acceptance scenarios and writes an evidence record.
 A feature task runs only the tests relevant to it (`select_targets`, ADR-0033); the whole offline
 suite is a regression task of its own, run at a milestone boundary.
+A few failed tests are run once more, serially, and both commands are recorded (`harness.rerun`, H20).
 `complete(task)` marks a task done only when the latest evidence passes, was
 produced from the current source snapshot and all dependencies are done.
 `complete(task, at=rev)` (H19, ADR-0089 decision 2) takes instead the latest evidence a verification lane
@@ -36,6 +37,7 @@ import yaml
 from mlops_factory.canonical import digest_file, digest_json
 from mlops_factory.contracts.registry import DocumentError, load_document
 from mlops_factory.contracts.tasks import OFFLINE_MARKER_EXPR, TaskSpec, VerifyCommand
+from mlops_factory.harness import rerun
 from mlops_factory.harness.evidence import (
     CommandResult,
     EvidenceRecord,
@@ -469,6 +471,51 @@ def _seconds_text(seconds: float) -> str:
     return str(int(seconds)) if float(seconds).is_integer() else str(seconds)
 
 
+def _read_outcomes(report: Path) -> dict[str, str]:
+    """{node id: outcome} of one pytest run; empty when it wrote no report."""
+    found: dict[str, str] = {}
+    if report.exists():
+        found.update(json.loads(report.read_text())["tests"])
+    return found
+
+
+def _run_command(
+    root: Path, cmd: VerifyCommand, argv: list[str], logs: Path, deadline: float, limit: str
+) -> CommandResult:
+    """Run one command in what is left of the shared deadline; its output goes to `<logs>-<name>.log`."""
+    slug = re.sub(r"[^a-z0-9]+", "-", cmd.name.lower())
+    log = logs.with_name(f"{logs.name}-{slug}.log")
+    t0 = time.perf_counter()
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        code, out = 124, f"not started: the verify deadline of {limit}s was reached"
+    else:
+        try:
+            # the `mypy` kind runs ty, which must not read a user-level configuration
+            with ty_env() if cmd.kind == "mypy" else nullcontext(child_env()) as env:
+                proc = subprocess.run(
+                    argv, cwd=root, env=env, capture_output=True, text=True, timeout=remaining
+                )
+            code, out = proc.returncode, proc.stdout + proc.stderr
+        except OSError as exc:  # the program could not be started: a failed command, not a crash
+            code, out = NOT_STARTED_EXIT, f"not started: {Path(argv[0]).name}: {exc.strerror or exc}"
+        except subprocess.TimeoutExpired as exc:
+            partial = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else exc.stdout
+            note = f"timeout: the verify deadline of {limit}s was reached"
+            # the note goes last: the evidence keeps only the tail of a long partial output
+            code, out = 124, f"{partial}\n{note}" if partial else note
+    with log.open("x", encoding="utf-8") as fh:  # never overwrite another run's log
+        fh.write(out)
+    return CommandResult(
+        name=cmd.name,
+        argv=[a if not a.startswith(str(root)) else os.path.relpath(a, root) for a in argv],
+        exit_code=code,
+        duration_seconds=round(time.perf_counter() - t0, 3),
+        log_ref=str(log.relative_to(root)),
+        output_tail=tail_text(out, 1500),
+    )
+
+
 def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyOutcome:
     """Run the task's verify commands under one deadline of `timeout` seconds for all of them.
 
@@ -503,45 +550,32 @@ def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyO
                 if not sel.run:
                     continue  # nothing relevant: pytest without targets would run the whole suite
                 cmd = cmd.model_copy(update={"args": args})
-            report = Path(tmp, f"report-{i}.json") if cmd.kind == "pytest" else None
-            argv = _argv(cmd, report)
-            slug = re.sub(r"[^a-z0-9]+", "-", cmd.name.lower())
-            log = log_dir / f"{log_prefix}-{i}-{slug}.log"
-            t0 = time.perf_counter()
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                code, out = 124, f"not started: the verify deadline of {limit}s was reached"
-            else:
-                try:
-                    # the `mypy` kind runs ty, which must not read a user-level configuration
-                    with ty_env() if cmd.kind == "mypy" else nullcontext(child_env()) as env:
-                        proc = subprocess.run(
-                            argv, cwd=root, env=env, capture_output=True, text=True, timeout=remaining
-                        )
-                    code, out = proc.returncode, proc.stdout + proc.stderr
-                except OSError as exc:  # the program could not be started: a failed command, not a crash
-                    code, out = NOT_STARTED_EXIT, f"not started: {Path(argv[0]).name}: {exc.strerror or exc}"
-                except subprocess.TimeoutExpired as exc:
-                    partial = (
-                        exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else exc.stdout
-                    )
-                    note = f"timeout: the verify deadline of {limit}s was reached"
-                    # the note goes last: the evidence keeps only the tail of a long partial output
-                    code, out = 124, f"{partial}\n{note}" if partial else note
-            with log.open("x", encoding="utf-8") as fh:  # never overwrite another run's log
-                fh.write(out)
-            commands.append(
-                CommandResult(
-                    name=cmd.name,
-                    argv=[a if not a.startswith(str(root)) else os.path.relpath(a, root) for a in argv],
-                    exit_code=code,
-                    duration_seconds=round(time.perf_counter() - t0, 3),
-                    log_ref=str(log.relative_to(root)),
-                    output_tail=tail_text(out, 1500),
-                )
+            logs = log_dir / f"{log_prefix}-{i}"
+            if cmd.kind != "pytest":
+                commands.append(_run_command(root, cmd, _argv(cmd, None), logs, deadline, limit))
+                continue
+            report, seen = Path(tmp, f"report-{i}.json"), Path(tmp, f"collection-{i}.json")
+            argv = [*_argv(cmd, report), *rerun.plugin_args(seen)]
+            first = _run_command(root, cmd, argv, logs, deadline, limit)
+            found = _read_outcomes(report)
+            outcomes.update(found)
+            first = first.model_copy(update={"error_count": rerun.error_count(found)})
+            commands.append(first)
+            failed = rerun.eligible_failures(first.exit_code, found, seen, root)
+            if not failed or strict_digest(take_snapshot(root)) != strict_digest(snap):
+                continue  # not allowed by the policy, or no longer the version that failed
+            again = cmd.model_copy(
+                update={"name": rerun.rerun_name(cmd.name), "args": rerun.rerun_options(list(cmd.args))}
             )
-            if report is not None and report.exists():
-                outcomes.update(json.loads(report.read_text())["tests"])
+            report, seen = Path(tmp, f"rerun-{i}.json"), Path(tmp, f"rerun-collection-{i}.json")
+            argv = [*_argv(again, report), *rerun.plugin_args(seen), "--", *failed]
+            second = _run_command(root, again, argv, logs, deadline, limit)
+            found = _read_outcomes(report) if rerun.ran_at_root(seen, root) else {}
+            passed = [t for t in failed if found.get(t) == "passed"]
+            commands[-1] = first.model_copy(update={"retried_by": again.name, "failed_tests": failed})
+            ran = {"passed_tests": passed, "error_count": rerun.error_count(found)}
+            commands.append(second.model_copy(update=ran))
+            outcomes.update({t: found[t] for t in failed if t in found})
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     if not commands:
         raise TaskError(f"{task_id}: no verify command has a test relevant to the task: {selection}")
@@ -583,6 +617,7 @@ def verify(root: Path, task_id: str, *, timeout: float | None = None) -> VerifyO
         dependencies=deps,
         protected_mismatch=protected,
         selection=selection,
+        flaky_rerun=rerun.flaky_tests(commands),
         resources={
             "wall_seconds": round(time.perf_counter() - t_all, 3),
             "cpu_seconds": round(after.ru_utime - before.ru_utime + after.ru_stime - before.ru_stime, 3),
