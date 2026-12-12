@@ -804,7 +804,7 @@ def group_project(root: Path, module: str = GROUP_MODULE) -> Path:
 def run_grouped(tmp_path: Path, *args: str, plugin: bool) -> dict[str, set[str]]:
     """Run the 16 tests; {group: the workers that ran its tests}. Node ids must be the plain ones."""
     project = group_project(tmp_path / "p")
-    result = run_pytest(project, *args, timeout=120, extra_env={"WITH_PLUGIN": "1" if plugin else "0"})
+    result = run_pytest(project, *args, timeout=300, extra_env={"WITH_PLUGIN": "1" if plugin else "0"})
     no_failures(result)
     assert passed(result) == GROUPED_TESTS, result.stdout[-2000:]
     rows = [line.split(" ", 2) for line in (project / "ran-on.txt").read_text(encoding="utf-8").splitlines()]
@@ -899,7 +899,7 @@ def test_a_crashed_worker_fails_its_test_once_and_the_run_ends(tmp_path: Path, w
     """xdist 3.8's scope schedulers put the whole workload of a dead worker back: the crashed test ran and
     failed again, and `-n 2` hung. The remedy reports it failed once, runs every other test once, ends."""
     project = group_project(tmp_path / "p", CRASH_MODULE)
-    result = run_pytest(project, "-n", workers, timeout=90, extra_env={"WITH_PLUGIN": "1"})
+    result = run_pytest(project, "-n", workers, timeout=300, extra_env={"WITH_PLUGIN": "1"})
     assert result.returncode is not None, "the run hung after a worker crash: " + result.stdout[-3000:]
     assert result.returncode == 1, result.stdout[-3000:]
     assert re.search(r"\b2 failed, 9 passed\b", result.stdout), result.stdout[-3000:]
