@@ -436,12 +436,28 @@ NOT_IN_THE_CATALOG = {
 }
 
 
+# (Y42, ADR-0085) a sentence that was rewritten on purpose because it became false: the old screen said the Temporal address
+# is shown as text and not linked; the screen now links each workflow to its own page. The rewritten message is pinned to
+# this exact text (a further change fails here), and the old text it replaced is set aside in direction two only.
+REWRITTEN_SINCE = {
+    "views.pipelines.temporal.ui_hint": (
+        "The console does not embed it: each workflow below links to its own page there while the server is shown to be running."
+    ),
+}
+REWRITTEN_OLD_TEXTS = {
+    "Open it in your browser yourself: the console does not embed it and does not link to it."
+}
+
+
 @pytest.mark.parametrize("view", list(VIEWS))
 def test_s1_every_english_message_is_the_old_english_of_its_view(view: str) -> None:
     """Direction one: no English message says anything the old source did not (a typo or a reworded sentence fails)."""
     _keys, en = read_catalog("en", view)
     head = head_norm(" ".join(HEAD_ENGLISH[view]["literals"]))
     for key, message in en.items():
+        if key in REWRITTEN_SINCE:
+            assert message == REWRITTEN_SINCE[key], key
+            continue
         for piece in re.split(r"\{[A-Za-z_]\w*\}", message):
             piece = head_norm(piece)
             if not re.search(r"[A-Za-z]", piece) or piece in head:
@@ -466,6 +482,9 @@ def test_s1_no_old_english_text_was_dropped(view: str) -> None:
             continue
         if text in NOT_IN_THE_CATALOG:
             assert len(NOT_IN_THE_CATALOG[text].split()) >= 3
+            continue
+        if text in REWRITTEN_OLD_TEXTS:
+            assert all(REWRITTEN_SINCE[k] in en.values() for k in REWRITTEN_SINCE), text
             continue
         assert shown in catalog, f"{view}: the old text {text!r} is not in the English catalog"
 

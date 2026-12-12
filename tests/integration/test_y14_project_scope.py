@@ -1060,8 +1060,23 @@ ADDED_SINCE: dict[str, dict[str, Any]] = {
 }
 
 
+def without_run_ids(node: Any) -> Any:
+    """(Y42) a workflow entry as the baseline had it: without `run_id`, which must be null on this fixture (no
+    Temporal run is recorded here), and so is set aside only on that value. Every other field stays pinned."""
+    if isinstance(node, dict):
+        if "temporal_ui" in node and "run_id" in node:  # a WorkflowItem
+            assert node["run_id"] is None, node.get("workflow_id")
+            node = {k: v for k, v in node.items() if k != "run_id"}
+        return {k: without_run_ids(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [without_run_ids(v) for v in node]
+    return node
+
+
 def without_later_fields(path: str, answer: dict[str, Any]) -> dict[str, Any]:
     """`answer` as the baseline had it: without the fields of `ADDED_SINCE`, each first checked."""
+    if path == "/api/pipelines":
+        return without_run_ids(answer)
     if path not in ADDED_SINCE:
         return answer
     items = []

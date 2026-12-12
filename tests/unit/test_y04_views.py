@@ -138,7 +138,7 @@ SVG_FILES = {"charts/ChartFrame.tsx"}
 # Y19 (ADR-0073 decision 8): the one file that may use `localStorage`, for the constant "1" of a closed
 # first-visit banner (no token, no API value). `sessionStorage` and `indexedDB` stay forbidden there too.
 STORAGE_FILES = {"gettingStarted/firstVisit.ts"}
-# Y41 (ADR-0085): the one component that writes an anchor, for a loopback tool link (components/ExternalLink.tsx)
+# Y41 (ADR-0085): the one component that writes an anchor, for a loopback tool link
 EXTERNAL_LINK_FILES = {"components/ExternalLink.tsx"}
 
 
