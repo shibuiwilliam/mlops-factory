@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/console.md sha256:3676710ce6458dedbb89ecbbde2dae96df27671f4746b9540594cb48bdc6a331 -->
+<!-- translation-of: docs/user/guides/console.md sha256:8364a48a68bb33861705a133dbcfee4961a5168b339b93fa2b83bc9fc0d47dc5 -->
 > English translation of [docs/user/guides/console.md](../../../user/guides/console.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Management console guide (starting, viewing, operating, checking)
@@ -390,6 +390,57 @@ The common way of reading them is as follows.
 - An acceptance evaluation row shows only the intake state; no verdict is shown. When there is a source that cannot be read, or a source that could not all be listed, it says the list is not complete.
 - The Overview screen shows the number of quick runs created in the last 7 days and the number of MLflow experiments.
 
+### 4.10 The activity pane and links to the MLflow and Temporal screens
+
+**Both are read-only displays and links.** Nothing can be started or stopped from the pane. The Japanese wording was written by Claude and needs a person's review.
+
+#### The activity pane (under the header)
+
+1. On every screen there is a "Run status (from records)" pane under the header. It lists what is recorded as running (quick runs, pipelines, experiment loops, batch jobs, asynchronous inference jobs, ledger jobs, acceptance-evaluation intakes, release operations) with kind, state and start time.
+2. When nothing is running it shows the latest failure and the latest completion. Each row leads to its detail screen (a kind with no detail screen shows its id as text).
+3. "Hide details" folds the details and "Show details" opens them. The one-line headline stays when folded. The folded state is not remembered (a reload shows it open).
+4. While the tab is visible it is read again automatically (normally every few seconds; the interval grows after a failed read).
+
+- **It is based on records.** It reads the ledger and the per-run folders; it is not a direct check of live processes. Temporal is not asked, so it can lag behind what is really happening.
+- **"None" and "unknown" are different.** The flat sentence "Nothing is recorded as running" appears only when every record could be read and nothing was cut. Even when nothing is running, if a source could not be read or was refused, if a source was cut (running rows may lie beyond what was read), or if there is a stale row (see the next item), it says "cannot be established" and lists the sources that were not read. **If there are only rows that could not be read, or a source whose newer failures or completions may lie beyond what was read, the sentence is hedged ("no running run was found in the records that could be read") and a notice says that some records could not be read** (it does not flatly say there is none). If the read itself fails, it says "could not be read" and says nothing else (this is not "nothing is running").
+- A row recorded as running whose own deadline or heartbeat says nobody holds it (a stale row) is not counted as running and is listed apart. While such a row exists, whether anything is running is treated as not established.
+- At most 20 running items are listed at a time. Beyond that it shows the count, or says that only part is shown.
+- It is not filtered by the Project selection (it is the whole picture). It does not show reason texts, arguments or values.
+
+#### Links to MLflow
+
+- **Where they appear**: Tracking (the list, experiment and run details), the Quick detail, the candidate detail and the evaluation detail. They open the MLflow home, an experiment, a run or a registered model version in a new tab.
+- The link on an evaluation screen leads only to the **candidate's training record**. The acceptance record is not in MLflow; the report, intakes and permits are records of the console and the ledger (the screen says so too).
+- If the candidate's record has no MLflow run, or the run is not found in the tracking store, a note says so instead of a link for that run. **The registry version is made a link after only its shape is checked from the candidate's record. MLflow's registry is not asked, so the link can point to a version MLflow does not have and show "not found" (404).**
+
+#### Links to Temporal
+
+- **Where they appear**: Pipelines (the list and the detail), the trials of tuning on the Development screen, and asynchronous inference jobs. They open the page of one workflow in a new tab.
+- **Where they do not appear**: quick runs, case-run steps, acceptance evaluations and batch jobs get no link (the record has no workflow id, or does not show that the job ran in Temporal).
+- When the record has no run id for the workflow, the address points to the workflow, not to a run. **That this address is the page of the latest run has not been confirmed in a real browser.**
+
+#### When no link is shown
+
+A sentence gives the reason instead of a link. Once the server's record is in order, the link should appear after the screen's next re-read or a reload (switching after a server restart has not been confirmed in a browser).
+
+| Sentence shown (gist) | Meaning | What to do |
+|---|---|---|
+| It is not running | there is no server record | `uv run factory mlflow start`, or `uv run factory temporal start` ([MLflow runbook](../runbooks/mlflow.md), [Temporal runbook](../runbooks/temporal.md)) |
+| The record is stale and its process is gone | the record exists but its process does not | the same: start it again |
+| The record cannot be read | the record is broken or its port is out of scope | check the record |
+| It cannot be shown to be this project's server | a process is visible but cannot be shown to be this project's (its environment or sockets cannot be read; the environment is readable but the marker or HOME differs; or nothing is listening on the port, for example while it is still starting) | wait for it to start and let the screen read again; check that it is not another project's server |
+| Where it is could not be read | the console's read failed | wait; if it continues, check the console's log |
+
+- Links are **loopback addresses of this machine only (127.0.0.1 and so on)**. An address of another host is not made into a link, and the screen says so.
+- A link is shown not because the server was checked to be alive but because the server's record and its process were shown to be this project's. The server is not asked. If it has stopped when you click, the browser shows the error.
+
+#### Please read: there is no authentication behind the links, and they can write
+
+- **The MLflow screen and the Temporal screen can be written to by anyone who opens them, without authentication.** MLflow can delete runs and experiments, and Temporal can terminate (force-stop) or delete workflows.
+- **The console's "read only" does not extend beyond the link.** The console does not see, record or stop what is done there. Before clicking, remember that the screen is a separate tool and that a deletion or termination there cannot be undone.
+- Other processes on the same Mac can also open these screens. Do not use this on a shared Mac or with ports forwarded outside.
+- Wherever a link or its reason is shown, a note says that the tool is separate and can be changed without authentication. Where there is no usable link at all, where the candidate has no recorded link or it could not be read, and on a quick detail whose experiment was not found, this note is not shown either (**it is not on every screen**).
+
 ## 5. Operations
 
 Operations call the existing processing (`policy.decide` and each module). The console holds no decisions.
@@ -457,7 +508,8 @@ An example of the Operations screen is in step 8 of the [quick tour](#using-the-
 - Language switching is English and Japanese only (4.7). There are no other languages. Ledger and API values and identifiers stay in English regardless of the language.
 - The Japanese of the explanations (glossary) was checked against the design documents, but needs confirmation by a person. Among the sources, design documents 05 to 11 are pointed to only down to their headings.
 - Some APIs accept `limit` and `offset` but ignore them (known: `/api/cases`, `/api/overview`, `/api/ledger/budget`, `/api/kill-switch`).
-- The Temporal UI is not embedded. For run details, open the Temporal UI (loopback) separately.
+- The Temporal UI and the MLflow UI are not embedded. They open by link (loopback only, in a new tab) (4.10). **Those two screens can be written to without authentication, and the console's "read only" does not extend to them.**
+- "Running" in the run-status pane is based on records. Temporal is not asked (4.10).
 - "Running" in Y05 is based on the ledger's record. Temporal is not queried, so it is not known whether the process is alive.
 - A `native` run is only a logical separation within the same UID. Processes of the same user can read and edit the registration file ([10-security](../../design/10-security.md)).
 - The audit record is append-only at the application level; it is not an external WORM.
@@ -493,6 +545,7 @@ Meaning of the marks: ◎ run, ○ recorded, △ described (the definition is "�
 | Final real-browser check (Y23) | ◎ | Y23 is done (`tasks/Y23.yaml`, `tasks/evidence/Y23.json`: S1 10/10, S2 21/21; `console-check` and `console-e2e` exit 0) (for developers) |
 | Full regression (T09) | — | This guide does not claim the result. The source of truth for the state is `tasks/T09.yaml`, and the result is `tasks/evidence/T09.json` (for developers) |
 | The Quick, Tracking, Evaluations, Data & Reports and Activity screens, the experiment loop detail, the inference breakdown (reading) | — | This guide does not claim the result. The source of truth for the state is `tasks/<ID>.yaml`, and the result is `tasks/evidence/<ID>.json` (Y31 to Y38; for developers) |
+| The run-status pane and the links to MLflow and Temporal (4.10) | — | This guide does not claim the result. The source of truth for status is `tasks/<ID>.yaml` and the result is `tasks/evidence/<ID>.json` (Y39 to Y43; for developers). Starting a real server and confirming that a link opens has not been done. That the Temporal address without a run id is the latest run has not been confirmed either. What was opened in the browser is the Tracking, Pipelines, candidate, workflow and Inference jobs screens only; the links on the Quick detail, evaluation detail, run detail and experiment-loop detail were not opened |
 | Charts: Release (Blue/Green), Monitoring and review, asynchronous jobs, release detail | — | The fixture has no series, so only the "no data" display was confirmed. Chart rendering was not confirmed |
 | Firefox, WebKit, Intel Mac, other than macOS | — | Unverified |
 | `make console-build` (builds dist) | △ | Description. There is no record of running it (a step that uses the network and Node) |

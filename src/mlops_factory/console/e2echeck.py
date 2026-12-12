@@ -20,6 +20,8 @@ What it runs, with no network (every address is `127.0.0.1`):
    disk), `m9` (what M9 added, point by point: Project selection, chips, charts, number and time formats, the
    light theme, resource links, Getting Started, one real write) and `m9-self` (those checks run on pages that
    are broken on purpose, to show each can fail: Y23). There is no sign-in in any of them (Y22);
+   `m19` (Y43) is also in that first group: the activity pane and the external links, over stubbed server
+   answers (no real MLflow or Temporal server, no link is followed);
 5. then the M12 records are added to the same project (`plant_m12`, `e2efixture`), a console is started over
    it again and `m12` runs: every screen M12 added or extended, its links, and that it only reads (Y38);
 6. a scan of everything the browser rendered and of the console processes' output for the canaries and
@@ -116,6 +118,7 @@ SPECS: tuple[str, ...] = (
     "m10-security.spec.ts",
     "m10-self.spec.ts",
     "m12.spec.ts",
+    "m19.spec.ts",
 )
 # The specs of M12 (Y38): they run after the other specs, over the same project with the M12 records added
 # (`plant_m12`) and a console started after that, so what the earlier specs expect of the project is
@@ -256,6 +259,7 @@ NET_LABELS: dict[str, tuple[str, ...]] = {
     "m10-security.spec.ts": tuple(f"m10s-{point}" for point in M10_SECURITY_POINTS),
     "m10-self.spec.ts": (),  # (checks of the checks, on pages the test writes: no console network to record)
     "m12.spec.ts": ("m12-screens", "m12-links", "m12-controls"),
+    "m19.spec.ts": ("m19-pane", "m19-links", "m19-stubbed"),
 }
 NET_RECORDS = sum(len(labels) for labels in NET_LABELS.values())
 # a Playwright annotation that turns a failing or skipped test into an "expected" one in the report

@@ -58,7 +58,7 @@ export function hashAddress(base: unknown, path: string): string | null {
  * (3.18.0, `mlflow/server/js/build/static/js/main.*.js`): the UI is a hash router (`createHashRouter`) and its route
  * table has `/experiments/:experimentId`, `/experiments/:experimentId/runs/:runUuid`, the direct `/runs/:runUuid` (which
  * finds the experiment by itself) and `/models/:modelName/versions/:version`. Whether a real browser shows them is
- * checked by the console-e2e of Y43, not here.
+ * NOT checked: the console-e2e of Y43 stubs the server answers and follows no link (design 17 §9.7).
  */
 export type MlflowTarget =
   | { readonly kind: "home" }
@@ -116,7 +116,7 @@ export function pathAddress(base: unknown, path: string): string | null {
  * locked Temporal CLI (1.6.1, UI 2.45.3) was read from the running dev server's own client bundle (`_app/immutable/entry/app.*.js`,
  * a path router, not a hash router) and has `/namespaces/[namespace]/workflows/[workflow]` and `.../workflows/[workflow]/[run]`;
  * the dev server answers both addresses with the UI (HTTP 200). NOT verified here: that a real browser shows the workflow's page
- * (the console-e2e of Y43 does), and that the page without a run id leads to the latest run (the console's own pipeline address
+ * (the console-e2e of Y43 does not follow a link either; design 17 §9.7), and that the page without a run id leads to the latest run (the console's own pipeline address
  * has always been of this form; with a run id the page is that run's). The factory runs everything in the `default` namespace.
  */
 export type TemporalTarget = { readonly workflow: string; readonly run?: string | null | undefined };
