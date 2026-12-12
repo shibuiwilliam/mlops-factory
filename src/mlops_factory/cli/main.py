@@ -579,7 +579,7 @@ Profile = Annotated[str, typer.Option("--profile", "-p", help="lite | standard |
 
 
 def _case_option(value: str) -> str:
-    """`--case`: `all`, or a case id in use (`<case>_demo`); an old name is refused with a hint (V17, ADR-0086)."""
+    """`--case`: `all` or a case id in use; an old name is refused with a hint (V17, ADR-0086)."""
     if value == "all":
         return value
     from mlops_factory.caseids import CaseIdError, parse_input
