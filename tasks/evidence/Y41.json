@@ -1,0 +1,118 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y41",
+  "kind": "verify",
+  "task_spec_digest": "sha256:89aed113b6c6a657aecce077ca44a9ec8f9efef6c899633b74a978d50d2ef3b4",
+  "source_digest": "sha256:ae5a5271cfecca3e7a46c322b5b9a3ecde0d886926e0be6388f012f2db72d3f6",
+  "verified_digest": "sha256:467cb5b3c9baecd1e746d98acab3e6ba64bbf93dc01d5c3c194fefca42d5632d",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:6c9b30e01e4030aeed703982765b80d511fb84f42882cc91bceec10492a2432b",
+  "git_head": "421bce40d6be2b36b0c3b8d944b75d40f95208d1",
+  "git_dirty": false,
+  "started_at": "2026-12-12T01:20:00.328715Z",
+  "ended_at": "2026-12-12T01:22:19.840965Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_y41_mlflow_links.py",
+        "tests/unit/test_y41_external_links.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpon2do_3k/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpon2do_3k/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 37.812,
+      "log_ref": ".factory/evidence/Y41/logs/20261212T012000328715-54d2c7bf-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 100.272,
+      "log_ref": ".factory/evidence/Y41/logs/20261212T012000328715-54d2c7bf-1-factory-console-check.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y41-S1",
+      "status": "pass",
+      "tests_matched": 71,
+      "tests_passed": 71,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y41-S2",
+      "status": "pass",
+      "tests_matched": 71,
+      "tests_passed": 71,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y41-S3",
+      "status": "pass",
+      "tests_matched": 33,
+      "tests_passed": 33,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y40": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 139.242,
+    "cpu_seconds": 350.738,
+    "tests": 104.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_y41_mlflow_links.py",
+        "tests/unit/test_y41_external_links.py"
+      ],
+      "run": [
+        "tests/integration/test_y41_mlflow_links.py",
+        "tests/unit/test_y41_external_links.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y41/verify-20261212T012219840965Z-95252f20.json",
+  "verified_at_rev": "421bce40d6be2b36b0c3b8d944b75d40f95208d1",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/plan/status.md"
+  ]
+}
