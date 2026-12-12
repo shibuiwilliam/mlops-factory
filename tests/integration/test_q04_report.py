@@ -536,9 +536,7 @@ def test_command_runner_measures_real_steps(tmp_path: Path) -> None:
         tmp_path / "logs",
         env={"PATH": os.environ["PATH"]},
         service_steps=frozenset({"demo", "up", "slow"}),
-        # a step that prints its state line must start (a python process) within this time on a loaded machine
-        # (load average 30+ made 1.0 s too short: `up` then timed out); only the `slow` step waits it out
-        service_timeout_seconds=6.0,
+        service_timeout_seconds=1.0,
         stop_grace_seconds=5.0,
     )
     ok = runner("c", "ok")
