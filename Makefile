@@ -1,6 +1,6 @@
 # Thin wrappers around `uv run factory ...` (H01). Exit codes propagate.
 PROFILE ?= lite
-CASE ?= anomaly
+CASE ?= anomaly_demo
 TASK ?=
 WORKERS ?= auto
 UV ?= uv

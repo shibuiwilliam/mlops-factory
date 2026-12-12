@@ -98,7 +98,7 @@ def pipeline_init() -> None:
 
 @pipe_app.command("run")
 def pipeline_run(
-    case: Case = "anomaly",
+    case: Case = "anomaly_demo",
     profile: Profile = "lite",
     retry_failed: Annotated[
         bool, typer.Option("--retry-failed", help="new attempt of a failed run (cause classified)")
@@ -160,7 +160,7 @@ def candidate_verify(digest: str, data: Annotated[bool, typer.Option("--data")] 
 def candidate_freeze(
     request_id: Annotated[str, typer.Option("--request-id")],
     reservation_id: Annotated[str, typer.Option("--reservation-id")],
-    case: Case = "anomaly",
+    case: Case = "anomaly_demo",
     model: Annotated[
         str | None, typer.Option("--model", help="model directory (default: the case's DEFAULT_MODEL)")
     ] = None,
@@ -176,7 +176,7 @@ def candidate_freeze(
         pipeline_mod = case_module(case, "pipeline")
     except CaseNotImplemented:
         _not_implemented(f"candidate freeze --case {case}", "U02–U06")
-    chosen = model or str(getattr(pkg, "DEFAULT_MODEL", "iforest" if case == "anomaly" else ""))
+    chosen = model or str(getattr(pkg, "DEFAULT_MODEL", "iforest" if case == "anomaly_demo" else ""))
     root = _root()
     try:
         fc = candidate_mod.freeze_candidate(
@@ -325,7 +325,7 @@ app.add_typer(eval_app, name="eval")
 
 @eval_app.command("propose-thresholds")
 def eval_propose_thresholds(
-    case: Case = "anomaly",
+    case: Case = "anomaly_demo",
     model: Annotated[
         str, typer.Option(help="the baseline model whose dev predictions are used")
     ] = "baseline",
@@ -355,7 +355,7 @@ def eval_propose_thresholds(
     contract = load_document(root / f"contracts/cases/{case}/evaluation.yaml", expect=EvaluationContract)
     assert isinstance(contract, EvaluationContract)
     d = dev_inputs(root, model, contract)
-    if case == "anomaly":  # U01's DevInputs carries the frozen cut as two fields
+    if case == "anomaly_demo":  # U01's DevInputs carries the frozen cut as two fields
         params = {"recall_at_alert_rate": {"alert_rate": d.alert_rate_cap, "threshold": d.threshold}}
     else:
         params = dict(getattr(d, "metric_params", None) or {})
@@ -576,7 +576,20 @@ def _profile(name: str) -> str:
 
 
 Profile = Annotated[str, typer.Option("--profile", "-p", help="lite | standard | extended")]
-Case = Annotated[str, typer.Option("--case", "-c", help="case id or 'all'")]
+def _case_option(value: str) -> str:
+    """`--case`: `all`, or a case id in use (`<case>_demo`); an old name is refused with a hint naming the new id (V17, ADR-0086)."""
+    if value == "all":
+        return value
+    from mlops_factory.caseids import CaseIdError, parse_input
+
+    try:
+        return parse_input(value)
+    except CaseIdError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(EXIT_USAGE) from exc
+
+
+Case = Annotated[str, typer.Option("--case", "-c", help="case id (<case>_demo) or 'all'", callback=_case_option)]
 
 
 @app.command()
@@ -1002,7 +1015,7 @@ def fetch(case: Case = "all", offline: bool = False, profile: Profile = "lite") 
 
 
 @app.command()
-def smoke(case: Case = "anomaly", profile: Profile = "lite") -> None:
+def smoke(case: Case = "anomaly_demo", profile: Profile = "lite") -> None:
     """Small-fixture end-to-end check of one case (`mlops_factory.testing.<case>.run_smoke`, ADR-0034)."""
     _root()
     _profile(profile)
@@ -1023,7 +1036,7 @@ def smoke(case: Case = "anomaly", profile: Profile = "lite") -> None:
 
 @app.command()
 def demo(
-    case: Case = "anomaly",
+    case: Case = "anomaly_demo",
     profile: Profile = "lite",
     no_mlflow: Annotated[bool, typer.Option("--no-mlflow", help="do not start the MLflow server")] = False,
     mlflow_port: Annotated[int, typer.Option(help="127.0.0.1 port of MLflow")] = 5001,
@@ -1039,7 +1052,7 @@ def demo(
     for a human (`waiting_human`; review page up; exit 75 when stopped, never a deploy). Stop with
     Ctrl-C or `make stop`. Training and evaluation are separate (`pipeline run`, `candidate freeze`,
     `acceptance`)."""
-    from mlops_factory.contracts.base import CASES
+    from mlops_factory.caseids import ACTIVE_CASES as CASES
     from mlops_factory.runtime.supervisor import main as runtime_main
 
     _root()
@@ -1136,7 +1149,7 @@ def acceptance(
         str | None,
         typer.Option("--baseline", help="current model's candidate digest; omit for an initial baseline"),
     ] = None,
-    case: Case = "anomaly",
+    case: Case = "anomaly_demo",
     actor: Annotated[
         str | None, typer.Option(help="optional label; must equal the authenticated actor")
     ] = None,
