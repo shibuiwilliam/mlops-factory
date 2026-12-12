@@ -10,6 +10,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Num } from "../format";
 import { DetailScreen, shortId } from "../links/DetailScreen";
 import { Part } from "../links/DetailParts";
+import { MlflowLinks } from "../links/MlflowLink";
 import { ResourceLink } from "../links/ResourceLink";
 import { NotChartedNote } from "../charts/placed/common";
 import { QuickLink, Setting, Stored, TrackingNotices, VersionsTable, Word } from "./Tracking";
@@ -273,6 +274,12 @@ function Body({ data }: { data: TrackingRunDetail }) {
     <>
       <NotChartedNote of={SCREEN} />
       <TrackingNotices />
+      <MlflowLinks
+        links={[
+          { kind: "run", run: item.run_id, experiment: item.experiment_id },
+          ...(item.experiment_id === null || item.experiment_id === undefined ? [] : [{ kind: "experiment" as const, experiment: item.experiment_id }]),
+        ]}
+      />
       {item.quick_run === null || item.quick_run === undefined ? null : (
         <p className="notice notice-info" role="note" data-quick-dev-only="true">
           {t("views.tracking_run.quick_dev_only")}

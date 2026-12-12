@@ -66,4 +66,6 @@ export const evaluationDetail: Record<keyof typeof english, string> = {
   "views.evaluation_detail.permits.col_candidate": "候補",
   "views.evaluation_detail.permits.col_issued": "発行",
   "views.evaluation_detail.permits.refused_value": "拒否: 保管された値を表示できません",
+  "views.evaluation_detail.mlflow_title": "候補の MLflow の run と登録の版",
+  "views.evaluation_detail.mlflow_not_acceptance": "受入の記録は MLflow にはありません。この画面の報告・受入の行・permit はコンソールと台帳の記録です。MLflow にあるのは候補の学習の run と登録の版だけで、下にリンクします。",
 };

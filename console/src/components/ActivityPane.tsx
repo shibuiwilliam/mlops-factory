@@ -78,7 +78,7 @@ const PROBLEMS: Readonly<Record<Problem, MessageKey>> = {
 function PaneItem({ item }: { item: Item }) {
   const t = useT();
   return (
-    <li data-pane-item="true" data-phase={item.phase} data-kind={item.kind} data-state={item.run_state} data-resource-kind={item.resource_kind ?? "none"}>
+    <li data-pane-item="true" data-phase={item.phase} data-kind={item.kind} data-activity-state={item.run_state} data-resource-kind={item.resource_kind ?? "none"}>
       <strong>{t(KINDS[item.kind])}</strong> · {t(STATES[item.run_state])} ·{" "}
       {item.resource_kind === null || item.resource_kind === undefined ? (
         <span data-no-detail="true">

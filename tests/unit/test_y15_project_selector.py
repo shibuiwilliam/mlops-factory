@@ -507,7 +507,7 @@ def test_s2_an_answer_that_contradicts_what_was_sent_is_a_warning_and_never_a_fi
     # Y31: quick runs; Y32: three Tracking lists; Y33: two Evaluations lists; Y35: manifests, cards, runs
     # Y36: three Inference breakdowns, the job results and the explanation state
     # Y37: the Activity series and the two Overview counts
-    assert len(re.findall(r"sent\(scope, api\.", queries)) == 34
+    assert len(re.findall(r"sent\(scope, api\.", queries)) == 35
 
 
 def test_s2_what_is_not_limited_by_the_project_says_so_where_it_is_acted_on(

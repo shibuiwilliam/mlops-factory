@@ -47,6 +47,7 @@ import type {
   TrackingRunDetail,
   TrackingRunItem,
   TrackingRuns,
+  TrackingServer,
   TrackingVersionItem,
   WorkflowDetail,
   AsyncJobItem,
@@ -962,6 +963,7 @@ export function readRoutes(over: Routes = {}, who: object = ME): Routes {
     "GET /api/tracking": ok(trackingExperiments()),
     "GET /api/tracking/runs": ok(trackingRuns()),
     "GET /api/tracking/models": ok(trackingModels()),
+    "GET /api/tracking/server": ok(trackingServer()),
     "GET /api/evaluations": ok(evaluationReports()),
     "GET /api/evaluations/intakes": ok(evaluationIntakes()),
     [`GET /api/devmetrics/${DIGEST_A}`]: ok(devMetrics()),
@@ -1753,6 +1755,19 @@ export function trackingExperiments(
 
 export function trackingExperimentDetail(item: TrackingExperimentItem = trackingExperiment()): TrackingExperimentDetail {
   return { ...detailHeader, item };
+}
+
+/** The MLflow server's record (Y41): alive on the loopback, by default; `over` says another state. */
+export const MLFLOW_BASE = "http://127.0.0.1:5001";
+export function trackingServer(over: Partial<TrackingServer> = {}): TrackingServer {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    server: "running",
+    base_url: MLFLOW_BASE,
+    note: "the recorded MLflow server process is alive; the server was not called",
+    ...over,
+  };
 }
 
 export function trackingRun(over: Partial<TrackingRunItem> = {}): TrackingRunItem {

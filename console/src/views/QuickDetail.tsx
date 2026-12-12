@@ -14,6 +14,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Time, Num } from "../format";
 import { DetailScreen, shortId } from "../links/DetailScreen";
 import { Part } from "../links/DetailParts";
+import { MlflowLinks } from "../links/MlflowLink";
 import { ResourceLink } from "../links/ResourceLink";
 import { NotChartedNote } from "../charts/placed/common";
 import { NotMeasured, Plain, QuickNotices, Verdict } from "./Quick";
@@ -58,17 +59,20 @@ function TrackingExperimentLink({ data }: { data: QuickRunDetailAnswer }) {
   const state = data.tracking_state;
   const id = data.tracking_experiment_id;
   return (
-    <p data-tracking-experiment={state}>
-      {state !== "found" ? (
-        <span className="none">{t(NO_TRACKING[state])}</span>
-      ) : id === null || id === undefined ? (
-        <span className="none">{t("views.quick_detail.tracking_not_found")}</span>
-      ) : (
-        <>
-          {t("views.quick_detail.experiment_tracking")} <ResourceLink kind="tracking_experiment" id={id} />
-        </>
-      )}
-    </p>
+    <>
+      <p data-tracking-experiment={state}>
+        {state !== "found" ? (
+          <span className="none">{t(NO_TRACKING[state])}</span>
+        ) : id === null || id === undefined ? (
+          <span className="none">{t("views.quick_detail.tracking_not_found")}</span>
+        ) : (
+          <>
+            {t("views.quick_detail.experiment_tracking")} <ResourceLink kind="tracking_experiment" id={id} />
+          </>
+        )}
+      </p>
+      {state === "found" && id !== null && id !== undefined ? <MlflowLinks links={[{ kind: "experiment", experiment: id }]} /> : null}
+    </>
   );
 }
 

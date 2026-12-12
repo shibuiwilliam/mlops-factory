@@ -12,6 +12,7 @@
 | `/api/quick`, `/api/quick/{run}` | the quick modeling runs (Y31): a page, and one run |
 | `/api/tracking`, `/runs`, `/models` | the MLflow experiments, runs and registered models (Y32): pages |
 | `/api/tracking/experiments/{experiment}`, `/api/tracking/runs/{mlrun}` | one experiment, one run |
+| `/api/tracking/server` | where the MLflow UI is (loopback base of its record, or why none; Y41) |
 | `/api/evaluations`, `/intakes`, `/{report}` | evaluation reports and acceptance intake rows (Y33) |
 | `/api/devmetrics/{digest}` | the dev metrics recorded for a candidate's tracking run (Y33) |
 | `/api/development/{loop}` | one experiment loop: its proposals, results, stop reason and search (Y34) |
@@ -60,6 +61,7 @@ from ..readmodels import (
     loop_detail,
     quick,
     tracking,
+    tracking_server,
 )
 from ..readmodels import inference as inference_breakdown
 from ..readmodels.activity_models import ActivityNowResponse, ActivityRecentResponse, ActivityResponse
@@ -122,6 +124,7 @@ from ..readmodels.tracking_models import (
     TrackingRunDetailResponse,
     TrackingRunsQuery,
     TrackingRunsResponse,
+    TrackingServerResponse,
 )
 from ..readmodels.tracking_models import RUN_ID_PATTERN as MLFLOW_RUN_PATTERN
 from ..schemas import ErrorResponse
@@ -367,6 +370,13 @@ def build_read_router() -> APIRouter:
     @router.get("/tracking/runs", response_model=TrackingRunsResponse)
     def tracking_runs(rm: Models, q: Annotated[TrackingRunsQuery, Query()]) -> TrackingRunsResponse:
         return _tracking(lambda: tracking.runs(rm, q))
+
+    @router.get("/tracking/server", response_model=TrackingServerResponse)
+    def tracking_server_read(
+        request: Request, rm: Models, q: Annotated[ScopeOnlyQuery, Query()]
+    ) -> TrackingServerResponse:
+        port = getattr(request.app.state.console, "port", None)
+        return _tracking(lambda: tracking_server.read(rm, q, port if isinstance(port, int) else None))
 
     @router.get("/tracking/models", response_model=TrackingModelsResponse)
     def tracking_models(rm: Models, q: Annotated[TrackingQuery, Query()]) -> TrackingModelsResponse:

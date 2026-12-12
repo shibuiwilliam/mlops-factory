@@ -872,6 +872,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/tracking/server": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Tracking Server Read */
+        readonly get: operations["tracking_server_read_api_tracking_server_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/tuning": {
         readonly parameters: {
             readonly query?: never;
@@ -4675,6 +4692,38 @@ export interface components {
             readonly store: "present" | "missing" | "refused" | "unreadable";
             readonly total: components["schemas"]["Measure"];
         };
+        /**
+         * TrackingServerResponse
+         * @description Where the factory's MLflow UI is, for the links of the Tracking, candidate, evaluation and quick
+         *     screens (Y41, ADR-0085 decision 3). `base_url` is the loopback address of the server's record and is set
+         *     only when the recorded process is alive; otherwise it is null and `server` and `note` say why. The server
+         *     is never called and the record's ownership marker is never read into an answer.
+         */
+        readonly TrackingServerResponse: {
+            /** Base Url */
+            readonly base_url?: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Note */
+            readonly note: string;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
+            /**
+             * Server
+             * @enum {string}
+             */
+            readonly server: "running" | "stale" | "stopped" | "unreadable" | "unverified";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
+        };
         /** TrackingTagItem */
         readonly TrackingTagItem: {
             /** Setting */
@@ -7469,6 +7518,60 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["TrackingRunDetailResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly tracking_server_read_api_tracking_server_get: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description accepted and ignored: not a list */
+                readonly limit?: number | null;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                /** @description accepted and ignored: not a list */
+                readonly offset?: number | null;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TrackingServerResponse"];
                 };
             };
             /** @description no such resource */

@@ -151,6 +151,8 @@ const states: readonly ScreenState[] = [
       "views.evaluation_detail.contract_version",
       "views.evaluation_detail.ci_method",
       "views.evaluation_detail.primary_metric",
+      "views.evaluation_detail.mlflow_title",
+      "views.evaluation_detail.mlflow_not_acceptance",
       "views.evaluation_detail.reasons.title",
       "views.evaluation_detail.reasons.hint",
       "views.evaluation_detail.metrics.title",

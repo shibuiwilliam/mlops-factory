@@ -44,6 +44,7 @@ import type {
   TrackingModels,
   TrackingRuns,
   TrackingRunsQuery,
+  TrackingServer,
 } from "./client";
 import type { ApiError } from "./errors";
 import { usePolled } from "./polling";
@@ -204,6 +205,12 @@ export function useTrackingRuns(q: TrackingRunsQuery): Q<TrackingRuns> {
   const api = useApi();
   const scope = useScopeQuery();
   return usePolled(["tracking-runs", q.limit, q.offset, q.experiment ?? "", ...scopeKey(scope)], () => sent(scope, api.trackingRuns({ ...q, ...scope })));
+}
+/** Where the MLflow UI is (Y41). The answer is about the factory's one server: the selection is sent like every global read, and only echoed. */
+export function useTrackingServer(): Q<TrackingServer> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["tracking-server", ...scopeKey(scope)], () => sent(scope, api.trackingServer(scope)));
 }
 export function useTrackingModels(q: PageQuery): Q<TrackingModels> {
   const api = useApi();

@@ -15,6 +15,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { UnreadablePanel } from "../components/UnreadablePanel";
 import { usePageState } from "../components/usePage";
 import { Num, Time } from "../format";
+import { MlflowLink, MlflowLinks } from "../links/MlflowLink";
 import { ResourceLink } from "../links/ResourceLink";
 import { NotChartedNote } from "../charts/placed/common";
 
@@ -101,6 +102,8 @@ function ExperimentRow({ item }: { item: TrackingExperimentItem }) {
     <tr data-experiment-id={item.experiment_id} data-integrity={item.integrity} data-kind={item.kind}>
       <th scope="row">
         <ResourceLink kind="tracking_experiment" id={item.experiment_id} />
+        <br />
+        <MlflowLink compact link={{ kind: "experiment", experiment: item.experiment_id }} />
       </th>
       <td>
         <Word text={item.experiment_name} />
@@ -184,6 +187,8 @@ export function TrackingRunsTable({ items }: { items: readonly TrackingRunItem[]
             <tr key={`${item.run_id}-${String(index)}`} data-run={item.run_id} data-run-state={item.run_state ?? "none"} data-integrity={item.integrity}>
               <th scope="row">
                 <ResourceLink kind="tracking_run" id={item.run_id} />
+                <br />
+                <MlflowLink compact link={{ kind: "run", run: item.run_id, experiment: item.experiment_id }} />
               </th>
               <td>
                 <Word text={item.run_name} />
@@ -240,6 +245,12 @@ export function VersionsTable({ versions, caption }: { versions: readonly Tracki
             <tr key={`${v.model_name}-${String(v.version ?? index)}`} data-version={v.version ?? "none"} data-integrity={v.integrity}>
               <th scope="row">
                 <code data-i18n-skip="true">{v.model_name}</code>
+                {v.version === null || v.version === undefined ? null : (
+                  <>
+                    <br />
+                    <MlflowLink compact link={{ kind: "model_version", model: v.model_name, version: v.version }} />
+                  </>
+                )}
               </th>
               <td>{v.version === null || v.version === undefined ? <span className="none">{t("components.status.not_recorded")}</span> : <Num value={v.version} />}</td>
               <td>
@@ -449,6 +460,7 @@ export function Tracking() {
         {t("views.tracking.title")}
       </Heading>
       <p className="hint">{t("views.tracking.hint")}</p>
+      <MlflowLinks links={[{ kind: "home" }]} />
       <TrackingNotices />
       <NotChartedNote of={SCREEN} />
       <Experiments />

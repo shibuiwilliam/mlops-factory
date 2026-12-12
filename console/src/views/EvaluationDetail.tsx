@@ -11,6 +11,8 @@ import { StatusBadge } from "../components/StatusBadge";
 import { Num, Time } from "../format";
 import { DetailScreen, shortId } from "../links/DetailScreen";
 import { Part } from "../links/DetailParts";
+import { Heading } from "../components/Heading";
+import { CandidateMlflow } from "../links/CandidateMlflow";
 import { ResourceLink } from "../links/ResourceLink";
 import { NotChartedNote } from "../charts/placed/common";
 import { CandidateLink, Digest, EvaluationNotices, IntakesTable, ProvenanceNote, ReasonCodes, RecordedWord, ReportIntegrity, Role } from "./Evaluations";
@@ -332,6 +334,24 @@ function Named({ data }: { data: EvaluationReportDetail }) {
   );
 }
 
+/**
+ * The candidate's own MLflow run and registry version (Y41, ADR-0085 decision 4), and where the acceptance record is:
+ * not in MLflow. The evaluation report, the permit and the intake rows are the console's and the ledger's own, so a
+ * link to MLflow leads to the candidate's training record only, never to an acceptance result.
+ */
+function Mlflow({ candidate }: { candidate: string }) {
+  const t = useT();
+  return (
+    <section aria-labelledby="evaluation-mlflow" className="panel" data-panel="evaluation-mlflow">
+      <Heading level={3} id="evaluation-mlflow" term="concept.tracking_registry">
+        {t("views.evaluation_detail.mlflow_title")}
+      </Heading>
+      <p data-mlflow-not-acceptance="true">{t("views.evaluation_detail.mlflow_not_acceptance")}</p>
+      <CandidateMlflow digest={candidate} />
+    </section>
+  );
+}
+
 function Body({ data }: { data: EvaluationReportDetail }) {
   const t = useT();
   return (
@@ -345,6 +365,7 @@ function Body({ data }: { data: EvaluationReportDetail }) {
         </p>
       )}
       <Facts data={data} />
+      {data.item.integrity === "verified" && data.item.candidate !== null && data.item.candidate !== undefined ? <Mlflow candidate={data.item.candidate} /> : null}
       {data.item.integrity === "verified" ? <Contents data={data} /> : null}
       <Named data={data} />
     </>

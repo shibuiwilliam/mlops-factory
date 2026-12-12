@@ -21,7 +21,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from ..schemas import ConsoleResponse
-from .models import BareHeader, CaseName, Header, Measure, Paged, PageQuery, Refusals, SourceId
+from .models import BareHeader, CaseName, Header, Measure, Note, Paged, PageQuery, Refusals, SourceId
 from .quick_models import QuickRunRef
 from .tracking_vocab import (
     ALIAS_PATTERN,
@@ -38,7 +38,7 @@ from .tracking_vocab import (
     TAG_VALUE_PATTERN,
     VERSION_TAG_NAME_PATTERN,
 )
-from .wf_models import Integrity
+from .wf_models import Integrity, UiBase
 
 EXPERIMENT_ID_PATTERN = r"^[0-9]{1,19}$"
 RUN_ID_PATTERN = rf"^{RUN_HEX}$"
@@ -264,6 +264,22 @@ class TrackingRunDetailResponse(BareHeader):
     versions_more: bool
 
 
+# ----------------------------------------------------------------------------- the server (Y41)
+
+TrackingServerState = Literal["running", "stale", "stopped", "unreadable", "unverified"]
+
+
+class TrackingServerResponse(Header):
+    """Where the factory's MLflow UI is, for the links of the Tracking, candidate, evaluation and quick
+    screens (Y41, ADR-0085 decision 3). `base_url` is the loopback address of the server's record and is set
+    only when the recorded process is alive; otherwise it is null and `server` and `note` say why. The server
+    is never called and the record's ownership marker is never read into an answer."""
+
+    server: TrackingServerState
+    base_url: UiBase | None = None
+    note: Note
+
+
 __all__ = [
     "EXPERIMENT_ID_PATTERN",
     "RUN_ID_PATTERN",
@@ -280,6 +296,8 @@ __all__ = [
     "TrackingRunItem",
     "TrackingRunsQuery",
     "TrackingRunsResponse",
+    "TrackingServerResponse",
+    "TrackingServerState",
     "TrackingTagItem",
     "TrackingVersionItem",
     "TrackingVersionTagItem",

@@ -8,6 +8,7 @@ import { Col } from "../components/Col";
 import { ErrorPanel } from "../components/ErrorPanel";
 import { InfoChip, LegendScope } from "../components/InfoChip";
 import { MeasureValue } from "../components/MeasureValue";
+import { CandidateMlflow } from "../links/CandidateMlflow";
 import { ResourceLink } from "../links/ResourceLink";
 import { CandidateFacts } from "../components/CandidateFacts";
 import { RowsTable } from "../components/RowsTable";
@@ -176,6 +177,12 @@ function Body({ data }: { data: Candidate }) {
       <CandidateFacts item={data.item} />
       <CandidateLineage data={data} />
       <DevMetrics item={data.item} />
+      <section aria-labelledby="candidate-mlflow" className="panel" data-panel="candidate-mlflow">
+        <Heading level={3} id="candidate-mlflow" term="concept.tracking_registry">
+          {t("components.mlflow.candidate_title")}
+        </Heading>
+        {data.item.integrity === "verified" ? <CandidateMlflow digest={data.item.candidate} /> : null}
+      </section>
       <NotChartedNote of="CandidateDetail">
         <ListLink path="/search" project={data.item.case ?? undefined}>
           {t("views.candidate_detail.trials_link")}

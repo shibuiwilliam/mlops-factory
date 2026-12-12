@@ -266,6 +266,15 @@ function assertInert(path: string) {
     if (href !== null) {
       expect(href.startsWith("javascript:")).toBe(false);
       for (const hostile of [IMG, SCRIPT, JS, ATTR, SVG]) expect(href, `${path}: a hostile string in an address`).not.toContain(hostile);
+      if (el.hasAttribute("data-external-link")) {
+        // Y41: the one external anchor is made by `components/ExternalLink` and by nothing else: a loopback address (this
+        // machine's host, its own port, a hash path of plain segments), opened in a new tab that is told nothing of this one
+        expect(el.getAttribute("data-external-link"), `${path}: an external link that is not the dedicated component's`).toBe("open");
+        expect(el.getAttribute("rel"), `${path}: rel`).toBe("noopener noreferrer");
+        expect(el.getAttribute("target"), `${path}: target`).toBe("_blank");
+        expect(href, `${path}: not a loopback address`).toMatch(/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/#\/[A-Za-z0-9._~/-]+$/);
+        continue;
+      }
       if (el.closest("nav") === null) {
         // a link outside the navigation is a resource link (Y18): an address of this console built from an id that has the shape
         // of one (an id that has not is text); it is never an address the API wrote

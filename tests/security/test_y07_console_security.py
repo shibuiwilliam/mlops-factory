@@ -318,6 +318,7 @@ READS: tuple[str, ...] = (
     "/api/tracking",  # the Tracking screens (Y32): the MLflow lists; an experiment and a run below
     "/api/tracking/runs",
     "/api/tracking/models",
+    "/api/tracking/server",  # Y41
     "/api/evaluations",  # the Evaluations screens (Y33): the two lists; a report and dev metrics below
     "/api/evaluations/intakes",
     "/api/data/manifests",  # the Data & Reports screen (Y35): three lists

@@ -824,7 +824,12 @@ def test_s1_ids_at_the_edges_are_not_found_or_refused(client: TestClient) -> Non
 def test_s1_the_routes_add_no_write(client: TestClient) -> None:
     doc = client.app.openapi()  # type: ignore[attr-defined]
     mine = {p: set(ops) for p, ops in doc["paths"].items() if p.startswith("/api/tracking")}
-    assert set(mine) == {*LISTS, "/api/tracking/experiments/{experiment}", "/api/tracking/runs/{mlrun}"}
+    assert set(mine) == {
+        *LISTS,
+        "/api/tracking/server",
+        "/api/tracking/experiments/{experiment}",
+        "/api/tracking/runs/{mlrun}",
+    }
     assert all(methods == {"get"} for methods in mine.values())
 
 

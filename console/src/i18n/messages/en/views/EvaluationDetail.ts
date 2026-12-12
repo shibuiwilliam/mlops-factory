@@ -65,4 +65,6 @@ export const evaluationDetail = {
   "views.evaluation_detail.permits.col_candidate": "Candidate",
   "views.evaluation_detail.permits.col_issued": "Issued",
   "views.evaluation_detail.permits.refused_value": "refused: the stored value cannot be shown",
+  "views.evaluation_detail.mlflow_title": "MLflow run and registry version of the candidate",
+  "views.evaluation_detail.mlflow_not_acceptance": "The acceptance record is NOT in MLflow. The report on this screen, its intake rows and the permits are the console's and the ledger's own records; MLflow holds only the candidate's training run and registry version, linked below.",
 } as const;

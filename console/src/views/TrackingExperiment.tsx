@@ -12,6 +12,7 @@ import { UnreadablePanel } from "../components/UnreadablePanel";
 import { usePageState } from "../components/usePage";
 import { DetailScreen } from "../links/DetailScreen";
 import { Part } from "../links/DetailParts";
+import { MlflowLinks } from "../links/MlflowLink";
 import { ResourceLink } from "../links/ResourceLink";
 import { isResourceId } from "../links/resources";
 import { NotChartedNote } from "../charts/placed/common";
@@ -68,6 +69,7 @@ function Body({ data }: { data: TrackingExperimentDetail }) {
     <>
       <NotChartedNote of={SCREEN} />
       <TrackingNotices />
+      <MlflowLinks links={[{ kind: "experiment", experiment: item.experiment_id }]} />
       {item.integrity === "ok" ? null : (
         <p className="notice notice-unreadable" role="note" data-unreadable="true">
           {t("views.tracking_experiment.unreadable")}

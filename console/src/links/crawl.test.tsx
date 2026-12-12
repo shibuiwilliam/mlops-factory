@@ -88,6 +88,16 @@ function pageProblems(url: string): string[] {
   return out;
 }
 
+/** What is wrong with an anchor out of the console (Y41): it must be the dedicated component's, to a loopback address, with the safe `rel` and `target`. */
+function externalProblems(a: Element, href: string): string[] {
+  const out: string[] = [];
+  if (a.getAttribute("data-external-link") !== "open") out.push(`${href}: an external link that is not the dedicated component's`);
+  if (a.getAttribute("rel") !== "noopener noreferrer") out.push(`${href}: rel is not noopener noreferrer`);
+  if (a.getAttribute("target") !== "_blank") out.push(`${href}: target is not _blank`);
+  if (!/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/#\/[A-Za-z0-9._~/-]+$/.test(href)) out.push(`${href}: not a loopback address`);
+  return out;
+}
+
 /** A link is one of the kinds the console builds; any other `<a>` is one nothing checks. */
 function classify(a: Element): "nav" | "resource" | "list" | "chart" | "other" {
   if (a.closest("nav") !== null && !a.hasAttribute("data-resource-kind")) return "nav";
@@ -118,6 +128,11 @@ export async function crawl(routes: Routes, starts: readonly string[], limit = 4
     report.problems.push(...pageProblems(url));
     for (const a of document.querySelectorAll("a[href]")) {
       const href = a.getAttribute("href") ?? "";
+      if (a.hasAttribute("data-external-link")) {
+        // Y41: a link out of the console is not followed (it is another tool's screen); it is checked for what it is
+        report.problems.push(...externalProblems(a, href).map((p) => `${url}: ${p}`));
+        continue;
+      }
       const kind = classify(a);
       if (kind === "other") report.problems.push(`${url}: a link of no known kind: ${href}`);
       report.problems.push(...addressProblems(href).map((p) => `${url}: ${p}`));

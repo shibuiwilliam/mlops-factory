@@ -138,6 +138,8 @@ SVG_FILES = {"charts/ChartFrame.tsx"}
 # Y19 (ADR-0073 decision 8): the one file that may use `localStorage`, for the constant "1" of a closed
 # first-visit banner (no token, no API value). `sessionStorage` and `indexedDB` stay forbidden there too.
 STORAGE_FILES = {"gettingStarted/firstVisit.ts"}
+# Y41 (ADR-0085): the one component that writes an anchor, for a loopback tool link (components/ExternalLink.tsx)
+EXTERNAL_LINK_FILES = {"components/ExternalLink.tsx"}
 
 
 def _pattern_for(why: str, pattern: str, name: str) -> str:
@@ -145,6 +147,8 @@ def _pattern_for(why: str, pattern: str, name: str) -> str:
         return pattern.replace("|svg|", "|")
     if why == "storage" and name in STORAGE_FILES:
         return r"\b(?:sessionStorage|indexedDB)\b"
+    if why in {"href attribute", "target attribute", "anchor element"} and name in EXTERNAL_LINK_FILES:
+        return r"(?!)"
     return pattern
 
 

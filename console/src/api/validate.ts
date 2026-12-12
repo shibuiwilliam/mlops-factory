@@ -855,6 +855,13 @@ export const isTrackingExperiments = obj<S["TrackingExperimentsResponse"]>({
   problem: opt(trackingProblem),
   items: nullable(arr(isTrackingExperimentItem)),
 });
+/** Where the MLflow UI is (Y41): the loopback base the backend read from the server's record, or why there is none. */
+export const isTrackingServer = obj<S["TrackingServerResponse"]>({
+  ...scoped,
+  server: lit("running", "stale", "stopped", "unreadable", "unverified"),
+  base_url: opt(word),
+  note: word,
+});
 export const isTrackingExperimentDetail = obj<S["TrackingExperimentDetailResponse"]>({ ...header, item: isTrackingExperimentItem });
 
 const isTrackingRunItem = obj<S["TrackingRunItem"]>({

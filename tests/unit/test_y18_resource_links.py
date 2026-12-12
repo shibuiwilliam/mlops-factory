@@ -504,14 +504,22 @@ def test_the_detail_routes_are_by_id_take_no_project_and_carry_no_scope() -> Non
 # ----------------------------------------------------------------------------- how a link is written
 
 
+EXTERNAL_LINK_FILE = "components/ExternalLink.tsx"
+
+
 def test_no_file_writes_an_anchor_an_href_or_a_location_by_hand() -> None:
     link_files = []
     for path in app_files():
         rel = path.relative_to(SRC).as_posix()
         text = strip_comments(path.read_text(encoding="utf-8"))
-        assert not re.search(
-            r"<a[\s>]|\bhref\s*=|window\s*\.\s*open|\blocation\s*\.\s*(?:href|assign|replace)", text
-        ), rel
+        anchor = re.search(r"<a[\s>]|\bhref\s*=", text)
+        scripted = re.search(r"window\s*\.\s*open|\blocation\s*\.\s*(?:href|assign|replace)", text)
+        # a script-opened window and a location change are forbidden in EVERY file, this component too
+        assert not scripted, rel
+        if rel == EXTERNAL_LINK_FILE:  # Y41 (ADR-0085): the one component that writes an external anchor
+            assert anchor, rel
+            continue
+        assert not anchor, rel
         if re.search(r"from \"react-router\"", text) and re.search(r"\b(?:Link|NavLink)\b", text):
             link_files.append(rel)
         # a `to` is never a template of text: an object built from a checked id, or the router's helper

@@ -267,6 +267,10 @@ a.chart-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
    always on, so it is not only a colour); a value that is not a link says why in a quiet note beside it. */
 a.resource-link { text-decoration: underline; }
 a.resource-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A link out of the console (Y41): the one component `ExternalLink` makes it; the colours are the link's own. */
+a.external-link { text-decoration: underline; }
+a.external-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.inline-list { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.25rem 0; padding: 0; }
 .resource-reason { margin-left: 0.25rem; }
 nav.breadcrumbs { width: auto; padding: 0.25rem 0; border-right: 0; }
 nav.breadcrumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem; }
