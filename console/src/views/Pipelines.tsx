@@ -18,6 +18,7 @@ import { InfoChip, LegendScope } from "../components/InfoChip";
 import { Col } from "../components/Col";
 import { Fact } from "../components/Fact";
 import { ResourceLink } from "../links/ResourceLink";
+import { TemporalLink, TemporalWriteNote, linkable, reasonOf, useTemporalUi } from "../links/TemporalLink";
 import { measuredNumber } from "../components/measure";
 import { StageFlowOf } from "../charts/placed/Stages";
 
@@ -179,10 +180,10 @@ export function WorkflowCard({
           </span>
         </Fact>
         <Fact label={t("views.pipelines.card.temporal_ui")} term="field.temporal_ui">
-          {workflow.temporal_ui === null || workflow.temporal_ui === undefined ? (
-            <span className="none">{t("views.pipelines.card.temporal_ui_none")}</span>
+          {linkable({ workflow: workflow.workflow_id, run: workflow.run_id }) ? (
+            <TemporalLink ids={{ workflow: workflow.workflow_id, run: workflow.run_id }} />
           ) : (
-            <code data-temporal-ui="true">{workflow.temporal_ui}</code>
+            <span className="none">{t("views.pipelines.card.temporal_ui_none")}</span>
           )}
         </Fact>
       </dl>
@@ -195,6 +196,7 @@ export function WorkflowCard({
 function TemporalPanel({ data }: { data: PipelinesAnswer }) {
   const t = useT();
   const temporal = data.temporal;
+  const ui = useTemporalUi();
   return (
     <section aria-labelledby="pipelines-temporal" className="panel" data-panel="temporal">
       <Heading level={3} id="pipelines-temporal" term="concept.temporal_server">
@@ -210,12 +212,18 @@ function TemporalPanel({ data }: { data: PipelinesAnswer }) {
           </span>
         )}
       </p>
-      {temporal.ui_url === null || temporal.ui_url === undefined ? null : (
+      {/* the address shown is the one the links use: the stronger reading of the server's record and process (`/api/temporal/server`), not this answer's own `ui_url` */}
+      {ui.status === "up" ? (
         <p>
-          {t("views.pipelines.temporal.ui")} <code data-temporal-ui-base="true">{temporal.ui_url}</code>{" "}
+          {t("views.pipelines.temporal.ui")} <code data-temporal-ui-base="true">{ui.base}</code>{" "}
           <span className="hint">{t("views.pipelines.temporal.ui_hint")}</span>
         </p>
+      ) : (
+        <p className="hint" data-external-link="none" data-temporal-link-server={ui.status}>
+          {t(reasonOf(ui))}
+        </p>
       )}
+      <TemporalWriteNote />
       <p className="hint">{t("views.pipelines.temporal.states_hint")}</p>
     </section>
   );

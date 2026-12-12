@@ -34,6 +34,7 @@ from .wf_models import (
     ParamValue,
     SearchItem,
     SearchWithheld,
+    TemporalRunRef,
     TrialReason,
     TrialStatus,
     WorkflowRef,
@@ -244,6 +245,8 @@ class LoopIteration(ConsoleResponse):
     study_trial: int | None = None
     study_status: TrialStatus | None = None
     workflow_id: WorkflowRef | None = None
+    # the Temporal run the trial's workflow link names (Y42); null when none is recorded or it is not a run id
+    workflow_run_id: TemporalRunRef | None = None
     workflow_recorded: bool = False
 
 

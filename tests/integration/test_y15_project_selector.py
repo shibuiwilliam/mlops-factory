@@ -267,6 +267,7 @@ def test_the_recorded_answers_say_what_the_selection_did(recording: dict[str, An
             "/api/tracking",
             "/api/tracking/models",
             "/api/tracking/server",  # Y41
+            "/api/temporal/server",  # Y42
             "/api/activity/now",  # Y39
             "/api/tracking/runs",
             "/api/data/manifests",

@@ -360,4 +360,17 @@ export const components: Record<keyof typeof english, string> = {
   "components.mlflow.candidate_title": "候補の MLflow の run と登録の版",
   "components.mlflow.write_note":
     "MLflow の画面は別のツールで、誰にも本人確認を求めず、記録を変更・削除できます。このコンソールは読むだけです。",
+  "components.temporal.loading": "Temporal のサーバーを探しています…",
+  "components.temporal.read_failed": "Temporal の画面の場所を読めませんでした。リンクは出しません。",
+  "components.temporal.server.stopped": "Temporal のサーバーは動いていません。リンクは出しません。",
+  "components.temporal.server.stale": "Temporal のサーバーの記録は古く、プロセスがありません。リンクは出しません。",
+  "components.temporal.server.unreadable": "Temporal のサーバーの記録を読めません。リンクは出しません。",
+  "components.temporal.server.unverified":
+    "記録された Temporal のプロセスが、このプロジェクトの Temporal のサーバーだと確かめられません。リンクは出しません。",
+  "components.temporal.link.workflow": "Temporal で workflow を開く",
+  "components.temporal.link.run": "Temporal でこの run を開く",
+  "components.temporal.link.title": "このマシンの Temporal の画面を新しいタブで開きます",
+  "components.temporal.links_aria": "Temporal へのリンク",
+  "components.temporal.write_note":
+    "Temporal の画面は別のツールで、誰にも本人確認を求めず、workflow を終了・削除できます。このコンソールは読むだけです。",
 };

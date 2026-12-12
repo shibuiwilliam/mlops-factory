@@ -449,6 +449,7 @@ REVIEWED_GET_ROUTES = frozenset(
         "/api/tracking/experiments/{experiment}",
         "/api/tracking/models",
         "/api/tracking/server",  # Y41: reads a record file and a process; nothing is written or started
+        "/api/temporal/server",  # Y42: reads a record file and a process; nothing is written or started
         "/api/tracking/runs",
         "/api/tracking/runs/{mlrun}",
         "/api/review-queue",

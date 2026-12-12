@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hashAddress, loopbackOrigin, mlflowAddress, mlflowPath } from "./external";
+import { hashAddress, isWorkflowId, loopbackOrigin, mlflowAddress, mlflowPath, pathAddress, temporalAddress, temporalPath } from "./external";
 
 const RUN = "3f2b1c0d9e8a47b6a5c4d3e2f1a0b9c8";
 
@@ -94,5 +94,61 @@ describe("hashAddress and mlflowAddress", () => {
     expect(mlflowPath({ kind: "model_version", model: "text-sha256:0123456789abcdef", version: 1 })).toBeNull();
     for (const version of [0, -1, 1.5, Number.NaN, 2_000_000_000]) expect(mlflowPath({ kind: "model_version", model: "a-b", version }), String(version)).toBeNull();
     expect(mlflowAddress("http://evil.example", { kind: "home" })).toBeNull();
+  });
+});
+
+describe("pathAddress and temporalAddress (Y42): the Temporal UI routes on the path itself", () => {
+  const PIPELINE = "pipeline-fraud-0000000007-0000000007-000000007";
+  const INFERENCE = "inference-ij-0000000001-0000000001-000000001";
+  const RUN = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
+
+  it("joins a loopback base and a plain path, and nothing else", () => {
+    expect(pathAddress("http://127.0.0.1:17234", "/namespaces/default/workflows/x")).toBe("http://127.0.0.1:17234/namespaces/default/workflows/x");
+    for (const path of ["", "/", "namespaces", "/a b", "/a?x=1", "/a#b", "/../x", "/a/../b", "//evil.example", "/a%2F", "/a\\b", "/<x>", "/a/", "/a//b", "/./a", "/a/./b", "/a/.", "/.", "/a/.../b", "/a/..", "/.."]) {
+      expect(pathAddress("http://127.0.0.1:17234", path), path).toBeNull();
+    }
+    expect(pathAddress("http://evil.example", "/namespaces")).toBeNull();
+    expect(pathAddress("http://127.0.0.1:17234/#/x", "/namespaces")).toBeNull();
+  });
+
+  it("builds the workflow page of the bundled UI from ids of the shapes the factory makes", () => {
+    expect(temporalPath({ workflow: PIPELINE })).toBe(`/namespaces/default/workflows/${PIPELINE}`);
+    expect(temporalPath({ workflow: PIPELINE, run: RUN })).toBe(`/namespaces/default/workflows/${PIPELINE}/${RUN}`);
+    expect(temporalPath({ workflow: PIPELINE, run: null })).toBe(`/namespaces/default/workflows/${PIPELINE}`);
+    expect(temporalPath({ workflow: INFERENCE })).toBe(`/namespaces/default/workflows/${INFERENCE}`);
+    expect(temporalAddress("http://127.0.0.1:17234", { workflow: INFERENCE, run: RUN })).toBe(`http://127.0.0.1:17234/namespaces/default/workflows/${INFERENCE}/${RUN}`);
+    for (const name of ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"]) {
+      expect(isWorkflowId(`pipeline-${name}-0000000007-0000000007-000000007`), name).toBe(true);
+    }
+  });
+
+  it("makes no address from an id that is not of its shape (a marker, a path, an encoded or a hostile text, a run of another shape)", () => {
+    for (const workflow of [
+      "",
+      "text-sha256:0123456789abcdef",
+      "../x",
+      `${PIPELINE}/..`,
+      `${PIPELINE}?x=1`,
+      `${PIPELINE}#x`,
+      `${PIPELINE}%2F..`,
+      `${PIPELINE}\n`,
+      `${PIPELINE} `,
+      `/${PIPELINE}`,
+      PIPELINE.toUpperCase(),
+      "pipeline-other-0000000007-0000000007-000000007",
+      "pipeline-fraud-7-7-7",
+      "inference-ij-0000000001-0000000001-0000000012",
+      "inference-job-0000000001-0000000001-000000001",
+      "batch-fraud-0000000007-0000000007-000000007",
+    ]) {
+      expect(temporalPath({ workflow }), JSON.stringify(workflow)).toBeNull();
+    }
+    for (const run of ["", "../x", `${RUN}/..`, `${RUN}?x`, RUN.toUpperCase(), RUN.slice(1), "not-a-run", `${RUN} `]) {
+      expect(temporalPath({ workflow: PIPELINE, run }), JSON.stringify(run)).toBeNull();
+    }
+    expect(temporalAddress("http://evil.example", { workflow: PIPELINE })).toBeNull();
+    expect(temporalAddress("http://127.0.0.1@evil.example", { workflow: PIPELINE })).toBeNull();
+    expect(isWorkflowId(5)).toBe(false);
+    expect(isWorkflowId(null)).toBe(false);
   });
 });

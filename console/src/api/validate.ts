@@ -314,6 +314,7 @@ const isWorkflow = obj<S["WorkflowItem"]>({
   stages: arr(isStage),
   started_at: opt(str),
   status: lit("running", "unfinished", "succeeded", "failed", "stopped", "cancelled", "unreadable"),
+  run_id: opt(str),
   temporal_ui: opt(str),
   training_runs: isMeasure,
   workflow_id: word,
@@ -510,6 +511,7 @@ const loopIteration = obj<S["LoopIteration"]>({
   verdict: opt(lit("supported", "refuted", "inconclusive")),
   workflow_id: opt(word),
   workflow_recorded: bool,
+  workflow_run_id: opt(str),
 });
 const loopStart = obj<S["LoopStart"]>({
   availability: lit("recorded", "not_recorded", "unreadable"),
@@ -570,6 +572,7 @@ const isAsyncJob = obj<S["AsyncJobItem"]>({
   source_ids: sourceIds,
   started_at: opt(str),
   status: opt(jobStatus),
+  workflow_id: opt(str),
 });
 const isStatusCount = obj<S["StatusCount"]>({ count: isMeasure, status: jobStatus });
 export const isAsyncJobs = obj<S["AsyncJobsResponse"]>({
@@ -857,6 +860,13 @@ export const isTrackingExperiments = obj<S["TrackingExperimentsResponse"]>({
 });
 /** Where the MLflow UI is (Y41): the loopback base the backend read from the server's record, or why there is none. */
 export const isTrackingServer = obj<S["TrackingServerResponse"]>({
+  ...scoped,
+  server: lit("running", "stale", "stopped", "unreadable", "unverified"),
+  base_url: opt(word),
+  note: word,
+});
+/** Where the Temporal UI is (Y42): the loopback base the backend read from the server's record, or why there is none. */
+export const isTemporalServer = obj<S["TemporalServerResponse"]>({
   ...scoped,
   server: lit("running", "stale", "stopped", "unreadable", "unverified"),
   base_url: opt(word),

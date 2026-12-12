@@ -20,6 +20,10 @@ import { createApiClient, json, renderApp, scriptedFetch, settle, type Call } fr
 import { REL_A, REL_B, linkWorldScoped, releaseRow, releases, type Routes } from "../testFixtures";
 import { detailApiPath, detailPath, isResourceId, type ResourceKind } from "./resources";
 
+/** What an external anchor may lead to (Y41, Y42): this machine's loopback, its own port, and either a hash path of plain segments (MLflow) or the workflow page of the Temporal UI (a workflow id and, if recorded, a run id). */
+const LOOPBACK_ADDRESS =
+  /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/(?:#\/[A-Za-z0-9._~/-]+|namespaces\/default\/workflows\/(?:pipeline-[a-z]+|inference-ij)-[0-9]{10}-[0-9]{10}-[0-9]{9}(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)$/;
+
 interface Recorded {
   readonly answers: Record<string, { status: number; body: unknown }>;
   readonly selections: readonly { project: string | null; model: string | null }[];
@@ -94,7 +98,7 @@ function externalProblems(a: Element, href: string): string[] {
   if (a.getAttribute("data-external-link") !== "open") out.push(`${href}: an external link that is not the dedicated component's`);
   if (a.getAttribute("rel") !== "noopener noreferrer") out.push(`${href}: rel is not noopener noreferrer`);
   if (a.getAttribute("target") !== "_blank") out.push(`${href}: target is not _blank`);
-  if (!/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/#\/[A-Za-z0-9._~/-]+$/.test(href)) out.push(`${href}: not a loopback address`);
+  if (!LOOPBACK_ADDRESS.test(href)) out.push(`${href}: not a loopback address`);
   return out;
 }
 

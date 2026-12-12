@@ -412,6 +412,7 @@ def test_s2_every_read_route_is_classified_and_the_class_matches_its_parameters_
         "/api/tracking/runs",
         "/api/tracking/models",
         "/api/tracking/server",  # Y41
+        "/api/temporal/server",  # Y42
         "/api/data/manifests",  # Y35: manifests, cards and case runs of the whole factory (design 17 §8.0)
         "/api/data/cards",
         "/api/data/runs",

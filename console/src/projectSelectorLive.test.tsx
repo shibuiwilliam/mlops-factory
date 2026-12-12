@@ -34,7 +34,9 @@ const out = process.env.Y15_REQUESTS_OUT;
 const recorded: Recorded | null = file === undefined || file === "" ? null : (JSON.parse(readFileSync(file, "utf-8")) as Recorded);
 
 const keyOf = (path: string, project: string | null, model: string | null) => `GET ${path}|${project ?? ""}|${model ?? ""}`;
-const NO_SELECTION_SENT = /^\/api\/(kill-switch|me|csrf|health|activity\/now)$|^\/api\/candidates\/sha256:/;
+// Y42: `/api/temporal/server` is the helper read of the Temporal links (where the server's UI is): the selection is sent like every global read and
+// only echoed, and the answer is no part of what a screen shows as its notes (as the kill switch's is not), so it is not counted among them
+const NO_SELECTION_SENT = /^\/api\/(kill-switch|me|csrf|health|activity\/now|temporal\/server)$|^\/api\/candidates\/sha256:/;
 
 /** The recorded answer to a request, found by the path and the project and model it carries; an unrecorded request fails. */
 function answerOf(r: Recorded, call: Call) {

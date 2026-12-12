@@ -161,6 +161,7 @@ ROUTE_CLASSES: dict[str, str] = {
     "/api/tracking/runs": "global",
     "/api/tracking/models": "global",
     "/api/tracking/server": "global",
+    "/api/temporal/server": "global",
     "/api/tracking/experiments/{experiment}": "by_id",
     "/api/tracking/runs/{mlrun}": "by_id",
     "/api/evaluations": "scoped",

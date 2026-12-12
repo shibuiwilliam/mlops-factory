@@ -1,3 +1,5 @@
+import { CASE_NAMES } from "../components/CaseList";
+
 /**
  * The addresses outside the console that it may link to, and the one rule for them (Y41, ADR-0085 decision 3):
  * only this machine's loopback, a base the BACKEND read from the tool's own server record, and a path made from ids
@@ -95,4 +97,50 @@ export function mlflowPath(target: MlflowTarget): string | null {
 export function mlflowAddress(base: unknown, target: MlflowTarget): string | null {
   const path = mlflowPath(target);
   return path === null ? null : hashAddress(base, path);
+}
+
+// ----------------------------------------------------------------------------- Temporal
+
+/** What may follow the origin of a tool whose router uses the path itself (no `#`): one or more plain segments (none empty, none made only of dots: `.` and `..` are path steps, not names). */
+const PLAIN_PATH = /^(?:\/(?!\.+(?:\/|$))[A-Za-z0-9._~-]+){1,8}$/;
+
+/** The address of a screen of a tool whose router uses the path (`origin/path`), or null when either part is refused. */
+export function pathAddress(base: unknown, path: string): string | null {
+  const origin = loopbackOrigin(base);
+  if (origin === null || !PLAIN_PATH.test(path) || path.includes("..")) return null;
+  return `${origin}${path}`;
+}
+
+/**
+ * The page of one workflow in the Temporal UI. What was verified and what was not: the route table of the bundled UI of the
+ * locked Temporal CLI (1.6.1, UI 2.45.3) was read from the running dev server's own client bundle (`_app/immutable/entry/app.*.js`,
+ * a path router, not a hash router) and has `/namespaces/[namespace]/workflows/[workflow]` and `.../workflows/[workflow]/[run]`;
+ * the dev server answers both addresses with the UI (HTTP 200). NOT verified here: that a real browser shows the workflow's page
+ * (the console-e2e of Y43 does), and that the page without a run id leads to the latest run (the console's own pipeline address
+ * has always been of this form; with a run id the page is that run's). The factory runs everything in the `default` namespace.
+ */
+export type TemporalTarget = { readonly workflow: string; readonly run?: string | null | undefined };
+
+/** The workflow ids the factory makes: a pipeline's (`pipeline-<case>-<10>-<10>-<9>`, also a tuning trial's) and an asynchronous inference job's (`inference-ij-<10>-<10>-<9>`). */
+const WORKFLOW_ID = new RegExp(`^(?:pipeline-(?:${CASE_NAMES.join("|")})|inference-ij)-[0-9]{10}-[0-9]{10}-[0-9]{9}$`);
+/** A Temporal run id: a lower-case UUID. */
+const TEMPORAL_RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Whether `id` is a workflow id the factory makes (a marker, a path, an encoded or another shape is not). */
+export function isWorkflowId(id: unknown): id is string {
+  return typeof id === "string" && WORKFLOW_ID.test(id);
+}
+
+/** The path of a workflow's page, or null when the id (or the run id, if one is given) is not of its shape: no link is made from any other text. */
+export function temporalPath(target: TemporalTarget): string | null {
+  if (!isWorkflowId(target.workflow)) return null;
+  const run = target.run;
+  if (run === undefined || run === null) return joined("namespaces", "default", "workflows", target.workflow);
+  return TEMPORAL_RUN_ID.test(run) ? joined("namespaces", "default", "workflows", target.workflow, run) : null;
+}
+
+/** The address of a workflow's page on the Temporal UI at `base`, or null (a base that is not the loopback, or an id of the wrong shape). */
+export function temporalAddress(base: unknown, target: TemporalTarget): string | null {
+  const path = temporalPath(target);
+  return path === null ? null : pathAddress(base, path);
 }

@@ -242,6 +242,12 @@ OWN_PHRASES: tuple[str, ...] = (
     "the MLflow server record is stale: its process is gone, so no link is offered",
     "the MLflow server record cannot be read: no link is offered",
     "the recorded process could not be shown to be this project's MLflow server: no link is offered",
+    # where the Temporal UI is (Y42): the server record and its process, never a call
+    "the recorded Temporal server process is alive; the server was not called",
+    "the Temporal server is not running: no link is offered",
+    "the Temporal server record is stale: its process is gone, so no link is offered",
+    "the Temporal server record cannot be read: no link is offered",
+    "the recorded process could not be shown to be this project's Temporal server: no link is offered",
 )
 NOTE_PHRASES: tuple[str, ...] = tuple(dict.fromkeys(DASHBOARD_PHRASES + OWN_PHRASES))
 NOTE_TEMPLATES: tuple[tuple[re.Pattern[str], str], ...] = (

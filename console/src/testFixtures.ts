@@ -48,6 +48,7 @@ import type {
   TrackingRunItem,
   TrackingRuns,
   TrackingServer,
+  TemporalServer,
   TrackingVersionItem,
   WorkflowDetail,
   AsyncJobItem,
@@ -964,6 +965,7 @@ export function readRoutes(over: Routes = {}, who: object = ME): Routes {
     "GET /api/tracking/runs": ok(trackingRuns()),
     "GET /api/tracking/models": ok(trackingModels()),
     "GET /api/tracking/server": ok(trackingServer()),
+    "GET /api/temporal/server": ok(temporalServer()),
     "GET /api/evaluations": ok(evaluationReports()),
     "GET /api/evaluations/intakes": ok(evaluationIntakes()),
     [`GET /api/devmetrics/${DIGEST_A}`]: ok(devMetrics()),
@@ -1766,6 +1768,19 @@ export function trackingServer(over: Partial<TrackingServer> = {}): TrackingServ
     server: "running",
     base_url: MLFLOW_BASE,
     note: "the recorded MLflow server process is alive; the server was not called",
+    ...over,
+  };
+}
+
+/** The Temporal server's record (Y42): alive on the loopback UI port, by default; `over` says another state. */
+export const TEMPORAL_BASE = "http://127.0.0.1:17234";
+export function temporalServer(over: Partial<TemporalServer> = {}): TemporalServer {
+  return {
+    ...header,
+    scope: GLOBAL_SCOPE,
+    server: "running",
+    base_url: TEMPORAL_BASE,
+    note: "the recorded Temporal server process is alive; the server was not called",
     ...over,
   };
 }

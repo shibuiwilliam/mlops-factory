@@ -13,6 +13,7 @@
 | `/api/tracking`, `/runs`, `/models` | the MLflow experiments, runs and registered models (Y32): pages |
 | `/api/tracking/experiments/{experiment}`, `/api/tracking/runs/{mlrun}` | one experiment, one run |
 | `/api/tracking/server` | where the MLflow UI is (loopback base of its record, or why none; Y41) |
+| `/api/temporal/server` | where the Temporal UI is (loopback base of its record, or why none; Y42) |
 | `/api/evaluations`, `/intakes`, `/{report}` | evaluation reports and acceptance intake rows (Y33) |
 | `/api/devmetrics/{digest}` | the dev metrics recorded for a candidate's tracking run (Y33) |
 | `/api/development/{loop}` | one experiment loop: its proposals, results, stop reason and search (Y34) |
@@ -60,6 +61,7 @@ from ..readmodels import (
     evaluations,
     loop_detail,
     quick,
+    temporal_server,
     tracking,
     tracking_server,
 )
@@ -127,6 +129,7 @@ from ..readmodels.tracking_models import (
     TrackingServerResponse,
 )
 from ..readmodels.tracking_models import RUN_ID_PATTERN as MLFLOW_RUN_PATTERN
+from ..readmodels.wf_models import TemporalServerResponse
 from ..schemas import ErrorResponse
 from ..security import ConsoleError
 
@@ -177,6 +180,19 @@ def _tracking[T](build: Callable[[], T]) -> T:
         raise
     except Exception:  # noqa: BLE001 - the cause is never put in an answer
         raise ConsoleError(503, "tracking_unavailable", ["the tracking store could not be read"]) from None
+
+
+def _temporal[T](build: Callable[[], T]) -> T:
+    """The Temporal server record (Y42): an unexpected failure is 503 with a fixed code, the cause is never
+    put in an answer."""
+    try:
+        return build()
+    except ConsoleError:
+        raise
+    except Exception:  # noqa: BLE001 - the cause is never put in an answer
+        raise ConsoleError(
+            503, "temporal_unavailable", ["the Temporal server record could not be read"]
+        ) from None
 
 
 def _inference[T](build: Callable[[], T]) -> T:
@@ -377,6 +393,14 @@ def build_read_router() -> APIRouter:
     ) -> TrackingServerResponse:
         port = getattr(request.app.state.console, "port", None)
         return _tracking(lambda: tracking_server.read(rm, q, port if isinstance(port, int) else None))
+
+    # -- where the Temporal UI is (Y42): the server's record and process, never a call
+    @router.get("/temporal/server", response_model=TemporalServerResponse)
+    def temporal_server_read(
+        request: Request, rm: Models, q: Annotated[ScopeOnlyQuery, Query()]
+    ) -> TemporalServerResponse:
+        port = getattr(request.app.state.console, "port", None)
+        return _temporal(lambda: temporal_server.read(rm, q, port if isinstance(port, int) else None))
 
     @router.get("/tracking/models", response_model=TrackingModelsResponse)
     def tracking_models(rm: Models, q: Annotated[TrackingQuery, Query()]) -> TrackingModelsResponse:

@@ -787,6 +787,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/temporal/server": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Temporal Server Read */
+        readonly get: operations["temporal_server_read_api_temporal_server_get"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/tracking": {
         readonly parameters: {
             readonly query?: never;
@@ -1243,6 +1260,8 @@ export interface components {
             readonly started_at?: string | null;
             /** Status */
             readonly status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled" | "expired" | "deleted") | null;
+            /** Workflow Id */
+            readonly workflow_id?: string | null;
         };
         /**
          * AsyncJobsResponse
@@ -2964,6 +2983,8 @@ export interface components {
              * @default false
              */
             readonly workflow_recorded: boolean;
+            /** Workflow Run Id */
+            readonly workflow_run_id?: string | null;
         };
         /**
          * LoopParamItem
@@ -4333,7 +4354,10 @@ export interface components {
         /**
          * TemporalInfo
          * @description The supervised Temporal dev server as its record and process say (no network call is made).
-         *     `ui_url` is the loopback UI to open in a browser yourself; it is shown as text, never embedded.
+         *     `ui_url` is the loopback UI of that record, judged by the owner's own ownership check only (pid, start
+         *     time, marker, HOME): a text, not a proof that the UI is served. The console's links and the address it
+         *     shows come from `GET /api/temporal/server` (Y42), which also checks the command line and the listening
+         *     socket.
          */
         readonly TemporalInfo: {
             /** Note */
@@ -4345,6 +4369,38 @@ export interface components {
             readonly server: "running" | "stale" | "stopped" | "unknown" | "unreadable";
             /** Ui Url */
             readonly ui_url?: string | null;
+        };
+        /**
+         * TemporalServerResponse
+         * @description Where the factory's Temporal UI is, for the links to a workflow's own page (Y42, ADR-0085 decision 5).
+         *     `base_url` is the loopback UI address of the server's record and is set only when the recorded process is
+         *     shown to be this project's Temporal dev server; otherwise it is null and `server` and `note` say why. The
+         *     server is never called and the record's ownership marker is never read into an answer.
+         */
+        readonly TemporalServerResponse: {
+            /** Base Url */
+            readonly base_url?: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            readonly generated_at: string;
+            /** Note */
+            readonly note: string;
+            /**
+             * Schema Version
+             * @default factory.console.read/v1
+             * @constant
+             */
+            readonly schema_version: "factory.console.read/v1";
+            readonly scope: components["schemas"]["Scope"];
+            /**
+             * Server
+             * @enum {string}
+             */
+            readonly server: "running" | "stale" | "stopped" | "unreadable" | "unverified";
+            /** Sources */
+            readonly sources: readonly components["schemas"]["SourceItem"][];
         };
         /**
          * TrackingExperimentDetailResponse
@@ -4886,6 +4942,8 @@ export interface components {
             readonly reason?: ("completed" | "kill_switch" | "cancelled" | "stage_failed" | "stage_cancelled" | "plan_failed" | "request_stale" | "activity_failed" | "inputs_changed" | "worker_lost" | "kill_switch_unreadable" | "other") | null;
             /** Request Digest */
             readonly request_digest?: string | null;
+            /** Run Id */
+            readonly run_id?: string | null;
             /** Source Ids */
             readonly source_ids: readonly string[];
             /** Stages */
@@ -7263,6 +7321,60 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DashboardRowsResponse"];
+                };
+            };
+            /** @description no such resource */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid query (field names only) */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description the read model could not be built */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly temporal_server_read_api_temporal_server_get: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description accepted and ignored: not a list */
+                readonly limit?: number | null;
+                readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
+                /** @description accepted and ignored: not a list */
+                readonly offset?: number | null;
+                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TemporalServerResponse"];
                 };
             };
             /** @description no such resource */

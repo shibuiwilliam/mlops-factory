@@ -827,6 +827,19 @@ def _workflow_of(event: dict[str, Any] | None) -> str | None:
     return found if isinstance(found, str) and search.WORKFLOW_RX.fullmatch(found) else None
 
 
+_RUN_RX = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def _workflow_run_of(event: dict[str, Any] | None) -> str | None:
+    """The Temporal run id of a trial's workflow link (`trial_link.TrialWorkflow.run_id`), only when the link
+    names a workflow of the `temporal` engine and the id is a run id; anything else is not a run."""
+    link = None if event is None else event.get("workflow")
+    if not isinstance(link, dict) or link.get("engine") not in (None, "temporal"):
+        return None
+    found = link.get("run_id")
+    return found if isinstance(found, str) and _RUN_RX.fullmatch(found) else None
+
+
 # a fact of a proposal -> the stored fields it is read from ("<event kind>:<field>")
 _ITERATION_PARTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("proposer", "proposal", ("source",)),
@@ -958,6 +971,7 @@ def _iteration(f: Folded, index: int, workflows: set[str], values: _Values) -> l
         else word_or(record.get("state"), search._TRIAL_STATUS, "not_recorded"),
         unreadable_fields=unreadable,  # ty: ignore[invalid-argument-type]
         workflow_id=workflow,
+        workflow_run_id=None if workflow is None else _workflow_run_of(tuned),
         workflow_recorded=workflow in workflows,
         **_decision_values(decision, absent, values),
     )

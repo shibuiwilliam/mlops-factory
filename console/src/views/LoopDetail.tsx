@@ -12,6 +12,8 @@ import { Num, Time } from "../format";
 import { DetailScreen, shortId } from "../links/DetailScreen";
 import { Part, Related } from "../links/DetailParts";
 import { ResourceLink } from "../links/ResourceLink";
+import type { TemporalTarget } from "../links/external";
+import { TemporalLink, TemporalNotes, linkable } from "../links/TemporalLink";
 import { requestOfLoop } from "../links/resources";
 import { LoopTrials } from "../charts/placed/Loops";
 import { NotChartedNote } from "../charts/placed/common";
@@ -581,10 +583,23 @@ function Point({ item }: { item: LoopIteration }) {
       ) : item.workflow_id === null || item.workflow_id === undefined ? null : (
         <Fact label={t("views.loop_detail.proposal.workflow")} term="concept.workflow">
           <ResourceLink kind="workflow" id={item.workflow_id} unreadable={item.workflow_recorded ? undefined : t("views.loop_detail.proposal.workflow_missing")} />
+          {temporalOf(item) === null ? null : (
+            <>
+              {" "}
+              <TemporalLink compact ids={temporalOf(item) as TemporalTarget} />
+            </>
+          )}
         </Fact>
       )}
     </>
   );
+}
+
+/** The Temporal workflow of a proposal's trial, only when its workflow has events in the ledger (it ran in Temporal) and the record holds its id (and the run id, if it does). */
+function temporalOf(item: LoopIteration): TemporalTarget | null {
+  if (!item.workflow_recorded || item.workflow_id === null || item.workflow_id === undefined) return null;
+  const ids = { workflow: item.workflow_id, run: item.workflow_run_id };
+  return linkable(ids) ? ids : null;
 }
 
 function Proposal({ item }: { item: LoopIteration }) {
@@ -705,6 +720,7 @@ function Proposals({ data }: { data: LoopDetailAnswer }) {
           {t("views.loop_detail.proposals.not_listed", { count: String(older) })}
         </p>
       )}
+      {data.iterations.some((item) => temporalOf(item) !== null) ? <TemporalNotes /> : null}
       <LegendScope>
         {data.iterations.map((item) => (
           <Proposal key={item.proposal} item={item} />

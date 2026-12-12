@@ -69,9 +69,16 @@ _REASONS = literal_words(AsyncJobReason)
 _BATCH_STATUSES = literal_words(BatchJobStatus)
 JOB_COLUMNS = (
     "job_id, client_key, case_id, n_records, state, reason, http_status, attempt, release_id,"
-    " candidate, model_version, result_ref, result_bytes, created_epoch, deadline_epoch, started_epoch,"
-    " finished_epoch, expires_epoch"
+    " candidate, model_version, workflow_id, result_ref, result_bytes, created_epoch, deadline_epoch,"
+    " started_epoch, finished_epoch, expires_epoch"
 )
+
+
+def _workflow_of(job_id: str, recorded: object) -> str | None:
+    """The job's Temporal workflow id as the job store recorded it (`set_workflow`, after the workflow
+    started): only `inference-` and this job's own id (`orchestration.inference.workflow_id_for`); any other
+    text is not one (Y42)."""
+    return recorded if isinstance(recorded, str) and recorded == f"inference-{job_id}" else None
 
 
 def _store_path(paths: FactoryPaths) -> Path | None:
@@ -89,6 +96,7 @@ def _job_item(r: Any, sid: str, src: Sources) -> AsyncJobItem:
     return AsyncJobItem(
         job_id=shaped(job_id, [ASYNC_JOB_RX]) or marker(job_id),
         case=word_or_none(r["case_id"], _CASES),  # ty: ignore[invalid-argument-type]
+        workflow_id=_workflow_of(job_id, r["workflow_id"]) if ASYNC_JOB_RX.fullmatch(job_id) else None,
         status=status,  # ty: ignore[invalid-argument-type]
         reason=None if reason is None else word_or(reason, _REASONS),  # ty: ignore[invalid-argument-type]
         record_count=missing_value("record_count", "not_recorded", "count", [sid], src)

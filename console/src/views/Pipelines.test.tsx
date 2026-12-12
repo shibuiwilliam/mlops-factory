@@ -4,7 +4,7 @@ import { createApiClient, json, QUIET_POLLING, renderApp, scriptedFetch } from "
 import { describeFindings, scanFiles } from "../i18n/scan";
 import { englishSentences, japaneseTexts } from "../i18n/mixed";
 import { CATALOG_OF, placeholdersOf } from "../i18n/translate";
-import { DIGEST_B, WORKFLOW_ID, WORKFLOW_ID_B, measured, notMeasured, pipelines, readRoutes, stage, workflow } from "../testFixtures";
+import { DIGEST_B, WORKFLOW_ID, WORKFLOW_ID_B, measured, notMeasured, pipelines, readRoutes, stage, temporalServer, workflow } from "../testFixtures";
 
 function open(over = {}, path = "/pipelines") {
   const { fetch, calls } = scriptedFetch(readRoutes(over));
@@ -127,30 +127,118 @@ describe("Pipelines", () => {
   });
 
   it("the Temporal UI address is text, not a link", async () => {
-    const url = `http://127.0.0.1:17234/namespaces/default/workflows/${WORKFLOW_ID}`;
+    // the server's own address, and the record's `temporal_ui` text (a hostile one included), are shown as text and are no anchor:
+    // a link to a workflow is made only by the dedicated component (next test)
     open({
       "GET /api/pipelines": () =>
-        json(200, pipelines([workflow({ temporal_ui: url })], { temporal: { server: "running", ui_url: "http://127.0.0.1:17234", note: null } })),
+        json(
+          200,
+          pipelines([workflow({ temporal_ui: "http://evil.example/x" })], {
+            temporal: { server: "running", ui_url: "http://127.0.0.1:17234", note: null },
+          }),
+        ),
     });
     await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
+    await waitFor(() => {
+      expect(document.querySelector("[data-temporal-ui-base]")).not.toBeNull();
+    });
     const main = screen.getByLabelText("View");
-    expect(main.querySelector("[data-temporal-ui]")?.textContent).toBe(url);
+    expect(main.querySelector("[data-temporal-ui]")).toBeNull();
     expect(main.querySelector("[data-temporal-ui-base]")?.textContent).toBe("http://127.0.0.1:17234");
-    // the only links are the console's own (a workflow, a case, a job): none leads to the Temporal address, nothing is embedded
-    const links = within(main).queryAllByRole("link");
-    expect(links.length).toBeGreaterThan(0);
-    expect(links.every((link) => link.hasAttribute("data-resource-kind") && !(link.getAttribute("href") ?? "").includes("127.0.0.1"))).toBe(true);
-    expect(main.querySelector("a[href^='http'], iframe, [src]")).toBeNull();
-    expect(main.textContent).toContain("does not embed it and does not link to it");
+    expect(main.querySelector("[data-temporal-ui-base]")?.closest("a")).toBeNull();
+    expect(main.textContent).not.toContain("evil.example");
+    expect(main.querySelector("a[href*='evil'], iframe, [src]")).toBeNull();
+    expect(main.textContent).toContain("does not embed it");
   });
 
-  it("a server that is not running is said so", async () => {
-    open();
+  it("the workflow's Temporal link is made by the dedicated component from the server's loopback base and the recorded ids", async () => {
+    const run = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
+    open({
+      "GET /api/pipelines": () =>
+        json(
+          200,
+          // the record's own `temporal_ui` text is not what the link is made from (a hostile one changes nothing)
+          pipelines([workflow({ run_id: run, temporal_ui: "http://evil.example/x" })], {
+            temporal: { server: "running", ui_url: "http://127.0.0.1:17234", note: null },
+          }),
+        ),
+    });
+    await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
+    await waitFor(() => {
+      expect(document.querySelector("[data-temporal-ui-base]")).not.toBeNull();
+    });
+    const main = screen.getByLabelText("View");
+    expect(main.querySelector("[data-temporal-ui]")).toBeNull();
+    // the server's address stays text; the one external anchor is the card's link, to this machine, with the run
+    expect(main.querySelector("[data-temporal-ui-base]")?.textContent).toBe("http://127.0.0.1:17234");
+    const external = await waitFor(() => {
+      const found = main.querySelectorAll("a[data-external-link]");
+      expect(found.length).toBe(1);
+      return found[0] as HTMLAnchorElement;
+    });
+    expect(external.getAttribute("href")).toBe(`http://127.0.0.1:17234/namespaces/default/workflows/${WORKFLOW_ID}/${run}`);
+    expect(external.getAttribute("data-external-link")).toBe("open");
+    expect(external.getAttribute("data-external-tool")).toBe("temporal");
+    expect(external.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(external.getAttribute("target")).toBe("_blank");
+    expect(cardOf(WORKFLOW_ID).contains(external)).toBe(true);
+    // every other link is the console's own and nothing is embedded
+    const others = within(main).queryAllByRole("link").filter((link) => link !== external);
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.every((link) => link.hasAttribute("data-resource-kind") && !(link.getAttribute("href") ?? "").includes("127.0.0.1"))).toBe(true);
+    expect(main.querySelector("iframe, [src]")).toBeNull();
+    // the tool has no login and can end or delete workflows: said on the screen
+    expect(main.querySelector("[data-temporal-write-note]")?.textContent).toContain("can terminate or delete workflows");
+  });
+
+  it("the address in the Temporal panel is the one the links use, not this answer's weaker ui_url", async () => {
+    open({
+      "GET /api/pipelines": () =>
+        json(200, pipelines([workflow()], { temporal: { server: "running", ui_url: "http://127.0.0.1:9999", note: null } })),
+    });
+    await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
+    await waitFor(() => {
+      expect(document.querySelector("[data-temporal-ui-base]")?.textContent).toBe("http://127.0.0.1:17234");
+    });
+    expect(document.body.textContent).not.toContain("9999");
+  });
+
+  it("the panel shows no address, but the reason, when the stronger reading cannot show the process to be this project's", async () => {
+    open({
+      "GET /api/pipelines": () =>
+        json(200, pipelines([workflow()], { temporal: { server: "running", ui_url: "http://127.0.0.1:17234", note: "recorded process alive; gRPC not probed" } })),
+      "GET /api/temporal/server": () => json(200, temporalServer({ server: "unverified", base_url: null, note: "the recorded process could not be shown to be this project's Temporal server: no link is offered" })),
+    });
+    await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
+    const panel = document.querySelector("[data-panel='temporal']") as HTMLElement;
+    await waitFor(() => {
+      expect(panel.querySelector("[data-temporal-link-server]")?.textContent).toMatch(/could not be shown to be this project/);
+    });
+    expect(panel.querySelector("[data-temporal-ui-base]")).toBeNull();
+    expect(document.querySelector("a[data-external-link]")).toBeNull();
+  });
+
+  it("a workflow with no recorded run is linked to the workflow's page", async () => {
+    open({ "GET /api/pipelines": () => json(200, pipelines([workflow({ run_id: null })])) });
+    await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
+    const external = await waitFor(() => {
+      const found = cardOf(WORKFLOW_ID).querySelector("a[data-external-link='open']");
+      expect(found).not.toBeNull();
+      return found as HTMLAnchorElement;
+    });
+    expect(external.getAttribute("href")).toBe(`http://127.0.0.1:17234/namespaces/default/workflows/${WORKFLOW_ID}`);
+  });
+
+  it("a server that is not running is said so, and the workflow has no link but a reason", async () => {
+    open({ "GET /api/temporal/server": () => json(200, temporalServer({ server: "stopped", base_url: null, note: "the Temporal server is not running: no link is offered" })) });
     await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
     const server = document.querySelector("[data-temporal-server]") as HTMLElement;
     expect(server.getAttribute("data-temporal-server")).toBe("stopped");
     expect(server.textContent).toContain("the Temporal server is not running: workflow history is not live");
-    expect(cardOf(WORKFLOW_ID).textContent).toContain("not available (see the Temporal server note above)");
+    await waitFor(() => {
+      expect(cardOf(WORKFLOW_ID).textContent).toContain("The Temporal server is not running: no link is offered.");
+    });
+    expect(cardOf(WORKFLOW_ID).querySelector("a[data-external-link]")).toBeNull();
     expect(document.querySelector("[data-temporal-ui-base]")).toBeNull();
   });
 
@@ -367,6 +455,9 @@ describe("Pipelines in both languages (Y29)", () => {
   it("English: the existing texts, and no Japanese in the view", async () => {
     const { container } = render("en");
     await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
+    await waitFor(() => {
+      expect(document.querySelector("[data-temporal-ui-base]")).not.toBeNull();
+    });
     for (const key of SHOWN) expect(container.textContent).toContain(message("en", key));
     expect(screen.getByRole("heading", { name: "Pipelines" })).toBeTruthy();
     expect(japaneseTexts(container.querySelector("main") as HTMLElement)).toEqual([]);
@@ -375,6 +466,9 @@ describe("Pipelines in both languages (Y29)", () => {
   it("Japanese: the view's own texts are Japanese and none of its English texts is left", async () => {
     const { container } = render("ja");
     await screen.findByRole("table", { name: new RegExp(WORKFLOW_ID) });
+    await waitFor(() => {
+      expect(document.querySelector("[data-temporal-ui-base]")).not.toBeNull();
+    });
     for (const key of SHOWN) expect(container.textContent).toContain(message("ja", key));
     expect(screen.getByRole("heading", { name: "パイプライン", level: 2 })).toBeTruthy();
     for (const english of englishOnlyTexts()) expect(container.textContent).not.toContain(english);
@@ -389,6 +483,9 @@ describe("Pipelines in both languages (Y29)", () => {
     const values = async (locale: Language) => {
       const { container, unmount } = render(locale);
       await screen.findByRole("table", { name: new RegExp(WORKFLOW_ID) });
+      await waitFor(() => {
+        expect(container.querySelector("[data-temporal-ui-base]")).not.toBeNull();
+      });
       const seen = {
         cards: Array.from(container.querySelectorAll("[data-workflow-card]")).map((c) => `${c.getAttribute("data-workflow-card")}:${c.getAttribute("data-workflow-status") ?? c.getAttribute("data-integrity")}`),
         stages: Array.from(container.querySelectorAll("tr[data-stage]")).map((r) => `${r.getAttribute("data-stage")}:${r.getAttribute("data-stage-status")}`),

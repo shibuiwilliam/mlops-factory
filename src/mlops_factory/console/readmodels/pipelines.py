@@ -66,6 +66,8 @@ STAGE_ORDER: tuple[str, ...] = literal_words(StageName)
 MAX_EVENTS_PER_WORKFLOW = 400
 WORKFLOW_RX = re.compile(r"pipeline-(?:" + "|".join(CASES) + r")-[0-9]{10}-[0-9]{10}-[0-9]{9}")
 DIGEST_RX = re.compile(r"sha256:[0-9a-f]{64}")
+# a Temporal run id (Y42)
+RUN_RX = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 JOB_RX = re.compile(r"job-[0-9a-f]{16}")
 FINISHED = ("succeeded", "failed", "stopped", "cancelled")
 UNREADABLE = "the table or the ledger cannot be read"
@@ -174,7 +176,9 @@ def _fold(rows: Sequence[sqlite3.Row]) -> dict[str, Any]:
         detail = json_object(r["detail_json"])
         if detail is None:
             raise _Unreadable
-        run = runs.setdefault(str(detail.get("run_id", "")), {"last": 0, "stages": {}})
+        run = runs.setdefault(
+            str(detail.get("run_id", "")), {"last": 0, "stages": {}, "run_id": str(detail.get("run_id", ""))}
+        )
         run["last"] = int(r["seq"])
         kind = r["kind"]
         if kind == "workflow_started":
@@ -301,6 +305,8 @@ def _workflow_item(
         ),
         stages=stages,
         temporal_ui=link,
+        # the run the ledger's events of this latest run name (Y42); a run id of another shape is not offered
+        run_id=run["run_id"] if RUN_RX.fullmatch(run["run_id"]) else None,
         source_ids=[sid],
     )
 

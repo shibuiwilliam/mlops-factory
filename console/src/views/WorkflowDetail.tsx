@@ -7,6 +7,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { DetailScreen, shortId } from "../links/DetailScreen";
 import { Related } from "../links/DetailParts";
 import { ResourceLink } from "../links/ResourceLink";
+import { TemporalWriteNote } from "../links/TemporalLink";
 import { requestOfLoop } from "../links/resources";
 import { WorkflowCard } from "./Pipelines";
 
@@ -26,6 +27,7 @@ function Body({ data }: { data: WorkflowDetailAnswer }) {
           </span>
         )}
       </p>
+      <TemporalWriteNote />
       <WorkflowCard workflow={item} self knownJobs={new Set(data.stage_jobs ?? [])} />
       <Related id="workflow-related">
         <dl className="facts">

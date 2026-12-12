@@ -77,6 +77,13 @@ UiLink = Annotated[
         pattern=rf"^http://127\.0\.0\.1:[0-9]{{2,5}}/namespaces/default/workflows/pipeline-(?:{_CASES})-[0-9]{{10}}-[0-9]{{10}}-[0-9]{{9}}$"
     ),
 ]
+# a Temporal run id (a UUID) as the ledger's workflow events and the experiment loop's trial links record it
+# (Y42)
+_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+TemporalRunRef = Annotated[str, Field(pattern=f"^{_UUID}$")]
+# the workflow of an asynchronous inference job: `inference-` and the job id
+# (`orchestration.inference.workflow_id_for`)
+InferenceWorkflowRef = Annotated[str, Field(pattern=r"^inference-ij-[0-9]{10}-[0-9]{10}-[0-9]{9}$")]
 # a tunable parameter's dotted path (`train.hgb.max_iter`) or a marker
 ParamPath = Annotated[str, Field(pattern=_either(r"train(?:\.[A-Za-z0-9_]{1,32}){1,3}", _MARK))]
 # the choices a tunable parameter may take (TUNABLES' `choices`; a test lists them from the source)
@@ -328,7 +335,10 @@ class WorkflowItem(ConsoleResponse):
     training_runs: Measure
     cache_hits: Measure
     stages: list[StageItem]
+    # a text of the owner's weaker reading (see `TemporalInfo`); no link is made from it
     temporal_ui: UiLink | None = None
+    # the Temporal run the ledger's events of this (latest) run name; null when none is recorded (Y42)
+    run_id: TemporalRunRef | None = None
     source_ids: SourceIds
 
 
@@ -351,11 +361,28 @@ class RunnerRecordItem(ConsoleResponse):
 
 class TemporalInfo(ConsoleResponse):
     """The supervised Temporal dev server as its record and process say (no network call is made).
-    `ui_url` is the loopback UI to open in a browser yourself; it is shown as text, never embedded."""
+    `ui_url` is the loopback UI of that record, judged by the owner's own ownership check only (pid, start
+    time, marker, HOME): a text, not a proof that the UI is served. The console's links and the address it
+    shows come from `GET /api/temporal/server` (Y42), which also checks the command line and the listening
+    socket."""
 
     server: TemporalServerState
     ui_url: UiBase | None = None
     note: Note | None = None
+
+
+TemporalLinkState = Literal["running", "stale", "stopped", "unreadable", "unverified"]
+
+
+class TemporalServerResponse(Header):
+    """Where the factory's Temporal UI is, for the links to a workflow's own page (Y42, ADR-0085 decision 5).
+    `base_url` is the loopback UI address of the server's record and is set only when the recorded process is
+    shown to be this project's Temporal dev server; otherwise it is null and `server` and `note` say why. The
+    server is never called and the record's ownership marker is never read into an answer."""
+
+    server: TemporalLinkState
+    base_url: UiBase | None = None
+    note: Note
 
 
 class PipelineQuery(PageQuery):
@@ -544,6 +571,9 @@ class AsyncJobItem(ConsoleResponse):
     job_id: AsyncJobRef
     integrity: Integrity = "ok"
     case: CaseName | None = None
+    # the id of the job's Temporal workflow as the job store recorded it when the workflow was started; null
+    # when none is recorded or it is not `inference-` and this job's id (Y42)
+    workflow_id: InferenceWorkflowRef | None = None
     status: AsyncJobStatus | None = None
     reason: AsyncJobReason | None = None
     record_count: Measure
@@ -622,6 +652,7 @@ __all__ = [
     "BatchJobQuery",
     "BatchJobsResponse",
     "DimensionItem",
+    "InferenceWorkflowRef",
     "LoopItem",
     "LoopQuery",
     "LoopsResponse",
@@ -638,6 +669,9 @@ __all__ = [
     "StatusCount",
     "StudyInfo",
     "TemporalInfo",
+    "TemporalLinkState",
+    "TemporalRunRef",
+    "TemporalServerResponse",
     "TrialItem",
     "WorkflowItem",
 ]

@@ -45,6 +45,7 @@ import type {
   TrackingRuns,
   TrackingRunsQuery,
   TrackingServer,
+  TemporalServer,
 } from "./client";
 import type { ApiError } from "./errors";
 import { usePolled } from "./polling";
@@ -211,6 +212,12 @@ export function useTrackingServer(): Q<TrackingServer> {
   const api = useApi();
   const scope = useScopeQuery();
   return usePolled(["tracking-server", ...scopeKey(scope)], () => sent(scope, api.trackingServer(scope)));
+}
+/** Where the Temporal UI is (Y42). The answer is about the factory's one server: the selection is sent like every global read, and only echoed. */
+export function useTemporalServer(): Q<TemporalServer> {
+  const api = useApi();
+  const scope = useScopeQuery();
+  return usePolled(["temporal-server", ...scopeKey(scope)], () => sent(scope, api.temporalServer(scope)));
 }
 export function useTrackingModels(q: PageQuery): Q<TrackingModels> {
   const api = useApi();

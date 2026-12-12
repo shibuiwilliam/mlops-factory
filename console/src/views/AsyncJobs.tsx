@@ -4,6 +4,7 @@ import { useT, type MessageKey, type Translate } from "../i18n";
 import type { AsyncJobItem, AsyncJobStatus, AsyncJobs as AsyncJobsAnswer, BatchJobItem, BatchJobStatus } from "../api/client";
 import { CASE_NAMES } from "../components/CaseList";
 import { ResourceLink } from "../links/ResourceLink";
+import { TemporalLink, TemporalNotes, linkable } from "../links/TemporalLink";
 import { LegendScope } from "../components/InfoChip";
 import { ErrorPanel } from "../components/ErrorPanel";
 import { FreshnessBar } from "../components/FreshnessBar";
@@ -52,6 +53,11 @@ function Loading({ text, query }: { text: string; query: UseQueryResult }) {
   );
 }
 
+/** The Temporal workflow of an asynchronous job, only when the job store recorded its id (a batch job has none: nothing records that it ran in Temporal). */
+function workflowOf(job: AsyncJobItem): string | null {
+  return job.workflow_id !== null && job.workflow_id !== undefined && linkable({ workflow: job.workflow_id }) ? job.workflow_id : null;
+}
+
 /** Asynchronous jobs as a table: each job id is a link to the job's own screen (`self`: on that screen it is the page). */
 export function AsyncJobsTable({ items, self = false }: { items: readonly AsyncJobItem[]; self?: boolean }) {
   const t = useT();
@@ -79,6 +85,12 @@ export function AsyncJobsTable({ items, self = false }: { items: readonly AsyncJ
                 {t("views.asyncJobs.job.case")}{" "}
                 {j.case === null || j.case === undefined ? t("views.asyncJobs.not_recorded") : <ResourceLink kind="case" id={j.case} />} ·{" "}
                 {t("views.asyncJobs.job.attempt")} {optional(t, j.attempt)}
+                {workflowOf(j) === null ? null : (
+                  <>
+                    <br />
+                    <TemporalLink compact ids={{ workflow: workflowOf(j) as string }} />
+                  </>
+                )}
               </th>
               <td>
                 <StatusBadge status={j.status} />
@@ -134,6 +146,7 @@ export function AsyncJobsTable({ items, self = false }: { items: readonly AsyncJ
           ))}
         </tbody>
       </table>
+      {items.some((j) => workflowOf(j) !== null) ? <TemporalNotes /> : null}
     </LegendScope>
   );
 }

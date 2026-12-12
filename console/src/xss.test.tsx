@@ -66,6 +66,10 @@ import {
   jobSummaryItem,
 } from "./testFixtures";
 
+/** What an external anchor may lead to (Y41, Y42): this machine's loopback, its own port, and either a hash path of plain segments (MLflow) or the workflow page of the Temporal UI (a workflow id and, if recorded, a run id). */
+const LOOPBACK_ADDRESS =
+  /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/(?:#\/[A-Za-z0-9._~/-]+|namespaces\/default\/workflows\/(?:pipeline-[a-z]+|inference-ij)-[0-9]{10}-[0-9]{10}-[0-9]{9}(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)$/;
+
 const IMG = "<img src=x onerror=window.pwned=1>";
 const SCRIPT = "<script>window.pwned=1</script>";
 const JS = "javascript:window.pwned=1";
@@ -272,7 +276,7 @@ function assertInert(path: string) {
         expect(el.getAttribute("data-external-link"), `${path}: an external link that is not the dedicated component's`).toBe("open");
         expect(el.getAttribute("rel"), `${path}: rel`).toBe("noopener noreferrer");
         expect(el.getAttribute("target"), `${path}: target`).toBe("_blank");
-        expect(href, `${path}: not a loopback address`).toMatch(/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/#\/[A-Za-z0-9._~/-]+$/);
+        expect(href, `${path}: not a loopback address`).toMatch(LOOPBACK_ADDRESS);
         continue;
       }
       if (el.closest("nav") === null) {

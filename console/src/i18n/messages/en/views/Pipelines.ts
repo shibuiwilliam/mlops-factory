@@ -49,7 +49,7 @@ export const pipelines = {
   "views.pipelines.temporal.heading": "Temporal server",
   "views.pipelines.temporal.server": "Server:",
   "views.pipelines.temporal.ui": "Temporal UI (this machine only):",
-  "views.pipelines.temporal.ui_hint": "Open it in your browser yourself: the console does not embed it and does not link to it.",
+  "views.pipelines.temporal.ui_hint": "The console does not embed it: each workflow below links to its own page there while the server is shown to be running.",
   "views.pipelines.temporal.states_hint":
     "Workflow states below come from the ledger's record of each workflow, not from Temporal's own history.",
   "views.pipelines.known_workflow": "this workflow is not on this page of the list, so its page is not known to exist",

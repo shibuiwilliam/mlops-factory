@@ -109,14 +109,15 @@ def _read(paths: FactoryPaths, console_port: int | None) -> tuple[str, _Record |
     return "present", _Record(pid, float(created), port, marker)
 
 
-def _carries(process: Any, marker: str, home: str) -> bool | None:
-    """Whether the process carries the record's marker and this project's private HOME, as
-    `tracking.server._carries` decides it. None: its environment cannot be read (that is no proof)."""
+def _carries(process: Any, marker: str, home: str, env_name: str = TOKEN_ENV) -> bool | None:
+    """Whether the process carries the record's marker (in the environment variable `env_name`) and this
+    project's private HOME, as `tracking.server._carries` decides it. None: its environment cannot be read
+    (that is no proof). `temporal_server` (Y42) uses the same check with its own variable."""
     try:
         env = process.environ()
     except Exception:  # noqa: BLE001 - a denied or vanished process proves nothing
         return None
-    return bool(env.get(TOKEN_ENV) == marker and "HOME" in env and os.path.realpath(env["HOME"]) == home)
+    return bool(env.get(env_name) == marker and "HOME" in env and os.path.realpath(env["HOME"]) == home)
 
 
 def _listens(process: Any, port: int) -> bool | None:

@@ -77,6 +77,7 @@ export type TrackingExperimentItem = Schemas["TrackingExperimentItem"];
 export type TrackingExperimentDetail = Schemas["TrackingExperimentDetailResponse"];
 export type TrackingRuns = Schemas["TrackingRunsResponse"];
 export type TrackingServer = Schemas["TrackingServerResponse"];
+export type TemporalServer = Schemas["TemporalServerResponse"];
 export type TrackingRunItem = Schemas["TrackingRunItem"];
 export type TrackingRunDetail = Schemas["TrackingRunDetailResponse"];
 export type TrackingMetricItem = Schemas["TrackingMetricItem"];
@@ -205,6 +206,8 @@ export interface ApiClient {
   trackingRuns(q: TrackingRunsQuery): Promise<TrackingRuns>;
   /** Where the MLflow UI is (Y41): the loopback base of the server's record, or why there is none. Not filtered by Project (the selection is only echoed). */
   trackingServer(q?: ScopeQuery): Promise<TrackingServer>;
+  /** Where the Temporal UI is (Y42): the loopback base of the server's record, or why there is none. Not filtered by Project (the selection is only echoed). */
+  temporalServer(q?: ScopeQuery): Promise<TemporalServer>;
   trackingModels(q: PageQuery): Promise<TrackingModels>;
   trackingExperimentDetail(id: string): Promise<TrackingExperimentDetail>;
   trackingRunDetail(id: string): Promise<TrackingRunDetail>;
@@ -501,6 +504,7 @@ export function createApiClient(fetchImpl?: FetchLike): ApiClient {
         ? Promise.reject(clientError("invalid", 422, "invalid_id", [{ key: "components.error.client.id_shape", params: { kind: { key: KIND_KEYS.tracking_experiment } } }]))
         : paged(q, () => getAt("/api/tracking/runs", `/api/tracking/runs${queryString({ limit: q.limit, offset: q.offset, experiment: q.experiment, ...scopeParams(q) })}`, shape.isTrackingRuns)),
     trackingServer: (q = {}) => scoped(q, () => getAt("/api/tracking/server", `/api/tracking/server${queryString(scopeParams(q))}`, shape.isTrackingServer)),
+    temporalServer: (q = {}) => scoped(q, () => getAt("/api/temporal/server", `/api/temporal/server${queryString(scopeParams(q))}`, shape.isTemporalServer)),
     trackingModels: (q) =>
       paged(q, () => getAt("/api/tracking/models", `/api/tracking/models${queryString({ limit: q.limit, offset: q.offset, ...scopeParams(q) })}`, shape.isTrackingModels)),
     trackingExperimentDetail: (id) =>

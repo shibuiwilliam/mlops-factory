@@ -361,4 +361,17 @@ export const components = {
   "components.mlflow.candidate_title": "MLflow run and registry version of the candidate",
   "components.mlflow.write_note":
     "The MLflow UI is a separate tool: it asks nobody to identify themselves and can change or delete records. This console only reads.",
+  "components.temporal.loading": "Looking for the Temporal server…",
+  "components.temporal.read_failed": "Where the Temporal UI is could not be read: no link is offered.",
+  "components.temporal.server.stopped": "The Temporal server is not running: no link is offered.",
+  "components.temporal.server.stale": "The Temporal server record is stale (its process is gone): no link is offered.",
+  "components.temporal.server.unreadable": "The Temporal server record cannot be read: no link is offered.",
+  "components.temporal.server.unverified":
+    "The recorded Temporal process could not be shown to be this project's Temporal server: no link is offered.",
+  "components.temporal.link.workflow": "Open the workflow in Temporal",
+  "components.temporal.link.run": "Open this run in Temporal",
+  "components.temporal.link.title": "Opens the Temporal UI of this machine in a new tab",
+  "components.temporal.links_aria": "Links to Temporal",
+  "components.temporal.write_note":
+    "The Temporal UI is a separate tool: it asks nobody to identify themselves and can terminate or delete workflows. This console only reads.",
 } as const;

@@ -319,6 +319,7 @@ READS: tuple[str, ...] = (
     "/api/tracking/runs",
     "/api/tracking/models",
     "/api/tracking/server",  # Y41
+    "/api/temporal/server",  # Y42
     "/api/evaluations",  # the Evaluations screens (Y33): the two lists; a report and dev metrics below
     "/api/evaluations/intakes",
     "/api/data/manifests",  # the Data & Reports screen (Y35): three lists

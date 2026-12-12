@@ -53,7 +53,7 @@ export const pipelines: Record<keyof typeof english, string> = {
   "views.pipelines.temporal.server": "サーバー:",
   "views.pipelines.temporal.ui": "Temporal UI（このマシンのみ）:",
   "views.pipelines.temporal.ui_hint":
-    "ブラウザで自分で開いてください。コンソールは埋め込まず、リンクも張りません。",
+    "コンソールは埋め込みません。サーバーが動いていると確かめられている間は、下の各 workflow からその画面へのリンクを出します。",
   "views.pipelines.temporal.states_hint":
     "下の workflow の状態は、各 workflow の台帳の記録によるもので、Temporal 自身の履歴によるものではありません。",
   "views.pipelines.known_workflow": "この workflow は一覧のこのページにないため、そのページが存在するかは不明です",
