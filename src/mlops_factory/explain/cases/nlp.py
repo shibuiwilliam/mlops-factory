@@ -34,6 +34,7 @@ from typing import Any
 
 import numpy as np
 
+from mlops_factory import caseids
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.evaluation import builders as bd
 from mlops_factory.evaluation.bootstrap import ClusterSampler, Sampler
@@ -48,7 +49,7 @@ from mlops_factory.explain.units import UnitError, full
 from mlops_factory.interfaces.cases import NLP_MAX_CHARS
 from mlops_factory.paths import FactoryPaths
 
-CASE = "nlp"
+CASE = caseids.active("nlp")
 GLOBAL_SET = "nlp-token-classes/1"
 LOCAL_SET = "nlp-words/1"
 SCORE_FIELD = "spam_score"

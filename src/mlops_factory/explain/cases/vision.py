@@ -34,6 +34,7 @@ from typing import Any
 
 import numpy as np
 
+from mlops_factory import caseids
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.evaluation import builders as bd
 from mlops_factory.evaluation.bootstrap import RowSampler, Sampler
@@ -48,7 +49,7 @@ from mlops_factory.explain.units import UnitError, full
 from mlops_factory.interfaces.cases import VISION_CLASSES, VISION_MAX_PNG_BYTES, VISION_SIZE
 from mlops_factory.paths import FactoryPaths
 
-CASE = "vision"
+CASE = caseids.active("vision")
 UNIT_SET = "vision-patches/1"
 PATCH = 4
 GRID = VISION_SIZE // PATCH

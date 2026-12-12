@@ -45,6 +45,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from mlops_factory import caseids
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.evaluation import builders as bd
 from mlops_factory.evaluation.bootstrap import MovingBlockSampler, Sampler
@@ -65,7 +66,7 @@ from mlops_factory.interfaces.cases import (
 )
 from mlops_factory.paths import FactoryPaths
 
-CASE = "forecast"
+CASE = caseids.active("forecast")
 UNIT_SET = "forecast-request/1"
 SCORE_FIELD = "prediction"
 UNITS: tuple[str, ...] = (

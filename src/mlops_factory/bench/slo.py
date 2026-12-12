@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from mlops_factory import caseids
 from mlops_factory.bench.load import BenchRefused
 from mlops_factory.bench.stats import MIN_N_P95
 
@@ -52,7 +53,7 @@ INITIAL_SLO: dict[str, dict[str, float]] = {
             "load_rps": 5.0,
             "load_seconds": 120.0,
         }
-        for c in ("anomaly", "fraud", "forecast", "recommendation")
+        for c in caseids.tabular_cases()
     },
     **{
         c: {
@@ -62,7 +63,7 @@ INITIAL_SLO: dict[str, dict[str, float]] = {
             "load_rps": 1.0,
             "load_seconds": 120.0,
         }
-        for c in ("vision", "nlp")
+        for c in caseids.neural_cases()
     },
 }
 UPPER_BOUNDED = ("p95_latency_ms", "max_error_rate", "rollback_seconds")  # a larger value is looser

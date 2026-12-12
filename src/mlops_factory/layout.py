@@ -59,6 +59,7 @@ LAYERS: tuple[tuple[str, str], ...] = (
     ("", LAYER_KERNEL),  # the package root itself (its __init__ installs the psutil shim only)
     ("contracts", LAYER_KERNEL),
     ("canonical", LAYER_KERNEL),
+    ("caseids", LAYER_KERNEL),  # not in design 19's table: stdlib-only case id table (M20, ADR-0086)
     ("layout", LAYER_KERNEL),  # not in design 19's table: stdlib-only constants
     ("pathrules", LAYER_KERNEL),  # not in design 19's table: stdlib-only path matching
     ("profiles", LAYER_KERNEL),  # not in design 19's table: stdlib-only resource profiles

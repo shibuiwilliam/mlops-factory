@@ -22,6 +22,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from mlops_factory import caseids
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.evaluation.bootstrap import RowSampler, Sampler
 from mlops_factory.evaluation.metrics import get_metric
@@ -31,7 +32,7 @@ from mlops_factory.explain.specs import CaseContext
 from mlops_factory.explain.units import FieldUnit, FieldUnits
 from mlops_factory.paths import FactoryPaths
 
-CASE = "anomaly"
+CASE = caseids.active("anomaly")
 UNIT_SET = "anomaly-inputs/1"
 SCORE_FIELD = "anomaly_score"
 THRESHOLD_FIELD = "threshold"

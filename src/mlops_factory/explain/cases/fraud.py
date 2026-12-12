@@ -37,6 +37,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from mlops_factory import caseids
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.evaluation import builders as bd
 from mlops_factory.evaluation.bootstrap import ClusterSampler, Sampler
@@ -50,7 +51,7 @@ from mlops_factory.explain.units import UnitError, full
 from mlops_factory.interfaces.cases import FRAUD_HISTORY_DAYS, FRAUD_MAX_HISTORY
 from mlops_factory.paths import FactoryPaths
 
-CASE = "fraud"
+CASE = caseids.active("fraud")
 UNIT_SET = "fraud-request/1"
 SCORE_FIELD = "fraud_score"
 THRESHOLD_FIELD = "threshold"

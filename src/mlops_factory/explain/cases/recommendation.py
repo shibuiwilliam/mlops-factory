@@ -41,6 +41,7 @@ from typing import Any, cast
 import numpy as np
 import pandas as pd
 
+from mlops_factory import caseids
 from mlops_factory.canonical import canonical_bytes
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.evaluation import builders as bd
@@ -58,7 +59,7 @@ from mlops_factory.explain.units import UnitError, full
 from mlops_factory.interfaces.cases import RECO_DEFAULT_K, RECO_FALLBACKS, RECO_MAX_HISTORY_LINES, RECO_MAX_K
 from mlops_factory.paths import FactoryPaths
 
-CASE = "recommendation"
+CASE = caseids.active("recommendation")
 GLOBAL_SET = "recommendation-recency/1"
 LOCAL_SET = "recommendation-baskets/1"
 BUCKETS: tuple[str, ...] = ("latest_basket", "baskets_2_3", "baskets_4_10", "older_baskets")

@@ -50,10 +50,11 @@ import numpy as np
 import pandas as pd
 from filelock import FileLock
 
+from mlops_factory import caseids
 from mlops_factory.paths import FactoryPaths
 
-CASES: tuple[str, ...] = ("fraud", "forecast", "recommendation", "vision", "nlp")
-ALL_CASES: tuple[str, ...] = ("anomaly", *CASES)
+ALL_CASES: tuple[str, ...] = caseids.active_case_ids()
+CASES: tuple[str, ...] = tuple(c for c in ALL_CASES if c != caseids.active("anomaly"))  # all but anomaly
 # (baseline model, comparison model) per case: keys of the case's `MODELS`
 MODELS: dict[str, tuple[str, str]] = {
     "fraud": ("baseline", "hgb"),
