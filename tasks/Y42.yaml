@@ -5,7 +5,7 @@ title: Temporalのworkflowへのリンク（pipeline・tuning・非同期の推�
 milestone: M19
 depends_on:
 - Y41
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -46,4 +46,5 @@ budget:
 protected_digests: {}
 notes:
 - 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/Y42.json
