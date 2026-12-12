@@ -5,7 +5,7 @@ title: 評価器：holdoutの識別を引き継ぎ、人の再固定のcommand�
 milestone: M20
 depends_on:
 - V13
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -45,4 +45,5 @@ protected_digests: {}
 notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 2026-12-11に定義（ADR-0086）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/V14.json

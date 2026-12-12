@@ -1,0 +1,91 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V14",
+  "kind": "verify",
+  "task_spec_digest": "sha256:385f6389d479af98e45f9300482477d5c5971b6b6aeb50bd5d776a3c256fa6ef",
+  "source_digest": "sha256:e2d57a11cc1cd0b1890ef677de2b9c0d612f5c4c177166cc92ea8124f937aaac",
+  "verified_digest": "sha256:7d8ec2528f5f98d9db7b35b902f0f26f17636a734f7a6564a9c9b69b1caadea8",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:022e2a0f8cc43b2ed4e8640b4fa664a0fb0e0bb1c31b520e9b09643842b3443c",
+  "git_head": "518f5659325b010aadd34aaad27f4c1243034afd",
+  "git_dirty": false,
+  "started_at": "2026-12-12T04:46:38.403438Z",
+  "ended_at": "2026-12-12T04:47:06.826128Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_v14_identity_carryover.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp04_um3vc/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp04_um3vc/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 22.122,
+      "log_ref": ".factory/evidence/V14/logs/20261212T044638403438-6347b5cb-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V14-S1",
+      "status": "pass",
+      "tests_matched": 49,
+      "tests_passed": 49,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "V14-S2",
+      "status": "pass",
+      "tests_matched": 49,
+      "tests_passed": 49,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V13": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 27.891,
+    "cpu_seconds": 15.938,
+    "tests": 49.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_v14_identity_carryover.py"
+      ],
+      "run": [
+        "tests/unit/test_v14_identity_carryover.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V14/verify-20261212T044706826128Z-21d8ee49.json",
+  "verified_at_rev": "518f5659325b010aadd34aaad27f4c1243034afd",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/plan/status.md"
+  ]
+}
