@@ -1,0 +1,107 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y40",
+  "kind": "verify",
+  "task_spec_digest": "sha256:8c44570bc5ade18bd7d3a5486ca15664136da1176fc3a50941643ec451a8d33c",
+  "source_digest": "sha256:a9eb992f6ddf4a6fdc5b482e2d04ea9b037f9b9f52196e750aebc48172c4e679",
+  "verified_digest": "sha256:1ac43015ef8ba498b5c431f332d5a574a6faf65959f56d880f45bf029718083f",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:3cb51bbd5b4f8b7910befc46086d59937344c995652e575a29b5aab745da21cb",
+  "git_head": "505828169071caeef776fc679a7ad4c02b7c3b05",
+  "git_dirty": false,
+  "started_at": "2026-12-12T00:00:08.342543Z",
+  "ended_at": "2026-12-12T00:01:48.520530Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y40_activity_pane.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpqa0hrkc1/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpqa0hrkc1/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 5.91,
+      "log_ref": ".factory/evidence/Y40/logs/20261212T000008342543-faedf031-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 92.659,
+      "log_ref": ".factory/evidence/Y40/logs/20261212T000008342543-faedf031-1-factory-console-check.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y40-S1",
+      "status": "pass",
+      "tests_matched": 20,
+      "tests_passed": 20,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "Y40-S2",
+      "status": "pass",
+      "tests_matched": 20,
+      "tests_passed": 20,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "Y39": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 99.906,
+    "cpu_seconds": 278.421,
+    "tests": 20.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y40_activity_pane.py"
+      ],
+      "run": [
+        "tests/unit/test_y40_activity_pane.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y40/verify-20261212T000148520530Z-14bb97ce.json",
+  "verified_at_rev": "505828169071caeef776fc679a7ad4c02b7c3b05",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/plan/status.md"
+  ]
+}

@@ -5,7 +5,7 @@ title: ヘッダの下の実行状況の欄（資源の画面へのリンクつ�
 milestone: M19
 depends_on:
 - Y39
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -44,4 +44,5 @@ budget:
 protected_digests: {}
 notes:
 - 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/Y40.json
