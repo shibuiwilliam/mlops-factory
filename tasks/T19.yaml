@@ -13,7 +13,7 @@ depends_on:
 - Y41
 - Y42
 - Y43
-status: todo
+status: done
 kind: regression
 owner_role: agent
 allowed_paths: []
@@ -62,4 +62,5 @@ protected_digests: {}
 notes:
 - M23以降は`factory verify <ID> --lane`でcommit済みの版を検証し`done --at`で記録する。本体の編集は止めなくてよい。負荷の低いときに、caffeinateの下で実行する（ADR-0089。回帰taskの共通期限は3600秒）
 - 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/T19.json

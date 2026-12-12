@@ -1,0 +1,123 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "T19",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e3788edf993d4396d98752f7b6b60cd638a1871f5623d149babefffe37b23204",
+  "source_digest": "sha256:30480fa5a030ac09f27943241630a44293bca9cadc8bebeb3149b7335d99a1bb",
+  "verified_digest": "sha256:e23c935437a752e9d024c0723bde21827000b943135be4b4307ec0b69daced09",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:35e9207e1ffdd1336cecd9fb2208a5693200127c0b1fd674fff631beb7113ada",
+  "git_head": "5d74463aa3daa7dd331219f113ec7431b32ed726",
+  "git_dirty": false,
+  "started_at": "2026-12-12T06:59:32.154965Z",
+  "ended_at": "2026-12-12T07:34:24.561391Z",
+  "commands": [
+    {
+      "name": "pytest (offline, all tiers)",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "auto",
+        "--maxprocesses=14",
+        "tests",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpkmmmhe89/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpkmmmhe89/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 2082.657,
+      "log_ref": ".factory/evidence/T19/logs/20261212T065932154965-37f8e5d0-0-pytest-offline-all-tiers-.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    },
+    {
+      "name": "factory check (static)",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "mlops_factory.cli.main",
+        "check",
+        "--static",
+        "--workers",
+        "8"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 6.375,
+      "log_ref": ".factory/evidence/T19/logs/20261212T065932154965-37f8e5d0-1-factory-check-static-.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "T19-S1",
+      "status": "pass",
+      "tests_matched": 8544,
+      "tests_passed": 8544,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T19-S2",
+      "status": "pass",
+      "tests_matched": 3116,
+      "tests_passed": 3116,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T19-S3",
+      "status": "pass",
+      "tests_matched": 87,
+      "tests_passed": 87,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T19-S4",
+      "status": "pass",
+      "tests_matched": 578,
+      "tests_passed": 578,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "H17": "done",
+    "K21": "done",
+    "G16": "done",
+    "D04": "done",
+    "Y39": "done",
+    "Y40": "done",
+    "Y41": "done",
+    "Y42": "done",
+    "Y43": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 2092.108,
+    "cpu_seconds": 17542.711,
+    "tests": 12325.0
+  },
+  "selection": [],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/T19/verify-20261212T073424561391Z-6ba1050d.json",
+  "verified_at_rev": "5d74463aa3daa7dd331219f113ec7431b32ed726",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/plan/status.md"
+  ]
+}
