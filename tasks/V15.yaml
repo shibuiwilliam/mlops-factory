@@ -5,7 +5,7 @@ title: 新しいcase idの契約と型（contracts/cases/<case>_demo、旧記録
 milestone: M20
 depends_on:
 - V14
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -45,4 +45,5 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - v1のschemaを書き換えず、新しい版を足す。版の分け方は着手時にADRへ追記する
 - 2026-12-11に定義（ADR-0086）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/V15.json
