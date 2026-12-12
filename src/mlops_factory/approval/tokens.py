@@ -6,11 +6,12 @@ registry lives under `.factory/operator/tokens/` (a secret path the agent's hook
 mode 0600. A token is shown once, when it is created, and is never written anywhere.
 
 A person's operations (G05, ADR-0080): `permit actor-add`, `resume` (kill switch release), the loop
-decisions `human-resume` and `abandon`, and `acceptance` go through `authorize_human`, which refuses an
-agent session, authenticates the token against this registry, requires a human role (and, where the
-approval policy names the roles of the operation, one of those) and records the decision in the approval
-audit. The first registration, when no token is registered at all, needs only a confirmation
-(`add_actor`); a registry that cannot be read is never taken for an empty one.
+decisions `human-resume` and `abandon`, `acceptance` and `evaluation refreeze` (V14: re-pinning a
+renamed case's holdout to the live evaluator; the policy's `change_evaluator`, evaluation_owner only) go
+through `authorize_human`, which refuses an agent session, authenticates the token against this registry,
+requires a human role (and, where the approval policy names the roles of the operation, one of those) and
+records the decision in the approval audit. The first registration, when no token is registered at all,
+needs only a confirmation (`add_actor`); a registry that cannot be read is never taken for an empty one.
 
 Limits (docs/design/10-security.md, docs/user/runbooks/operations.md): in the `native` profile the agent
 runs as the same OS user, so file modes, path rules, environment markers and these checks are logical
@@ -63,16 +64,25 @@ class HumanOperation(StrEnum):
     loop_resume = "loop_human_resume"
     loop_abandon = "loop_abandon"
     acceptance = "acceptance"
+    refreeze = "evaluation_refreeze"
 
 
 # The approval policy's operation whose roles say who may do it. None: the policy names no operation for it,
-# so any registered human actor may (G05). `acceptance` is the policy's `evaluate`.
+# so any registered human actor may (G05). `acceptance` is the policy's `evaluate`; `refreeze` is the policy's
+# `change_evaluator`, narrowed further by `ONLY_ROLES`.
 POLICY_OPERATIONS: Mapping[HumanOperation, Operation | None] = {
     HumanOperation.actor_add: None,
     HumanOperation.resume: None,
     HumanOperation.loop_resume: None,
     HumanOperation.loop_abandon: None,
     HumanOperation.acceptance: Operation.evaluate,
+    HumanOperation.refreeze: Operation.change_evaluator,
+}
+
+# Roles an operation is further narrowed to, whatever the policy lists: a re-freeze is the evaluation_owner's
+# decision alone (V14-S2). The policy's values are not changed; the policy still has to allow the role.
+ONLY_ROLES: Mapping[HumanOperation, tuple[Role, ...]] = {
+    HumanOperation.refreeze: (Role.evaluation_owner,),
 }
 
 
@@ -274,6 +284,20 @@ def _refused(
     return exc
 
 
+def refusal_recorded(
+    paths: FactoryPaths,
+    operation: HumanOperation,
+    exc: OperationRefused,
+    *,
+    who: HumanActor | None = None,
+    subject: str | None = None,
+    detail: Mapping[str, Any] | None = None,
+) -> OperationRefused:
+    """A refusal of a person's operation after authentication (a precondition failed): record it in the
+    approval audit and return it. The same as the refusals `authorize_human` records."""
+    return _refused(paths, operation, exc, who=who, subject=subject, detail=detail)
+
+
 def _record(
     paths: FactoryPaths,
     kind: str,
@@ -312,6 +336,12 @@ def refuse_agent_session(
 
 
 def _role_problem(paths: FactoryPaths, operation: HumanOperation, role: Role) -> OperationRefused | None:
+    only = ONLY_ROLES.get(operation)
+    if only is not None and role not in only:
+        return OperationRefused(
+            "role_not_allowed",
+            f"role {role.value} may not do {operation.value}: only {', '.join(r.value for r in only)}",
+        )
     policy_op = POLICY_OPERATIONS[operation]
     if policy_op is None:
         return None  # the policy names no role for it: any registered human actor

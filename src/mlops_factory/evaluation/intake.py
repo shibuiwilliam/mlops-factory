@@ -12,7 +12,9 @@ Rules, each enforced inside one `BEGIN IMMEDIATE` transaction and backed by SQLi
 - **At most 10 cumulative per holdout** (`holdout_seq` 1..10, or the contract's lower value). The
   holdout is identified by its rows (`holdout_identity`), not by a request, a contract or a split
   manifest, so recreating any of them does not reset the count. A slot is consumed at admission,
-  whatever the outcome (refused evaluations included).
+  whatever the outcome (refused evaluations included). The identity is computed from the case's
+  *holdout name* (`caseids.holdout_case`: the old name, for either name of a built-in case), so renaming
+  a case to `<case>_demo` (M20, ADR-0086) keeps its holdout, the count of its used slots and the cap.
 - **The evaluator is pinned per holdout.** The first admission on a holdout pins its evaluator
   digest (W03 `flags`, name `evaluator_pin:<holdout>`); a later admission or evaluation under
   another digest is refused (`evaluator_changed`) until an evaluation_owner re-pins it through the
@@ -46,6 +48,7 @@ from typing import Any
 import psutil
 
 from mlops_factory.canonical import canonical_bytes, digest_json
+from mlops_factory.caseids import CaseIdError, holdout_case
 from mlops_factory.control.db import write_tx
 from mlops_factory.control.ledger import Ledger, LedgerError
 
@@ -93,15 +96,41 @@ class LeaseLost(EvaluationRefused):
         super().__init__("lease_lost", detail)
 
 
+class HoldoutCaseRefused(EvaluationRefused, CaseIdError):
+    """The case of a holdout is not a built-in case (a corrupt record, a typo): a refusal with the reason
+    `case_not_supported`, so a caller that handles `EvaluationRefused` refuses cleanly. It is also a
+    `CaseIdError` (a `ValueError`) for callers that ask `holdout_identity` directly."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__("case_not_supported", detail)
+
+
+# How the case enters the identity (evaluator change of M20/V14). It is part of the evaluator's source, so it
+# is covered by the evaluator digest, and the audit event of a re-freeze records it (`approval.refreeze`).
+HOLDOUT_CASE_RULE = "factory.holdout-case/v1: the old name of a built-in case, for either of its names"
+HOLDOUT_KIND = "factory.holdout/v1"  # the digest's own `kind`: unchanged, so old identities stay as they were
+
+
 def holdout_identity(case: str, row_ids: Sequence[str]) -> str:
     """The identity of a holdout: its case and the set of its row ids.
 
+    The case enters as `caseids.holdout_case(case)`, the name the holdout was first identified by: for a
+    case that was renamed (`anomaly` -> `anomaly_demo`) either name gives the same identity, so the count of
+    used candidates and the cap of 10 carry over (ADR-0086 decision 2). For today's names the value is what
+    it always was. A name that is not a built-in case raises `HoldoutCaseRefused` (an `EvaluationRefused`,
+    reason `case_not_supported`, and a `caseids.CaseIdError`): no adapter evaluates such a case, and the
+    name must not turn into a new holdout.
+
     Recreating the split manifest, the request or the evaluation contract leaves it unchanged; a
     holdout with other rows is a new holdout (a human data/evaluation decision)."""
+    try:
+        name = holdout_case(case)
+    except CaseIdError as exc:
+        raise HoldoutCaseRefused(str(exc)) from exc
     ids = sorted(str(r) for r in row_ids)
     if len(set(ids)) != len(ids):
         raise ValueError("holdout row ids must be unique")
-    return digest_json({"case": case, "row_ids": ids, "kind": "factory.holdout/v1"})
+    return digest_json({"case": name, "row_ids": ids, "kind": HOLDOUT_KIND})
 
 
 def valid_request_id(request_id: object) -> bool:
@@ -211,13 +240,21 @@ class Intake:
         ).fetchone()
         return IntakeRecord.from_row(row) if row else None
 
-    def records(self, *, holdout: str | None = None, request_id: str | None = None) -> list[IntakeRecord]:
+    def records(
+        self,
+        *,
+        holdout: str | None = None,
+        request_id: str | None = None,
+        cases: Sequence[str] | None = None,
+    ) -> list[IntakeRecord]:
         q = "SELECT * FROM evaluation_intake WHERE 1=1"
         args: list[str] = []
         if holdout is not None:
             q, args = q + " AND holdout=?", [*args, holdout]
         if request_id is not None:
             q, args = q + " AND request_id=?", [*args, request_id]
+        if cases is not None:
+            q, args = q + " AND case_id IN (" + ",".join("?" for _ in cases) + ")", [*args, *cases]
         rows = self.conn.execute(q + " ORDER BY admitted_at, holdout_seq", args).fetchall()
         return [IntakeRecord.from_row(r) for r in rows]
 
@@ -460,6 +497,39 @@ class Intake:
                 "reason": reason,
             },
         )
+
+    def refreeze(
+        self, holdout: str, evaluator: str, *, actor: str, reason: str, detail: Mapping[str, Any]
+    ) -> tuple[Pin | None, bool]:
+        """Re-pin a holdout after the independent recomputation of its identity matched (`approval.refreeze`).
+
+        One transaction appends `holdout_refrozen` (the facts the person's decision rests on: no rows, no
+        labels) and re-pins like `repin`. Nothing already recorded is changed: the intake rows and the
+        reports stay as they were, and the previous pin is kept in the audit chain. The caller has
+        authenticated a person whose role the policy lists for `change_evaluator`.
+
+        The pin and the holdout's records are read again inside the transaction (another caller may have
+        re-pinned since the caller looked): when the pin already is `evaluator`, or no evaluation was
+        admitted on the holdout, nothing is written. Returns (the pin now, whether this call re-pinned)."""
+        with write_tx(self.conn):
+            previous = self.pin(holdout)
+            if self.holdout_count(holdout) == 0 or (previous is not None and previous.evaluator == evaluator):
+                return previous, False
+            self.ledger._append_event(
+                "holdout",
+                holdout,
+                "holdout_refrozen",
+                actor,
+                detail={
+                    **dict(detail),
+                    "evaluator": evaluator,
+                    "previous": previous.evaluator if previous else None,
+                },
+            )
+            self._set_pin_in_tx(holdout, evaluator, actor, reason)
+        pin = self.pin(holdout)
+        assert pin is not None
+        return pin, True
 
     def repin(self, holdout: str, evaluator: str, *, actor: str, reason: str) -> Pin:
         """Re-pin a holdout's evaluator. Callers must have the policy's `change_evaluator` decision

@@ -7,6 +7,7 @@
 schema_version: factory.accepted-pins/v1
 decisions:
   m17: "the user's decision of 2026-12-05: M17 protected-path changes approved as new versions; invalidation of every stage cache accepted"
+  m20: "the user's decision of 2026-12-11/12 (ADR-0086): the evaluator identifies a renamed built-in case's holdout by its old name, so the count of used candidates and the cap of 10 carry over; a holdout is re-pinned to the new evaluator by a person (`factory evaluation refreeze`) after an independent recomputation matched; criteria values, caps and thresholds unchanged"
 changes:
   - path: src/mlops_factory/contracts/base.py
     sha256: "96e1dde2a0d65495ce389d64a5ee8367411520d203fe84242a0946e399687a89"
@@ -58,3 +59,8 @@ changes:
     task: V11
     decision: m17
     what: "evaluator v2: independent recomputation of a report from its saved predictions (new file)"
+  - path: src/mlops_factory/evaluation/intake.py
+    sha256: "ef517b2ef715fd02c485867812d554d14a05849b5032eafc337e92efd8f12d4a"
+    task: V14
+    decision: m20
+    what: "evaluator change: holdout_identity computes from caseids.holdout_case(case) (old name for either name; another name is refused as HoldoutCaseRefused, reason case_not_supported); records(cases=...), Intake.refreeze (re-reads the pin and records inside its transaction), HOLDOUT_CASE_RULE; identities of today's names unchanged"

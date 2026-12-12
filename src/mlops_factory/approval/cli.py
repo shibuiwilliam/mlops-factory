@@ -6,6 +6,8 @@ terminal. `actor-add` shows a new token once and only in an interactive terminal
 
 `factory resume` and `factory acceptance` (`cli/main.py`) authenticate a person through
 `resume_command` and `authorize_acceptance` here (G05); the rules are in `approval.tokens`.
+`factory evaluation refreeze` (V14, the group `evaluation_app`; `cli/commands/evaluation.py` mounts it) is the
+evaluation_owner's re-pin of a renamed case's holdout (`approval.refreeze`).
 
 The current release comes from the release records in the control ledger
 (`runtime.releases.provider`, S04); before a case's first release it is None, so permits are for a
@@ -32,6 +34,9 @@ if TYPE_CHECKING:  # the desk pulls in numpy and the lineage code: import it onl
 EXIT_FAIL, EXIT_BOUNDARY, EXIT_USAGE = 1, 3, 64
 
 permit_app = typer.Typer(no_args_is_help=True, help="human release permits and their revocation (G03)")
+evaluation_app = typer.Typer(
+    no_args_is_help=True, help="a person's decisions about the evaluator and its holdouts (V14)"
+)
 Tracking = Annotated[
     str | None,
     typer.Option(
@@ -315,3 +320,32 @@ def serve_cmd(
     paths = _paths()
     with _desk(paths, tracking_uri) as desk:
         serve(desk, port=port)
+
+
+@evaluation_app.command("refreeze")
+def refreeze(
+    case: Annotated[str, typer.Option("--case", help="the case, by its old or its <case>_demo name")],
+    holdout: Annotated[
+        str | None,
+        typer.Option("--holdout", help="the holdout's identity (sha256:...); needed when a case has several"),
+    ] = None,
+    actor: Annotated[
+        str | None, typer.Option(help="optional label; must equal the authenticated actor")
+    ] = None,
+) -> None:
+    """Re-pin a case's holdout to the live evaluator after an independent recomputation matches (V14).
+
+    A person's operation for an evaluation_owner: the operator token (FACTORY_OPERATOR_TOKEN, or typed with
+    hidden input; never an argument) authenticates the actor; refused inside an agent session. The holdout's
+    identity, row count and acceptance file are recomputed from the data and must equal what was recorded:
+    otherwise nothing is frozen and the exit is 1 with the reasons. Append-only; no acceptance evaluation
+    runs; candidates are not re-frozen. Prints digests and counts only. Exit 64 when no token can be given."""
+    from .refreeze import run_refreeze
+    from .tokens import read_operator_token
+
+    paths = _paths()
+    with _operation_errors():
+        result = run_refreeze(paths, case=case, holdout=holdout, actor=actor, token=read_operator_token)
+    _out(result.view())
+    if not result.changed:
+        typer.echo("the holdout is already pinned to the live evaluator; nothing was written", err=True)
