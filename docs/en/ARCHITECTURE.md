@@ -1,4 +1,4 @@
-<!-- translation-of: ARCHITECTURE.md sha256:52d0fe024701ae79d9338fefcc8918fb11aadcbf2749f01885120f7993d34fec -->
+<!-- translation-of: ARCHITECTURE.md sha256:6f0cc954aedef87fe3108d54fffd1d4364bd8a43cf2386a912395d6721098434 -->
 > English translation of [ARCHITECTURE.md](../../ARCHITECTURE.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Overview of the MLOps Factory architecture (for developers)
@@ -177,7 +177,7 @@ The following table lists the directories (packages) directly under `src/mlops_f
 | `src/mlops_factory/tracking/` | Adapters for MLflow Tracking and Model Registry, the loopback server ([ADR-0015](../../docs/dev/adr/0015-mlflow-tracking.md)) | Shared |
 | `src/mlops_factory/tuning/` | Optuna studies. Search spaces, objective functions (dev only), reports ([ADR-0069](../../docs/dev/adr/0069-optuna-tuning.md)) | Shared |
 
-The top-level modules are as follows: `src/mlops_factory/canonical.py` (canonical JSON and SHA-256), `src/mlops_factory/objects.py` (content-addressed storage), `src/mlops_factory/paths.py` (the project root and the layout of `.factory`), `src/mlops_factory/layout.py` (constants for the locations of documents and tasks, the layer table), `src/mlops_factory/composition.py` (the only place that assembles adapters), `src/mlops_factory/pathrules.py` (path matching shared by hooks, policy and snapshots), `src/mlops_factory/profiles.py` (values of the resource profiles), `src/mlops_factory/snapshot.py` (source snapshots and digests), `src/mlops_factory/doctor.py` (the `make doctor` diagnostics; standard library only), `src/mlops_factory/skops_io.py` (a helper that imports skops without loading torch), `src/mlops_factory/spike.py` (early CPU verification), `_psutil_compat.py` (psutil compatibility).
+The top-level modules are as follows: `src/mlops_factory/canonical.py` (canonical JSON and SHA-256), `src/mlops_factory/objects.py` (content-addressed storage), `src/mlops_factory/paths.py` (the project root and the layout of `.factory`), `src/mlops_factory/layout.py` (constants for the locations of documents and tasks, the layer table), `src/mlops_factory/caseids.py` (the ids of the six built-in cases and the map between today's names and the planned `<case>_demo` names; the old names used for holdout identity; M20 V13), `src/mlops_factory/composition.py` (the only place that assembles adapters), `src/mlops_factory/pathrules.py` (path matching shared by hooks, policy and snapshots), `src/mlops_factory/profiles.py` (values of the resource profiles), `src/mlops_factory/snapshot.py` (source snapshots and digests), `src/mlops_factory/doctor.py` (the `make doctor` diagnostics; standard library only), `src/mlops_factory/skops_io.py` (a helper that imports skops without loading torch), `src/mlops_factory/spike.py` (early CPU verification), `_psutil_compat.py` (psutil compatibility).
 
 ### 3.2 Repository root
 

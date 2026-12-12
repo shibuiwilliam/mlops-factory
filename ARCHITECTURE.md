@@ -174,7 +174,7 @@ flowchart TB
 | `src/mlops_factory/tracking/` | MLflow Tracking と Model Registry の adapter、loopback の server（[ADR-0015](docs/dev/adr/0015-mlflow-tracking.md)） | 共有 |
 | `src/mlops_factory/tuning/` | Optuna の study。探索空間、目的関数（dev だけ）、報告（[ADR-0069](docs/dev/adr/0069-optuna-tuning.md)） | 共有 |
 
-トップレベルのモジュールは次のとおりです。`src/mlops_factory/canonical.py`（canonical JSON と SHA-256）、`src/mlops_factory/objects.py`（内容で識別する保管）、`src/mlops_factory/paths.py`（project root と `.factory` の配置）、`src/mlops_factory/layout.py`（文書とタスクの場所の定数、層の表）、`src/mlops_factory/composition.py`（adapter を組み立てる唯一の場所）、`src/mlops_factory/pathrules.py`（hook・policy・snapshot が共有する path 照合）、`src/mlops_factory/profiles.py`（資源 profile の値）、`src/mlops_factory/snapshot.py`（ソースの snapshot と digest）、`src/mlops_factory/doctor.py`（`make doctor` の診断。標準ライブラリだけ）、`src/mlops_factory/skops_io.py`（torch を読まずに skops を import する補助）、`src/mlops_factory/spike.py`（初期の CPU の検証）、`_psutil_compat.py`（psutil の互換）。
+トップレベルのモジュールは次のとおりです。`src/mlops_factory/canonical.py`（canonical JSON と SHA-256）、`src/mlops_factory/objects.py`（内容で識別する保管）、`src/mlops_factory/paths.py`（project root と `.factory` の配置）、`src/mlops_factory/layout.py`（文書とタスクの場所の定数、層の表）、`src/mlops_factory/caseids.py`（組み込みの6ケースのidと、予定の`<case>_demo`名・旧名の対応。holdout識別に使う旧名。M20のV13）、`src/mlops_factory/composition.py`（adapter を組み立てる唯一の場所）、`src/mlops_factory/pathrules.py`（hook・policy・snapshot が共有する path 照合）、`src/mlops_factory/profiles.py`（資源 profile の値）、`src/mlops_factory/snapshot.py`（ソースの snapshot と digest）、`src/mlops_factory/doctor.py`（`make doctor` の診断。標準ライブラリだけ）、`src/mlops_factory/skops_io.py`（torch を読まずに skops を import する補助）、`src/mlops_factory/spike.py`（初期の CPU の検証）、`_psutil_compat.py`（psutil の互換）。
 
 ### 3.2 リポジトリ直下
 
