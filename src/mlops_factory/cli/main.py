@@ -576,8 +576,10 @@ def _profile(name: str) -> str:
 
 
 Profile = Annotated[str, typer.Option("--profile", "-p", help="lite | standard | extended")]
+
+
 def _case_option(value: str) -> str:
-    """`--case`: `all`, or a case id in use (`<case>_demo`); an old name is refused with a hint naming the new id (V17, ADR-0086)."""
+    """`--case`: `all`, or a case id in use (`<case>_demo`); an old name is refused with a hint (V17, ADR-0086)."""
     if value == "all":
         return value
     from mlops_factory.caseids import CaseIdError, parse_input
@@ -589,7 +591,9 @@ def _case_option(value: str) -> str:
         raise typer.Exit(EXIT_USAGE) from exc
 
 
-Case = Annotated[str, typer.Option("--case", "-c", help="case id (<case>_demo) or 'all'", callback=_case_option)]
+Case = Annotated[
+    str, typer.Option("--case", "-c", help="case id (<case>_demo) or 'all'", callback=_case_option)
+]
 
 
 @app.command()
