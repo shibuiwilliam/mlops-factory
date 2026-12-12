@@ -221,7 +221,7 @@
 | V13 | case idの対応の一本化（旧名と新名の表。挙動は変えない） | [m20.md](m20.md) | done | D04、G16、Y43 | [V13](../../../tasks/evidence/V13.json) |
 | V14 | 評価器：holdoutの識別を引き継ぎ、人の再固定のcommandを足す | [m20.md](m20.md) | done | V13 | [V14](../../../tasks/evidence/V14.json) |
 | V15 | 新しいcase idの契約と型（contracts/cases/<case>_demo、旧記録の読取り） | [m20.md](m20.md) | done | V14 | [V15](../../../tasks/evidence/V15.json) |
-| V16 | 6ケースのpackage・pipeline・登録を<case>_demoに切り替える | [m20.md](m20.md) | todo | V15 |  |
+| V16 | 6ケースのpackage・pipeline・登録を<case>_demoに切り替える | [m20.md](m20.md) | done | V15 | [V16](../../../tasks/evidence/V16.json) |
 | V17 | CLI・Makefile・コンソールなど利用者の面を新しい名前にする | [m20.md](m20.md) | todo | V16 |  |
 | V18 | 改名の文書と作業ルール（日本語・英語版・CLAUDE.md・AGENTS.md） | [m20.md](m20.md) | todo | V17 |  |
 | T20 | M20の全件回帰検査 | [m20.md](m20.md) | todo | V13、V14、V15、V16、V17、V18 |  |
@@ -245,4 +245,4 @@
 | H23 | 手順書とagent定義の更新、実測の報告 | [m23.md](m23.md) | done | H20、H21、H22 | [H23](../../../tasks/evidence/H23.json) |
 | T23 | M23の全件回帰検査 | [m23.md](m23.md) | done | H18、H19、H20、H21、H22、H23 | [T23](../../../tasks/evidence/T23.json) |
 
-集計：done 223、todo 17
+集計：done 224、todo 16

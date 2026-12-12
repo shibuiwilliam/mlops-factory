@@ -5,7 +5,7 @@ title: 6ケースのpackage・pipeline・登録を<case>_demoに切り替える
 milestone: M20
 depends_on:
 - V15
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -56,4 +56,5 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 旧idの固定候補で受入を行うなら、この taskの前に人が行う
 - 2026-12-11に定義（ADR-0086）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/V16.json
