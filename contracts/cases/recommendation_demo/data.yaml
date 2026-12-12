@@ -1,0 +1,74 @@
+# recommendation_demo: the same values as contracts/cases/recommendation/data.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (recommendation_demo) differ; the old file stays as it is.
+# recommendation / data contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.data/v2
+case: recommendation_demo
+owner:
+  role: data_owner
+  name: local-operator
+assets:
+- online-retail
+rights:
+  license: CC BY 4.0
+  source_url: https://archive.ics.uci.edu/dataset/352/online+retail
+  redistribution: 出典表示が必要
+  personal_data: pseudonymous
+row_id: row_id
+columns:
+- name: row_id
+  dtype: int
+  role: id
+  reason: xlsx行番号から付与
+- name: InvoiceNo
+  dtype: str
+  role: group
+  reason: basket単位。分割で分断しない
+- name: StockCode
+  dtype: str
+  role: feature
+  reason: 商品ID。次basketの正解もこの列
+- name: Description
+  dtype: text
+  role: metadata
+  nullable: true
+  reason: 自由記述（欠損あり）。学習・ログに使わない
+- name: Quantity
+  dtype: int
+  role: feature
+- name: InvoiceDate
+  dtype: datetime
+  role: time
+- name: UnitPrice
+  dtype: float
+  role: feature
+  unit: GBP
+- name: CustomerID
+  dtype: str
+  role: group
+  nullable: true
+  reason: 仮名ID。欠損行は顧客単位の評価から除外して件数を記録
+- name: Country
+  dtype: category
+  role: feature
+label:
+  column: StockCode
+  source: original
+  delay: 購入時点で確定（履歴再生）
+time:
+  event_at: InvoiceDate
+  available_at_rule: 予測時点より前のinvoiceだけを履歴に使う。未来の品揃え・購入は使わない
+  source_timezone: unprovided
+  assumption: 英国の現地時刻と推定されるが未提供。名目時刻をUTCとして扱う再生上の仮定
+split:
+  method: time_ordered
+  group_key: InvoiceNo
+  cutoffs:
+    train_end: '2011-09-01T00:00:00Z'
+    dev_end: '2011-11-01T00:00:00Z'
+    acceptance_end: '2011-12-10T00:00:00Z'
+  notes: invoice単位で期間へ割当て。dev/acceptanceは期間内の顧客ごとの最初のbasketを評価
+retention_days: 30
+known_limits:
+- 取消・数量/単価異常・非商品行・CustomerID欠損の除外件数をD02で記録
+- 履歴の購入は推薦施策の効果ではない（CTRは合成応答器でのみ扱う）

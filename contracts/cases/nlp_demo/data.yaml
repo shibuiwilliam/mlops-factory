@@ -1,0 +1,56 @@
+# nlp_demo: the same values as contracts/cases/nlp/data.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (nlp_demo) differ; the old file stays as it is.
+# nlp / data contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.data/v2
+case: nlp_demo
+owner:
+  role: data_owner
+  name: local-operator
+assets:
+- sms-spam
+rights:
+  license: CC BY 4.0
+  source_url: https://archive.ics.uci.edu/dataset/228/sms+spam+collection
+  redistribution: 出典表示が必要
+  personal_data: possible
+row_id: message_id
+columns:
+- name: message_id
+  dtype: int
+  role: id
+  reason: ファイル行番号
+- name: text
+  dtype: text
+  role: feature
+  reason: 生本文。ログ・metrics・Claudeへ出さない
+- name: dup_group
+  dtype: str
+  role: group
+  reason: 正規化本文の重複群。分割単位
+- name: label
+  dtype: str
+  role: target
+label:
+  column: label
+  positive_value: spam
+  source: original
+  delay: 再生時に遅延開示（F01）
+time:
+  available_at_rule: 時間軸なし。送信者・時刻を推測で補わない
+  source_timezone: unprovided
+  assumption: SMSの送信時刻は提供されていない
+split:
+  method: group_stratified
+  group_key: dup_group
+  fractions:
+    train: 0.6
+    dev: 0.2
+    acceptance: 0.2
+  seed: 20261114
+  notes: 正規化（小文字化・数字の置換・空白/記号の圧縮）後の同文を同一群とする
+retention_days: 30
+known_limits:
+- 電話番号等を含み得る
+- 件数は実ファイルで確定（D02）
+- MiniLMの事前学習へのデータ混入は確認できない

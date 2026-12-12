@@ -1,0 +1,44 @@
+# anomaly_demo: the same values as contracts/cases/anomaly/business.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (anomaly_demo) differ; the old file stays as it is.
+# anomaly / business contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.business/v2
+case: anomaly_demo
+owner:
+  role: business_owner
+  name: local-operator
+decision: 保全レビューへ回す設備読み取り値を選ぶ（候補抽出のみ）
+objective: アラート率の上限内で故障を含む読み取り値を上位に並べる
+target_population: UCI AI4I 2020の合成された設備読み取り値（実在設備ではない）
+current_method: 自動抽出なし（全件を同じ優先度で扱う）
+primary_metric:
+  name: average_precision
+  direction: maximize
+  unit: ratio
+  definition: sklearn.metrics.average_precision_score(Machine failure, anomaly_score)
+secondary_metrics:
+- name: recall_at_alert_rate
+  direction: maximize
+  unit: ratio
+  definition: devで固定したアラート率上限での故障の再現率
+- name: alert_rate
+  direction: minimize
+  unit: ratio
+  definition: 閾値を超えた読み取り値の割合
+loss_assumptions:
+- name: missed_failure_cost
+  value:
+    unknown: true
+    owner: business_owner
+    resolution_task: G01
+    blocks:
+    - approve_release
+    note: 見逃しと誤報の損失比は未合意
+  unit: relative to one false alarm
+  assumption: 業務責任者が確定するまで費用改善の判定に使わない
+non_applicable_uses:
+- 実在設備の保全判断
+- 故障種別の診断
+prohibited_uses:
+- 設備の自動停止・制御
+- 作業者の評価

@@ -8,6 +8,7 @@ schema_version: factory.accepted-pins/v1
 decisions:
   m17: "the user's decision of 2026-12-05: M17 protected-path changes approved as new versions; invalidation of every stage cache accepted"
   m20: "the user's decision of 2026-12-11/12 (ADR-0086): the evaluator identifies a renamed built-in case's holdout by its old name, so the count of used candidates and the cap of 10 carry over; a holdout is re-pinned to the new evaluator by a person (`factory evaluation refreeze`) after an independent recomputation matched; criteria values, caps and thresholds unchanged"
+  m20_contracts: "the user's decision of 2026-12-12 (ADR-0086, V15): the contract versions that take the <case>_demo ids are added as new files, schemas and models next to v1 (contracts/cases/<case>_demo, contracts/schemas/v1/contract.*.v2|v3|v4.schema.json); the v1 files, criteria values, caps, thresholds, budgets and the M5 evidence are unchanged; contracts/registry.py is value code of the forecast and nlp stages and of the anomaly acceptance sandbox, so their stage cache keys, pipeline code digests and the sandbox code snapshot change with it (the same kind of invalidation as m17); the autonomy files of the _demo ids copy the old decisions and grants and are not a new decision and must be re-confirmed by a person (same scope as before, not widened)"
 changes:
   - path: src/mlops_factory/contracts/base.py
     sha256: "96e1dde2a0d65495ce389d64a5ee8367411520d203fe84242a0946e399687a89"
@@ -20,10 +21,10 @@ changes:
     decision: m17
     what: "candidate.v3 (device, execution target, plugin refs)"
   - path: src/mlops_factory/contracts/registry.py
-    sha256: "c86066c898912cc1835333a18fc3f916e398f6e5e3812d66ff05b745c007b73d"
-    task: V08
-    decision: m17
-    what: "reading candidate v1, v2 and v3"
+    sha256: "fe3dba47829738ff70512f9eb369b094a7c0f63d2ba5381a6d775abecbe4d1d9"
+    task: V15
+    decision: m20_contracts
+    what: "reading candidate v1, v2 and v3 (V08); LAZY_MODELS names the seven contract versions that take the <case>_demo ids (business, data, evaluation, deployment, autonomy v2; experiment v3 and v4), whose models live in contracts/demo_contracts.py and are imported on first use; nothing else changed"
   - path: src/mlops_factory/cases/__init__.py
     sha256: "0f835f68f2e69a7a2e6c7cd2524b0682946c22f4828064a2bf0d5a826f20ef22"
     task: V10

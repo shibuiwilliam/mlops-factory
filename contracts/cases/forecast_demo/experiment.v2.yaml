@@ -1,0 +1,78 @@
+# forecast_demo: the same values as contracts/cases/forecast/experiment.v2.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (forecast_demo) differ; the old file stays as it is.
+# forecast / experiment contract v2 (C03, 2026-11-20). Adds a tuning section, the boosted-tree hyperparameters and the XGBoost/LightGBM comparison models to v1;
+# every other value is copied from experiment.yaml (v1, unchanged). Human-owned values are not tunable (ADR-0069).
+schema_version: factory.contract.experiment/v4
+case: forecast_demo
+owner:
+  role: model_operator
+  name: local-operator
+models:
+- id: seasonal-naive
+  family: seasonal_naive_168h
+  role: baseline
+  loader: json
+- id: hgb-lag
+  family: hist_gradient_boosting_regressor_lags
+  role: comparison
+  loader: skops
+- id: xgboost
+  family: xgboost_regressor_native_booster
+  role: comparison
+  loader: xgboost_ubj
+- id: lightgbm
+  family: lightgbm_regressor_native_booster
+  role: comparison
+  loader: lightgbm_text
+allowed_changes:
+- lag・rolling（予測起点より前のみ）と暦特徴
+- HistGradientBoostingのハイパーパラメータ
+- 欠損lag時のbaseline fallback
+- XGBoostのハイパーパラメータ
+- LightGBMのハイパーパラメータ
+forbidden_changes:
+- casual/registeredの利用
+- 予測対象区間の天気・cnt
+- 未来値による補間
+- 受入集合の参照
+allowed_operations:
+- inspect
+- submit_trial
+- get_job
+- cancel_job
+- freeze
+- evaluate
+budgets:
+  lite:
+    max_trials_per_request: 3
+    max_trial_minutes: 10
+    max_request_minutes: 30
+    max_cpu_hours: 0.5
+    max_llm_usd_estimated: 2.0
+  standard:
+    max_trials_per_request: 8
+    max_trial_minutes: 30
+    max_request_minutes: 120
+    max_cpu_hours: 2.0
+    max_llm_usd_estimated: 5.0
+  extended:
+    max_trials_per_request: 12
+    max_trial_minutes: 60
+    max_request_minutes: 240
+    max_cpu_hours: 4.0
+    max_llm_usd_estimated: 10.0
+seeds:
+- 0
+- 1
+- 2
+device: cpu
+tuning:
+  sampler: tpe
+  seed_policy: contract_seeds
+  trial_limit: budgets.max_trials_per_request
+  objective:
+    split: dev_validation
+    metric: mae
+    direction: minimize
+  pruner: none
+  parallelism: 1

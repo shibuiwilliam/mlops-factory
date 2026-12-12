@@ -1,0 +1,72 @@
+# fraud_demo: the same values as contracts/cases/fraud/data.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (fraud_demo) differ; the old file stays as it is.
+# fraud / data contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.data/v2
+case: fraud_demo
+owner:
+  role: data_owner
+  name: local-operator
+assets:
+- fraud-transactions-v1
+rights:
+  license: Apache-2.0（本プロジェクトのコードで生成）
+  source_url: generated://mlops_factory.data.fraud_generator
+  redistribution: 生成器・seed・版から再生成可能。上流のコード・pickle・本文は含まない
+  personal_data: none
+row_id: transaction_id
+columns:
+- name: transaction_id
+  dtype: str
+  role: id
+- name: tx_time
+  dtype: datetime
+  role: time
+- name: customer_id
+  dtype: str
+  role: group
+  reason: 仮名ID。履歴特徴のas-of集計とCI clusterに使う
+- name: terminal_id
+  dtype: str
+  role: group
+  reason: 仮名ID。端末履歴のas-of集計に使う
+- name: amount
+  dtype: float
+  role: feature
+  unit: synthetic currency
+- name: is_fraud
+  dtype: int
+  role: target
+- name: fraud_scenario
+  dtype: category
+  role: forbidden
+  reason: 生成器の潜在状態。入力禁止、評価スライスのみ
+- name: label_available_at
+  dtype: datetime
+  role: label_meta
+  nullable: true
+  reason: ラベル到着時刻（未到着はnull）。履歴特徴は到着済みラベルだけを使う
+- name: label_never_arrives
+  dtype: bool
+  role: label_meta
+  reason: 未到着ラベルの注入。陰性として扱わない
+label:
+  column: is_fraud
+  positive_value: 1
+  source: synthetic_truth
+  delay: 既定7日後に開示。一部は未到着、訂正も注入
+time:
+  event_at: tx_time
+  available_at_rule: 履歴特徴は予測時点より前の取引と label_available_at <= prediction_at のラベルだけを使う
+  source_timezone: UTC
+split:
+  method: time_ordered
+  fractions:
+    train: 0.6
+    dev: 0.2
+    acceptance: 0.2
+  notes: 連続日を時間順に60/20/20。日単位で境界を切る
+retention_days: 30
+known_limits:
+- 人工的な規則で生成したデータであり現実の金融不正の性能を示さない
+- 生成器の版とパラメータはU02開始前に固定し、結果を見て調整しない

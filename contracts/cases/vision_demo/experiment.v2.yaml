@@ -1,0 +1,70 @@
+# vision_demo: the same values as contracts/cases/vision/experiment.v2.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (vision_demo) differ; the old file stays as it is.
+# vision / experiment contract v2 (C03, 2026-11-20). Adds a tuning section to v1;
+# every other value is copied from experiment.yaml (v1, unchanged). Human-owned values are not tunable (ADR-0069).
+schema_version: factory.contract.experiment/v4
+case: vision_demo
+owner:
+  role: model_operator
+  name: local-operator
+models:
+- id: linear-pixels
+  family: logistic_regression_pixels
+  role: baseline
+  loader: skops
+- id: small-cnn
+  family: small_cnn
+  role: comparison
+  loader: safetensors
+- id: mobilenetv3-transfer
+  family: frozen_mobilenetv3_small_head
+  role: comparison
+  loader: safetensors
+allowed_changes:
+- CNN構成・epoch（profile上限内）
+- trainに限定したaugmentation
+- 転移headの学習設定
+forbidden_changes:
+- 公式testでの学習・閾値調整
+- backboneのfine-tune（標準では凍結）
+allowed_operations:
+- inspect
+- submit_trial
+- get_job
+- cancel_job
+- freeze
+- evaluate
+budgets:
+  lite:
+    max_trials_per_request: 3
+    max_trial_minutes: 10
+    max_request_minutes: 30
+    max_cpu_hours: 0.5
+    max_llm_usd_estimated: 2.0
+  standard:
+    max_trials_per_request: 8
+    max_trial_minutes: 30
+    max_request_minutes: 120
+    max_cpu_hours: 2.0
+    max_llm_usd_estimated: 5.0
+  extended:
+    max_trials_per_request: 12
+    max_trial_minutes: 60
+    max_request_minutes: 240
+    max_cpu_hours: 4.0
+    max_llm_usd_estimated: 10.0
+seeds:
+- 0
+- 1
+- 2
+device: cpu_or_mps_separate_trial
+tuning:
+  sampler: tpe
+  seed_policy: contract_seeds
+  trial_limit: budgets.max_trials_per_request
+  objective:
+    split: dev_validation
+    metric: macro_f1
+    direction: maximize
+  pruner: median
+  parallelism: 1

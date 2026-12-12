@@ -1436,7 +1436,9 @@ def test_s1_the_other_vocabularies_are_the_owners() -> None:
     assert set(get_args(em.EvaluationVerdict)) == set(get_args(fields["verdict"].annotation))
     assert set(get_args(em.EvaluationIsolation)) == set(get_args(fields["isolation"].annotation))
     assert set(get_args(em.EvaluationIntakeState)) == {*intake_module.STATES, "other"}
-    assert set(CASES) >= {p.parts[-2] for p in contract_files() if p.parent.name != "history"}
+    # (V15) the contracts of the _demo ids sit next to the old ones, with the same values
+    known = set(CASES) | {f"{c}_demo" for c in CASES}
+    assert known >= {p.parts[-2] for p in contract_files() if p.parent.name != "history"}
 
 
 def test_s1_the_response_models_hold_no_field_the_development_view_withholds() -> None:

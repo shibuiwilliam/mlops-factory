@@ -41,3 +41,28 @@
 ## 検証
 
 [m20.md](../plan/m20.md)の各taskの受入シナリオと、回帰T20（holdoutの累計、v1の固定、6ケースのsmokeを含む）。
+
+## 追記（V15、2026-12-12）：契約の版の分け方
+
+保護path（`contracts/`）の変更は、依頼者が2026-12-12にV15について承認した。v1のfile・評価基準の値・上限・閾値・予算・M5の証拠は変えない。先例はADR-0084（candidate.v3）とC03（experiment.v2）。
+
+### 決定
+
+1. **新しいidは新しい版が受ける**。v1とその仲間（M7のexperiment.v2を含む）は閉じた列挙`CaseId`のまま、`contracts.base`の`CaseId`・`CASES`・各modelは書き換えない。新しい版は`<case>_demo`の6つだけを受ける閉じた列挙`DemoCaseId`を使う（`candidate.v3`は開いたidなので、そのまま`<case>_demo`を受ける。変えない）。
+2. **版の割り当て**。business・data・evaluation・deployment・autonomyはそれぞれ`v2`。experimentは`v2`が既にM7のtuning版なので、v1の形（tuningなし）を`v3`、v2の形（tuningあり）を`v4`とする。file名は旧と同じ（`experiment.yaml`が`v3`、`experiment.v2.yaml`が`v4`、`history/evaluation.v1.yaml`は`evaluation/v2`）。evaluation契約の`version`（中身の改訂番号）はschemaの版とは別で、値は旧と同じ。
+3. **値は継承で同一にする**。新しいmodelは旧modelのsubclassで、`schema_version`とcase欄（autonomyはgrantのscopeの`cases`も）だけを上書きする。規則・上限・既定値は継承するので、新しい契約が旧から離れることはない（field型の上書きは意図的で、`ty`の`incompatible-attribute-override`は各行で抑える）。旧modelのreaderは`type(doc) in models`と`expect`の同一性で版を分けるので、新しい版を読まない（`registry._parse_versions`が「このreaderの版ではない」と拒む）。`isinstance(x, 旧model)`で新しい文書が通る点は、V16で両方を読むreaderを明示して作るときの前提とする。
+4. **旧idを新しい版に渡すと、新しいidを示して拒む**（`DemoCaseId`の前処理）。新しいidをv1に渡すと、v1の列挙が拒む。`anomaly_demo_demo`・大文字小文字違い・path区切り・未知のidは、どの版も拒む（trimやcase foldingはしない）。
+5. **登録は遅延**。新しいmodelは`contracts/demo_contracts.py`に置き、`registry.LAZY_MODELS`に7つの版を名前で書く。registryのimportはこのmoduleを読み込まない（stageのprocessが読むcodeを増やさず、読込検査を変えないため。ただし`contracts/registry.py`自体はforecastとnlpの値のcode（`_SHARED_SCORING`など）とanomalyの受入のsandboxの`CODE_FILES`に入っているので、その中身を変えるとforecastとnlpのstage cacheの鍵・`pipeline_code_digest`とsandboxのcode snapshotは変わる。M17（`m17`）が受け入れたのと同じ種類の無効化で、固定済みの候補はADR-0086の「影響」のとおり使えなくなる）。layer検査（`test_p02_layer_boundaries.py`）の宣言に`mlops_factory.contracts.demo_contracts`を足す。
+6. **契約fileは新しい場所に足す**。`contracts/cases/<case>_demo/`（6つ、各7file、anomalyだけ`history/`の1file）とschema 7file（`contracts/schemas/v1/contract.<kind>.v<N>.schema.json`）。生成は旧fileの文面から`schema_version`・`case`・autonomyのscopeの`cases`だけを置き換え、comment・値は変えない。**autonomyの`value_ref`は書き換えない**：それは人が決めた時点の旧file・旧digestを指す記録であり、新しいfileを人が決めたと主張しないため。grantの`id`も変えない（case idではない）。**注意：新しいautonomyのfileは、旧fileの`status`・`decided_by`・agentのgrant（`edit_source`・`egress`など）を値として写している**。今は`expect=AutonomyContract`のreaderが新しい版を拒むので、どこも読まない（guardは閉じる側に倒れる）。V16の切替で読むようになると、`<case>_demo`でも同じ権限と決定が有効になるため、**人が`<case>_demo`のautonomyを確かめ直す**（人の決定で、切替の後も残る未了の項目。写しの値を人が決めたとは主張しない。権限は旧idのときと同じ範囲で、広げていない）。
+7. **固定の記録**。byte固定のfileで変えたのは`contracts/registry.py`だけで、`contracts/pins/accepted-changes.yaml`の既存の項目の`sha256`・`task`・`what`を更新する（表はpathで一意）。ほかの項目は変えない。`base.py`・`contracts.py`・`manifests.py`は変えない。`experiment_diff.py`（固定ではない）は、`<case>_demo`を旧名の規則で判定するよう、読み取りだけの対応づけを足した（旧idの結果は変えない）。
+8. **旧い記録**。候補・台帳・lineageの旧idの記録は書き換えず、`caseids`の表で読むときに新しいcaseへ対応づける（`contracts.demo_contracts.record_case`）。台帳のcase欄は文字列で、旧id・新idのどちらも入る。
+
+### V16が切り替えるもの
+
+`caseids.ACTIVE_NAMING`を`demo`にすると同時に、(a) `contracts.base.CASES`・`CaseId`を検査（`test_v13_case_ids.py`）の対象としてどうするか（v1の`CaseId`は旧idのまま残し、有効なidの一覧は`demo_contracts.DEMO_CASES`を読む）、(b) 新規のcontract読込を`contracts/cases/<id>_demo`と新しい版のreaderにする、(c) experiment_diffの許可表（`ALLOWED_ADDED_CHANGES`など）の鍵を旧名のままにしているので、そのreaderが新旧どちらの名でも同じ規則を使うことを確かめる、(d) autonomyの`value_ref`（`pipelines/nlp/params.yaml`のregexなど旧pathを読むcode）の扱い、(e) 旧idの記録を読む箇所は`record_case`を通す。
+
+### 限界
+
+- `candidate.v3`は開いたidなので、`fraud_demo_demo`のような形の名前も形としては受ける（予約語と形だけが制限）。契約の版は6つの閉じた列挙。
+- 新しい契約のdigestは旧と異なる（版とidが中身に入る）。旧digestを引用している記録（候補の`contracts`欄、評価報告の`evaluation_contract`）は旧fileを指し続ける。
+- `isinstance`による版の区別は使えない（subclassのため）。

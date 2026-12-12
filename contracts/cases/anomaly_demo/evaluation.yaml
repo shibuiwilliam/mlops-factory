@@ -1,0 +1,48 @@
+# anomaly_demo: the same values as contracts/cases/anomaly/evaluation.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (anomaly_demo) differ; the old file stays as it is.
+# anomaly / evaluation contract. v1 (C02, 2026-11-14) had every threshold pending; it is kept in
+# history/evaluation.v1.yaml (sha256:3a6d28db49fa14650c39311fc15b3c530a47917961f5e6b9d571e6a8864161a6).
+# v2 (2026-11-15): thresholds decided by the evaluation_owner (local-operator) from the dev-only
+# draft .factory/reports/evaluation/anomaly/threshold-proposal-v1.json (baseline dev AP 0.160,
+# 95% CI 0.098-0.239, n=2000; dev failure rate 3.4%), before any acceptance evaluation was run.
+# Contracts are protected paths for the agent; changes create a new version.
+schema_version: factory.contract.evaluation/v2
+case: anomaly_demo
+owner:
+  role: evaluation_owner
+  name: local-operator
+version: 2
+primary_metric:
+  name: average_precision
+  direction: maximize
+  unit: ratio
+  definition: sklearn.metrics.average_precision_score
+secondary_metrics:
+- name: recall_at_alert_rate
+  direction: maximize
+  unit: ratio
+  definition: devで固定したアラート率上限での再現率（受入では候補に凍結した閾値を使う。ADR-0022）
+# 更新候補：差のCI下限 > +0.037 で改善、差のCI上限 < -0.037 で悪化（devのbaseline APのbootstrap SE 1個分）
+min_improvement: 0.037
+non_inferiority_margin: 0.037
+# 初回baseline：受入APのCI下限 >= 0.05（devの故障率3.4%の約1.5倍。ほぼ無作為なscorerを拒否する）
+absolute_floor: 0.05
+# 設備種別のsliceはdevで小さすぎる（故障 L 46・M 17・H 5 < 50）ため報告のみ（required: false、marginなし）。
+# 推定値は報告し判定には使わない。十分な件数の独立データを得たら新しい版で再検討する
+slices:
+- name: type_l
+  definition: Type == 'L'
+  required: false
+- name: type_m
+  definition: Type == 'M'
+  required: false
+- name: type_h
+  definition: Type == 'H'
+  required: false
+min_samples:
+  positives: 50
+  negatives: 50
+ci:
+  method: paired_bootstrap
+max_candidates_per_request: 2
+max_candidates_per_holdout: 10

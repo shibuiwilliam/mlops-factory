@@ -1,0 +1,32 @@
+# vision_demo: the same values as contracts/cases/vision/business.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (vision_demo) differ; the old file stays as it is.
+# vision / business contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.business/v2
+case: vision_demo
+owner:
+  role: business_owner
+  name: local-operator
+decision: 衣料画像を10クラスへ分類する
+objective: 画素の線形分類よりmacro-F1を高める
+target_population: Fashion-MNIST（Zalando商品画像、28x28グレースケール）
+current_method: 画素の線形分類
+primary_metric:
+  name: macro_f1
+  direction: maximize
+  unit: ratio
+  definition: sklearn.metrics.f1_score(average='macro')
+secondary_metrics:
+- name: accuracy
+  direction: maximize
+  unit: ratio
+  definition: accuracy
+- name: per_class_recall
+  direction: maximize
+  unit: ratio
+  definition: クラス別recall
+loss_assumptions: []
+non_applicable_uses:
+- 実在商品の検品・出品判断
+prohibited_uses:
+- 人物・個人の識別

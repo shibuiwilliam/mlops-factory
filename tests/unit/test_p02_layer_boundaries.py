@@ -370,6 +370,7 @@ OPAQUE_IMPORTS: tuple[tuple[str, tuple[str, ...], str], ...] = (
             "mlops_factory.abtest.plan",
             "mlops_factory.abtest.report",
             "mlops_factory.abtest.online",
+            "mlops_factory.contracts.demo_contracts",
         ),
         "`model_for` imports the model of a lazy schema version (LAZY_MODELS) on first use",
     ),

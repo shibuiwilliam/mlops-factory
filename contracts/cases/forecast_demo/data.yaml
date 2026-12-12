@@ -1,0 +1,108 @@
+# forecast_demo: the same values as contracts/cases/forecast/data.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (forecast_demo) differ; the old file stays as it is.
+# forecast / data contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.data/v2
+case: forecast_demo
+owner:
+  role: data_owner
+  name: local-operator
+assets:
+- bike-sharing
+rights:
+  license: CC BY 4.0
+  source_url: https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset
+  redistribution: 出典表示が必要
+  personal_data: none
+row_id: instant
+columns:
+- name: instant
+  dtype: int
+  role: id
+- name: dteday
+  dtype: str
+  role: time
+- name: hr
+  dtype: int
+  role: time
+- name: season
+  dtype: int
+  role: feature
+  reason: 既知の暦
+- name: yr
+  dtype: int
+  role: feature
+  reason: 既知の暦
+- name: mnth
+  dtype: int
+  role: feature
+  reason: 既知の暦
+- name: holiday
+  dtype: int
+  role: feature
+  reason: 既知の暦
+- name: weekday
+  dtype: int
+  role: feature
+  reason: 既知の暦
+- name: workingday
+  dtype: int
+  role: feature
+  reason: 既知の暦
+- name: weathersit
+  dtype: int
+  role: feature
+  available_after: 1h
+  reason: 予測対象区間の値は未来情報。lag>=1hの過去観測だけを使う
+- name: temp
+  dtype: float
+  role: feature
+  available_after: 1h
+  reason: 予測対象区間の値は未来情報。lag>=1hの過去観測だけを使う
+- name: atemp
+  dtype: float
+  role: feature
+  available_after: 1h
+  reason: 予測対象区間の値は未来情報。lag>=1hの過去観測だけを使う
+- name: hum
+  dtype: float
+  role: feature
+  available_after: 1h
+  reason: 予測対象区間の値は未来情報。lag>=1hの過去観測だけを使う
+- name: windspeed
+  dtype: float
+  role: feature
+  available_after: 1h
+  reason: 予測対象区間の値は未来情報。lag>=1hの過去観測だけを使う
+- name: casual
+  dtype: int
+  role: forbidden
+  reason: cntの内訳（casual+registered=cnt）。同時刻の値は漏洩
+- name: registered
+  dtype: int
+  role: forbidden
+  reason: cntの内訳。同時刻の値は漏洩
+- name: cnt
+  dtype: int
+  role: target
+  available_after: 1h
+label:
+  column: cnt
+  source: original
+  delay: '[t,t+1h)の需要はt+1hに確定する（再生上の仮定）'
+time:
+  event_at: dteday+hr（集計区間の開始）
+  available_at_rule: 予測起点tでは[t-1h,t)以前のcntと天気だけが利用可能。暦は未来も利用可
+  source_timezone: unprovided
+  assumption: Washington D.C.の現地時刻と推定されるが未提供。DST変換をせず名目時刻をUTCとして扱う再生上の仮定
+split:
+  method: time_ordered
+  cutoffs:
+    train_end: '2012-05-01T00:00:00Z'
+    dev_end: '2012-09-01T00:00:00Z'
+    acceptance_end: '2013-01-01T00:00:00Z'
+  notes: 境界ではhorizon(1h)を跨ぐtargetをpurge。等間隔の時間軸へalignし欠落targetは評価不能としてcoverageへ計上
+retention_days: 30
+known_limits:
+- 欠測時間がある（D02で件数確定）
+- 天気の過去観測も集計値であり到着遅延は復元できない

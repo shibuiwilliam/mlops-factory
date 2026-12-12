@@ -1,0 +1,259 @@
+{
+  "$defs": {
+    "ExperimentBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_cpu_hours": {
+          "minimum": 0,
+          "title": "Max Cpu Hours",
+          "type": "number"
+        },
+        "max_llm_usd_estimated": {
+          "minimum": 0,
+          "title": "Max Llm Usd Estimated",
+          "type": "number"
+        },
+        "max_request_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Max Request Minutes",
+          "type": "number"
+        },
+        "max_trial_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Max Trial Minutes",
+          "type": "number"
+        },
+        "max_trials_per_request": {
+          "exclusiveMinimum": 0,
+          "title": "Max Trials Per Request",
+          "type": "integer"
+        },
+        "stagnation_limit": {
+          "default": 3,
+          "exclusiveMinimum": 0,
+          "title": "Stagnation Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_trials_per_request",
+        "max_trial_minutes",
+        "max_request_minutes",
+        "max_cpu_hours",
+        "max_llm_usd_estimated"
+      ],
+      "title": "ExperimentBudget",
+      "type": "object"
+    },
+    "ModelSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Family",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "loader": {
+          "enum": [
+            "skops",
+            "safetensors",
+            "npz",
+            "json"
+          ],
+          "title": "Loader",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "baseline",
+            "comparison"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "family",
+        "role",
+        "loader"
+      ],
+      "title": "ModelSpec",
+      "type": "object"
+    },
+    "Operation": {
+      "description": "The closed set of operations. There is no free-form command operation.",
+      "enum": [
+        "inspect",
+        "fetch",
+        "submit_trial",
+        "get_job",
+        "cancel_job",
+        "freeze",
+        "evaluate",
+        "approve_release",
+        "revoke_permit",
+        "deploy",
+        "rollback",
+        "submit_batch",
+        "append_feedback",
+        "review",
+        "delete_data",
+        "stop",
+        "change_budget",
+        "change_contract",
+        "change_evaluator",
+        "edit_source",
+        "egress"
+      ],
+      "title": "Operation",
+      "type": "string"
+    },
+    "Owner": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "role",
+        "name"
+      ],
+      "title": "Owner",
+      "type": "object"
+    },
+    "Role": {
+      "enum": [
+        "business_owner",
+        "data_owner",
+        "model_operator",
+        "factory_admin",
+        "reviewer",
+        "evaluation_owner",
+        "agent",
+        "service"
+      ],
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.contract.experiment/v3.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The shape of experiment.v1 (no tuning section) for a demo case.",
+  "properties": {
+    "allowed_changes": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Allowed Changes",
+      "type": "array"
+    },
+    "allowed_operations": {
+      "items": {
+        "$ref": "#/$defs/Operation"
+      },
+      "minItems": 1,
+      "title": "Allowed Operations",
+      "type": "array"
+    },
+    "budgets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ExperimentBudget"
+      },
+      "propertyNames": {
+        "enum": [
+          "lite",
+          "standard",
+          "extended"
+        ]
+      },
+      "title": "Budgets",
+      "type": "object"
+    },
+    "case": {
+      "enum": [
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "device": {
+      "default": "cpu",
+      "enum": [
+        "cpu",
+        "cpu_or_mps_separate_trial"
+      ],
+      "title": "Device",
+      "type": "string"
+    },
+    "forbidden_changes": {
+      "default": [],
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Forbidden Changes",
+      "type": "array"
+    },
+    "models": {
+      "items": {
+        "$ref": "#/$defs/ModelSpec"
+      },
+      "minItems": 2,
+      "title": "Models",
+      "type": "array"
+    },
+    "owner": {
+      "$ref": "#/$defs/Owner"
+    },
+    "schema_version": {
+      "const": "factory.contract.experiment/v3",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seeds": {
+      "items": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "minItems": 1,
+      "title": "Seeds",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "case",
+    "owner",
+    "models",
+    "allowed_changes",
+    "allowed_operations",
+    "budgets",
+    "seeds"
+  ],
+  "title": "ExperimentContractV3",
+  "type": "object"
+}

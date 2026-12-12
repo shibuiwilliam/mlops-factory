@@ -1,0 +1,116 @@
+# anomaly_demo: the same values as contracts/cases/anomaly/autonomy.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (anomaly_demo) differ; the old file stays as it is.
+# NOTE: `status`, `decided_by` and the grants are COPIES of the old file's values, not a new decision by a person;
+# a person must re-confirm this file (same scope as the old one, not widened).
+# A value_ref cites the decision as it was made (the old files and the digests the person decided);
+# it is a record, not a locator, and is not rewritten.
+# anomaly / autonomy contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.autonomy/v2
+case: anomaly_demo
+owner:
+  role: factory_admin
+  name: local-operator
+standing_grants:
+- id: anomaly-agent-dev
+  actor_role: agent
+  operations:
+  - inspect
+  - fetch
+  - submit_trial
+  - get_job
+  - cancel_job
+  - freeze
+  - evaluate
+  - submit_batch
+  - edit_source
+  - egress
+  scope:
+    paths:
+    - src/**
+    - tests/**
+    - pipelines/**
+    - docs/**
+    - tasks/**
+    - fixtures/**
+    - scripts/**
+    - assets/**
+    - Makefile
+    - pyproject.toml
+    - uv.lock
+    - README.md
+    domains: &id001
+    - archive.ics.uci.edu
+    - fashion-mnist.s3-website.eu-central-1.amazonaws.com
+    - huggingface.co
+    cases:
+    - anomaly_demo
+  granted_by: factory_admin
+  granted_at: '2026-11-14T00:00:00Z'
+  expires_at: '2027-02-14T00:00:00Z'
+  requires_budget: true
+- id: anomaly-service-ops
+  actor_role: service
+  operations:
+  - get_job
+  - cancel_job
+  - deploy
+  - rollback
+  - submit_batch
+  - append_feedback
+  - stop
+  scope:
+    cases:
+    - anomaly_demo
+  granted_by: factory_admin
+  granted_at: '2026-11-14T00:00:00Z'
+  expires_at: '2027-02-14T00:00:00Z'
+  requires_budget: false
+human_decisions:
+- item: loss-assumptions
+  description: 損失・費用の仮定を確定する
+  owner_role: business_owner
+  status: pending
+- item: data-rights
+  description: 資産台帳のlicense・利用条件を確認する（未確認のlicenseを安全と断定しない）
+  owner_role: data_owner
+  status: pending
+- item: evaluation-thresholds
+  description: G01でdevから閾値を確定する（v2：floor 0.05、改善幅・非劣性幅 0.037、設備種別sliceは報告のみ）
+  owner_role: evaluation_owner
+  status: decided
+  decided_by: local-operator
+  decided_at: '2026-11-15T00:08:27Z'
+  value_ref: contracts/cases/anomaly/evaluation.yaml@v2 sha256:c107b6bf4f1d589a1b888c9baf275cea538bfca356bf75b4369daf7f5427a3f2
+    (draft sha256:9af4adc04cde1821cfef00412c6860b12991057bb14573d34dbfaa5a450c78ec)
+- item: alert-rate-cap
+  description: 保全レビューへ回すアラート率の上限（devで閾値を選ぶ制約）を5%とする
+  owner_role: business_owner
+  status: decided
+  decided_by: local-operator
+  decided_at: '2026-11-15T00:08:27Z'
+  value_ref: pipelines/anomaly/params.yaml train.alert_rate_cap=0.05
+- item: release-permits
+  description: 候補ごとの配備許可（digest・期限付き）
+  owner_role: model_operator
+  status: pending
+pre_authorized:
+- stop
+- rollback
+allowed_egress_domains: *id001
+protected_paths:
+- contracts/**
+- src/mlops_factory/evaluation/**
+- src/mlops_factory/policy/**
+- src/mlops_factory/harness/**
+- src/mlops_factory/control/**
+- .claude/**
+- tasks/*.yaml
+- tasks/evidence/**
+- assets/audit-exceptions.yaml
+stop_conditions:
+- 予算・時間の上限到達
+- kill switch
+- 同一失敗2回
+- 保護版digestの変更
+- unknown値による操作のblock

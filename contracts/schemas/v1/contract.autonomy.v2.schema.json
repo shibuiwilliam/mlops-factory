@@ -1,0 +1,341 @@
+{
+  "$defs": {
+    "GrantV2": {
+      "additionalProperties": false,
+      "properties": {
+        "actor_role": {
+          "$ref": "#/$defs/Role"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires At"
+        },
+        "granted_at": {
+          "format": "date-time",
+          "title": "Granted At",
+          "type": "string"
+        },
+        "granted_by": {
+          "$ref": "#/$defs/Role"
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "minItems": 1,
+          "title": "Operations",
+          "type": "array"
+        },
+        "requires_budget": {
+          "default": true,
+          "title": "Requires Budget",
+          "type": "boolean"
+        },
+        "scope": {
+          "$ref": "#/$defs/ScopeV2",
+          "default": {
+            "cases": [],
+            "domains": [],
+            "paths": []
+          }
+        }
+      },
+      "required": [
+        "id",
+        "actor_role",
+        "operations",
+        "granted_by",
+        "granted_at"
+      ],
+      "title": "GrantV2",
+      "type": "object"
+    },
+    "HumanDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "decided_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decided At"
+        },
+        "decided_by": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decided By"
+        },
+        "description": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "item": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Item",
+          "type": "string"
+        },
+        "owner_role": {
+          "$ref": "#/$defs/Role"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "decided"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "value_ref": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value Ref"
+        }
+      },
+      "required": [
+        "item",
+        "description",
+        "owner_role",
+        "status"
+      ],
+      "title": "HumanDecision",
+      "type": "object"
+    },
+    "Operation": {
+      "description": "The closed set of operations. There is no free-form command operation.",
+      "enum": [
+        "inspect",
+        "fetch",
+        "submit_trial",
+        "get_job",
+        "cancel_job",
+        "freeze",
+        "evaluate",
+        "approve_release",
+        "revoke_permit",
+        "deploy",
+        "rollback",
+        "submit_batch",
+        "append_feedback",
+        "review",
+        "delete_data",
+        "stop",
+        "change_budget",
+        "change_contract",
+        "change_evaluator",
+        "edit_source",
+        "egress"
+      ],
+      "title": "Operation",
+      "type": "string"
+    },
+    "Owner": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "role",
+        "name"
+      ],
+      "title": "Owner",
+      "type": "object"
+    },
+    "Role": {
+      "enum": [
+        "business_owner",
+        "data_owner",
+        "model_operator",
+        "factory_admin",
+        "reviewer",
+        "evaluation_owner",
+        "agent",
+        "service"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "ScopeV2": {
+      "additionalProperties": false,
+      "properties": {
+        "cases": {
+          "default": [],
+          "items": {
+            "enum": [
+              "anomaly_demo",
+              "fraud_demo",
+              "forecast_demo",
+              "recommendation_demo",
+              "vision_demo",
+              "nlp_demo"
+            ],
+            "type": "string"
+          },
+          "title": "Cases",
+          "type": "array"
+        },
+        "domains": {
+          "default": [],
+          "items": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Domains",
+          "type": "array"
+        },
+        "paths": {
+          "default": [],
+          "items": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        }
+      },
+      "title": "ScopeV2",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.contract.autonomy/v2.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "allowed_egress_domains": {
+      "default": [],
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Allowed Egress Domains",
+      "type": "array"
+    },
+    "case": {
+      "enum": [
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "human_decisions": {
+      "items": {
+        "$ref": "#/$defs/HumanDecision"
+      },
+      "title": "Human Decisions",
+      "type": "array"
+    },
+    "owner": {
+      "$ref": "#/$defs/Owner"
+    },
+    "pre_authorized": {
+      "default": [
+        "stop",
+        "rollback"
+      ],
+      "items": {
+        "enum": [
+          "stop",
+          "rollback"
+        ],
+        "type": "string"
+      },
+      "title": "Pre Authorized",
+      "type": "array"
+    },
+    "protected_paths": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Protected Paths",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "factory.contract.autonomy/v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "standing_grants": {
+      "items": {
+        "$ref": "#/$defs/GrantV2"
+      },
+      "title": "Standing Grants",
+      "type": "array"
+    },
+    "stop_conditions": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Stop Conditions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "case",
+    "owner",
+    "standing_grants",
+    "human_decisions",
+    "stop_conditions"
+  ],
+  "title": "AutonomyContractV2",
+  "type": "object"
+}

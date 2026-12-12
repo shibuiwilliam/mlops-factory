@@ -74,7 +74,9 @@ def test_the_contract_enum_and_directories_on_disk_are_all_known() -> None:
     for label, d in dirs.items():
         found = {p.name for p in d.iterdir() if p.is_dir() and not p.name.startswith(("_", "."))}
         assert found, label
-        assert found == set(OLD), (label, found ^ set(OLD))  # nothing unknown, nothing missing
+        # (V15) contracts/cases also holds the contracts of the _demo ids, as new files next to the old ones
+        expected = set(OLD) | set(NEW) if label == "contracts/cases" else set(OLD)
+        assert found == expected, (label, found ^ expected)  # nothing unknown, nothing missing
         assert found <= caseids.all_known_names()
 
 

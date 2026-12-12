@@ -1,0 +1,44 @@
+# fraud_demo: the same values as contracts/cases/fraud/business.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (fraud_demo) differ; the old file stays as it is.
+# fraud / business contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.business/v2
+case: fraud_demo
+owner:
+  role: business_owner
+  name: local-operator
+decision: 日次レビュー容量の範囲で要確認とする取引を選ぶ
+objective: レビュー上限内で合成fraudの検出を増やす
+target_population: fraud-transactions-v1（本プロジェクトの独自合成取引）
+current_method: 金額ルール（高額取引を要確認にする）
+primary_metric:
+  name: average_precision
+  direction: maximize
+  unit: ratio
+  definition: sklearn.metrics.average_precision_score(is_fraud, fraud_score)
+secondary_metrics:
+- name: recall_at_daily_review_cap
+  direction: maximize
+  unit: ratio
+  definition: devで固定した日次レビュー件数上限内の再現率
+- name: assumed_loss
+  direction: minimize
+  unit: relative loss units
+  definition: 仮定した見逃し/誤検知単価による損失
+loss_assumptions:
+- name: missed_fraud_cost
+  value:
+    unknown: true
+    owner: business_owner
+    resolution_task: G01
+    blocks:
+    - approve_release
+    note: 合成の損失単価は業務責任者が仮定として確定する
+  unit: relative to one review
+  assumption: 合成データ上の仮定であり実際の金融損失ではない
+non_applicable_uses:
+- 実在の銀行取引
+- 実在顧客のリスク評価
+prohibited_uses:
+- 取引の自動拒否
+- 個人への処分・通報

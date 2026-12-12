@@ -216,6 +216,15 @@ def _check_added_model(
     return out
 
 
+def _rule_case(case: str) -> str:
+    """The name the per-case rules above are written for: a demo id (V15) is judged by the rules of the
+    case it renames, so the same allowlists and the iterative-model rule apply under either name."""
+    # imported here: the stage processes import this module and must not load another module for it
+    from mlops_factory import caseids
+
+    return caseids.legacy_name(case) if case in caseids.all_known_names() else case
+
+
 def diff_experiment(
     v1: FactoryModel, v2: FactoryModel, evaluation: EvaluationContract | None = None
 ) -> ExperimentDiff:
@@ -223,7 +232,7 @@ def diff_experiment(
     section is checked against it too (`tuning_problems`)."""
     a = v1.model_dump(mode="json")
     b = v2.model_dump(mode="json")
-    case = str(b.get("case"))
+    case = _rule_case(str(b.get("case")))
     changes = diff_values(a, b)
     v1_len = len(a.get("allowed_changes", []))
     v1_models = a.get("models", [])
@@ -270,7 +279,7 @@ def tuning_problems(v2: ExperimentContractV2, evaluation: EvaluationContract | N
         problems.append("objective.split must be 'dev_validation'")
     if t.parallelism != 1:
         problems.append("parallelism must be 1")
-    if t.pruner != "none" and v2.case != "vision":
+    if t.pruner != "none" and _rule_case(v2.case) != "vision":
         problems.append(f"pruner {t.pruner!r} is only for iterative models (vision)")
     if evaluation is not None:
         if evaluation.case != v2.case:

@@ -274,6 +274,25 @@ def test_only_v2_files_may_be_added_next_to_v1() -> None:
         f"contracts/schemas/v1/{n}.schema.json"
         for n in ("candidate.v2", "trial.v2", "contract.experiment.v2", "pipeline.spec.v1", "candidate.v3")
     }
+    # (V15, ADR-0086) the _demo contracts (new files) and the schemas of the versions that take them
+    allowed |= {
+        str(p.relative_to(ROOT))
+        for c in CASES
+        for p in (ROOT / "contracts" / "cases" / f"{c}_demo").rglob("*")
+        if p.is_file()
+    }
+    allowed |= {
+        f"contracts/schemas/v1/contract.{n}.schema.json"
+        for n in (
+            "business.v2",
+            "data.v2",
+            "evaluation.v2",
+            "deployment.v2",
+            "autonomy.v2",
+            "experiment.v3",
+            "experiment.v4",
+        )
+    }
     assert added <= allowed, sorted(added - allowed)
 
 

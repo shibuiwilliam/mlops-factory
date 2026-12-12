@@ -112,6 +112,15 @@ LAZY_MODELS: dict[str, str] = {
     "factory.abtest.report/v1": "mlops_factory.abtest.report:ABReport",
     # the online experiment document the router reads next to the route (S09, ADR-0053)
     "factory.runtime.experiment/v1": "mlops_factory.abtest.online:ExperimentDoc",
+    # the contract versions that take the `<case>_demo` ids (V15, ADR-0086); v1 and the M7 experiment v2
+    # keep the old ids and are unchanged. See `contracts.demo_contracts`.
+    "factory.contract.business/v2": "mlops_factory.contracts.demo_contracts:BusinessContractV2",
+    "factory.contract.data/v2": "mlops_factory.contracts.demo_contracts:DataContractV2",
+    "factory.contract.evaluation/v2": "mlops_factory.contracts.demo_contracts:EvaluationContractV2",
+    "factory.contract.deployment/v2": "mlops_factory.contracts.demo_contracts:DeploymentContractV2",
+    "factory.contract.autonomy/v2": "mlops_factory.contracts.demo_contracts:AutonomyContractV2",
+    "factory.contract.experiment/v3": "mlops_factory.contracts.demo_contracts:ExperimentContractV3",
+    "factory.contract.experiment/v4": "mlops_factory.contracts.demo_contracts:ExperimentContractV4",
 }
 
 

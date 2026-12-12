@@ -1,0 +1,344 @@
+{
+  "$defs": {
+    "ExperimentBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_cpu_hours": {
+          "minimum": 0,
+          "title": "Max Cpu Hours",
+          "type": "number"
+        },
+        "max_llm_usd_estimated": {
+          "minimum": 0,
+          "title": "Max Llm Usd Estimated",
+          "type": "number"
+        },
+        "max_request_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Max Request Minutes",
+          "type": "number"
+        },
+        "max_trial_minutes": {
+          "exclusiveMinimum": 0,
+          "title": "Max Trial Minutes",
+          "type": "number"
+        },
+        "max_trials_per_request": {
+          "exclusiveMinimum": 0,
+          "title": "Max Trials Per Request",
+          "type": "integer"
+        },
+        "stagnation_limit": {
+          "default": 3,
+          "exclusiveMinimum": 0,
+          "title": "Stagnation Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_trials_per_request",
+        "max_trial_minutes",
+        "max_request_minutes",
+        "max_cpu_hours",
+        "max_llm_usd_estimated"
+      ],
+      "title": "ExperimentBudget",
+      "type": "object"
+    },
+    "ModelSpecV2": {
+      "additionalProperties": false,
+      "description": "ModelSpec plus the native booster loaders (XGBoost UBJSON, LightGBM text; never pickle).\nA booster is a comparison model: it cannot be the baseline.",
+      "properties": {
+        "family": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Family",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "loader": {
+          "enum": [
+            "skops",
+            "safetensors",
+            "npz",
+            "json",
+            "xgboost_ubj",
+            "lightgbm_text"
+          ],
+          "title": "Loader",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "baseline",
+            "comparison"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "family",
+        "role",
+        "loader"
+      ],
+      "title": "ModelSpecV2",
+      "type": "object"
+    },
+    "Operation": {
+      "description": "The closed set of operations. There is no free-form command operation.",
+      "enum": [
+        "inspect",
+        "fetch",
+        "submit_trial",
+        "get_job",
+        "cancel_job",
+        "freeze",
+        "evaluate",
+        "approve_release",
+        "revoke_permit",
+        "deploy",
+        "rollback",
+        "submit_batch",
+        "append_feedback",
+        "review",
+        "delete_data",
+        "stop",
+        "change_budget",
+        "change_contract",
+        "change_evaluator",
+        "edit_source",
+        "egress"
+      ],
+      "title": "Operation",
+      "type": "string"
+    },
+    "Owner": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "role",
+        "name"
+      ],
+      "title": "Owner",
+      "type": "object"
+    },
+    "Role": {
+      "enum": [
+        "business_owner",
+        "data_owner",
+        "model_operator",
+        "factory_admin",
+        "reviewer",
+        "evaluation_owner",
+        "agent",
+        "service"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "TuningObjective": {
+      "additionalProperties": false,
+      "description": "What a parameter search optimizes: the primary metric of the evaluation contract, computed on\nthe dev validation split. The acceptance split is not a choice: there is no field for it.",
+      "properties": {
+        "direction": {
+          "enum": [
+            "maximize",
+            "minimize"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "metric": {
+          "pattern": "^[a-z0-9][a-z0-9_.:\\-]{0,127}$",
+          "title": "Metric",
+          "type": "string"
+        },
+        "split": {
+          "const": "dev_validation",
+          "title": "Split",
+          "type": "string"
+        }
+      },
+      "required": [
+        "split",
+        "metric",
+        "direction"
+      ],
+      "title": "TuningObjective",
+      "type": "object"
+    },
+    "TuningSpec": {
+      "additionalProperties": false,
+      "description": "The `tuning` section of experiment.v2 (ADR-0069). It names no number of its own: the seeds are\nthe contract's `seeds`, and the trial limit is the profile's `max_trials_per_request`.",
+      "properties": {
+        "objective": {
+          "$ref": "#/$defs/TuningObjective"
+        },
+        "parallelism": {
+          "const": 1,
+          "default": 1,
+          "title": "Parallelism",
+          "type": "integer"
+        },
+        "pruner": {
+          "enum": [
+            "none",
+            "median"
+          ],
+          "title": "Pruner",
+          "type": "string"
+        },
+        "sampler": {
+          "const": "tpe",
+          "title": "Sampler",
+          "type": "string"
+        },
+        "seed_policy": {
+          "const": "contract_seeds",
+          "title": "Seed Policy",
+          "type": "string"
+        },
+        "trial_limit": {
+          "const": "budgets.max_trials_per_request",
+          "title": "Trial Limit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sampler",
+        "seed_policy",
+        "trial_limit",
+        "objective",
+        "pruner"
+      ],
+      "title": "TuningSpec",
+      "type": "object"
+    }
+  },
+  "$id": "https://mlops-factory.local/schemas/factory.contract.experiment/v4.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The shape of experiment.v2 (tuning section, booster models) for a demo case.",
+  "properties": {
+    "allowed_changes": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Allowed Changes",
+      "type": "array"
+    },
+    "allowed_operations": {
+      "items": {
+        "$ref": "#/$defs/Operation"
+      },
+      "minItems": 1,
+      "title": "Allowed Operations",
+      "type": "array"
+    },
+    "budgets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ExperimentBudget"
+      },
+      "propertyNames": {
+        "enum": [
+          "lite",
+          "standard",
+          "extended"
+        ]
+      },
+      "title": "Budgets",
+      "type": "object"
+    },
+    "case": {
+      "enum": [
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo"
+      ],
+      "title": "Case",
+      "type": "string"
+    },
+    "device": {
+      "default": "cpu",
+      "enum": [
+        "cpu",
+        "cpu_or_mps_separate_trial"
+      ],
+      "title": "Device",
+      "type": "string"
+    },
+    "forbidden_changes": {
+      "default": [],
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Forbidden Changes",
+      "type": "array"
+    },
+    "models": {
+      "items": {
+        "$ref": "#/$defs/ModelSpecV2"
+      },
+      "minItems": 2,
+      "title": "Models",
+      "type": "array"
+    },
+    "owner": {
+      "$ref": "#/$defs/Owner"
+    },
+    "schema_version": {
+      "const": "factory.contract.experiment/v4",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seeds": {
+      "items": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "minItems": 1,
+      "title": "Seeds",
+      "type": "array"
+    },
+    "tuning": {
+      "$ref": "#/$defs/TuningSpec"
+    }
+  },
+  "required": [
+    "schema_version",
+    "case",
+    "owner",
+    "models",
+    "allowed_changes",
+    "allowed_operations",
+    "budgets",
+    "seeds",
+    "tuning"
+  ],
+  "title": "ExperimentContractV4",
+  "type": "object"
+}

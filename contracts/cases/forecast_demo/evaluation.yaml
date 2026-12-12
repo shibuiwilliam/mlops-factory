@@ -1,0 +1,112 @@
+# forecast_demo: the same values as contracts/cases/forecast/evaluation.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (forecast_demo) differ; the old file stays as it is.
+# forecast / evaluation contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.evaluation/v2
+case: forecast_demo
+owner:
+  role: evaluation_owner
+  name: local-operator
+version: 1
+primary_metric:
+  name: mae
+  direction: minimize
+  unit: rentals per hour
+  definition: mean absolute error
+secondary_metrics:
+- name: rmse
+  direction: minimize
+  unit: rentals per hour
+  definition: root mean squared error
+min_improvement:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baselineのdev測定後、受入集合を開く前に固定
+non_inferiority_margin:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: devで固定
+absolute_floor:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baseline配備の絶対下限。devで固定
+slices:
+- name: night
+  definition: hr in 0-5
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: morning_peak
+  definition: hr in 6-9
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: daytime
+  definition: hr in 10-15
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: evening_peak
+  definition: hr in 16-19
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: late
+  definition: hr in 20-23
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: weekend
+  definition: workingday == 0
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+min_samples:
+  time_blocks: 30
+ci:
+  method: block_bootstrap
+  block: day
+max_candidates_per_request: 2
+max_candidates_per_holdout: 10

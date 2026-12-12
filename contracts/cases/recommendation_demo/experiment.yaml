@@ -1,0 +1,61 @@
+# recommendation_demo: the same values as contracts/cases/recommendation/experiment.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (recommendation_demo) differ; the old file stays as it is.
+# recommendation / experiment contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.experiment/v3
+case: recommendation_demo
+owner:
+  role: model_operator
+  name: local-operator
+models:
+- id: popularity
+  family: train_popularity
+  role: baseline
+  loader: npz
+- id: item-cosine
+  family: sparse_item_item_cosine
+  role: comparison
+  loader: npz
+- id: svd-32
+  family: truncated_svd_32
+  role: comparison
+  loader: npz
+allowed_changes:
+- 類似度・近傍数・SVD次元
+- repeat購入の重み
+- 新規顧客の人気順fallback
+forbidden_changes:
+- 未来の購入・品揃えの利用
+- future-only itemを正解から削除
+- 受入集合の参照
+allowed_operations:
+- inspect
+- submit_trial
+- get_job
+- cancel_job
+- freeze
+- evaluate
+budgets:
+  lite:
+    max_trials_per_request: 3
+    max_trial_minutes: 10
+    max_request_minutes: 30
+    max_cpu_hours: 0.5
+    max_llm_usd_estimated: 2.0
+  standard:
+    max_trials_per_request: 8
+    max_trial_minutes: 30
+    max_request_minutes: 120
+    max_cpu_hours: 2.0
+    max_llm_usd_estimated: 5.0
+  extended:
+    max_trials_per_request: 12
+    max_trial_minutes: 60
+    max_request_minutes: 240
+    max_cpu_hours: 4.0
+    max_llm_usd_estimated: 10.0
+seeds:
+- 0
+- 1
+- 2
+device: cpu

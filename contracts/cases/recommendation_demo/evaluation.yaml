@@ -1,0 +1,76 @@
+# recommendation_demo: the same values as contracts/cases/recommendation/evaluation.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (recommendation_demo) differ; the old file stays as it is.
+# recommendation / evaluation contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.evaluation/v2
+case: recommendation_demo
+owner:
+  role: evaluation_owner
+  name: local-operator
+version: 1
+primary_metric:
+  name: recall_at_10
+  direction: maximize
+  unit: ratio
+  definition: 顧客平均Recall@10
+secondary_metrics:
+- name: ndcg_at_10
+  direction: maximize
+  unit: ratio
+  definition: NDCG@10
+- name: catalog_coverage
+  direction: maximize
+  unit: ratio
+  definition: coverage
+min_improvement:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baselineのdev測定後、受入集合を開く前に固定
+non_inferiority_margin:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: devで固定
+absolute_floor:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baseline配備の絶対下限。devで固定
+slices:
+- name: known_customers
+  definition: train期間に購入履歴がある顧客
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: cold_start
+  definition: train期間に履歴がない顧客
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+min_samples:
+  subjects: 100
+ci:
+  method: cluster_bootstrap
+  cluster_key: CustomerID
+max_candidates_per_request: 2
+max_candidates_per_holdout: 10

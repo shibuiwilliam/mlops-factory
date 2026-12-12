@@ -1,0 +1,73 @@
+# fraud_demo: the same values as contracts/cases/fraud/evaluation.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (fraud_demo) differ; the old file stays as it is.
+# fraud / evaluation contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.evaluation/v2
+case: fraud_demo
+owner:
+  role: evaluation_owner
+  name: local-operator
+version: 1
+primary_metric:
+  name: average_precision
+  direction: maximize
+  unit: ratio
+  definition: sklearn.metrics.average_precision_score
+secondary_metrics:
+- name: recall_at_daily_review_cap
+  direction: maximize
+  unit: ratio
+  definition: 日次レビュー上限内の再現率
+min_improvement:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baselineのdev測定後、受入集合を開く前に固定
+non_inferiority_margin:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: devで固定
+absolute_floor:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baseline配備の絶対下限。devで固定
+slices:
+- name: new_customers
+  definition: 予測時点までの取引数が5未満の顧客
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: high_amount
+  definition: amountがtrain分布の上位10%
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+min_samples:
+  positives: 50
+  negatives: 50
+ci:
+  method: cluster_bootstrap
+  cluster_key: customer_id
+max_candidates_per_request: 2
+max_candidates_per_holdout: 10

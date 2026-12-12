@@ -1,0 +1,83 @@
+# nlp_demo: the same values as contracts/cases/nlp/evaluation.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (nlp_demo) differ; the old file stays as it is.
+# nlp / evaluation contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.evaluation/v2
+case: nlp_demo
+owner:
+  role: evaluation_owner
+  name: local-operator
+version: 1
+primary_metric:
+  name: average_precision
+  direction: maximize
+  unit: ratio
+  definition: spamのaverage_precision_score
+secondary_metrics:
+- name: ham_false_positive_rate
+  direction: minimize
+  unit: ratio
+  definition: hamの誤検知率
+min_improvement:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baselineのdev測定後、受入集合を開く前に固定
+non_inferiority_margin:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: devで固定
+absolute_floor:
+  unknown: true
+  owner: evaluation_owner
+  resolution_task: G01
+  blocks:
+  - evaluate
+  - approve_release
+  note: 初回baseline配備の絶対下限。devで固定
+slices:
+- name: short
+  definition: 文字数 < 50
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: medium
+  definition: 50 <= 文字数 < 150
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+- name: long
+  definition: 文字数 >= 150
+  non_inferiority_margin:
+    unknown: true
+    owner: evaluation_owner
+    resolution_task: G01
+    blocks:
+    - evaluate
+    - approve_release
+    note: devで固定
+min_samples:
+  positives: 50
+  negatives: 50
+ci:
+  method: cluster_bootstrap
+  cluster_key: dup_group
+max_candidates_per_request: 2
+max_candidates_per_holdout: 10

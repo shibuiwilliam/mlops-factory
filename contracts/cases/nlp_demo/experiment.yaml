@@ -1,0 +1,57 @@
+# nlp_demo: the same values as contracts/cases/nlp/experiment.yaml (V15, ADR-0086). Only the schema_version
+# and the case id (nlp_demo) differ; the old file stays as it is.
+# nlp / experiment contract (C02, 2026-11-14). Human-owned fields are pending until decided;
+# changes create a new version (contracts are protected paths for the agent).
+schema_version: factory.contract.experiment/v3
+case: nlp_demo
+owner:
+  role: model_operator
+  name: local-operator
+models:
+- id: tfidf-logreg
+  family: tfidf_logistic_regression
+  role: baseline
+  loader: skops
+- id: minilm-logreg
+  family: frozen_minilm_logistic_regression
+  role: comparison
+  loader: skops
+allowed_changes:
+- TF-IDFの語彙・n-gram（trainでfit）
+- 分類器の正則化
+- 最大token長
+forbidden_changes:
+- 本文のログ出力
+- 受入集合での語彙fit
+- MiniLMのfine-tune（標準では凍結）
+allowed_operations:
+- inspect
+- submit_trial
+- get_job
+- cancel_job
+- freeze
+- evaluate
+budgets:
+  lite:
+    max_trials_per_request: 3
+    max_trial_minutes: 10
+    max_request_minutes: 30
+    max_cpu_hours: 0.5
+    max_llm_usd_estimated: 2.0
+  standard:
+    max_trials_per_request: 8
+    max_trial_minutes: 30
+    max_request_minutes: 120
+    max_cpu_hours: 2.0
+    max_llm_usd_estimated: 5.0
+  extended:
+    max_trials_per_request: 12
+    max_trial_minutes: 60
+    max_request_minutes: 240
+    max_cpu_hours: 4.0
+    max_llm_usd_estimated: 10.0
+seeds:
+- 0
+- 1
+- 2
+device: cpu_or_mps_separate_trial
