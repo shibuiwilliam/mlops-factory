@@ -7,7 +7,7 @@ depends_on:
 - K21
 - Y40
 - Y42
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -47,4 +47,5 @@ budget:
 protected_digests: {}
 notes:
 - 2026-12-11に定義（ADR-0085）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/Y43.json

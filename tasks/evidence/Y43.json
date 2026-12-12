@@ -1,0 +1,101 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "Y43",
+  "kind": "verify",
+  "task_spec_digest": "sha256:fe805a90fefe5f1cbedc39bab54c1dcbda21785969cb48dbe1f0b68521378495",
+  "source_digest": "sha256:36494caaae6114013b071f12133bdab298674a69d28bbed2166c04f0427a8383",
+  "verified_digest": "sha256:8f67031210f8cb88ffd649362862fa2dd9a7cdc461c4ad89c13db4bda3a2b6c7",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:515a37b68b21a9344ba3bc41c370e8f70256703ffdbcb2245af32cd45ddba8cc",
+  "git_head": "fddf66b087cca74a96e9ecd5c9dce8b093e97988",
+  "git_dirty": false,
+  "started_at": "2026-12-12T03:50:39.430825Z",
+  "ended_at": "2026-12-12T03:53:23.628920Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_y43_m19_console_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpy4wctx43/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpy4wctx43/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 62.607,
+      "log_ref": ".factory/evidence/Y43/logs/20261212T035039430825-5bc97d52-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 100.608,
+      "log_ref": ".factory/evidence/Y43/logs/20261212T035039430825-5bc97d52-1-factory-console-check.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Y43-S1",
+      "status": "pass",
+      "tests_matched": 18,
+      "tests_passed": 18,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "K21": "done",
+    "Y40": "done",
+    "Y42": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 163.93,
+    "cpu_seconds": 349.727,
+    "tests": 18.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_y43_m19_console_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_y43_m19_console_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/Y43/verify-20261212T035323628920Z-17c2dbd4.json",
+  "verified_at_rev": "fddf66b087cca74a96e9ecd5c9dce8b093e97988",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/plan/status.md"
+  ]
+}
