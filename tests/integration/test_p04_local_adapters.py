@@ -426,15 +426,15 @@ def _factory_fetch(*args: str) -> tuple[int, str, str]:
 
 
 def test_p04_s2_factory_fetch_prints_and_exits_as_before(cli_project: Path) -> None:
-    """The lines and exit codes of `factory fetch --case anomaly` (cli/main.py's `fetch`): written out here,
-    so the same test holds before and after the command goes through the DataSource port."""
+    """The lines and exit codes of `factory fetch --case anomaly_demo` (cli/main.py's `fetch`): written out
+    here, so the same test holds before and after the command goes through the DataSource port."""
     assert _factory_fetch("--offline") == (
         1,
         "",
-        "anomaly         FAILED: ai4i2020: no verified local copy and offline mode is on\n",
+        "anomaly_demo    FAILED: ai4i2020: no verified local copy and offline mode is on\n",
     )
     fetch_asset(cli_project, "ai4i2020", allow_loopback=True)  # a verified local copy
-    held = "anomaly         ai4i2020                         cached\n"
+    held = "anomaly_demo    ai4i2020                         cached\n"
     assert _factory_fetch("--offline") == (0, held, "")
     assert _factory_fetch() == (0, held, "")
     # a registered URL outside the allow-list is refused before any connection
@@ -444,7 +444,7 @@ def test_p04_s2_factory_fetch_prints_and_exits_as_before(cli_project: Path) -> N
         .replace("http://127.0.0.1", "https://elsewhere.test")
     )
     manifest_path(FactoryPaths(cli_project), "ai4i2020").unlink()
-    assert _factory_fetch() == (1, "", "anomaly         FAILED: host not in allowlist: elsewhere.test\n")
+    assert _factory_fetch() == (1, "", "anomaly_demo    FAILED: host not in allowlist: elsewhere.test\n")
 
 
 def test_p04_s2_factory_fetch_goes_through_the_composition_roots_data_source(
@@ -468,5 +468,5 @@ def test_p04_s2_factory_fetch_goes_through_the_composition_roots_data_source(
 
     monkeypatch.setattr(composition, "data_source", lambda paths: Recording(build(paths)))
     fetch_asset(cli_project, "ai4i2020", allow_loopback=True)
-    assert _factory_fetch("--offline") == (0, "anomaly         ai4i2020                         cached\n", "")
+    assert _factory_fetch("--offline") == (0, "anomaly_demo    ai4i2020                         cached\n", "")
     assert seen == [("ai4i2020", True)]

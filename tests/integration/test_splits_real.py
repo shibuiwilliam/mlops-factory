@@ -73,25 +73,25 @@ def test_manifests_link_to_the_raw_snapshot(project: Path, built: dict[str, dict
 def test_split_rules_hold_on_real_data(project: Path, built: dict[str, dict[str, object]]) -> None:
     paths = FactoryPaths(project)
     s = paths.data / "splits"
-    an = pd.read_parquet(s / "anomaly/train.parquet")
-    dev = pd.read_parquet(s / "anomaly/dev.parquet")
+    an = pd.read_parquet(s / "anomaly_demo/train.parquet")
+    dev = pd.read_parquet(s / "anomaly_demo/dev.parquet")
     assert len(an) == 6000 and abs(dev["Machine failure"].mean() - 339 / 10000) < 0.002  # stratified
-    fr_train = pd.read_parquet(s / "fraud/train.parquet")
-    fr_dev = pd.read_parquet(s / "fraud/dev.parquet")
+    fr_train = pd.read_parquet(s / "fraud_demo/train.parquet")
+    fr_dev = pd.read_parquet(s / "fraud_demo/dev.parquet")
     assert fr_train["tx_time"].max() < fr_dev["tx_time"].min()  # time ordered
     fc = pd.concat(
-        [pd.read_parquet(s / "forecast/train.parquet"), pd.read_parquet(s / "forecast/dev.parquet")]
+        [pd.read_parquet(s / "forecast_demo/train.parquet"), pd.read_parquet(s / "forecast_demo/dev.parquet")]
     )
     assert fc["ts"].diff().dropna().max() == pd.Timedelta(hours=1)  # regular grid, gaps are flagged rows
     assert int(built["forecast_demo"]["exclusions"]["missing_target_hours"]) == 165  # type: ignore[index]
-    rt = pd.read_parquet(s / "recommendation/train.parquet")
-    rd = pd.read_parquet(s / "recommendation/dev.parquet")
+    rt = pd.read_parquet(s / "recommendation_demo/train.parquet")
+    rd = pd.read_parquet(s / "recommendation_demo/dev.parquet")
     assert not set(rt["InvoiceNo"]) & set(rd["InvoiceNo"])  # invoices never split
     assert rt["CustomerID"].notna().all()
-    tr = np.load(s / "vision/train.npz", allow_pickle=False)
+    tr = np.load(s / "vision_demo/train.npz", allow_pickle=False)
     assert tr["images"].shape == (54000, 28, 28) and np.bincount(tr["labels"]).min() == 5400
-    nt = pd.read_parquet(s / "nlp/train.parquet")
-    nd = pd.read_parquet(s / "nlp/dev.parquet")
+    nt = pd.read_parquet(s / "nlp_demo/train.parquet")
+    nd = pd.read_parquet(s / "nlp_demo/dev.parquet")
     assert not set(nt["dup_group"]) & set(nd["dup_group"])  # near duplicates stay together
 
 

@@ -34,6 +34,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from mlops_factory import caseids
 from mlops_factory.backends import onnx_backend as ob
 from mlops_factory.backends import registry
 from mlops_factory.backends import torch_backend as tb
@@ -563,21 +564,39 @@ def test_s1_the_real_frozen_m5_candidates_predict_what_they_predicted_before() -
 
     paths = FactoryPaths(ROOT)
     seen: dict[str, str] = {}
+    refused: list[str] = []
     for p in sorted(docdir.glob("*.json")):
         doc = json.loads(p.read_text())
-        if doc["case"] not in ("vision_demo", "nlp_demo"):
+        # these records were written before the switch to `<case>_demo` and are never rewritten: they name
+        # the old id, and the code that serves them is the code of the same case under its id now
+        if caseids.canonical(doc["case"]) not in ("vision_demo", "nlp_demo"):
             continue
         man = CandidateManifest.model_validate(doc)
+        case = caseids.active(man.case)
         bundle = object_dir(paths.objects, bundle_object_digest(man))
         if not bundle.is_dir():
             pytest.skip("a real M5 bundle is missing from .factory/")
         assert getattr(man, "inference_backend", None) is None  # the M5 candidates record no backend
-        pred = load_pred(man.case, bundle, man)
-        records = real_vision_records() if man.case == "vision_demo" else real_nlp_records()
+        if caseids.is_legacy_name(man.case):
+            # ADR-0086: a candidate frozen before the switch names the old id and is not served under the
+            # new one (it has to be frozen again); the refusal is part of the behaviour, not silenced
+            with pytest.raises(PredictorLoadError, match=f"candidate is for case {man.case}, not {case}"):
+                load_pred(case, bundle, man)
+            refused.append(f"{man.case}/{man.model_id}")
+            continue
+        pred = load_pred(case, bundle, man)
+        records = real_vision_records() if case == "vision_demo" else real_nlp_records()
         pred.warmup()
         out = pred.predict(records)
         assert [pred.predict([r])[0] for r in records] == out
-        seen[f"{man.case}/{man.model_id}"] = digest_of(out)
+        seen[f"{caseids.legacy_name(man.case)}/{man.model_id}"] = digest_of(out)
+    assert seen == {k: REAL_BEFORE[k] for k in seen}  # every candidate that can still be served is unchanged
+    if refused:
+        pytest.skip(
+            f"the real M5 candidates {sorted(refused)} name the old case id and are refused under the new "
+            "one (ADR-0086, accepted by the requester: freeze them again); their predictions cannot be "
+            "compared"
+        )
     assert seen == REAL_BEFORE
 
 

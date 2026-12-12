@@ -26,6 +26,7 @@ from mlops_factory.approval.tokens import register_actor
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_file
 from mlops_factory.contracts.base import Role
 from mlops_factory.contracts.contracts import DataContract, EvaluationContract
+from mlops_factory.contracts.demo_contracts import DataContractV2, EvaluationContractV2
 from mlops_factory.contracts.manifests import EvaluationReport, FailureClass, MetricResult
 from mlops_factory.contracts.registry import load_document
 from mlops_factory.control.budget import Budget, BudgetDenied
@@ -112,9 +113,10 @@ def _view(root: Path, loop_id: str | None) -> store.LoopView:
 
 
 def _contracts() -> tuple[EvaluationContract, DataContract]:
-    ev = load_document(REPO / "contracts/cases/anomaly_demo/evaluation.yaml", expect=EvaluationContract)
-    data = load_document(REPO / "contracts/cases/anomaly_demo/data.yaml", expect=DataContract)
-    assert isinstance(ev, EvaluationContract) and isinstance(data, DataContract)
+    # the contracts of the case are the v2 versions (ADR-0086, V15); the v1 model refuses the `_demo` ids
+    ev = load_document(REPO / "contracts/cases/anomaly_demo/evaluation.yaml", expect=EvaluationContractV2)
+    data = load_document(REPO / "contracts/cases/anomaly_demo/data.yaml", expect=DataContractV2)
+    assert isinstance(ev, EvaluationContractV2) and isinstance(data, DataContractV2)
     return ev, data
 
 
@@ -126,7 +128,7 @@ def _gate(kind: str) -> GateResult:
     doc["ci"]["resamples"] = 200
     if kind == "below_floor":
         doc["absolute_floor"] = 0.9
-    contract = EvaluationContract.model_validate(doc)
+    contract = EvaluationContractV2.model_validate(doc)
     rng = np.random.default_rng(5)
     y = np.r_[np.ones(300), np.zeros(1700)].astype(int)
     noise = rng.normal(size=len(y))
@@ -991,7 +993,7 @@ def test_review4_items_keep_only_their_grammar() -> None:
         "reason:regressed",
         "evidence:not_from_intake",
         "claude:timeout",
-        "case:anomaly",
+        "case:anomaly_demo",
         "operation:pipeline.repro",
         "scenario:none",
     ]

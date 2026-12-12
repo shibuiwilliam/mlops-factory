@@ -35,7 +35,7 @@ def test_injected_tabular_problems_are_counted_exactly(root: Path) -> None:
     assert sec["profile"]["columns"]["Torque [Nm]"]["missing"] == 7
     assert sec["unknown_type_values"] == 3
     assert sec["profile"]["duplicate_rows"] == 4
-    assert (FactoryPaths(root).reports / "eda/anomaly/hist_torque_nm.png").exists()
+    assert (FactoryPaths(root).reports / "eda/anomaly_demo/hist_torque_nm.png").exists()
 
 
 def test_time_gaps_and_label_delays(root: Path) -> None:
@@ -98,7 +98,9 @@ REAL = FactoryPaths(ROOT)
 def test_real_reports_exist_and_cover_train_dev(case: str) -> None:
     d = REAL.reports / "eda" / case
     if not d.exists():
-        pytest.fail("run `uv run factory data eda --case all` first")
+        # the reports of a case are kept under its id: those written before the switch to `<case>_demo`
+        # (V16) sit under the old id and are not found here; they are written again by the same command
+        pytest.fail("run `uv run factory data eda --case all` first (the reports are kept under the case id)")
     rep = json.loads((d / "profile.json").read_text())
     assert rep["splits"] == ["train", "dev"] and set(rep["sections"]) == {"train", "dev"}
     assert (d / "report.html").exists() and list(d.glob("*.png"))
@@ -107,11 +109,13 @@ def test_real_reports_exist_and_cover_train_dev(case: str) -> None:
 
 
 def test_real_sms_report_contains_no_message_text() -> None:
+    if not (REAL.data / "splits/nlp_demo/train.parquet").exists():
+        pytest.fail("run `uv run factory data split --case all` and `... data eda --case all` first")
     train = pd.read_parquet(REAL.data / "splits/nlp_demo/train.parquet")
     samples = [t for t in train["text"].head(300) if len(t) >= 25]
-    text = (REAL.reports / "eda/nlp/report.html").read_text() + (
-        REAL.reports / "eda/nlp/profile.json"
+    text = (REAL.reports / "eda/nlp_demo/report.html").read_text() + (
+        REAL.reports / "eda/nlp_demo/profile.json"
     ).read_text()
-    card = (ROOT / "docs/user/cards/data/nlp.md").read_text()
+    card = (ROOT / "docs/user/cards/data/nlp_demo.md").read_text()
     leaked = sum(1 for s in samples if s in text or s in card)
     assert leaked == 0, f"{leaked} SMS texts leaked into the report or data card"
