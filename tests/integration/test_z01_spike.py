@@ -310,7 +310,7 @@ def test_s5_covers_both_environments_and_does_not_touch_the_real_lock(report: Sp
     assert pinned.state == "measured" and pinned.exit_code == "0"
     assert re.search(r"\b[0-9a-f]{64}\b", pinned.value)
     # the groups that already exist keep their resolved torch
-    coexist = _row_with(report, "S5", "vision")[0]
+    coexist = _row_with(report, "S5", "vision_demo")[0]
     assert coexist.state == "measured" and "torch" in coexist.value
 
 

@@ -70,7 +70,7 @@ PATHS = {
     "review_decide": "/api/operations/review/decide",
 }
 GUARD = {"bad_host", "origin_required", "cross_origin", "cross_site", "csrf_invalid"}
-CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+CASES = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 _ids = itertools.count(1)
 
 

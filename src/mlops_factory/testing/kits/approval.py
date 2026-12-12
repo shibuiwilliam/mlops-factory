@@ -44,7 +44,7 @@ from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 
 T0 = datetime(2026, 11, 16, 9, 0, tzinfo=UTC)
-CASE = "anomaly"
+CASE = "anomaly_demo"
 DECIDED = 3
 SPARES = 2
 FIXTURE_CONTRACT = {"version": 3, "absolute_floor": 0.001, "min_samples": {"positives": 5, "negatives": 5}}
@@ -122,10 +122,10 @@ class Template:
 
 
 def build_template(dest: Path) -> Template:
-    from mlops_factory.cases.anomaly.candidate import freeze_candidate
+    from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
     from mlops_factory.evaluation.acceptance import evidence_problems, run_acceptance
     from mlops_factory.lineage.toy import REPO
-    from mlops_factory.testing import anomaly as anomaly_project
+    from mlops_factory.testing import anomaly_demo as anomaly_project
 
     root = anomaly_project.make_project(dest)
     policy = root / "contracts" / "policy" / "operations.yaml"
@@ -234,7 +234,7 @@ class ApprovalWorld:
 
     @cached_property
     def tracking(self) -> Any:
-        from mlops_factory.testing import anomaly as anomaly_project
+        from mlops_factory.testing import anomaly_demo as anomaly_project
 
         return anomaly_project.local_store(self.root)
 

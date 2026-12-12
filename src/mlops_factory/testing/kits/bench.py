@@ -40,7 +40,7 @@ def record(x: float = 0.0, *, delay_ms: float = 0.0, fail: bool = False) -> dict
 class ScriptedPredictor:
     def __init__(self, *, warmup_ms: float = 0.0, cold_calls: int = 0, cold_ms: float = 0.0) -> None:
         self._info = PredictorInfo(
-            case="anomaly",
+            case="anomaly_demo",
             candidate=STUB_CANDIDATE,
             model_id="bench-scripted",
             model_version=1,

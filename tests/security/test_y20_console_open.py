@@ -496,7 +496,7 @@ def test_every_operation_through_the_guard_leaves_its_intent_and_outcome_in_a_ve
 ) -> None:
     c = stack.page()
     with Ledger(stack.paths.control_db) as led:
-        job, _ = led.submit_job("train", "y20-sec-job", {"n": 1}, actor="t", case_id="anomaly")
+        job, _ = led.submit_job("train", "y20-sec-job", {"n": 1}, actor="t", case_id="anomaly_demo")
     sent = [
         (PATHS["stop"], BODIES["stop"]),
         (PATHS["resume"], BODIES["resume"]),

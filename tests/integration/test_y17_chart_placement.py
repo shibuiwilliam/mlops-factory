@@ -43,13 +43,13 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.console import e2echeck as e2e
 from mlops_factory.console.app import create_app
 from mlops_factory.console.readmodels.dashboard import ReadModels
 from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
 from mlops_factory.console.readmodels.vocab import CASE_MODELS
 from mlops_factory.console.webcheck import offline_env
-from mlops_factory.contracts.base import CASES
 
 ROOT = Path(__file__).resolve().parents[2]
 CONSOLE = ROOT / "console"
@@ -135,7 +135,7 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
     other = "rel-" + "7" * 64
     publish_route(
         paths,
-        case="anomaly",
+        case="anomaly_demo",
         generation=2,
         release_id=project.release_id,
         candidate=project.release_candidate,
@@ -149,7 +149,7 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
     )
     publish_route(
         paths,
-        case="fraud",
+        case="fraud_demo",
         generation=5,
         release_id="rel-" + "8" * 64,
         candidate=project.candidates[1],
@@ -159,7 +159,7 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
     # two releases on the Blue port (the document records no slot), and a route document that cannot be read
     publish_route(
         paths,
-        case="nlp",
+        case="nlp_demo",
         generation=3,
         release_id="rel-" + "9" * 64,
         candidate=project.candidates[1],
@@ -177,7 +177,7 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
     corrupt.parent.mkdir(parents=True, exist_ok=True)
     corrupt.write_text("{ this is not a route document", encoding="utf-8")
     store = JobStore.open(paths, limits=JobLimits(max_active_jobs=20, max_active_per_owner=20))
-    done = store.create(owner="alice", case="anomaly", records=[{"n": 1}], client_key="y17-done")
+    done = store.create(owner="alice", case="anomaly_demo", records=[{"n": 1}], client_key="y17-done")
     store.claim_run(done.record.job_id)
     store.finish_success(
         done.record.job_id,
@@ -186,12 +186,12 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
         candidate=project.release_candidate,
         model_version=1,
     )
-    failed = store.create(owner="alice", case="anomaly", records=[{"n": 1}], client_key="y17-failed")
+    failed = store.create(owner="alice", case="anomaly_demo", records=[{"n": 1}], client_key="y17-failed")
     store.claim_run(failed.record.job_id)
     store.finish_failure(failed.record.job_id, "upstream_unavailable", 503)
     made["async_done"], made["async_failed"] = done.record.job_id, failed.record.job_id
     with Ledger(paths.control_db) as led:
-        led.create_request(REQUEST, "forecast", actor="y17")
+        led.create_request(REQUEST, "forecast_demo", actor="y17")
         budget = Budget(led)
         scope = f"request:{REQUEST}"
         budget.set_limits(scope, {"trials": 10.0}, source="y17")
@@ -199,7 +199,7 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
         budget.settle(res.reservation_id, {"trials": 2.0}, actor="y17")
         # a request whose limit is spent by HOLDS: 3 settled and 7 reserved (not settled) of 10. The ledger's admission check
         # counts both (limit - committed - held), so the next reservation is refused although only 30% is committed.
-        led.create_request("req-y17-full", "forecast", actor="y17")
+        led.create_request("req-y17-full", "forecast_demo", actor="y17")
         full = "request:req-y17-full"
         budget.set_limits(full, {"trials": 10.0}, source="y17")
         settled = budget.reserve([full], {"trials": 3.0}, key="y17-full-1", actor="y17")
@@ -401,7 +401,7 @@ def test_the_charts_of_a_real_route_place_the_slots_by_the_default_ports(
     # only the anomaly route (Blue current, Green retained) has a diagram with a generation: fraud is on another port
     owners = {c["owner"]: c["text"] for c in cells if c["key"] == "route-generation"}
     # (nlp has two releases on the Blue port: the current one is placed, the other is not; fraud's port is neither)
-    assert owners == {"anomaly": "2", "nlp": "3"}
+    assert owners == {"anomaly_demo": "2", "nlp_demo": "3"}
 
 
 def test_a_recording_that_lacks_an_answer_makes_the_run_fail(
@@ -764,18 +764,21 @@ def test_a_route_that_cannot_be_read_is_said_so_and_is_not_no_route_published(
     routes = recording["answers"][key_of("/api/releases", None, None)]["body"]["routes"]
     by_case = {r["dimensions"]["case"]: r for r in routes if r["dimensions"]["role"] == "current"}
     generation = {c: r["values"][0] for c, r in by_case.items()}
-    assert (generation["vision"]["state"], generation["vision"]["reason"]) == ("refused", "unreadable")
-    assert (generation["forecast"]["state"], generation["forecast"]["reason"]) == (
+    assert (generation["vision_demo"]["state"], generation["vision_demo"]["reason"]) == (
+        "refused",
+        "unreadable",
+    )
+    assert (generation["forecast_demo"]["state"], generation["forecast_demo"]["reason"]) == (
         "not_measured",
         "not_recorded",
     )
     problems = {n["value"]: n["text"] for n in notes_of(out, "/release", "data-route-problem")}
     assert "The route document of vision could not be read: no diagram can be drawn" in problems["unreadable"]
-    assert "forecast" not in problems["unreadable"] and "vision" not in problems["absent"]
+    assert "forecast_demo" not in problems["unreadable"] and "vision_demo" not in problems["absent"]
     assert (
         "No route is published for" in problems["absent"]
-        and "forecast" in problems["absent"]
-        and "recommendation" in problems["absent"]
+        and "forecast_demo" in problems["absent"]
+        and "recommendation_demo" in problems["absent"]
     )
     placed_notes = {n["value"]: n["text"] for n in notes_of(out, "/release", "data-chart-unplaced")}
     assert (

@@ -14,7 +14,7 @@ from mlops_factory.evaluation import metrics as m
 from mlops_factory.interfaces.evaluation import CASE_KIND
 
 ROOT = Path(__file__).resolve().parents[2]
-CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+CASES = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 
 
 def _contract(case: str) -> EvaluationContract:

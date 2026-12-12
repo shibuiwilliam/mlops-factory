@@ -416,7 +416,8 @@ import json, sys
 bundle, kind = sys.argv[1], sys.argv[2]
 import numpy as np
 if kind == "onnx":
-    import mlops_factory.cases.nlp.predictor, mlops_factory.cases.vision.predictor  # torch-free imports
+    import mlops_factory.cases.nlp_demo.predictor
+    import mlops_factory.cases.vision_demo.predictor  # torch-free imports
     from mlops_factory.backends import onnx_backend
     from mlops_factory.backends.matrix_backend import open_backend
     from mlops_factory.contracts.manifests import InferenceBackend
@@ -491,8 +492,8 @@ def test_serving_through_onnxruntime_never_imports_torch_and_the_detector_is_not
 def small_cnn_bytes(channels: Sequence[int] = (2, 3), seed: int = 0) -> tuple[bytes, Any]:
     import torch
 
-    from mlops_factory.cases.vision import cnn
-    from mlops_factory.cases.vision.runtime import seeded_init
+    from mlops_factory.cases.vision_demo import cnn
+    from mlops_factory.cases.vision_demo.runtime import seeded_init
 
     net = cnn.build(channels)
     seeded_init(net, torch.Generator().manual_seed(seed))
@@ -699,7 +700,7 @@ def test_token_rows_need_a_mask_of_ones_then_zeros() -> None:
 
 
 def test_chunk_constants_equal_the_vision_runtime() -> None:
-    from mlops_factory.cases.vision.runtime import CHUNK
+    from mlops_factory.cases.vision_demo.runtime import CHUNK
 
     assert ob.CHUNK == tb.CHUNK == CHUNK
 

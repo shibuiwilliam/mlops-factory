@@ -38,20 +38,20 @@ import pytest
 from mlops_factory.backends.matrix_backend import ModelShapeMismatch
 from mlops_factory.backends.registry import BackendMismatch
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_json
-from mlops_factory.cases.anomaly import ALERT_RULE, SCORE_DIRECTION, iforest
-from mlops_factory.cases.anomaly import features as aft
-from mlops_factory.cases.anomaly import predictor as anomaly_p
-from mlops_factory.cases.forecast import features as cft
-from mlops_factory.cases.forecast import hgb as forecast_hgb
-from mlops_factory.cases.forecast import naive as forecast_naive
-from mlops_factory.cases.forecast import predictor as forecast_p
-from mlops_factory.cases.fraud import POLICY
-from mlops_factory.cases.fraud import features as fft
-from mlops_factory.cases.fraud import models as fraud_models
-from mlops_factory.cases.fraud import predictor as fraud_p
-from mlops_factory.cases.recommendation import models as reco_models
-from mlops_factory.cases.recommendation import predictor as reco_p
-from mlops_factory.cases.recommendation.data import Catalog
+from mlops_factory.cases.anomaly_demo import ALERT_RULE, SCORE_DIRECTION, iforest
+from mlops_factory.cases.anomaly_demo import features as aft
+from mlops_factory.cases.anomaly_demo import predictor as anomaly_p
+from mlops_factory.cases.forecast_demo import features as cft
+from mlops_factory.cases.forecast_demo import hgb as forecast_hgb
+from mlops_factory.cases.forecast_demo import naive as forecast_naive
+from mlops_factory.cases.forecast_demo import predictor as forecast_p
+from mlops_factory.cases.fraud_demo import POLICY
+from mlops_factory.cases.fraud_demo import features as fft
+from mlops_factory.cases.fraud_demo import models as fraud_models
+from mlops_factory.cases.fraud_demo import predictor as fraud_p
+from mlops_factory.cases.recommendation_demo import models as reco_models
+from mlops_factory.cases.recommendation_demo import predictor as reco_p
+from mlops_factory.cases.recommendation_demo.data import Catalog
 from mlops_factory.contracts.manifests import CandidateManifest, CandidateManifestV2
 from mlops_factory.interfaces.cases import FRAUD_SCORE_DIRECTION, canonical_time, parse_time
 from mlops_factory.interfaces.predictor import InvalidInput, PredictorLoadError, resolve_loader
@@ -137,20 +137,20 @@ def reco_records(codes: Sequence[str]) -> Records:
 
 
 INVALID: dict[str, Records] = {
-    "anomaly": [{"Type": "Q"}],
-    "fraud": [{"tx_time": "not a time"}],
-    "forecast": [{"origin": "2012-06-04T08:30:00Z"}],
-    "recommendation": [{"customer_id": "c", "country": None, "as_of": "2011-01-01T00:00:00Z", "k": 0}],
+    "anomaly_demo": [{"Type": "Q"}],
+    "fraud_demo": [{"tx_time": "not a time"}],
+    "forecast_demo": [{"origin": "2012-06-04T08:30:00Z"}],
+    "recommendation_demo": [{"customer_id": "c", "country": None, "as_of": "2011-01-01T00:00:00Z", "k": 0}],
 }
 
 # --------------------------------------------------------------------------------------------------
 # bundles and manifests (R02 layout, written by hand)
 
 PREDICTORS: dict[str, Any] = {
-    "anomaly": anomaly_p,
-    "fraud": fraud_p,
-    "forecast": forecast_p,
-    "recommendation": reco_p,
+    "anomaly_demo": anomaly_p,
+    "fraud_demo": fraud_p,
+    "forecast_demo": forecast_p,
+    "recommendation_demo": reco_p,
 }
 _LOADER = {".skops": "skops", ".npz": "npz", ".json": "json", ".ubj": "json", ".txt": "json"}
 # `ModelArtifact.loader` cannot say "ubjson"/"lightgbm_text" yet (C03/M02 widen it); the booster files
@@ -276,7 +276,7 @@ def toy_anomaly() -> Toy:
         ]
 
     return Toy(
-        "anomaly",
+        "anomaly_demo",
         "iforest",
         {
             "model/model.skops": iforest.to_bytes(model),
@@ -318,7 +318,7 @@ def _fraud_toy(model_id: str, files: dict[str, bytes], score: Callable[[np.ndarr
         ]
 
     return Toy(
-        "fraud",
+        "fraud_demo",
         model_id,
         {
             **files,
@@ -396,7 +396,7 @@ def _forecast_toy(
         ]
 
     return Toy(
-        "forecast",
+        "forecast_demo",
         model_id,
         {
             **files,
@@ -442,7 +442,7 @@ def toy_forecast_naive() -> Toy:
         ]
 
     return Toy(
-        "forecast",
+        "forecast_demo",
         "seasonal-naive",
         {"model/model.json": rule.to_bytes(), "transform/preprocess.json": jb(cft.spec())},
         forecast_p.inference_config_for("seasonal-naive"),
@@ -471,7 +471,7 @@ def toy_reco(model_id: str) -> Toy:
         ranker = reco_models.Ranker(model_id, catalog)
     recs = reco_records(CODES)
     info = reco_p.PredictorInfo(
-        case="recommendation",
+        case="recommendation_demo",
         candidate=D,
         model_id=model_id,
         model_version=1,
@@ -485,7 +485,7 @@ def toy_reco(model_id: str) -> Toy:
         return list(reco_p.RecommendationPredictor(info, ranker).predict(recs))
 
     toy = Toy(
-        "recommendation",
+        "recommendation_demo",
         model_id,
         {
             "model/model.npz": ranker.to_bytes(),
@@ -632,7 +632,7 @@ def booster_toys() -> dict[str, tuple[Toy, str]]:
             _booster_scorer(model),
         )
         toy.family = lib
-        out[f"fraud-{lib}"] = (toy, lib)
+        out[f"fraud_demo-{lib}"] = (toy, lib)
     fx, fy, cal = _forecast_training()
     fallback = forecast_naive.SeasonalNaive.fit(cal, fy).to_bytes()
     for lib in ("xgboost", "lightgbm"):
@@ -650,7 +650,7 @@ def booster_toys() -> dict[str, tuple[Toy, str]]:
             fallback,
         )
         toy.family = lib
-        out[f"forecast-{lib}"] = (toy, lib)
+        out[f"forecast_demo-{lib}"] = (toy, lib)
     return out
 
 
@@ -690,31 +690,33 @@ def shape_refusals(root: Path) -> dict[str, str]:
         sfx = ".ubj" if lib == "xgboost" else ".txt"
         reg_model = t.fit(params(lib, "regression"), x, y.astype(np.float64), profile="lite")
         trial(
-            f"fraud-{lib}-regression-objective",
+            f"fraud_demo-{lib}-regression-objective",
             _fraud_toy("m", {f"model/model{sfx}": _booster_bytes(reg_model, sfx)}, noop),
             lib,
         )
         narrow = t.fit(params(lib, "binary"), x[:, :5], y, profile="lite")
         trial(
-            f"fraud-{lib}-5-features",
+            f"fraud_demo-{lib}-5-features",
             _fraud_toy("m", {f"model/model{sfx}": _booster_bytes(narrow, sfx)}, noop),
             lib,
         )
         binary = t.fit(params(lib, "binary"), fx, (fy > fy.mean()).astype(np.int64), profile="lite")
         trial(
-            f"forecast-{lib}-binary-objective",
+            f"forecast_demo-{lib}-binary-objective",
             _forecast_toy("m", {f"model/model{sfx}": _booster_bytes(binary, sfx)}, noop, fallback),
             lib,
         )
         wide = t.fit(params(lib, "regression"), fx[:, :5], fy, profile="lite")
         trial(
-            f"forecast-{lib}-5-features",
+            f"forecast_demo-{lib}-5-features",
             _forecast_toy("m", {f"model/model{sfx}": _booster_bytes(wide, sfx)}, noop, fallback),
             lib,
         )
         ok = t.fit(params(lib, "binary"), x, y, profile="lite")
         trial(
-            f"fraud-{lib}-control", _fraud_toy("m", {f"model/model{sfx}": _booster_bytes(ok, sfx)}, noop), lib
+            f"fraud_demo-{lib}-control",
+            _fraud_toy("m", {f"model/model{sfx}": _booster_bytes(ok, sfx)}, noop),
+            lib,
         )
     return out
 
@@ -759,12 +761,12 @@ def lite_profile(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(scope="module")
 def legacy_toys() -> dict[str, Toy]:
     return {
-        "anomaly-iforest": toy_anomaly(),
-        "fraud-logreg": toy_fraud_sklearn(fraud_models.LOGREG),
-        "fraud-hgb": toy_fraud_sklearn(fraud_models.HGB),
-        "fraud-amount-rule": toy_fraud_amount_rule(),
-        "forecast-hgb-lag": toy_forecast_sklearn(),
-        "forecast-seasonal-naive": toy_forecast_naive(),
+        "anomaly_demo-iforest": toy_anomaly(),
+        "fraud_demo-logreg": toy_fraud_sklearn(fraud_models.LOGREG),
+        "fraud_demo-hgb": toy_fraud_sklearn(fraud_models.HGB),
+        "fraud_demo-amount-rule": toy_fraud_amount_rule(),
+        "forecast_demo-hgb-lag": toy_forecast_sklearn(),
+        "forecast_demo-seasonal-naive": toy_forecast_naive(),
         "reco-popularity": toy_reco("popularity"),
         "reco-item-cosine": toy_reco("item-cosine"),
         "reco-svd-32": toy_reco("svd-32"),
@@ -772,12 +774,12 @@ def legacy_toys() -> dict[str, Toy]:
 
 
 LEGACY_IDS = [
-    "anomaly-iforest",
-    "fraud-logreg",
-    "fraud-hgb",
-    "fraud-amount-rule",
-    "forecast-hgb-lag",
-    "forecast-seasonal-naive",
+    "anomaly_demo-iforest",
+    "fraud_demo-logreg",
+    "fraud_demo-hgb",
+    "fraud_demo-amount-rule",
+    "forecast_demo-hgb-lag",
+    "forecast_demo-seasonal-naive",
     "reco-popularity",
     "reco-item-cosine",
     "reco-svd-32",
@@ -809,7 +811,9 @@ def test_s1_legacy_candidates_predict_exactly_what_the_untouched_code_computes(
         assert [pred.predict([r])[0] for r in toy.records] == out
 
 
-@pytest.mark.parametrize("name", ["anomaly-iforest", "fraud-logreg", "forecast-hgb-lag", "reco-item-cosine"])
+@pytest.mark.parametrize(
+    "name", ["anomaly_demo-iforest", "fraud_demo-logreg", "forecast_demo-hgb-lag", "reco-item-cosine"]
+)
 def test_s1_a_wrong_legacy_record_is_refused(name: str, legacy_toys: dict[str, Toy], tmp_path: Path) -> None:
     toy = legacy_toys[name]
     for wrong in (
@@ -821,7 +825,7 @@ def test_s1_a_wrong_legacy_record_is_refused(name: str, legacy_toys: dict[str, T
             load_pred(write_bundle(tmp_path, toy, man), man)
 
 
-SKLEARN_IDS = ["anomaly-iforest", "fraud-logreg", "fraud-hgb", "forecast-hgb-lag"]
+SKLEARN_IDS = ["anomaly_demo-iforest", "fraud_demo-logreg", "fraud_demo-hgb", "forecast_demo-hgb-lag"]
 MATRIX_IDS = ["reco-popularity", "reco-item-cosine", "reco-svd-32"]
 
 
@@ -856,7 +860,7 @@ def test_s2_the_v2_predictor_really_goes_through_the_backend(
 ) -> None:
     """Mutation guard: if the v2 branch silently fell back to the legacy scorer, the backend would see
     no call. Poisoning the backend's output must change the Predictor's output."""
-    toy = legacy_toys["fraud-logreg"]
+    toy = legacy_toys["fraud_demo-logreg"]
     man = manifest_v2(toy, backend_record("sklearn"))
     pred = load_pred(write_bundle(tmp_path, toy, man), man)
     backend = backend_of(pred)
@@ -870,9 +874,9 @@ def test_s2_the_v2_predictor_really_goes_through_the_backend(
 @pytest.mark.parametrize(
     ("name", "change", "message"),
     [
-        ("fraud-logreg", {"version": "0.0.1"}, "version"),
-        ("fraud-logreg", {"library": "sklearn"}, "library"),
-        ("anomaly-iforest", {"version": "9.9"}, "version"),
+        ("fraud_demo-logreg", {"version": "0.0.1"}, "version"),
+        ("fraud_demo-logreg", {"library": "sklearn"}, "library"),
+        ("anomaly_demo-iforest", {"version": "9.9"}, "version"),
         ("reco-item-cosine", {"version": "0.0.1"}, "version"),
     ],
 )
@@ -892,10 +896,10 @@ def test_s2_kinds_a_case_does_not_serve_and_unavailable_kinds_are_refused(
     xgb = {"kind": "xgboost", "library": "xgboost", "version": "3.0.0", "format": "ubjson"}
     onnx = {"kind": "onnxruntime", "library": "onnxruntime", "version": "1.23.2", "format": "onnx"}
     cases = [
-        ("anomaly-iforest", xgb),  # the anomaly case serves no booster
+        ("anomaly_demo-iforest", xgb),  # the anomaly case serves no booster
         ("reco-item-cosine", backend_record("sklearn")),  # recommendation serves numpy only
-        ("fraud-logreg", onnx),  # onnxruntime has no implementation in V02
-        ("forecast-hgb-lag", onnx),
+        ("fraud_demo-logreg", onnx),  # onnxruntime has no implementation in V02
+        ("forecast_demo-hgb-lag", onnx),
     ]
     for name, rec in cases:
         toy = legacy_toys[name]
@@ -903,7 +907,7 @@ def test_s2_kinds_a_case_does_not_serve_and_unavailable_kinds_are_refused(
         with pytest.raises(PredictorLoadError):
             load_pred(write_bundle(tmp_path, toy, man), man)
     # the sklearn backend refuses a model it does not serve (the amount rule is JSON, not skops)
-    toy = legacy_toys["fraud-amount-rule"]
+    toy = legacy_toys["fraud_demo-amount-rule"]
     man = manifest_v2(toy, backend_record("sklearn"))
     with pytest.raises(PredictorLoadError):
         load_pred(write_bundle(tmp_path, toy, man), man)
@@ -912,7 +916,7 @@ def test_s2_kinds_a_case_does_not_serve_and_unavailable_kinds_are_refused(
 def test_s2_a_modified_model_file_is_refused_by_the_backend(
     legacy_toys: dict[str, Toy], tmp_path: Path
 ) -> None:
-    toy = legacy_toys["forecast-hgb-lag"]
+    toy = legacy_toys["forecast_demo-hgb-lag"]
     man = manifest_v2(toy, backend_record("sklearn"))
     bundle = write_bundle(tmp_path, toy, man)
     target = bundle / "artifacts" / "model" / "model.skops"
@@ -949,16 +953,19 @@ def _swap_model(toy: Toy, data: bytes, trusted: Sequence[str]) -> Toy:
 def test_a_model_of_another_output_kind_is_refused_by_every_case(
     legacy_toys: dict[str, Toy], tmp_path: Path
 ) -> None:
-    iso = (legacy_toys["anomaly-iforest"].files["model/model.skops"], iforest.TRUSTED_TYPES)
-    clf = (legacy_toys["fraud-hgb"].files["model/model.skops"], fraud_models.TRUSTED_TYPES[fraud_models.HGB])
-    reg = (legacy_toys["forecast-hgb-lag"].files["model/model.skops"], forecast_hgb.TRUSTED_TYPES)
+    iso = (legacy_toys["anomaly_demo-iforest"].files["model/model.skops"], iforest.TRUSTED_TYPES)
+    clf = (
+        legacy_toys["fraud_demo-hgb"].files["model/model.skops"],
+        fraud_models.TRUSTED_TYPES[fraud_models.HGB],
+    )
+    reg = (legacy_toys["forecast_demo-hgb-lag"].files["model/model.skops"], forecast_hgb.TRUSTED_TYPES)
     cases = [
-        ("fraud-logreg", iso),  # an isolation forest would return negative "probabilities"
-        ("fraud-hgb", reg),  # a regressor is not a probability
-        ("forecast-hgb-lag", clf),  # a classifier is not a count regressor
-        ("forecast-hgb-lag", iso),
-        ("anomaly-iforest", clf),  # a classifier is not an isolation-forest score
-        ("anomaly-iforest", reg),
+        ("fraud_demo-logreg", iso),  # an isolation forest would return negative "probabilities"
+        ("fraud_demo-hgb", reg),  # a regressor is not a probability
+        ("forecast_demo-hgb-lag", clf),  # a classifier is not a count regressor
+        ("forecast_demo-hgb-lag", iso),
+        ("anomaly_demo-iforest", clf),  # a classifier is not an isolation-forest score
+        ("anomaly_demo-iforest", reg),
     ]
     for name, (data, trusted) in cases:
         toy = _swap_model(legacy_toys[name], data, trusted)
@@ -967,7 +974,7 @@ def test_a_model_of_another_output_kind_is_refused_by_every_case(
             load_pred(write_bundle(tmp_path, toy, man), man)
         assert err.value.reason == "output_kind_mismatch", name
     # controls: each case's own model kind loads
-    for name in ("fraud-logreg", "forecast-hgb-lag", "anomaly-iforest"):
+    for name in ("fraud_demo-logreg", "forecast_demo-hgb-lag", "anomaly_demo-iforest"):
         toy = legacy_toys[name]
         man = manifest_v2(toy, backend_record("sklearn"))
         load_pred(write_bundle(tmp_path, toy, man), man)
@@ -977,8 +984,8 @@ def test_a_model_fitted_on_other_columns_is_refused_by_every_case(
     legacy_toys: dict[str, Toy], tmp_path: Path
 ) -> None:
     cases = [
-        ("fraud-hgb", "classifier", list(fft.FEATURE_NAMES)),
-        ("forecast-hgb-lag", "regressor", list(cft.FEATURE_NAMES)),
+        ("fraud_demo-hgb", "classifier", list(fft.FEATURE_NAMES)),
+        ("forecast_demo-hgb-lag", "regressor", list(cft.FEATURE_NAMES)),
     ]
     for name, kind, names in cases:
         # same kind, one column too few: the width is wrong
@@ -1029,12 +1036,12 @@ def test_the_recommendation_v2_path_reads_the_model_once_and_never_by_the_legacy
 RECO_PIN_REASONS = {
     "mlops_factory.backends.numpy_backend": "computes the model scores of a candidate.v2 (matrix product)",
     "mlops_factory.canonical": "digests and canonical JSON: what the frozen documents mean",
-    "mlops_factory.cases.recommendation": "case constants (catalog rules, k limits)",
-    "mlops_factory.cases.recommendation.artifacts": "reads the npz arrays the scores come from",
-    "mlops_factory.cases.recommendation.cleaning": "which history lines count",
-    "mlops_factory.cases.recommendation.data": "history weights (log1p) and the catalog",
-    "mlops_factory.cases.recommendation.models": "the Ranker: scores, fallbacks, the total tie-break",
-    "mlops_factory.cases.recommendation.predictor": "validation and the request-to-ranking flow",
+    "mlops_factory.cases.recommendation_demo": "case constants (catalog rules, k limits)",
+    "mlops_factory.cases.recommendation_demo.artifacts": "reads the npz arrays the scores come from",
+    "mlops_factory.cases.recommendation_demo.cleaning": "which history lines count",
+    "mlops_factory.cases.recommendation_demo.data": "history weights (log1p) and the catalog",
+    "mlops_factory.cases.recommendation_demo.models": "the Ranker: scores, fallbacks, the total tie-break",
+    "mlops_factory.cases.recommendation_demo.predictor": "validation and the request-to-ranking flow",
     "mlops_factory.interfaces.cases": "the declared input/output schemas and time parsing",
 }
 
@@ -1137,7 +1144,7 @@ def booster_results(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     return result
 
 
-BOOSTER_IDS = ["fraud-xgboost", "fraud-lightgbm", "forecast-xgboost", "forecast-lightgbm"]
+BOOSTER_IDS = ["fraud_demo-xgboost", "fraud_demo-lightgbm", "forecast_demo-xgboost", "forecast_demo-lightgbm"]
 
 
 def test_s2_booster_child_never_imported_torch(booster_results: dict[str, Any]) -> None:
@@ -1150,11 +1157,11 @@ def test_booster_of_another_output_kind_or_width_is_refused_by_the_case(
 ) -> None:
     got = booster_results["shape"]
     for lib in ("xgboost", "lightgbm"):
-        assert got[f"fraud-{lib}-control"] == "loaded"
-        assert got[f"fraud-{lib}-regression-objective"] == "output_kind_mismatch"
-        assert got[f"fraud-{lib}-5-features"] == "feature_count_mismatch"
-        assert got[f"forecast-{lib}-binary-objective"] == "output_kind_mismatch"
-        assert got[f"forecast-{lib}-5-features"] == "feature_count_mismatch"
+        assert got[f"fraud_demo-{lib}-control"] == "loaded"
+        assert got[f"fraud_demo-{lib}-regression-objective"] == "output_kind_mismatch"
+        assert got[f"fraud_demo-{lib}-5-features"] == "feature_count_mismatch"
+        assert got[f"forecast_demo-{lib}-binary-objective"] == "output_kind_mismatch"
+        assert got[f"forecast_demo-{lib}-5-features"] == "feature_count_mismatch"
 
 
 @pytest.mark.parametrize("name", BOOSTER_IDS)

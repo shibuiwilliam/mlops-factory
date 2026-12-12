@@ -56,19 +56,19 @@ def _anomaly(tmp_path_factory: pytest.TempPathFactory, dest: Path) -> tuple[Fact
 def _nlp(tmp_path_factory: pytest.TempPathFactory, dest: Path) -> tuple[FactoryPaths, str]:
     from mlops_factory.testing import m3
 
-    t = m3.copy_project(m3.shared_trained(tmp_path_factory, "nlp"), dest)
+    t = m3.copy_project(m3.shared_trained(tmp_path_factory, "nlp_demo"), dest)
     return t.paths, t.baseline
 
 
 def _anomaly_scenarios(paths: FactoryPaths, world: Any, candidate: str) -> list[Scenario]:
     """Six-window versions of O03's torque unit error and calibration offset (the calibration offset is
     re-checked once its labels are due), built from dev rows with O03's public pieces."""
-    from mlops_factory.cases.anomaly import features as ft
+    from mlops_factory.cases.anomaly_demo import features as ft
     from mlops_factory.monitoring.scenarios.anomaly import CALIBRATION_OFFSET_K, TORQUE_UNIT_FACTOR
     from mlops_factory.monitoring.scenarios.summaries import anomaly_frame
     from mlops_factory.monitoring.scenarios.world import Scorer, timeless_scenario
 
-    dev = pd.read_parquet(paths.data / "splits" / "anomaly" / "dev.parquet")
+    dev = pd.read_parquet(paths.data / "splits" / "anomaly_demo" / "dev.parquet")
     scorer = Scorer(paths, candidate)
 
     def shifted(column: str, *, add: float = 0.0, factor: float = 1.0) -> Callable[[np.ndarray, int], Frame]:
@@ -102,7 +102,7 @@ def _anomaly_scenarios(paths: FactoryPaths, world: Any, candidate: str) -> list[
     return [
         timeless_scenario(
             scenario_id=sid,
-            case="anomaly",
+            case="anomaly_demo",
             kind="injected",
             summary=sid,
             index=8 + i,
@@ -120,13 +120,13 @@ def _anomaly_scenarios(paths: FactoryPaths, world: Any, candidate: str) -> list[
 
 
 CASES: dict[str, dict[str, Any]] = {
-    "anomaly": {
+    "anomaly_demo": {
         "project": _anomaly,
         "quality": ("x13-torque-unit-error",),
         "drift": ("x13-calibration-offset",),
         "broken_field": "torque_nm",
     },
-    "nlp": {
+    "nlp_demo": {
         "project": _nlp,
         "quality": ("nlp-out-of-scope-language",),
         "drift": ("nlp-new-scam-vocabulary", "nlp-message-length"),
@@ -148,9 +148,13 @@ def test_schema_break_is_quarantined_and_drift_is_diagnosed_without_a_storm(
     paths, candidate = spec["project"](tmp_path_factory, tmp_path)
     mark_replay_project(paths, reason=f"private test copy of the {case} fixture project (X13)")
     before = factory_state(paths)
-    world = importlib.import_module(f"mlops_factory.monitoring.scenarios.{case}").build(paths, candidate)
+    world = importlib.import_module(f"mlops_factory.monitoring.scenarios.{case.removesuffix('_demo')}").build(
+        paths, candidate
+    )
     monitor = world.prepare(paths)
-    scenarios = _anomaly_scenarios(paths, world, candidate) if case == "anomaly" else list(world.scenarios)
+    scenarios = (
+        _anomaly_scenarios(paths, world, candidate) if case == "anomaly_demo" else list(world.scenarios)
+    )
     wanted = {*spec["quality"], *spec["drift"]}
     runs: dict[str, ScenarioRun] = {s.id: monitor.run(s) for s in scenarios if s.id in wanted}
     obs = [o for sid in sorted(runs) for o in observations(runs[sid])]
@@ -194,7 +198,7 @@ def test_schema_break_is_quarantined_and_drift_is_diagnosed_without_a_storm(
     ]
     assert not any(d["counts"] for d in in_quarantine)
     assert all(d["action"] == "quarantined_window" for d in in_quarantine if d["flagged"])
-    if case == "nlp":  # Japanese text also shifts the lengths and the unknown-token rate
+    if case == "nlp_demo":  # Japanese text also shifts the lengths and the unknown-token rate
         assert any(d["flagged"] for d in in_quarantine)
 
     # the drift: quality ok, a distribution drift, one hand-over to people for the incident, then held

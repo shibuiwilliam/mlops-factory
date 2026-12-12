@@ -118,7 +118,7 @@ def test_the_human_table_matches_the_rules() -> None:
         ("mlops_factory.loops.experiment.controller", "shared"),
         ("mlops_factory.loops.operations.loop", "shared"),
         ("mlops_factory.report.coverage", "shared"),
-        ("mlops_factory.cases.anomaly.pipeline", "shared"),
+        ("mlops_factory.cases.anomaly_demo.pipeline", "shared"),
     ],
 )
 def test_module_classification(module: str, category: str) -> None:

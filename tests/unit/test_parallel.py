@@ -79,7 +79,7 @@ def test_plan_batches_disjoint_tasks_and_pipelines_dependencies() -> None:
 def test_plan_pipelines_a_dependent_that_sorts_before_its_dependency() -> None:
     """H06-R2: G01/S01 depend on U01 but sort before it; they must still join U01's batch."""
     tasks = {
-        "U01": _task("U01", ["src/mlops_factory/cases/anomaly/**"]),
+        "U01": _task("U01", ["src/mlops_factory/cases/anomaly_demo/**"]),
         "G01": _task("G01", ["src/mlops_factory/evaluation/**"], ["U01"]),
         "S01": _task("S01", ["src/mlops_factory/serving/**"], ["U01"]),
         "G02": _task("G02", ["src/mlops_factory/evaluation/acceptance.py"], ["G01"]),  # overlaps G01

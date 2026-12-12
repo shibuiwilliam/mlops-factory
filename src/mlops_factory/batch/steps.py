@@ -93,7 +93,7 @@ from .run import (
 
 BOOSTER_MODULES = ("xgboost", "lightgbm")
 BOOSTER_KINDS = frozenset({"xgboost", "lightgbm"})
-TORCH_CASES = frozenset({"vision", "nlp"})
+TORCH_CASES = frozenset({"vision_demo", "nlp_demo"})
 LEASE_KIND = "load_test"
 LEASE_DETAIL = "batch inference chunk"
 

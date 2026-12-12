@@ -52,7 +52,7 @@ from mlops_factory.testing.kits import labeling as kit
 PORT = 8300
 BASE = f"http://127.0.0.1:{PORT}"
 ORIGIN = {"Origin": BASE}
-CASE = "anomaly"
+CASE = "anomaly_demo"
 REPO = Path(__file__).resolve().parents[2]
 CSRF_COOKIE = f"fct_csrf_{PORT}"
 PATHS = {

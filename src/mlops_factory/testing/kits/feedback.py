@@ -43,7 +43,7 @@ def project(tmp_path_factory: Any, case: str, dest: Path) -> Project:
     """A private copy of the case's trained fixture project and one of its frozen candidates."""
     from mlops_factory.control.ledger import Ledger
 
-    if case == "anomaly":
+    if case == "anomaly_demo":
         from mlops_factory.testing.kits import approval as approval
 
         template = approval.shared_template(tmp_path_factory)

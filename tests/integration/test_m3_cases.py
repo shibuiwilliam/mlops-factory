@@ -65,7 +65,7 @@ BASELINE_NOTE = re.compile(
 HOLDOUT_USE = re.compile(
     r"^holdout_reuse: evaluation (\d+) of at most (\d+) on holdout (sha256:[0-9a-f]{64});"
 )
-SLICE_METRIC = {"vision": "accuracy"}  # the gate's slice metric where it is not the primary one
+SLICE_METRIC = {"vision_demo": "accuracy"}  # the gate's slice metric where it is not the primary one
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -130,7 +130,7 @@ def split_frame(paths: FactoryPaths, case: str, split: str, columns: list[str]) 
 
 def basket_items(paths: FactoryPaths, label: str) -> pd.Series:
     """{invoice: set of stock codes} of the recommendation acceptance lines."""
-    lines = acceptance_frame(paths, "recommendation", ["InvoiceNo", label])
+    lines = acceptance_frame(paths, "recommendation_demo", ["InvoiceNo", label])
     return lines.groupby(lines["InvoiceNo"].astype(str))[label].agg(lambda s: {str(v) for v in s})
 
 
@@ -139,15 +139,15 @@ def basket_items(paths: FactoryPaths, label: str) -> pd.Series:
 
 def expected_population(paths: FactoryPaths, case: str) -> list[str]:
     """The rows (subjects) to evaluate, from the operator's acceptance file alone (sorted)."""
-    if case in ("fraud", "nlp"):
+    if case in ("fraud_demo", "nlp_demo"):
         return sorted(acceptance_frame(paths, case, ["row_id"])["row_id"])  # every acceptance row
-    if case == "forecast":
+    if case == "forecast_demo":
         frame = acceptance_frame(paths, case, ["row_id", "target_missing"])
         return sorted(frame.loc[~frame["target_missing"].astype(bool), "row_id"])  # observed targets
-    if case == "vision":
+    if case == "vision_demo":
         ids, _ = m3.acceptance_images(paths)
         return sorted(ids)
-    assert case == "recommendation"  # each customer's first basket: smallest (earliest line, invoice)
+    assert case == "recommendation_demo"  # each customer's first basket: smallest (earliest line, invoice)
     lines = acceptance_frame(paths, case, ["InvoiceNo", "InvoiceDate", "CustomerID"])
     lines["InvoiceNo"] = lines["InvoiceNo"].astype(str)
     per = lines.groupby("InvoiceNo").agg(customer=("CustomerID", "first"), at=("InvoiceDate", "min"))
@@ -166,20 +166,20 @@ class Truth:
 def truth(paths: FactoryPaths, case: str, row_ids: list[str]) -> Truth:
     data, _ = m3.contracts(paths, case)
     label = data.label.column
-    if case in ("fraud", "nlp"):
-        cols = ["row_id", label, *(["tx_time"] if case == "fraud" else [])]
+    if case in ("fraud_demo", "nlp_demo"):
+        cols = ["row_id", label, *(["tx_time"] if case == "fraud_demo" else [])]
         frame = acceptance_frame(paths, case, cols).set_index("row_id").loc[row_ids]
         y = (frame[label].astype(str) == str(data.label.positive_value)).to_numpy(dtype=int)
         days = (
             frame["tx_time"].dt.tz_convert("UTC").dt.strftime("%Y-%m-%d").to_numpy()
-            if case == "fraud"
+            if case == "fraud_demo"
             else None
         )
         return Truth(y, days)
-    if case == "forecast":
+    if case == "forecast_demo":
         frame = acceptance_frame(paths, case, ["row_id", label]).set_index("row_id").loc[row_ids]
         return Truth(frame[label].to_numpy(dtype=float))
-    if case == "vision":
+    if case == "vision_demo":
         with np.load(m3.acceptance_file(paths, case), allow_pickle=False) as z:
             by_id = dict(zip((str(r) for r in z["row_ids"]), z["labels"].astype(int).tolist(), strict=True))
         return Truth(np.asarray([by_id[r] for r in row_ids]))
@@ -259,7 +259,7 @@ def frozen_params(paths: FactoryPaths, digest: str) -> dict[str, float]:
 
 def prediction_values(case: str, frame: pd.DataFrame) -> Any:
     column = adapter_for(case).prediction_column
-    if case == "recommendation":
+    if case == "recommendation_demo":
         return [[str(i) for i in items] for items in frame[column]]
     return frame[column].to_numpy()
 
@@ -270,7 +270,7 @@ def subset(values: Any, mask: np.ndarray) -> Any:
 
 def slice_masks(paths: FactoryPaths, case: str, row_ids: list[str]) -> dict[str, np.ndarray]:
     """Each contract slice's membership on the evaluated rows, from its definition."""
-    if case == "forecast":
+    if case == "forecast_demo":
         cal = acceptance_frame(paths, case, ["row_id", "hr", "workingday"]).set_index("row_id").loc[row_ids]
         hr = cal["hr"].to_numpy()
         ranges = {
@@ -282,20 +282,20 @@ def slice_masks(paths: FactoryPaths, case: str, row_ids: list[str]) -> dict[str,
         }
         out = {k: (hr >= lo) & (hr <= hi) for k, (lo, hi) in ranges.items()}
         return out | {"weekend": cal["workingday"].to_numpy() == 0}
-    if case == "nlp":
+    if case == "nlp_demo":
         texts = acceptance_frame(paths, case, ["row_id", "text"]).set_index("row_id").loc[row_ids, "text"]
         n = np.asarray([len(t) for t in texts])
         return {"short": n < 50, "medium": (n >= 50) & (n < 150), "long": n >= 150}
-    if case == "vision":
+    if case == "vision_demo":
         y = truth(paths, case, row_ids).values
         return {f"class_{k}": y == k for k in range(VISION_CLASSES)}
-    if case == "recommendation":
+    if case == "recommendation_demo":
         train = set(split_frame(paths, case, "train", ["CustomerID"])["CustomerID"].astype(str))
         lines = acceptance_frame(paths, case, ["InvoiceNo", "CustomerID"])
         customer = lines.groupby(lines["InvoiceNo"].astype(str))["CustomerID"].first().astype(str)
         known = np.asarray([customer[r] in train for r in row_ids])
         return {"known_customers": known, "cold_start": ~known}
-    assert case == "fraud"
+    assert case == "fraud_demo"
     cols = ["row_id", "tx_time", "customer_id", "amount"]
     visible = pd.concat(
         [split_frame(paths, case, s, cols) for s in ("train", "dev")] + [acceptance_frame(paths, case, cols)],
@@ -325,7 +325,7 @@ def check_value(got: float | None, want: float | None, what: str) -> None:
 def case_notes(paths: FactoryPaths, t: m3.Trained, report: EvaluationReport, row_ids: list[str]) -> None:
     """The case-specific notes of the G04 adapter, with the counts recomputed from the files."""
     case = t.case
-    if case == "fraud":
+    if case == "fraud_demo":
         (requests,) = notes(report, "requests")
         assert requests.startswith(
             f"note: requests: {len(row_ids)} acceptance transactions with the 30-day history"
@@ -342,7 +342,7 @@ def case_notes(paths: FactoryPaths, t: m3.Trained, report: EvaluationReport, row
             f"{cap * n_days} review slots over {n_days} days for {len(row_ids)} acceptance transactions"
             in proposal
         )
-    elif case == "forecast":
+    elif case == "forecast_demo":
         flags = acceptance_frame(paths, case, ["target_missing"])["target_missing"]
         (coverage,) = notes(report, "coverage")
         missing, total = int(flags.sum()), len(flags)
@@ -352,7 +352,7 @@ def case_notes(paths: FactoryPaths, t: m3.Trained, report: EvaluationReport, row
         )
         assert coverage.endswith(f"{len(row_ids)} hours are evaluated") and total - missing == len(row_ids)
         assert any("F1–F3 (336 hourly history entries" in r for r in notes(report, "requests"))
-    elif case == "recommendation":
+    elif case == "recommendation_demo":
         masks = slice_masks(paths, case, row_ids)
         known, cold = int(masks["known_customers"].sum()), int(masks["cold_start"].sum())
         (population,) = notes(report, "population")
@@ -471,7 +471,10 @@ def test_each_case_is_evaluated_end_to_end(
     p_cand, p_base = prediction_values(case, cand), prediction_values(case, base)
     assert base_digest != second.report.predictions
     assert (
-        sum(a != b if case == "recommendation" else bool(a != b) for a, b in zip(p_cand, p_base, strict=True))
+        sum(
+            a != b if case == "recommendation_demo" else bool(a != b)
+            for a, b in zip(p_cand, p_base, strict=True)
+        )
         > 0
     )
     positions = m3.rescore_positions(len(row_ids), 256)
@@ -479,7 +482,7 @@ def test_each_case_is_evaluated_end_to_end(
     for digest, stored in ((t.comparison, p_cand), (t.baseline, p_base)):
         again_scored = m3.rescore(paths, case, digest, sample)
         stored_sample = [stored[i] for i in positions]
-        if case == "recommendation":
+        if case == "recommendation_demo":
             agree = [list(a) for a in again_scored] == stored_sample
         else:
             agree = bool(np.array_equal(np.asarray(again_scored), np.asarray(stored_sample)))
@@ -556,18 +559,22 @@ def fraud_boundaries(paths: FactoryPaths) -> dict[str, int]:
     """Pairs in the fixture's transactions that sit on the H1/H2 boundaries (counted from the files)."""
     cols = ["transaction_id", "tx_time", "customer_id"]
     tx = pd.concat(
-        [split_frame(paths, "fraud", s, cols) for s in ("train", "dev")]
-        + [acceptance_frame(paths, "fraud", cols)],
+        [split_frame(paths, "fraud_demo", s, cols) for s in ("train", "dev")]
+        + [acceptance_frame(paths, "fraud_demo", cols)],
         ignore_index=True,
     )
     window, us = pd.Timedelta(days=FRAUD_HISTORY_DAYS), pd.Timedelta(microseconds=1)
     times = {c: set(g["tx_time"]) for c, g in tx.groupby("customer_id")}
     events = pd.concat(
         [
-            split_frame(paths, "fraud", f"{s}_label_events", ["transaction_id", "observed_at"])
+            split_frame(paths, "fraud_demo", f"{s}_label_events", ["transaction_id", "observed_at"])
             for s in ("train", "dev")
         ]
-        + [pd.read_parquet(m3.acceptance_file(paths, "fraud").parent / "acceptance_label_events.parquet")],
+        + [
+            pd.read_parquet(
+                m3.acceptance_file(paths, "fraud_demo").parent / "acceptance_label_events.parquet"
+            )
+        ],
         ignore_index=True,
     )
     owner = tx.set_index("transaction_id")["customer_id"]
@@ -592,7 +599,7 @@ def exercised(
 ) -> dict[str, int]:
     """Counts showing that the compared requests reach the rules' branches (not only the easy path)."""
     acc, dev = views["acceptance"][1], views["dev"][1]
-    if case == "fraud":
+    if case == "fraud_demo":
         out = fraud_boundaries(paths)
         for view, reqs in (("acceptance", acc), ("dev", dev)):
             entries = [
@@ -619,14 +626,14 @@ def exercised(
             for e in r[f]
         )
         return out
-    if case == "forecast":
+    if case == "forecast_demo":
         return {
             f"null history hours of the {view} requests (F2)": sum(
                 e["cnt"] is None for r in reqs.values() for e in r["history"]
             )
             for view, reqs in (("acceptance", acc), ("dev", dev))
         }
-    if case == "recommendation":
+    if case == "recommendation_demo":
         out = {}
         for view, reqs in (("acceptance", acc), ("dev", dev)):
             values = list(reqs.values())
@@ -654,7 +661,7 @@ def exercised(
             at_as_of += same["InvoiceNo"].nunique() > 1
         out["dev: subjects with a second invoice at their as_of (R1 strict, subject tie-break)"] = at_as_of
         return out
-    if case == "nlp":
+    if case == "nlp_demo":
         out = {}
         for view, reqs in (("acceptance", acc), ("dev", dev)):
             texts = [r["text"] for r in reqs.values()]
@@ -702,7 +709,7 @@ def test_agent_and_trusted_builders_agree(case: str, tmp_path_factory: pytest.Te
     for name, count in exercised(case, paths, views).items():
         assert count > 0, (case, name)
 
-    if case == "vision":  # the PNG bytes agree; the decoded pixels are also the stored images
+    if case == "vision_demo":  # the PNG bytes agree; the decoded pixels are also the stored images
         for view, (ids, images) in (
             ("acceptance", m3.acceptance_images(paths)),
             ("dev", m3.split_images(paths, "dev")),
@@ -749,13 +756,13 @@ def test_an_empty_holdout_is_refused_before_a_slot_is_used(tmp_path: Path) -> No
     holdout slot — is created (it used to be admitted as seq 1 with 0 rows and refused later)."""
     from mlops_factory.evaluation.intake import EvaluationRefused
 
-    mod = m3.project_module("forecast")
+    mod = m3.project_module("forecast_demo")
     root = mod.make_project(tmp_path)  # default hours: no acceptance hours
     mod.stage_inputs(root)
     store = mod.local_store(root)
     mod.train(root, store)
     digest = (
-        case_module("forecast", "candidate")
+        case_module("forecast_demo", "candidate")
         .freeze_candidate(
             root, "baseline", store, request_id="req-u07-empty", budget_reservation_id="res-u07-empty"
         )

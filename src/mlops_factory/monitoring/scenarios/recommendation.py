@@ -37,7 +37,7 @@ from .frames import ROW_ID, Frame
 from .summaries import Popularity, recommendation_inputs, recommendation_outputs
 from .world import CaseWorld, Scorer, label_rule, timeless_scenario
 
-CASE = "recommendation"
+CASE = "recommendation_demo"
 K = 10
 YEAR_END_NEW_SHARE = 0.5
 NEW_CUSTOMER_SHARE = 0.6
@@ -58,7 +58,7 @@ class Basket:
 
 
 def _lines(paths: FactoryPaths, split: str) -> pd.DataFrame:
-    from mlops_factory.cases.recommendation import data as dt
+    from mlops_factory.cases.recommendation_demo import data as dt
 
     frame = pd.read_parquet(paths.data / "splits" / CASE / f"{split}.parquet", columns=list(dt.LINE_COLUMNS))
     return dt.check_lines(frame, split)
@@ -83,8 +83,8 @@ def _baskets(lines: pd.DataFrame) -> list[Basket]:
 
 class _Rows:
     def __init__(self, paths: FactoryPaths, scorer: Scorer) -> None:
-        from mlops_factory.cases.recommendation import data as dt
-        from mlops_factory.cases.recommendation.requests import RequestBuilder
+        from mlops_factory.cases.recommendation_demo import data as dt
+        from mlops_factory.cases.recommendation_demo.requests import RequestBuilder
 
         self.train, self.dev = _lines(paths, "train"), _lines(paths, "dev")
         kept, _ = dt.clean(self.train)

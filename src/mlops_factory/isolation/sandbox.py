@@ -83,7 +83,7 @@ from .image import (
     docker_env,
 )
 
-SUPPORTED_CASES: tuple[str, ...] = ("anomaly",)
+SUPPORTED_CASES: tuple[str, ...] = ("anomaly_demo",)
 PACKAGE = "mlops_factory"
 # the anomaly Predictor's import closure outside its case package (checked by a test against a
 # fresh interpreter's sys.modules); the case package `cases/<case>/**/*.py` is added per candidate
@@ -91,6 +91,7 @@ CODE_FILES: tuple[str, ...] = (
     "__init__.py",
     "_psutil_compat.py",
     "canonical.py",
+    "caseids.py",
     "skops_io.py",
     "cases/__init__.py",
     "contracts/__init__.py",

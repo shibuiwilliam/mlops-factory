@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from mlops_factory.contracts.base import CASES, Operation, Role, blocked_operations
+from mlops_factory.caseids import ACTIVE_CASES as CASES
+from mlops_factory.contracts.base import Operation, Role, blocked_operations
 from mlops_factory.contracts.contracts import AutonomyContract, DataContract
 from mlops_factory.contracts.registry import load_document
 from mlops_factory.policy.decide import (
@@ -36,7 +37,7 @@ SERVICE = ActorClaim("svc", Role.service, "service-token")
 
 @pytest.fixture(scope="module")
 def anomaly() -> dict[str, object]:
-    return load_case_contracts(ROOT, "anomaly")  # type: ignore[return-value]
+    return load_case_contracts(ROOT, "anomaly_demo")  # type: ignore[return-value]
 
 
 def _ctx(case_docs: dict[str, object], **kw: object) -> PolicyContext:
@@ -55,19 +56,19 @@ def test_every_case_has_six_valid_contracts(case: str) -> None:
     assert data.label.unarrived_is_negative is False
     # evaluation thresholds stay pending until the evaluation_owner decides them, and block only
     # evaluation/approval; anomaly's were decided in contract v2 (2026-11-15, ADR-0026)
-    expected = set() if case == "anomaly" else {Operation.evaluate, Operation.approve_release}
+    expected = set() if case == "anomaly_demo" else {Operation.evaluate, Operation.approve_release}
     assert set(blocked_operations(docs["evaluation"])) == expected
 
 
 def test_forbidden_columns_cover_known_leaks() -> None:
     forb = {c: set(load_case_contracts(ROOT, c)["data"].forbidden_features) for c in CASES}  # type: ignore[attr-defined]
-    assert {"TWF", "HDF", "PWF", "OSF", "RNF", "Product ID", "Machine failure"} <= forb["anomaly"]
-    assert {"casual", "registered", "cnt"} <= forb["forecast"]
-    assert {"fraud_scenario", "label_available_at", "is_fraud"} <= forb["fraud"]
+    assert {"TWF", "HDF", "PWF", "OSF", "RNF", "Product ID", "Machine failure"} <= forb["anomaly_demo"]
+    assert {"casual", "registered", "cnt"} <= forb["forecast_demo"]
+    assert {"fraud_scenario", "label_available_at", "is_fraud"} <= forb["fraud_demo"]
 
 
 def test_agent_allowed_within_grant(anomaly: dict[str, object]) -> None:
-    req = OperationRequest("edit_source", AGENT, case="anomaly", paths=["src/mlops_factory/x.py"])
+    req = OperationRequest("edit_source", AGENT, case="anomaly_demo", paths=["src/mlops_factory/x.py"])
     assert decide(req, _ctx(anomaly)).allowed
 
 
@@ -82,21 +83,21 @@ def test_agent_allowed_within_grant(anomaly: dict[str, object]) -> None:
 )
 def test_authentication_failures_deny(anomaly: dict[str, object], actor: ActorClaim, why: str) -> None:
     d = decide(
-        OperationRequest("inspect", actor, case="anomaly", evidence={"snapshot_ref": "s"}), _ctx(anomaly)
+        OperationRequest("inspect", actor, case="anomaly_demo", evidence={"snapshot_ref": "s"}), _ctx(anomaly)
     )
     assert d.outcome == "deny" and why in d.reasons[0]
 
 
 def test_expired_grant_denies(anomaly: dict[str, object]) -> None:
     later = NOW + timedelta(days=365)
-    d = decide(OperationRequest("submit_trial", AGENT, case="anomaly"), _ctx(anomaly, now=later))
+    d = decide(OperationRequest("submit_trial", AGENT, case="anomaly_demo"), _ctx(anomaly, now=later))
     assert d.outcome == "deny" and "expired" in d.reasons[0]
 
 
 def test_agent_cannot_self_approve_or_deploy(anomaly: dict[str, object]) -> None:
     ctx = _ctx(anomaly)
     for op in ("approve_release", "deploy", "change_contract", "change_budget", "review"):
-        assert decide(OperationRequest(op, AGENT, case="anomaly"), ctx).outcome == "deny", op
+        assert decide(OperationRequest(op, AGENT, case="anomaly_demo"), ctx).outcome == "deny", op
 
 
 @pytest.mark.parametrize(
@@ -104,7 +105,7 @@ def test_agent_cannot_self_approve_or_deploy(anomaly: dict[str, object]) -> None
     [
         (["../other/x"], "outside project"),
         (["/etc/passwd"], "outside project"),
-        (["contracts/cases/anomaly/evaluation.yaml"], "protected path"),
+        (["contracts/cases/anomaly_demo/evaluation.yaml"], "protected path"),
         (["src/mlops_factory/evaluation/metrics.py"], "protected path"),
         ([".env"], "secret"),
         ([".factory/operator/labels.parquet"], "acceptance data"),
@@ -112,34 +113,36 @@ def test_agent_cannot_self_approve_or_deploy(anomaly: dict[str, object]) -> None
     ],
 )
 def test_path_scope(anomaly: dict[str, object], paths: list[str], fragment: str) -> None:
-    d = decide(OperationRequest("edit_source", AGENT, case="anomaly", paths=paths), _ctx(anomaly))
+    d = decide(OperationRequest("edit_source", AGENT, case="anomaly_demo", paths=paths), _ctx(anomaly))
     assert d.outcome == "deny" and fragment in d.reasons[0], d
 
 
 def test_domain_allowlist(anomaly: dict[str, object]) -> None:
     ok = decide(
-        OperationRequest("fetch", AGENT, case="anomaly", domains=["archive.ics.uci.edu"]), _ctx(anomaly)
+        OperationRequest("fetch", AGENT, case="anomaly_demo", domains=["archive.ics.uci.edu"]), _ctx(anomaly)
     )
-    bad = decide(OperationRequest("fetch", AGENT, case="anomaly", domains=["evil.example"]), _ctx(anomaly))
+    bad = decide(
+        OperationRequest("fetch", AGENT, case="anomaly_demo", domains=["evil.example"]), _ctx(anomaly)
+    )
     assert ok.allowed and bad.outcome == "deny"
 
 
 def test_unknown_operation_denied(anomaly: dict[str, object]) -> None:
-    assert decide(OperationRequest("shell", AGENT, case="anomaly"), _ctx(anomaly)).outcome == "deny"
+    assert decide(OperationRequest("shell", AGENT, case="anomaly_demo"), _ctx(anomaly)).outcome == "deny"
 
 
 def test_missing_evidence_is_inconclusive(anomaly: dict[str, object]) -> None:
-    d = decide(OperationRequest("submit_trial", AGENT, case="anomaly"), _ctx(anomaly))
+    d = decide(OperationRequest("submit_trial", AGENT, case="anomaly_demo"), _ctx(anomaly))
     assert d.outcome == "inconclusive" and "budget_reservation" in d.reasons[0]
 
 
 def test_pending_thresholds_hold_evaluation(anomaly: dict[str, object]) -> None:
     # anomaly's v1 evaluation contract (thresholds pending), preserved when v2 decided them (ADR-0026)
-    v1 = load_document(ROOT / "contracts/cases/anomaly/history/evaluation.v1.yaml")
+    v1 = load_document(ROOT / "contracts/cases/anomaly_demo/history/evaluation.v1.yaml")
     ctx = _ctx(anomaly, contracts=[v1])
     d = decide(
         OperationRequest(
-            "evaluate", AGENT, case="anomaly", evidence={"candidate": ex.D, "evaluation_contract": ex.D}
+            "evaluate", AGENT, case="anomaly_demo", evidence={"candidate": ex.D, "evaluation_contract": ex.D}
         ),
         ctx,
     )
@@ -149,7 +152,7 @@ def test_pending_thresholds_hold_evaluation(anomaly: dict[str, object]) -> None:
         OperationRequest(
             "submit_trial",
             AGENT,
-            case="anomaly",
+            case="anomaly_demo",
             evidence={"budget_reservation": "r1", "contract_digest": ex.D},
         ),
         ctx,
@@ -159,9 +162,14 @@ def test_pending_thresholds_hold_evaluation(anomaly: dict[str, object]) -> None:
 
 def _deploy(permit_overrides: dict[str, object] | None = None, **ev: object) -> OperationRequest:
     data = ex.permit(ex.D, ex.D2)
+    data["target"] = {
+        "case": "anomaly_demo"
+    }  # the sample permit names the old id; the case in use is the demo id
     data.update({"expires_at": "2026-12-01T00:00:00Z"} | (permit_overrides or {}))
     evidence = {"candidate": ex.D, "expected_route_generation": 3} | ev
-    return OperationRequest("deploy", SERVICE, case="anomaly", evidence=evidence, permit=parse_permit(data))
+    return OperationRequest(
+        "deploy", SERVICE, case="anomaly_demo", evidence=evidence, permit=parse_permit(data)
+    )
 
 
 def test_valid_permit_allows_deploy(anomaly: dict[str, object]) -> None:
@@ -193,18 +201,18 @@ def test_deploy_rejections(
 
 def test_deploy_without_permit_is_inconclusive(anomaly: dict[str, object]) -> None:
     req = OperationRequest(
-        "deploy", SERVICE, case="anomaly", evidence={"candidate": ex.D, "expected_route_generation": 3}
+        "deploy", SERVICE, case="anomaly_demo", evidence={"candidate": ex.D, "expected_route_generation": 3}
     )
     assert decide(req, _ctx(anomaly, route_generation=3)).outcome == "inconclusive"
 
 
 def test_kill_switch_blocks_work_but_allows_stop_and_rollback(anomaly: dict[str, object]) -> None:
     ctx = _ctx(anomaly, stopped=True, known_safe_releases=frozenset({"rel-1"}))
-    assert decide(OperationRequest("submit_trial", AGENT, case="anomaly"), ctx).outcome == "deny"
-    assert decide(OperationRequest("stop", AGENT, case="anomaly"), ctx).allowed
-    rb = OperationRequest("rollback", AGENT, case="anomaly", evidence={"known_safe_release": "rel-1"})
+    assert decide(OperationRequest("submit_trial", AGENT, case="anomaly_demo"), ctx).outcome == "deny"
+    assert decide(OperationRequest("stop", AGENT, case="anomaly_demo"), ctx).allowed
+    rb = OperationRequest("rollback", AGENT, case="anomaly_demo", evidence={"known_safe_release": "rel-1"})
     assert decide(rb, ctx).allowed  # pre-authorized, audited afterwards
-    bad = OperationRequest("rollback", AGENT, case="anomaly", evidence={"known_safe_release": "rel-x"})
+    bad = OperationRequest("rollback", AGENT, case="anomaly_demo", evidence={"known_safe_release": "rel-x"})
     assert decide(bad, ctx).outcome == "deny"
 
 
@@ -214,7 +222,7 @@ def test_operator_approval_requires_passing_report(anomaly: dict[str, object]) -
         OperationRequest(
             "approve_release",
             OPERATOR,
-            case="anomaly",
+            case="anomaly_demo",
             evidence={"candidate": ex.D, "evaluation_report_pass": False},
         ),
         ctx,
@@ -223,7 +231,7 @@ def test_operator_approval_requires_passing_report(anomaly: dict[str, object]) -
         OperationRequest(
             "approve_release",
             OPERATOR,
-            case="anomaly",
+            case="anomaly_demo",
             evidence={"candidate": ex.D, "evaluation_report_pass": True},
         ),
         ctx,
@@ -232,14 +240,14 @@ def test_operator_approval_requires_passing_report(anomaly: dict[str, object]) -
 
 
 def test_protected_change_needs_new_version() -> None:
-    contracts = load_case_contracts(ROOT, "anomaly")
+    contracts = load_case_contracts(ROOT, "anomaly_demo")
     admin_tokens = dict(TOKENS) | {"admin": (hash_token("admin"), Role.factory_admin)}
     ctx = _ctx(contracts, token_hashes=admin_tokens)
     admin = ActorClaim("admin", Role.factory_admin, "admin")
-    no = decide(OperationRequest("change_budget", admin, case="anomaly"), ctx)
+    no = decide(OperationRequest("change_budget", admin, case="anomaly_demo"), ctx)
     yes = decide(
         OperationRequest(
-            "change_budget", admin, case="anomaly", evidence={"new_version_and_acceptance": True}
+            "change_budget", admin, case="anomaly_demo", evidence={"new_version_and_acceptance": True}
         ),
         ctx,
     )
@@ -261,12 +269,12 @@ def test_protected_change_needs_new_version() -> None:
     ],
 )
 def test_review_path_regressions(anomaly: dict[str, object], paths: list[str], fragment: str) -> None:
-    d = decide(OperationRequest("edit_source", AGENT, case="anomaly", paths=paths), _ctx(anomaly))
+    d = decide(OperationRequest("edit_source", AGENT, case="anomaly_demo", paths=paths), _ctx(anomaly))
     assert d.outcome == "deny" and fragment in d.reasons[0], d
 
 
 def test_edit_without_paths_is_inconclusive(anomaly: dict[str, object]) -> None:
-    d = decide(OperationRequest("edit_source", AGENT, case="anomaly", paths=[]), _ctx(anomaly))
+    d = decide(OperationRequest("edit_source", AGENT, case="anomaly_demo", paths=[]), _ctx(anomaly))
     assert d.outcome == "inconclusive"
 
 
@@ -278,7 +286,7 @@ def test_grant_without_path_scope_denies_edits(anomaly: dict[str, object]) -> No
     )
     narrowed = auto.model_copy(update={"standing_grants": [g]})
     d = decide(
-        OperationRequest("edit_source", AGENT, case="anomaly", paths=["src/x.py"]),
+        OperationRequest("edit_source", AGENT, case="anomaly_demo", paths=["src/x.py"]),
         _ctx(anomaly, autonomy=narrowed),
     )
     assert d.outcome == "deny" and "no path scope" in d.reasons[0]
@@ -286,7 +294,7 @@ def test_grant_without_path_scope_denies_edits(anomaly: dict[str, object]) -> No
 
 def test_future_grant_is_not_active(anomaly: dict[str, object]) -> None:
     early = datetime(2026, 11, 13, tzinfo=UTC)  # before granted_at
-    d = decide(OperationRequest("submit_trial", AGENT, case="anomaly"), _ctx(anomaly, now=early))
+    d = decide(OperationRequest("submit_trial", AGENT, case="anomaly_demo"), _ctx(anomaly, now=early))
     assert d.outcome == "deny"
 
 

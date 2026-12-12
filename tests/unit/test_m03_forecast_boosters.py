@@ -32,7 +32,7 @@ import yaml
 
 from mlops_factory.backends.registry import BackendInfo
 from mlops_factory.canonical import digest_file
-from mlops_factory.cases.forecast import (
+from mlops_factory.cases.forecast_demo import (
     BOOSTER_MODELS,
     MODEL_DIRS,
     MODELS,
@@ -47,9 +47,9 @@ from mlops_factory.cases.forecast import (
     models,
     predictor,
 )
-from mlops_factory.cases.forecast import features as ft
-from mlops_factory.cases.forecast import pipeline as fp
-from mlops_factory.cases.forecast.naive import SeasonalNaive
+from mlops_factory.cases.forecast_demo import features as ft
+from mlops_factory.cases.forecast_demo import pipeline as fp
+from mlops_factory.cases.forecast_demo.naive import SeasonalNaive
 from mlops_factory.contracts.contracts import ExperimentContract, ExperimentContractV2
 from mlops_factory.contracts.manifests import PipelineProvenance
 from mlops_factory.contracts.registry import load_document
@@ -59,11 +59,11 @@ from mlops_factory.lineage import freeze as fz
 from mlops_factory.orchestration.spec import load_pipeline_yaml
 from mlops_factory.pipelines.runner import case_params, render
 from mlops_factory.profiles import PROFILES
-from mlops_factory.testing import forecast as tf
+from mlops_factory.testing import forecast_demo as tf
 from mlops_factory.tracking.mlflow_adapter import MlflowTracking
 
 REPO = Path(__file__).resolve().parents[2]
-CONTRACTS = REPO / "contracts" / "cases" / "forecast"
+CONTRACTS = REPO / "contracts" / "cases" / "forecast_demo"
 BOOSTER_IDS = ("xgboost", "lightgbm")
 HOUR = pd.Timedelta(hours=1)
 
@@ -140,7 +140,7 @@ def test_the_v2_contract_does_not_widen_what_v1_forbids_or_budgets_and_tunes_on_
 def test_booster_params_in_params_yaml_validate_inside_the_m01_bounds(model_dir: str) -> None:
     given = PARAMS["train"][model_dir]
     assert given == boosters.DEFAULTS[model_dir]  # the adapter's defaults and the shipped params agree
-    shipped = yaml.safe_load((REPO / "pipelines" / "forecast" / "params.yaml").read_text())
+    shipped = yaml.safe_load((REPO / "pipelines" / "forecast_demo" / "params.yaml").read_text())
     assert shipped["train"][model_dir] == given
     params = boosters.booster_params(model_dir, given, seed=PARAMS["train"]["seed"])
     assert params.library == model_dir
@@ -270,7 +270,7 @@ def test_the_stages_train_a_booster_only_when_the_params_have_its_section() -> N
     bare = {"train": {k: v for k, v in PARAMS["train"].items() if k not in BOOSTER_IDS}}
     assert fp.stage_models(bare) == MODELS
     assert fp.stage_models({}) == MODELS
-    shipped = yaml.safe_load((REPO / "pipelines" / "forecast" / "params.yaml").read_text())
+    shipped = yaml.safe_load((REPO / "pipelines" / "forecast_demo" / "params.yaml").read_text())
     assert fp.stage_models(shipped) == STAGE_MODELS  # the shipped params train both boosters
 
 
@@ -280,7 +280,7 @@ def test_the_stages_train_a_booster_only_when_the_params_have_its_section() -> N
 def test_stage_deps_name_the_boosters_code_and_the_rendered_pipeline_is_current() -> None:
     needed = [
         "src/mlops_factory/profiles.py",
-        "src/mlops_factory/cases/forecast/boosters.py",
+        "src/mlops_factory/cases/forecast_demo/boosters.py",
         *(
             f"src/mlops_factory/tabular/{m}.py"
             for m in ("__init__", "formats", "io", "params", "process", "train")
@@ -290,16 +290,16 @@ def test_stage_deps_name_the_boosters_code_and_the_rendered_pipeline_is_current(
         deps = set(STAGE_DEPS[stage])
         assert set(needed) <= deps, stage
         assert "src/mlops_factory/tabular/_probe.py" not in deps  # the sacrificial child is not run here
-        assert "src/mlops_factory/cases/forecast/models.py" in deps
+        assert "src/mlops_factory/cases/forecast_demo/models.py" in deps
         for rel in deps:
             assert (REPO / rel).is_file(), rel
-    spec = load_pipeline_yaml(REPO, "forecast")  # the shipped pipeline.yaml renders STAGE_DEPS
+    spec = load_pipeline_yaml(REPO, "forecast_demo")  # the shipped pipeline.yaml renders STAGE_DEPS
     for stage in ("train", "predict_dev"):
         assert set(STAGE_DEPS[stage]) <= {*spec.stage(stage).code_deps, *spec.stage(stage).inputs}, stage
-    shipped = yaml.safe_load((REPO / "pipelines" / "forecast" / "params.yaml").read_text())
+    shipped = yaml.safe_load((REPO / "pipelines" / "forecast_demo" / "params.yaml").read_text())
     assert shipped["train"] == PARAMS["train"]
     # freezing, serving, request building and trusted-side evaluation inputs are still not training inputs
-    pkg = "src/mlops_factory/cases/forecast"
+    pkg = "src/mlops_factory/cases/forecast_demo"
     for m in ("candidate", "predictor", "evaldata", "builder"):
         assert f"{pkg}/{m}.py" not in STAGE_DEPS["train"]
 
@@ -308,16 +308,18 @@ def test_booster_params_and_model_files_have_the_right_cache_granularity(tmp_pat
     """A change of `train.xgboost.*` / `train.lightgbm.*` re-runs `train` (the whole `train` params key is a
     param of the stage) and a retrained model file re-runs `predict_dev` (the model directory is its input);
     the stages before `train` do not depend on the boosters at all."""
-    render(tmp_path, "forecast")
-    spec = load_pipeline_yaml(tmp_path, "forecast")
+    render(tmp_path, "forecast_demo")
+    spec = load_pipeline_yaml(tmp_path, "forecast_demo")
     stages = {st.name: st for st in spec.stages}
     assert {"train", "device"} <= set(stages["train"].params)
-    assert ".factory/work/forecast/model" in stages["predict_dev"].inputs
-    assert stages["train"].outputs == [".factory/work/forecast/model"]  # the booster files are in its outputs
+    assert ".factory/work/forecast_demo/model" in stages["predict_dev"].inputs
+    assert stages["train"].outputs == [
+        ".factory/work/forecast_demo/model"
+    ]  # the booster files are in its outputs
     for stage in ("validate", "split", "features"):
         deps = [*stages[stage].code_deps, *stages[stage].inputs]
         assert not any("tabular" in dep or "boosters" in dep or "models.py" in dep for dep in deps)
-    rendered = yaml.safe_load((tmp_path / "pipelines" / "forecast" / "params.yaml").read_text())
+    rendered = yaml.safe_load((tmp_path / "pipelines" / "forecast_demo" / "params.yaml").read_text())
     assert rendered["train"]["xgboost"] == PARAMS["train"]["xgboost"]
     assert rendered["train"]["lightgbm"] == PARAMS["train"]["lightgbm"]
 
@@ -332,8 +334,8 @@ def test_the_trial_key_of_a_model_depends_on_its_own_params_only() -> None:
 
     base = keys(copy.deepcopy(PARAMS["train"]))
     assert len(set(base.values())) == len(STAGE_MODELS)  # four different trials
-    assert base["xgboost"].startswith("forecast-xgboost-") and base["lightgbm"].startswith(
-        "forecast-lightgbm-"
+    assert base["xgboost"].startswith("forecast_demo-xgboost-") and base["lightgbm"].startswith(
+        "forecast_demo-lightgbm-"
     )
     tp = copy.deepcopy(PARAMS["train"])
     tp["xgboost"]["max_depth"] = 4
@@ -365,8 +367,8 @@ def test_the_code_digest_of_every_trial_key_changes_with_the_booster_code(tmp_pa
         "src/mlops_factory/tabular/io.py",
         "src/mlops_factory/tabular/train.py",
         "src/mlops_factory/profiles.py",
-        "src/mlops_factory/cases/forecast/boosters.py",
-        "src/mlops_factory/cases/forecast/models.py",
+        "src/mlops_factory/cases/forecast_demo/boosters.py",
+        "src/mlops_factory/cases/forecast_demo/models.py",
     ):
         target = root / rel
         original = target.read_bytes()
@@ -397,7 +399,9 @@ def project(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A fixture project (synthetic data: structure checks only) whose params have the booster sections, with
     validate/split/features done in-process (nothing here imports a booster)."""
     root = tf.make_project(tmp_path_factory.mktemp("m03-unit"))
-    render(root, "forecast", case_params("forecast"))  # booster sections, whatever make_project defaults to
+    render(
+        root, "forecast_demo", case_params("forecast_demo")
+    )  # booster sections, whatever make_project defaults to
     tf.stage_inputs(root)
     assert fp.stage_models(tf.params(root)) == STAGE_MODELS
     return root
@@ -625,7 +629,7 @@ def test_the_time_axis_and_the_contract_are_checked_before_any_booster_is_fitted
         assert expected in str(info.value), (corrupt.__name__, str(info.value))
         _copy_features(fresh, split, lambda _df, o=original: o)
         assert not (work / "model").exists(), corrupt.__name__  # nothing was fitted or written
-        assert store.client.get_experiment_by_name("forecast") is None  # nor recorded
+        assert store.client.get_experiment_by_name("forecast_demo") is None  # nor recorded
     assert fitted == []
 
     # a leaking feature list and a leaking lagged input are refused (same gate as for every model)
@@ -676,7 +680,7 @@ def test_bad_booster_params_stop_the_stage_before_the_data_is_read(
     store = MlflowTracking.local(tmp_path / "mlflow")
     with pytest.raises(hgb.HyperparameterError, match="lightgbm"):
         fp.train(fresh, work, bad, tracking=store)
-    assert not (work / "model").exists() and store.client.get_experiment_by_name("forecast") is None
+    assert not (work / "model").exists() and store.client.get_experiment_by_name("forecast_demo") is None
 
 
 # ----------------------------------------------------------------------------- freeze refusals (no model)
@@ -698,8 +702,8 @@ def _provenance(root: Path, **override: Any) -> PipelineProvenance:
     )
     from mlops_factory.orchestration.spec import load_params_doc, load_spec, normalise_params
 
-    spec = load_spec(root, "forecast")
-    doc = load_params_doc(root, "forecast")
+    spec = load_spec(root, "forecast_demo")
+    doc = load_params_doc(root, "forecast_demo")
     paths = sorted({p for st in spec.stages for p in spec.code_paths(st.name)})
     fields: dict[str, Any] = {
         "engine": "temporal",
@@ -765,7 +769,7 @@ def test_a_forged_or_stale_provenance_is_refused_and_the_genuine_one_is_accepted
         assert info.value.reason == "provenance_mismatch", label
         assert needle in info.value.detail, (label, info.value.detail)
     # the project moved on since the run: the same provenance object is stale
-    target = fresh / "src" / "mlops_factory" / "cases" / "forecast" / "boosters.py"
+    target = fresh / "src" / "mlops_factory" / "cases" / "forecast_demo" / "boosters.py"
     target.write_bytes(target.read_bytes() + b"\n# moved on\n")
     with pytest.raises(fz.FreezeRefused) as info:
         _freeze(fresh, "xgboost", pipeline=genuine)
@@ -776,7 +780,7 @@ def test_a_real_provenance_needs_a_pipeline_run_and_is_not_invented_for_a_projec
     fresh: Path,
 ) -> None:
     with pytest.raises(fz.FreezeRefused) as info:
-        fz.pipeline_provenance(fresh, "forecast")  # no stage-cache record, no workflow in the ledger
+        fz.pipeline_provenance(fresh, "forecast_demo")  # no stage-cache record, no workflow in the ledger
     assert info.value.reason == "provenance_missing"
 
 
@@ -799,7 +803,7 @@ def test_a_booster_whose_trial_no_longer_matches_the_current_params_is_refused(f
     }
     for m in BOOSTER_IDS:
         candidate.check_trial_matches_params(fresh, paths, m, docs[m])  # the project as trained: accepted
-    params_file = fresh / "pipelines" / "forecast" / "params.yaml"
+    params_file = fresh / "pipelines" / "forecast_demo" / "params.yaml"
     original = params_file.read_text()
 
     def edited(change: Callable[[dict[str, Any]], None]) -> None:
@@ -830,7 +834,7 @@ def test_a_booster_whose_trial_no_longer_matches_the_current_params_is_refused(f
         candidate.check_trial_matches_params(fresh, paths, m, docs[m])
     # the contracts are part of the trial: a changed data contract is a different trial
     params_file.write_text(original)
-    data = fresh / "contracts" / "cases" / "forecast" / "data.yaml"
+    data = fresh / "contracts" / "cases" / "forecast_demo" / "data.yaml"
     before = digest_file(data)
     data.write_text(data.read_text() + "\n# changed\n")
     assert digest_file(data) != before and "trial key" in refused("lightgbm")
@@ -864,7 +868,7 @@ def test_a_v2_candidate_needs_the_backend_and_the_artifact_loader_to_agree() -> 
 
 
 def _manifest(model_id: str, recorded: Any) -> Any:
-    return SimpleNamespace(case="forecast", model_id=model_id, inference_backend=recorded, artifacts=[])
+    return SimpleNamespace(case="forecast_demo", model_id=model_id, inference_backend=recorded, artifacts=[])
 
 
 def test_a_booster_candidate_without_a_backend_record_is_refused_and_so_is_a_mismatched_backend(

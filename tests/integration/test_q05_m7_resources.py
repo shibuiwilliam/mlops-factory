@@ -252,7 +252,7 @@ def _tree_rss(pid: int) -> int:
 def build_record(base: Path, profile_name: str, tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     """Start every component for real, run a pipeline, a console session and predictions, and measure."""
     from mlops_factory.console import e2echeck as e2e
-    from mlops_factory.testing import anomaly as ta
+    from mlops_factory.testing import anomaly_demo as ta
 
     profile = get_profile(profile_name)
     root = Q.make_project(base / "pipe")  # the project is base/pipe/proj
@@ -281,7 +281,7 @@ def build_record(base: Path, profile_name: str, tmp_path_factory: pytest.TempPat
         stores["console_project"] = project.paths
 
         # ---- the serving worker for a frozen candidate (a real process; the Q03 bench starts it)
-        from mlops_factory.cases.anomaly.candidate import freeze_candidate
+        from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 
         sroot = ta.make_project(base / "serving")
         ta.stage_inputs(sroot)
@@ -341,7 +341,7 @@ def build_record(base: Path, profile_name: str, tmp_path_factory: pytest.TempPat
 
             records, _ = dev_requests(spaths, cand.digest, limit=64)
             body_list, _shape = make_bodies(records, records_per_request=1)
-            url = predict_url(f"http://127.0.0.1:{sport}", mode="worker", case="anomaly")
+            url = predict_url(f"http://127.0.0.1:{sport}", mode="worker", case="anomaly_demo")
             warm = phases.warm_predict(url, body_list, n=40, warmup=5)
             assert warm["outcomes"] == {"ok": 40}, warm
             time.sleep(1.0)
@@ -742,7 +742,7 @@ def test_reproduction_on_the_new_path_reports_a_match_and_a_mismatch_separately(
                         "train": {"scale": scale},
                         "device": "cpu",
                     },
-                    contract_case="anomaly",
+                    contract_case="anomaly_demo",
                 )
             w = Q.World(base / label, root, FactoryPaths(root), queue=Q.TASK_QUEUE)
             worlds.append(w)

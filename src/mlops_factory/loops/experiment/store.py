@@ -233,6 +233,23 @@ def fold(led: Ledger, lid: str) -> ExpView:
     return v
 
 
+def holdout_uses(led: Ledger, case: str) -> dict[str, int]:
+    """The evaluations admitted per holdout for `case`, counting the records of both names of a built-in case.
+
+    A holdout keeps its identity across the rename (`caseids.holdout_case`), so the rows written before the
+    switch (case `fraud`) and since (`fraud_demo`) are uses of the same holdout and count together."""
+    from mlops_factory import caseids
+
+    names = caseids.record_names(case)
+    marks = ",".join("?" for _ in names)
+    rows = led.conn.execute(
+        f"SELECT holdout, COUNT(*) AS n FROM evaluation_intake WHERE case_id IN ({marks})"  # noqa: S608
+        " GROUP BY holdout ORDER BY holdout",
+        names,
+    ).fetchall()
+    return {str(r["holdout"]): int(r["n"]) for r in rows}
+
+
 def loops_for(led: Ledger, request: str) -> list[str]:
     rows = led.conn.execute(
         "SELECT entity_id FROM events WHERE entity=? AND kind='created' AND entity_id LIKE ? ORDER BY seq",

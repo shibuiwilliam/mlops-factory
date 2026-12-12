@@ -67,10 +67,12 @@ with workflow.unsafe.imports_passed_through():
     from mlops_factory.canonical import digest_json, is_digest
     from mlops_factory.contracts.base import Digest
     from mlops_factory.contracts.payload_base import (
+        CaseSafeId,
         Note,
         PayloadModel,
         ProfileName,
         SafeId,
+        WorkflowSafeId,
         word_tokens,
     )
 
@@ -100,7 +102,7 @@ NO_RETRY = RetryPolicy(maximum_attempts=1)
 READ_RETRY = RetryPolicy(maximum_attempts=3, initial_interval=timedelta(seconds=1))
 
 JOB_KEY = re.compile(r"^bj-[0-9a-f]{64}$")
-_CASE = re.compile(r"^[a-z0-9]+$")
+_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")  # `<case>_demo` (V16) has one `_`
 _RELEASE = re.compile(r"^[a-z0-9][a-z0-9_.:\-]{0,63}$")
 
 BatchState = Literal["completed", "tolerance_exceeded", "cancelled", "failed", "stopped"]
@@ -159,7 +161,7 @@ class BatchJobRequest(PayloadModel):
     key already covers the input snapshot, candidate, release, chunking, Predictor, bundle, contract and code.
     `profile`, `attempt`, `heartbeat_s`, `defer_s`, `max_deferrals` and `request_id` are NOT identity."""
 
-    case: SafeId
+    case: CaseSafeId
     candidate: Digest
     snapshot: Digest  # the input snapshot: SHA-256 of the staged Parquet file
     job: Digest  # the job key `bj-<hex>` as `sha256:<hex>`
@@ -230,8 +232,8 @@ class BatchRunResult(PayloadModel):
     """The typed end of a run. `completed` is the only success; `coverage` is scored / input once the job
     decided. `chunks_reused` counts chunks an earlier attempt had committed (not scored again)."""
 
-    workflow_id: SafeId
-    case: SafeId
+    workflow_id: WorkflowSafeId
+    case: CaseSafeId
     request_digest: Digest
     attempt: Annotated[int, Field(ge=1, le=1000)]
     state: BatchState
@@ -263,7 +265,7 @@ def job_key_of(digest: str) -> str:
 def identity_doc(case: str, job: str) -> dict[str, Any]:
     """Exactly what makes two requests the same workflow: the case and the job key. Nothing else."""
     if not isinstance(case, str) or not _CASE.match(case) or len(case) > MAX_CASE_CHARS:
-        raise ValueError("case must be 1 to 20 characters of [a-z0-9]")
+        raise ValueError("case must be 1 to 20 characters of [a-z0-9_]")
     if not is_digest(job):
         raise ValueError("job must be a sha256 digest")
     return {"schema": IDENTITY_SCHEMA, "case": case, "job": job}

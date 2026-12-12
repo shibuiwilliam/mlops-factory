@@ -216,16 +216,16 @@ def test_s1_a_running_pipeline_is_shown_and_follows_the_ledger(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
     paths, _tokens = project
-    w = wid("fraud", 7)
+    w = wid("fraud_demo", 7)
     with Ledger(paths.control_db) as led:
-        started(led, w, "fraud")
-        stage_event(led, w, "fraud", "validate", "hit")
-        stage_event(led, w, "fraud", "split", "hit")
-        features_job = stage_job(led, "fraud", "fraud:features:running")
+        started(led, w, "fraud_demo")
+        stage_event(led, w, "fraud_demo", "validate", "hit")
+        stage_event(led, w, "fraud_demo", "split", "hit")
+        features_job = stage_job(led, "fraud_demo", "fraud:features:running")
     app = app_for(paths)
     try:
         with opened(app) as client:
-            before = get(client, "/api/pipelines", case="fraud")
+            before = get(client, "/api/pipelines", case="fraud_demo")
             item = before["items"][0]
             assert item["workflow_id"] == w
             assert item["status"] == "running"
@@ -248,12 +248,12 @@ def test_s1_a_running_pipeline_is_shown_and_follows_the_ledger(
             # the pipeline goes on: the stage ends, the training runs, the workflow ends
             with Ledger(paths.control_db) as led:
                 finish_job(led, features_job, wall=3.25, rss=210.5)
-                stage_event(led, w, "fraud", "features", "ran", job_id=features_job)
-                train_job = stage_job(led, "fraud", "fraud:train:1", wall=12.5, rss=301.2)
-                stage_event(led, w, "fraud", "train", "ran", job_id=train_job)
-                stage_event(led, w, "fraud", "predict_dev", "hit")
-                finished(led, w, "fraud", "succeeded", "completed")
-            after = get(client, "/api/pipelines", case="fraud")["items"][0]
+                stage_event(led, w, "fraud_demo", "features", "ran", job_id=features_job)
+                train_job = stage_job(led, "fraud_demo", "fraud:train:1", wall=12.5, rss=301.2)
+                stage_event(led, w, "fraud_demo", "train", "ran", job_id=train_job)
+                stage_event(led, w, "fraud_demo", "predict_dev", "hit")
+                finished(led, w, "fraud_demo", "succeeded", "completed")
+            after = get(client, "/api/pipelines", case="fraud_demo")["items"][0]
             assert after["status"] == "succeeded" and after["reason"] == "completed"
             by = {s["stage"]: s for s in after["stages"]}
             assert [by[s]["status"] for s in by] == ["hit", "hit", "ran", "ran", "hit"]
@@ -271,14 +271,14 @@ def test_s1_a_running_pipeline_is_shown_and_follows_the_ledger(
 
 def test_s1_a_cache_hit_is_not_a_new_training(project: tuple[FactoryPaths, dict[str, str]]) -> None:
     paths, _tokens = project
-    w = wid("anomaly", 11)
+    w = wid("anomaly_demo", 11)
     stages = ("validate", "split", "features", "train", "predict_dev")
     with Ledger(paths.control_db) as led:
-        started(led, w, "anomaly")
+        started(led, w, "anomaly_demo")
         for s in stages:
             # the stored event of the `train` hit claims `trained` (a forged or damaged mirror)
-            stage_event(led, w, "anomaly", s, "hit", extra={"trained": True} if s == "train" else None)
-        finished(led, w, "anomaly", "succeeded", "completed")
+            stage_event(led, w, "anomaly_demo", s, "hit", extra={"trained": True} if s == "train" else None)
+        finished(led, w, "anomaly_demo", "succeeded", "completed")
     app = app_for(paths)
     try:
         with opened(app) as client:
@@ -299,13 +299,13 @@ def test_s1_the_run_of_a_workflow_is_its_latest_and_a_stopped_run_stays_stopped(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
     paths, _tokens = project
-    w = wid("nlp", 3)
+    w = wid("nlp_demo", 3)
     with Ledger(paths.control_db) as led:
-        started(led, w, "nlp", "run-1")
-        stage_event(led, w, "nlp", "validate", "hit", run_id="run-1")
-        finished(led, w, "nlp", "stopped", "kill_switch", "run-1")
-        started(led, w, "nlp", "run-2")  # a resumed run of the same workflow id
-        stage_event(led, w, "nlp", "validate", "hit", run_id="run-2")
+        started(led, w, "nlp_demo", "run-1")
+        stage_event(led, w, "nlp_demo", "validate", "hit", run_id="run-1")
+        finished(led, w, "nlp_demo", "stopped", "kill_switch", "run-1")
+        started(led, w, "nlp_demo", "run-2")  # a resumed run of the same workflow id
+        stage_event(led, w, "nlp_demo", "validate", "hit", run_id="run-2")
     app = app_for(paths)
     try:
         with opened(app) as client:
@@ -320,7 +320,7 @@ def test_s1_the_run_of_a_workflow_is_its_latest_and_a_stopped_run_stays_stopped(
 def test_s1_lists_are_newest_first_filtered_and_bounded(project: tuple[FactoryPaths, dict[str, str]]) -> None:
     paths, _tokens = project
     with Ledger(paths.control_db) as led:
-        for n, case in enumerate(["anomaly", "fraud", "anomaly", "nlp"], start=1):
+        for n, case in enumerate(["anomaly_demo", "fraud_demo", "anomaly_demo", "nlp_demo"], start=1):
             w = wid(case, n)
             started(led, w, case)
             finished(led, w, case, "failed", "stage_failed")
@@ -329,20 +329,20 @@ def test_s1_lists_are_newest_first_filtered_and_bounded(project: tuple[FactoryPa
         with opened(app) as client:
             everything = get(client, "/api/pipelines")
             assert [i["workflow_id"] for i in everything["items"]] == [
-                wid("nlp", 4),
-                wid("anomaly", 3),
-                wid("fraud", 2),
-                wid("anomaly", 1),
+                wid("nlp_demo", 4),
+                wid("anomaly_demo", 3),
+                wid("fraud_demo", 2),
+                wid("anomaly_demo", 1),
             ]
             assert everything["total"]["value"] == 4
             assert all(i["status"] == "failed" and i["reason"] == "stage_failed" for i in everything["items"])
             page = get(client, "/api/pipelines", limit=2, offset=1)
-            assert [i["workflow_id"] for i in page["items"]] == [wid("anomaly", 3), wid("fraud", 2)]
+            assert [i["workflow_id"] for i in page["items"]] == [wid("anomaly_demo", 3), wid("fraud_demo", 2)]
             assert page["total"]["value"] == 4 and page["limit"] == 2 and page["offset"] == 1
-            only = get(client, "/api/pipelines", case="anomaly")
-            assert only["total"]["value"] == 2 and {i["case"] for i in only["items"]} == {"anomaly"}
-            one = get(client, "/api/pipelines", workflow=wid("fraud", 2))
-            assert [i["workflow_id"] for i in one["items"]] == [wid("fraud", 2)]
+            only = get(client, "/api/pipelines", case="anomaly_demo")
+            assert only["total"]["value"] == 2 and {i["case"] for i in only["items"]} == {"anomaly_demo"}
+            one = get(client, "/api/pipelines", workflow=wid("fraud_demo", 2))
+            assert [i["workflow_id"] for i in one["items"]] == [wid("fraud_demo", 2)]
             for bad in (
                 {"limit": 101},
                 {"limit": 0},
@@ -364,9 +364,9 @@ def test_s1_the_temporal_server_is_described_without_touching_it(
     from mlops_factory.orchestration import runtime
 
     paths, _tokens = project
-    w = wid("anomaly", 5)
+    w = wid("anomaly_demo", 5)
     with Ledger(paths.control_db) as led:
-        started(led, w, "anomaly")
+        started(led, w, "anomaly_demo")
     app = app_for(paths)
     try:
         with opened(app) as client:
@@ -440,10 +440,10 @@ def test_s1_the_runner_record_of_a_case_is_listed_without_its_log(
     project: tuple[FactoryPaths, dict[str, str]],
 ) -> None:
     paths, _tokens = project
-    work = paths.work / "anomaly"
+    work = paths.work / "anomaly_demo"
     work.mkdir(parents=True)
     record = {
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "started_at": "2026-11-22T01:00:00+00:00",
         "exit_code": 0,
         "stale_before": [],
@@ -451,7 +451,7 @@ def test_s1_the_runner_record_of_a_case_is_listed_without_its_log(
         "cache_hits": ["validate", "split", "train", "predict_dev"],
         "stages": {"validate": "hit"},
         "stage_cache_keys": {"validate": D2},
-        "workflow_id": wid("anomaly", 9),
+        "workflow_id": wid("anomaly_demo", 9),
         "state": "succeeded",
         "reason": "completed",
         "training_runs": 0,
@@ -459,8 +459,8 @@ def test_s1_the_runner_record_of_a_case_is_listed_without_its_log(
         "wall_seconds": 4.5,
     }
     (work / "pipeline-run.json").write_text(json.dumps(record), encoding="utf-8")
-    (paths.work / "fraud").mkdir()
-    (paths.work / "fraud" / "pipeline-run.json").write_text(
+    (paths.work / "fraud_demo").mkdir()
+    (paths.work / "fraud_demo" / "pipeline-run.json").write_text(
         "{not json" + CANARIES["payload"], encoding="utf-8"
     )
     app = app_for(paths)
@@ -468,9 +468,9 @@ def test_s1_the_runner_record_of_a_case_is_listed_without_its_log(
         with opened(app) as client:
             body = get(client, "/api/pipelines")
         runs = {r["case"]: r for r in body["last_runs"]}
-        assert set(runs) == {"anomaly", "fraud"}
-        a = runs["anomaly"]
-        assert a["workflow_id"] == wid("anomaly", 9) and a["status"] == "succeeded"
+        assert set(runs) == {"anomaly_demo", "fraud_demo"}
+        a = runs["anomaly_demo"]
+        assert a["workflow_id"] == wid("anomaly_demo", 9) and a["status"] == "succeeded"
         assert a["ran_stages"] == ["features"] and a["cache_hit_stages"] == [
             "validate",
             "split",
@@ -479,7 +479,10 @@ def test_s1_the_runner_record_of_a_case_is_listed_without_its_log(
         ]
         assert a["training_runs"]["value"] == 0 and a["wall_seconds"]["value"] == 4.5
         assert a["exit_code"]["value"] == 0
-        assert runs["fraud"]["integrity"] == "unreadable" and runs["fraud"]["exit_code"]["state"] == "refused"
+        assert (
+            runs["fraud_demo"]["integrity"] == "unreadable"
+            and runs["fraud_demo"]["exit_code"]["state"] == "refused"
+        )
         text = json.dumps(body)
         assert CANARIES["stderr"] not in text and CANARIES["payload"] not in text
     finally:
@@ -497,11 +500,11 @@ def make_jobs(paths: FactoryPaths) -> dict[str, str]:
     ids: dict[str, str] = {}
     records = [{"sms_text": CANARIES["sms"], "history": CANARIES["history"], "n": 1}]
     for name, case, n in (
-        ("queued", "nlp", 1),
-        ("running", "nlp", 2),
-        ("succeeded", "fraud", 3),
-        ("failed", "fraud", 1),
-        ("cancelled", "anomaly", 1),
+        ("queued", "nlp_demo", 1),
+        ("running", "nlp_demo", 2),
+        ("succeeded", "fraud_demo", 3),
+        ("failed", "fraud_demo", 1),
+        ("cancelled", "anomaly_demo", 1),
     ):
         created = store.create(
             owner="alice",
@@ -556,7 +559,7 @@ def test_s1_asynchronous_jobs_show_state_and_counts_and_only_a_reference_of_the_
                     n,
                 ), name
             done = by_id[ids["succeeded"]]
-            assert done["result_available"] is True and done["case"] == "fraud"
+            assert done["result_available"] is True and done["case"] == "fraud_demo"
             assert done["candidate"] == D3 and done["model_version"] == 2
             assert done["release_id"] == "rel-" + "a" * 64
             assert done["result_bytes"]["state"] == "measured" and done["result_bytes"]["value"] > 0
@@ -578,7 +581,7 @@ def test_s1_asynchronous_jobs_show_state_and_counts_and_only_a_reference_of_the_
                 "deleted": 0,
             }
             # the counts cover the case chosen, in every status; the status filter does not change them
-            nlp = get(client, "/api/async-jobs", case="nlp")
+            nlp = get(client, "/api/async-jobs", case="nlp_demo")
             assert {c["status"]: c["count"]["value"] for c in nlp["status_counts"]} == {
                 "queued": 1,
                 "running": 1,
@@ -589,14 +592,14 @@ def test_s1_asynchronous_jobs_show_state_and_counts_and_only_a_reference_of_the_
                 "deleted": 0,
             }
             assert nlp["total"]["value"] == 2
-            failed_nlp = get(client, "/api/async-jobs", case="nlp", status="failed")
+            failed_nlp = get(client, "/api/async-jobs", case="nlp_demo", status="failed")
             assert failed_nlp["total"]["value"] == 0
             assert {c["status"]: c["count"]["value"] for c in failed_nlp["status_counts"]} == {
                 c["status"]: c["count"]["value"] for c in nlp["status_counts"]
             }
             only = get(client, "/api/async-jobs", status="failed")
             assert only["total"]["value"] == 1 and only["items"][0]["job_id"] == ids["failed"]
-            fraud = get(client, "/api/async-jobs", case="fraud")
+            fraud = get(client, "/api/async-jobs", case="fraud_demo")
             assert fraud["total"]["value"] == 2
             text = json.dumps(body)
             for name in ("idem", "sms", "history", "output"):
@@ -620,8 +623,10 @@ def test_s1_a_guessable_client_key_is_not_in_any_response_nor_any_hash_of_it(
     paths, _tokens = project
     key = "order-20261122-0007"
     store = JobStore.open(paths, limits=JobLimits(max_active_jobs=20, max_active_per_owner=20))
-    keyed = store.create(owner="alice", case="fraud", records=[{"a": 1}], client_key=key).record.job_id
-    keyless = store.create(owner="alice", case="fraud", records=[{"a": 2}], client_key=None).record.job_id
+    keyed = store.create(owner="alice", case="fraud_demo", records=[{"a": 1}], client_key=key).record.job_id
+    keyless = store.create(
+        owner="alice", case="fraud_demo", records=[{"a": 2}], client_key=None
+    ).record.job_id
     forms = [key, f"{keyed}:{key}", f"idempotency:{keyed}:{key}", f"alice:{key}", f"idem:{keyed}:{key}"]
     needles = {key, key.upper(), base64.b64encode(key.encode()).decode(), key.encode().hex()}
     for form in forms:
@@ -695,9 +700,9 @@ def make_batch(paths: FactoryPaths) -> None:
     conn = connect(paths.control_db)
     try:
         rows = [
-            ("a", "fraud", "completed", 1000, 4, 4, 3, "now"),
-            ("b", "nlp", "running", 500, 5, 2, None, None),
-            ("c", "anomaly", "failed", 40, 2, 0, None, "now"),
+            ("a", "fraud_demo", "completed", 1000, 4, 4, 3, "now"),
+            ("b", "nlp_demo", "running", 500, 5, 2, None, None),
+            ("c", "anomaly_demo", "failed", 40, 2, 0, None, "now"),
         ]
         for key, case, state, n_rows, n_chunks, committed, failed, ended in rows:
             manifest = D4 if state == "completed" else None
@@ -766,7 +771,7 @@ def test_s1_batch_jobs_show_state_and_counts_without_rows_paths_or_errors(
             body = get(client, "/api/batch-jobs")
             assert body["total"]["value"] == 3 and body["refused"]["value"] == 0
             by_case = {i["case"]: i for i in body["items"]}
-            done, running, failed = by_case["fraud"], by_case["nlp"], by_case["anomaly"]
+            done, running, failed = by_case["fraud_demo"], by_case["nlp_demo"], by_case["anomaly_demo"]
             assert done["job_id"] == "bj-" + "a" * 16 and done["status"] == "completed"
             assert (done["row_count"]["value"], done["chunk_count"]["value"]) == (1000, 4)
             assert done["committed_chunk_count"]["value"] == 4 and done["failed_row_count"]["value"] == 3
@@ -776,7 +781,7 @@ def test_s1_batch_jobs_show_state_and_counts_without_rows_paths_or_errors(
             assert running["failed_row_count"]["state"] == "not_measured"
             assert running["ended_at"] is None and failed["status"] == "failed"
             assert get(client, "/api/batch-jobs", status="running")["total"]["value"] == 1
-            assert get(client, "/api/batch-jobs", case="fraud")["total"]["value"] == 1
+            assert get(client, "/api/batch-jobs", case="fraud_demo")["total"]["value"] == 1
             text = json.dumps(body)
             for name in ("secret", "exception", "sms"):
                 assert CANARIES[name] not in text, name
@@ -807,14 +812,18 @@ def search_world(paths: FactoryPaths, *, hostile: bool = False) -> dict[str, Any
         },
     ]
     values = {0: 0.61, 1: None, 2: 0.64}
-    out: dict[str, Any] = {"loop": "exploop-req-forecast-1", "wid": wid("forecast", 21), "values": values}
+    out: dict[str, Any] = {
+        "loop": "exploop-req-forecast-1",
+        "wid": wid("forecast_demo", 21),
+        "values": values,
+    }
     with Ledger(paths.control_db) as led:
         view = store.create(
             led,
             "req-forecast",
             actor="t",
             generation=1,
-            detail={"case": "forecast", "tuning": tuning, "executed_code": "x", "code_root": "x"},
+            detail={"case": "forecast_demo", "tuning": tuning, "executed_code": "x", "code_root": "x"},
         )
         out["loop"] = view.loop_id
         view = store.append(led, view, "transition", "t", to_state="proposing", detail={})
@@ -876,7 +885,7 @@ def search_world(paths: FactoryPaths, *, hostile: bool = False) -> dict[str, Any
                 )
             record = {
                 "schema_version": "factory.tuning.trial_record/v1",
-                "case": "forecast",
+                "case": "forecast_demo",
                 "state": "complete" if values[n] is not None else "failed",
                 "params": {"train.hgb.max_iter": 100 + n, "train.hgb.loss": "poisson"},
                 "value": values[n],
@@ -922,7 +931,7 @@ def search_world(paths: FactoryPaths, *, hostile: bool = False) -> dict[str, Any
             to_state="kept",
             detail={"reason": "trial_cap", "best_trial": 3, "stop_rule": {"note": CANARIES["exception"]}},
         )
-    db = paths.factory / "tuning" / "forecast.db"
+    db = paths.factory / "tuning" / "forecast_demo.db"
     db.parent.mkdir(parents=True, exist_ok=True)
     study = optuna.create_study(storage=f"sqlite:///{db}", study_name="forecast-study")
     study.optimize(lambda t: t.suggest_float("x", 0, 1), n_trials=3)
@@ -934,14 +943,14 @@ def test_s1_a_search_shows_study_trials_best_adopted_and_the_stop_reason(
 ) -> None:
     paths, _tokens = project
     world = search_world(paths)
-    db = paths.factory / "tuning" / "forecast.db"
+    db = paths.factory / "tuning" / "forecast_demo.db"
     before = sha(db)
     app = app_for(paths)
     try:
         with opened(app) as client:
             body = get(client, "/api/tuning")
             only = get(client, "/api/tuning", loop=world["loop"])
-            assert get(client, "/api/tuning", case="fraud")["items"] == []
+            assert get(client, "/api/tuning", case="fraud_demo")["items"] == []
     finally:
         app.state.console.close()
     assert sha(db) == before  # the working store was opened read-only
@@ -949,7 +958,7 @@ def test_s1_a_search_shows_study_trials_best_adopted_and_the_stop_reason(
     assert body["search_count"]["state"] == "measured" and body["search_count"]["value"] == 1
     assert body["total"]["value"] == 1 and only["items"] == body["items"]
     s = body["items"][0]
-    assert s["loop_id"] == world["loop"] and s["case"] == "forecast"
+    assert s["loop_id"] == world["loop"] and s["case"] == "forecast_demo"
     assert s["status"] == "kept" and s["stop_reason"] == "trial_cap"
     assert (s["sampler"], s["seed"], s["direction"], s["trials_per_range"]) == ("tpe", 0, "maximize", 3)
     assert s["dev_values_optimistic"] is True
@@ -995,7 +1004,7 @@ def test_s1_a_refused_study_database_is_named_and_never_unpickled(
 
     paths, _tokens = project
     search_world(paths)
-    db = paths.factory / "tuning" / "forecast.db"
+    db = paths.factory / "tuning" / "forecast_demo.db"
     con = sqlite3.connect(db)
     con.execute(
         "INSERT INTO study_user_attributes(study_id, key, value_json) VALUES (1, 'evil', ?)",
@@ -1056,8 +1065,8 @@ def test_s1_experiment_and_development_loops_show_state_counts_and_stop_reason(
         with opened(app) as client:
             body = get(client, "/api/development")
             dev_only = get(client, "/api/development", kind="development")
-            exp_only = get(client, "/api/development", kind="experiment", case="forecast")
-            assert get(client, "/api/development", kind="experiment", case="fraud")["items"] == []
+            exp_only = get(client, "/api/development", kind="experiment", case="forecast_demo")
+            assert get(client, "/api/development", kind="experiment", case="fraud_demo")["items"] == []
     finally:
         app.state.console.close()
     by_kind = {i["kind"]: i for i in body["items"]}
@@ -1088,7 +1097,7 @@ def test_s1_a_case_filter_shows_experiment_loops_of_that_case_only(
     try:
         with opened(app) as client:
             both = get(client, "/api/development")
-            only = get(client, "/api/development", case="forecast")
+            only = get(client, "/api/development", case="forecast_demo")
     finally:
         app.state.console.close()
     assert {i["kind"] for i in both["items"]} == {"experiment", "development"}
@@ -1102,13 +1111,13 @@ def many_trials(paths: FactoryPaths, values: list[float], nameless: frozenset[in
     tuning = {"enabled": True, "sampler": "tpe", "seed": 0, "trials_per_range": 200}
     with Ledger(paths.control_db) as led:
         view = store.create(
-            led, "req-many", actor="t", generation=1, detail={"case": "forecast", "tuning": tuning}
+            led, "req-many", actor="t", generation=1, detail={"case": "forecast_demo", "tuning": tuning}
         )
         view = store.append(led, view, "transition", "t", to_state="proposing", detail={})
         for i, value in enumerate(values):
             numbered = {"direction": "maximize", "seed": 0} | ({} if i in nameless else {"trial_number": i})
             record = {
-                "case": "forecast",
+                "case": "forecast_demo",
                 "state": "complete",
                 "params": {},
                 "value": value,
@@ -1209,17 +1218,17 @@ def hostile_project(paths: FactoryPaths) -> dict[str, Any]:
     make_batch(paths)
     world = search_world(paths, hostile=True)
     wf = {
-        "ok": wid("anomaly", 31),
+        "ok": wid("anomaly_demo", 31),
         "evil_id": "pipeline-anomaly-<script>alert(1)</script>",
         "secret_id": f"pipeline-anomaly-{CANARIES['secret']}",
     }
     sms = CANARIES["sms"]
     with Ledger(paths.control_db) as led:
-        started(led, wf["ok"], "anomaly")
+        started(led, wf["ok"], "anomaly_demo")
         stage_event(
             led,
             wf["ok"],
-            "anomaly",
+            "anomaly_demo",
             "train",
             "failed",
             reason=f"{CANARIES['exception']} trace: {sms}",
@@ -1238,15 +1247,19 @@ def hostile_project(paths: FactoryPaths) -> dict[str, Any]:
                 "quarantined": f"/Users/someone/{CANARIES['secret']}",
             },
         )
-        stage_event(led, wf["ok"], "anomaly", "features", "ran", extra={"status": sms, "trained": True})
-        finished(led, wf["ok"], "anomaly", "failed", f"stage_failed {CANARIES['exception']}")
+        stage_event(led, wf["ok"], "anomaly_demo", "features", "ran", extra={"status": sms, "trained": True})
+        finished(led, wf["ok"], "anomaly_demo", "failed", f"stage_failed {CANARIES['exception']}")
         for key in ("evil_id", "secret_id"):
-            started(led, wf[key], "anomaly")
-            stage_event(led, wf[key], "anomaly", "validate", "hit", extra={"stage": sms})
+            started(led, wf[key], "anomaly_demo")
+            stage_event(led, wf[key], "anomaly_demo", "validate", "hit", extra={"stage": sms})
         # a stage job whose result holds text instead of numbers
         hostile = json.dumps({"resources": {"wall_seconds": sms, "peak_rss_mib": [CANARIES["output"]]}})
         job_row, _ = led.submit_job(
-            "pipeline.stage", "hostile-job", {"args": {"case": "anomaly"}}, actor="t", case_id="anomaly"
+            "pipeline.stage",
+            "hostile-job",
+            {"args": {"case": "anomaly_demo"}},
+            actor="t",
+            case_id="anomaly_demo",
         )
         job_row = led.transition(job_row.job_id, "reserved", expected_version=job_row.version, actor="t")
         job_row = led.transition(job_row.job_id, "running", expected_version=job_row.version, actor="t")
@@ -1254,13 +1267,13 @@ def hostile_project(paths: FactoryPaths) -> dict[str, Any]:
             job_row.job_id, "succeeded", expected_version=job_row.version, actor="t", result_json=hostile
         )
         job = job_row.job_id
-        stage_event(led, wf["ok"], "anomaly", "validate", "ran", job_id=job)
-    work = paths.work / "anomaly"
+        stage_event(led, wf["ok"], "anomaly_demo", "validate", "ran", job_id=job)
+    work = paths.work / "anomaly_demo"
     work.mkdir(parents=True)
     (work / "pipeline-run.json").write_text(
         json.dumps(
             {
-                "case": "anomaly",
+                "case": "anomaly_demo",
                 "state": f"{sms}",
                 "exit_code": sms,
                 "workflow_id": CANARIES["payload"],
@@ -1295,7 +1308,7 @@ def test_s3_payloads_exception_messages_and_logs_never_reach_a_response(
                     r = client.get(path, params=params)
                     assert r.status_code == 200, (path, params, r.status_code, r.text[:300])
                     seen[f"{path}?{params}"] = r.text
-            for params in ({"case": "anomaly"}, {"workflow": world["wf"]["ok"]}):
+            for params in ({"case": "anomaly_demo"}, {"workflow": world["wf"]["ok"]}):
                 r = client.get("/api/pipelines", params=params)
                 assert r.status_code == 200
                 seen[f"/api/pipelines?{params}"] = r.text
@@ -1335,7 +1348,7 @@ def test_s3_payloads_exception_messages_and_logs_never_reach_a_response(
     assert validate["wall_seconds"]["state"] == "not_measured"  # a job result with text is not a number
     markers = [i for i in pipelines["items"] if MARKER.fullmatch(i["workflow_id"])]
     assert len(markers) == 2 and all(i["status"] != "running" for i in markers)
-    last = {r["case"]: r for r in pipelines["last_runs"]}["anomaly"]
+    last = {r["case"]: r for r in pipelines["last_runs"]}["anomaly_demo"]
     assert last["workflow_id"] is not None and MARKER.fullmatch(last["workflow_id"])
     assert last["status"] is None and last["ran_stages"] == ["train"] and last["cache_hit_stages"] == []
     assert last["exit_code"]["state"] == "not_measured" and last["training_runs"]["state"] == "not_measured"
@@ -1393,8 +1406,8 @@ def test_agent_and_human_cannot_write_through_the_workflow_views_and_reads_chang
     hostile_project(paths)
     files = [
         paths.factory / "inference-jobs" / "jobs.sqlite",
-        paths.factory / "tuning" / "forecast.db",
-        paths.work / "anomaly" / "pipeline-run.json",
+        paths.factory / "tuning" / "forecast_demo.db",
+        paths.work / "anomaly_demo" / "pipeline-run.json",
     ]
     before = {f: sha(f) for f in files}
     shown = shown_state(paths)
@@ -1550,11 +1563,11 @@ def test_s1_the_screens_render_the_real_answers_of_this_project(
     make_jobs(paths)
     make_batch(paths)
     search_world(paths)
-    w = wid("fraud", 41)
+    w = wid("fraud_demo", 41)
     with Ledger(paths.control_db) as led:
-        started(led, w, "fraud")
-        stage_event(led, w, "fraud", "validate", "hit")
-        stage_job(led, "fraud", "fraud:features:live")
+        started(led, w, "fraud_demo")
+        stage_event(led, w, "fraud_demo", "validate", "hit")
+        stage_job(led, "fraud_demo", "fraud:features:live")
     app = app_for(paths)
     try:
         with opened(app) as client:

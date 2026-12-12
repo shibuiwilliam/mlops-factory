@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from mlops_factory.canonical import digest_bytes, loads_strict
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.contracts.manifests import DataManifest
 from mlops_factory.layout import DATA_CARDS_DIR, REPORT_CARDS_DIR
 from mlops_factory.paths import FactoryPaths

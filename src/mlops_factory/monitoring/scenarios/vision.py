@@ -31,7 +31,7 @@ from .frames import ROW_ID, Frame
 from .summaries import vision_frame
 from .world import CaseWorld, Scorer, label_rule, timeless_scenario
 
-CASE = "vision"
+CASE = "vision_demo"
 BRIGHTNESS = 80.0
 CONTRAST = 0.3
 PRIOR_CLASSES = (0, 1, 2)
@@ -50,7 +50,7 @@ def _load(paths: FactoryPaths, split: str) -> tuple[list[str], np.ndarray, np.nd
 
 
 def _frame(images: np.ndarray, labels: np.ndarray, scorer: Scorer, ids: list[str] | None) -> Frame:
-    from mlops_factory.cases.vision.builder import request_records
+    from mlops_factory.cases.vision_demo.builder import request_records
 
     outputs = scorer(request_records(images))
     inputs = vision_frame(images)

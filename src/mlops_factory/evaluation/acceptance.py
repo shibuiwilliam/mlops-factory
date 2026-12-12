@@ -836,7 +836,10 @@ def _prepare(paths: FactoryPaths, intake: Intake, rec: IntakeRecord, hooks: _Hoo
     changed = sorted(k for k, v in rec.inputs["protected"].items() if protected.get(k) != v)
     if changed:
         raise EvaluationRefused("contract_changed", f"protected contracts changed since intake: {changed}")
-    adapter = adapter_for(rec.case)
+    try:
+        adapter = adapter_for(rec.case)
+    except CaseNotSupported as exc:  # a record written under an old case id (V16): refused, never half-read
+        raise EvaluationRefused("case_not_supported", str(exc)) from exc
     man = _intact(paths, rec.candidate, reason="candidate_changed")
     if bundle_object_digest(man) != rec.inputs["candidate_object"]:
         raise EvaluationRefused("candidate_changed", "the candidate bundle differs from the admitted one")
@@ -1378,8 +1381,11 @@ def evidence_problems(
     if rec is not None:
         try:
             adapter = adapter_for(rec.case)
-        except CaseNotSupported:
+        except CaseNotSupported as exc:
             adapter = None
+            # a record of an old case id has no adapter now: its holdout and history files cannot be
+            # checked, and that is a problem of the evidence, not a check that passes by being skipped
+            problems.append(f"case_not_supported: {exc}")
         if adapter is not None and _acceptance_digest(paths, adapter) != rec.inputs.get("acceptance_file"):
             problems.append("holdout_changed: the acceptance file is not the one this report was computed on")
         if adapter is not None and man is not None:

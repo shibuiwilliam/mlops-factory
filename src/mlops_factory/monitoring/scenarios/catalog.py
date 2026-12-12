@@ -52,13 +52,17 @@ def _f(*keys: str) -> frozenset[str]:
 
 _ROWS: tuple[Expected, ...] = (
     # anomaly (on_drift: review; labels 1 day later)
-    Expected("anomaly-no-drift", "anomaly", "control", ("keep_monitoring", "keep_monitoring")),
+    Expected("anomaly-no-drift", "anomaly_demo", "control", ("keep_monitoring", "keep_monitoring")),
     Expected(
-        "anomaly-type-mix", "anomaly", "synthesized", ("review", "review"), drift_in={"input": _f("type")}
+        "anomaly-type-mix",
+        "anomaly_demo",
+        "synthesized",
+        ("review", "review"),
+        drift_in={"input": _f("type")},
     ),
     Expected(
         "anomaly-calibration-offset",
-        "anomaly",
+        "anomaly_demo",
         "injected",
         ("review", "review", "review"),
         basis="observed",
@@ -67,7 +71,7 @@ _ROWS: tuple[Expected, ...] = (
     ),
     Expected(
         "anomaly-torque-unit-error",
-        "anomaly",
+        "anomaly_demo",
         "injected",
         ("quarantine", "quarantine"),
         quality_failed=_f("torque_nm"),
@@ -75,13 +79,13 @@ _ROWS: tuple[Expected, ...] = (
     ),
     # fraud (on_drift: confirm_with_labels; labels 7 days later), both frozen models
     *(
-        Expected("fraud-no-drift", "fraud", "control", ("keep_monitoring", "keep_monitoring"), model=m)
+        Expected("fraud-no-drift", "fraud_demo", "control", ("keep_monitoring", "keep_monitoring"), model=m)
         for m in ("baseline", "comparison")
     ),
     *(
         Expected(
             "fraud-volume-growth",
-            "fraud",
+            "fraud_demo",
             "synthesized",
             ("wait", "wait", "review"),
             model=m,
@@ -94,7 +98,7 @@ _ROWS: tuple[Expected, ...] = (
     ),
     Expected(
         "fraud-new-pattern",
-        "fraud",
+        "fraud_demo",
         "injected",
         ("wait", "wait", "improvement_case"),
         basis="observed",
@@ -103,7 +107,7 @@ _ROWS: tuple[Expected, ...] = (
     ),
     Expected(
         "fraud-new-pattern",
-        "fraud",
+        "fraud_demo",
         "injected",
         ("wait", "wait", "review"),
         model="comparison",
@@ -115,14 +119,14 @@ _ROWS: tuple[Expected, ...] = (
     # forecast (on_drift: confirm_with_labels; labels 1 hour later)
     Expected(
         "forecast-daily-season",
-        "forecast",
+        "forecast_demo",
         "synthesized",
         ("keep_monitoring", "keep_monitoring"),
         x=("X21",),
     ),
     Expected(
         "forecast-weather-sensor-outage",
-        "forecast",
+        "forecast_demo",
         "injected",
         ("quarantine", "quarantine"),
         quality_failed=_f("weathersit", "temp", "atemp", "hum", "windspeed"),
@@ -130,41 +134,43 @@ _ROWS: tuple[Expected, ...] = (
     ),
     Expected(
         "forecast-demand-level-shift",
-        "forecast",
+        "forecast_demo",
         "injected",
         ("improvement_case", "improvement_case"),
         drift_in={"input": _f("lag1_cnt"), "concept": _f("mae")},
     ),
     # recommendation (on_drift: review; the basket is the label at the purchase)
-    Expected("recommendation-no-drift", "recommendation", "control", ("keep_monitoring", "keep_monitoring")),
+    Expected(
+        "recommendation-no-drift", "recommendation_demo", "control", ("keep_monitoring", "keep_monitoring")
+    ),
     Expected(
         "recommendation-year-end",
-        "recommendation",
+        "recommendation_demo",
         "synthesized",
         ("review", "review"),
         drift_in={"label_prior": _f("basket_popularity")},
     ),
     Expected(
         "recommendation-stock-out",
-        "recommendation",
+        "recommendation_demo",
         "injected",
         ("review", "review"),
         drift_in={"label_prior": _f("basket_popularity")},
     ),
     Expected(
         "recommendation-new-customer-surge",
-        "recommendation",
+        "recommendation_demo",
         "injected",
         ("review", "review"),
         drift_in={"input": _f("cold_start"), "prediction": _f("fallback")},
     ),
     # vision (on_drift: confirm_with_labels on a labelled audit sample, labels 2 hours later)
     Expected(
-        "vision-no-drift", "vision", "control", ("keep_monitoring", "keep_monitoring", "keep_monitoring")
+        "vision-no-drift", "vision_demo", "control", ("keep_monitoring", "keep_monitoring", "keep_monitoring")
     ),
     Expected(
         "vision-brightness",
-        "vision",
+        "vision_demo",
         "injected",
         ("wait", "wait", "review"),
         basis="observed",
@@ -173,7 +179,7 @@ _ROWS: tuple[Expected, ...] = (
     ),
     Expected(
         "vision-contrast",
-        "vision",
+        "vision_demo",
         "injected",
         ("wait", "wait", "review"),
         basis="observed",
@@ -182,7 +188,7 @@ _ROWS: tuple[Expected, ...] = (
     ),
     Expected(
         "vision-rotation",
-        "vision",
+        "vision_demo",
         "injected",
         ("wait", "wait", "improvement_case"),
         basis="observed",
@@ -191,7 +197,7 @@ _ROWS: tuple[Expected, ...] = (
     ),
     Expected(
         "vision-class-prior",
-        "vision",
+        "vision_demo",
         "injected",
         ("wait", "wait", "review"),
         basis="observed",
@@ -199,10 +205,10 @@ _ROWS: tuple[Expected, ...] = (
         not_drift_in={"concept": _f("macro_f1")},
     ),
     # nlp (on_drift: review; labels 6 hours later)
-    Expected("nlp-no-drift", "nlp", "control", ("keep_monitoring", "keep_monitoring")),
+    Expected("nlp-no-drift", "nlp_demo", "control", ("keep_monitoring", "keep_monitoring")),
     Expected(
         "nlp-new-scam-vocabulary",
-        "nlp",
+        "nlp_demo",
         "injected",
         ("review", "review", "review"),
         basis="observed",
@@ -211,7 +217,7 @@ _ROWS: tuple[Expected, ...] = (
     ),
     Expected(
         "nlp-message-length",
-        "nlp",
+        "nlp_demo",
         "injected",
         ("review", "review"),
         drift_in={"input": _f("char_length")},
@@ -219,7 +225,7 @@ _ROWS: tuple[Expected, ...] = (
     ),
     Expected(
         "nlp-out-of-scope-language",
-        "nlp",
+        "nlp_demo",
         "injected",
         ("quarantine", "quarantine"),
         quality_failed=_f("scope"),

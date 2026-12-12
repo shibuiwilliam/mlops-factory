@@ -84,7 +84,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, get_args
 
 from mlops_factory.canonical import canonical_bytes
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.control.db import connect, write_tx
 from mlops_factory.paths import FactoryPaths
 

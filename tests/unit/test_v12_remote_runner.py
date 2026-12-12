@@ -460,13 +460,13 @@ def _checks() -> Iterator[str]:
 
 def _request(job_id: str = "job-1", **update: Any) -> ComputeRequest:
     request = ComputeRequest(
-        job_id=job_id, operation="train", args=JOB_ARGS, positional=("fraud",), limits=LIMITS_C
+        job_id=job_id, operation="train", args=JOB_ARGS, positional=("fraud_demo",), limits=LIMITS_C
     )
     return request.model_copy(update=update)
 
 
 def _started(h: RemoteH, job_id: str = "job-1", **update: Any) -> ComputeRequest:
-    h.add_job(job_id, "train", args=JOB_ARGS, positional=("fraud",))
+    h.add_job(job_id, "train", args=JOB_ARGS, positional=("fraud_demo",))
     request = _request(job_id, **update)
     assert h.port.submit(request, timeout_s=LONG_S).state == "running"
     return request
@@ -701,7 +701,7 @@ def test_v12_s1_a_cancel_waits_for_the_remote_and_times_out_while_it_runs(tmp_pa
 
 def test_v12_s1_a_cancel_of_a_submit_in_transit_leaves_a_tombstone(tmp_path: Path) -> None:
     h = RemoteH(tmp_path)
-    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud",))
+    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud_demo",))
     h.fake.arm("stall", "submit")
     with pytest.raises(PortTimeout):
         h.port.submit(_request(), timeout_s=0.05)
@@ -729,7 +729,7 @@ def test_v12_s1_a_cancel_of_a_submit_in_transit_leaves_a_tombstone(tmp_path: Pat
 
 def test_v12_s1_the_ledger_budget_and_permits_stay_local(tmp_path: Path) -> None:
     h = RemoteH(tmp_path)
-    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud",))
+    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud_demo",))
     with contextlib.closing(h.ledger()) as led:
         job = led.get_job("job-1")
         led.update_fields("job-1", expected_version=job.version, actor=HARNESS, reservation_id="res-v12-7f3a")
@@ -836,7 +836,7 @@ def test_v12_s1_a_remote_runner_of_another_endpoint_leaves_the_job_alone(tmp_pat
         other.cancel("job-1", grace_s=0.1, timeout_s=LONG_S)
     assert h.job("job-1").state == "running"
     # a submit in transit to lab-1 (its token cleared, as `factory reconcile` does) is not re-sent to lab-2
-    h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud",))
+    h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud_demo",))
     h.fake.arm("lose", "submit")
     with pytest.raises(PortUnavailable):
         h.port.submit(_request("job-2"), timeout_s=LONG_S)
@@ -871,7 +871,7 @@ def test_v12_s1_factory_reconcile_leaves_remote_jobs_recoverable(tmp_path: Path)
     h = RemoteH(tmp_path)
     _started(h, "job-1")  # will succeed after reconcile marked it lost
     _started(h, "job-3")  # will be cancelled after reconcile marked it lost
-    h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud",))
+    h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud_demo",))
     h.fake.arm("lose", "submit")  # applied at the remote, the answer lost: reserved with its token
     with pytest.raises(PortUnavailable):
         h.port.submit(_request("job-2"), timeout_s=LONG_S)
@@ -919,8 +919,8 @@ def test_v12_s1_the_mlflow_run_id_in_external_run_id_survives_the_remote_run(tmp
     from mlops_factory.tracking.mlflow_adapter import attach_run
 
     h = RemoteH(tmp_path)
-    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud",))
-    h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud",))
+    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud_demo",))
+    h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud_demo",))
     with contextlib.closing(h.ledger()) as led:
         assert attach_run(led, "job-1", "run-before", actor=HARNESS)
     for job_id in ("job-1", "job-2"):
@@ -1047,7 +1047,7 @@ def test_v12_s1_http_statuses_of_a_submit_map_to_the_port_errors(
     status: int, error: type[PortError], tmp_path: Path
 ) -> None:
     h = RemoteH(tmp_path)
-    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud",))
+    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud_demo",))
     h.fake.statuses["submit"] = status
     with pytest.raises(error) as info:
         h.port.submit(_request(), timeout_s=LONG_S)
@@ -1068,7 +1068,7 @@ def test_v12_s1_a_malformed_status_document_is_outcome_unknown(tmp_path: Path) -
             return b'{"schema_version": "factory.remote-job-status/v1", "job_id": 7, "state": "done"}'
 
     h = RemoteH(tmp_path, fake=Garbled())
-    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud",))
+    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud_demo",))
     with pytest.raises(PortUnavailable, match="malformed status"):
         h.port.submit(_request(), timeout_s=LONG_S)
     assert h.job("job-1").state == "reserved"
@@ -1112,7 +1112,7 @@ def test_v12_s1_the_token_never_appears_in_reprs_exceptions_or_log_records(
             raise AssertionError("expected a port error")
 
     for i in range(1, 6):
-        h.add_job(f"job-{i}", "train", args=JOB_ARGS, positional=("fraud",))
+        h.add_job(f"job-{i}", "train", args=JOB_ARGS, positional=("fraud_demo",))
     wrong = make_runner(h.paths, h.fake, token=lambda: BearerToken("not-" + TOKEN))  # 401 echoes the header
     expect(lambda: wrong.submit(_request("job-1"), timeout_s=LONG_S))
 
@@ -1145,8 +1145,8 @@ def test_v12_s1_the_runner_starts_no_process_and_leaves_the_environment_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     h = RemoteH(tmp_path)
-    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud",))
-    h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud",))
+    h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud_demo",))
+    h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud_demo",))
 
     def refuse(*args: Any, **kw: Any) -> Any:
         raise AssertionError("the remote runner started a process")
@@ -1317,7 +1317,7 @@ def test_v12_s1_the_settings_file_selects_the_remote_runner_and_a_job_round_trip
     )
     assert isinstance(composition.build(paths).compute, RemoteComputeRunner), "build() follows the settings"
 
-    payload = {"args": {"case": "fraud", "profile": "lite"}, "positional": []}
+    payload = {"args": {"case": "fraud_demo", "profile": "lite"}, "positional": []}
     with contextlib.closing(Ledger(paths.control_db)) as led:
         job, _ = led.submit_job("pipeline.repro", "v12-round-trip", payload, actor=HARNESS)
         led.transition(job.job_id, "reserved", expected_version=0, actor=HARNESS, reason="test")
@@ -1345,7 +1345,7 @@ def test_v12_s1_the_token_comes_from_the_secret_provider_for_its_purpose_only(tm
     paths = _project(tmp_path, purposes=["object_store"])
     fake = FakeRemote()
     runner = composition.compute_runner(paths, _settings(operations=["pipeline.repro"]), transport=fake)
-    payload = {"args": {"case": "fraud"}, "positional": []}
+    payload = {"args": {"case": "fraud_demo"}, "positional": []}
     with contextlib.closing(Ledger(paths.control_db)) as led:
         job, _ = led.submit_job("pipeline.repro", "v12-purpose", payload, actor=HARNESS)
         led.transition(job.job_id, "reserved", expected_version=0, actor=HARNESS, reason="test")
@@ -1460,7 +1460,7 @@ def test_v12_s1_the_real_transport_round_trips_over_loopback(tmp_path: Path) -> 
             token=lambda: BearerToken(TOKEN), poll_seconds=0.02,
         )  # fmt: skip
         assert isinstance(runner._transport, HttpTransport)
-        h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud",))
+        h.add_job("job-1", "train", args=JOB_ARGS, positional=("fraud_demo",))
         assert runner.submit(_request(), timeout_s=LONG_S).state == "running"
         assert runner.submit(_request(), timeout_s=LONG_S).state == "running"
         outputs = {"dir/model.bin": os.urandom(70_000), "metrics.json": b'{"auc": 0.8}'}
@@ -1468,7 +1468,7 @@ def test_v12_s1_the_real_transport_round_trips_over_loopback(tmp_path: Path) -> 
         out = runner.collect("job-1", timeout_s=LONG_S)
         assert out.outputs == {k: digest_bytes(v) for k, v in outputs.items()}
         assert (h.paths.jobs / "job-1" / "out" / "dir" / "model.bin").read_bytes() == outputs["dir/model.bin"]
-        h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud",))
+        h.add_job("job-2", "train", args=JOB_ARGS, positional=("fraud_demo",))
         runner.submit(_request("job-2"), timeout_s=LONG_S)
         assert runner.cancel("job-2", grace_s=0.1, timeout_s=LONG_S).state == "cancelled"
         assert (server.fake.launches, server.fake.unauthorized) == (2, 0)
@@ -1506,7 +1506,7 @@ def test_v12_s1_a_dripping_server_cannot_extend_the_deadline(tmp_path: Path) -> 
     )  # fmt: skip
     with contextlib.closing(Ledger(paths.control_db)) as led:
         job, _ = led.submit_job(
-            "train", "v12-drip", {"args": dict(JOB_ARGS), "positional": ["fraud"]}, actor=HARNESS
+            "train", "v12-drip", {"args": dict(JOB_ARGS), "positional": ["fraud_demo"]}, actor=HARNESS
         )
         led.transition(job.job_id, "reserved", expected_version=0, actor=HARNESS, reason="test")
     threads = threading.active_count()

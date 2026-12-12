@@ -65,6 +65,7 @@ with workflow.unsafe.imports_passed_through():
     from mlops_factory.contracts.base import Digest
     from mlops_factory.orchestration.activities import RUN_STAGE_ACTIVITY, stage_activity_options
     from mlops_factory.orchestration.payloads import (
+        CaseSafeId,
         PayloadModel,
         ProfileName,
         SafeId,
@@ -72,6 +73,7 @@ with workflow.unsafe.imports_passed_through():
         StageName,
         StageRequest,
         StageResult,
+        WorkflowSafeId,
     )
 
 WORKFLOW_NAME = "factory.pipeline.case"
@@ -109,7 +111,7 @@ PipelineReason = Literal[
 StageState = Literal["pending", "running", "ran", "hit", "failed", "cancelled"]
 EventKind = Literal["started", "stage", "finished"]
 
-_CASE = re.compile(r"^[a-z0-9]+$")
+_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")  # `<case>_demo` (V16) has one `_`
 
 
 # ----------------------------------------------------------------------------- payloads
@@ -122,7 +124,7 @@ class PipelineRequest(PayloadModel):
     key uses), the profile that sets the limits and the budget scopes. `attempt` and `request_id` are NOT
     identity: the attempt is the controller's counter, `request_id` is metadata for the ledger mirror."""
 
-    case: SafeId
+    case: CaseSafeId
     input_digest: Digest
     params_digest: Digest
     code_digest: Digest
@@ -145,8 +147,8 @@ class PipelinePlan(PayloadModel):
 class OutcomeRecord(PayloadModel):
     """What the workflow tells the ledger: the start, each stage's result, the end. Codes and digests."""
 
-    workflow_id: SafeId
-    case: SafeId
+    workflow_id: WorkflowSafeId
+    case: CaseSafeId
     request_digest: Digest
     attempt: Annotated[int, Field(ge=1, le=1000)]
     request_id: SafeId | None = None
@@ -161,8 +163,8 @@ class PipelineResult(PayloadModel):
     """The typed end of a run. `stopped` is not success. `training_runs` counts stages that ran a
     training; a cache hit never adds to it."""
 
-    workflow_id: SafeId
-    case: SafeId
+    workflow_id: WorkflowSafeId
+    case: CaseSafeId
     request_digest: Digest
     attempt: Annotated[int, Field(ge=1, le=1000)]
     state: PipelineState
@@ -187,7 +189,7 @@ def identity_doc(
 ) -> dict[str, Any]:
     """Exactly what makes two requests the same workflow. Nothing else (no attempt, no request id)."""
     if not isinstance(case, str) or not _CASE.match(case) or len(case) > MAX_CASE_CHARS:
-        raise ValueError("case must be 1 to 20 characters of [a-z0-9]")
+        raise ValueError("case must be 1 to 20 characters of [a-z0-9_]")
     for label, value in (
         ("input_digest", input_digest),
         ("params_digest", params_digest),
@@ -231,7 +233,8 @@ def workflow_id_for(
     profile: str = "lite",
     budget_scopes: Sequence[str] = (),
 ) -> str:
-    """`pipeline-<case>-<10 digits>-<10 digits>-<9 digits>` (at most 61 characters, matches `SafeId`).
+    """`pipeline-<case>-<10 digits>-<10 digits>-<9 digits>` (at most 60 characters with the longest case id,
+    `recommendation_demo`; matches `WorkflowSafeId`).
 
     The 96-bit hash covers the identity as a canonical JSON, so no two different identities share an
     encoding. It is written in decimal groups on purpose: a hex run of 24 or more characters is refused by

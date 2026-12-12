@@ -92,7 +92,7 @@ from mlops_factory.tracking.server import port_in_use
 
 pytestmark = [pytest.mark.slow, pytest.mark.timeout(900)]
 
-CASE = "anomaly"
+CASE = "anomaly_demo"
 TEMPLATE_FILE = "s04-template.json"
 SUPERVISOR = [sys.executable, "-m", "mlops_factory.runtime.supervisor"]
 
@@ -101,10 +101,10 @@ SUPERVISOR = [sys.executable, "-m", "mlops_factory.runtime.supervisor"]
 
 
 def _build_template(dest: Path) -> dict[str, str]:
-    from mlops_factory.cases.anomaly.candidate import freeze_candidate
+    from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
     from mlops_factory.evaluation.acceptance import evidence_problems, run_acceptance
     from mlops_factory.lineage.toy import REPO
-    from mlops_factory.testing import anomaly as anomaly_project
+    from mlops_factory.testing import anomaly_demo as anomaly_project
 
     root = anomaly_project.make_project(dest)
     policy = root / "contracts" / "policy" / "operations.yaml"
@@ -122,7 +122,7 @@ def _build_template(dest: Path) -> dict[str, str]:
     dev = pd.read_parquet(anomaly_project.work(root) / "features" / "dev.parquet")
     body = {"root": str(root), "candidate": fc.digest, "report": res.report_digest}
     body["dev"] = str(dest / "dev-inputs.parquet")
-    from mlops_factory.cases.anomaly import features as ft
+    from mlops_factory.cases.anomaly_demo import features as ft
 
     dev.loc[:, list(ft.INPUT_COLUMNS)].head(16).to_parquet(body["dev"], index=False)
     tmp = dest / f".{TEMPLATE_FILE}.tmp"
@@ -161,7 +161,7 @@ class Proj:
         return FactoryPaths(self.root)
 
     def records(self, n: int) -> list[dict[str, Any]]:
-        from mlops_factory.cases.anomaly import features as ft
+        from mlops_factory.cases.anomaly_demo import features as ft
 
         frame = pd.read_parquet(self.dev).head(n)
         return [

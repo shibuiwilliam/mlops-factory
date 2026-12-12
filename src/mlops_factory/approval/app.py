@@ -821,7 +821,7 @@ def create_app(
         token = _token(request, None)
 
         def go(rdesk: ReviewDesk) -> Response:
-            from mlops_factory.contracts.base import CASES
+            from mlops_factory.caseids import ACTIVE_CASES as CASES
 
             if case not in CASES:
                 rdesk.authenticate(token, roles=ESTIMATE_ROLES)

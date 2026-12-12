@@ -16,7 +16,7 @@ import secrets
 from typing import Any, Literal
 
 from mlops_factory.canonical import canonical_bytes
-from mlops_factory.contracts.base import CaseId, Digest, FactoryModel
+from mlops_factory.contracts.base import Digest, FactoryModel, RecordCaseId
 
 _KEY = secrets.token_bytes(32)
 
@@ -26,7 +26,7 @@ class ObjectiveResult(FactoryModel):
 
     source: Literal["evaluator_recomputation"] = "evaluator_recomputation"
     split: Literal["dev_validation"] = "dev_validation"
-    case: CaseId
+    case: RecordCaseId
     metric: str
     direction: Literal["maximize", "minimize"]
     value: float

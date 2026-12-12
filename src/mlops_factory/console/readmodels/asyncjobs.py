@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.paths import FactoryPaths
 
 from .build import Sources, marker, measured_value, missing_value, refused_measure, utcnow

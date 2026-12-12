@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.obs.dashboard.collect import REPLAY_PROJECT_FILE
 from mlops_factory.obs.dashboard.frames import REPLAY_KEY
 from mlops_factory.paths import FactoryPaths

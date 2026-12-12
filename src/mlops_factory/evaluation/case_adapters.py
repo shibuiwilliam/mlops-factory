@@ -265,17 +265,17 @@ FRAUD_HIGH = re.compile(r"^amountがtrain分布の上位(\d{1,2}(?:\.\d{1,3})?)%
 
 
 class FraudAdapter(_Adapter):
-    case = "fraud"
+    case = "fraud_demo"
     kind: TaskKind = "binary"
     prediction_column = "score"
     score_field = "fraud_score"
     shared_params: tuple[tuple[str, str], ...] = (("recall_at_daily_review_cap", "review_cap"),)
     history = (
-        "data/splits/fraud/train.parquet",
-        "data/splits/fraud/dev.parquet",
-        "data/splits/fraud/train_label_events.parquet",
-        "data/splits/fraud/dev_label_events.parquet",
-        "operator/acceptance/fraud/acceptance_label_events.parquet",
+        "data/splits/fraud_demo/train.parquet",
+        "data/splits/fraud_demo/dev.parquet",
+        "data/splits/fraud_demo/train_label_events.parquet",
+        "data/splits/fraud_demo/dev_label_events.parquet",
+        "operator/acceptance/fraud_demo/acceptance_label_events.parquet",
     )
 
     def row_ids(self, rows: bytes) -> tuple[str, ...]:
@@ -380,10 +380,10 @@ CALENDAR_EQ = re.compile(r"^([a-z]+) == (\d{1,4})$")
 
 
 class ForecastAdapter(_Adapter):
-    case = "forecast"
+    case = "forecast_demo"
     kind: TaskKind = "regression"
     prediction_column = "prediction"
-    history = ("data/splits/forecast/train.parquet", "data/splits/forecast/dev.parquet")
+    history = ("data/splits/forecast_demo/train.parquet", "data/splits/forecast_demo/dev.parquet")
 
     def _acceptance(self, rows: bytes, columns: Sequence[str]) -> pd.DataFrame:
         frame = _parquet(rows, [ROW_ID, "target_missing", *columns], "forecast acceptance rows")
@@ -499,10 +499,10 @@ RECO_SLICES = {
 
 
 class RecommendationAdapter(_Adapter):
-    case = "recommendation"
+    case = "recommendation_demo"
     kind: TaskKind = "ranking"
     prediction_column = "items"
-    history = ("data/splits/recommendation/train.parquet", "data/splits/recommendation/dev.parquet")
+    history = ("data/splits/recommendation_demo/train.parquet", "data/splits/recommendation_demo/dev.parquet")
 
     def row_ids(self, rows: bytes) -> tuple[str, ...]:
         baskets = _parquet(rows, list(bd.BASKET_COLUMNS), "recommendation acceptance rows")
@@ -629,7 +629,7 @@ SCORE_FIELDS = tuple(f"score_{k}" for k in range(ic.VISION_CLASSES))
 
 
 class VisionAdapter(_Adapter):
-    case = "vision"
+    case = "vision_demo"
     kind: TaskKind = "multiclass"
     prediction_column = "label"
     acceptance_name = "acceptance.npz"
@@ -745,7 +745,7 @@ def length_mask(definition: str, lengths: np.ndarray) -> np.ndarray | None:
 
 
 class NlpAdapter(_Adapter):
-    case = "nlp"
+    case = "nlp_demo"
     kind: TaskKind = "binary"
     prediction_column = "score"
     score_field = "spam_score"
@@ -816,12 +816,12 @@ class NlpAdapter(_Adapter):
 # ----------------------------------------------------------------------------- registry
 
 ADAPTERS: dict[str, CaseAdapter] = {
-    "anomaly": AnomalyAdapter(),
-    "fraud": FraudAdapter(),
-    "forecast": ForecastAdapter(),
-    "recommendation": RecommendationAdapter(),
-    "vision": VisionAdapter(),
-    "nlp": NlpAdapter(),
+    "anomaly_demo": AnomalyAdapter(),
+    "fraud_demo": FraudAdapter(),
+    "forecast_demo": ForecastAdapter(),
+    "recommendation_demo": RecommendationAdapter(),
+    "vision_demo": VisionAdapter(),
+    "nlp_demo": NlpAdapter(),
 }
 
 

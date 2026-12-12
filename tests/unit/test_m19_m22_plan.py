@@ -131,7 +131,14 @@ def test_no_feature_task_waits_for_a_regression_task() -> None:
 def test_every_input_exists() -> None:
     for t in NEW.values():
         for path in t.inputs:
-            assert (ROOT / path).exists(), f"{t.id}: input {path} does not exist"
+            # V16 (ADR-0086) renamed `cases/<case>` and `pipelines/<case>` to `<case>_demo`; a task written
+            # before names the old path, which stays the record of what the task read
+            renamed = re.sub(
+                r"^(src/mlops_factory/cases|pipelines)/(anomaly|fraud|forecast|recommendation|vision|nlp)/",
+                r"\1/\2_demo/",
+                path,
+            )
+            assert (ROOT / path).exists() or (ROOT / renamed).exists(), f"{t.id}: input {path} does not exist"
 
 
 def test_a_scenario_check_is_a_test_the_task_owns() -> None:

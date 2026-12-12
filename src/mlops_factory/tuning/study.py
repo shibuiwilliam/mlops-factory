@@ -63,8 +63,9 @@ from optuna.distributions import (
 )
 from optuna.trial import TrialState
 
+from mlops_factory import caseids
 from mlops_factory.canonical import digest_json
-from mlops_factory.contracts.base import CaseId, Digest, FactoryModel
+from mlops_factory.contracts.base import Digest, FactoryModel, RecordCaseId
 from mlops_factory.contracts.contracts import (
     ITERATIVE_CASES,
     DataContract,
@@ -118,7 +119,7 @@ class TrialRecord(FactoryModel):
     and the dev split the evaluator recomputed the value from."""
 
     schema_version: Literal["factory.tuning.trial_record/v1"] = "factory.tuning.trial_record/v1"
-    case: CaseId
+    case: RecordCaseId
     state: State
     params: dict[str, Scalar]
     value: float | None = None
@@ -397,7 +398,9 @@ class TuningStudy:
         if isinstance(used, bool) or used not in experiment.seeds:
             raise StudyRefusal("seed_not_in_contract", f"the study seed must be one of {experiment.seeds}")
         want_pruner = experiment.tuning.pruner if pruner is None else pruner
-        if want_pruner != "none" and (case not in ITERATIVE_CASES or experiment.tuning.pruner == "none"):
+        if want_pruner != "none" and (
+            caseids.legacy_name(case) not in ITERATIVE_CASES or experiment.tuning.pruner == "none"
+        ):
             raise StudyRefusal(
                 "pruner_not_allowed", f"a {want_pruner} pruner is not allowed for {case} by its contract"
             )

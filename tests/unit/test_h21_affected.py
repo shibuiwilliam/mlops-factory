@@ -435,7 +435,7 @@ def test_a_test_that_lists_files_with_git_walks_the_repository(
 
 
 def test_on_this_repository_code_strings_and_git_listings_are_followed() -> None:
-    forecast = aff.select(ROOT, ["src/mlops_factory/testing/forecast.py"]).merged()
+    forecast = aff.select(ROOT, ["src/mlops_factory/testing/forecast_demo.py"]).merged()
     assert "tests/integration/test_m03_forecast_boosters.py" in forecast
     families = aff.select(ROOT, ["src/mlops_factory/quick/families.py"]).merged()
     assert "tests/unit/test_k15_comment_language.py" in families

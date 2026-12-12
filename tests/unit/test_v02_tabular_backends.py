@@ -101,8 +101,8 @@ def hgb_bundle(root: Path, *, trusted: tuple[str, ...] | None = None) -> tuple[P
 
 
 def matrix_bundle(root: Path, n: int = 12) -> tuple[Path, int]:
-    from mlops_factory.cases.recommendation.data import Catalog
-    from mlops_factory.cases.recommendation.models import Ranker
+    from mlops_factory.cases.recommendation_demo.data import Catalog
+    from mlops_factory.cases.recommendation_demo.models import Ranker
 
     rng = np.random.default_rng(1)
     catalog = Catalog(np.asarray([f"S{i:02d}" for i in range(n)], dtype=str), rng.integers(1, 9, n), 50)

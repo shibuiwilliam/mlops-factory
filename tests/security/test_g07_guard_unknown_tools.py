@@ -44,7 +44,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     r = tmp_path / "proj"
     (r / ".factory" / "runtime").mkdir(parents=True)
     (r / "pyproject.toml").write_text(MARKER)
-    for rel in ("contracts/policy/operations.yaml", "contracts/cases/anomaly/autonomy.yaml"):
+    for rel in ("contracts/policy/operations.yaml", "contracts/cases/anomaly_demo/autonomy.yaml"):
         (r / rel).parent.mkdir(parents=True, exist_ok=True)
         (r / rel).write_text((PROJECT / rel).read_text())
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(r))
@@ -55,7 +55,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _loop(root: Path) -> None:
-    data = {"task_id": "U01", "mode": "loop", "case": "anomaly", "allowed_paths": ["src/**", "tests/**"]}
+    data = {"task_id": "U01", "mode": "loop", "case": "anomaly_demo", "allowed_paths": ["src/**", "tests/**"]}
     (root / ".factory/runtime/active_task.json").write_text(json.dumps(data))
 
 

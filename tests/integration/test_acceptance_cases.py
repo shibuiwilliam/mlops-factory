@@ -81,7 +81,7 @@ from mlops_factory.serving.loader import LoadedCandidate
 from mlops_factory.snapshot import take_snapshot
 
 REPO = Path(__file__).resolve().parents[2]
-CASES = ("fraud", "forecast", "recommendation", "vision", "nlp")
+CASES = ("fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 SEED = 20261115
 T0 = datetime(2026, 11, 15, 1, 0, tzinfo=UTC)
 PYPROJECT = '[project]\nname = "g04-fixture"\nversion = "0"\n\n[tool.mlops-factory]\nroot = true\n'
@@ -142,7 +142,7 @@ def _raw_asset(paths: FactoryPaths, asset: str, case: str, kind: str, files: Map
 def write_fraud(paths: FactoryPaths) -> None:
     tx, events = fg.generate(FRAUD_PARAMS)
     files = {"transactions.csv": _csv(tx), "label_events.csv": _csv(events)}
-    _raw_asset(paths, "fraud-transactions-v1-lite", "fraud", "synthetic", files)
+    _raw_asset(paths, "fraud-transactions-v1-lite", "fraud_demo", "synthetic", files)
 
 
 def forecast_frame() -> pd.DataFrame:
@@ -180,7 +180,9 @@ def forecast_frame() -> pd.DataFrame:
 def write_forecast(paths: FactoryPaths) -> None:
     buf = io.StringIO()
     forecast_frame().to_csv(buf, index=False, lineterminator="\n", float_format="%.6f")
-    _raw_asset(paths, "bike-sharing", "forecast", "fixture", {"extracted/hour.csv": buf.getvalue().encode()})
+    _raw_asset(
+        paths, "bike-sharing", "forecast_demo", "fixture", {"extracted/hour.csv": buf.getvalue().encode()}
+    )
 
 
 def retail_frame() -> pd.DataFrame:
@@ -228,7 +230,9 @@ def retail_frame() -> pd.DataFrame:
 
 def write_retail(paths: FactoryPaths) -> None:
     xlsx = b"g04 fixture: the parsed rows are in the derived cache\n"
-    _raw_asset(paths, "online-retail", "recommendation", "fixture", {"extracted/Online Retail.xlsx": xlsx})
+    _raw_asset(
+        paths, "online-retail", "recommendation_demo", "fixture", {"extracted/Online Retail.xlsx": xlsx}
+    )
     cache = paths.data / "derived" / "online-retail"
     cache.mkdir(parents=True, exist_ok=True)
     name = f"rows-{digest_file(paths.raw / 'online-retail/extracted/Online Retail.xlsx')[7:23]}.parquet"
@@ -261,7 +265,7 @@ def write_vision(paths: FactoryPaths) -> None:
         "t10k-images-idx3-ubyte.gz": _idx(xte),
         "t10k-labels-idx1-ubyte.gz": _idx(yte),
     }
-    _raw_asset(paths, "fashion-mnist", "vision", "fixture", files)
+    _raw_asset(paths, "fashion-mnist", "vision_demo", "fixture", files)
 
 
 def nlp_lines() -> list[str]:
@@ -279,15 +283,15 @@ def nlp_lines() -> list[str]:
 
 def write_nlp(paths: FactoryPaths) -> None:
     data = ("\n".join(nlp_lines()) + "\n").encode()
-    _raw_asset(paths, "sms-spam", "nlp", "fixture", {"extracted/SMSSpamCollection": data})
+    _raw_asset(paths, "sms-spam", "nlp_demo", "fixture", {"extracted/SMSSpamCollection": data})
 
 
 WRITERS: dict[str, Callable[[FactoryPaths], None]] = {
-    "fraud": write_fraud,
-    "forecast": write_forecast,
-    "recommendation": write_retail,
-    "vision": write_vision,
-    "nlp": write_nlp,
+    "fraud_demo": write_fraud,
+    "forecast_demo": write_forecast,
+    "recommendation_demo": write_retail,
+    "vision_demo": write_vision,
+    "nlp_demo": write_nlp,
 }
 
 
@@ -312,20 +316,22 @@ def split_manifest(paths: FactoryPaths, case: str) -> DataManifest:
 
 def reco_catalog(paths: FactoryPaths) -> list[str]:
     """The test scorer's frozen catalog: train-period items by popularity (test side)."""
-    train = pd.read_parquet(paths.data / "splits" / "recommendation" / "train.parquet", columns=["StockCode"])
+    train = pd.read_parquet(
+        paths.data / "splits" / "recommendation_demo" / "train.parquet", columns=["StockCode"]
+    )
     counts = Counter(str(v) for v in train["StockCode"])
     return sorted(counts, key=lambda i: (-counts[i], i))
 
 
 def default_config(paths: FactoryPaths, case: str) -> dict[str, Any]:
-    if case == "fraud":
+    if case == "fraud_demo":
         return {"threshold": 1.5, "daily_review_cap": 5, "score_direction": ic.FRAUD_SCORE_DIRECTION}
-    if case == "forecast":
+    if case == "forecast_demo":
         return {"fallback": "seasonal_naive"}
-    if case == "recommendation":
+    if case == "recommendation_demo":
         catalog = reco_catalog(paths)
         return {"catalog_size": len(catalog), "catalog_digest": digest_json(catalog)}
-    if case == "vision":
+    if case == "vision_demo":
         return {"n_classes": 10}
     return {"threshold": 0.3, "score_direction": ic.NLP_SCORE_DIRECTION}
 
@@ -520,11 +526,11 @@ def nlp_model(man: Any, _paths: FactoryPaths) -> Model:
 
 
 MODELS: dict[str, ModelFactory] = {
-    "fraud": fraud_model,
-    "forecast": forecast_model,
-    "recommendation": reco_model,
-    "vision": vision_model,
-    "nlp": nlp_model,
+    "fraud_demo": fraud_model,
+    "forecast_demo": forecast_model,
+    "recommendation_demo": reco_model,
+    "vision_demo": vision_model,
+    "nlp_demo": nlp_model,
 }
 
 
@@ -533,7 +539,7 @@ def acceptance_frame(paths: FactoryPaths, case: str, columns: Sequence[str] | No
 
 
 def vision_acceptance(paths: FactoryPaths) -> dict[str, np.ndarray]:
-    with np.load(paths.operator / "acceptance" / "vision" / "acceptance.npz", allow_pickle=False) as z:
+    with np.load(paths.operator / "acceptance" / "vision_demo" / "acceptance.npz", allow_pickle=False) as z:
         return {k: np.asarray(z[k]) for k in ("images", "labels", "row_ids")}
 
 
@@ -542,7 +548,7 @@ def oracle(case: str, *, inverted: bool = False) -> ModelFactory:
     shows that even perfect (or perfectly wrong) predictions cannot pass under unknown thresholds."""
 
     def factory(man: Any, paths: FactoryPaths) -> Model:
-        if case == "vision":
+        if case == "vision_demo":
             acc = vision_acceptance(paths)
             truth = {
                 digest_bytes(img.tobytes()): int(y)
@@ -556,10 +562,10 @@ def oracle(case: str, *, inverted: bool = False) -> ModelFactory:
                 return _softmax_label(signal)
 
             return vfn
-        if case == "recommendation":
+        if case == "recommendation_demo":
             base = reco_model(man, paths)
             return base  # (not needed: ranking oracles are covered by the fixed scorer)
-        if case == "fraud":
+        if case == "fraud_demo":
             acc = acceptance_frame(
                 paths, case, ["tx_time", "customer_id", "terminal_id", "amount", "is_fraud"]
             )
@@ -579,7 +585,7 @@ def oracle(case: str, *, inverted: bool = False) -> ModelFactory:
                 }
 
             return ffn
-        if case == "forecast":
+        if case == "forecast_demo":
             acc = acceptance_frame(paths, case, ["ts", "cnt"]).dropna()
             cnt = {ic.canonical_time(t): float(v) for t, v in acc.itertuples(index=False, name=None)}
 
@@ -761,7 +767,7 @@ class World:
                 root, case, "scorer", default_config(paths, case), n=1
             )
             other = dict(default_config(paths, case))
-            if case in ("fraud", "nlp"):
+            if case in ("fraud_demo", "nlp_demo"):
                 other["threshold"] = float(other["threshold"]) * 1.5
             self.frozen[(case, "baseline")] = freeze_model(root, case, "baseline", other, n=2)
             self.roots[case] = root
@@ -910,7 +916,7 @@ def test_trusted_builders_follow_the_history_rules() -> None:
     assert 2.0 not in by_amount  # a1 left the 30-day window
     assert list(req.latest_revealed) == [-1, 0]  # tgt2 carries tgt's label: never one predict call
     assert list(req.prior_customer_transactions) == [5, 8] and list(req.days) == ["2026-03-01", "2026-03-09"]
-    assert req.row_ids == ("tgt", "tgt2") and all(follows_interface("fraud", r) for r in req.records)
+    assert req.row_ids == ("tgt", "tgt2") and all(follows_interface("fraud_demo", r) for r in req.records)
     first["customer_history"].clear()  # a candidate mutating its input cannot change the next request
     assert len(req.records[0]["customer_history"]) == 4
 
@@ -952,7 +958,7 @@ def test_trusted_builders_follow_the_history_rules() -> None:
     expected_last = float(observed.loc[observed["ts"] == origin - H, "cnt"].iloc[0])
     assert hist[-1]["cnt"] == expected_last and hist[-1]["weathersit"] == 2
     assert list(freq.latest_revealed) == [-1, 0] and freq.origins[1] == "2012-09-10T13:00:00.000000Z"
-    assert all(follows_interface("forecast", r) for r in freq.records)
+    assert all(follows_interface("forecast_demo", r) for r in freq.records)
     with pytest.raises(AcceptanceDataError):
         bd.forecast_requests(observed, targets_f.assign(hr=5))  # calendar.hr must be the origin's hour
 
@@ -1049,7 +1055,7 @@ def test_trusted_builders_follow_the_history_rules() -> None:
         [{"InvoiceNo": "581009", "InvoiceDate": _t("2011-11-08T10:00:00Z"), "CustomerID": "77"}]
     )
     assert bd.recommendation_requests(train, dev, no_history, k=10).records[0]["country"] is None
-    assert all(follows_interface("recommendation", r) for r in reco.records)
+    assert all(follows_interface("recommendation_demo", r) for r in reco.records)
     long = pd.DataFrame(
         [
             line(100 + i, f"5{i:05d}", "20001", 1, str(_t("2011-01-01T00:00:00") + i * H), "9")
@@ -1077,7 +1083,7 @@ def test_trusted_builders_follow_the_history_rules() -> None:
         assert head == {"width": 28, "height": 28, "bit_depth": 8, "colour_type": 0}
         assert np.array_equal(pixels, img)  # raw uint8 values, never normalised or resized (V2)
         assert len(base64.b64decode(rec["image_png"])) <= ic.VISION_MAX_PNG_BYTES
-        assert follows_interface("vision", rec) and not rec["image_png"].startswith("data:")
+        assert follows_interface("vision_demo", rec) and not rec["image_png"].startswith("data:")
     for bad in (images[0][:27], images[0].astype(np.uint16), np.stack([images[0]] * 3, axis=-1)):
         with pytest.raises(AcceptanceDataError):
             bd.vision_request(bad)
@@ -1092,8 +1098,8 @@ def test_trusted_builders_follow_the_history_rules() -> None:
 
 def _fraud_frames(paths: FactoryPaths) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     cols = ["transaction_id", "tx_time", "customer_id", "terminal_id", "amount"]
-    s = paths.data / "splits" / "fraud"
-    acc_dir = paths.operator / "acceptance" / "fraud"
+    s = paths.data / "splits" / "fraud_demo"
+    acc_dir = paths.operator / "acceptance" / "fraud_demo"
     acc = pd.read_parquet(acc_dir / "acceptance.parquet", columns=["row_id", *cols])
     visible = pd.concat(
         [pd.read_parquet(s / f"{n}.parquet", columns=cols) for n in ("train", "dev")] + [acc[cols]]
@@ -1109,7 +1115,7 @@ def _fraud_frames(paths: FactoryPaths) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
 
 def test_injected_future_rows_never_reach_a_request(world: World, tmp_path: Path) -> None:
     # -- fraud: a future transaction and label
-    paths = FactoryPaths(world.root("fraud"))
+    paths = FactoryPaths(world.root("fraud_demo"))
     visible, events, targets = _fraud_frames(paths)
     clean = bd.fraud_requests(visible, events, targets)
     rows = [5, len(clean.row_ids) // 2, len(clean.row_ids) - 1]
@@ -1159,10 +1165,10 @@ def test_injected_future_rows_never_reach_a_request(world: World, tmp_path: Path
         )
 
     # -- forecast: observations at and after the origin
-    fpaths = FactoryPaths(world.root("forecast"))
-    s = fpaths.data / "splits" / "forecast"
+    fpaths = FactoryPaths(world.root("forecast_demo"))
+    s = fpaths.data / "splits" / "forecast_demo"
     cols = ["ts", "cnt", *ic.FORECAST_WEATHER]
-    acc = pd.read_parquet(fpaths.operator / "acceptance" / "forecast" / "acceptance.parquet")
+    acc = pd.read_parquet(fpaths.operator / "acceptance" / "forecast_demo" / "acceptance.parquet")
     observed = pd.concat(
         [pd.read_parquet(s / f"{n}.parquet", columns=cols) for n in ("train", "dev")] + [acc[cols]],
         ignore_index=True,
@@ -1179,12 +1185,12 @@ def test_injected_future_rows_never_reach_a_request(world: World, tmp_path: Path
         assert all(ic.parse_time(e["ts"]) <= origin - H for e in clean_f.records[r]["history"])
 
     # -- recommendation: lines at and after as_of
-    rpaths = FactoryPaths(world.root("recommendation"))
-    s = rpaths.data / "splits" / "recommendation"
+    rpaths = FactoryPaths(world.root("recommendation_demo"))
+    s = rpaths.data / "splits" / "recommendation_demo"
     train = pd.read_parquet(s / "train.parquet", columns=list(bd.LINE_COLUMNS))
     dev = pd.read_parquet(s / "dev.parquet", columns=list(bd.LINE_COLUMNS))
     baskets = pd.read_parquet(
-        rpaths.operator / "acceptance" / "recommendation" / "acceptance.parquet",
+        rpaths.operator / "acceptance" / "recommendation_demo" / "acceptance.parquet",
         columns=list(bd.BASKET_COLUMNS),
     )
     clean_r = bd.recommendation_requests(train, dev, baskets, k=10)
@@ -1208,9 +1214,9 @@ def test_injected_future_rows_never_reach_a_request(world: World, tmp_path: Path
 
     # -- end to end: what the scorer receives
     calls: list[list[dict[str, Any]]] = []
-    run_eval(world.root("fraud"), "fraud", world.candidate("fraud"), calls=calls, max_batch=64)
+    run_eval(world.root("fraud_demo"), "fraud_demo", world.candidate("fraud_demo"), calls=calls, max_batch=64)
     received = [r for call in calls for r in call]
-    assert len(received) == len(clean.row_ids) and all(follows_interface("fraud", r) for r in received)
+    assert len(received) == len(clean.row_ids) and all(follows_interface("fraud_demo", r) for r in received)
     for r in received:
         at = ic.parse_time(r["tx_time"])
         for e in [*r["customer_history"], *r["terminal_history"]]:
@@ -1228,14 +1234,14 @@ def test_injected_future_rows_never_reach_a_request(world: World, tmp_path: Path
     assert max(len(c) for c in calls) == 64 and int((clean.latest_revealed >= 0).sum()) > 0
 
     calls_f: list[list[dict[str, Any]]] = []
-    run_eval(world.root("forecast"), "forecast", world.candidate("forecast"), calls=calls_f)
+    run_eval(world.root("forecast_demo"), "forecast_demo", world.candidate("forecast_demo"), calls=calls_f)
     assert [len(c) for c in calls_f] == [1] * len(clean_f.row_ids)  # each hour reveals the previous one
     assert [c[0]["origin"] for c in calls_f] == list(clean_f.origins)  # in time order
 
     # -- split files the evaluator did not verify
-    root = world.copy("fraud", tmp_path)
+    root = world.copy("fraud_demo", tmp_path)
     tpaths = FactoryPaths(root)
-    train_file = tpaths.data / "splits" / "fraud" / "train.parquet"
+    train_file = tpaths.data / "splits" / "fraud_demo" / "train.parquet"
     frame = pd.read_parquet(train_file)
     extra = frame.iloc[[-1]].copy()
     extra["transaction_id"] = extra["row_id"] = "inj-train"
@@ -1243,7 +1249,7 @@ def test_injected_future_rows_never_reach_a_request(world: World, tmp_path: Path
     pd.concat([frame, extra], ignore_index=True).to_parquet(train_file, index=False)
     tampered: list[list[dict[str, Any]]] = []
     with pytest.raises(EvaluationRefused) as refused:
-        run_eval(root, "fraud", world.candidate("fraud"), calls=tampered)
+        run_eval(root, "fraud_demo", world.candidate("fraud_demo"), calls=tampered)
     assert refused.value.reason == "holdout_changed" and tampered == []
 
 
@@ -1285,12 +1291,12 @@ def _history(paths: FactoryPaths, case: str) -> dict[str, bytes]:
 
 def test_truth_and_population_per_case(world: World) -> None:
     # fraud: every acceptance row, truth = the synthetic is_fraud (labels that never arrive included)
-    paths = FactoryPaths(world.root("fraud"))
-    ev, data = contracts(world.root("fraud"), "fraud")
-    fa = adapter_for("fraud")
+    paths = FactoryPaths(world.root("fraud_demo"))
+    ev, data = contracts(world.root("fraud_demo"), "fraud_demo")
+    fa = adapter_for("fraud_demo")
     rows = fa.read_rows(paths)
-    inp = fa.inputs(rows, data, ev, _history(paths, "fraud"))
-    acc = acceptance_frame(paths, "fraud", ["row_id", "is_fraud", "label_never_arrives"])
+    inp = fa.inputs(rows, data, ev, _history(paths, "fraud_demo"))
+    acc = acceptance_frame(paths, "fraud_demo", ["row_id", "is_fraud", "label_never_arrives"])
     assert set(inp.row_ids) == set(acc["row_id"]) and len(inp.row_ids) == len(acc)
     y = fa.labels(rows, data, inp.row_ids)
     truth = acc.set_index("row_id").loc[list(inp.row_ids)]
@@ -1298,11 +1304,11 @@ def test_truth_and_population_per_case(world: World) -> None:
     assert int(truth["label_never_arrives"].sum()) > 0  # rows whose label never arrives are evaluated
     assert 0 < int(y.sum()) < len(y)
     no_truth = _parquet_without(
-        paths.operator / "acceptance" / "fraud" / "acceptance.parquet",
+        paths.operator / "acceptance" / "fraud_demo" / "acceptance.parquet",
         ["is_fraud", "fraud_scenario", "label_available_at", "label_never_arrives"],
     )
     assert (
-        fa.inputs(no_truth, data, ev, _history(paths, "fraud")).row_ids == inp.row_ids
+        fa.inputs(no_truth, data, ev, _history(paths, "fraud_demo")).row_ids == inp.row_ids
     )  # inputs never read them
     with pytest.raises(AcceptanceDataError):
         fa.labels(no_truth, data, inp.row_ids)
@@ -1310,22 +1316,22 @@ def test_truth_and_population_per_case(world: World) -> None:
     # the evaluator decodes labels only after every model has produced its predictions
     recorder = OrderRecording()
     run_eval(
-        world.root("fraud"),
-        "fraud",
-        world.candidate("fraud"),
-        world.candidate("fraud", "baseline"),
+        world.root("fraud_demo"),
+        "fraud_demo",
+        world.candidate("fraud_demo"),
+        world.candidate("fraud_demo", "baseline"),
         adapter=recorder,
     )
     assert recorder.log[0] == "inputs" and recorder.log.count("predictions") == 2
     assert recorder.log.index("labels") > max(i for i, x in enumerate(recorder.log) if x == "predictions")
 
     # forecast: hours with a missing target are excluded and counted as coverage
-    fpaths = FactoryPaths(world.root("forecast"))
-    fev, fdata = contracts(world.root("forecast"), "forecast")
-    fo = adapter_for("forecast")
+    fpaths = FactoryPaths(world.root("forecast_demo"))
+    fev, fdata = contracts(world.root("forecast_demo"), "forecast_demo")
+    fo = adapter_for("forecast_demo")
     frows = fo.read_rows(fpaths)
-    finp = fo.inputs(frows, fdata, fev, _history(fpaths, "forecast"))
-    facc = acceptance_frame(fpaths, "forecast", ["row_id", "cnt", "target_missing"])
+    finp = fo.inputs(frows, fdata, fev, _history(fpaths, "forecast_demo"))
+    facc = acceptance_frame(fpaths, "forecast_demo", ["row_id", "cnt", "target_missing"])
     missing = int(facc["target_missing"].sum())
     assert missing == 3  # the three fixture hours dropped inside the acceptance period
     assert set(finp.row_ids) == set(facc.loc[~facc["target_missing"], "row_id"])
@@ -1334,38 +1340,41 @@ def test_truth_and_population_per_case(world: World) -> None:
     assert bool(
         np.array_equal(fy, facc.set_index("row_id").loc[list(finp.row_ids), "cnt"].to_numpy(dtype=float))
     )
-    report = run_eval(world.root("forecast"), "forecast", world.candidate("forecast"))
+    report = run_eval(world.root("forecast_demo"), "forecast_demo", world.candidate("forecast_demo"))
     assert metric(report, "mae").n == len(finp.row_ids)
     assert any(f"coverage: {missing} of {len(facc)}" in r for r in report.reasons)
 
     # recommendation: each customer's first acceptance basket; all of its items stay relevant
-    rpaths = FactoryPaths(world.root("recommendation"))
-    rev, rdata = contracts(world.root("recommendation"), "recommendation")
-    ra = adapter_for("recommendation")
+    rpaths = FactoryPaths(world.root("recommendation_demo"))
+    rev, rdata = contracts(world.root("recommendation_demo"), "recommendation_demo")
+    ra = adapter_for("recommendation_demo")
     rrows = ra.read_rows(rpaths)
-    rinp = ra.inputs(rrows, rdata, rev, _history(rpaths, "recommendation"))
-    racc = acceptance_frame(rpaths, "recommendation", ["InvoiceNo", "InvoiceDate", "CustomerID", "StockCode"])
+    rinp = ra.inputs(rrows, rdata, rev, _history(rpaths, "recommendation_demo"))
+    racc = acceptance_frame(
+        rpaths, "recommendation_demo", ["InvoiceNo", "InvoiceDate", "CustomerID", "StockCode"]
+    )
     firsts = racc.sort_values(["InvoiceDate", "InvoiceNo"]).groupby("CustomerID").head(1)
     assert len(rinp.row_ids) == racc["CustomerID"].nunique() == len(firsts)
     assert set(rinp.row_ids) == set(firsts["InvoiceNo"])
     relevant = ra.labels(rrows, rdata, rinp.row_ids)
     expected = {inv: sorted(set(g["StockCode"])) for inv, g in racc.groupby("InvoiceNo")}
     assert all(list(rel) == expected[inv] for inv, rel in zip(rinp.row_ids, relevant, strict=True))
-    train_items = set(pd.read_parquet(rpaths.data / "splits/recommendation/train.parquet")["StockCode"])
+    train_items = set(pd.read_parquet(rpaths.data / "splits/recommendation_demo/train.parquet")["StockCode"])
     outside = sum(1 for rel in relevant for i in rel if i not in train_items)
     assert outside > 0  # items outside the train catalog are never dropped
     assert any(f"coverage: {outside} of" in n for n in ra.label_notes(relevant, rinp))
     known = rinp.slices["known_customers"]
     assert 0 < int(known.sum()) < len(known) and bool(np.array_equal(~known, rinp.slices["cold_start"]))
     no_items = _parquet_without(
-        rpaths.operator / "acceptance" / "recommendation" / "acceptance.parquet", ["StockCode", "Description"]
+        rpaths.operator / "acceptance" / "recommendation_demo" / "acceptance.parquet",
+        ["StockCode", "Description"],
     )
-    assert ra.inputs(no_items, rdata, rev, _history(rpaths, "recommendation")).row_ids == rinp.row_ids
+    assert ra.inputs(no_items, rdata, rev, _history(rpaths, "recommendation_demo")).row_ids == rinp.row_ids
 
     # vision: the official labels; nlp: spam is the positive class
-    vpaths = FactoryPaths(world.root("vision"))
-    vev, vdata = contracts(world.root("vision"), "vision")
-    va = adapter_for("vision")
+    vpaths = FactoryPaths(world.root("vision_demo"))
+    vev, vdata = contracts(world.root("vision_demo"), "vision_demo")
+    va = adapter_for("vision_demo")
     vrows = va.read_rows(vpaths)
     vinp = va.inputs(vrows, vdata, vev)
     npz = vision_acceptance(vpaths)
@@ -1375,16 +1384,18 @@ def test_truth_and_population_per_case(world: World) -> None:
     np.savez(buf, allow_pickle=False, images=npz["images"], row_ids=npz["row_ids"])
     assert va.inputs(buf.getvalue(), vdata, vev).row_ids == vinp.row_ids  # inputs never read the labels
 
-    npaths = FactoryPaths(world.root("nlp"))
-    nev, ndata = contracts(world.root("nlp"), "nlp")
-    na = adapter_for("nlp")
+    npaths = FactoryPaths(world.root("nlp_demo"))
+    nev, ndata = contracts(world.root("nlp_demo"), "nlp_demo")
+    na = adapter_for("nlp_demo")
     nrows = na.read_rows(npaths)
     ninp = na.inputs(nrows, ndata, nev)
-    nacc = acceptance_frame(npaths, "nlp", ["row_id", "label"]).set_index("row_id").loc[list(ninp.row_ids)]
+    nacc = (
+        acceptance_frame(npaths, "nlp_demo", ["row_id", "label"]).set_index("row_id").loc[list(ninp.row_ids)]
+    )
     assert bool(
         np.array_equal(na.labels(nrows, ndata, ninp.row_ids), (nacc["label"] == "spam").to_numpy(dtype=int))
     )
-    no_label = _parquet_without(npaths.operator / "acceptance" / "nlp" / "acceptance.parquet", ["label"])
+    no_label = _parquet_without(npaths.operator / "acceptance" / "nlp_demo" / "acceptance.parquet", ["label"])
     assert na.inputs(no_label, ndata, nev).row_ids == ninp.row_ids
 
 
@@ -1426,12 +1437,12 @@ def _stored(paths: FactoryPaths, case: str, report: EvaluationReport, column: st
 
 def test_ci_keys_slices_and_frozen_parameters_reach_the_gate(world: World) -> None:
     # -- fraud: customer clusters, days, cap
-    root = world.root("fraud")
+    root = world.root("fraud_demo")
     paths = FactoryPaths(root)
-    ev, _data = contracts(root, "fraud")
-    report = run_eval(root, "fraud", world.candidate("fraud"))
-    preds = _stored(paths, "fraud", report, "score")
-    acc = acceptance_frame(paths, "fraud").set_index("row_id").loc[preds["row_id"]]
+    ev, _data = contracts(root, "fraud_demo")
+    report = run_eval(root, "fraud_demo", world.candidate("fraud_demo"))
+    preds = _stored(paths, "fraud_demo", report, "score")
+    acc = acceptance_frame(paths, "fraud_demo").set_index("row_id").loc[preds["row_id"]]
     y = acc["is_fraud"].to_numpy(dtype=np.int64)
     s = preds["score"].to_numpy()
     days = np.asarray([t.strftime("%Y-%m-%d") for t in acc["tx_time"]], dtype=object)
@@ -1439,7 +1450,7 @@ def test_ci_keys_slices_and_frozen_parameters_reach_the_gate(world: World) -> No
     assert metric(report, "average_precision").value == pytest.approx(
         average_precision_score(y, s), abs=1e-12
     )
-    cap = int(load_candidate(paths, world.candidate("fraud")).inference_config["daily_review_cap"])
+    cap = int(load_candidate(paths, world.candidate("fraud_demo")).inference_config["daily_review_cap"])
     assert metric(report, "recall_at_daily_review_cap").value == pytest.approx(
         _daily_cap_recall(y, s, days, cap), abs=1e-12
     )
@@ -1456,13 +1467,15 @@ def test_ci_keys_slices_and_frozen_parameters_reach_the_gate(world: World) -> No
         candidate_params={"recall_at_daily_review_cap": {"review_cap": float(cap)}},
     )
     assert "evidence_missing" in codes(without.reasons) and "evidence_missing" not in codes(report.reasons)
-    train_amount = pd.read_parquet(paths.data / "splits/fraud/train.parquet", columns=["amount"])["amount"]
+    train_amount = pd.read_parquet(paths.data / "splits/fraud_demo/train.parquet", columns=["amount"])[
+        "amount"
+    ]
     visible = pd.concat(
         [
-            pd.read_parquet(paths.data / f"splits/fraud/{n}.parquet", columns=["customer_id", "tx_time"])
+            pd.read_parquet(paths.data / f"splits/fraud_demo/{n}.parquet", columns=["customer_id", "tx_time"])
             for n in ("train", "dev")
         ]
-        + [acceptance_frame(paths, "fraud", ["customer_id", "tx_time"])]
+        + [acceptance_frame(paths, "fraud_demo", ["customer_id", "tx_time"])]
     )
     prior = np.asarray(
         [
@@ -1478,41 +1491,41 @@ def test_ci_keys_slices_and_frozen_parameters_reach_the_gate(world: World) -> No
     assert 0 < expected_n["high_amount"] < len(y)
     # another frozen cap gives the independent value for that cap, never a cap re-derived here
     other = freeze_model(
-        root, "fraud", "capped", {**default_config(paths, "fraud"), "daily_review_cap": 1}, n=3
+        root, "fraud_demo", "capped", {**default_config(paths, "fraud_demo"), "daily_review_cap": 1}, n=3
     )
-    capped = run_eval(root, "fraud", other)
+    capped = run_eval(root, "fraud_demo", other)
     assert metric(capped, "recall_at_daily_review_cap").value == pytest.approx(
         _daily_cap_recall(y, s, days, 1), abs=1e-12
     )
 
     # frozen parameters are required and must match the interface
     refusals = {
-        "no_cap": {k: v for k, v in default_config(paths, "fraud").items() if k != "daily_review_cap"},
-        "no_threshold": {k: v for k, v in default_config(paths, "fraud").items() if k != "threshold"},
-        "direction": {**default_config(paths, "fraud"), "score_direction": "lower_is_more_likely_fraud"},
-        "cap_bool": {**default_config(paths, "fraud"), "daily_review_cap": True},
+        "no_cap": {k: v for k, v in default_config(paths, "fraud_demo").items() if k != "daily_review_cap"},
+        "no_threshold": {k: v for k, v in default_config(paths, "fraud_demo").items() if k != "threshold"},
+        "direction": {**default_config(paths, "fraud_demo"), "score_direction": "lower_is_more_likely_fraud"},
+        "cap_bool": {**default_config(paths, "fraud_demo"), "daily_review_cap": True},
     }
     for i, (name, cfg) in enumerate(refusals.items()):
-        bad = freeze_model(root, "fraud", f"bad-{name.replace('_', '-')}", cfg, n=10 + i)
+        bad = freeze_model(root, "fraud_demo", f"bad-{name.replace('_', '-')}", cfg, n=10 + i)
         with pytest.raises(EvaluationRefused) as exc:
-            run_eval(root, "fraud", bad)
+            run_eval(root, "fraud_demo", bad)
         assert exc.value.reason == "frozen_config", name
-    renamed = copy.deepcopy(ic.output_schema("fraud"))
+    renamed = copy.deepcopy(ic.output_schema("fraud_demo"))
     renamed["fields"][0]["direction"] = "lower_is_more_likely_fraud"
     off_interface = freeze_model(
-        root, "fraud", "off-interface", default_config(paths, "fraud"), n=20, output_schema=renamed
+        root, "fraud_demo", "off-interface", default_config(paths, "fraud_demo"), n=20, output_schema=renamed
     )
     with pytest.raises(EvaluationRefused) as exc:
-        run_eval(root, "fraud", off_interface)
+        run_eval(root, "fraud_demo", off_interface)
     assert exc.value.reason == "frozen_config"
 
     # -- forecast: day blocks and hour slices
-    froot = world.root("forecast")
+    froot = world.root("forecast_demo")
     fpaths = FactoryPaths(froot)
-    fev, _ = contracts(froot, "forecast")
-    freport = run_eval(froot, "forecast", world.candidate("forecast"))
-    fp = _stored(fpaths, "forecast", freport, "prediction")
-    facc = acceptance_frame(fpaths, "forecast").set_index("row_id").loc[fp["row_id"]]
+    fev, _ = contracts(froot, "forecast_demo")
+    freport = run_eval(froot, "forecast_demo", world.candidate("forecast_demo"))
+    fp = _stored(fpaths, "forecast_demo", freport, "prediction")
+    facc = acceptance_frame(fpaths, "forecast_demo").set_index("row_id").loc[fp["row_id"]]
     fy = facc["cnt"].to_numpy(dtype=float)
     fs = fp["prediction"].to_numpy()
     fdays = np.asarray([t.strftime("%Y-%m-%d") for t in facc["ts"]], dtype=object)
@@ -1535,15 +1548,17 @@ def test_ci_keys_slices_and_frozen_parameters_reach_the_gate(world: World) -> No
     assert {sl.name: sl.metrics[0].n for sl in freport.slices} == {k: int(v) for k, v in want.items()}
 
     # -- recommendation: customer clusters, catalog size
-    rroot = world.root("recommendation")
+    rroot = world.root("recommendation_demo")
     rpaths = FactoryPaths(rroot)
-    rev, _ = contracts(rroot, "recommendation")
-    rreport = run_eval(rroot, "recommendation", world.candidate("recommendation"))
-    rp = _stored(rpaths, "recommendation", rreport, "items")
-    size = int(load_candidate(rpaths, world.candidate("recommendation")).inference_config["catalog_size"])
+    rev, _ = contracts(rroot, "recommendation_demo")
+    rreport = run_eval(rroot, "recommendation_demo", world.candidate("recommendation_demo"))
+    rp = _stored(rpaths, "recommendation_demo", rreport, "items")
+    size = int(
+        load_candidate(rpaths, world.candidate("recommendation_demo")).inference_config["catalog_size"]
+    )
     distinct = {str(i) for items in rp["items"] for i in items}
     assert metric(rreport, "catalog_coverage").value == pytest.approx(len(distinct) / size, abs=1e-12)
-    racc = acceptance_frame(rpaths, "recommendation")
+    racc = acceptance_frame(rpaths, "recommendation_demo")
     rel = {inv: set(g["StockCode"]) for inv, g in racc.groupby("InvoiceNo")}
     recall = np.mean(
         [
@@ -1568,23 +1583,25 @@ def test_ci_keys_slices_and_frozen_parameters_reach_the_gate(world: World) -> No
     )
     assert _same_estimates(rreport, rgate)
     train_customers = set(
-        pd.read_parquet(rpaths.data / "splits/recommendation/train.parquet")["CustomerID"].astype(str)
+        pd.read_parquet(rpaths.data / "splits/recommendation_demo/train.parquet")["CustomerID"].astype(str)
     )
     n_known = sum(1 for c in rclusters if c in train_customers)
     assert {sl.name: sl.metrics[0].n for sl in rreport.slices} == {
         "known_customers": n_known,
         "cold_start": len(rp) - n_known,
     }
-    no_size = freeze_model(rroot, "recommendation", "no-size", {"catalog_digest": "sha256:" + "1" * 64}, n=4)
+    no_size = freeze_model(
+        rroot, "recommendation_demo", "no-size", {"catalog_digest": "sha256:" + "1" * 64}, n=4
+    )
     with pytest.raises(EvaluationRefused) as exc:
-        run_eval(rroot, "recommendation", no_size)
+        run_eval(rroot, "recommendation_demo", no_size)
     assert exc.value.reason == "frozen_config"
 
     # -- vision: n_classes = 10, class slices from labels
-    vroot = world.root("vision")
+    vroot = world.root("vision_demo")
     vpaths = FactoryPaths(vroot)
-    vreport = run_eval(vroot, "vision", world.candidate("vision"))
-    vp = _stored(vpaths, "vision", vreport, "label")
+    vreport = run_eval(vroot, "vision_demo", world.candidate("vision_demo"))
+    vp = _stored(vpaths, "vision_demo", vreport, "label")
     npz = vision_acceptance(vpaths)
     vy = dict(zip((str(r) for r in npz["row_ids"]), npz["labels"].astype(int), strict=True))
     vt = np.asarray([vy[r] for r in vp["row_id"]])
@@ -1598,21 +1615,21 @@ def test_ci_keys_slices_and_frozen_parameters_reach_the_gate(world: World) -> No
     for k in range(10):
         sl = next(x for x in vreport.slices if x.name == f"class_{k}")
         assert sl.metrics[0].value == pytest.approx(float(np.mean(vl[vt == k] == k)), abs=1e-12)
-    nine = freeze_model(vroot, "vision", "nine", {"n_classes": 9}, n=4)
+    nine = freeze_model(vroot, "vision_demo", "nine", {"n_classes": 9}, n=4)
     with pytest.raises(EvaluationRefused) as exc:
-        run_eval(vroot, "vision", nine)
+        run_eval(vroot, "vision_demo", nine)
     assert exc.value.reason == "frozen_config"
 
     # -- nlp: duplicate-group clusters, frozen threshold, length slices
-    nroot = world.root("nlp")
+    nroot = world.root("nlp_demo")
     npaths = FactoryPaths(nroot)
-    nev, _ = contracts(nroot, "nlp")
-    nreport = run_eval(nroot, "nlp", world.candidate("nlp"))
-    nlp_p = _stored(npaths, "nlp", nreport, "score")
-    nacc = acceptance_frame(npaths, "nlp").set_index("row_id").loc[nlp_p["row_id"]]
+    nev, _ = contracts(nroot, "nlp_demo")
+    nreport = run_eval(nroot, "nlp_demo", world.candidate("nlp_demo"))
+    nlp_p = _stored(npaths, "nlp_demo", nreport, "score")
+    nacc = acceptance_frame(npaths, "nlp_demo").set_index("row_id").loc[nlp_p["row_id"]]
     ny = (nacc["label"] == "spam").to_numpy(dtype=int)
     ns = nlp_p["score"].to_numpy()
-    t = float(load_candidate(npaths, world.candidate("nlp")).inference_config["threshold"])
+    t = float(load_candidate(npaths, world.candidate("nlp_demo")).inference_config["threshold"])
     assert metric(nreport, "ham_false_positive_rate").value == pytest.approx(
         float(np.mean(ns[ny == 0] >= t)), abs=1e-12
     )
@@ -1630,9 +1647,9 @@ def test_ci_keys_slices_and_frozen_parameters_reach_the_gate(world: World) -> No
         "long": int((lengths >= 150).sum()),
     }
     assert all(sl.metrics[0].n > 0 for sl in nreport.slices)
-    no_t = freeze_model(nroot, "nlp", "no-threshold", {"score_direction": ic.NLP_SCORE_DIRECTION}, n=4)
+    no_t = freeze_model(nroot, "nlp_demo", "no-threshold", {"score_direction": ic.NLP_SCORE_DIRECTION}, n=4)
     with pytest.raises(EvaluationRefused) as exc:
-        run_eval(nroot, "nlp", no_t)
+        run_eval(nroot, "nlp_demo", no_t)
     assert exc.value.reason == "frozen_config"
 
 
@@ -1659,9 +1676,9 @@ def test_list_outputs_are_checked_strictly(world: World) -> None:
         with pytest.raises(OutputSchemaError):
             check_outputs([bad], 1, fields)
 
-    root = world.root("recommendation")
+    root = world.root("recommendation_demo")
     paths = FactoryPaths(root)
-    cand = world.candidate("recommendation")
+    cand = world.candidate("recommendation_demo")
     catalog = reco_catalog(paths)
     outside = "99999-not-in-train"
 
@@ -1681,7 +1698,7 @@ def test_list_outputs_are_checked_strictly(world: World) -> None:
         "items as a tuple": first(lambda o: {**o, "items": tuple(o["items"])}),
         "unknown fallback": first(lambda o: {**o, "fallback": "guessed"}),
     }
-    stored = paths.operator / "evaluations" / "recommendation" / "predictions"
+    stored = paths.operator / "evaluations" / "recommendation_demo" / "predictions"
 
     def stored_files() -> set[str]:
         return {p.name for p in stored.rglob("*") if p.is_file()} if stored.exists() else set()
@@ -1691,21 +1708,21 @@ def test_list_outputs_are_checked_strictly(world: World) -> None:
     before = stored_files()
     for name, transform in broken.items():
         with pytest.raises(EvaluationRefused) as exc:
-            run_eval(root, "recommendation", cand, transform=transform)
+            run_eval(root, "recommendation_demo", cand, transform=transform)
         assert exc.value.reason == "output_schema", name
     assert stored_files() == before  # nothing stored by a refused evaluation
-    report = run_eval(root, "recommendation", cand)  # exactly min(k, catalog size) items
-    lists = _stored(paths, "recommendation", report, "items")["items"]
+    report = run_eval(root, "recommendation_demo", cand)  # exactly min(k, catalog size) items
+    lists = _stored(paths, "recommendation_demo", report, "items")["items"]
     assert all(len(v) == min(10, len(catalog)) for v in lists)
 
     # the other cases' declared rules
     others: list[tuple[str, Transform]] = [
-        ("vision", first(lambda o: {**o, "score_0": o["score_0"] + 0.01})),  # scores do not sum to 1
-        ("vision", first(lambda o: {**o, "label": 10})),
-        ("forecast", first(lambda o: {**o, "target_time": "2012-09-01T05:00:00Z"})),  # not its origin
-        ("forecast", first(lambda o: {**o, "prediction": -1.0})),
-        ("nlp", first(lambda o: {**o, "label": "unsure"})),
-        ("fraud", first(lambda o: {**o, "review_recommended": "yes"})),
+        ("vision_demo", first(lambda o: {**o, "score_0": o["score_0"] + 0.01})),  # scores do not sum to 1
+        ("vision_demo", first(lambda o: {**o, "label": 10})),
+        ("forecast_demo", first(lambda o: {**o, "target_time": "2012-09-01T05:00:00Z"})),  # not its origin
+        ("forecast_demo", first(lambda o: {**o, "prediction": -1.0})),
+        ("nlp_demo", first(lambda o: {**o, "label": "unsure"})),
+        ("fraud_demo", first(lambda o: {**o, "review_recommended": "yes"})),
     ]
     for case, transform in others:
         with pytest.raises(EvaluationRefused) as exc:
@@ -1741,15 +1758,15 @@ def test_unknown_thresholds_make_the_verdict_inconclusive(world: World, tmp_path
             assert not set(codes(report.reasons)) & set(DECIDED), (case, mode)
         assert {m.name for m in update.metrics} >= {f"{ev.primary_metric.name}.delta"}
         assert all(sl.verdict == "inconclusive" for sl in update.slices)
-        if case != "recommendation":  # perfect or perfectly wrong predictions decide nothing either
+        if case != "recommendation_demo":  # perfect or perfectly wrong predictions decide nothing either
             for inverted in (False, True):
                 rep = run_eval(root, case, world.candidate(case), factory=oracle(case, inverted=inverted))
                 assert rep.verdict == "inconclusive" and "threshold_pending" in codes(rep.reasons), case
 
     # the same evidence decides once the evaluation_owner has fixed the thresholds (a temporary copy)
     decided = {
-        "nlp": {"absolute_floor": 0.9, "min_samples": {"positives": 5, "negatives": 5}},
-        "forecast": {"absolute_floor": 5.0, "min_samples": {"time_blocks": 5}},
+        "nlp_demo": {"absolute_floor": 0.9, "min_samples": {"positives": 5, "negatives": 5}},
+        "forecast_demo": {"absolute_floor": 5.0, "min_samples": {"time_blocks": 5}},
     }
     for case, changes in decided.items():
         root = world.copy(case, tmp_path)
@@ -1802,9 +1819,9 @@ def test_evaluator_digest_covers_the_case_interfaces(tmp_path: Path, monkeypatch
     class Patched(FraudAdapter):
         pass
 
-    monkeypatch.setitem(ADAPTERS, "fraud", Patched())
+    monkeypatch.setitem(ADAPTERS, "fraud_demo", Patched())
     assert any(
-        "fraud acceptance adapter is not the hashed one" in p
+        "fraud_demo acceptance adapter is not the hashed one" in p
         for p in acceptance._evaluator_runtime_problems()
     )
     monkeypatch.undo()
@@ -1814,7 +1831,7 @@ def test_evaluator_digest_covers_the_case_interfaces(tmp_path: Path, monkeypatch
     old_cases = pkg / "interfaces" / "cases.py"
     old_cases.write_text(old_cases.read_text().replace("FRAUD_HISTORY_DAYS = 30", "FRAUD_HISTORY_DAYS = 31"))
     old = eb.export_bundle(paths, pkg)
-    holdout = holdout_identity("fraud", ["tx-1", "tx-2"])
+    holdout = holdout_identity("fraud_demo", ["tx-1", "tx-2"])
     with Ledger(paths.control_db) as led:
         Intake(led).repin(holdout, old, actor="setup (fixture)", reason="the earlier evaluator version")
     with pytest.raises(eb.EvaluatorChanged) as changed:
@@ -1827,7 +1844,7 @@ def test_evaluator_digest_covers_the_case_interfaces(tmp_path: Path, monkeypatch
     ctx = PolicyContext(policy=load_policy(REPO), autonomy=None, now=datetime.now(UTC), token_hashes=tokens)
     evidence = {"holdout": holdout, "evaluator": live, "new_version_and_acceptance": True}
     agent = OperationRequest(
-        "change_evaluator", ActorClaim("claude", Role.agent, "agent-token"), "fraud", evidence=evidence
+        "change_evaluator", ActorClaim("claude", Role.agent, "agent-token"), "fraud_demo", evidence=evidence
     )
     with pytest.raises(EvaluationRefused) as exc:
         acceptance.repin_evaluator(paths, holdout=holdout, request=agent, context=ctx)
@@ -1835,7 +1852,7 @@ def test_evaluator_digest_covers_the_case_interfaces(tmp_path: Path, monkeypatch
     owner = OperationRequest(
         "change_evaluator",
         ActorClaim("owner", Role.evaluation_owner, "owner-token"),
-        "fraud",
+        "fraud_demo",
         evidence=evidence,
     )
     pin = acceptance.repin_evaluator(paths, holdout=holdout, request=owner, context=ctx)
@@ -1851,11 +1868,11 @@ def test_evaluator_digest_covers_the_case_interfaces(tmp_path: Path, monkeypatch
     assert kinds.count("evaluator_repinned") == 1
 
     # a candidate whose snapshot recorded another interfaces/cases.py does not run as frozen
-    root = make_project(tmp_path / "snap", "nlp")
+    root = make_project(tmp_path / "snap", "nlp_demo")
     target = root / "src" / "mlops_factory" / "interfaces" / "cases.py"
     target.parent.mkdir(parents=True)
     target.write_text(Path(ic.__file__).read_text() + "\n# edited before freezing\n")
-    edited = freeze_model(root, "nlp", "edited", default_config(FactoryPaths(root), "nlp"), n=1)
+    edited = freeze_model(root, "nlp_demo", "edited", default_config(FactoryPaths(root), "nlp_demo"), n=1)
     problems = acceptance.candidate_code_problems(
         FactoryPaths(root), load_candidate(FactoryPaths(root), edited)
     )
@@ -1928,26 +1945,26 @@ class DictSubclass(dict[str, Any]):
 
 def test_outputs_are_frozen_when_predict_returns(world: World) -> None:
     # finding 1: the stored predictions are what predict returned, whatever happens to those objects
-    froot, fcand = world.root("forecast"), world.candidate("forecast")
-    zero = run_eval(froot, "forecast", fcand, factory=_zero_forecast)
-    rewritten = run_eval(froot, "forecast", fcand, factory=_rewriting_forecast)
+    froot, fcand = world.root("forecast_demo"), world.candidate("forecast_demo")
+    zero = run_eval(froot, "forecast_demo", fcand, factory=_zero_forecast)
+    rewritten = run_eval(froot, "forecast_demo", fcand, factory=_rewriting_forecast)
     assert rewritten.predictions == zero.predictions
     assert metric(rewritten, "mae").value == metric(zero, "mae").value > 0
-    stored = _stored(FactoryPaths(froot), "forecast", rewritten, "prediction")["prediction"]
+    stored = _stored(FactoryPaths(froot), "forecast_demo", rewritten, "prediction")["prediction"]
     assert set(stored) == {0.0}
 
-    root, cand = world.root("fraud"), world.candidate("fraud")
-    constant = run_eval(root, "fraud", cand, factory=_constant_fraud)
-    late = run_eval(root, "fraud", cand, factory=_rewriting_fraud)
+    root, cand = world.root("fraud_demo"), world.candidate("fraud_demo")
+    constant = run_eval(root, "fraud_demo", cand, factory=_constant_fraud)
+    late = run_eval(root, "fraud_demo", cand, factory=_rewriting_fraud)
     assert late.predictions == constant.predictions
     assert metric(late, "average_precision").value == metric(constant, "average_precision").value
 
     # numbers of a float subclass (numpy) are copied as plain floats; mappings that are not exactly a
     # dict are refused
-    honest = run_eval(root, "fraud", cand)
+    honest = run_eval(root, "fraud_demo", cand)
     as_numpy = run_eval(
         root,
-        "fraud",
+        "fraud_demo",
         cand,
         transform=lambda out: [{**o, "fraud_score": np.float64(o["fraud_score"])} for o in out],
     )
@@ -1957,7 +1974,7 @@ def test_outputs_are_frozen_when_predict_returns(world: World) -> None:
         ("dict subclass", lambda out: [DictSubclass(o) for o in out]),
     ):
         with pytest.raises(EvaluationRefused) as exc:
-            run_eval(root, "fraud", cand, transform=transform)
+            run_eval(root, "fraud_demo", cand, transform=transform)
         assert exc.value.reason == "output_schema", name
 
 
@@ -1975,7 +1992,7 @@ def test_runtime_check_covers_inherited_methods_and_module_state(
         "table entry": lambda: monkeypatch.setitem(ca.RECO_SLICES, "train期間に履歴がない顧客", True),
         "builder constant": lambda: monkeypatch.setattr(bd, "US_PER_HOUR", -bd.US_PER_HOUR),
         "shadowed builtin": lambda: monkeypatch.setattr(bd, "float", lambda v: 0.0, raising=False),
-        "gate table": lambda: monkeypatch.setitem(gate_mod.DEFAULT_SLICE_METRIC, "vision", "macro_f1"),
+        "gate table": lambda: monkeypatch.setitem(gate_mod.DEFAULT_SLICE_METRIC, "vision_demo", "macro_f1"),
         "interface rule": lambda: monkeypatch.setattr(ic, "FRAUD_HISTORY_DAYS", 3650),
     }
     for name, change in changes.items():
@@ -1985,11 +2002,11 @@ def test_runtime_check_covers_inherited_methods_and_module_state(
         assert acceptance._evaluator_runtime_problems() == [], name
 
     # a change still in place after the models ran is refused before any metric is computed
-    froot, fcand = world.root("forecast"), world.candidate("forecast")
+    froot, fcand = world.root("forecast_demo"), world.candidate("forecast_demo")
     monkeypatch.setattr(bd, "FORECAST_HISTORY_HOURS", 24)
     calls: list[list[dict[str, Any]]] = []
     with pytest.raises(EvaluationRefused) as exc:
-        run_eval(froot, "forecast", fcand, calls=calls)
+        run_eval(froot, "forecast_demo", fcand, calls=calls)
     assert exc.value.reason == "evaluator_changed" and calls  # detected after the scorer ran
     monkeypatch.undo()
 
@@ -2013,7 +2030,7 @@ def test_runtime_check_covers_inherited_methods_and_module_state(
     received: list[list[dict[str, Any]]] = []
     try:
         with pytest.raises(EvaluationRefused) as exc:
-            run_eval(froot, "forecast", fcand, factory=tampering, calls=received)
+            run_eval(froot, "forecast_demo", fcand, factory=tampering, calls=received)
     finally:
         bd.FORECAST_HISTORY_HOURS = original
     assert exc.value.reason == "evaluator_changed" and len(received) == 1
@@ -2062,61 +2079,70 @@ def test_malformed_outputs_and_predictor_info_are_refusals(world: World) -> None
         return lambda out: [change(dict(o)) if i == 0 else o for i, o in enumerate(out)]
 
     for case, transform in (
-        ("recommendation", first(lambda o: {**o, "scores": [huge] * len(o["scores"])})),
-        ("forecast", first(lambda o: {**o, "prediction": huge})),
-        ("fraud", first(lambda o: {**o, "fraud_score": huge})),
-        ("vision", first(lambda o: {**o, "score_0": huge})),
-        ("nlp", first(lambda o: {**o, "threshold": huge})),
+        ("recommendation_demo", first(lambda o: {**o, "scores": [huge] * len(o["scores"])})),
+        ("forecast_demo", first(lambda o: {**o, "prediction": huge})),
+        ("fraud_demo", first(lambda o: {**o, "fraud_score": huge})),
+        ("vision_demo", first(lambda o: {**o, "score_0": huge})),
+        ("nlp_demo", first(lambda o: {**o, "threshold": huge})),
     ):
         with pytest.raises(EvaluationRefused) as exc:
             run_eval(world.root(case), case, world.candidate(case), transform=transform)
         assert exc.value.reason == "output_schema", case
     # max_batch is read once by the evaluator and validated, whatever the loader's check saw
     ShiftyInfo.reads = 0
-    shifty = run_eval(world.root("nlp"), "nlp", world.candidate("nlp"), scorer=ShiftyInfo)
+    shifty = run_eval(world.root("nlp_demo"), "nlp_demo", world.candidate("nlp_demo"), scorer=ShiftyInfo)
     assert (
         ShiftyInfo.reads == 1
-        and shifty.predictions == run_eval(world.root("nlp"), "nlp", world.candidate("nlp")).predictions
+        and shifty.predictions
+        == run_eval(world.root("nlp_demo"), "nlp_demo", world.candidate("nlp_demo")).predictions
     )
     for scorer in (ZeroInfo, BrokenInfo):
         with pytest.raises(EvaluationRefused) as exc:
-            run_eval(world.root("nlp"), "nlp", world.candidate("nlp"), scorer=scorer)
+            run_eval(world.root("nlp_demo"), "nlp_demo", world.candidate("nlp_demo"), scorer=scorer)
         assert exc.value.reason == "predictor_load", scorer.__name__
 
 
 def test_frozen_denominators_are_trusted_or_bounded(world: World) -> None:
     # finding 4: catalog_size is the evaluator's own count of the train-period items
-    rroot = world.root("recommendation")
+    rroot = world.root("recommendation_demo")
     rpaths = FactoryPaths(rroot)
     catalog = reco_catalog(rpaths)
     for n, size in ((7, 10), (8, len(catalog) + 1), (9, 10_000)):
         cfg = {"catalog_size": size, "catalog_digest": digest_json(catalog)}
         with pytest.raises(EvaluationRefused) as exc:
-            run_eval(rroot, "recommendation", freeze_model(rroot, "recommendation", f"size-{n}", cfg, n=n))
+            run_eval(
+                rroot,
+                "recommendation_demo",
+                freeze_model(rroot, "recommendation_demo", f"size-{n}", cfg, n=n),
+            )
         assert exc.value.reason == "frozen_config", size
-    report = run_eval(rroot, "recommendation", world.candidate("recommendation"))
+    report = run_eval(rroot, "recommendation_demo", world.candidate("recommendation_demo"))
     assert any(r.startswith("note: catalog:") and f"divides by {len(catalog)}," in r for r in report.reasons)
 
     # the review cap is the candidate's proposal: bounded below every acceptance day, shared with the
     # baseline, and reported as undecided
-    froot = world.root("fraud")
+    froot = world.root("fraud_demo")
     fpaths = FactoryPaths(froot)
-    days = Counter(t.strftime("%Y-%m-%d") for t in acceptance_frame(fpaths, "fraud", ["tx_time"])["tx_time"])
+    days = Counter(
+        t.strftime("%Y-%m-%d") for t in acceptance_frame(fpaths, "fraud_demo", ["tx_time"])["tx_time"]
+    )
     smallest = min(days.values())
-    base_cfg = default_config(fpaths, "fraud")
+    base_cfg = default_config(fpaths, "fraud_demo")
     for n, cap in ((7, 10**6), (8, smallest)):
-        bad = freeze_model(froot, "fraud", f"cap-{n}", {**base_cfg, "daily_review_cap": cap}, n=n)
+        bad = freeze_model(froot, "fraud_demo", f"cap-{n}", {**base_cfg, "daily_review_cap": cap}, n=n)
         with pytest.raises(EvaluationRefused) as exc:
-            run_eval(froot, "fraud", bad)
+            run_eval(froot, "fraud_demo", bad)
         assert exc.value.reason == "frozen_config", cap
-    widest = freeze_model(froot, "fraud", "cap-widest", {**base_cfg, "daily_review_cap": smallest - 1}, n=9)
-    flat = run_eval(froot, "fraud", widest, factory=_constant_fraud)
+    widest = freeze_model(
+        froot, "fraud_demo", "cap-widest", {**base_cfg, "daily_review_cap": smallest - 1}, n=9
+    )
+    flat = run_eval(froot, "fraud_demo", widest, factory=_constant_fraud)
     assert metric(flat, "recall_at_daily_review_cap").value < 1.0  # a constant scorer never reviews all
     assert any(
         r.startswith("note: frozen_proposal:") and f"daily_review_cap {smallest - 1}," in r
         for r in flat.reasons
     )
-    other_cap = freeze_model(froot, "fraud", "cap-other", {**base_cfg, "daily_review_cap": 2}, n=10)
+    other_cap = freeze_model(froot, "fraud_demo", "cap-other", {**base_cfg, "daily_review_cap": 2}, n=10)
     with pytest.raises(EvaluationRefused) as exc:
-        run_eval(froot, "fraud", world.candidate("fraud"), other_cap)
+        run_eval(froot, "fraud_demo", world.candidate("fraud_demo"), other_cap)
     assert exc.value.reason == "frozen_config"

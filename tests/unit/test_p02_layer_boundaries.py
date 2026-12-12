@@ -103,24 +103,24 @@ LAYER_ALLOWED: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
         "tracking.server and tracking.mlflow_adapter; the case packages are byte-pinned (design 19 §7), so "
         "they move to the ExperimentTracker and ModelRegistry ports (P07) only with the M17 re-pin",
         (
-            "cases.anomaly.candidate -> tracking.mlflow_adapter",
-            "cases.anomaly.pipeline -> tracking.mlflow_adapter",
-            "cases.anomaly.pipeline -> tracking.server",
-            "cases.forecast.candidate -> tracking.mlflow_adapter",
-            "cases.forecast.pipeline -> tracking.mlflow_adapter",
-            "cases.forecast.pipeline -> tracking.server",
-            "cases.fraud.candidate -> tracking.mlflow_adapter",
-            "cases.fraud.pipeline -> tracking.mlflow_adapter",
-            "cases.fraud.pipeline -> tracking.server",
-            "cases.nlp.candidate -> tracking.mlflow_adapter",
-            "cases.nlp.pipeline -> tracking.mlflow_adapter",
-            "cases.nlp.pipeline -> tracking.server",
-            "cases.recommendation.candidate -> tracking.mlflow_adapter",
-            "cases.recommendation.pipeline -> tracking.mlflow_adapter",
-            "cases.recommendation.pipeline -> tracking.server",
-            "cases.vision.candidate -> tracking.mlflow_adapter",
-            "cases.vision.pipeline -> tracking.mlflow_adapter",
-            "cases.vision.pipeline -> tracking.server",
+            "cases.anomaly_demo.candidate -> tracking.mlflow_adapter",
+            "cases.anomaly_demo.pipeline -> tracking.mlflow_adapter",
+            "cases.anomaly_demo.pipeline -> tracking.server",
+            "cases.forecast_demo.candidate -> tracking.mlflow_adapter",
+            "cases.forecast_demo.pipeline -> tracking.mlflow_adapter",
+            "cases.forecast_demo.pipeline -> tracking.server",
+            "cases.fraud_demo.candidate -> tracking.mlflow_adapter",
+            "cases.fraud_demo.pipeline -> tracking.mlflow_adapter",
+            "cases.fraud_demo.pipeline -> tracking.server",
+            "cases.nlp_demo.candidate -> tracking.mlflow_adapter",
+            "cases.nlp_demo.pipeline -> tracking.mlflow_adapter",
+            "cases.nlp_demo.pipeline -> tracking.server",
+            "cases.recommendation_demo.candidate -> tracking.mlflow_adapter",
+            "cases.recommendation_demo.pipeline -> tracking.mlflow_adapter",
+            "cases.recommendation_demo.pipeline -> tracking.server",
+            "cases.vision_demo.candidate -> tracking.mlflow_adapter",
+            "cases.vision_demo.pipeline -> tracking.mlflow_adapter",
+            "cases.vision_demo.pipeline -> tracking.server",
         ),
     ),
     (
@@ -129,8 +129,8 @@ LAYER_ALLOWED: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
         "the fraud and forecast candidates read the pipeline spec and params (orchestration.spec) to "
         "compute the stage cache key they pin; byte-pinned case code (design 19 §7)",
         (
-            "cases.forecast.candidate -> orchestration.spec",
-            "cases.fraud.candidate -> orchestration.spec",
+            "cases.forecast_demo.candidate -> orchestration.spec",
+            "cases.fraud_demo.candidate -> orchestration.spec",
         ),
     ),
     (
@@ -332,15 +332,15 @@ OPAQUE_IMPORTS: tuple[tuple[str, tuple[str, ...], str], ...] = (
         "subpackages)",
     ),
     (
-        "mlops_factory.cases.recommendation.predictor",
+        "mlops_factory.cases.recommendation_demo.predictor",
         (
             "mlops_factory.backends.numpy_backend",
             "mlops_factory.canonical",
-            "mlops_factory.cases.recommendation",
-            "mlops_factory.cases.recommendation.artifacts",
-            "mlops_factory.cases.recommendation.cleaning",
-            "mlops_factory.cases.recommendation.data",
-            "mlops_factory.cases.recommendation.models",
+            "mlops_factory.cases.recommendation_demo",
+            "mlops_factory.cases.recommendation_demo.artifacts",
+            "mlops_factory.cases.recommendation_demo.cleaning",
+            "mlops_factory.cases.recommendation_demo.data",
+            "mlops_factory.cases.recommendation_demo.models",
             "mlops_factory.interfaces.cases",
             "mlops_factory.backends.matrix_backend",
             "mlops_factory.backends.registry",
@@ -1560,7 +1560,7 @@ def test_p02_s3_a_new_place_fails_and_a_vanished_place_fails() -> None:
     ]
     ok = [
         VendorSite("mlops_factory.tracking.mlflow_adapter", 3, "mlflow", "module"),
-        VendorSite("mlops_factory.cases.vision.cnn", 9, "torch", "function"),
+        VendorSite("mlops_factory.cases.vision_demo.cnn", 9, "torch", "function"),
     ]
     assert vendor_problems(ok, listed) == []
     new = VendorSite("mlops_factory.serving.app", 5, "mlflow", "function")
@@ -1674,7 +1674,9 @@ def test_p07_s2_a_new_direct_import_fails_and_a_vanished_place_fails() -> None:
     reason = "a reason with more than five words"
     listed = [("mlops_factory.cases", reason), ("mlops_factory.quick.record", reason)]
     ok = [
-        Edge("mlops_factory.cases.fraud.pipeline", 3, "mlops_factory.tracking.mlflow_adapter", "function"),
+        Edge(
+            "mlops_factory.cases.fraud_demo.pipeline", 3, "mlops_factory.tracking.mlflow_adapter", "function"
+        ),
         Edge("mlops_factory.quick.record", 9, "mlops_factory.tracking.mlflow_adapter", "type_checking"),
         Edge("mlops_factory.adapters.local.tracking", 4, "mlops_factory.tracking.mlflow_adapter", "function"),
         Edge("mlops_factory.tracking.env", 1, "mlops_factory.tracking.mlflow_adapter", "module"),

@@ -199,7 +199,7 @@ class TextToy(ToyPredictor):
 
     def __init__(self, candidate: str = C1) -> None:
         super().__init__(candidate)
-        self._info = replace(self.info, case="nlp", model_id="toy-text")
+        self._info = replace(self.info, case="nlp_demo", model_id="toy-text")
         self.calls = 0
         self._lock = threading.Lock()
 
@@ -327,7 +327,7 @@ def _free_port() -> int:
 
 def worker_refuses(monkeypatch: pytest.MonkeyPatch, root: Path, p: ToyPredictor) -> int:
     """Run the production worker entry point with a stand-in candidate; serving must not start."""
-    manifest = SimpleNamespace(case="nlp", run=SimpleNamespace(mlflow_model_version=1))
+    manifest = SimpleNamespace(case="nlp_demo", run=SimpleNamespace(mlflow_model_version=1))
     loaded = LoadedCandidate(C1, BUNDLE, root, manifest, p, False)  # type: ignore[arg-type]
     monkeypatch.setenv("FACTORY_PROJECT_ROOT", str(root))
     monkeypatch.setattr(worker_mod, "load_predictor", lambda paths, digest, warmup: loaded)

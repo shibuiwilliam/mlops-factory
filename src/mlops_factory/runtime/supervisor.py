@@ -85,7 +85,7 @@ from urllib.parse import quote
 import psutil
 from filelock import FileLock, Timeout
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 from mlops_factory.profiles import PROFILES, get_profile
@@ -178,7 +178,7 @@ class Ports:
 
 @dataclass(frozen=True)
 class StartOptions:
-    case: str = "anomaly"
+    case: str = "anomaly_demo"
     profile: str = "lite"
     ports: Ports = field(default_factory=Ports)
     mlflow: bool = True
@@ -1982,7 +1982,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="command", required=True)
     for name in ("start", "restart"):
         p = sub.add_parser(name)
-        p.add_argument("--case", default="anomaly", choices=CASES)
+        p.add_argument("--case", default="anomaly_demo", choices=CASES)
         p.add_argument("--profile", default="lite", choices=sorted(PROFILES))
         p.add_argument("--no-mlflow", action="store_true", help="do not start the MLflow server")
         d = Ports()

@@ -58,7 +58,7 @@ from mlops_factory.serving.loader import LoadedCandidate
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_PY = ROOT / "src/mlops_factory/batch/workflow.py"
-CASE = "anomaly"
+CASE = "anomaly_demo"
 CAND = "sha256:" + "a1" * 32
 BUNDLE = "sha256:" + "b2" * 32
 OUTPUT_SCHEMA = {"fields": [{"name": "score", "dtype": "float"}, {"name": "positive", "dtype": "bool"}]}
@@ -546,15 +546,20 @@ def test_a_bad_input_is_removed_from_the_snapshots_and_starts_nothing(toy: Toy, 
 @pytest.mark.parametrize(
     ("case", "kind", "loaded", "why"),
     [
-        ("fraud", "xgboost", {"torch": 1}, "torch_in_process"),
-        ("fraud", "lightgbm", {"torch": 1}, "torch_in_process"),
-        ("vision", None, {"lightgbm": 1}, "booster_in_process"),
-        ("nlp", "legacy", {"xgboost": 1}, "booster_in_process"),
-        ("fraud", "torch", {"xgboost": 1}, "booster_in_process"),
-        ("fraud", "xgboost", {"lightgbm": 1}, None),  # two boosters may share a process
-        ("vision", None, {"torch": 1}, None),
-        ("anomaly", None, {"torch": 1, "xgboost": 1}, None),  # an sklearn candidate loads nothing of either
-        ("fraud", "sklearn", {"torch": 1, "xgboost": 1}, None),
+        ("fraud_demo", "xgboost", {"torch": 1}, "torch_in_process"),
+        ("fraud_demo", "lightgbm", {"torch": 1}, "torch_in_process"),
+        ("vision_demo", None, {"lightgbm": 1}, "booster_in_process"),
+        ("nlp_demo", "legacy", {"xgboost": 1}, "booster_in_process"),
+        ("fraud_demo", "torch", {"xgboost": 1}, "booster_in_process"),
+        ("fraud_demo", "xgboost", {"lightgbm": 1}, None),  # two boosters may share a process
+        ("vision_demo", None, {"torch": 1}, None),
+        (
+            "anomaly_demo",
+            None,
+            {"torch": 1, "xgboost": 1},
+            None,
+        ),  # an sklearn candidate loads nothing of either
+        ("fraud_demo", "sklearn", {"torch": 1, "xgboost": 1}, None),
     ],
 )
 def test_a_booster_and_torch_never_share_the_batch_worker(
@@ -572,7 +577,11 @@ def test_a_conflicting_candidate_is_refused_before_anything_is_loaded(
     monkeypatch.setattr(
         steps,
         "verified_bundle",
-        lambda paths, candidate: (SimpleNamespace(case="vision", inference_backend=None), BUNDLE, toy.root),
+        lambda paths, candidate: (
+            SimpleNamespace(case="vision_demo", inference_backend=None),
+            BUNDLE,
+            toy.root,
+        ),
     )
     monkeypatch.setattr(steps.sys, "modules", {**steps.sys.modules, "xgboost": object()})
     loads = toy.predictor.calls
@@ -683,7 +692,7 @@ def test_the_shell_stops_a_chunk_between_sub_batches_on_cancel_and_writes_nothin
 
     async def scenario() -> tuple[float, int]:
         env = ActivityEnvironment()
-        env.info = dataclasses.replace(env.info, workflow_id="batch-anomaly-1-2-3")
+        env.info = dataclasses.replace(env.info, workflow_id="batch-anomaly_demo-1-2-3")
         env.on_heartbeat = lambda *a: beats.append(a)
         prepared = await env.run(acts.prepare, jr)
         assert prepared.status == "ready"
@@ -721,14 +730,14 @@ def _key(tag: str) -> str:
 
 def test_the_workflow_id_is_a_function_of_the_job_key_alone() -> None:
     job = workflow.job_digest(_key("a"))
-    wid = workflow.workflow_id_for("anomaly", job)
-    assert wid == workflow.workflow_id_for("anomaly", job)  # stable
+    wid = workflow.workflow_id_for("anomaly_demo", job)
+    assert wid == workflow.workflow_id_for("anomaly_demo", job)  # stable
     assert pl.safe_validate(
-        pl.StageRequest, {"case": "anomaly", "stage": "train", "workflow_id": wid}
+        pl.StageRequest, {"case": "anomaly_demo", "stage": "train", "workflow_id": wid}
     )  # a SafeId
-    assert len(wid) <= 64 and wid.startswith("batch-anomaly-")
-    assert wid != workflow.workflow_id_for("anomaly", workflow.job_digest(_key("b")))  # another job
-    assert wid != workflow.workflow_id_for("fraud", job)  # another case
+    assert len(wid) <= 64 and wid.startswith("batch-anomaly_demo-")
+    assert wid != workflow.workflow_id_for("anomaly_demo", workflow.job_digest(_key("b")))  # another job
+    assert wid != workflow.workflow_id_for("fraud_demo", job)  # another case
     base = _request(job)
     for field, value in (
         ("attempt", 7),
@@ -741,7 +750,7 @@ def test_the_workflow_id_is_a_function_of_the_job_key_alone() -> None:
         other = base.model_copy(update={field: value})
         assert workflow.workflow_id_of(other) == workflow.workflow_id_of(base)
         assert workflow.request_digest(other) == workflow.request_digest(base)
-    for field, value in (("job", workflow.job_digest(_key("c"))), ("case", "fraud")):  # these are
+    for field, value in (("job", workflow.job_digest(_key("c"))), ("case", "fraud_demo")):  # these are
         assert workflow.request_digest(base.model_copy(update={field: value})) != workflow.request_digest(
             base
         )
@@ -761,9 +770,9 @@ def test_the_job_key_round_trips_through_its_digest_and_nothing_else_does() -> N
 
 
 def test_the_owner_token_is_per_workflow_stable_and_a_valid_ledger_token() -> None:
-    a = workflow.owner_token_for("batch-anomaly-1-2-3")
-    assert a == workflow.owner_token_for("batch-anomaly-1-2-3") and a != workflow.owner_token_for(
-        "batch-anomaly-1-2-4"
+    a = workflow.owner_token_for("batch-anomaly_demo-1-2-3")
+    assert a == workflow.owner_token_for("batch-anomaly_demo-1-2-3") and a != workflow.owner_token_for(
+        "batch-anomaly_demo-1-2-4"
     )
     assert len(a) == 32 and set(a) <= set("0123456789abcdef")
 
@@ -776,7 +785,7 @@ def test_a_ledger_token_must_be_hex_of_a_sane_length(tmp_path: Path) -> None:
 
 def _request(job: str, **kw: Any) -> workflow.BatchJobRequest:
     base: dict[str, Any] = {
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "candidate": "sha256:" + "a1" * 32,
         "snapshot": "sha256:" + "c3" * 32,
         "job": job,
@@ -814,8 +823,8 @@ def test_every_reason_and_every_payload_field_name_passes_the_guard() -> None:
         workflow.ChunkResult(status="failed", reason="chunk_failed", note="predictor_error:valueerror"),
         workflow.FinishResult(reason="completed", facts=facts),
         workflow.BatchRunResult(
-            workflow_id="batch-anomaly-1-2-3",  # type: ignore[arg-type]
-            case="anomaly",  # type: ignore[arg-type]
+            workflow_id="batch-anomaly_demo-1-2-3",  # type: ignore[arg-type]
+            case="anomaly_demo",  # type: ignore[arg-type]
             request_digest="sha256:" + "4" * 64,  # type: ignore[arg-type]
             attempt=2,
             state="completed",
@@ -1341,7 +1350,11 @@ def test_the_process_conflict_names_the_exact_remedy(toy: Toy, monkeypatch: pyte
     monkeypatch.setattr(
         steps,
         "verified_bundle",
-        lambda paths, candidate: (SimpleNamespace(case="vision", inference_backend=None), BUNDLE, toy.root),
+        lambda paths, candidate: (
+            SimpleNamespace(case="vision_demo", inference_backend=None),
+            BUNDLE,
+            toy.root,
+        ),
     )
     monkeypatch.setitem(sys.modules, "lightgbm", object())
     with pytest.raises(steps.ProcessConflict) as err:
@@ -1393,13 +1406,13 @@ def test_a_cached_job_of_another_case_candidate_or_snapshot_is_not_used(toy: Toy
     hit = cache.get(jr.job)
     assert hit is not None and ob._usable(hit, jr) is hit
     for field, value in (
-        ("case", "fraud"),
+        ("case", "fraud_demo"),
         ("candidate", "sha256:" + "e5" * 32),
         ("snapshot", "sha256:" + "f6" * 32),
     ):
         assert ob._usable(hit, jr.model_copy(update={field: value})) is None
     # with the same job digest but another case the cached job is not taken for it (it is re-planned: refused)
-    wrong = jr.model_copy(update={"case": "fraud"})
+    wrong = jr.model_copy(update={"case": "fraud_demo"})
     assert ob.prepare_sync(toy.root, wrong, OWNER_A, cache).status == "refused"
 
 
@@ -1688,7 +1701,7 @@ def test_a_running_chunk_stops_on_the_kill_switch_within_seconds(
 
     async def scenario() -> tuple[Any, float, int]:
         env = ActivityEnvironment()
-        env.info = dataclasses.replace(env.info, workflow_id="batch-anomaly-9-9-9")
+        env.info = dataclasses.replace(env.info, workflow_id="batch-anomaly_demo-9-9-9")
         assert (await env.run(acts.prepare, jr)).status == "ready"
         calls = toy.predictor.calls
         task = asyncio.ensure_future(env.run(acts.run_next_chunk, jr))

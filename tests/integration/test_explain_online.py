@@ -43,9 +43,9 @@ import uvicorn
 from starlette.testclient import TestClient
 
 from mlops_factory.canonical import digest_json
-from mlops_factory.cases.anomaly import features as ft
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
+from mlops_factory.cases.anomaly_demo import features as ft
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.explain import registry
 from mlops_factory.explain.contracts import LocalExplanation, UnitReference
@@ -77,7 +77,7 @@ from mlops_factory.serving.records import (
     bundle_summary_fields,
 )
 from mlops_factory.serving.worker import bind_listener
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
 PREDICT, EXPLAIN = "/v1/predict", "/v1/explain"
 # Nothing below relies on wall-clock time for ordering (holds are released by events, explanation
@@ -104,7 +104,7 @@ def project(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     for model in ("iforest", "baseline"):
         fc = freeze_candidate(root, model, store, request_id="req-e04", budget_reservation_id="res-e04")
         out[model] = fc.digest
-    dev = pd.read_parquet(out["paths"].data / "splits" / "anomaly" / "dev.parquet")
+    dev = pd.read_parquet(out["paths"].data / "splits" / "anomaly_demo" / "dev.parquet")
     out["records"] = [
         {c: (str(v) if c == ft.TYPE_COLUMN else float(v)) for c, v in row.items()}
         for row in dev.loc[:, list(ft.INPUT_COLUMNS)].to_dict(orient="records")
@@ -295,7 +295,11 @@ def test_explain_uses_the_served_candidate_and_matches_predict(
         assert len(docs) == len(recs)
         for doc, out, rec in zip(docs, p.json()["predictions"], recs, strict=True):
             assert doc.schema_version == "factory.explanation.local/v1"
-            assert doc.candidate == project["iforest"] and doc.model_id == "iforest" and doc.case == "anomaly"
+            assert (
+                doc.candidate == project["iforest"]
+                and doc.model_id == "iforest"
+                and doc.case == "anomaly_demo"
+            )
             # the explained prediction is /v1/predict's output for the same record
             assert doc.prediction == out["anomaly_score"] and doc.threshold == out["threshold"]
             assert doc.method.name == "exact_shapley" and doc.evaluations == 64
@@ -366,8 +370,12 @@ def test_explain_uses_the_served_candidate_and_matches_predict(
     assert isinstance(switched_off, UnavailableExplainer) and "--explain off" in switched_off.reason
     monkeypatch.setattr(registry, "CASE_SPECS", {})
     unavailable = explainer_for(paths, loaded)
-    assert isinstance(unavailable, UnavailableExplainer) and "anomaly" in unavailable.reason
-    for ex, reason in ((switched_off, "--explain off"), (None, "not configured"), (unavailable, "anomaly")):
+    assert isinstance(unavailable, UnavailableExplainer) and "anomaly_demo" in unavailable.reason
+    for ex, reason in (
+        (switched_off, "--explain off"),
+        (None, "not configured"),
+        (unavailable, "anomaly_demo"),
+    ):
         n0 = len(served.sizes)
         with client(create_app(served, warm_up=False, explainer=ex)) as c:
             r = c.post(EXPLAIN, json=body_of(recs))
@@ -390,7 +398,7 @@ def test_explain_limits_are_explicit_and_do_not_starve_predict(
     recs = project["records"][:3]
     xlog = ExplanationLog(tmp_path / "explanations", _digester(paths, loaded))
     clock = FakeClock()  # explanation deadlines pass only when the test advances this clock
-    slo_ms = deployment_contract(paths, "anomaly").slo.p95_latency_ms  # the contract's SLO (300 ms)
+    slo_ms = deployment_contract(paths, "anomaly_demo").slo.p95_latency_ms  # the contract's SLO (300 ms)
     assert 0 < slo_ms <= 1000
 
     # --- an explanation has a lane of its own. It is held inside the predictor (on an event; the
@@ -599,7 +607,7 @@ class _TextPredictor:
 
     def __init__(self) -> None:
         self._info = PredictorInfo(
-            case="nlp",
+            case="nlp_demo",
             candidate="sha256:" + "5" * 64,
             model_id="synthetic-text",
             model_version=1,
@@ -635,7 +643,7 @@ class _TextPredictor:
 
 
 class _TextSpec:
-    case = "nlp"
+    case = "nlp_demo"
     score_field = "spam_score"
     _score = staticmethod(field_score("spam_score"))
 
@@ -853,7 +861,11 @@ def _records_hold_no_payload(
             assert len(entries) == before_lines + 1
             entry = entries[-1]
             assert entry.explanation_id == body["explanation_id"]
-            assert (entry.candidate, entry.case, entry.model_id) == (project["iforest"], "anomaly", "iforest")
+            assert (entry.candidate, entry.case, entry.model_id) == (
+                project["iforest"],
+                "anomaly_demo",
+                "iforest",
+            )
             assert entry.explainer == docs[0].explainer and entry.units == docs[0].units
             assert entry.evaluations == sum(d.evaluations for d in docs) == 128
             assert entry.predict_calls == 4 and not entry.truncated
@@ -917,7 +929,7 @@ def _records_hold_no_payload(
         store.close()
 
     # an SMS-like text (a synthetic registered case): its words reach the caller, never the record
-    monkeypatch.setitem(registry.CASE_SPECS, "nlp", _TextSpec())
+    monkeypatch.setitem(registry.CASE_SPECS, "nlp_demo", _TextSpec())
     text = _TextPredictor()
     fake = LoadedCandidate(
         candidate=text.info.candidate,
@@ -944,7 +956,7 @@ def _records_hold_no_payload(
         assert first["w1"] == pytest.approx(0.45) and first["w2"] == pytest.approx(0.3)
         assert first["w0"] == 0.0 and first["w3"] == 0.0  # dummy words get exactly 0
         assert docs[0].prediction == text.predict([sms[0]])[0]["spam_score"]
-        assert all(d.case == "nlp" and d.candidate == text.info.candidate for d in docs)
+        assert all(d.case == "nlp_demo" and d.candidate == text.info.candidate for d in docs)
     [entry] = text_log.read()
     raw = next((tmp_path / "text-explanations").glob("*.jsonl")).read_text(encoding="utf-8")
     _check_line_shape(json.loads(raw), model_id="synthetic-text", unit_set="synthetic-words/1")
@@ -1024,7 +1036,7 @@ def test_explain_explains_the_builders_request_after_the_key_and_validate_checks
     events: list[str] = []
     key_path = _digester(paths, loaded).path
     xlog = ExplanationLog(tmp_path / "explanations", _SpyDigester(key_path, events))
-    spec = _SpySpec(registry.spec_for("anomaly"), events)
+    spec = _SpySpec(registry.spec_for("anomaly_demo"), events)
     ctx = spec.context(paths, loaded.manifest)
     explainer = OnlineExplainer(spec, ctx, loaded.predictor.info, log=xlog)  # type: ignore[arg-type]
     served = _Lenient(loaded.predictor, events)

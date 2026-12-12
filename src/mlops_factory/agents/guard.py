@@ -322,7 +322,7 @@ def _loop_write_decision(root: Path, rel: str, active: dict[str, Any], agent: st
         load_policy,
     )
 
-    case = active.get("case") or "anomaly"
+    case = active.get("case") or "anomaly_demo"
     try:
         auto = load_document(root / "contracts/cases" / case / "autonomy.yaml", expect=AutonomyContract)
         policy = load_policy(root)

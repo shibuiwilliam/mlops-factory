@@ -22,7 +22,7 @@ from mlops_factory.abtest.store import ABStore, ClockError, PlanNotFound
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.release.controller import ControllerConfig, ReleaseController, ReleaseRefused
 
-CASE = "fraud"
+CASE = "fraud_demo"
 DIGEST = "sha256:" + "1" * 64
 
 

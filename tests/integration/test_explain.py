@@ -26,8 +26,8 @@ import pytest
 from pydantic import ValidationError
 
 from mlops_factory.canonical import digest_bytes, digest_file, digest_json
-from mlops_factory.cases.anomaly import features as ft
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.cases.anomaly_demo import features as ft
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.contracts.contracts import MinSamples
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.evaluation.bootstrap import ClusterSampler
@@ -65,7 +65,7 @@ from mlops_factory.lineage.freeze import bundle_object_digest, require_intact, v
 from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.serving.loader import load_predictor
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
 SCORE = field_score("score")
 ROOT = Path(__file__).resolve().parents[2]
@@ -82,7 +82,7 @@ class FnPredictor:
         self.fn = fn
         self.batches: list[int] = []
         self._info = PredictorInfo(
-            case="anomaly",
+            case="anomaly_demo",
             candidate="sha256:" + "a" * 64,
             model_id="synthetic",
             model_version=1,
@@ -158,7 +158,7 @@ def project(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
         fc = freeze_candidate(root, model, store, request_id="req-e01", budget_reservation_id="res-e01")
         out[model] = fc.digest
         out[f"{model}_manifest"] = fc.manifest
-    dev = pd.read_parquet(out["paths"].data / "splits" / "anomaly" / "dev.parquet")
+    dev = pd.read_parquet(out["paths"].data / "splits" / "anomaly_demo" / "dev.parquet")
     out["dev"] = dev
     out["records"] = [
         {c: (str(v) if c == ft.TYPE_COLUMN else float(v)) for c, v in row.items()}
@@ -419,7 +419,7 @@ def test_anomaly_report_is_complete_and_deterministic(
     # what was explained, with which code, units, data and seed
     assert r.schema_version == "factory.explanation.report/v1"
     assert r.candidate == project["iforest"] == man.content_digest()
-    assert (r.case, r.model_id) == ("anomaly", "iforest")
+    assert (r.case, r.model_id) == ("anomaly_demo", "iforest")
     assert r.explainer == explainer_digest()
     assert r.split_manifest == man.split_manifest
     assert r.data_contract == man.contracts["data"]
@@ -441,7 +441,7 @@ def test_anomaly_report_is_complete_and_deterministic(
         ],
     }
     assert r.units == digest_json(expected_units)
-    dev_file = paths.data / "splits" / "anomaly" / "dev.parquet"
+    dev_file = paths.data / "splits" / "anomaly_demo" / "dev.parquet"
     assert r.sample.file == digest_file(dev_file)
     # lite profile: up to 200 rows; the fixture's dev split has fewer, so every row is used
     assert r.profile == "lite" and r.seed == 0
@@ -542,7 +542,8 @@ def test_report_is_attached_without_changing_the_candidate(project: dict[str, An
     report, att = explain_candidate(paths, digest, seed=7)
     assert att.created and att.report == report.content_digest() and att.candidate == digest
     assert (
-        att.path == paths.reports / "explanations" / "anomaly" / f"{att.report.removeprefix('sha256:')}.json"
+        att.path
+        == paths.reports / "explanations" / "anomaly_demo" / f"{att.report.removeprefix('sha256:')}.json"
     )
     assert digest_bytes(att.path.read_bytes()) == att.report  # content-addressed
     assert not att.path.stat().st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH)  # write-once

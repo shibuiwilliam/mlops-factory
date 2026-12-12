@@ -387,10 +387,10 @@ def write_fixtures(out_dir: Path, seed: int = SEED) -> dict[str, Any]:
 
 
 BUILDERS: dict[str, Callable[..., Any]] = {
-    "anomaly": anomaly,
-    "fraud": fraud,
-    "forecast": forecast,
-    "recommendation": recommendation,
-    "vision": vision,
-    "nlp": nlp,
+    "anomaly_demo": anomaly,
+    "fraud_demo": fraud,
+    "forecast_demo": forecast,
+    "recommendation_demo": recommendation,
+    "vision_demo": vision,
+    "nlp_demo": nlp,
 }

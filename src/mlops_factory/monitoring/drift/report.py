@@ -38,13 +38,13 @@ from pydantic import Field, model_validator
 
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_file, is_digest, loads_strict
 from mlops_factory.contracts.base import (
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
     NonEmptyStr,
     NonNegInt,
     PosInt,
+    RecordCaseId,
     RelPath,
     UtcDateTime,
 )
@@ -174,7 +174,7 @@ class LabelRef(FactoryModel):
 
 class DriftReport(FactoryModel):
     schema_version: Literal["factory.drift/v1"]
-    case: CaseId
+    case: RecordCaseId
     candidate: Digest | None
     release_id: Identifier | None
     monitoring_config: Digest

@@ -11,7 +11,7 @@
   (`Machine failure == 1`); the CI method must be `paired_bootstrap` (rows are independent).
 
 The request is built here from the contract's feature columns, like the acceptance evaluator does,
-not with the agent-side `mlops_factory.cases.anomaly` code.
+not with the agent-side `mlops_factory.cases.anomaly_demo` code.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from mlops_factory.explain.specs import CaseContext
 from mlops_factory.explain.units import FieldUnit, FieldUnits
 from mlops_factory.paths import FactoryPaths
 
-CASE = caseids.active("anomaly")
+CASE = caseids.active("anomaly_demo")
 UNIT_SET = "anomaly-inputs/1"
 SCORE_FIELD = "anomaly_score"
 THRESHOLD_FIELD = "threshold"

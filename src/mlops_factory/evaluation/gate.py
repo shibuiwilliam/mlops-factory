@@ -63,7 +63,7 @@ Mode = Literal["initial", "update"]
 DEFAULT_SLICE_METRIC: dict[str, str] = {
     # vision slices are `label == k`: macro-F1 is undefined on a single true class, accuracy on the
     # slice equals that class's recall (the contract's per-class recall).
-    "vision": "accuracy",
+    "vision_demo": "accuracy",
 }
 
 

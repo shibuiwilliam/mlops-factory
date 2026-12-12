@@ -52,7 +52,7 @@ def test_every_row_is_assigned_once_and_acceptance_is_kept_apart(
     for case in BUILDERS:
         a = pd.read_parquet(paths.data / "splits" / case / "assignment.parquet")
         assert a["row_id"].is_unique, case
-        ext = "npz" if case == "vision" else "parquet"
+        ext = "npz" if case == "vision_demo" else "parquet"
         assert (paths.operator / "acceptance" / case / f"acceptance.{ext}").exists(), case
         assert not (paths.data / "splits" / case / f"acceptance.{ext}").exists(), case
 
@@ -83,7 +83,7 @@ def test_split_rules_hold_on_real_data(project: Path, built: dict[str, dict[str,
         [pd.read_parquet(s / "forecast/train.parquet"), pd.read_parquet(s / "forecast/dev.parquet")]
     )
     assert fc["ts"].diff().dropna().max() == pd.Timedelta(hours=1)  # regular grid, gaps are flagged rows
-    assert int(built["forecast"]["exclusions"]["missing_target_hours"]) == 165  # type: ignore[index]
+    assert int(built["forecast_demo"]["exclusions"]["missing_target_hours"]) == 165  # type: ignore[index]
     rt = pd.read_parquet(s / "recommendation/train.parquet")
     rd = pd.read_parquet(s / "recommendation/dev.parquet")
     assert not set(rt["InvoiceNo"]) & set(rd["InvoiceNo"])  # invoices never split
@@ -96,9 +96,9 @@ def test_split_rules_hold_on_real_data(project: Path, built: dict[str, dict[str,
 
 
 def test_gates_recorded(built: dict[str, dict[str, object]]) -> None:
-    assert built["forecast"]["gates"]["target_reproducing_columns"] == ["casual+registered"]  # type: ignore[index]
-    assert built["fraud"]["gates"]["label_events_respect_availability"] is True  # type: ignore[index]
-    assert all(b["gates"]["unassigned_rows"] == 0 or c == "forecast" for c, b in built.items())  # type: ignore[index]
+    assert built["forecast_demo"]["gates"]["target_reproducing_columns"] == ["casual+registered"]  # type: ignore[index]
+    assert built["fraud_demo"]["gates"]["label_events_respect_availability"] is True  # type: ignore[index]
+    assert all(b["gates"]["unassigned_rows"] == 0 or c == "forecast_demo" for c, b in built.items())  # type: ignore[index]
 
 
 def test_review_labels_are_a_separate_empty_dataset(
@@ -114,16 +114,16 @@ def test_data_cards_state_the_limits(project: Path, built: dict[str, dict[str, o
     for case in BUILDERS:
         card = (project / "docs/user/cards/data" / f"{case}.md").read_text()
         assert "logical separation only" in card
-        assert ("already public" in card) or (case == "fraud" and "fraud-gen/1.0.0" in card)
+        assert ("already public" in card) or (case == "fraud_demo" and "fraud-gen/1.0.0" in card)
 
 
 def test_build_is_deterministic(project: Path, built: dict[str, dict[str, object]]) -> None:
-    again = build_case(project, "nlp")
-    assert again["counts"] == built["nlp"]["counts"]
-    a = pd.read_parquet(FactoryPaths(project).data / "splits/nlp/assignment.parquet")
+    again = build_case(project, "nlp_demo")
+    assert again["counts"] == built["nlp_demo"]["counts"]
+    a = pd.read_parquet(FactoryPaths(project).data / "splits/nlp_demo/assignment.parquet")
     b = (
-        pd.read_parquet(REAL.data / "splits/nlp/assignment.parquet")
-        if (REAL.data / "splits/nlp").exists()
+        pd.read_parquet(REAL.data / "splits/nlp_demo/assignment.parquet")
+        if (REAL.data / "splits/nlp_demo").exists()
         else a
     )
     assert a.equals(b)

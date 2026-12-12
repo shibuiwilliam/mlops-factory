@@ -47,7 +47,7 @@ from mlops_factory.testing.kits.release import CASE, ReleaseWorld, release_world
 
 pytestmark = [pytest.mark.slow, pytest.mark.timeout(900)]
 
-SLO_ROLLBACK_S = 30.0  # contracts/cases/anomaly/deployment.yaml slo.rollback_seconds (initial SLO)
+SLO_ROLLBACK_S = 30.0  # contracts/cases/anomaly_demo/deployment.yaml slo.rollback_seconds (initial SLO)
 
 
 @pytest.fixture(scope="session")
@@ -987,7 +987,7 @@ from mlops_factory.paths import FactoryPaths
 from mlops_factory.release.controller import ControllerConfig, ReleaseController
 
 a = json.loads(sys.argv[1])
-cfg = ControllerConfig(case="anomaly", ports=tuple(a["ports"]), router_url=a["router"])
+cfg = ControllerConfig(case="anomaly_demo", ports=tuple(a["ports"]), router_url=a["router"])
 ctl = ReleaseController(FactoryPaths(Path(a["root"])), cfg)
 print("ready", flush=True)
 for _line in sys.stdin:

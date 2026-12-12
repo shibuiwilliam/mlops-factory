@@ -69,7 +69,14 @@ from pydantic import ValidationError, field_validator, model_validator
 from mlops_factory.abtest.assignment import AssignmentDecision, UnknownSubject, normalize_subject
 from mlops_factory.abtest.plan import ABPlan
 from mlops_factory.canonical import canonical_bytes, format_utc, loads_strict
-from mlops_factory.contracts.base import CaseId, Digest, FactoryModel, Identifier, NonNegInt, UtcDateTime
+from mlops_factory.contracts.base import (
+    Digest,
+    FactoryModel,
+    Identifier,
+    NonNegInt,
+    RecordCaseId,
+    UtcDateTime,
+)
 from mlops_factory.contracts.manifests import Assignment
 
 log = logging.getLogger("mlops_factory.abtest.online")
@@ -156,7 +163,7 @@ class ArmBinding(FactoryModel):
 
 class ExperimentDoc(FactoryModel):
     schema_version: Literal["factory.runtime.experiment/v1"] = "factory.runtime.experiment/v1"
-    case: CaseId
+    case: RecordCaseId
     generation: NonNegInt
     state: Literal["active", "stopped"]
     experiment_id: Identifier
@@ -194,7 +201,7 @@ class ExperimentDoc(FactoryModel):
 
 
 def experiment_path(paths: Any, case: str) -> Path:
-    from mlops_factory.contracts.base import CASES
+    from mlops_factory.caseids import ACTIVE_CASES as CASES
 
     if case not in CASES:
         raise ValueError(f"unknown case {case!r}")

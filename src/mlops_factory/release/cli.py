@@ -74,7 +74,7 @@ def _controller(
     tracking = None
     if registry:
         try:
-            from mlops_factory.cases.anomaly.pipeline import open_tracking
+            from mlops_factory.cases.anomaly_demo.pipeline import open_tracking
 
             tracking = open_tracking(paths.root)
         except Exception as exc:  # noqa: BLE001 - the alias is a follow-up; the release goes on

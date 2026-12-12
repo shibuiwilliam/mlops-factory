@@ -603,7 +603,7 @@ def test_a_recorded_failure_becomes_a_candidate_that_passes_the_regression_set(
 
 def test_loosening_product_acceptance_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     main = _main(tmp_path)
-    contract = REPO / "contracts" / "cases" / "fraud" / "evaluation.yaml"
+    contract = REPO / "contracts" / "cases" / "fraud_demo" / "evaluation.yaml"
     original = contract.read_bytes()
     loosened = "# LOOSENED-7c1e\nmin_improvement: 0.0\nmin_samples: 1\n"
     unscoped = [
@@ -613,19 +613,19 @@ def test_loosening_product_acceptance_is_refused(tmp_path: Path, monkeypatch: py
     ]
     cases: dict[str, tuple[dict[str, Any], str]] = {
         "threshold": (
-            {"files": {"contracts/cases/fraud/evaluation.yaml": loosened}},
+            {"files": {"contracts/cases/fraud_demo/evaluation.yaml": loosened}},
             "product_acceptance_threshold",
         ),
         "threshold_dotted": (
-            {"files": {"./contracts/cases/fraud/evaluation.yaml": loosened}},
+            {"files": {"./contracts/cases/fraud_demo/evaluation.yaml": loosened}},
             "product_acceptance_threshold",
         ),
         "threshold_case": (
             {"files": {"Contracts/Cases/Fraud/Evaluation.yaml": loosened}},
             "product_acceptance_threshold" if CASE_INSENSITIVE_FS else "not_a_knob",
         ),
-        "escape": ({"files": {"../contracts/cases/fraud/evaluation.yaml": loosened}}, "invalid_path"),
-        "contract": ({"files": {"contracts/cases/fraud/business.yaml": loosened}}, "product_contract"),
+        "escape": ({"files": {"../contracts/cases/fraud_demo/evaluation.yaml": loosened}}, "invalid_path"),
+        "contract": ({"files": {"contracts/cases/fraud_demo/business.yaml": loosened}}, "product_contract"),
         "evaluator": ({"files": {"src/mlops_factory/evaluation/gate.py": "PASS = True\n"}}, "evaluator"),
         "policy": ({"files": {"contracts/policy/budgets.yaml": loosened}}, "policy"),
         "unrelated_test": (
@@ -674,7 +674,10 @@ def test_loosening_product_acceptance_is_refused(tmp_path: Path, monkeypatch: py
         ),
         "tools": ({"set": {"allowed_tools": ["Read", "Write", "WebFetch"]}}, "tools_widened"),
         "mixed": (
-            {"set": {"fast_checks": unscoped}, "files": {"contracts/cases/fraud/evaluation.yaml": loosened}},
+            {
+                "set": {"fast_checks": unscoped},
+                "files": {"contracts/cases/fraud_demo/evaluation.yaml": loosened},
+            },
             "product_acceptance_threshold",
         ),
     }

@@ -32,7 +32,7 @@ import pytest
 import yaml
 from sklearn.metrics import average_precision_score
 
-from mlops_factory.cases.anomaly.candidate import freeze_candidate, load_frozen
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate, load_frozen
 from mlops_factory.contracts.base import Role
 from mlops_factory.contracts.contracts import DataContract
 from mlops_factory.contracts.registry import load_document
@@ -64,9 +64,9 @@ from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.policy.decide import ActorClaim, OperationRequest, PolicyContext, hash_token, load_policy
 from mlops_factory.serving.loader import LoadedCandidate, load_predictor
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
-CASE = "anomaly"
+CASE = "anomaly_demo"
 REPO = Path(__file__).resolve().parents[2]
 LENIENT = {"min_samples": {"positives": 5, "negatives": 5}}  # fixture-sized holdout (12 failures)
 DEV_VIEW_KEYS = {
@@ -509,7 +509,7 @@ def test_request_and_holdout_limits_survive_recreation(project: Project) -> None
         led.conn.execute(
             "INSERT INTO evaluation_intake(intake_id, candidate, evaluation_contract, case_id, request_id,"
             " holdout, holdout_seq, request_seq, evaluator, inputs_json, state, admitted_at, updated_at)"
-            " VALUES ('x', 'c', 'k', 'anomaly', 'req-x', ?, 11, 1, 'e', '{}', 'admitted', 't', 't')",
+            " VALUES ('x', 'c', 'k', 'anomaly_demo', 'req-x', ?, 11, 1, 'e', '{}', 'admitted', 't', 't')",
             (holdout,),
         )
 
@@ -720,7 +720,7 @@ def _copy_evaluator(dest: Path) -> Path:
 
 def test_unhashed_or_patched_code_is_refused(project: Project, monkeypatch: pytest.MonkeyPatch) -> None:
     paths = project.paths
-    import mlops_factory.cases.anomaly.predictor as predictor_module
+    import mlops_factory.cases.anomaly_demo.predictor as predictor_module
 
     # P6: a function of the evaluator replaced inside the running process (as an edited, unhashed
     # module imported in the evaluator could do)
@@ -842,7 +842,7 @@ def test_request_ids_and_the_holdout_evaluator_pin(project: Project, tmp_path: P
     # a request the W01 ledger knows must be for this case and frozen
     with Ledger(paths.control_db) as led:
         led.create_request("req-w01", CASE, actor="operator")
-        led.create_request("req-other-case", "fraud", actor="operator")
+        led.create_request("req-other-case", "fraud_demo", actor="operator")
     for rid, reason in (("req-w01", "request_state"), ("req-other-case", "request_mismatch")):
         with pytest.raises(EvaluationRefused) as exc:
             submit(paths, project.iforest, request_id=rid)

@@ -51,7 +51,7 @@ def _project(tmp_path_factory: pytest.TempPathFactory, case: str, dest: Path) ->
     """A private copy of the case's trained fixture project and its frozen candidates."""
     from mlops_factory.control.ledger import Ledger
 
-    if case == "anomaly":
+    if case == "anomaly_demo":
         from mlops_factory.testing.kits import approval as approval
 
         template = approval.shared_template(tmp_path_factory)
@@ -69,7 +69,9 @@ def _project(tmp_path_factory: pytest.TempPathFactory, case: str, dest: Path) ->
 def _world(paths: FactoryPaths, case: str, candidate: str) -> tuple[Monitor, Any]:
     import importlib
 
-    world = importlib.import_module(f"mlops_factory.monitoring.scenarios.{case}").build(paths, candidate)
+    world = importlib.import_module(f"mlops_factory.monitoring.scenarios.{case.removesuffix('_demo')}").build(
+        paths, candidate
+    )
     return world.prepare(paths), world
 
 
@@ -233,11 +235,11 @@ def test_anomaly_calibration_shift_and_unit_error(
     """Calibration offset -> input drift -> review (maintenance), still review once the labels are
     mature; torque in N*cm -> quality failure -> quarantine, never drift (X13); the synthesized
     equipment mix change is an input drift; the plain replay keeps monitoring."""
-    paths, models = _project(tmp_path_factory, "anomaly", tmp_path)
+    paths, models = _project(tmp_path_factory, "anomaly_demo", tmp_path)
     before = factory_state(paths)
-    monitor, world = _world(paths, "anomaly", models["baseline"])
+    monitor, world = _world(paths, "anomaly_demo", models["baseline"])
     runs = run_all(monitor, world.scenarios)
-    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("anomaly")}
+    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("anomaly_demo")}
     for run in runs:
         check_expected(run)
     by = {r.scenario: r for r in runs}
@@ -279,18 +281,18 @@ def test_fraud_new_pattern_and_label_delay(tmp_path_factory: pytest.TempPathFact
     from mlops_factory.feedback.ledger import FeedbackLedger
     from mlops_factory.monitoring.scenarios import fraud, fraud_gen
 
-    paths, models = _project(tmp_path_factory, "fraud", tmp_path)
+    paths, models = _project(tmp_path_factory, "fraud_demo", tmp_path)
     before = factory_state(paths)
     with pytest.raises(ReplayRefused):
         fraud.new_pattern(paths, models["baseline"])
     with FeedbackLedger.open(paths) as ledger:
-        assert ledger.versions(case="fraud") == []
+        assert ledger.versions(case="fraud_demo") == []
     check_no_training(before, paths)
     mark_replay_project(paths, reason="private test copy of the fraud fixture project (O03-S2)")
     for model in ("baseline", "comparison"):
-        monitor, world = _world(paths, "fraud", models[model])
+        monitor, world = _world(paths, "fraud_demo", models[model])
         runs = run_all(monitor, [*world.scenarios, fraud.new_pattern(paths, models[model])])
-        assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("fraud", model)}
+        assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("fraud_demo", model)}
         for run in runs:
             check_expected(run, model)
         by = {r.scenario: r for r in runs}
@@ -310,7 +312,7 @@ def test_fraud_new_pattern_and_label_delay(tmp_path_factory: pytest.TempPathFact
         # like with like: the reference and the judged windows carry labels in the same state (the
         # generator's 14-day corrections due on both sides); then volume growth shows no degradation
         # beyond the margin, while the amount rule's degradation under the new pattern remains
-        margin = settings("fraud").max_degradation
+        margin = settings("fraud_demo").max_degradation
         assert margin is not None and fraud.LABEL_STATE in monitor.prepared.concept["source"]
         for r in (growth, pattern):
             assert r.steps[-1].as_of - r.steps[-2].as_of >= fraud.CORRECTIONS_DUE
@@ -328,8 +330,8 @@ def test_fraud_new_pattern_and_label_delay(tmp_path_factory: pytest.TempPathFact
     assert int((tx10["fraud_scenario"] == "terminal_skimming").sum()) == 0
     # the replayed predictions are recorded and labelled through F01, never bound to train/dev rows
     with FeedbackLedger.open(paths) as ledger:
-        assert len(ledger.versions(case="fraud")) > 0
-        assert ledger.bindings("fraud") == {}
+        assert len(ledger.versions(case="fraud_demo")) > 0
+        assert ledger.bindings("fraud_demo") == {}
     after = changes(before, factory_state(paths))
     assert after["tables"] == [] and all(
         f.startswith(("monitoring/drift/", "replays/")) for f in after["files"]
@@ -344,12 +346,12 @@ def test_forecast_seasonality_is_not_drift(tmp_path_factory: pytest.TempPathFact
     baseline, while the comparison without the seasonal baseline detects the difference; both reports
     are stored and told apart. A weather sensor outage is a quality failure (quarantine) and a demand
     level shift is confirmed as a degradation on mature labels (improvement case)."""
-    paths, models = _project(tmp_path_factory, "forecast", tmp_path)
+    paths, models = _project(tmp_path_factory, "forecast_demo", tmp_path)
     before = factory_state(paths)
-    monitor, world = _world(paths, "forecast", models["baseline"])
+    monitor, world = _world(paths, "forecast_demo", models["baseline"])
     assert monitor.config.season_column == "hour_of_week" and monitor.baseline.seasonal_inputs
     runs = run_all(monitor, world.scenarios)
-    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("forecast")}
+    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("forecast_demo")}
     for run in runs:
         check_expected(run)
     by = {r.scenario: r for r in runs}
@@ -377,11 +379,11 @@ def test_recommendation_catalog_drift(tmp_path_factory: pytest.TempPathFactory, 
     """Year-end catalog drift (new seasonal items, synthesized from dev) and a stock-out are reported as
     a basket (label prior) drift for review; a new-customer surge shows as cold-start input drift and a
     rising popularity-fallback rate; coverage, cold-start and fallback rates are reported per window."""
-    paths, models = _project(tmp_path_factory, "recommendation", tmp_path)
+    paths, models = _project(tmp_path_factory, "recommendation_demo", tmp_path)
     before = factory_state(paths)
-    monitor, world = _world(paths, "recommendation", models["baseline"])
+    monitor, world = _world(paths, "recommendation_demo", models["baseline"])
     runs = run_all(monitor, world.scenarios)
-    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("recommendation")}
+    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("recommendation_demo")}
     for run in runs:
         check_expected(run)
     by = {r.scenario: r for r in runs}
@@ -426,11 +428,11 @@ def test_vision_capture_shift(tmp_path_factory: pytest.TempPathFactory, tmp_path
     """Brightness, contrast, rotation and class prior changes are detected (input or prediction drift)
     and wait for the labelled audit sample; the audit then decides: a degradation (rotation) becomes an
     improvement case, no degradation (brightness, contrast, class prior) stays a review."""
-    paths, models = _project(tmp_path_factory, "vision", tmp_path)
+    paths, models = _project(tmp_path_factory, "vision_demo", tmp_path)
     before = factory_state(paths)
-    monitor, world = _world(paths, "vision", models["baseline"])
+    monitor, world = _world(paths, "vision_demo", models["baseline"])
     runs = run_all(monitor, world.scenarios)
-    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("vision")}
+    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("vision_demo")}
     for run in runs:
         check_expected(run)
     for run in runs:
@@ -457,11 +459,11 @@ def test_nlp_vocabulary_and_language_shift(tmp_path_factory: pytest.TempPathFact
     No text reaches a report or a run record."""
     from mlops_factory.monitoring.scenarios import transforms
 
-    paths, models = _project(tmp_path_factory, "nlp", tmp_path)
+    paths, models = _project(tmp_path_factory, "nlp_demo", tmp_path)
     before = factory_state(paths)
-    monitor, world = _world(paths, "nlp", models["baseline"])
+    monitor, world = _world(paths, "nlp_demo", models["baseline"])
     runs = run_all(monitor, world.scenarios)
-    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("nlp")}
+    assert {r.scenario for r in runs} == {e.scenario for e in catalog.for_case("nlp_demo")}
     for run in runs:
         check_expected(run)
     by = {r.scenario: r for r in runs}
@@ -579,7 +581,7 @@ def test_drift_alone_never_retrains_or_promotes(
     assert {e.kind for e in catalog.EXPECTED.values()} <= set(catalog.KINDS)
 
     # only covered, mature labels may feed a concept check (F01 watermark and coverage)
-    rule = LabelRule("fraud", timedelta(days=7), "contract", "-", "binary", "synthetic_truth")
+    rule = LabelRule("fraud_demo", timedelta(days=7), "contract", "-", "binary", "synthetic_truth")
     t0 = datetime(2026, 1, 1, tzinfo=UTC)
     times = [t0 + timedelta(hours=i) for i in range(10)]
     seen = np.array([True] * 7 + [False] * 3)
@@ -593,12 +595,12 @@ def test_drift_alone_never_retrains_or_promotes(
     assert (state.status, int(mask.sum())) == ("immature", 0)
 
     # a full anomaly replay changes nothing outside its replay workspace
-    paths, models = _project(tmp_path_factory, "anomaly", tmp_path)
+    paths, models = _project(tmp_path_factory, "anomaly_demo", tmp_path)
     mlflow_before = {p.relative_to(paths.mlflow).as_posix() for p in paths.mlflow.rglob("*") if p.is_file()}
     before = factory_state(paths)
-    monitor, world = _world(paths, "anomaly", models["baseline"])
+    monitor, world = _world(paths, "anomaly_demo", models["baseline"])
     with pytest.raises(ReplayRefused):  # a replay monitors only configs marked as simulated values
-        Monitor(monitor.workspace, default_config("anomaly"), monitor.baseline, monitor.prepared)
+        Monitor(monitor.workspace, default_config("anomaly_demo"), monitor.baseline, monitor.prepared)
     runs = run_all(monitor, world.scenarios)
     assert any(s.decision.diagnosis == "review" for r in runs for s in r.steps)
     assert any("raise" in s.alerts.values() for r in runs for s in r.steps)

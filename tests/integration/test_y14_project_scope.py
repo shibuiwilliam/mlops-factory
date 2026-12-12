@@ -316,10 +316,10 @@ def dashboard_rows(cand: dict[tuple[str, str], str]) -> tuple[list[Any], SourceB
     book = SourceBook()
     src = book.rows("prediction_events", {"case": "x"}, rows=1)
     rows: list[Any] = []
-    release = {"anomaly": "rel-" + "1" * 64, "fraud": "rel-" + "2" * 64}
+    release = {"anomaly_demo": "rel-" + "1" * 64, "fraud_demo": "rel-" + "2" * 64}
     for case, models in (
-        ("anomaly", ("robust-distance", "iforest")),
-        ("fraud", ("amount-rule", "hgb-weighted")),
+        ("anomaly_demo", ("robust-distance", "iforest")),
+        ("fraud_demo", ("amount-rule", "hgb-weighted")),
     ):
         for model in models:
             c = cand[(case, model)]
@@ -377,12 +377,12 @@ def dashboard_rows(cand: dict[tuple[str, str], str]) -> tuple[list[Any], SourceB
         row(
             "errors",
             [measured("attempts", 3, "count", [src], n=3)],
-            case="nlp",
+            case="nlp_demo",
             release_id=None,
             layer="worker",
         )
     )
-    rows.append(row("drift", [measured("verdict", "no_drift", "verdict", [src], n=3)], case="nlp"))
+    rows.append(row("drift", [measured("verdict", "no_drift", "verdict", [src], n=3)], case="nlp_demo"))
     return rows, book
 
 
@@ -397,11 +397,11 @@ def make_world(root: Path) -> World:
     cand: dict[tuple[str, str], str] = {}
     for day, (case, model) in enumerate(
         [
-            ("anomaly", "robust-distance"),
-            ("anomaly", "iforest"),
-            ("fraud", "amount-rule"),
-            ("fraud", "hgb-weighted"),
-            ("nlp", "tfidf-logreg"),
+            ("anomaly_demo", "robust-distance"),
+            ("anomaly_demo", "iforest"),
+            ("fraud_demo", "amount-rule"),
+            ("fraud_demo", "hgb-weighted"),
+            ("nlp_demo", "tfidf-logreg"),
         ],
         start=1,
     ):
@@ -413,36 +413,36 @@ def make_world(root: Path) -> World:
         return clock["t"]
 
     with Ledger(paths.control_db, clock=tick) as led:
-        for i, case in enumerate(["anomaly", "anomaly", "fraud", "fraud", "nlp"]):
+        for i, case in enumerate(["anomaly_demo", "anomaly_demo", "fraud_demo", "fraud_demo", "nlp_demo"]):
             led.submit_job("train", f"y14-job-{i}", {"i": i}, actor="t", case_id=case)
-        for n, case in enumerate(["anomaly", "fraud", "nlp"], start=1):
+        for n, case in enumerate(["anomaly_demo", "fraud_demo", "nlp_demo"], start=1):
             seed_pipeline(led, case, n)
-        seed_search(led, "anomaly")
-        seed_search(led, "forecast")
+        seed_search(led, "anomaly_demo")
+        seed_search(led, "forecast_demo")
         event(led, "dev_loop", "devloop-Y14-1", "created", {}, to_state="selected")
-    put_operation(paths, 1, "anomaly", cand[("anomaly", "iforest")], active=True)
-    put_operation(paths, 2, "anomaly", cand[("anomaly", "robust-distance")], active=False)
-    put_operation(paths, 3, "fraud", cand[("fraud", "hgb-weighted")], active=True)
-    put_operation(paths, 4, "fraud", cand[("fraud", "amount-rule")], active=False)
-    put_operation(paths, 5, "nlp", cand[("nlp", "tfidf-logreg")], active=False)
-    put_plan(paths, 1, "anomaly")
-    put_plan(paths, 2, "fraud")
-    put_plan(paths, 3, "fraud")
-    put_batch(paths, "a", "anomaly", cand[("anomaly", "iforest")], "completed", 1)
-    put_batch(paths, "b", "anomaly", cand[("anomaly", "robust-distance")], "running", 2)
-    put_batch(paths, "c", "fraud", cand[("fraud", "hgb-weighted")], "completed", 3)
-    put_batch(paths, "e", "nlp", cand[("nlp", "tfidf-logreg")], "running", 4)
+    put_operation(paths, 1, "anomaly_demo", cand[("anomaly_demo", "iforest")], active=True)
+    put_operation(paths, 2, "anomaly_demo", cand[("anomaly_demo", "robust-distance")], active=False)
+    put_operation(paths, 3, "fraud_demo", cand[("fraud_demo", "hgb-weighted")], active=True)
+    put_operation(paths, 4, "fraud_demo", cand[("fraud_demo", "amount-rule")], active=False)
+    put_operation(paths, 5, "nlp_demo", cand[("nlp_demo", "tfidf-logreg")], active=False)
+    put_plan(paths, 1, "anomaly_demo")
+    put_plan(paths, 2, "fraud_demo")
+    put_plan(paths, 3, "fraud_demo")
+    put_batch(paths, "a", "anomaly_demo", cand[("anomaly_demo", "iforest")], "completed", 1)
+    put_batch(paths, "b", "anomaly_demo", cand[("anomaly_demo", "robust-distance")], "running", 2)
+    put_batch(paths, "c", "fraud_demo", cand[("fraud_demo", "hgb-weighted")], "completed", 3)
+    put_batch(paths, "e", "nlp_demo", cand[("nlp_demo", "tfidf-logreg")], "running", 4)
     for n, ((case, _model), digest) in enumerate(cand.items(), start=1):
         put_evaluation(paths, n, case, digest)
 
     store = JobStore.open(paths, limits=JobLimits(max_active_jobs=20, max_active_per_owner=20))
     jobs: dict[str, str] = {}
     for name, case, model in (
-        ("anomaly_iforest", "anomaly", "iforest"),
-        ("anomaly_base", "anomaly", "robust-distance"),
-        ("fraud_hgb", "fraud", "hgb-weighted"),
-        ("anomaly_queued", "anomaly", None),  # no candidate until it finishes: NULL in the store
-        ("nlp_queued", "nlp", None),
+        ("anomaly_iforest", "anomaly_demo", "iforest"),
+        ("anomaly_base", "anomaly_demo", "robust-distance"),
+        ("fraud_hgb", "fraud_demo", "hgb-weighted"),
+        ("anomaly_queued", "anomaly_demo", None),  # no candidate until it finishes: NULL in the store
+        ("nlp_queued", "nlp_demo", None),
     ):
         created = store.create(owner="alice", case=case, records=[{"n": 1}], client_key=f"y14-{name}")
         jobs[name] = created.record.job_id
@@ -461,9 +461,9 @@ def make_world(root: Path) -> World:
 def add_permits(w: World) -> None:
     """Permit rows, added once the console has started: the console checks the approval audit's chain at
     start, and a permit written as a bare row has no audit entry (a real issue needs a full evaluation)."""
-    put_permit(w.paths, 1, "anomaly", w.cand[("anomaly", "iforest")])
-    put_permit(w.paths, 2, "anomaly", w.cand[("anomaly", "robust-distance")])
-    put_permit(w.paths, 3, "fraud", w.cand[("fraud", "hgb-weighted")])
+    put_permit(w.paths, 1, "anomaly_demo", w.cand[("anomaly_demo", "iforest")])
+    put_permit(w.paths, 2, "anomaly_demo", w.cand[("anomaly_demo", "robust-distance")])
+    put_permit(w.paths, 3, "fraud_demo", w.cand[("fraud_demo", "hgb-weighted")])
 
 
 def answered_attempts(cand: dict[tuple[str, str], str]) -> AttemptsRead:
@@ -479,10 +479,10 @@ def answered_attempts(cand: dict[tuple[str, str], str]) -> AttemptsRead:
         )
         for n, (case, model) in enumerate(
             [
-                ("anomaly", "robust-distance"),
-                ("anomaly", "iforest"),
-                ("fraud", "hgb-weighted"),
-                ("nlp", "tfidf-logreg"),
+                ("anomaly_demo", "robust-distance"),
+                ("anomaly_demo", "iforest"),
+                ("fraud_demo", "hgb-weighted"),
+                ("nlp_demo", "tfidf-logreg"),
             ],
             start=1,
         )
@@ -685,7 +685,7 @@ def test_the_fixture_covers_every_scoped_route() -> None:
 
 
 @pytest.mark.parametrize("path", SCOPED)
-@pytest.mark.parametrize("project", ["anomaly", "fraud", "nlp", "forecast"])
+@pytest.mark.parametrize("project", ["anomaly_demo", "fraud_demo", "nlp_demo", "forecast_demo"])
 def test_s1_a_project_leaves_only_its_rows_in_the_same_order(
     client: TestClient, path: str, project: str
 ) -> None:
@@ -725,22 +725,22 @@ def test_s1_the_unfiltered_answers_hold_several_cases_so_the_oracle_is_not_vacuo
 
 @pytest.mark.parametrize("path", PAGED)
 def test_s1_pages_and_totals_are_computed_on_the_filtered_list(client: TestClient, path: str) -> None:
-    filtered = get_all(client, path, project="anomaly")
+    filtered = get_all(client, path, project="anomaly_demo")
     names = [identity(i) for i in items_of(filtered)]
     assert names, path
     seen: list[str] = []
     for offset in range(0, len(names) + 1):
-        page = fetch(client, path, project="anomaly", limit=1, offset=offset)
+        page = fetch(client, path, project="anomaly_demo", limit=1, offset=offset)
         assert page["offset"] == offset and page["limit"] == 1
         assert page["total"]["value"] == filtered["total"]["value"]  # every page knows the true total
         seen += [identity(i) for i in items_of(page)]
     assert seen == names  # no row twice, none lost, none of another case
-    beyond = fetch(client, path, project="anomaly", limit=1, offset=len(names) + 5)
+    beyond = fetch(client, path, project="anomaly_demo", limit=1, offset=len(names) + 5)
     assert items_of(beyond) == [] and beyond["total"]["value"] == filtered["total"]["value"]
 
 
 def test_s1_the_cases_of_a_project_are_that_case_only(client: TestClient, world: World) -> None:
-    for project in ("anomaly", "fraud"):
+    for project in ("anomaly_demo", "fraud_demo"):
         answer = get_all(client, "/api/cases", project=project)
         (item,) = answer["items"]
         assert item["case"] == project
@@ -750,26 +750,26 @@ def test_s1_the_cases_of_a_project_are_that_case_only(client: TestClient, world:
 
 
 MODELS_OF = {
-    "anomaly": ("robust-distance", "iforest"),
-    "fraud": ("amount-rule", "logreg-weighted", "hgb-weighted", "xgboost", "lightgbm"),
-    "forecast": ("seasonal-naive", "hgb-lag", "xgboost", "lightgbm"),
-    "recommendation": ("popularity", "item-cosine", "svd-32"),
-    "vision": ("linear-pixels", "small-cnn", "mobilenetv3-transfer"),
-    "nlp": ("tfidf-logreg", "minilm-logreg"),
+    "anomaly_demo": ("robust-distance", "iforest"),
+    "fraud_demo": ("amount-rule", "logreg-weighted", "hgb-weighted", "xgboost", "lightgbm"),
+    "forecast_demo": ("seasonal-naive", "hgb-lag", "xgboost", "lightgbm"),
+    "recommendation_demo": ("popularity", "item-cosine", "svd-32"),
+    "vision_demo": ("linear-pixels", "small-cnn", "mobilenetv3-transfer"),
+    "nlp_demo": ("tfidf-logreg", "minilm-logreg"),
 }
 
 
 def test_s1_a_project_without_rows_is_an_empty_list_not_another_projects(client: TestClient) -> None:
     for path in ("/api/releases/operations", "/api/releases/permits", "/api/async-jobs", "/api/batch-jobs"):
-        answer = get_all(client, path, project="vision")
+        answer = get_all(client, path, project="vision_demo")
         assert answer["items"] == [] and answer["total"]["value"] == 0, path
-        assert answer["scope"]["applied"] == "filtered" and answer["scope"]["project"] == "vision"
+        assert answer["scope"]["applied"] == "filtered" and answer["scope"]["project"] == "vision_demo"
 
 
 def test_s1_the_legacy_case_filter_and_the_project_are_the_same_filter(client: TestClient) -> None:
     for path in ("/api/candidates", "/api/ledger/jobs", "/api/pipelines", "/api/async-jobs"):
-        by_case = get_all(client, path, case="fraud")
-        by_project = get_all(client, path, project="fraud")
+        by_case = get_all(client, path, case="fraud_demo")
+        by_project = get_all(client, path, project="fraud_demo")
         assert [identity(i) for i in items_of(by_case)] == [identity(i) for i in items_of(by_project)], path
         assert by_case["total"] == by_project["total"] and by_case["scope"] == by_project["scope"], path
 
@@ -782,7 +782,7 @@ def models_of(world: World, project: str) -> dict[str, str]:
 
 
 def test_s1_a_model_leaves_the_candidates_of_that_model(client: TestClient, world: World) -> None:
-    for project in ("anomaly", "fraud"):
+    for project in ("anomaly_demo", "fraud_demo"):
         for model, digest in models_of(world, project).items():
             answer = fetch(client, "/api/candidates", project=project, model=model)
             assert [i["candidate"] for i in answer["items"]] == [digest]
@@ -807,12 +807,12 @@ def test_s1_a_model_leaves_the_candidates_of_that_model(client: TestClient, worl
 def test_s1_the_rows_that_name_a_candidate_follow_the_model(
     client: TestClient, world: World, path: str, digest_of_row: Callable[[dict[str, Any]], str]
 ) -> None:
-    anomaly = models_of(world, "anomaly")
-    both = items_of(get_all(client, path, project="anomaly"))
+    anomaly = models_of(world, "anomaly_demo")
+    both = items_of(get_all(client, path, project="anomaly_demo"))
     assert len(both) == 2
     seen: dict[str, list[str]] = {}
     for model, digest in anomaly.items():
-        answer = get_all(client, path, project="anomaly", model=model)
+        answer = get_all(client, path, project="anomaly_demo", model=model)
         rows = items_of(answer)
         assert {digest_of_row(r) for r in rows} == {digest}, (path, model)
         assert answer["total"]["value"] == len(rows) == 1
@@ -824,30 +824,30 @@ def test_s1_the_rows_that_name_a_candidate_follow_the_model(
 
 def test_s1_a_model_of_the_other_project_gets_nothing_of_this_one(client: TestClient, world: World) -> None:
     # the fraud model's candidate never appears under anomaly, even where a route names no model
-    fraud_digest = models_of(world, "fraud")["hgb-weighted"]
-    answer = fetch(client, "/api/releases/operations", project="fraud", model="amount-rule")
+    fraud_digest = models_of(world, "fraud_demo")["hgb-weighted"]
+    answer = fetch(client, "/api/releases/operations", project="fraud_demo", model="amount-rule")
     assert fraud_digest not in json.dumps(answer)
     assert answer["total"]["value"] == 1
 
 
 def test_s1_the_async_status_counts_follow_the_model(client: TestClient, world: World) -> None:
-    answer = get_all(client, "/api/async-jobs", project="anomaly", model="iforest")
+    answer = get_all(client, "/api/async-jobs", project="anomaly_demo", model="iforest")
     assert answer["total"]["value"] == 2
     counts = {c["status"]: c["count"]["value"] for c in answer["status_counts"]}
     # the succeeded iforest job, and the queued job that has no candidate yet (kept: see the NULL test below)
     assert counts["succeeded"] == 1 and counts["queued"] == 1 and sum(counts.values()) == 2
-    allanomaly = get_all(client, "/api/async-jobs", project="anomaly")
+    allanomaly = get_all(client, "/api/async-jobs", project="anomaly_demo")
     assert sum(c["count"]["value"] for c in allanomaly["status_counts"]) == 3
 
 
 def test_s1_dashboard_rows_follow_the_model_and_the_rest_says_so(client: TestClient, world: World) -> None:
-    iforest = models_of(world, "anomaly")["iforest"]
-    answer = get_all(client, "/api/inference", project="anomaly", model="iforest")
+    iforest = models_of(world, "anomaly_demo")["iforest"]
+    answer = get_all(client, "/api/inference", project="anomaly_demo", model="iforest")
     rows = items_of(answer)
     # the rows that name a candidate name this model's; a row with no candidate is the project's (and said)
     named = [r for r in rows if r["dimensions"].get("candidate") is not None]
     assert named and all(r["dimensions"]["candidate"] == iforest for r in named)
-    assert all(case_of(r) in ("anomaly", None) for r in rows)
+    assert all(case_of(r) in ("anomaly_demo", None) for r in rows)
     assert answer["scope"]["applied"] == "partial"
     assert set(answer["scope"]["unfiltered_sections"]) == {"records", "model"}
     # quality and drift rows name candidates: all of them are the model's, so nothing is left unfiltered
@@ -856,18 +856,18 @@ def test_s1_dashboard_rows_follow_the_model_and_the_rest_says_so(client: TestCli
         ("/api/feedback", "candidate", iforest),
         ("/api/drift", "target", marker(iforest)),
     ):
-        a = get_all(client, path, project="anomaly", model="iforest")
+        a = get_all(client, path, project="anomaly_demo", model="iforest")
         assert a["scope"]["applied"] == "filtered" and a["total"]["value"] == len(items_of(a)) > 0
         assert {r["dimensions"][key] for r in items_of(a)} == {shown}, path
 
 
 def test_s1_the_release_rows_and_routes_follow_the_model(client: TestClient, world: World) -> None:
-    iforest = models_of(world, "anomaly")["iforest"]
-    answer = fetch(client, "/api/releases", project="anomaly", model="iforest", limit=100)
+    iforest = models_of(world, "anomaly_demo")["iforest"]
+    answer = fetch(client, "/api/releases", project="anomaly_demo", model="iforest", limit=100)
     named = [r for r in answer["items"] if r["dimensions"].get("candidate") is not None]
     assert [r["dimensions"]["candidate"] for r in named] == [iforest]
     assert all(
-        r["dimensions"]["case"] == "anomaly" for r in answer["routes"]
+        r["dimensions"]["case"] == "anomaly_demo" for r in answer["routes"]
     )  # the project's route rows only
     assert [a["dimensions"]["candidate"] for a in answer["operations_active"]] == [iforest]
     assert answer["operations_active_total"]["value"] == 1
@@ -876,8 +876,8 @@ def test_s1_the_release_rows_and_routes_follow_the_model(client: TestClient, wor
 def test_s1_the_cases_of_a_model_show_that_model_and_say_what_is_not_its(
     client: TestClient, world: World
 ) -> None:
-    models = models_of(world, "anomaly")
-    answer = fetch(client, "/api/cases", project="anomaly", model="iforest")
+    models = models_of(world, "anomaly_demo")
+    answer = fetch(client, "/api/cases", project="anomaly_demo", model="iforest")
     (item,) = answer["items"]
     assert [m["value"] for m in item["comparison_models"]] == ["iforest"]
     assert item["candidate_count"]["value"] == 1 and item["newest_candidate"]["value"] == models["iforest"]
@@ -886,7 +886,7 @@ def test_s1_the_cases_of_a_model_show_that_model_and_say_what_is_not_its(
     assert answer["scope"]["applied"] == "partial"
     assert set(answer["scope"]["unfiltered_sections"]) == {"contracts", "baseline_model"}
     # for the baseline the current release serves another model: no current candidate, and the note says why
-    base = fetch(client, "/api/cases", project="anomaly", model="robust-distance")
+    base = fetch(client, "/api/cases", project="anomaly_demo", model="robust-distance")
     (item,) = base["items"]
     assert item["comparison_models"] == [] and item["baseline_model"]["value"] == "robust-distance"
     assert item["current_candidate"]["state"] == "not_measured"
@@ -906,8 +906,8 @@ def test_s1_what_names_no_model_is_filtered_by_project_and_says_model(client: Te
         "/api/pipelines",
         "/api/ledger/jobs",
     ):
-        project_only = get_all(client, path, project="anomaly")
-        with_model = get_all(client, path, project="anomaly", model="iforest")
+        project_only = get_all(client, path, project="anomaly_demo")
+        with_model = get_all(client, path, project="anomaly_demo", model="iforest")
         assert [identity(i) for i in items_of(with_model)] == [identity(i) for i in items_of(project_only)], (
             path
         )
@@ -922,11 +922,11 @@ def test_s1_a_cut_candidate_scan_gives_no_wrong_total_for_a_model(client: TestCl
     app.state.read_models = ReadModels(world.paths, scan_limit=2)  # type: ignore[attr-defined]
     try:  # five candidates exist: only two are read
         for path in ("/api/releases/operations", "/api/batch-jobs", "/api/async-jobs", "/api/candidates"):
-            answer = get_all(client, path, project="anomaly", model="iforest")
+            answer = get_all(client, path, project="anomaly_demo", model="iforest")
             assert answer["total"]["state"] == "not_measured" and answer["total"]["value"] is None, path
             assert answer["total"]["reason"] == "unavailable", path
         # a project alone needs no model digests: its total is exact
-        exact = get_all(client, "/api/releases/operations", project="anomaly")
+        exact = get_all(client, "/api/releases/operations", project="anomaly_demo")
         assert exact["total"]["value"] == 2
     finally:
         app.state.read_models = full  # type: ignore[attr-defined]
@@ -936,7 +936,9 @@ def test_s1_a_cut_candidate_scan_gives_no_wrong_total_for_a_model(client: TestCl
 
 
 @pytest.mark.parametrize("path", GLOBAL)
-@pytest.mark.parametrize("extra", [{"project": "anomaly"}, {"project": "fraud", "model": "hgb-weighted"}])
+@pytest.mark.parametrize(
+    "extra", [{"project": "anomaly_demo"}, {"project": "fraud_demo", "model": "hgb-weighted"}]
+)
 def test_s2_what_cannot_be_split_is_never_filtered_and_says_global(
     client: TestClient, path: str, extra: dict[str, str]
 ) -> None:
@@ -959,12 +961,16 @@ def test_s2_what_cannot_be_split_is_never_filtered_and_says_global(
 def test_s2_a_candidate_is_addressed_by_its_digest_and_takes_no_project(
     client: TestClient, world: World
 ) -> None:
-    digest = models_of(world, "fraud")["hgb-weighted"]
+    digest = models_of(world, "fraud_demo")["hgb-weighted"]
     plain = fetch(client, f"/api/candidates/{digest}")
     assert "scope" not in plain
-    assert plain["item"]["case"] == "fraud"
+    assert plain["item"]["case"] == "fraud_demo"
     # nothing but the id is accepted (Y18): `project` is not a filter here, so it is refused, never ignored
-    for query in ({"project": "anomaly"}, {"project": "fraud", "model": "hgb-weighted"}, {"case": "fraud"}):
+    for query in (
+        {"project": "anomaly_demo"},
+        {"project": "fraud_demo", "model": "hgb-weighted"},
+        {"case": "fraud_demo"},
+    ):
         asked = client.get(f"/api/candidates/{digest}", params=query)
         assert asked.status_code == 422 and asked.json()["error"] == "invalid_request", query
 
@@ -974,10 +980,10 @@ INVALID = [
     {"project": "Anomaly"},
     {"project": ""},
     {"model": "iforest"},  # a model needs its project
-    {"project": "anomaly", "model": "hgb-weighted"},  # a model of another case
-    {"project": "fraud", "model": "iforest"},
-    {"project": "anomaly", "model": "nope"},
-    {"project": "anomaly", "model": ""},
+    {"project": "anomaly_demo", "model": "hgb-weighted"},  # a model of another case
+    {"project": "fraud_demo", "model": "iforest"},
+    {"project": "anomaly_demo", "model": "nope"},
+    {"project": "anomaly_demo", "model": ""},
 ]
 
 
@@ -998,10 +1004,13 @@ def test_s2_an_invalid_project_or_model_is_a_422_that_does_not_echo_it(
 
 def test_s2_a_project_and_a_case_that_differ_are_refused(client: TestClient) -> None:
     for path in ("/api/candidates", "/api/ledger/jobs", "/api/pipelines", "/api/async-jobs"):
-        assert client.get(path, params={"project": "anomaly", "case": "fraud"}).status_code == 422
+        assert client.get(path, params={"project": "anomaly_demo", "case": "fraud_demo"}).status_code == 422
     # a model is checked against the older `case` filter too
-    assert client.get("/api/candidates", params={"case": "fraud", "model": "iforest"}).status_code == 422
-    assert client.get("/api/candidates", params={"case": "fraud", "model": "hgb-weighted"}).status_code == 200
+    assert client.get("/api/candidates", params={"case": "fraud_demo", "model": "iforest"}).status_code == 422
+    assert (
+        client.get("/api/candidates", params={"case": "fraud_demo", "model": "hgb-weighted"}).status_code
+        == 200
+    )
 
 
 @pytest.mark.parametrize("path", [*SCOPED, *GLOBAL])
@@ -1009,7 +1018,7 @@ def test_s2_a_misspelled_parameter_is_refused_on_every_scope_capable_route(
     client: TestClient, path: str
 ) -> None:
     for name in ("projet", "projects", "Model", "cursor"):
-        r = client.get(path, params={name: "anomaly"})
+        r = client.get(path, params={name: "anomaly_demo"})
         assert r.status_code == 422, (path, name, r.status_code)
         assert name not in r.text  # a client-chosen name is never echoed
     # the routes with no list accept `limit` and `offset` and ignore them; the lists page with them
@@ -1018,8 +1027,8 @@ def test_s2_a_misspelled_parameter_is_refused_on_every_scope_capable_route(
     if path in UNPAGED:
         assert client.get(path, params={"limit": 0}).status_code == 422  # held to the lists' bounds
         assert client.get(path, params={"limit": 101}).status_code == 422
-        same = client.get(path, params={"project": "anomaly", "limit": 5}).json()
-        plain = client.get(path, params={"project": "anomaly"}).json()
+        same = client.get(path, params={"project": "anomaly_demo", "limit": 5}).json()
+        plain = client.get(path, params={"project": "anomaly_demo"}).json()
         drop = {"jobs"}  # (the overview's queue rows hold ages measured per request)
         assert {k: v for k, v in normalised(same).items() if k not in drop} == {
             k: v for k, v in normalised(plain).items() if k not in drop
@@ -1033,7 +1042,7 @@ def test_s2_a_misspelled_parameter_is_refused_on_every_scope_capable_route(
         "project=anomaly&project=fraud",
         "project=anomaly&project=anomaly",
         "project=anomaly&model=iforest&model=robust-distance",
-        "case=anomaly&case=fraud",
+        "case=anomaly_demo&case=fraud_demo",
     ],
 )
 def test_s2_a_repeated_project_model_or_case_is_a_422_not_the_last_one(
@@ -1129,7 +1138,7 @@ def test_s2_reads_do_not_write_and_the_project_filter_leaves_the_ledger_alone(
 
     before = state()
     for path in SCOPED:
-        get_all(client, path, project="anomaly", model="iforest" if path != "/api/cases" else None)
+        get_all(client, path, project="anomaly_demo", model="iforest" if path != "/api/cases" else None)
     assert state() == before
 
 
@@ -1180,14 +1189,14 @@ def every_number(answer: Any) -> list[dict[str, Any]]:
 def test_review_a_cut_scan_never_gives_a_wrong_measured_count_under_a_model(
     cut: TestClient, path: str
 ) -> None:
-    answer = get_all(cut, path, project="anomaly", model="iforest")
+    answer = get_all(cut, path, project="anomaly_demo", model="iforest")
     numbers = every_number(answer)
     for m in numbers:  # no total, no per-status count, no active count is measured from incomplete digests
         assert m["state"] == "not_measured" and m["value"] is None and m["reason"] == "unavailable", (path, m)
     assert "candidate_scan" in answer["scope"]["unfiltered_sections"], (path, answer["scope"])
     assert answer["scope"]["applied"] == "partial"
     # a project alone needs no digests: its numbers are exact (and nothing is flagged for the scan)
-    project_only = get_all(cut, path, project="anomaly")
+    project_only = get_all(cut, path, project="anomaly_demo")
     if path not in ("/api/candidates", "/api/cases"):  # (these read the cut scan themselves, below)
         assert "candidate_scan" not in project_only["scope"]["unfiltered_sections"], path
 
@@ -1196,36 +1205,39 @@ def test_review_the_operations_active_total_and_status_counts_are_not_zero_when_
     cut: TestClient,
 ) -> None:
     # an active iforest operation and a succeeded iforest job EXIST; a cut scan must not say 0 of them
-    rel = fetch(cut, "/api/releases", project="anomaly", model="iforest", limit=100)
+    rel = fetch(cut, "/api/releases", project="anomaly_demo", model="iforest", limit=100)
     assert rel["operations_active_total"]["state"] == "not_measured"
     assert rel["operations_active_total"]["value"] is None
-    jobs = get_all(cut, "/api/async-jobs", project="anomaly", model="iforest")
+    jobs = get_all(cut, "/api/async-jobs", project="anomaly_demo", model="iforest")
     assert jobs["status_counts"] is not None
     assert {c["count"]["state"] for c in jobs["status_counts"]} == {"not_measured"}
     assert all(c["count"]["value"] is None for c in jobs["status_counts"])
     # the same answers over the full scan do count them
-    full = fetch(cut, "/api/releases", project="anomaly", limit=100)
+    full = fetch(cut, "/api/releases", project="anomaly_demo", limit=100)
     assert full["operations_active_total"]["value"] == 1
 
 
 def test_review_a_job_with_no_candidate_yet_is_kept_under_a_model_and_says_model(
     client: TestClient, world: World
 ) -> None:
-    answer = get_all(client, "/api/async-jobs", project="anomaly", model="iforest")
+    answer = get_all(client, "/api/async-jobs", project="anomaly_demo", model="iforest")
     by_status = {i["status"]: i for i in items_of(answer)}
     assert set(by_status) == {"succeeded", "queued"}, "the queued job (no candidate yet) was dropped"
-    assert by_status["succeeded"]["candidate"] == models_of(world, "anomaly")["iforest"]
+    assert by_status["succeeded"]["candidate"] == models_of(world, "anomaly_demo")["iforest"]
     assert by_status["queued"]["candidate"] is None
     assert answer["scope"]["applied"] == "partial" and answer["scope"]["unfiltered_sections"] == ["model"]
     # the other model gets the succeeded job of its own and the same unattributed one; never the iforest job
-    base = get_all(client, "/api/async-jobs", project="anomaly", model="robust-distance")
+    base = get_all(client, "/api/async-jobs", project="anomaly_demo", model="robust-distance")
     assert {i["status"] for i in items_of(base)} == {"succeeded", "queued"}
-    assert {i["candidate"] for i in items_of(base)} == {models_of(world, "anomaly")["robust-distance"], None}
+    assert {i["candidate"] for i in items_of(base)} == {
+        models_of(world, "anomaly_demo")["robust-distance"],
+        None,
+    }
     # a project with no job without a candidate says nothing about the model
-    fraud = get_all(client, "/api/async-jobs", project="fraud", model="hgb-weighted")
+    fraud = get_all(client, "/api/async-jobs", project="fraud_demo", model="hgb-weighted")
     assert fraud["scope"]["applied"] == "filtered" and fraud["scope"]["unfiltered_sections"] == []
     # without a model the queued job is simply there
-    assert {i["status"] for i in items_of(get_all(client, "/api/async-jobs", project="anomaly"))} == {
+    assert {i["status"] for i in items_of(get_all(client, "/api/async-jobs", project="anomaly_demo"))} == {
         "succeeded",
         "queued",
     }
@@ -1265,24 +1277,24 @@ def test_review_scanned_and_truncated_are_about_the_selection_not_the_store(
     whole = fetch(client, "/api/candidates", limit=100)
     assert whole["scanned"]["value"] == 5 and whole["total"]["value"] == 5
     for path in ("/api/candidates", "/api/cases"):
-        project = get_all(client, path, project="anomaly")
+        project = get_all(client, path, project="anomaly_demo")
         assert project["scanned"]["value"] == 2, (path, "the store's 5 is shown for two anomaly documents")
         assert project["truncated"] is False and project["scope"]["applied"] == "filtered"
-        model = get_all(client, path, project="anomaly", model="iforest")
+        model = get_all(client, path, project="anomaly_demo", model="iforest")
         assert model["scanned"]["value"] == 1, path
-        other = get_all(client, path, project="fraud")
+        other = get_all(client, path, project="fraud_demo")
         assert other["scanned"]["value"] == 2, path
     assert get_all(client, "/api/cases")["scanned"]["value"] == 5  # without a project: what it was
 
 
 def test_review_a_cut_scan_says_the_selection_may_be_incomplete(cut: TestClient) -> None:
     for path in ("/api/candidates", "/api/cases"):
-        answer = get_all(cut, path, project="anomaly")
+        answer = get_all(cut, path, project="anomaly_demo")
         assert answer["truncated"] is True and "candidate_scan" in answer["scope"]["unfiltered_sections"], (
             path
         )
         assert answer["scanned"]["value"] <= 2
-    cases = get_all(cut, "/api/cases", project="anomaly", model="iforest")
+    cases = get_all(cut, "/api/cases", project="anomaly_demo", model="iforest")
     (item,) = cases["items"]
     assert (
         item["newest_candidate"]["state"] == "not_measured"
@@ -1301,17 +1313,17 @@ def test_review_candidate_documents_that_name_no_case_are_kept_and_named(tmp_pat
     conn = connect(paths.control_db)
     migrate(conn)
     conn.close()
-    good = put_candidate(paths, "anomaly", "iforest", 1)
-    other = put_candidate(paths, "fraud", "xgboost", 2)
-    forged = put_candidate(paths, "anomaly", "iforest", 3)
+    good = put_candidate(paths, "anomaly_demo", "iforest", 1)
+    other = put_candidate(paths, "fraud_demo", "xgboost", 2)
+    forged = put_candidate(paths, "anomaly_demo", "iforest", 3)
     target = paths.lineage / "docs" / "candidate-v1" / f"{forged.removeprefix('sha256:')}.json"
     target.write_bytes(target.read_bytes() + b" ")  # the bytes no longer hash to the digest
     rm = ReadModels(paths)
     whole = api.candidates(rm, CaseFilterQuery(limit=100))
     assert whole.total.value == 3 and whole.scope.applied == "none"
     for query in (
-        CaseFilterQuery(limit=100, project="anomaly"),
-        CaseFilterQuery(limit=100, project="anomaly", model="iforest"),
+        CaseFilterQuery(limit=100, project="anomaly_demo"),
+        CaseFilterQuery(limit=100, project="anomaly_demo", model="iforest"),
     ):
         answer = api.candidates(rm, query)
         digests = [i.candidate for i in answer.items]
@@ -1323,7 +1335,7 @@ def test_review_candidate_documents_that_name_no_case_are_kept_and_named(tmp_pat
         integrity = {i.candidate: i.integrity for i in answer.items}
         assert integrity[forged] != "verified" and integrity[good] == "verified"
     # the other project does not get the unattributed document unnamed either
-    fraud = api.candidates(rm, CaseFilterQuery(limit=100, project="fraud"))
+    fraud = api.candidates(rm, CaseFilterQuery(limit=100, project="fraud_demo"))
     assert fraud.scope.unfiltered_sections == ["unattributed_candidates"] and forged in [
         i.candidate for i in fraud.items
     ]
@@ -1333,7 +1345,7 @@ def test_review_the_header_of_a_dashboard_answer_is_the_whole_reads_not_the_proj
     client: TestClient,
 ) -> None:
     for path in ("/api/inference", "/api/drift", "/api/releases"):
-        plain, asked = get_all(client, path), get_all(client, path, project="anomaly")
+        plain, asked = get_all(client, path), get_all(client, path, project="anomaly_demo")
         for key in ("problems", "replay_project"):
             assert asked[key] == plain[key], (path, key)
         assert asked["ledger"]["present"] == plain["ledger"]["present"]
@@ -1343,7 +1355,7 @@ def test_review_the_header_of_a_dashboard_answer_is_the_whole_reads_not_the_proj
 
 
 def current_candidate_of(client: TestClient, model: str) -> dict[str, Any]:
-    (item,) = fetch(client, "/api/cases", project="anomaly", model=model)["items"]
+    (item,) = fetch(client, "/api/cases", project="anomaly_demo", model=model)["items"]
     return item["current_candidate"]  # type: ignore[no-any-return]
 
 
@@ -1365,7 +1377,9 @@ def release_naming(client: TestClient, world: World) -> Iterator[Callable[[str |
                     r.values,
                     r.provenance,
                 )
-                if r.section == "releases" and r.label("case") == "anomaly" and r.label("current") == "yes"
+                if r.section == "releases"
+                and r.label("case") == "anomaly_demo"
+                and r.label("current") == "yes"
                 else r
                 for r in dash.rows
             ]
@@ -1386,7 +1400,7 @@ def release_naming(client: TestClient, world: World) -> Iterator[Callable[[str |
 def test_review_the_current_candidate_claims_another_model_only_when_it_is_proven(
     client: TestClient, world: World, release_naming: Callable[[str | None], None]
 ) -> None:
-    models = models_of(world, "anomaly")
+    models = models_of(world, "anomaly_demo")
     # the newest release names the other model's verified candidate: proven
     release_naming(models["robust-distance"])
     got = current_candidate_of(client, "iforest")
@@ -1412,15 +1426,15 @@ def test_review_the_current_candidate_is_not_judged_by_a_cut_scan(
     cut: TestClient, world: World, release_naming: Callable[[str | None], None]
 ) -> None:
     # the cut scan did not read the iforest candidate, yet the release names it: it is found by its digest
-    release_naming(models_of(world, "anomaly")["iforest"])
+    release_naming(models_of(world, "anomaly_demo")["iforest"])
     got = current_candidate_of(cut, "iforest")
-    assert got["state"] == "measured" and got["value"] == models_of(world, "anomaly")["iforest"]
+    assert got["state"] == "measured" and got["value"] == models_of(world, "anomaly_demo")["iforest"]
 
 
 def test_review_a_forged_candidate_in_the_release_is_not_another_model(
     client: TestClient, world: World, release_naming: Callable[[str | None], None]
 ) -> None:
-    digest = put_candidate(world.paths, "anomaly", "iforest", 28)
+    digest = put_candidate(world.paths, "anomaly_demo", "iforest", 28)
     target = world.paths.lineage / "docs" / "candidate-v1" / f"{digest.removeprefix('sha256:')}.json"
     target.write_bytes(target.read_bytes() + b" ")
     release_naming(digest)
@@ -1483,10 +1497,13 @@ def real_drift(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[TestC
 
     w = make_world(tmp_path_factory.mktemp("y14-drift"))
     release = "rel-" + "7" * 64
-    store_report(w.paths, real_drift_report("anomaly", release, w.cand[("anomaly", "iforest")], 8))
-    store_report(w.paths, real_drift_report("anomaly", None, w.cand[("anomaly", "robust-distance")], 9))
+    store_report(w.paths, real_drift_report("anomaly_demo", release, w.cand[("anomaly_demo", "iforest")], 8))
     store_report(
-        w.paths, real_drift_report("fraud", "rel-" + "8" * 64, w.cand[("fraud", "hgb-weighted")], 10)
+        w.paths, real_drift_report("anomaly_demo", None, w.cand[("anomaly_demo", "robust-distance")], 9)
+    )
+    store_report(
+        w.paths,
+        real_drift_report("fraud_demo", "rel-" + "8" * 64, w.cand[("fraud_demo", "hgb-weighted")], 10),
     )
     app = create_app(w.paths.root, port=PORT)
     try:
@@ -1508,17 +1525,17 @@ def test_review_the_model_filter_on_the_real_drift_rows(real_drift: tuple[TestCl
     client_, w, _release = real_drift
     plain = get_all(client_, "/api/drift")
     assert plain["total"]["value"] == 3
-    project = get_all(client_, "/api/drift", project="anomaly")
+    project = get_all(client_, "/api/drift", project="anomaly_demo")
     assert project["total"]["value"] == 2 and project["scope"]["applied"] == "filtered"
     # a row named by a release id cannot be attributed to a model: kept at the project level, `model` flagged;
     # a row named by a candidate digest follows the model
-    iforest = get_all(client_, "/api/drift", project="anomaly", model="iforest")
+    iforest = get_all(client_, "/api/drift", project="anomaly_demo", model="iforest")
     assert iforest["total"]["value"] == 1, (
         "the release-named row is kept; the other model's digest row is not"
     )
     assert iforest["scope"]["applied"] == "partial" and iforest["scope"]["unfiltered_sections"] == ["model"]
-    base = get_all(client_, "/api/drift", project="anomaly", model="robust-distance")
+    base = get_all(client_, "/api/drift", project="anomaly_demo", model="robust-distance")
     assert base["total"]["value"] == 2  # the release-named row (kept, flagged) and its own digest row
     assert base["scope"]["unfiltered_sections"] == ["model"]
     rows = {r["dimensions"]["target"] for r in items_of(base)}
-    assert marker(w.cand[("anomaly", "robust-distance")]) in rows
+    assert marker(w.cand[("anomaly_demo", "robust-distance")]) in rows

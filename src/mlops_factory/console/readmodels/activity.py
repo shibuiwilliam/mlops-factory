@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.paths import FactoryPaths
 
 from . import asyncjobs, data_reports, evaluations, inference_reads, pipelines, quick, search, tracking

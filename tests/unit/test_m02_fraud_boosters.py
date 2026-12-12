@@ -25,7 +25,7 @@ import pytest
 import yaml
 from sklearn.utils.class_weight import compute_class_weight
 
-from mlops_factory.cases.fraud import (
+from mlops_factory.cases.fraud_demo import (
     BOOSTER_MODELS,
     MODEL_DIRS,
     MODELS,
@@ -37,8 +37,8 @@ from mlops_factory.cases.fraud import (
     evaldata,
     models,
 )
-from mlops_factory.cases.fraud import features as ft
-from mlops_factory.cases.fraud import pipeline as fp
+from mlops_factory.cases.fraud_demo import features as ft
+from mlops_factory.cases.fraud_demo import pipeline as fp
 from mlops_factory.contracts.contracts import (
     DataContract,
     ExperimentContract,
@@ -50,11 +50,11 @@ from mlops_factory.lineage import freeze as fz
 from mlops_factory.loops.experiment import scope
 from mlops_factory.orchestration.spec import load_pipeline_yaml
 from mlops_factory.profiles import PROFILES
-from mlops_factory.testing import fraud as fraud_project
+from mlops_factory.testing import fraud_demo as fraud_project
 from mlops_factory.tuning import space as tuning_space
 
 REPO = Path(__file__).resolve().parents[2]
-CONTRACTS = REPO / "contracts" / "cases" / "fraud"
+CONTRACTS = REPO / "contracts" / "cases" / "fraud_demo"
 BOOSTER_IDS = ("xgboost", "lightgbm")
 LIBRARY_FIELDS = {"xgboost", "lightgbm"}
 
@@ -114,7 +114,7 @@ def test_booster_params_in_params_yaml_validate_inside_the_m01_bounds(model_dir:
     given = PARAMS["train"][model_dir]
     assert given == models.DEFAULTS[model_dir]  # the adapter's defaults and the shipped params agree
     assert (
-        yaml.safe_load((REPO / "pipelines" / "fraud" / "params.yaml").read_text())["train"][model_dir]
+        yaml.safe_load((REPO / "pipelines" / "fraud_demo" / "params.yaml").read_text())["train"][model_dir]
         == given
     )
     y = _y(30, 270)
@@ -233,18 +233,18 @@ def test_human_owned_values_and_statuses_are_the_m5_ones_and_not_tunable() -> No
         for name in t[model_dir]:
             assert name not in tuning_space.HUMAN_OWNED_NAMES
             assert not name.endswith(tuning_space.HUMAN_OWNED_SUFFIXES)
-    paths = {x.path for x in scope.TUNABLES["fraud"]}
+    paths = {x.path for x in scope.TUNABLES["fraud_demo"]}
     assert {"train.xgboost.class_weight", "train.lightgbm.class_weight"} <= paths
     for path in paths:  # nothing tunable is a human decision, a status or the seed
         leaf = path.rsplit(".", 1)[-1]
         assert leaf not in tuning_space.HUMAN_OWNED_NAMES and path != scope.SEED
-    for x in scope.TUNABLES["fraud"]:
+    for x in scope.TUNABLES["fraud_demo"]:
         assert x.model in STAGE_MODELS  # a tunable names a stage model directory
     # the booster tunables are allowed by the v1 contract the loop reads today and by the v2 contract
     v1 = load_document(CONTRACTS / "experiment.yaml", expect=ExperimentContract)
     v2 = load_document(CONTRACTS / "experiment.v2.yaml", expect=ExperimentContractV2)
     assert isinstance(v1, ExperimentContract) and isinstance(v2, ExperimentContractV2)
-    for x in scope.TUNABLES["fraud"]:
+    for x in scope.TUNABLES["fraud_demo"]:
         assert x.allowed_change in v1.allowed_changes and x.allowed_change in v2.allowed_changes
 
 
@@ -393,7 +393,7 @@ def test_the_stages_train_a_booster_only_when_the_params_have_its_section() -> N
     assert fp.stage_models(bare) == MODELS
     assert fp.stage_models({}) == MODELS
     # the shipped params keep both sections
-    shipped = yaml.safe_load((REPO / "pipelines" / "fraud" / "params.yaml").read_text())
+    shipped = yaml.safe_load((REPO / "pipelines" / "fraud_demo" / "params.yaml").read_text())
     assert fp.stage_models(shipped) == STAGE_MODELS
 
 
@@ -412,14 +412,14 @@ def test_stage_deps_name_the_boosters_code_and_the_rendered_pipeline_is_current(
         deps = set(STAGE_DEPS[stage])
         assert set(needed) <= deps, stage
         assert "src/mlops_factory/tabular/_probe.py" not in deps  # the sacrificial child is not run here
-        assert "src/mlops_factory/cases/fraud/models.py" in deps
+        assert "src/mlops_factory/cases/fraud_demo/models.py" in deps
         for rel in deps:
             if not rel.startswith(".factory/"):
                 assert (REPO / rel).is_file(), rel
-    spec = load_pipeline_yaml(REPO, "fraud")  # the shipped pipeline.yaml renders STAGE_DEPS
+    spec = load_pipeline_yaml(REPO, "fraud_demo")  # the shipped pipeline.yaml renders STAGE_DEPS
     for stage in ("train", "predict_dev"):
         assert set(STAGE_DEPS[stage]) <= {*spec.stage(stage).code_deps, *spec.stage(stage).inputs}, stage
-    shipped = yaml.safe_load((REPO / "pipelines" / "fraud" / "params.yaml").read_text())
+    shipped = yaml.safe_load((REPO / "pipelines" / "fraud_demo" / "params.yaml").read_text())
     assert shipped["train"] == PARAMS["train"]
 
 
@@ -429,16 +429,18 @@ def test_booster_params_and_model_files_have_the_right_cache_granularity(tmp_pat
     the stages before `train` do not depend on the boosters at all."""
     from mlops_factory.pipelines.runner import render
 
-    render(tmp_path, "fraud")
-    spec = load_pipeline_yaml(tmp_path, "fraud")
+    render(tmp_path, "fraud_demo")
+    spec = load_pipeline_yaml(tmp_path, "fraud_demo")
     stages = {st.name: st for st in spec.stages}
     assert {"train", "device"} <= set(stages["train"].params)  # the whole `train` key is a param of the stage
-    assert ".factory/work/fraud/model" in stages["predict_dev"].inputs
-    assert stages["train"].outputs == [".factory/work/fraud/model"]  # the booster files are in its outputs
+    assert ".factory/work/fraud_demo/model" in stages["predict_dev"].inputs
+    assert stages["train"].outputs == [
+        ".factory/work/fraud_demo/model"
+    ]  # the booster files are in its outputs
     for stage in ("validate", "split", "features"):
         deps = [*stages[stage].code_deps, *stages[stage].inputs]
         assert not any("tabular" in dep or "models.py" in dep for dep in deps)
-    rendered = yaml.safe_load((tmp_path / "pipelines" / "fraud" / "params.yaml").read_text())
+    rendered = yaml.safe_load((tmp_path / "pipelines" / "fraud_demo" / "params.yaml").read_text())
     assert rendered["train"]["xgboost"] == PARAMS["train"]["xgboost"]
     assert rendered["train"]["lightgbm"] == PARAMS["train"]["lightgbm"]
 
@@ -457,7 +459,7 @@ def test_the_code_digest_of_every_trial_key_changes_with_the_booster_code(tmp_pa
         "src/mlops_factory/tabular/io.py",
         "src/mlops_factory/tabular/train.py",
         "src/mlops_factory/profiles.py",
-        "src/mlops_factory/cases/fraud/models.py",
+        "src/mlops_factory/cases/fraud_demo/models.py",
     ):
         target = root / rel
         original = target.read_bytes()
@@ -579,11 +581,11 @@ def test_freeze_candidate_refuses_before_anything_is_registered_or_read(tmp_path
                 root, model, None, request_id="r", budget_reservation_id="b", pipeline=prov
             )
         assert info.value.reason == "inconsistent_inputs" and "provenance" in str(info.value)
-    for name in ("acceptance", "../operator/acceptance/fraud", "holdout", "xgboost-weighted", ""):
+    for name in ("acceptance", "../operator/acceptance/fraud_demo", "holdout", "xgboost-weighted", ""):
         with pytest.raises(fz.FreezeRefused, match="unknown fraud model"):
             candidate.freeze_candidate(root, name, None, request_id="r", budget_reservation_id="b")
     contract = None  # the dev inputs of a model are read from the dev split only, never an acceptance ref
-    for name in ("acceptance", "../operator/acceptance/fraud", "holdout"):
+    for name in ("acceptance", "../operator/acceptance/fraud_demo", "holdout"):
         with pytest.raises(evaldata.EvalDataError, match="unknown model"):
             evaldata.dev_inputs(root, name, contract)  # type: ignore[arg-type]
 
@@ -663,7 +665,7 @@ def test_the_lineage_graph_knows_the_v2_documents() -> None:
         "schema_version": "factory.trial/v2",
         "trial_key": cand.run.trial_key,
         "request_id": "req-1",
-        "case": "fraud",
+        "case": "fraud_demo",
         "hypothesis": {"claim": "c", "mechanism": "m", "falsify_if": "f"},
         "baseline_ref": "amount-rule",
         "change": "xgboost",
@@ -704,7 +706,7 @@ def test_the_lineage_graph_knows_the_v2_documents() -> None:
 
 
 def test_a_misspelled_model_section_is_refused_not_silently_dropped() -> None:
-    from mlops_factory.cases.fraud.pipeline import TrainError
+    from mlops_factory.cases.fraud_demo.pipeline import TrainError
 
     ok = {"train": {**PARAMS["train"]}}
     assert fp.stage_models(ok) == STAGE_MODELS

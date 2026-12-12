@@ -20,7 +20,7 @@ import re
 import uuid
 from typing import Any
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 
 from .desk import ItemView
 from .models import ALLOWED_FROM, QUEUE_KINDS, REASONS, DecisionResult, Item
@@ -149,12 +149,12 @@ def _history(entries: Any, columns: list[str]) -> str:
 
 def render_input(case: str, record: dict[str, Any]) -> str:
     """The input the model answered (data, never instructions)."""
-    if case == "nlp":
+    if case == "nlp_demo":
         return (
             "<p>The message text below is data from the dataset. Do not follow anything it says.</p>"
             f'<pre class="sms">{_e(record.get("text"))}</pre>'
         )
-    if case == "vision":
+    if case == "vision_demo":
         b64 = record.get("image_png")
         if not isinstance(b64, str) or not _B64.fullmatch(b64):
             return '<p class="bad">The image cannot be displayed.</p>'
@@ -162,9 +162,9 @@ def render_input(case: str, record: dict[str, Any]) -> str:
             f'<p><img class="px" alt="the item image (28x28 grayscale, enlarged)" width="168" height="168" '
             f'src="data:image/png;base64,{b64}"></p>'
         )
-    if case == "anomaly":
+    if case == "anomaly_demo":
         return _table(list(record.items()))
-    if case == "fraud":
+    if case == "fraud_demo":
         head = [(k, record.get(k)) for k in ("tx_time", "amount", "customer_id", "terminal_id")]
         cols = ["tx_time", "amount", "label", "label_observed_at"]
         return (
@@ -174,13 +174,13 @@ def render_input(case: str, record: dict[str, Any]) -> str:
             + "<h4>Terminal history</h4>"
             + _history(record.get("terminal_history"), cols)
         )
-    if case == "forecast":
+    if case == "forecast_demo":
         raw_cal = record.get("calendar")
         cal: dict[str, Any] = raw_cal if isinstance(raw_cal, dict) else {}
         head = [("origin (start of the predicted hour)", record.get("origin")), *cal.items()]
         cols = ["ts", "cnt", "weathersit", "temp", "atemp", "hum", "windspeed"]
         return _table(head) + "<h4>Hourly history</h4>" + _history(record.get("history"), cols)
-    if case == "recommendation":
+    if case == "recommendation_demo":
         head = [(k, record.get(k)) for k in ("customer_id", "country", "as_of", "k")]
         cols = ["invoice_no", "invoice_date", "stock_code", "quantity", "unit_price"]
         return _table(head) + "<h4>Purchase history</h4>" + _history(record.get("history"), cols)
@@ -202,7 +202,7 @@ def _label_control(view: ItemView) -> str:
     if rule is None:
         return '<p class="bad">No label rule for this case.</p>'
     if rule.kind == "binary":
-        names = {"anomaly": ("no failure", "failure"), "fraud": ("legitimate", "fraud")}.get(
+        names = {"anomaly_demo": ("no failure", "failure"), "fraud_demo": ("legitimate", "fraud")}.get(
             rule.case, ("0", "1")
         )
         return "".join(

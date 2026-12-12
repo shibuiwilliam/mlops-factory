@@ -58,23 +58,24 @@ import pytest
 import yaml
 
 from mlops_factory.canonical import digest_file, digest_json
+from mlops_factory.contracts.registry import load_document
 from mlops_factory.orchestration import runtime as rt
 from mlops_factory.orchestration.spec import load_spec
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines import runner
 
 ROOT = Path(__file__).resolve().parents[2]
-SIX = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+SIX = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 STAGES = ["validate", "split", "features", "train", "predict_dev"]
 
 # `sha256` of pipelines/<case>/dvc.lock as committed before J04 retired DVC (the last `dvc repro` of M5/M02).
 RETIRED_DVC_LOCKS = {
-    "anomaly": "b2ba9080abf5fb19432c44190bfdcf7f733baea55c878609adc5dbff6be484e3",
-    "fraud": "d8b801882dc080eddd2304bd461e0665875312e9935f31e5d7c600a3de652929",  # stale since M02 (STAGE_DEPS)
-    "forecast": "d7c93372afb7d0fb1da2ca9bfe5763722eb1c4d317c958d96b32b700a39b0a96",
-    "recommendation": "678fdfa24645d033b14435475cfeb33692aa754b28b5a8a9543f6341577903d8",
-    "vision": "f04214b50391c40efbc85e31b19a3e91c4c75ffaed510535d4f0de7258e58d3f",
-    "nlp": "9c1a121be856c2a600efe45f1dc0b7bd8b66d717a700fb5de422d5c2b887f8c8",
+    "anomaly_demo": "b2ba9080abf5fb19432c44190bfdcf7f733baea55c878609adc5dbff6be484e3",
+    "fraud_demo": "d8b801882dc080eddd2304bd461e0665875312e9935f31e5d7c600a3de652929",  # stale since M02 (STAGE_DEPS)
+    "forecast_demo": "d7c93372afb7d0fb1da2ca9bfe5763722eb1c4d317c958d96b32b700a39b0a96",
+    "recommendation_demo": "678fdfa24645d033b14435475cfeb33692aa754b28b5a8a9543f6341577903d8",
+    "vision_demo": "f04214b50391c40efbc85e31b19a3e91c4c75ffaed510535d4f0de7258e58d3f",
+    "nlp_demo": "9c1a121be856c2a600efe45f1dc0b7bd8b66d717a700fb5de422d5c2b887f8c8",
 }
 
 # EXACT json paths removed before comparing a JSON record with the baseline (see the module docstring).
@@ -93,7 +94,21 @@ MASKED: dict[str, list[tuple[str, ...]]] = {
 }
 # masked for one case only: its asset is an .xlsx whose bytes carry the creation time of the build
 CASE_MASKED: dict[str, dict[str, list[tuple[str, ...]]]] = {
-    "recommendation": {"validate.json": [("assets", "online-retail")]},
+    "recommendation_demo": {"validate.json": [("assets", "online-retail")]},
+}
+# V16 (ADR-0086): records that cannot be compared with `DVC_BASELINE` any more. Each holds the digest of a
+# document whose content carries the case id or its paths (the split manifest `<case>_demo-split`, the
+# `<case>_demo` contract documents, the encoder manifest), so its digest moved with the rename and the
+# one recorded before it cannot be recomputed (DVC is gone). They are not skipped silently: the case ids in
+# every other record are mapped back (`_as_before_the_rename`), and these records are checked by
+# `_check_renamed_records` against the files they quote.
+RENAMED_RECORDS: dict[str, tuple[str, ...]] = {
+    "anomaly_demo": ("validate.json",),
+    "fraud_demo": ("validate.json",),
+    "forecast_demo": ("validate.json", "model/baseline/train.json", "model/hgb/train.json"),
+    "recommendation_demo": ("validate.json",),
+    "vision_demo": ("validate.json", "model/mobilenet/train.json"),
+    "nlp_demo": ("validate.json", "model/minilm/encoder.json", "model/minilm/train.json"),
 }
 
 
@@ -124,7 +139,7 @@ def _mask(case: str, rel: str, doc: Any) -> Any:
 
 
 DVC_BASELINE: dict[str, dict[str, str]] = {
-    "anomaly": {
+    "anomaly_demo": {
         "features.json": "sha256:4fdb0e07e6cb9c0a3f07a3ac09a7e6764f7127e2d77eff089cad08354a0db0d4",
         "features/dev.parquet": "sha256:29c2987a12af6e9cc9f6b34665f794c217e5ff9b2e0126de221ad5081b0c4e3f",
         "features/train.parquet": "sha256:a697f74b4ab1ac2d40364024641b643cd11c5c58d1a3168b832e226d039e2fc7",
@@ -143,7 +158,7 @@ DVC_BASELINE: dict[str, dict[str, str]] = {
         "split/train.parquet": "sha256:f8e438bfb1fb2db74c9bb1e535bbfe6a18e938d26c0bbd271ebe726ca929e2b1",
         "validate.json": "sha256:6da201ccf3b9fdddc7d9e2087aa6e97aeb4ec97d94ccaee858e08a8216a14d61",
     },
-    "fraud": {
+    "fraud_demo": {
         "features.json": "sha256:1a79794db2829729ce778a6d04c20c41310a9d8606332dcaf75fe8ccf6b4fd56",
         "features/dev.parquet": "sha256:d9551fbdd00517e4f0a9b3d44e9576d0e7fdf4929058db56b9737fd51b48e7b8",
         "features/train.parquet": "sha256:4cd300cd6e553a68f5a0e1121d0a14e270cc652223a0a4d458b5df3a7098fa7b",
@@ -170,7 +185,7 @@ DVC_BASELINE: dict[str, dict[str, str]] = {
         "split/train_label_events.parquet": "sha256:76acb6c8e4fe959c8db0f5965d5747ebb42eeef40ee38c9a0cd4fd0fe6362473",
         "validate.json": "sha256:98e6af10310d3434771185a049827de3f2e63f9b241bcb991f37683d54bae209",
     },
-    "forecast": {
+    "forecast_demo": {
         "features.json": "sha256:1d65e61da24de949c19d35e370fca4b018b87353e62269838f0dd4f4a9a575de",
         "features/dev.parquet": "sha256:1992492329cf6a51205d2cb1418cadfaee5338da24130d66405962dc08416497",
         "features/train.parquet": "sha256:a9325960fe7b93e2f728aa2664ad053fd820be3b7d58f23724d16b2f68f0b467",
@@ -190,7 +205,7 @@ DVC_BASELINE: dict[str, dict[str, str]] = {
         "split/train.parquet": "sha256:27716c94da27a45ecc23b1e502eb1c4ee64ca21de53c14a7a63ebadf29036609",
         "validate.json": "sha256:78db7e32e91559810f76a3fc1604f70ff9112a670d58e67cb2e41430ac7b609a",
     },
-    "recommendation": {
+    "recommendation_demo": {
         "features.json": "sha256:6f76e57aea113204115ff6ba43652cf3c1a73a7aed915e28b24f655fc4cae9b7",
         "features/dev.parquet": "sha256:5b885a6f121d9f4050733ce84215610d2dad7441ae76954595c4cd452ed71590",
         "features/train.parquet": "sha256:126330df9a008b748310b034429b77198f4b32c621d7f132cf1aa74c9618b83f",
@@ -214,7 +229,7 @@ DVC_BASELINE: dict[str, dict[str, str]] = {
         "split/train.parquet": "sha256:e02d0cf8b5e63b2f2b000158bd7223b104e0364a00bfeedf2d1ba28d76e255ac",
         "validate.json": "sha256:853abd19826aece25f688c464dcfeeb4390f3a4c219dd45ad9fec2402501b1d1",
     },
-    "vision": {
+    "vision_demo": {
         "features.json": "sha256:d2e0f4374e9652730e1abe766b64e230013c55b68ea7ac8d59a192c2e4d70934",
         "features/dev.npz": "sha256:ad08421350abf2ba5451157d01f487704f8fd8074598ed7e9de62aa622826d4c",
         "features/train.npz": "sha256:ca3c1abe9b500953defe639476fc6c6748b846bfdd561ff634b3b8c74835dab2",
@@ -242,7 +257,7 @@ DVC_BASELINE: dict[str, dict[str, str]] = {
         "split/train.npz": "sha256:ca3c1abe9b500953defe639476fc6c6748b846bfdd561ff634b3b8c74835dab2",
         "validate.json": "sha256:c4dd25f0cc28dde609b3a18779320de5f862da6e29e4d2c89c25ba0e286c8ee3",
     },
-    "nlp": {
+    "nlp_demo": {
         "features.json": "sha256:24b104aee8b0cf773f8fc4201b0b0f994f92c1c31c228393d88fa8506e5644b8",
         "features/dev.parquet": "sha256:3add59ff245577b10cd1ea3ce8ca801a1f558ab21a49c65396f6160192decb75",
         "features/train.parquet": "sha256:d96189cf0c78952d381a75ffb8d25be1e3e5125c3e422a4c708c09b46037e3e9",
@@ -333,19 +348,45 @@ def frozen_clock() -> Iterator[None]:
 
 
 def _make(case: str, base: Path) -> Path:
-    from mlops_factory.testing import anomaly, forecast, fraud, nlp, recommendation, vision
+    from mlops_factory.testing import anomaly_demo as anomaly
+    from mlops_factory.testing import forecast_demo as forecast
+    from mlops_factory.testing import fraud_demo as fraud
+    from mlops_factory.testing import nlp_demo as nlp
+    from mlops_factory.testing import recommendation_demo as recommendation
+    from mlops_factory.testing import vision_demo as vision
 
     mod = {
-        "anomaly": anomaly,
-        "fraud": fraud,
-        "forecast": forecast,
-        "recommendation": recommendation,
-        "vision": vision,
-        "nlp": nlp,
+        "anomaly_demo": anomaly,
+        "fraud_demo": fraud,
+        "forecast_demo": forecast,
+        "recommendation_demo": recommendation,
+        "vision_demo": vision,
+        "nlp_demo": nlp,
     }[case]
     with frozen_clock():
         root: Path = mod.make_project(base)
     return root
+
+
+_DEMO_NAME = re.compile(
+    r"(?<![A-Za-z0-9_])(anomaly|fraud|forecast|recommendation|vision|nlp)_demo(?![A-Za-z0-9_])"
+)
+
+
+def _as_before_the_rename(node: Any) -> Any:
+    """A JSON record with the `<case>_demo` ids written as the old ids (V16, ADR-0086).
+
+    `DVC_BASELINE` is the one recorded measurement of the DVC era and cannot be regenerated; the six cases
+    were renamed afterwards. The only difference between a record of today and the recorded one that the
+    rename explains is the case id (in values and keys), so it is compared after mapping the ids back: any
+    other difference still fails, and the masked identifiers are still checked below."""
+    if isinstance(node, str):
+        return _DEMO_NAME.sub(r"\1", node)
+    if isinstance(node, list):
+        return [_as_before_the_rename(x) for x in node]
+    if isinstance(node, dict):
+        return {_as_before_the_rename(k): _as_before_the_rename(v) for k, v in node.items()}
+    return node
 
 
 def _work_digests(root: Path, case: str) -> dict[str, str]:
@@ -358,7 +399,7 @@ def _work_digests(root: Path, case: str) -> dict[str, str]:
             for f in [p] if p.is_file() else sorted(x for x in p.rglob("*") if x.is_file()):
                 rel = f.relative_to(work).as_posix()
                 out[rel] = (
-                    str(digest_json(_mask(case, rel, json.loads(f.read_text()))))
+                    str(digest_json(_mask(case, rel, _as_before_the_rename(json.loads(f.read_text())))))
                     if f.suffix == ".json"
                     else str(digest_file(f))
                 )
@@ -385,17 +426,37 @@ def _check_masked_identifiers(root: Path, case: str) -> None:
         doc = json.loads(t.read_text())
         assert doc["inputs"]["split_manifest"] == split_digest, t.parent.name
         assert doc["code_digest"] == expected_code, t.parent.name
-        assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)+-[0-9a-f]{20}", doc["trial_key"]), doc["trial_key"]
+        assert re.fullmatch(r"[a-z0-9_]+(-[a-z0-9]+)+-[0-9a-f]{20}", doc["trial_key"]), doc["trial_key"]
         listed = work / "model" / "comparison.json"
         if listed.is_file():  # fraud lists every model's key in one place: the same keys
             assert json.loads(listed.read_text())["models"][doc["model_dir"]]["trial_key"] == doc["trial_key"]
         assert doc["mlflow_run_id"] and doc["started_at"] < doc["ended_at"]
 
 
+def _check_renamed_records(root: Path, case: str) -> None:
+    """The records `RENAMED_RECORDS` excuses from the DVC comparison are still true of THIS run."""
+    work = FactoryPaths(root).work / case
+    manifests = FactoryPaths(root).data / "manifests"
+    validate = json.loads((work / "validate.json").read_text())
+    assert validate["case"] == case
+    assert set(validate["assets"]) == set(runner.case_params(case)["assets"])  # the assets the case declares
+    assert f"{case}-split" in validate["assets"]
+    for asset, got in validate["assets"].items():  # recomputed from the manifest's own file list
+        man = json.loads((manifests / f"{asset}.manifest.json").read_text())
+        assert got == digest_json(man["files"]), asset
+    for rel in RENAMED_RECORDS[case]:
+        if rel.endswith("train.json"):
+            doc = json.loads((work / rel).read_text())
+            assert doc["case"] == case
+            for kind, digest in (doc.get("contracts") or {}).items():
+                contract = load_document(root / "contracts" / "cases" / case / f"{kind}.yaml")
+                assert digest == contract.content_digest(), (rel, kind)
+
+
 def test_the_fixture_builds_are_deterministic_with_a_frozen_clock(tmp_path: Path) -> None:
     """Two builds are byte-identical in every manifest, the recommendation asset (an .xlsx) included: the
     reason the manifests, the asset digest and `split_manifest` can be checked against independent values."""
-    for case in ("recommendation", "anomaly"):
+    for case in ("recommendation_demo", "anomaly_demo"):
         a, b = _make(case, tmp_path / case / "a"), _make(case, tmp_path / case / "b")
         names = sorted(p.name for p in (FactoryPaths(a).data / "manifests").glob("*.json"))
         assert names
@@ -407,7 +468,7 @@ def test_the_fixture_builds_are_deterministic_with_a_frozen_clock(tmp_path: Path
 
 def test_the_mask_removes_exact_paths_only() -> None:
     comparison = {"models": {"a": {"trial_key": "k", "x": 1}, "b": {"trial_key": "j"}}, "trial_key": "top"}
-    assert _mask("fraud", "model/comparison.json", comparison) == {
+    assert _mask("fraud_demo", "model/comparison.json", comparison) == {
         "models": {"a": {"x": 1}, "b": {}},
         "trial_key": "top",
     }
@@ -416,18 +477,18 @@ def test_the_mask_removes_exact_paths_only() -> None:
         "keep": {"split_manifest": "nested stays"},
         "inputs": {"split_manifest": "y"},
     }
-    assert _mask("anomaly", "split.json", doc) == {
+    assert _mask("anomaly_demo", "split.json", doc) == {
         "keep": {"split_manifest": "nested stays"},
         "inputs": {"split_manifest": "y"},
     }
     train = {"trial_key": "t", "inputs": {"split_manifest": "y", "dev": "d"}, "resources": {"a": 1}, "m": 1}
-    assert _mask("anomaly", "model/xgb/train.json", train) == {"inputs": {"dev": "d"}, "m": 1}
-    assert _mask("recommendation", "model/svd-32/train.json", train) == {"inputs": {"dev": "d"}, "m": 1}
+    assert _mask("anomaly_demo", "model/xgb/train.json", train) == {"inputs": {"dev": "d"}, "m": 1}
+    assert _mask("recommendation_demo", "model/svd-32/train.json", train) == {"inputs": {"dev": "d"}, "m": 1}
     vdoc = {"assets": {"online-retail": "d", "other": "e"}}
-    assert _mask("recommendation", "validate.json", vdoc) == {"assets": {"other": "e"}}
-    assert _mask("anomaly", "validate.json", vdoc) == vdoc  # the asset is masked for its own case only
+    assert _mask("recommendation_demo", "validate.json", vdoc) == {"assets": {"other": "e"}}
+    assert _mask("anomaly_demo", "validate.json", vdoc) == vdoc  # the asset is masked for its own case only
     assert train["trial_key"] == "t"  # the input is not modified
-    assert _mask("anomaly", "features.json", {"trial_key": "t"}) == {
+    assert _mask("anomaly_demo", "features.json", {"trial_key": "t"}) == {
         "trial_key": "t"
     }  # other files: untouched
 
@@ -448,27 +509,30 @@ def test_s1_temporal_stage_outputs_have_the_digests_dvc_produced(case: str, tmp_
         "only_temporal": sorted(set(got) - set(want)),
         "only_dvc": sorted(set(want) - set(got)),
     }
-    differing = sorted(f for f in want if got[f] != want[f])
+    renamed = RENAMED_RECORDS[case]
+    assert set(renamed) <= set(want), case  # a record that is not there cannot be excused
+    differing = sorted(f for f in want if f not in renamed and got[f] != want[f])
     assert differing == [], f"{case}: outputs differ from DVC's: {differing}"
     assert sum(1 for f in want if not f.endswith(".json")) >= 5  # the check covers real model/data files
     _check_masked_identifiers(root, case)
+    _check_renamed_records(root, case)
 
 
 @pytest.mark.slow
 @pytest.mark.timeout(900)
 def test_s1_a_second_run_is_all_cache_hits_and_trains_nothing(tmp_path: Path) -> None:
     _need_temporal()
-    root = _make("anomaly", tmp_path)
-    first = runner.run(root, "anomaly")
+    root = _make("anomaly_demo", tmp_path)
+    first = runner.run(root, "anomaly_demo")
     assert first["exit_code"] == 0 and first["training_runs"] == 1, first["stderr_tail"]
-    before = _work_digests(root, "anomaly")
-    second = runner.run(root, "anomaly")
+    before = _work_digests(root, "anomaly_demo")
+    second = runner.run(root, "anomaly_demo")
     assert second["exit_code"] == 0, second["stderr_tail"]
     assert second["stale_before"] == [] and second["ran"] == [] and second["cache_hits"] == STAGES
     assert second["training_runs"] == 0  # a cache hit is never reported as a new training
     assert second["workflow_id"] == first["workflow_id"] and second["run_id"] != first["run_id"]
     assert second["disposition"] == "revalidated"
-    assert _work_digests(root, "anomaly") == before
+    assert _work_digests(root, "anomaly_demo") == before
 
 
 @pytest.mark.slow
@@ -481,11 +545,11 @@ def test_s1_deleted_outputs_are_rebuilt_not_reported_from_an_old_run(tmp_path: P
     directory holds `train.json` (run id, times), so its digest moves and `predict_dev` follows; the rebuilt
     model files are byte-identical."""
     _need_temporal()
-    root = _make("anomaly", tmp_path)
-    assert runner.run(root, "anomaly")["exit_code"] == 0
-    before = _work_digests(root, "anomaly")
-    shutil.rmtree(FactoryPaths(root).work / "anomaly" / "model")
-    again = runner.run(root, "anomaly")
+    root = _make("anomaly_demo", tmp_path)
+    assert runner.run(root, "anomaly_demo")["exit_code"] == 0
+    before = _work_digests(root, "anomaly_demo")
+    shutil.rmtree(FactoryPaths(root).work / "anomaly_demo" / "model")
+    again = runner.run(root, "anomaly_demo")
     assert again["exit_code"] == 0, again["stderr_tail"]
     assert again["ran"] == ["train", "predict_dev"] and again["cache_hits"] == [
         "validate",
@@ -493,7 +557,7 @@ def test_s1_deleted_outputs_are_rebuilt_not_reported_from_an_old_run(tmp_path: P
         "features",
     ]
     assert again["training_runs"] == 1  # the model was rebuilt: that IS a new training
-    after = _work_digests(root, "anomaly")
+    after = _work_digests(root, "anomaly_demo")
     # the rebuilt model, features and predictions are byte-identical (a JSON record may differ: the adapter
     # finds the earlier MLflow run of the same inputs and says so)
     byte_files = [f for f in before if not f.endswith(".json")]
@@ -545,7 +609,7 @@ def _fixture_project(tmp_path: Path) -> Path:
         root,
         "fixture",
         {"assets": ["fixture-split"], "features": FEATS, "train": {"scale": 1.0}, "device": "cpu"},
-        contract_case="anomaly",
+        contract_case="anomaly_demo",
     )
     del pd, DataManifest, FileEntry, SourceRef
     return root
@@ -649,12 +713,12 @@ def test_s1_an_adapter_code_change_re_runs_the_stages_that_import_it(tmp_path: P
     validate, split and features, both for `threshold.py` (a `train` dependency only; the model directory then
     changes, so `predict_dev` follows) and for `iforest.py` (a dependency of both)."""
     _need_temporal()
-    root = _make("anomaly", tmp_path)
-    assert runner.run(root, "anomaly")["exit_code"] == 0
+    root = _make("anomaly_demo", tmp_path)
+    assert runner.run(root, "anomaly_demo")["exit_code"] == 0
     for rel in ("threshold.py", "iforest.py"):
-        with (root / "src/mlops_factory/cases/anomaly" / rel).open("a") as fh:
+        with (root / "src/mlops_factory/cases/anomaly_demo" / rel).open("a") as fh:
             fh.write("\n# J04 edit\n")
-        again = runner.run(root, "anomaly")
+        again = runner.run(root, "anomaly_demo")
         assert again["exit_code"] == 0, again["stderr_tail"]
         assert again["ran"] == ["train", "predict_dev"], (rel, again["ran"])
         assert again["cache_hits"] == ["validate", "split", "features"], rel
@@ -691,10 +755,10 @@ from pathlib import Path
 base = Path(sys.argv[1])
 os.environ.update({"FACTORY_NO_NETWORK": "1"})
 os.environ.pop("FACTORY_PROFILE", None)
-from mlops_factory.testing import fraud as fx
+from mlops_factory.testing import fraud_demo as fx
 from mlops_factory.pipelines import runner
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.cases.fraud.candidate import freeze_candidate
+from mlops_factory.cases.fraud_demo.candidate import freeze_candidate
 from mlops_factory.lineage import freeze as fr
 from mlops_factory.lineage.docs import DocStore
 from mlops_factory.lineage.freeze import FreezeRefused, verify_candidate, verify_candidate_any
@@ -703,12 +767,12 @@ from mlops_factory.orchestration.ledger import open_readonly, workflow_events
 out = {}
 root = fx.make_project(base, boosters=True)
 paths = FactoryPaths(root)
-rec = runner.run(root, "fraud")
+rec = runner.run(root, "fraud_demo")
 out["run"] = {k: rec[k] for k in ("exit_code", "state", "ran", "cache_hits", "workflow_id", "run_id", "stage_cache_keys", "training_runs")}
 out["run"]["stderr_tail"] = rec["stderr_tail"]
 assert rec["exit_code"] == 0, rec["stderr_tail"]
 
-prov = fr.pipeline_provenance(root, "fraud")
+prov = fr.pipeline_provenance(root, "fraud_demo")
 out["prov"] = prov.model_dump(mode="json")
 store = fx.local_store(root)
 
@@ -747,7 +811,7 @@ out["events"] = [
 lock = root / "uv.lock"
 lock.write_text(lock.read_text() + "\n# moved on\n")
 try:
-    fr.pipeline_provenance(root, "fraud")
+    fr.pipeline_provenance(root, "fraud_demo")
     out["moved_on"] = "no refusal"
 except FreezeRefused as exc:
     out["moved_on"] = exc.reason
@@ -789,7 +853,7 @@ def test_s2_a_candidate_from_a_temporal_run_is_v2_with_workflow_id_and_stage_cac
     run, prov = s2["run"], s2["prov"]
     assert run["state"] == "succeeded" and run["ran"] == STAGES and run["training_runs"] == 1
     assert prov["engine"] == "temporal" and prov["workflow_id"] == run["workflow_id"]
-    assert run["workflow_id"].startswith("pipeline-fraud-")
+    assert run["workflow_id"].startswith("pipeline-fraud_demo-")
     assert sorted(prov["stage_cache_keys"]) == sorted(STAGES)
     assert all(k.startswith("sha256:") for k in prov["stage_cache_keys"].values())
     assert prov["code_digest"].startswith("sha256:")
@@ -839,12 +903,12 @@ def test_s2_provenance_is_refused_without_a_run(tmp_path: Path) -> None:
 
     root = tmp_path / "proj"
     FactoryPaths(root).ensure()
-    runner.render(root, "nlp")
+    runner.render(root, "nlp_demo")
     with pytest.raises(FreezeRefused) as e1:
-        pipeline_provenance(root, "nlp")  # no params-matching records at all
+        pipeline_provenance(root, "nlp_demo")  # no params-matching records at all
     assert e1.value.reason == "provenance_missing"
     with pytest.raises(FreezeRefused) as e2:
-        pipeline_provenance(tmp_path / "empty", "nlp")  # no pipeline at all
+        pipeline_provenance(tmp_path / "empty", "nlp_demo")  # no pipeline at all
     assert e2.value.reason == "provenance_missing"
 
 

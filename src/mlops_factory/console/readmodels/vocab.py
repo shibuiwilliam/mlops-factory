@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.layout import DATA_CARDS_DIR, REPORT_CARDS_DIR
 
 TEXT_MARKER = re.compile(r"text-sha256:[0-9a-f]{16}")
@@ -273,12 +273,12 @@ NOTE_TEMPLATES: tuple[tuple[re.Pattern[str], str], ...] = (
 # `experiment.v2`, baseline first). The vocabulary of the `model` query; a test compares it with the
 # contracts, with `cases.<case>.MODELS` and with the candidates' `model_id`.
 CASE_MODELS: dict[str, tuple[str, ...]] = {
-    "anomaly": ("robust-distance", "iforest"),
-    "fraud": ("amount-rule", "logreg-weighted", "hgb-weighted", "xgboost", "lightgbm"),
-    "forecast": ("seasonal-naive", "hgb-lag", "xgboost", "lightgbm"),
-    "recommendation": ("popularity", "item-cosine", "svd-32"),
-    "vision": ("linear-pixels", "small-cnn", "mobilenetv3-transfer"),
-    "nlp": ("tfidf-logreg", "minilm-logreg"),
+    "anomaly_demo": ("robust-distance", "iforest"),
+    "fraud_demo": ("amount-rule", "logreg-weighted", "hgb-weighted", "xgboost", "lightgbm"),
+    "forecast_demo": ("seasonal-naive", "hgb-lag", "xgboost", "lightgbm"),
+    "recommendation_demo": ("popularity", "item-cosine", "svd-32"),
+    "vision_demo": ("linear-pixels", "small-cnn", "mobilenetv3-transfer"),
+    "nlp_demo": ("tfidf-logreg", "minilm-logreg"),
 }
 ALL_MODELS: tuple[str, ...] = tuple(dict.fromkeys(m for models in CASE_MODELS.values() for m in models))
 assert tuple(CASE_MODELS) == tuple(CASES), "CASE_MODELS must list the factory's cases in order"

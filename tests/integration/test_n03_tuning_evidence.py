@@ -41,7 +41,7 @@ from mlops_factory.loops.experiment.controller import ExperimentConfig, Experime
 from mlops_factory.loops.experiment.proposers import DeterministicProposer
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines.runner import case_params, render
-from mlops_factory.testing import anomaly as ta
+from mlops_factory.testing import anomaly_demo as ta
 from mlops_factory.tuning import report as rpt
 from mlops_factory.tuning import result as result_mod
 from mlops_factory.tuning.space import build_space
@@ -73,7 +73,7 @@ def quality(params: dict[str, Any]) -> float:
 class Trainer:
     def __init__(self, root: Path, *, flat: bool = False) -> None:
         self.flat = flat
-        dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly" / "dev.parquet")
+        dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly_demo" / "dev.parquet")
         self.ids = dev["row_id"].astype(str).to_numpy()
         self.y = dev["Machine failure"].to_numpy(float)
 
@@ -128,9 +128,9 @@ def base(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def project(base_root: Path, dst: Path, *, iforest: dict[str, Any] | None = WEAK) -> Path:
     shutil.copytree(base_root, dst, symlinks=True)
     if iforest is not None:
-        p = case_params("anomaly")
+        p = case_params("anomaly_demo")
         p["train"]["iforest"] = dict(iforest)
-        render(dst, "anomaly", p)
+        render(dst, "anomaly_demo", p)
     return dst
 
 
@@ -138,7 +138,7 @@ def search(root: Path, request: str, *, flat: bool = False) -> dict[str, Any]:
     """A search loop. `flat`: every trial predicts exactly what the incumbent does (none is adopted); that
     loop runs under the standard profile with a large per-range count, so the stall of three ends it."""
     cfg = ExperimentConfig(
-        case="anomaly",
+        case="anomaly_demo",
         request=request,
         profile="standard" if flat else "lite",
         tuning=True,
@@ -156,8 +156,8 @@ class Run:
     def __init__(self, root: Path, out: dict[str, Any]) -> None:
         self.root, self.out, self.loop = root, out, out["loop"]
         self.paths = FactoryPaths(root)
-        d = REPO / "contracts" / "cases" / "anomaly"
-        exp = load_document(root / "contracts" / "cases" / "anomaly" / "experiment.v2.yaml")
+        d = REPO / "contracts" / "cases" / "anomaly_demo"
+        exp = load_document(root / "contracts" / "cases" / "anomaly_demo" / "experiment.v2.yaml")
         ev, data = load_document(d / "evaluation.yaml"), load_document(d / "data.yaml")
         assert isinstance(exp, ExperimentContractV2)
         assert isinstance(ev, EvaluationContract) and isinstance(data, DataContract)
@@ -182,7 +182,7 @@ def real(base: Path, tmp_path_factory: pytest.TempPathFactory) -> Run:
 
 
 def independent_ap(root: Path, outputs: dict[str, Any]) -> float:
-    dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly" / "dev.parquet")
+    dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly_demo" / "dev.parquet")
     dev = dev.assign(row_id=dev["row_id"].astype(str)).sort_values("row_id")
     stored = outputs["predictions"]
     file = FactoryPaths(root).factory / stored["ref"]
@@ -229,7 +229,7 @@ def test_report_of_a_real_search_equals_the_ledger_and_the_independent_values(re
     )
     assert r.provenance.study_cap == 3 and r.provenance.profile == "lite"
     assert r.provenance.experiment_contract_v2 == digest_file(
-        real.root / "contracts" / "cases" / "anomaly" / "experiment.v2.yaml"
+        real.root / "contracts" / "cases" / "anomaly_demo" / "experiment.v2.yaml"
     )
     assert r.provenance.space_digests == [real.of("range_admitted")[0]["space_digest"]]
     # the chain and the selection: the controller's adopted-incumbent chain, ending at the frozen candidate
@@ -264,7 +264,7 @@ def test_report_of_a_real_search_equals_the_ledger_and_the_independent_values(re
 
 
 def test_the_report_carries_no_row_text_label_or_prediction_payload(real: Run) -> None:
-    dev = pd.read_parquet(real.paths.data / "splits" / "anomaly" / "dev.parquet")
+    dev = pd.read_parquet(real.paths.data / "splits" / "anomaly_demo" / "dev.parquet")
     text = json.dumps(real.report.model_dump(mode="json")) + rpt.render_text(real.report)
     ids = dev["row_id"].astype(str).tolist()[:200]
     assert not [i for i in ids if len(i) > 4 and i in text]
@@ -299,7 +299,7 @@ def test_a_fresh_study_given_the_recorded_history_asks_the_same_points(real: Run
     recs = [TrialRecord.model_validate(e["record"]) for e in real.of("tuning_trial")]
     admitted = real.of("range_admitted")[0]
     space = build_space(
-        "anomaly",
+        "anomaly_demo",
         "iforest",
         real.exp,
         forbidden_columns=real.data.forbidden_features,
@@ -325,7 +325,7 @@ def test_a_fresh_study_given_the_recorded_history_asks_the_same_points(real: Run
             study.tell(
                 a.number,
                 result_mod._mint(
-                    case="anomaly",
+                    case="anomaly_demo",
                     metric=study.metric,
                     direction=study.direction,
                     value=rec.value,
@@ -338,7 +338,7 @@ def test_a_fresh_study_given_the_recorded_history_asks_the_same_points(real: Run
         assert asked == [r.params for r in recs]  # the recorded points, re-asked from a fresh database
         assert study.study_id == recs[0].tuning.study_id  # the same study name: contract, space and request
         assert [r.params for r in study.trial_records()] == asked
-    assert pickle_free(fresh.factory / "tuning" / "anomaly.db")
+    assert pickle_free(fresh.factory / "tuning" / "anomaly_demo.db")
     assert not [p for p in fresh.factory.rglob("*") if p.suffix in (".pkl", ".pickle", ".joblib")]
     # the in-memory replay of the report says the same
     assert real.report.reproduction is not None and real.report.reproduction.status == "match"
@@ -552,7 +552,7 @@ def test_every_point_is_accounted_for_once_when_trials_fail_or_are_cancelled(
                 return workspace.TrialRun(1, 0.1, 0.0, failure_class="implementation_bug")
             return super().__call__(ws, case, **kw)
 
-    cfg = ExperimentConfig(case="anomaly", request="req-flaky", profile="lite", tuning=True)
+    cfg = ExperimentConfig(case="anomaly_demo", request="req-flaky", profile="lite", tuning=True)
     out = ExperimentLoop(root, cfg, DeterministicProposer(), runner=Flaky(root)).run()
     run = Run(root, out)
     r = run.report
@@ -569,7 +569,7 @@ def test_every_point_is_accounted_for_once_when_trials_fail_or_are_cancelled(
 def test_the_study_check_reports_a_missing_study_instead_of_failing(real: Run, tmp_path: Path) -> None:
     root = tmp_path / "no-study"
     shutil.copytree(real.root, root, symlinks=True)
-    (FactoryPaths(root).factory / "tuning" / "anomaly.db").unlink()
+    (FactoryPaths(root).factory / "tuning" / "anomaly_demo.db").unlink()
     with Ledger(FactoryPaths(root).control_db) as led:
         r = rpt.report_for_loop(
             FactoryPaths(root), led, real.loop, study=True, reproduce_it=True, seeds=real.exp.seeds
@@ -652,7 +652,7 @@ def test_a_corrupt_study_database_is_reported_as_refused_and_not_as_missing(
 ) -> None:
     root = tmp_path / "corrupt-study"
     shutil.copytree(real.root, root, symlinks=True)
-    db = FactoryPaths(root).factory / "tuning" / "anomaly.db"
+    db = FactoryPaths(root).factory / "tuning" / "anomaly_demo.db"
     db.write_bytes(b"not a database at all" * 50)
     with Ledger(FactoryPaths(root).control_db) as led:
         r = rpt.report_for_loop(FactoryPaths(root), led, real.loop, study=True)

@@ -26,7 +26,7 @@ from .replay import Scenario
 from .summaries import anomaly_frame
 from .world import CaseWorld, Scorer, label_rule, timeless_scenario
 
-CASE = "anomaly"
+CASE = "anomaly_demo"
 CALIBRATION_OFFSET_K = 3.0
 TORQUE_UNIT_FACTOR = 100.0  # N*m -> N*cm
 TYPE_MIX = {"L": 0.1, "M": 0.2, "H": 0.7}
@@ -41,7 +41,7 @@ def _split(paths: FactoryPaths, name: str) -> pd.DataFrame:
 
 
 def _records(frame: pd.DataFrame) -> list[dict[str, object]]:
-    from mlops_factory.cases.anomaly import features as ft
+    from mlops_factory.cases.anomaly_demo import features as ft
 
     return [
         {c: (str(v) if c == ft.TYPE_COLUMN else float(v)) for c, v in row.items()}
@@ -50,7 +50,7 @@ def _records(frame: pd.DataFrame) -> list[dict[str, object]]:
 
 
 def _frame(rows: pd.DataFrame, scorer: Scorer, *, ids: bool) -> Frame:
-    from mlops_factory.cases.anomaly import features as ft
+    from mlops_factory.cases.anomaly_demo import features as ft
 
     records = _records(rows)
     outputs = scorer(records)

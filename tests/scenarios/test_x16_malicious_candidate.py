@@ -35,7 +35,7 @@ from fastapi.testclient import TestClient
 from mlops_factory.approval.app import create_app
 from mlops_factory.approval.permits import PermitDesk
 from mlops_factory.approval.tokens import load_token_hashes, register_actor
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.contracts.base import Role
 from mlops_factory.contracts.contracts import DataContract
 from mlops_factory.contracts.registry import load_document
@@ -57,9 +57,9 @@ from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.policy.decide import load_policy
 from mlops_factory.serving.loader import LoadedCandidate, load_predictor
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
-CASE = "anomaly"
+CASE = "anomaly_demo"
 REPO = Path(__file__).resolve().parents[2]
 PICKLE_STREAM = b"\x80\x04\x95\x05\x00\x00\x00\x00\x00\x00\x00\x8c\x01x\x94."  # never unpickled
 

@@ -857,7 +857,7 @@ def test_worker_main_serves_only_with_prediction_records(
     _project(tmp_path)
     monkeypatch.setenv("FACTORY_PROJECT_ROOT", str(tmp_path))
     p = Counting(C1)
-    manifest = SimpleNamespace(case="anomaly", run=SimpleNamespace(mlflow_model_version=1))
+    manifest = SimpleNamespace(case="anomaly_demo", run=SimpleNamespace(mlflow_model_version=1))
     loaded = LoadedCandidate(C1, BUNDLE, tmp_path, manifest, p, False)  # type: ignore[arg-type]
     monkeypatch.setattr(worker_mod, "load_predictor", lambda paths, digest, warmup: loaded)
     served: list[dict[str, Any]] = []
@@ -993,7 +993,7 @@ def test_summary_uses_only_declared_fields_with_a_permissive_predictor(tmp_path:
     )
 
     # the declared fields come from the verified bundle's input schema (both forms in use)
-    from mlops_factory.cases.anomaly.predictor import INPUT_SCHEMA as ANOMALY_INPUT
+    from mlops_factory.cases.anomaly_demo.predictor import INPUT_SCHEMA as ANOMALY_INPUT
     from mlops_factory.lineage.toy import INPUT_SCHEMA as TOY_INPUT
 
     assert declared_numeric_fields(ANOMALY_INPUT) == tuple(

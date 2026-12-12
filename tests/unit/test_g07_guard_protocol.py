@@ -86,7 +86,7 @@ CORPUS: list[tuple[str, str, str, dict[str, Any]]] = [
     ("edit-source-l", "l", "Edit", {"file_path": "src/mlops_factory/x.py"}),
     ("write-test-l", "l", "Write", {"file_path": "tests/unit/test_x.py"}),
     ("edit-docs-l", "l", "Edit", {"file_path": "docs/notes.md"}),
-    ("edit-contract-lc", "lc", "Edit", {"file_path": "contracts/cases/anomaly/evaluation.yaml"}),
+    ("edit-contract-lc", "lc", "Edit", {"file_path": "contracts/cases/anomaly_demo/evaluation.yaml"}),
     ("write-memory-l", "l", "Write", {"file_path": "<home>/.claude/projects/x/memory/m.md"}),
     ("write-scratch-l", "l", "Write", {"file_path": "<scratch>/b.py"}),
     ("write-factory-l", "l", "Write", {"file_path": ".factory/runtime/active_task.json"}),
@@ -196,7 +196,7 @@ EXPECTED: dict[str, tuple[str, str | None]] = {
     "edit-source-l": ("allow", None),
     "write-test-l": ("allow", None),
     "edit-docs-l": ("deny", "[factory] path not in task U01 allowed_paths: docs/notes.md"),
-    "edit-contract-lc": ("deny", "[factory] protected path: contracts/cases/anomaly/evaluation.yaml"),
+    "edit-contract-lc": ("deny", "[factory] protected path: contracts/cases/anomaly_demo/evaluation.yaml"),
     "write-memory-l": ("deny", "[factory] write outside the project: <home>/.claude/projects/x/memory/m.md"),
     "write-scratch-l": ("allow", None),
     "write-factory-l": (
@@ -267,12 +267,12 @@ def _setup(tmp_path: Path, mode: str) -> Path:
     (root / ".factory" / "runtime").mkdir(parents=True)
     (root / "pyproject.toml").write_text(MARKER)
     (root / "link").symlink_to(tmp_path)  # a link out of the project
-    for rel in ("contracts/policy/operations.yaml", "contracts/cases/anomaly/autonomy.yaml"):
+    for rel in ("contracts/policy/operations.yaml", "contracts/cases/anomaly_demo/autonomy.yaml"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text((PROJECT / rel).read_text())
     if mode in ("l", "lc"):
         allowed = ["src/**", "tests/**"] + (["contracts/**"] if mode == "lc" else [])
-        data = {"task_id": "U01", "mode": "loop", "case": "anomaly", "allowed_paths": allowed}
+        data = {"task_id": "U01", "mode": "loop", "case": "anomaly_demo", "allowed_paths": allowed}
         (root / ".factory/runtime/active_task.json").write_text(json.dumps(data))
     return root
 

@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from mlops_factory.caseids import CaseTable
+
 
 class LimitsMissing(ValueError):
     """The report would omit a mandatory limit; it is not rendered."""
@@ -70,14 +72,16 @@ LIMIT_IDS: tuple[str, ...] = tuple(x.id for x in MANDATORY_LIMITS)
 _BY_ID = {x.id: x for x in MANDATORY_LIMITS}
 
 # cards state the limits that bear on the case; the report states all of them
-CASE_LIMIT_IDS: dict[str, tuple[str, ...]] = {
-    "anomaly": ("public_holdout",),
-    "fraud": ("synthetic_transactions", "no_guarantee_fraud"),
-    "forecast": ("public_holdout",),
-    "recommendation": ("public_holdout", "synthetic_ab", "no_guarantee_ctr"),
-    "vision": ("public_holdout",),
-    "nlp": ("public_holdout",),
+_CASE_LIMIT_IDS_ROWS: dict[str, tuple[str, ...]] = {
+    "anomaly_demo": ("public_holdout",),
+    "fraud_demo": ("synthetic_transactions", "no_guarantee_fraud"),
+    "forecast_demo": ("public_holdout",),
+    "recommendation_demo": ("public_holdout", "synthetic_ab", "no_guarantee_ctr"),
+    "vision_demo": ("public_holdout",),
+    "nlp_demo": ("public_holdout",),
 }
+# the other name of a built-in case answers too (V16, `caseids.CaseTable`)
+CASE_LIMIT_IDS: dict[str, tuple[str, ...]] = CaseTable(_CASE_LIMIT_IDS_ROWS)
 COMMON_CARD_LIMIT_IDS = (
     "unverified_hardware",
     "native_isolation",

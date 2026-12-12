@@ -79,7 +79,7 @@ import pyarrow.parquet as pq
 from pydantic import ValidationError
 
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_file, digest_json, is_digest
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.control.crash import crash_point
 from mlops_factory.interfaces.batch import BatchRequest, BatchResult, BatchState
 from mlops_factory.interfaces.predictor import LOADERS, InvalidInput, Predictor, PredictorLoadError

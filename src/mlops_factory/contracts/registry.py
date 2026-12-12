@@ -141,6 +141,19 @@ def model_for(version: str) -> type[FactoryModel] | None:
 MIGRATIONS: dict[str, tuple[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {}
 
 
+DEMO_MODULE = "mlops_factory.contracts.demo_contracts"
+
+
+def _is_demo_version_of(model: type[FactoryModel], expect: type[FactoryModel]) -> bool:
+    """True when `model` is the version of the contract `expect` that takes the `<case>_demo` ids (V16).
+
+    `expect=EvaluationContract` reads "the evaluation contract of a case": the file of an old id is the v1
+    document, the file of a `<case>_demo` id the v2 document (`demo_contracts`, a subclass with the same
+    fields and values). Only a model of that module qualifies, and only through its direct parent, so the
+    other versions (the M7 experiment v2 is not the parent of experiment v3) are still told apart."""
+    return model.__module__ == DEMO_MODULE and expect in model.__bases__
+
+
 def parse_document(data: Any, *, expect: type[FactoryModel] | None = None) -> FactoryModel:
     if not isinstance(data, Mapping):
         raise DocumentError("document must be a mapping")
@@ -153,7 +166,7 @@ def parse_document(data: Any, *, expect: type[FactoryModel] | None = None) -> Fa
     model = model_for(version)
     if model is None:
         raise DocumentError(f"unknown schema_version {version!r}")
-    if expect is not None and model is not expect:
+    if expect is not None and model is not expect and not _is_demo_version_of(model, expect):
         raise DocumentError(f"expected {expect.__name__}, got {model.__name__}")
     try:
         doc = model.model_validate(data)
@@ -233,12 +246,28 @@ def parse_trial(data: Any) -> TrialSpec | TrialSpecV2:
     return doc
 
 
+def _experiment_models() -> tuple[type[FactoryModel], ...]:
+    """The four versions of the experiment contract: v1 and v2 (old ids), v3 and v4 (`<case>_demo` ids)."""
+    return (
+        ExperimentContract,
+        ExperimentContractV2,
+        _lazy("factory.contract.experiment/v3"),
+        _lazy("factory.contract.experiment/v4"),
+    )
+
+
+def _lazy(version: str) -> type[FactoryModel]:
+    model = model_for(version)
+    assert model is not None
+    return model
+
+
 def parse_experiment_contract(
     data: Any, evaluation: EvaluationContract | None = None
 ) -> ExperimentContract | ExperimentContractV2:
     """An experiment contract of either version. A v2 document is also checked against the case's
     evaluation contract when one is given: the tuning objective is its primary metric and direction."""
-    doc = _parse_either(data, ExperimentContract, ExperimentContractV2, "experiment contract")
+    doc = _parse_versions(data, _experiment_models(), "experiment contract")
     assert isinstance(doc, ExperimentContract | ExperimentContractV2)
     if isinstance(doc, ExperimentContractV2):
         problems = tuning_problems(doc, evaluation)

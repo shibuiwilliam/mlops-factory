@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from mlops_factory.canonical import canonical_bytes, digest_bytes
-from mlops_factory.contracts.base import CaseId, Digest, FactoryModel, Identifier
+from mlops_factory.contracts.base import Digest, FactoryModel, Identifier, RecordCaseId
 from mlops_factory.contracts.manifests import Scalar
 from mlops_factory.paths import FactoryPaths
 
@@ -269,7 +269,7 @@ class ReproductionResult(FactoryModel):
 
 class SearchReport(FactoryModel):
     schema_version: Literal["factory.tuning.search_report/v1"] = SCHEMA
-    case: CaseId
+    case: RecordCaseId
     request: Identifier
     loop: Identifier
     loop_state: str
@@ -584,11 +584,7 @@ def acceptance_use(led: Ledger, view: ExpView) -> AcceptanceUse:
     used, _unknown = Budget(led).usage(f"request:{view.request}")
     intake = Intake(led)
     records = intake.records(request_id=view.request)
-    holdouts = led.conn.execute(
-        "SELECT holdout, COUNT(*) AS n FROM evaluation_intake WHERE case_id=? GROUP BY holdout"
-        " ORDER BY holdout",
-        (view.case,),
-    ).fetchall()
+    holdout_uses = store.holdout_uses(led, view.case)  # both names of the case: a holdout keeps its identity
     evs = store.events(led, view.loop_id)
     start, stop = (evs[0]["ts"], evs[-1]["ts"]) if evs else ("", "")
     during = sum(1 for r in records if start <= r.admitted_at <= stop)
@@ -597,7 +593,7 @@ def acceptance_use(led: Ledger, view: ExpView) -> AcceptanceUse:
         loops_on_this_dev_split=len(store.loops_for(led, view.request)),
         request_evaluations=len(records),
         request_cap=REQUEST_CAP,
-        holdout_uses={str(r["holdout"]): int(r["n"]) for r in holdouts},
+        holdout_uses=holdout_uses,
         holdout_cap=HOLDOUT_CAP,
         evaluations_admitted_during_loop=during,
         candidates_evaluated=[r.candidate for r in records if _digest(r.candidate)],

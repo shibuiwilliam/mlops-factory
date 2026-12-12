@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 
 from ..schemas import ConsoleResponse
 from .models import CaseName, Header, Measure, Paged, SourceId

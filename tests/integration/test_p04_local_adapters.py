@@ -130,7 +130,7 @@ def _project(root: Path, server: str, files: dict[str, list[dict[str, Any]]]) ->
     (root / "assets").mkdir(parents=True)
     datasets = {
         asset: {
-            "case": "anomaly",
+            "case": "anomaly_demo",
             "publisher": "test",
             "license": "CC0-1.0",
             "page": "http://test",
@@ -317,7 +317,7 @@ def _sources(base: Path) -> dict[str, Path]:
 
 def test_p04_s2_object_put_verify_materialize_equal_todays_store(tmp_path: Path) -> None:
     files = _sources(tmp_path / "src")
-    meta: dict[str, JsonValue] = {"kind": "candidate", "case": "fraud", "n": 3}
+    meta: dict[str, JsonValue] = {"kind": "candidate", "case": "fraud_demo", "n": 3}
     today, through = FactoryPaths(tmp_path / "today"), FactoryPaths(tmp_path / "through")
     port = composition.object_store(through)
     want = objects.put(today.objects, files, meta=meta)
@@ -421,7 +421,7 @@ def _factory_fetch(*args: str) -> tuple[int, str, str]:
 
     from mlops_factory.cli.main import app
 
-    result = CliRunner().invoke(app, ["fetch", "--case", "anomaly", *args])
+    result = CliRunner().invoke(app, ["fetch", "--case", "anomaly_demo", *args])
     return result.exit_code, result.stdout, result.stderr
 
 

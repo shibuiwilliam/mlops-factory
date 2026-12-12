@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from mlops_factory.caseids import CaseTable
 from mlops_factory.contracts.contracts import (
     DataContract,
     EvaluationContract,
@@ -110,13 +111,13 @@ class Tunable:
         return out
 
 
-TUNABLES: dict[str, tuple[Tunable, ...]] = {
-    "anomaly": (
+_TUNABLES_ROWS: dict[str, tuple[Tunable, ...]] = {
+    "anomaly_demo": (
         Tunable("train.iforest.n_estimators", "iforest", A_IFOREST, "int", 10, 1000),
         Tunable("train.iforest.max_samples", "iforest", A_IFOREST, "int", 16, 4096),
         Tunable("train.iforest.max_features", "iforest", A_IFOREST, "float", 0.1, 1.0),
     ),
-    "forecast": (
+    "forecast_demo": (
         Tunable("train.hgb.max_iter", "hgb", F_HGB, "int", 5, 2000),
         Tunable("train.hgb.learning_rate", "hgb", F_HGB, "float", 0.001, 1.0),
         Tunable("train.hgb.max_leaf_nodes", "hgb", F_HGB, "int", 2, 255),
@@ -126,7 +127,7 @@ TUNABLES: dict[str, tuple[Tunable, ...]] = {
             "train.hgb.loss", "hgb", F_HGB, "choice", choices=("squared_error", "absolute_error", "poisson")
         ),
     ),
-    "fraud": (
+    "fraud_demo": (
         Tunable("train.hgb.class_weight", "hgb", FR_CLASS_WEIGHT, "choice", choices=("balanced",)),
         Tunable("train.logreg.class_weight", "logreg", FR_CLASS_WEIGHT, "choice", choices=("balanced",)),
         # M02: the boosters' class weight (`scale_pos_weight` = n_neg / n_pos). Their hyperparameters
@@ -136,13 +137,13 @@ TUNABLES: dict[str, tuple[Tunable, ...]] = {
         Tunable("train.xgboost.class_weight", "xgboost", FR_CLASS_WEIGHT, "choice", choices=("balanced",)),
         Tunable("train.lightgbm.class_weight", "lightgbm", FR_CLASS_WEIGHT, "choice", choices=("balanced",)),
     ),
-    "recommendation": (
+    "recommendation_demo": (
         Tunable("train.item_cosine.neighbors", "item-cosine", R_NEIGHBORS, "int", 1, 500),
         Tunable("train.svd.n_components", "svd-32", R_NEIGHBORS, "int", 2, 256),
         Tunable("train.svd.n_iter", "svd-32", R_NEIGHBORS, "int", 1, 20),
         Tunable("train.repeat_weight", "item-cosine", R_REPEAT, "choice", choices=("log1p_invoices",)),
     ),
-    "vision": (
+    "vision_demo": (
         Tunable("train.cnn.epochs", "cnn", V_CNN, "int", 1, 10),
         Tunable("train.cnn.batch_size", "cnn", V_CNN, "int", 8, 256),
         Tunable("train.cnn.lr", "cnn", V_CNN, "float", 1e-5, 0.1),
@@ -151,7 +152,7 @@ TUNABLES: dict[str, tuple[Tunable, ...]] = {
         Tunable("train.mobilenet.lr", "mobilenet", V_HEAD, "float", 1e-5, 0.1),
         Tunable("train.mobilenet.weight_decay", "mobilenet", V_HEAD, "float", 0.0, 0.1),
     ),
-    "nlp": (
+    "nlp_demo": (
         Tunable("train.tfidf.ngram_max", "tfidf", N_TFIDF, "int", 1, 3),
         Tunable("train.tfidf.min_groups", "tfidf", N_TFIDF, "int", 1, 1000),
         Tunable("train.tfidf.C", "tfidf", N_REG, "float", 1e-4, 1e4),
@@ -159,6 +160,8 @@ TUNABLES: dict[str, tuple[Tunable, ...]] = {
         Tunable("train.minilm.max_seq_length", "minilm", N_TOKENS, "int", 16, 512),
     ),
 }
+# the other name of a built-in case answers too (V16, `caseids.CaseTable`)
+TUNABLES: dict[str, tuple[Tunable, ...]] = CaseTable(_TUNABLES_ROWS)
 SEED = "train.seed"
 
 # paths a change must never touch, by category (first match wins); project-relative, case-folded

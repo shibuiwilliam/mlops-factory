@@ -48,7 +48,20 @@ SafeId = Annotated[
     StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+){0,7}$", max_length=64),
     AfterValidator(not_wordlike),
 ]
-"""Case, job, request and workflow ids: `[a-z0-9]+(-[a-z0-9]+){0,7}`, at most 64 characters."""
+"""Job, request and stage ids: `[a-z0-9]+(-[a-z0-9]+){0,7}`, at most 64 characters."""
+CaseSafeId = Annotated[
+    str,
+    StringConstraints(pattern=r"^[a-z0-9]+(_[a-z0-9]+){0,3}$", max_length=64),
+    AfterValidator(not_wordlike),
+]
+"""A case id in a payload: `[a-z0-9]+(_[a-z0-9]+){0,3}`, at most 64 characters (`<case>_demo`, V16)."""
+WorkflowSafeId = Annotated[
+    str,
+    StringConstraints(pattern=r"^[a-z0-9]+([-_][a-z0-9]+){0,7}$", max_length=64),
+    AfterValidator(not_wordlike),
+]
+"""A workflow id: a `SafeId` that may also hold `_`, because it embeds the case id
+(`pipeline-<case>-<digits>`, V16)."""
 Note = Annotated[str, StringConstraints(pattern=NOTE_PATTERN.pattern, max_length=MAX_NOTE)]
 
 __all__ = [
@@ -56,10 +69,12 @@ __all__ = [
     "MAX_VALUE_TOKENS",
     "NOTE_PATTERN",
     "SEPARATORS",
+    "CaseSafeId",
     "Note",
     "PayloadModel",
     "ProfileName",
     "SafeId",
+    "WorkflowSafeId",
     "not_wordlike",
     "word_tokens",
 ]

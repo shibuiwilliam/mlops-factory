@@ -23,14 +23,14 @@ import pandas as pd
 
 from mlops_factory.approval.audit import AuditTrail
 from mlops_factory.approval.tokens import register_actor
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.contracts.base import Role
 from mlops_factory.control.db import connect
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.interfaces.evaluation import load_report
 from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
 REPO = Path(__file__).resolve().parents[2]
 TOKEN_ENV = "FACTORY_OPERATOR_TOKEN"
@@ -75,7 +75,7 @@ def test_acceptance_cli_prints_the_development_view_only(tmp_path: Path) -> None
         "claude": register_actor(paths, "claude", Role.agent),
     }
     alice = tokens["alice"]
-    args = ("acceptance", "--case", "anomaly", "--candidate", fc.digest, "--request-id", "req-cli")
+    args = ("acceptance", "--case", "anomaly_demo", "--candidate", fc.digest, "--request-id", "req-cli")
     before = _evaluation_events(paths)
 
     # --- who cannot run it: each is refused with a reason, before anything is admitted
@@ -108,7 +108,7 @@ def test_acceptance_cli_prints_the_development_view_only(tmp_path: Path) -> None
 
     # nothing row-level reaches the development loop: no row ids, no per-row fields
     acc_ids = pd.read_parquet(
-        paths.operator / "acceptance" / "anomaly" / "acceptance.parquet", columns=["row_id"]
+        paths.operator / "acceptance" / "anomaly_demo" / "acceptance.parquet", columns=["row_id"]
     )
     printed = out.stdout + out.stderr
     assert not any(str(r) in printed for r in acc_ids["row_id"].astype(str) if len(str(r)) >= 6)
@@ -130,7 +130,7 @@ def test_acceptance_cli_prints_the_development_view_only(tmp_path: Path) -> None
         root,
         "acceptance",
         "--case",
-        "fraud",
+        "fraud_demo",
         "--candidate",
         fc.digest,
         "--request-id",

@@ -31,6 +31,8 @@ from typing import Any, Literal
 
 import numpy as np
 
+from mlops_factory.caseids import CaseTable
+
 from .ledger import AsOfInFuture, FeedbackLedger, StoredVersion, Thread
 from .predictions import PredictionRef, case_predictions
 from .rules import CoveragePolicy, LabelRule, RuleUnavailable
@@ -38,14 +40,16 @@ from .rules import CoveragePolicy, LabelRule, RuleUnavailable
 CohortStatus = Literal["mature", "immature", "insufficient_coverage", "unknown"]
 MemberStatus = Literal["labelled", "unobserved", "incomplete", "missing"]
 # the output field the case's primary metric scores (the evaluator's prediction column)
-OUTPUT_FIELD: dict[str, str] = {
-    "anomaly": "anomaly_score",
-    "fraud": "fraud_score",
-    "forecast": "prediction",
-    "recommendation": "items",
-    "vision": "label",
-    "nlp": "spam_score",
+_OUTPUT_FIELD_ROWS: dict[str, str] = {
+    "anomaly_demo": "anomaly_score",
+    "fraud_demo": "fraud_score",
+    "forecast_demo": "prediction",
+    "recommendation_demo": "items",
+    "vision_demo": "label",
+    "nlp_demo": "spam_score",
 }
+# the other name of a built-in case answers too (V16, `caseids.CaseTable`)
+OUTPUT_FIELD: dict[str, str] = CaseTable(_OUTPUT_FIELD_ROWS)
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 __all__ = ["AsOfInFuture", "Cohort", "CohortView", "Member", "Quality", "cohorts", "qualities", "quality"]

@@ -109,8 +109,8 @@ class CaseSettings:
 
 SETTINGS: Mapping[str, CaseSettings] = MappingProxyType(
     {
-        "anomaly": CaseSettings(
-            case="anomaly",
+        "anomaly_demo": CaseSettings(
+            case="anomaly_demo",
             inputs=(
                 _cat("Type", ["L", "M", "H"], 0.0),
                 _num("Air temperature [K]", (250.0, 350.0)),
@@ -130,8 +130,8 @@ SETTINGS: Mapping[str, CaseSettings] = MappingProxyType(
                 " quality failure, not drift); the ranges are replay assumptions, not equipment specs",
             ),
         ),
-        "fraud": CaseSettings(
-            case="fraud",
+        "fraud_demo": CaseSettings(
+            case="fraud_demo",
             inputs=(
                 _num("amount", (0.0, 1.0e6)),
                 _num("cust_tx_7d"),
@@ -150,8 +150,8 @@ SETTINGS: Mapping[str, CaseSettings] = MappingProxyType(
                 "labels are disclosed 7 days later (F01): drift is confirmed on mature cohorts (X22)",
             ),
         ),
-        "forecast": CaseSettings(
-            case="forecast",
+        "forecast_demo": CaseSettings(
+            case="forecast_demo",
             inputs=(
                 _cat("weekday"),
                 _cat("workingday"),
@@ -178,8 +178,8 @@ SETTINGS: Mapping[str, CaseSettings] = MappingProxyType(
                 "weather and lagged demand are the latest history entry the request carries (lag >= 1h)",
             ),
         ),
-        "recommendation": CaseSettings(
-            case="recommendation",
+        "recommendation_demo": CaseSettings(
+            case="recommendation_demo",
             inputs=(_num("history_lines"), _cat("cold_start", ["false", "true"], 0.0)),
             outputs=(
                 _cat("fallback", ["none", "unknown_customer", "no_usable_history"], 0.0),
@@ -199,8 +199,8 @@ SETTINGS: Mapping[str, CaseSettings] = MappingProxyType(
                 " and fallback rates are reported per window by the scenario",
             ),
         ),
-        "vision": CaseSettings(
-            case="vision",
+        "vision_demo": CaseSettings(
+            case="vision_demo",
             inputs=(_num("brightness", (0.0, 255.0)), _num("contrast", (0.0, 128.0)), _num("orientation")),
             outputs=(_cat("label", [str(k) for k in range(10)], 0.0),),
             label=_cat("label", [str(k) for k in range(10)], 0.0),
@@ -215,8 +215,8 @@ SETTINGS: Mapping[str, CaseSettings] = MappingProxyType(
                 "input drift is confirmed on a labelled audit sample before any decision",
             ),
         ),
-        "nlp": CaseSettings(
-            case="nlp",
+        "nlp_demo": CaseSettings(
+            case="nlp_demo",
             inputs=(
                 _num("char_length"),
                 _num("token_count"),

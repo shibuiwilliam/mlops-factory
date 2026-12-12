@@ -26,7 +26,7 @@ import pandas as pd
 import pytest
 
 from mlops_factory.canonical import digest_bytes, digest_file
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.control.db import backup as db_backup
 from mlops_factory.evaluation import acceptance
 from mlops_factory.interfaces.evaluation import report_path
@@ -35,13 +35,13 @@ from mlops_factory.lifecycle.copies import fingerprint_bytes
 from mlops_factory.lifecycle.policy import RetentionPolicy, payload_dir
 from mlops_factory.lineage.freeze import load_candidate
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
 NOW = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 OLD = NOW - timedelta(days=31)
 YOUNG = NOW - timedelta(days=29)
 POLICY = RetentionPolicy(event_days=30, payload_days=7)
-CASE = "anomaly"
+CASE = "anomaly_demo"
 
 
 def pid(n: int, idx: int = 0) -> str:

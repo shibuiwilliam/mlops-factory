@@ -430,7 +430,7 @@ def test_every_row_names_the_actor_and_says_the_operation_came_through_the_open_
     request) carries `via=console_open` so a person reading the audit can tell this path from the CLI's."""
     op, owner = light.session("operator"), light.session("owner")
     with Ledger(light.paths.control_db) as led:
-        job, _ = led.submit_job("train", "y20-via-job", {"n": 1}, actor="t", case_id="anomaly")
+        job, _ = led.submit_job("train", "y20-via-job", {"n": 1}, actor="t", case_id="anomaly_demo")
     light.acts.cancel_job(
         op, act.CancelJobRequest(request_id=rid("job"), reason="no longer needed", job_id=job.job_id)
     )
@@ -556,7 +556,7 @@ def test_a_missing_job_and_a_cancelled_job_are_told_apart_and_cancel_is_idempote
     err = refusal(lambda: cancel("job-0000000000000000"))
     assert (err.status, err.code) == (404, "unknown_job")
     with Ledger(light.paths.control_db) as led:
-        job, _ = led.submit_job("train", "y06-job-1", {"n": 1}, actor="t", case_id="anomaly")
+        job, _ = led.submit_job("train", "y06-job-1", {"n": 1}, actor="t", case_id="anomaly_demo")
     first = cancel(job.job_id)
     assert (first.outcome, first.result, first.target) == ("done", "cancelled", job.job_id)
     second = cancel(job.job_id)
@@ -575,7 +575,7 @@ def test_a_missing_job_and_a_cancelled_job_are_told_apart_and_cancel_is_idempote
 
 def test_a_stop_stops_the_active_jobs_through_the_executor(light: Light) -> None:
     with Ledger(light.paths.control_db) as led:
-        job, _ = led.submit_job("train", "y06-job-2", {"n": 2}, actor="t", case_id="anomaly")
+        job, _ = led.submit_job("train", "y06-job-2", {"n": 2}, actor="t", case_id="anomaly_demo")
     result = light.acts.stop(light.session("operator"), stop_req(light))
     assert result.jobs_handled == 1
     with Ledger(light.paths.control_db) as led:
@@ -949,7 +949,7 @@ def test_a_replayed_stop_or_resume_reports_the_state_the_switch_is_in_now(light:
         job_id="job-0123456789abcdef",
     )
     with Ledger(light.paths.control_db) as led:
-        job, _ = led.submit_job("train", "y06-replay-job", {"n": 5}, actor="t", case_id="anomaly")
+        job, _ = led.submit_job("train", "y06-replay-job", {"n": 5}, actor="t", case_id="anomaly_demo")
     job_req = job_req.model_copy(update={"job_id": job.job_id})
     first = light.acts.cancel_job(op, job_req)
     assert light.acts.cancel_job(op, job_req).result == first.result == "cancelled"
@@ -1054,7 +1054,7 @@ def test_the_audit_fails_closed_for_everything_but_the_emergency_stop(light: Lig
     op, admin = light.session("operator"), light.session("admin")
     reviewer = light.session("reviewer")
     with Ledger(light.paths.control_db) as led:
-        job, _ = led.submit_job("train", "y06-closed-job", {"n": 7}, actor="t", case_id="anomaly")
+        job, _ = led.submit_job("train", "y06-closed-job", {"n": 7}, actor="t", case_id="anomaly_demo")
     calls: dict[str, Callable[[], Any]] = {
         "cancel_job": lambda: acts.cancel_job(
             op,
@@ -1120,7 +1120,7 @@ def test_the_emergency_stop_works_with_the_audit_down_and_says_what_it_could_not
 def test_an_operation_writes_its_intent_before_it_acts_and_its_outcome_after(light: Light) -> None:
     sess = light.session("operator")
     with Ledger(light.paths.control_db) as led:
-        job, _ = led.submit_job("train", "y06-intent-job", {"n": 8}, actor="t", case_id="anomaly")
+        job, _ = led.submit_job("train", "y06-intent-job", {"n": 8}, actor="t", case_id="anomaly_demo")
     req = act.CancelJobRequest(
         request_id=rid("job"),
         reason="no longer needed",
@@ -1168,7 +1168,7 @@ def test_cancelling_a_job_gives_its_budget_hold_back_like_a_stop_does(light: Lig
     op = light.session("operator")
     with Ledger(light.paths.control_db) as led:
         budget = Budget(led)
-        job, _ = led.submit_job("train", "y06-hold-job", {"n": 9}, actor="t", case_id="anomaly")
+        job, _ = led.submit_job("train", "y06-hold-job", {"n": 9}, actor="t", case_id="anomaly_demo")
         budget.set_limits("scope:y06", {"cpu_seconds": 1000.0}, source="y06 test")
         hold = budget.reserve(
             ["scope:y06"], {"cpu_seconds": 5.0}, key=f"k-{uuid_hex()}", actor="t", job_id=job.job_id

@@ -28,7 +28,7 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, Field, model_validator
 
 from mlops_factory.canonical import digest_file, digest_json, is_digest
-from mlops_factory.contracts.base import CaseId, FactoryModel, Identifier, RelPath
+from mlops_factory.contracts.base import FactoryModel, Identifier, RecordCaseId, RelPath
 from mlops_factory.contracts.base import _rel_path as rel_path
 
 _PARAM_KEY = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_\-]*(\.[A-Za-z0-9_][A-Za-z0-9_\-]*)*$")
@@ -103,7 +103,7 @@ class PipelineStage(FactoryModel):
 
 class PipelineSpec(FactoryModel):
     schema_version: Literal["factory.pipeline.spec/v1"]
-    case: CaseId
+    case: RecordCaseId
     params_file: RelPath
     common_code_deps: list[RelPath] = []
     stages: Annotated[list[PipelineStage], Field(min_length=1)]

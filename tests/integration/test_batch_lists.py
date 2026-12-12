@@ -32,7 +32,7 @@ from mlops_factory.paths import FactoryPaths
 from mlops_factory.serving.loader import LoadedCandidate
 
 REPO = Path(__file__).resolve().parents[2]
-CASE = "recommendation"
+CASE = "recommendation_demo"
 CAND = "sha256:" + "c3" * 32
 BUNDLE = "sha256:" + "d4" * 32
 ROW_ID = "row_id"

@@ -23,7 +23,7 @@ from typing import Any
 
 import yaml
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.contracts.pipeline_spec import PipelineSpec, PipelineSpecError, PipelineStage
 from mlops_factory.contracts.registry import DocumentError, load_document
 from mlops_factory.pipelines import runner

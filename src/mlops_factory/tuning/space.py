@@ -33,7 +33,7 @@ from typing import Any, Literal
 from pydantic import Field, StrictFloat, StrictInt, ValidationError
 
 from mlops_factory.canonical import digest_json
-from mlops_factory.contracts.base import CaseId, FactoryModel, Identifier
+from mlops_factory.contracts.base import FactoryModel, Identifier, RecordCaseId
 from mlops_factory.contracts.contracts import ExperimentContract, ExperimentContractV2
 from mlops_factory.contracts.manifests import Scalar
 from mlops_factory.loops.experiment import scope
@@ -111,7 +111,7 @@ class SpaceRecipe(FactoryModel):
 
 class SearchSpace(FactoryModel):
     schema_version: Literal["factory.tuning.space/v1"] = "factory.tuning.space/v1"
-    case: CaseId
+    case: RecordCaseId
     model: Identifier
     dimensions: tuple[Dimension, ...] = Field(min_length=1)
     seeds: tuple[int, ...]

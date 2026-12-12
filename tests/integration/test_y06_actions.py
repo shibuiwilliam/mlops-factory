@@ -52,7 +52,7 @@ from mlops_factory.testing.kits import labeling as kit
 PORT = 8300
 BASE = f"http://127.0.0.1:{PORT}"
 ORIGIN = {"Origin": BASE}
-CASE = "anomaly"
+CASE = "anomaly_demo"
 CANARIES = {
     "sms": "CANARY-SMS-win-a-free-prize-7f3a9c",
     "label": "CANARY-EVAL-LABEL-5d2e77",

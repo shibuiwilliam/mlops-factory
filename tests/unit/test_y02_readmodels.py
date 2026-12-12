@@ -32,6 +32,7 @@ import pytest
 from pydantic import ValidationError
 
 from mlops_factory.canonical import canonical_bytes
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.console.readmodels import api
 from mlops_factory.console.readmodels import candidates as cand
 from mlops_factory.console.readmodels.build import (
@@ -61,7 +62,6 @@ from mlops_factory.console.schemas import (
     all_response_models,
     model_problems,
 )
-from mlops_factory.contracts.base import CASES
 from mlops_factory.control.budget import Budget
 from mlops_factory.control.db import connect, migrate
 from mlops_factory.control.ledger import Ledger
@@ -292,7 +292,7 @@ def test_a_page_never_exceeds_the_hard_maximum_and_is_refused_not_clamped() -> N
         CaseFilterQuery(case="not-a-case")
     with pytest.raises(ValidationError):
         JobQuery(state="exploding")
-    assert JobQuery(case="fraud", state="running").state == "running"
+    assert JobQuery(case="fraud_demo", state="running").state == "running"
     assert Paged.model_fields["limit"].metadata  # the response bounds its own limit too
     with pytest.raises(ValidationError):
         Paged(
@@ -304,16 +304,16 @@ def test_a_page_never_exceeds_the_hard_maximum_and_is_refused_not_clamped() -> N
 
 def test_candidate_pages_slice_the_list_and_total_is_the_whole(tmp_path: Path) -> None:
     paths = bare(tmp_path)
-    digests = [put_candidate(paths, candidate_doc("fraud", n, created_day=n + 1)) for n in range(7)]
-    put_candidate(paths, candidate_doc("anomaly", 99, created_day=20))
+    digests = [put_candidate(paths, candidate_doc("fraud_demo", n, created_day=n + 1)) for n in range(7)]
+    put_candidate(paths, candidate_doc("anomaly_demo", 99, created_day=20))
     rm = ReadModels(paths)
     everything = api.candidates(rm, CaseFilterQuery(limit=100))
     assert everything.total.value == 8 and len(everything.items) == 8
-    fraud_all = api.candidates(rm, CaseFilterQuery(limit=100, case="fraud"))
+    fraud_all = api.candidates(rm, CaseFilterQuery(limit=100, case="fraud_demo"))
     assert fraud_all.total.value == 7
     order = [i.candidate for i in fraud_all.items]
     assert order == [digests[n] for n in (6, 5, 4, 3, 2, 1, 0)]  # newest first
-    pages = [api.candidates(rm, CaseFilterQuery(limit=3, offset=o, case="fraud")) for o in (0, 3, 6, 9)]
+    pages = [api.candidates(rm, CaseFilterQuery(limit=3, offset=o, case="fraud_demo")) for o in (0, 3, 6, 9)]
     assert [len(p.items) for p in pages] == [3, 3, 1, 0]
     assert [i.candidate for p in pages for i in p.items] == order  # no item twice, none lost
     for p in pages:
@@ -326,10 +326,10 @@ def test_job_pages_filters_and_total(tmp_path: Path) -> None:
     paths = bare(tmp_path)
     with Ledger(paths.control_db) as led:
         for i in range(5):
-            job, _ = led.submit_job("train", f"k{i}", {"i": i}, actor="t", case_id="fraud")
+            job, _ = led.submit_job("train", f"k{i}", {"i": i}, actor="t", case_id="fraud_demo")
             if i < 2:
                 led.transition(job.job_id, "reserved", expected_version=job.version, actor="t")
-        led.submit_job("train", "other", {"i": 9}, actor="t", case_id="nlp")
+        led.submit_job("train", "other", {"i": 9}, actor="t", case_id="nlp_demo")
     rm = ReadModels(paths)
 
     def rows(q: JobQuery) -> tuple[Any, list[Any]]:
@@ -346,9 +346,9 @@ def test_job_pages_filters_and_total(tmp_path: Path) -> None:
     assert (len(first_items), len(second_items), second.total.value) == (4, 2, 6)
     planned, planned_items = rows(JobQuery(state="planned", limit=100))
     assert planned.total.value == 4 and {r.dimensions["state"] for r in planned_items} == {"planned"}
-    fraud = api.jobs(rm, JobQuery(case="fraud", state="reserved", limit=100))
+    fraud = api.jobs(rm, JobQuery(case="fraud_demo", state="reserved", limit=100))
     assert fraud.total.value == 2
-    none = api.jobs(rm, JobQuery(case="vision", limit=100))
+    none = api.jobs(rm, JobQuery(case="vision_demo", limit=100))
     assert none.items == [] and none.total.value == 0 and none.total.state == "measured"
 
 
@@ -476,7 +476,7 @@ def test_running_jobs_and_budget_holds_are_not_served_from_a_stale_cache(tmp_pat
     rm = ReadModels(paths, ttl_s=1e9, clock=lambda: clock[0], builder=builder)
     assert api.overview(rm).running_total.state == "not_measured"
     with Ledger(paths.control_db) as led:
-        job, _ = led.submit_job("train", "k", {"i": 1}, actor="t", case_id="fraud")
+        job, _ = led.submit_job("train", "k", {"i": 1}, actor="t", case_id="fraud_demo")
         job = led.transition(job.job_id, "reserved", expected_version=job.version, actor="t")
         led.transition(job.job_id, "running", expected_version=job.version, actor="t")
         budget = Budget(led)
@@ -505,11 +505,11 @@ def test_running_jobs_and_budget_holds_are_not_served_from_a_stale_cache(tmp_pat
 
 def test_v1_candidates_show_legacy_and_the_registry_version_is_a_number(tmp_path: Path) -> None:
     paths = bare(tmp_path)
-    d = put_candidate(paths, candidate_doc("fraud", 1, version=7))
+    d = put_candidate(paths, candidate_doc("fraud_demo", 1, version=7))
     item = api.candidate(ReadModels(paths), d)
     assert item is not None
     c = item.item
-    assert c.integrity == "verified" and c.case == "fraud" and c.candidate == d
+    assert c.integrity == "verified" and c.case == "fraud_demo" and c.candidate == d
     assert (c.inference_backend.state, c.inference_backend.value) == ("measured", "legacy")
     assert c.backend_format.value == "legacy"
     assert (c.registry_version.state, c.registry_version.value) == ("measured", 7)
@@ -521,7 +521,7 @@ def test_v1_candidates_show_legacy_and_the_registry_version_is_a_number(tmp_path
 
 def test_a_v2_candidate_shows_its_recorded_backend_and_a_missing_version_is_not_zero(tmp_path: Path) -> None:
     paths = bare(tmp_path)
-    doc = candidate_doc("fraud", 2, version=None)
+    doc = candidate_doc("fraud_demo", 2, version=None)
     doc["schema_version"] = "factory.candidate/v2"
     doc["inference_backend"] = {
         "kind": "xgboost",
@@ -540,10 +540,10 @@ def test_a_v2_candidate_shows_its_recorded_backend_and_a_missing_version_is_not_
 
 def test_the_model_card_and_explanations_are_shown_when_they_exist(tmp_path: Path) -> None:
     paths = bare(tmp_path)
-    doc = candidate_doc("fraud", 3)
+    doc = candidate_doc("fraud_demo", 3)
     d = put_candidate(paths, doc)
     hexd = d.removeprefix("sha256:")[:16]
-    card = paths.reports / "model-cards" / "fraud" / f"model-3-{hexd}.md"
+    card = paths.reports / "model-cards" / "fraud_demo" / f"model-3-{hexd}.md"
     card.parent.mkdir(parents=True)
     card.write_text("# Model Card\nsome words that are never returned\n", encoding="utf-8")
     for i, status in enumerate(("faithful", "unfaithful", "faithful")):
@@ -567,8 +567,8 @@ def test_the_model_card_and_explanations_are_shown_when_they_exist(tmp_path: Pat
 
 def test_a_candidate_whose_bytes_do_not_match_its_digest_is_refused(tmp_path: Path) -> None:
     paths = bare(tmp_path)
-    good = put_candidate(paths, candidate_doc("fraud", 1))
-    bad = put_candidate(paths, candidate_doc("fraud", 2), tamper=True)
+    good = put_candidate(paths, candidate_doc("fraud_demo", 1))
+    bad = put_candidate(paths, candidate_doc("fraud_demo", 2), tamper=True)
     unreadable_name = "c" * 64
     junk = paths.lineage / "docs" / "candidate-v1" / f"{unreadable_name}.json"
     junk.write_bytes(b"not json")
@@ -596,37 +596,39 @@ def test_no_candidate_store_means_no_total_not_a_total_of_zero(tmp_path: Path) -
         assert c.newest_candidate.value is None and c.current_candidate.value is None
         assert c.current_candidate.reason == "not_recorded"
         assert c.route_generation.state == "not_measured"
-    put_candidate(paths, candidate_doc("nlp", 1))
+    put_candidate(paths, candidate_doc("nlp_demo", 1))
     cases = api.cases(ReadModels(paths))
     by = {c.case: c for c in cases.items}
-    assert by["nlp"].candidate_count.value == 1 and by["nlp"].newest_candidate.state == "measured"
-    assert by["fraud"].candidate_count.value == 0 and by["fraud"].candidate_count.state == "measured"
+    assert by["nlp_demo"].candidate_count.value == 1 and by["nlp_demo"].newest_candidate.state == "measured"
+    assert (
+        by["fraud_demo"].candidate_count.value == 0 and by["fraud_demo"].candidate_count.state == "measured"
+    )
 
 
 def test_cases_show_contract_versions_and_models_from_the_contracts(tmp_path: Path) -> None:
     paths = bare(tmp_path)
     items = {c.case: c for c in api.cases(ReadModels(paths)).items}
-    anomaly = items["anomaly"]
+    anomaly = items["anomaly_demo"]
     names = {e.name for e in anomaly.contracts}
     assert {"business", "data", "evaluation", "experiment", "experiment.v2"} <= names
     from mlops_factory.contracts.registry import load_document
 
     for entry in anomaly.contracts:
-        doc = load_document(paths.root / "contracts" / "cases" / "anomaly" / f"{entry.name}.yaml")
+        doc = load_document(paths.root / "contracts" / "cases" / "anomaly_demo" / f"{entry.name}.yaml")
         assert entry.version.value == doc.schema_version  # type: ignore[attr-defined]
         assert entry.digest.value == doc.content_digest()
     assert anomaly.baseline_model.value == "robust-distance"
     assert "iforest" in {m.value for m in anomaly.comparison_models}
     # a broken contract is refused, and the models are then not guessed from an older one
-    broken = paths.root / "contracts" / "cases" / "anomaly" / "experiment.v2.yaml"
+    broken = paths.root / "contracts" / "cases" / "anomaly_demo" / "experiment.v2.yaml"
     broken.write_text("schema_version: factory.contract.experiment/v2\ncase: [unclosed\n", encoding="utf-8")
-    again = {c.case: c for c in api.cases(ReadModels(paths)).items}["anomaly"]
+    again = {c.case: c for c in api.cases(ReadModels(paths)).items}["anomaly_demo"]
     entry = next(e for e in again.contracts if e.name == "experiment.v2")
     assert entry.version.state == "refused" and entry.version.reason == "unreadable"
     assert again.baseline_model.state == "refused" and again.baseline_model.value is None
     # a case with no contract directory is unmeasured
-    shutil.rmtree(paths.root / "contracts" / "cases" / "vision")
-    vision = {c.case: c for c in api.cases(ReadModels(paths)).items}["vision"]
+    shutil.rmtree(paths.root / "contracts" / "cases" / "vision_demo")
+    vision = {c.case: c for c in api.cases(ReadModels(paths)).items}["vision_demo"]
     assert vision.contracts == []
     assert vision.baseline_model.state == "not_measured" and vision.baseline_model.reason == "unavailable"
 
@@ -747,7 +749,7 @@ def test_a_slow_build_does_not_hold_the_state_lock_and_builds_once(tmp_path: Pat
 def test_reads_never_change_the_ledger_and_the_connection_cannot_write(tmp_path: Path) -> None:
     paths = bare(tmp_path)
     with Ledger(paths.control_db) as led:
-        led.submit_job("train", "k", {"text": "payload"}, actor="t", case_id="fraud")
+        led.submit_job("train", "k", {"text": "payload"}, actor="t", case_id="fraud_demo")
         Budget(led).set_limits("session:claude", {"llm_usd_estimated": 5.0}, source="test")
     before = ledger_bytes(paths)
     rm = ReadModels(paths)
@@ -787,7 +789,9 @@ def test_job_rows_carry_no_payload_or_result(tmp_path: Path) -> None:
     paths = bare(tmp_path)
     canary = "CANARY-PAYLOAD-5f2c9a"
     with Ledger(paths.control_db) as led:
-        job, _ = led.submit_job("train", "k", {"text": canary, "history": canary}, actor="t", case_id="fraud")
+        job, _ = led.submit_job(
+            "train", "k", {"text": canary, "history": canary}, actor="t", case_id="fraud_demo"
+        )
         job = led.transition(job.job_id, "reserved", expected_version=job.version, actor="t")
         job = led.transition(job.job_id, "running", expected_version=job.version, actor="t")
         led.transition(
@@ -914,7 +918,7 @@ def test_free_text_never_becomes_a_dimension_value() -> None:
             shown = dv(name, text)
             assert shown is not None and vocab.TEXT_MARKER.fullmatch(shown), (name, kind)
     # a word of the dimension's own vocabulary is shown, a word of another dimension's is not
-    assert dv("case", "fraud") == "fraud" and dv("case", "timeout").startswith("text-sha256:")
+    assert dv("case", "fraud_demo") == "fraud_demo" and dv("case", "timeout").startswith("text-sha256:")
     assert dv("failure_class", "timeout") == "timeout"
     assert dv("operation", "spam").startswith("text-sha256:")
     assert dv("state", "running") == "running" and dv("state", "deploy").startswith("text-")
@@ -931,7 +935,7 @@ def test_free_text_never_becomes_a_dimension_value() -> None:
     for name in ("limit_source", "experiment_id", "approved_by", "set_by"):
         assert dv(name, "alice").startswith("text-sha256:")
     # a name the registry does not know is dropped, not shown
-    assert dims_of({"case": "fraud", "sms": "hello", "label": "spam"}) == {"case": "fraud"}
+    assert dims_of({"case": "fraud_demo", "sms": "hello", "label": "spam"}) == {"case": "fraud_demo"}
     assert dim_value("case", None) is None
 
 
@@ -963,7 +967,7 @@ def test_a_row_id_does_not_change_when_the_dashboard_is_rebuilt() -> None:
     src = Sources()
     sid = src.book.rows("feedback_events")
 
-    def labels_row(watermark: str, case: str = "fraud") -> Any:
+    def labels_row(watermark: str, case: str = "fraud_demo") -> Any:
         return row(
             "labels",
             [measured("labelled", 3, "count", [sid])],
@@ -978,7 +982,7 @@ def test_a_row_id_does_not_change_when_the_dashboard_is_rebuilt() -> None:
     later = dash_row(labels_row("2026-11-20T10:00:02+00:00"), src)
     assert first.id == later.id  # a later snapshot, the same row: the id (an ETag) holds
     assert first.dimensions["watermark"] != later.dimensions["watermark"]  # (the time is still shown)
-    assert dash_row(labels_row("2026-11-20T10:00:00+00:00", case="nlp"), src).id != first.id
+    assert dash_row(labels_row("2026-11-20T10:00:00+00:00", case="nlp_demo"), src).id != first.id
     assert (
         labels_row("2026-11-20T10:00:00+00:00").id != labels_row("2026-11-20T10:00:02+00:00").id
     )  # the dashboard's
@@ -993,7 +997,7 @@ def test_the_scan_cap_is_reported_with_the_true_total_and_newest_first(tmp_path:
 
     digests: list[str] = []
     for n in range(12):
-        d = put_candidate(paths, candidate_doc("fraud", n, created_day=n + 1))
+        d = put_candidate(paths, candidate_doc("fraud_demo", n, created_day=n + 1))
         f = paths.lineage / "docs" / "candidate-v1" / f"{d.removeprefix('sha256:')}.json"
         os.utime(f, ns=(10**9 * (n + 1),) * 2)  # file n is the n-th newest by modification time
         digests.append(d)
@@ -1007,14 +1011,14 @@ def test_the_scan_cap_is_reported_with_the_true_total_and_newest_first(tmp_path:
     beyond = api.candidates(rm, CaseFilterQuery(limit=5, offset=5))
     assert beyond.items == [] and beyond.total.value == 12 and beyond.truncated  # not shown, and said so
     # a case's size is only known from what was read: not a number
-    fraud = api.candidates(rm, CaseFilterQuery(case="fraud", limit=100))
+    fraud = api.candidates(rm, CaseFilterQuery(case="fraud_demo", limit=100))
     assert fraud.total.state == "not_measured" and fraud.total.value is None
     cases = {c.case: c for c in api.cases(rm).items}
     assert (
-        cases["fraud"].candidate_count.state == "not_measured"
-        and cases["fraud"].candidate_count.value is None
+        cases["fraud_demo"].candidate_count.state == "not_measured"
+        and cases["fraud_demo"].candidate_count.value is None
     )
-    assert cases["fraud"].newest_candidate.value == digests[11]  # the newest was not dropped
+    assert cases["fraud_demo"].newest_candidate.value == digests[11]  # the newest was not dropped
     resp = api.cases(rm)
     assert resp.truncated is True and resp.scanned.value == 5
     # under the cap nothing is truncated
@@ -1028,7 +1032,7 @@ def test_equal_modification_times_are_ordered_deterministically(tmp_path: Path) 
     paths = bare(tmp_path)
     ds = []
     for n in range(6):
-        d = put_candidate(paths, candidate_doc("nlp", n, created_day=n + 1))
+        d = put_candidate(paths, candidate_doc("nlp_demo", n, created_day=n + 1))
         os.utime(
             paths.lineage / "docs" / "candidate-v1" / f"{d.removeprefix('sha256:')}.json", ns=(10**9,) * 2
         )
@@ -1043,7 +1047,7 @@ def test_equal_modification_times_are_ordered_deterministically(tmp_path: Path) 
 
 def test_the_scan_is_cached_until_a_document_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     paths = bare(tmp_path)
-    ds = [put_candidate(paths, candidate_doc("fraud", n, created_day=n + 1)) for n in range(4)]
+    ds = [put_candidate(paths, candidate_doc("fraud_demo", n, created_day=n + 1)) for n in range(4)]
     reads: list[str] = []
     real = cand._load
 
@@ -1061,7 +1065,7 @@ def test_the_scan_is_cached_until_a_document_changes(tmp_path: Path, monkeypatch
         api.cases(rm)
     assert len(reads) == first  # no document is hashed again
     # a new document: the others stay cached
-    put_candidate(paths, candidate_doc("fraud", 99, created_day=20))
+    put_candidate(paths, candidate_doc("fraud_demo", 99, created_day=20))
     page = api.candidates(rm, CaseFilterQuery(limit=100))
     assert page.total.value == 5 and len(reads) == first + 1
     # a document tampered in place (same name, new bytes) is noticed
@@ -1098,7 +1102,7 @@ def put_operation(
         " created_at, updated_at, started_epoch, ended_epoch)"
         " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         op_id,
-        "fraud",
+        "fraud_demo",
         "deploy",
         state,
         None,
@@ -1177,7 +1181,7 @@ def put_permit(
         permit_id=pid,
         candidate=DIGEST_A,
         evaluation_report="sha256:" + "b" * 64,
-        target=ReleaseTarget(case="fraud"),
+        target=ReleaseTarget(case="fraud_demo"),
         expected_current_release=None,
         approved_by=Approver(actor_id="alice", role=Role.model_operator),
         issued_at=issued,
@@ -1187,7 +1191,7 @@ def put_permit(
         idempotency_key=f"issue-{n:04d}",
         candidate=DIGEST_A,
         evaluation_report="sha256:" + "b" * 64,
-        target=ReleaseTarget(case="fraud"),
+        target=ReleaseTarget(case="fraud_demo"),
         expected_current_release=None,
         review="sha256:" + "c" * 64,
     )
@@ -1201,7 +1205,7 @@ def put_permit(
         f"issue-{n:04d}",
         "sha256:" + "d" * 64,
         canonical_bytes(request).decode(),
-        "fraud",
+        "fraud_demo",
         DIGEST_A,
         "sha256:" + "b" * 64,
         None,
@@ -1271,7 +1275,12 @@ def test_every_permit_status_comes_from_the_stores_rules(
         conn.close()
     with Ledger(paths.control_db) as led:
         led.record(
-            "release", "fraud", "release_recorded", "t", permit_id=ids["named_by_release"], release_id="x"
+            "release",
+            "fraud_demo",
+            "release_recorded",
+            "t",
+            permit_id=ids["named_by_release"],
+            release_id="x",
         )
     op = put_operation(paths, 1)
     raw(
@@ -1279,7 +1288,7 @@ def test_every_permit_status_comes_from_the_stores_rules(
         "INSERT INTO permit_uses(permit_id, case_id, candidate, release_id, op_id, used_at)"
         " VALUES (?,?,?,?,?,?)",
         ids["used_row"],
-        "fraud",
+        "fraud_demo",
         DIGEST_A,
         "rel-" + "b" * 64,
         op,
@@ -1290,7 +1299,7 @@ def test_every_permit_status_comes_from_the_stores_rules(
 
     plan = make_plan(
         experiment_id="y02",
-        case="fraud",
+        case="fraud_demo",
         salt="y02",
         starts_at=now - hour,
         ends_at=now + hour,
@@ -1303,7 +1312,7 @@ def test_every_permit_status_comes_from_the_stores_rules(
         "INSERT INTO ab_online_runs(plan_digest, case_id, experiment_id, arms_json, permit_id, permit_digest,"
         " route_generation, started_at, started_us, ends_us) VALUES (?,?,?,?,?,?,?,?,?,?)",
         digest,
-        "fraud",
+        "fraud_demo",
         "y02",
         "[]",
         ids["used_online"],
@@ -1360,7 +1369,7 @@ def test_a_release_record_that_cannot_be_read_makes_active_permits_unknown(tmp_p
         " VALUES (?,?,?,?,?,?,?,?,?,?)",
         "2026-11-17T08:00:00Z",
         "release",
-        "fraud",
+        "fraud_demo",
         "release_recorded",
         None,
         None,
@@ -1377,7 +1386,7 @@ def test_a_release_record_that_cannot_be_read_makes_active_permits_unknown(tmp_p
 
 def test_explanation_reports_over_the_cap_are_not_read_as_none_attached(tmp_path: Path) -> None:
     paths = bare(tmp_path)
-    d = put_candidate(paths, candidate_doc("fraud", 1))
+    d = put_candidate(paths, candidate_doc("fraud_demo", 1))
     edir = paths.lineage / "docs" / cand.EXPLANATION_KIND
     edir.mkdir(parents=True, exist_ok=True)
     import os

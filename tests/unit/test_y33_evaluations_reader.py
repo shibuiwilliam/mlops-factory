@@ -40,11 +40,11 @@ import yaml
 from fastapi.testclient import TestClient
 
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_json
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.console.app import create_app
 from mlops_factory.console.readmodels import candidates, evaluations, vocab
 from mlops_factory.console.readmodels import evaluations_models as em
 from mlops_factory.console.routes import operation_routers
-from mlops_factory.contracts.base import CASES
 from mlops_factory.contracts.contracts import CISpec, EvaluationContract
 from mlops_factory.contracts.manifests import EvaluationReport, SliceResult
 from mlops_factory.contracts.registry import load_document
@@ -237,7 +237,7 @@ def add_permit(paths: FactoryPaths, permit: str, report: str, candidate: str) ->
             CANARY + permit,
             "sha256:" + "1" * 64,
             CANARY + "request",
-            "forecast",
+            "forecast_demo",
             candidate,
             report,
             "sha256:" + "2" * 64,
@@ -265,15 +265,15 @@ def sql(paths: FactoryPaths, statement: str, args: tuple[Any, ...] = (), *, unch
 class World:
     def __init__(self, root: Path) -> None:
         self.paths = make_project(root)
-        self.forecast = write_candidate(self.paths, "forecast", "hgb-lag")
-        self.anomaly = write_candidate(self.paths, "anomaly", "iforest")
-        self.base = write_candidate(self.paths, "anomaly", "robust-distance")
+        self.forecast = write_candidate(self.paths, "forecast_demo", "hgb-lag")
+        self.anomaly = write_candidate(self.paths, "anomaly_demo", "iforest")
+        self.base = write_candidate(self.paths, "anomaly_demo", "robust-distance")
         # the shape of an M5 candidate result: judged inconclusive, with pending thresholds and no baseline
         # (the M5 baselines are another shape: ADR-0065 records a floor `pass` for the anomaly one)
-        self.first, self.first_report = make_report(self.paths, "forecast", self.forecast)
+        self.first, self.first_report = make_report(self.paths, "forecast_demo", self.forecast)
         self.second, self.second_report = make_report(
             self.paths,
-            "anomaly",
+            "anomaly_demo",
             self.anomaly,
             baseline=self.base,
             created=datetime(2026, 11, 17, 8, 0, tzinfo=UTC),
@@ -283,7 +283,7 @@ class World:
             self.paths,
             self.first_report,
             self.forecast,
-            case="forecast",
+            case="forecast_demo",
             request="req-canaryy33-a",
             n=1,
         )
@@ -291,7 +291,7 @@ class World:
             self.paths,
             self.second_report,
             self.anomaly,
-            case="anomaly",
+            case="anomaly_demo",
             request="req-canaryy33-b",
             n=2,
         )
@@ -299,13 +299,13 @@ class World:
             self.paths,
             None,
             self.base,
-            case="anomaly",
+            case="anomaly_demo",
             request="req-canaryy33-c",
             n=3,
             refusal="predictor_error",
         )
-        operator = self.paths.operator / "evaluations" / "forecast"
-        for rel in ("predictions/x.parquet", "reports/y.json", "../../acceptance/forecast/labels.csv"):
+        operator = self.paths.operator / "evaluations" / "forecast_demo"
+        for rel in ("predictions/x.parquet", "reports/y.json", "../../acceptance/forecast_demo/labels.csv"):
             f = (operator / rel).resolve()
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(CANARY + "labels", encoding="utf-8")
@@ -369,7 +369,11 @@ def test_s1_an_inconclusive_report_is_read_as_the_store_holds_it(world: World, c
     item = items[world.first]
     assert item["integrity"] == "verified" and item["problem"] is None
     assert item["candidate"] == doc["candidate"] == world.forecast
-    assert (item["case"], item["model_id"], item["candidate_state"]) == ("forecast", "hgb-lag", "verified")
+    assert (item["case"], item["model_id"], item["candidate_state"]) == (
+        "forecast_demo",
+        "hgb-lag",
+        "verified",
+    )
     assert item["verdict"] == "inconclusive" and item["baseline"] is None
     assert item["isolation"] == doc["isolation"]
     assert datetime.fromisoformat(item["created_at"]) == WHEN
@@ -383,7 +387,7 @@ def test_s1_an_inconclusive_report_is_read_as_the_store_holds_it(world: World, c
     assert item["reason_codes"][:3] == ["evidence_missing", "threshold_pending", "slice_too_small"]
     assert item["reason_codes"].count("other") == 1
     assert item["provenance"] == "ledger_backed"
-    raw = yaml.safe_load((world.paths.root / "contracts/cases/forecast/evaluation.yaml").read_text())
+    raw = yaml.safe_load((world.paths.root / "contracts/cases/forecast_demo/evaluation.yaml").read_text())
     assert item["primary_metric"] == raw["primary_metric"]["name"] == "mae"
     value = item["primary_value"]
     recorded = by(doc["metrics"], "name")["mae"]
@@ -414,7 +418,7 @@ def test_s1_the_detail_holds_every_metric_the_interval_method_the_slice_verdicts
             else:
                 assert item[field]["value"] == recorded[key]
     assert shown[("average_precision", "baseline")]["upper_bound"]["state"] == "not_measured"
-    raw = yaml.safe_load((world.paths.root / "contracts/cases/anomaly/evaluation.yaml").read_text())
+    raw = yaml.safe_load((world.paths.root / "contracts/cases/anomaly_demo/evaluation.yaml").read_text())
     assert body["contract"] == {
         "contract_digest": doc["evaluation_contract"],
         "contract_state": "found",
@@ -748,7 +752,7 @@ def test_s1_extreme_times_and_numbers_are_safe(world: World, client: TestClient)
     shown: dict[str, str] = {}
     for year in (1, 1969, 2101, 9999):
         digest, _ = make_report(
-            world.paths, "forecast", world.forecast, created=datetime(year, 6, 1, tzinfo=UTC)
+            world.paths, "forecast_demo", world.forecast, created=datetime(year, 6, 1, tzinfo=UTC)
         )
         shown[digest] = str(year)
     huge = stored(world.paths, world.first)
@@ -771,7 +775,7 @@ def test_s1_extreme_times_and_numbers_are_safe(world: World, client: TestClient)
 def test_s1_a_report_of_an_unknown_candidate_or_contract_says_what_is_not_known(
     world: World, client: TestClient
 ) -> None:
-    digest, report = make_report(world.paths, "forecast", hexed(5))
+    digest, report = make_report(world.paths, "forecast_demo", hexed(5))
     doc = report.model_dump(mode="python")
     doc.update(
         evaluation_contract=hexed(6),
@@ -793,11 +797,11 @@ def test_s1_a_report_of_an_unknown_candidate_or_contract_says_what_is_not_known(
     assert vocab.TEXT_MARKER.fullmatch(detail["slices"][0]["slice_name"])
     assert "4111111111111111" not in json.dumps(detail) and "0901234567" not in json.dumps(detail)
     # a contract file that cannot be read: not "not found", it is not known
-    (world.paths.root / "contracts/cases/nlp/evaluation.yaml").write_text("{", encoding="utf-8")
+    (world.paths.root / "contracts/cases/nlp_demo/evaluation.yaml").write_text("{", encoding="utf-8")
     items = by(get(client, "/api/evaluations")["items"], "report")
     assert items[odd]["contract_state"] == "unreadable" and items[world.first]["contract_state"] == "found"
     # a history contract is found too
-    history = world.paths.root / "contracts/cases/anomaly/history/evaluation.v1.yaml"
+    history = world.paths.root / "contracts/cases/anomaly_demo/history/evaluation.v1.yaml"
     old = load_document(history)
     doc.update(evaluation_contract=old.content_digest())
     older = save_report(world.paths, EvaluationReport.model_validate(doc))
@@ -931,8 +935,8 @@ def test_s1_one_bad_value_of_a_permit_is_refused_alone(world: World, client: Tes
 
 
 def test_s1_a_model_name_off_the_list_is_a_marker(world: World, client: TestClient) -> None:
-    candidate = write_candidate(world.paths, "forecast", "customer-4111111111111111")
-    digest, _ = make_report(world.paths, "forecast", candidate)
+    candidate = write_candidate(world.paths, "forecast_demo", "customer-4111111111111111")
+    digest, _ = make_report(world.paths, "forecast_demo", candidate)
     item = by(get(client, "/api/evaluations")["items"], "report")[digest]
     assert vocab.TEXT_MARKER.fullmatch(item["model_id"])
 
@@ -992,7 +996,7 @@ def insert_intake(paths: FactoryPaths, n: int, **values: Any) -> None:
         "intake_id": f"eval-{n:016x}",
         "candidate": hexed(n),
         "evaluation_contract": hexed(n + 100),
-        "case_id": "forecast",
+        "case_id": "forecast_demo",
         "request_id": f"req-{n}",
         "holdout": hexed(n + 200),
         "holdout_seq": 1,
@@ -1086,10 +1090,12 @@ def test_s1_unknown_words_are_other_and_values_of_another_shape_are_markers(worl
 
 
 def test_s1_the_ledger_match_compares_the_two_records_only(world: World) -> None:
-    named, _ = make_report(world.paths, "forecast", world.forecast, created=datetime(2026, 12, 1, tzinfo=UTC))
+    named, _ = make_report(
+        world.paths, "forecast_demo", world.forecast, created=datetime(2026, 12, 1, tzinfo=UTC)
+    )
     insert_intake(world.paths, 9, candidate=world.forecast, report=named, verdict="fail")
     lonely, _ = make_report(
-        world.paths, "forecast", world.forecast, created=datetime(2026, 12, 2, tzinfo=UTC)
+        world.paths, "forecast_demo", world.forecast, created=datetime(2026, 12, 2, tzinfo=UTC)
     )
     for c in open_client(world.paths):
         items = by(get(c, "/api/evaluations")["items"], "report")
@@ -1143,12 +1149,12 @@ def test_s1_a_report_written_by_hand_is_not_said_to_be_the_evaluators(world: Wor
 def test_s1_a_report_that_records_a_test_hook_is_never_backed(world: World) -> None:
     digest, report = make_report(
         world.paths,
-        "forecast",
-        write_candidate(world.paths, "forecast", "ridge"),
+        "forecast_demo",
+        write_candidate(world.paths, "forecast_demo", "ridge"),
         notes=("test_hook: evaluated with a non-default loader; never current acceptance evidence",),
         created=datetime(2026, 12, 1, tzinfo=UTC),
     )
-    record_intake(world.paths, report, report.candidate, case="forecast", request="req-hook", n=4)
+    record_intake(world.paths, report, report.candidate, case="forecast_demo", request="req-hook", n=4)
     for c in open_client(world.paths):
         assert shown_of(c, digest) == ("matches", "test_hook", {HOOK})
 
@@ -1166,17 +1172,17 @@ def test_s1_the_pass_of_a_baseline_on_its_floor_is_read_as_recorded(world: World
     # the other M5 shape (ADR-0065): the anomaly baseline's `pass` on its floor, with no baseline
     digest, report = make_report(
         world.paths,
-        "anomaly",
-        write_candidate(world.paths, "anomaly", "robust-distance", note="initial"),
+        "anomaly_demo",
+        write_candidate(world.paths, "anomaly_demo", "robust-distance", note="initial"),
         verdict="pass",
         reasons=("floor_met: the interval of the primary metric is above the floor",),
         complete=True,
         created=datetime(2026, 11, 18, tzinfo=UTC),
     )
-    record_intake(world.paths, report, report.candidate, case="anomaly", request="req-floor", n=5)
+    record_intake(world.paths, report, report.candidate, case="anomaly_demo", request="req-floor", n=5)
     for c in open_client(world.paths):
         item = by(get(c, "/api/evaluations")["items"], "report")[digest]
-        assert (item["verdict"], item["baseline"], item["case"]) == ("pass", None, "anomaly")
+        assert (item["verdict"], item["baseline"], item["case"]) == ("pass", None, "anomaly_demo")
         assert item["reason_codes"][0] == "floor_met"
         assert shown_of(c, digest)[:2] == ("matches", "ledger_backed")
 
@@ -1185,7 +1191,7 @@ def agreeing_row(world: World, digest: str, report: EvaluationReport) -> dict[st
     return {
         "candidate": report.candidate,
         "evaluation_contract": report.evaluation_contract,
-        "case_id": "forecast",
+        "case_id": "forecast_demo",
         "baseline_candidate": report.baseline_candidate,
         "evaluator": report.evaluator,
         "state": "completed",
@@ -1204,7 +1210,7 @@ def agreeing_row(world: World, digest: str, report: EvaluationReport) -> dict[st
         {"evaluation_contract": hexed(52)},
         {"evaluator": hexed(53)},
         {"baseline_candidate": hexed(54)},
-        {"case_id": "anomaly"},
+        {"case_id": "anomaly_demo"},
         {"case_id": CANARY},
         {"state": "running"},
     ],
@@ -1218,8 +1224,8 @@ def test_s1_the_ledger_backs_a_report_only_when_its_row_agrees_in_every_field(
 ) -> None:
     # without a candidate document the case is still known from the report's contract
     # a candidate the ledger holds no row of yet (one row for a candidate and a contract)
-    candidate = write_candidate(world.paths, "forecast", "ridge") if candidate_stored else hexed(50)
-    digest, report = make_report(world.paths, "forecast", candidate)
+    candidate = write_candidate(world.paths, "forecast_demo", "ridge") if candidate_stored else hexed(50)
+    digest, report = make_report(world.paths, "forecast_demo", candidate)
     insert_intake(world.paths, 9, **{**agreeing_row(world, digest, report), **change})
     for c in open_client(world.paths):
         match, provenance, notes = shown_of(c, digest)
@@ -1257,7 +1263,7 @@ def test_s1_a_project_and_a_model_filter_by_the_candidates_own_document(
     assert [i["report"] for i in body["items"]] == [world.second]
     assert get(client, "/api/evaluations?project=anomaly&model=robust-distance")["items"] == []
     intakes = get(client, "/api/evaluations/intakes?project=anomaly")
-    assert {i["case"] for i in intakes["items"]} == {"anomaly"} and intakes["total"]["value"] == 2
+    assert {i["case"] for i in intakes["items"]} == {"anomaly_demo"} and intakes["total"]["value"] == 2
     assert intakes["scope"]["applied"] == "filtered"
     only = get(client, "/api/evaluations/intakes?project=anomaly&model=iforest")
     assert [i["candidate"] for i in only["items"]] == [world.anomaly]

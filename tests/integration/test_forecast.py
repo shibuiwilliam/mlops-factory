@@ -1,7 +1,7 @@
 """U03: forecast case (seasonal naive 168h, HistGradientBoosting on lags/calendar, rolling-origin report).
 
 Every project is a temporary copy built from the synthetic Bike Sharing look-alike in
-`mlops_factory.testing.fixtures` (re-dated by `mlops_factory.testing.forecast`; structure checks only,
+`mlops_factory.testing.fixtures` (re-dated by `mlops_factory.testing.forecast_demo`; structure checks only,
 never performance evidence). One trained-and-frozen template is shared read-only by the scenarios
 (built once per run under a file lock); scenarios that write work on a copy. The pipeline scenario
 runs the real pipeline workflow (Temporal); the others call the same stage functions in-process and
@@ -34,14 +34,14 @@ import pytest
 import yaml
 
 from mlops_factory.canonical import digest_file, digest_json
-from mlops_factory.cases.forecast import MODELS, PARAMS, STAGE_DEPS, builder, naive
-from mlops_factory.cases.forecast import features as ft
-from mlops_factory.cases.forecast import pipeline as fp
-from mlops_factory.cases.forecast.candidate import freeze_candidate, load_frozen
-from mlops_factory.cases.forecast.evaldata import dev_inputs
-from mlops_factory.cases.forecast.models import load_dir
-from mlops_factory.cases.forecast.predictor import ForecastPredictor
-from mlops_factory.cases.forecast.report import rolling_origin_report, slice_mask
+from mlops_factory.cases.forecast_demo import MODELS, PARAMS, STAGE_DEPS, builder, naive
+from mlops_factory.cases.forecast_demo import features as ft
+from mlops_factory.cases.forecast_demo import pipeline as fp
+from mlops_factory.cases.forecast_demo.candidate import freeze_candidate, load_frozen
+from mlops_factory.cases.forecast_demo.evaldata import dev_inputs
+from mlops_factory.cases.forecast_demo.models import load_dir
+from mlops_factory.cases.forecast_demo.predictor import ForecastPredictor
+from mlops_factory.cases.forecast_demo.report import rolling_origin_report, slice_mask
 from mlops_factory.contracts.contracts import EvaluationContract
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.contracts.registry import load_document
@@ -60,13 +60,13 @@ from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines import stage
 from mlops_factory.pipelines.runner import run
-from mlops_factory.testing import forecast as tf
+from mlops_factory.testing import forecast_demo as tf
 from mlops_factory.testing.pipeline_spec import stage_deps
 from mlops_factory.tracking.mlflow_adapter import TAG_BASELINE, TAG_TRIAL, MlflowTracking
 
 ROOT = Path(__file__).resolve().parents[2]
-CASE = "forecast"
-PKG = "src/mlops_factory/cases/forecast"
+CASE = "forecast_demo"
+PKG = "src/mlops_factory/cases/forecast_demo"
 HOUR = pd.Timedelta(hours=1)
 TREE = "sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor"
 
@@ -293,7 +293,7 @@ def test_time_axis_is_checked_before_training(trained: Trained, tmp_path: Path) 
         _write_features(root, split, original[split])
         # refused before anything was fitted or recorded
         assert not (work / "model").exists(), corrupt.__name__
-        assert store.client.get_experiment_by_name("forecast") is None
+        assert store.client.get_experiment_by_name("forecast_demo") is None
     assert (work / "features.json").read_text() == meta_text
 
     # availability: the weather must have arrived as lagged inputs with the contract's lag, and a
@@ -303,17 +303,17 @@ def test_time_axis_is_checked_before_training(trained: Trained, tmp_path: Path) 
     with pytest.raises(va.LeakageError):
         fp.train(root, work, tf.params(root), tracking=store)
     (work / "features.json").write_text(meta_text)
-    data = yaml.safe_load((root / "contracts/cases/forecast/data.yaml").read_text())
+    data = yaml.safe_load((root / "contracts/cases/forecast_demo/data.yaml").read_text())
     for col in data["columns"]:
         if col["name"] == "temp":
             col["available_after"] = "2h"
-    (root / "contracts/cases/forecast/data.yaml").write_text(
+    (root / "contracts/cases/forecast_demo/data.yaml").write_text(
         yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
     )
     with pytest.raises(va.LeakageError, match="available only after 2h"):
         fp.train(root, work, tf.params(root), tracking=store)
     assert not (work / "model").exists()
-    assert store.client.get_experiment_by_name("forecast") is None
+    assert store.client.get_experiment_by_name("forecast_demo") is None
 
 
 def test_features_are_invariant_to_values_after_the_origin(trained: Trained) -> None:
@@ -765,7 +765,7 @@ def test_pipeline_trains_baseline_and_comparison_with_mlflow_evidence(tmp_path: 
     package = {str(p.relative_to(ROOT)) for p in (ROOT / PKG).glob("*.py")}
     for name in ("train", "predict_dev"):
         assert set(STAGE_DEPS[name]) <= set(spec_deps[name]["deps"])
-    assert "contracts/cases/forecast/evaluation.yaml" in spec_deps["train"]["deps"]
+    assert "contracts/cases/forecast_demo/evaluation.yaml" in spec_deps["train"]["deps"]
     # freezing, serving, request building and trusted-side evaluation inputs are not training inputs
     not_train = {f"{PKG}/{m}.py" for m in ("candidate", "predictor", "evaldata", "builder")}
     assert package - set(spec_deps["train"]["deps"]) == not_train
@@ -792,7 +792,7 @@ def test_pipeline_trains_baseline_and_comparison_with_mlflow_evidence(tmp_path: 
         assert [r.run_id for r in found] == [doc["mlflow_run_id"]]
         r = found[0]
         runs[model_dir] = r
-        assert r.status == "FINISHED" and r.experiment == "forecast"
+        assert r.status == "FINISHED" and r.experiment == "forecast_demo"
         assert r.tags[TAG_BASELINE] == ("true" if model_dir == "baseline" else "false")
         assert r.params["model_id"] == model_id and r.params["fit_rows"] == str(fit_rows[model_dir])
         assert r.params["fallback_rule"] == naive.FALLBACK_RULE and r.params["min_lag_hours"] == "1"
@@ -844,7 +844,7 @@ def test_pipeline_trains_baseline_and_comparison_with_mlflow_evidence(tmp_path: 
 def test_logged_hyperparameters_are_the_applied_ones(trained: Trained, tmp_path: Path) -> None:
     """Regression (U03 review): unknown `train.hgb` keys (e.g. `max_depth`, `early_stopping`) gave a
     new trial key and MLflow `hp.*` params while the estimator never received them."""
-    from mlops_factory.cases.forecast import hgb
+    from mlops_factory.cases.forecast_demo import hgb
 
     doc = trained.doc("hgb")
     model = load_dir("hgb-lag", trained.work / "model" / "hgb").model  # type: ignore[attr-defined]
@@ -897,7 +897,7 @@ def test_logged_hyperparameters_are_the_applied_ones(trained: Trained, tmp_path:
         with pytest.raises(hgb.HyperparameterError):
             fp.train(root, work, {**p, "train": train_block}, tracking=store)
     assert not (work / "model").exists()
-    assert store.client.get_experiment_by_name("forecast") is None
+    assert store.client.get_experiment_by_name("forecast_demo") is None
     # normalization is explicit: an integer learning rate is applied (and logged) as the float
     assert hgb.resolve_params({"learning_rate": 1})["learning_rate"] == 1.0
 
@@ -909,7 +909,7 @@ def test_stage_code_is_tracked_by_deps_and_trial_key(
     were neither stage deps nor part of the code digest: an edit kept the trial key, so the next run met
     the old MLflow run with different metrics (TrackingConflict) and the stage cache replayed the old
     report."""
-    from mlops_factory.cases.forecast import NOT_VALUE_CODE
+    from mlops_factory.cases.forecast_demo import NOT_VALUE_CODE
     from mlops_factory.evaluation import bootstrap
 
     # every project module a stage process loads is a stage dependency, generic stage code, or declared
@@ -918,7 +918,7 @@ def test_stage_code_is_tracked_by_deps_and_trial_key(
     script = (
         "import json, sys\n"
         "from mlops_factory.pipelines import stage\n"
-        "stage.main([sys.argv[1], '--case', 'forecast'])\n"
+        "stage.main([sys.argv[1], '--case', 'forecast_demo'])\n"
         "mods = [getattr(m, '__file__', None) for n, m in list(sys.modules.items())\n"
         "        if n.startswith('mlops_factory')]\n"
         "print('MODULES=' + json.dumps(sorted(f for f in mods if f)))\n"
@@ -1009,7 +1009,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(trained: Trained, tmp
             cfg["fallback_rule"] == naive.FALLBACK_RULE
             and cfg["dev_mae"] == trained.doc(model_dir)["dev_metrics"]["mae"]["value"]
         )
-        mv = store.get_model_version(f"forecast-{model_id}", int(man.run.mlflow_model_version or 0))
+        mv = store.get_model_version(f"forecast_demo-{model_id}", int(man.run.mlflow_model_version or 0))
         assert mv.run_id == man.run.mlflow_run_id == trained.doc(model_dir)["mlflow_run_id"]
 
         pred = resolve_loader(CASE)(bundle, man)  # the loader serving and batch use
@@ -1052,7 +1052,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(trained: Trained, tmp
         schema.write_text(json.dumps({**input_schema(CASE), "max_batch": 512}))
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(broken, man)
-        other = CandidateManifest.model_validate({**man.model_dump(), "case": "fraud"})
+        other = CandidateManifest.model_validate({**man.model_dump(), "case": "fraud_demo"})
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(bundle, other)
 

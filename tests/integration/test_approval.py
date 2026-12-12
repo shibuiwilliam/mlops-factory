@@ -567,7 +567,7 @@ def test_audit_trail_is_append_only_and_tamper_evident(w: ApprovalWorld) -> None
         conn.execute(
             "INSERT INTO approval_audit(ts, kind, outcome, actor_id, actor_role, case_id, permit_id, subject,"
             " detail_json, prev_hash, hash) VALUES ('2026-11-16T09:00:00.000000Z', 'permit_revoked', 'allow',"
-            " 'operator', 'model_operator', 'anomaly', ?, NULL, '{}', ?, ?)",
+            " 'operator', 'model_operator', 'anomaly_demo', ?, NULL, '{}', ?, ?)",
             (pid, "0" * 64, "f" * 64),
         )
         problems = desk.verify()
@@ -613,7 +613,7 @@ def test_review_page_shows_evidence_and_requires_operator_token(w: ApprovalWorld
             f"Known weaknesses: {weak}",
             "None: this would be the first release",  # rollback target
             html.escape(packet.fallback or ""),
-            f"# Model Card: anomaly / `{model_id}`",  # the Model Card itself
+            f"# Model Card: anomaly_demo / `{model_id}`",  # the Model Card itself
             f"Review digest: <code>{packet.digest}</code>",
         ):
             assert shown in body, shown
@@ -725,7 +725,7 @@ DEPLOY_CHECK = (
     "from mlops_factory.contracts.manifests import ReleaseTarget\n"
     "from mlops_factory.paths import FactoryPaths\n"
     "res = check_permit(FactoryPaths(Path(sys.argv[1])), sys.argv[2], candidate=sys.argv[3],\n"
-    "                   target=ReleaseTarget(case='anomaly'), current_release=None,\n"
+    "                   target=ReleaseTarget(case='anomaly_demo'), current_release=None,\n"
     "                   now=datetime.fromisoformat(sys.argv[4]))\n"
     "print(json.dumps({'package': mlops_factory.__file__, 'allowed': res.allowed, 'reasons': res.reasons}))\n"
 )

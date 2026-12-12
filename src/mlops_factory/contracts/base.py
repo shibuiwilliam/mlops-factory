@@ -21,12 +21,43 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    WithJsonSchema,
 )
 
 from mlops_factory.canonical import digest_json
 
 CaseId = Literal["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"]
 CASES: tuple[str, ...] = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+RECORD_CASES: tuple[str, ...] = (
+    *CASES,
+    *(f"{case}_demo" for case in CASES),
+)
+"""The twelve names of `RecordCaseId`, in order (a test binds the two)."""
+RecordCaseId = Annotated[
+    Literal[
+        "anomaly",
+        "fraud",
+        "forecast",
+        "recommendation",
+        "vision",
+        "nlp",
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo",
+    ],
+    # the committed v1 schemas of the record documents (and their pinned digests) still list the six old ids:
+    # the exported schema stays as it was, the model accepts both naming (V16, ADR-0086)
+    WithJsonSchema({"enum": list(CASES), "type": "string"}),
+]
+"""The case of a RECORD (a manifest, a candidate, a release, a ledger document): any of the twelve names. The
+records written before the `<case>_demo` switch (V16, ADR-0086) keep their old id and stay readable; the ones
+written since carry the new id. `CaseId` and `CASES` above stay the closed enumeration of the v1 contracts
+(old ids); the ids in use are `mlops_factory.caseids.ACTIVE_CASES`. The JSON Schemas of the v1 record
+documents are byte-pinned and still show the six old ids: this type validates the twelve names but exports the
+old schema (the models are the authority, the schema file is the v1 record of what was published)."""
 OPEN_CASE_ID_PATTERN = r"^[a-z][a-z0-9_]{0,30}[a-z0-9]$"
 RESERVED_CASE_IDS: frozenset[str] = frozenset(
     {

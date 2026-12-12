@@ -294,7 +294,7 @@ def test_s2_the_acceptance_reports_of_the_real_intake_are_read_and_are_not_dev_v
             report.verdict,
             report.candidate,
         )
-        assert item["ledger_match"] == "matches" and item["case"] == "anomaly"
+        assert item["ledger_match"] == "matches" and item["case"] == "anomaly_demo"
         assert item["provenance"] == "ledger_backed"  # a real intake's report: its row agrees in every field
         view = development_view(report, report_digest=digest)
         assert item["reason_codes"] == view["reason_codes"]

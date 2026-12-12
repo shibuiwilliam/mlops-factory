@@ -90,7 +90,7 @@ def _candidate(paths: FactoryPaths, n: int) -> str:
         "candidate-v1",
         {
             "schema_version": "factory.candidate/v1",
-            "case": "anomaly",
+            "case": "anomaly_demo",
             "model_id": "iforest",
             "created_at": f"2026-11-2{n}T00:00:00Z",
             "note": M12_CANARIES["candidate_note"],
@@ -149,7 +149,7 @@ def _evaluations(paths: FactoryPaths, candidates: tuple[str, str]) -> tuple[str,
         save_report,
     )
 
-    spec = load_document(paths.root / "contracts" / "cases" / "anomaly" / "evaluation.yaml")
+    spec = load_document(paths.root / "contracts" / "cases" / "anomaly_demo" / "evaluation.yaml")
     assert isinstance(spec, EvaluationContract)
     name = spec.primary_metric.name
     gate = GateResult(
@@ -187,7 +187,7 @@ def _evaluations(paths: FactoryPaths, candidates: tuple[str, str]) -> tuple[str,
             admitted = intake.admit(
                 candidate=candidate,
                 evaluation_contract=spec.content_digest(),
-                case="anomaly",
+                case="anomaly_demo",
                 request_id=f"req-y38-eval-{n}",
                 holdout="sha256:" + str(n + 5) * 64,
                 baseline=None,
@@ -249,7 +249,7 @@ def _loop(paths: FactoryPaths) -> str:
             actor="y38",
             generation=1,
             detail={
-                "case": "anomaly",
+                "case": "anomaly_demo",
                 "model": "iforest",
                 "proposer": "claude",
                 "primary_metric": "average_precision",
@@ -329,7 +329,7 @@ def _data_and_cards(paths: FactoryPaths, candidate: str) -> None:
         "schema_version": "factory.manifest.data/v1",
         "asset_id": "ai4i2020",
         "kind": "raw",
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "source": {
             "url": f"https://example.invalid/{note}",
             "license": f"{note} license",
@@ -404,7 +404,7 @@ def _jobs(paths: FactoryPaths, candidate: str, release: str) -> str:
         conn.execute(
             "INSERT INTO batch_jobs(job_key, case_id, candidate, release_id, bundle, input_digest, key_json,"
             " n_rows, chunk_rows, n_chunks, row_ids_digest, state, failed_rows, manifest_digest, created_at,"
-            " updated_at) VALUES (?,'anomaly',?,?,?,?,?,100,50,2,?,'completed',1,?,?,?)",
+            " updated_at) VALUES (?,'anomaly_demo',?,?,?,?,?,100,50,2,?,'completed',1,?,?,?)",
             (
                 BATCH_KEY,
                 candidate,
@@ -426,7 +426,7 @@ def _jobs(paths: FactoryPaths, candidate: str, release: str) -> str:
     for n in range(3):
         created = store.create(
             owner=M12_CANARIES["async_owner"],
-            case="anomaly",
+            case="anomaly_demo",
             records=[{"text": M12_CANARIES["async_input"], "n": n}],
             client_key=f"{M12_CANARIES['async_owner']}-{n}",
         )
@@ -455,7 +455,7 @@ def _explanations(paths: FactoryPaths, candidate: str) -> None:
         explanation_id="ex-y38-1",
         recorded_at=datetime(2026, 11, 28, 1, 2, tzinfo=UTC),
         candidate=candidate,
-        case="anomaly",
+        case="anomaly_demo",
         model_id="iforest",
         model_version=1,
         explainer="sha256:" + "ab" * 32,

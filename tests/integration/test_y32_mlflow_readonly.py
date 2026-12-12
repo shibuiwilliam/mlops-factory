@@ -49,8 +49,8 @@ PORT = 8333
 BASE = f"http://127.0.0.1:{PORT}"
 CANARY = "CANARYy32value"
 ALIAS_CANARY = "canary-y32-owner"
-CASE_KEY = "anomaly-iforest-0123456789abcdef0123"
-DELETED_KEY = "anomaly-baseline-abcdef0123456789abcd"
+CASE_KEY = "anomaly_demo-iforest-0123456789abcdef0123"
+DELETED_KEY = "anomaly_demo-baseline-abcdef0123456789abcd"
 
 CHILD = r"""
 import json, math, os, sys
@@ -81,12 +81,12 @@ run = pipeline.run_quick(paths, QuickRequest(data=str(data), target="y", trials=
 from mlops_factory.tracking.mlflow_adapter import DatasetRef, MlflowTracking, TrialRecord
 
 store = MlflowTracking.local(paths.mlflow)
-base = dict(trial_key=case_key, experiment="anomaly", case_id="anomaly",
+base = dict(trial_key=case_key, experiment="anomaly_demo", case_id="anomaly_demo",
             params={"model_id": "iforest", "model_dir": "iforest", "seed": 7, "hp.n_estimators": 100,
                     "hp.learning_rate": 0.0000123456, "score_direction": "higher_is_more_anomalous",
                     "training_cutoff": canary + "-2026-02-05", "customer_email": canary + "@example.org"},
             datasets=[DatasetRef(name="anomaly-features.dev", digest="sha256:" + "d" * 64, context="dev",
-                                 source="work/anomaly/features/dev.parquet")],
+                                 source="work/anomaly_demo/features/dev.parquet")],
             tags={"loss_assumption.status": "pending", "canary.owner": canary})
 live = store.record(TrialRecord(**base, status="RUNNING"))
 client = store.client
@@ -103,11 +103,11 @@ client.log_artifact(live.run_id, str(artifact), artifact_path="model")
 store.record(TrialRecord(**base, status="FINISHED"))
 info = client.get_run(live.run_id).info
 source = info.artifact_uri.rstrip("/") + "/model"
-store.ensure_model_version("anomaly-iforest", live.run_id, source, case_key, tags={"model_dir": "iforest", "note": canary})
-store.set_alias("anomaly-iforest", "live", 1)
-store.set_alias("anomaly-iforest", alias_canary, 1)
-client.update_model_version("anomaly-iforest", "1", description=canary + " description")
-deleted = store.record(TrialRecord(trial_key=deleted_key, experiment="anomaly", case_id="anomaly", status="FINISHED"))
+store.ensure_model_version("anomaly_demo-iforest", live.run_id, source, case_key, tags={"model_dir": "iforest", "note": canary})
+store.set_alias("anomaly_demo-iforest", "live", 1)
+store.set_alias("anomaly_demo-iforest", alias_canary, 1)
+client.update_model_version("anomaly_demo-iforest", "1", description=canary + " description")
+deleted = store.record(TrialRecord(trial_key=deleted_key, experiment="anomaly_demo", case_id="anomaly_demo", status="FINISHED"))
 client.delete_run(deleted.run_id)
 hostile = client.create_experiment("john smith " + canary, artifact_location=(Path(root) / "hostile").as_uri())
 other = client.create_run(hostile, run_name=canary + " run")
@@ -254,7 +254,9 @@ def test_the_experiments_and_runs_are_the_stores(world: World, client: TestClien
             )[0][0]
             assert item[field]["value"] == want, (name, field)
     names = {i["experiment_name"]: i for i in items.values()}
-    assert names["anomaly"]["kind"] == "case" and names["anomaly"]["deleted_run_count"]["value"] == 1
+    assert (
+        names["anomaly_demo"]["kind"] == "case" and names["anomaly_demo"]["deleted_run_count"]["value"] == 1
+    )
     assert names["Default"]["kind"] == "default"
     quick = names[f"quick/{world.ids['quick_run']}"]
     assert (quick["kind"], quick["quick_run"], quick["experiment_id"]) == (
@@ -343,7 +345,7 @@ def test_a_case_run_shows_listed_names_markers_and_counts_and_its_history(
     run = world.ids["case_run"]
     body = get(client, f"/api/tracking/runs/{run}")
     assert body["item"]["run_name"] == CASE_KEY and body["item"]["run_state"] == "finished"
-    assert body["experiment"]["experiment_name"] == "anomaly"
+    assert body["experiment"]["experiment_name"] == "anomaly_demo"
     params = by(body["params"], "param_name")
     assert (
         params["seed"]["setting"],
@@ -360,7 +362,8 @@ def test_a_case_run_shows_listed_names_markers_and_counts_and_its_history(
     assert "customer_email" not in params and body["hidden_params"]["value"] == 1
     tags = by(body["tags"], "tag_name")
     assert (
-        tags["factory.trial_key"]["setting"] == CASE_KEY and tags["factory.case_id"]["setting"] == "anomaly"
+        tags["factory.trial_key"]["setting"] == CASE_KEY
+        and tags["factory.case_id"]["setting"] == "anomaly_demo"
     )
     assert tags["factory.dataset.anomaly-features.dev"]["setting"] == "sha256:" + "d" * 64
     stored_tags = {k for (k,) in world.sql("SELECT key FROM tags WHERE run_uuid = ?", (run,))}
@@ -386,7 +389,7 @@ def test_a_case_run_shows_listed_names_markers_and_counts_and_its_history(
     ]
     assert all(p["at"] is not None for p in loss["points"])
     assert [(v["model_name"], v["version"], v["run_id"]) for v in body["versions"]] == [
-        ("anomaly-iforest", 1, run)
+        ("anomaly_demo-iforest", 1, run)
     ]
 
 
@@ -396,9 +399,9 @@ def test_the_registry_shows_versions_aliases_and_tags_without_where_the_model_is
     body = get(client, "/api/tracking/models?limit=100")
     assert body["total"]["value"] == 2 and body["refused"]["value"] == 0
     models = by(body["items"], "model_name")
-    assert set(models) == {"anomaly-iforest", marker(CANARY + "-model")}
-    model = models["anomaly-iforest"]
-    assert model["case"] == "anomaly" and model["version_count"]["value"] == 1
+    assert set(models) == {"anomaly_demo-iforest", marker(CANARY + "-model")}
+    model = models["anomaly_demo-iforest"]
+    assert model["case"] == "anomaly_demo" and model["version_count"]["value"] == 1
     version = model["versions"][0]
     assert (version["version"], version["stage"], version["version_state"]) == (1, "none", "ready")
     assert sorted(version["aliases"]) == sorted(["live", marker(ALIAS_CANARY)])

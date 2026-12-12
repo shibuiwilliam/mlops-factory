@@ -22,7 +22,14 @@ from typing import Any, Protocol, runtime_checkable
 # `resolve_loader` refuses it with PredictorLoadError.
 LOADERS: dict[str, str] = {
     case: f"mlops_factory.cases.{case}.predictor:load"
-    for case in ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+    for case in (
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo",
+    )
 }
 
 
@@ -101,7 +108,7 @@ class ToyPredictor:
 
     def __init__(self, candidate: str = "sha256:" + "0" * 64, *, delay_s: float = 0.0) -> None:
         self._info = PredictorInfo(
-            case="anomaly",
+            case="anomaly_demo",
             candidate=candidate,
             model_id="toy",
             model_version=1,

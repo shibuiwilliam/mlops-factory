@@ -41,7 +41,7 @@ from mlops_factory.paths import FactoryPaths
 PORT = 8300
 BASE = f"http://127.0.0.1:{PORT}"
 ORIGIN = {"Origin": BASE}
-CASE = "anomaly"
+CASE = "anomaly_demo"
 
 CANARIES = {
     "sms": "CANARY-SMS-win-a-free-prize-7f3a9c",
@@ -551,12 +551,12 @@ def test_releases_permits_routes_and_experiments(
     # every case has a route row; no route has been published here, and that is "not recorded", not 0
     routes = rel["routes"]
     assert [r["dimensions"]["case"] for r in routes] == [
-        "anomaly",
-        "fraud",
-        "forecast",
-        "recommendation",
-        "vision",
-        "nlp",
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo",
     ]
     for r in routes:
         (m,) = r["values"]
@@ -614,11 +614,18 @@ def test_candidates_cases_and_the_candidate_detail(
 
     one = get(human, f"/api/candidates/{world.release_candidate}")
     assert one["item"] == released
-    assert get(human, "/api/candidates", case="fraud")["items"] == []
-    assert get(human, "/api/candidates", case="fraud")["total"]["value"] == 0
+    assert get(human, "/api/candidates", case="fraud_demo")["items"] == []
+    assert get(human, "/api/candidates", case="fraud_demo")["total"]["value"] == 0
 
     cases = get(human, "/api/cases")["items"]
-    assert [c["case"] for c in cases] == ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"]
+    assert [c["case"] for c in cases] == [
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo",
+    ]
     anomaly = cases[0]
     assert anomaly["current_candidate"]["value"] == world.release_candidate
     release_row = dash_rows(dashboard, "releases")[0]
@@ -665,7 +672,7 @@ def by_id_sample(client: TestClient, world: World, path: str) -> tuple[str, int]
     job = get(client, "/api/ledger/jobs", limit=1)["items"][0]["dimensions"]["job_id"]
     real = {
         "{digest}": world.release_candidate,
-        "{case}": "anomaly",
+        "{case}": "anomaly_demo",
         "{release}": world.release_id,
         "{permit}": world.permits["fresh"],
         "{job}": job,
@@ -762,7 +769,7 @@ def test_no_endpoint_returns_a_canary_or_a_token(
     client = {"human": human, "agent": agent}[who]
     paths = enumerate_gets(client, world)
     assert len(paths) >= 20  # every documented GET, the candidate detail once per candidate
-    queries: list[dict[str, Any]] = [{}, {"limit": 100}, {"limit": 1, "offset": 1}, {"case": "anomaly"}]
+    queries: list[dict[str, Any]] = [{}, {"limit": 100}, {"limit": 1, "offset": 1}, {"case": "anomaly_demo"}]
     seen = 0
     for path in paths:
         for params in queries:

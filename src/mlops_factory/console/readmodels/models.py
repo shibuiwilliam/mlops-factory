@@ -38,7 +38,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 
 from ..schemas import ConsoleResponse, RequestModel
 from . import vocab
@@ -70,7 +70,9 @@ SourcePath = Annotated[str, Field(pattern=vocab.path_pattern())]
 # a note is one of the fixed phrases of the registry (`vocab.NOTE_PHRASES`) or a text-digest marker
 Note = Annotated[str, Field(pattern=vocab.note_pattern())]
 
-CaseName = Literal["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"]
+CaseName = Literal[
+    "anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo"
+]
 assert tuple(CaseName.__args__) == tuple(CASES), "CaseName must list the factory's cases"  # type: ignore[attr-defined]
 DimName = Literal[vocab.DIM_NAMES]  # type: ignore[valid-type]  # ty: ignore[invalid-type-form]
 ProblemCode = Literal[

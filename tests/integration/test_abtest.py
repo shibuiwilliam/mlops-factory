@@ -195,7 +195,7 @@ def test_plan_is_fixed_before_start_and_changes_are_new_versions(tmp_path: Path)
     with _store(tmp_path, clock) as store:
         # a template with pending human values can be registered but never started
         pending = template_plan(
-            "recommendation",
+            "recommendation_demo",
             experiment_id="exp-pending",
             salt="s",
             starts_at=T0,
@@ -483,12 +483,12 @@ def test_injected_effect_is_detected_at_the_planned_power() -> None:
 # ----------------------------------------------------------------------------- S06-S7
 
 EXPECTED = {
-    "recommendation": ("customer", "subject_itt"),
-    "fraud": ("customer", "predictive_loss"),
-    "anomaly": ("input_digest", "predictive_loss"),
-    "vision": ("input_digest", "predictive_loss"),
-    "nlp": ("input_digest", "predictive_loss"),
-    "forecast": ("origin_day", "mechanism_and_backtest"),
+    "recommendation_demo": ("customer", "subject_itt"),
+    "fraud_demo": ("customer", "predictive_loss"),
+    "anomaly_demo": ("input_digest", "predictive_loss"),
+    "vision_demo": ("input_digest", "predictive_loss"),
+    "nlp_demo": ("input_digest", "predictive_loss"),
+    "forecast_demo": ("origin_day", "mechanism_and_backtest"),
 }
 
 
@@ -520,7 +520,7 @@ def test_every_case_has_a_unit_and_an_honest_analysis_kind(tmp_path: Path) -> No
             assert plan.primary is None or "ctr" not in plan.primary.name
 
         reco = template_plan(
-            "recommendation", experiment_id="x", salt="s", starts_at=T0, ends_at=end, created_at=T0
+            "recommendation_demo", experiment_id="x", salt="s", starts_at=T0, ends_at=end, created_at=T0
         ).model_dump(mode="json")
         refused = (
             {"analysis_kind": "predictive_loss"},  # not the case's design
@@ -532,7 +532,7 @@ def test_every_case_has_a_unit_and_an_honest_analysis_kind(tmp_path: Path) -> No
         for bad in refused:
             with pytest.raises(ValidationError):
                 ABPlan.model_validate({**reco, **bad})
-        nlp = template_plan("nlp", experiment_id="x", salt="s", starts_at=T0, ends_at=end, created_at=T0)
+        nlp = template_plan("nlp_demo", experiment_id="x", salt="s", starts_at=T0, ends_at=end, created_at=T0)
         with pytest.raises(ValidationError):
             ABPlan.model_validate({**nlp.model_dump(mode="json"), "analysis_kind": "subject_itt"})
 
@@ -540,7 +540,7 @@ def test_every_case_has_a_unit_and_an_honest_analysis_kind(tmp_path: Path) -> No
         human = [Guardrail(name="fallback_rate", max_value=PlannedValue(value=0.2, source="human"))]
         fc = make_plan(
             experiment_id="fc",
-            case="forecast",
+            case="forecast_demo",
             salt="s",
             starts_at=T0,
             ends_at=end,
@@ -552,7 +552,7 @@ def test_every_case_has_a_unit_and_an_honest_analysis_kind(tmp_path: Path) -> No
         # predictive loss (simulated losses): the arm with the lower mean loss wins
         loss = make_plan(
             experiment_id="nlp-loss",
-            case="nlp",
+            case="nlp_demo",
             salt="s",
             starts_at=T0,
             ends_at=end,

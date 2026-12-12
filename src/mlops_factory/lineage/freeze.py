@@ -594,8 +594,8 @@ def check_v2_inputs(v2: V2Inputs, artifact_loaders: Sequence[str]) -> InferenceB
     that is not the backend's own `BackendInfo`, or a backend record that disagrees with the artifacts'
     loaders, or a tuning reference (`tuning_not_available_until_n02`). Callers that have side effects before
     `freeze` (a model registry entry) call this first. The pipeline provenance is checked against the project
-    by the case (`cases/fraud/candidate.check_provenance`); `verify_candidate_any` checks the document and
-    bundle only, because the code of a project legitimately moves on after a candidate is frozen.
+    by the case (`cases/fraud_demo/candidate.check_provenance`); `verify_candidate_any` checks the document
+    and bundle only, because the code of a project legitimately moves on after a candidate is frozen.
     Returns the backend record that will be stored."""
     _check_provenance(v2)
     if v2.tuning is not None:
@@ -626,7 +626,7 @@ def pipeline_provenance(root: Path, case: str) -> PipelineProvenance:
     intact and nothing they were computed from has changed); the ledger's mirrored `pipeline_workflow`
     events must show a succeeded run of one workflow whose stages recorded exactly those keys. The result
     carries that workflow id, the C03 stage cache keys of the stages and the digest of the pipeline's
-    code, the same values `cases/fraud/candidate.check_provenance` recomputes. Refused when any of it
+    code, the same values `cases/fraud_demo/candidate.check_provenance` recomputes. Refused when any of it
     cannot be shown: `provenance_missing` (no run, no ledger, no matching workflow) or
     `provenance_mismatch` (the project moved on since the run)."""
     import sqlite3

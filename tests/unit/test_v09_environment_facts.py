@@ -45,7 +45,7 @@ from mlops_factory.ports.errors import CorruptData, Refused, Unsupported
 from mlops_factory.profiles import get_profile
 
 ROOT = Path(__file__).resolve().parents[2]
-CASE = "fraud"
+CASE = "fraud_demo"
 STAGE = "train"
 IMAGE_A = ContainerImage(ref="mlops-factory-compute:aaaaaaaaaaaa", digest=digest_bytes(b"v09 image a"))
 IMAGE_B = ContainerImage(ref="mlops-factory-compute:bbbbbbbbbbbb", digest=digest_bytes(b"v09 image b"))

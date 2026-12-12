@@ -102,7 +102,7 @@ if TYPE_CHECKING:
     from .e2efixture import M12Data
 
 LOOPBACK = "127.0.0.1"
-CASE = "anomaly"
+CASE = "anomaly_demo"
 OPERATOR = "operator"  # the fixture's human whose role the policy lets stop and cancel: the console's `--as`
 SPEC_DIR = "e2e"
 CONFIG_FILE = "playwright.config.ts"
@@ -748,7 +748,7 @@ def write_mlflow_store(paths: FactoryPaths, *, quick_run: str = QUICK_RUN_ID) ->
             )
             return new
 
-        anomaly = experiment("anomaly")
+        anomaly = experiment("anomaly_demo")
         quick = experiment(f"quick/{quick_run}")
         experiment(HOSTILE["script"])
         runs = [
@@ -788,7 +788,7 @@ def write_mlflow_store(paths: FactoryPaths, *, quick_run: str = QUICK_RUN_ID) ->
         conn.executemany(
             "INSERT INTO tags (key, value, run_uuid) VALUES (?,?,?)",
             [
-                ("factory.case_id", "anomaly", TRACKING_RUN_ID),
+                ("factory.case_id", "anomaly_demo", TRACKING_RUN_ID),
                 ("factory.trial_key", trial, TRACKING_RUN_ID),
                 ("loss_assumption.status", CANARIES["label"], TRACKING_RUN_ID),
                 ("mlflow.source.name", secret_path, TRACKING_RUN_ID),
@@ -880,7 +880,7 @@ def _search_world(paths: FactoryPaths) -> None:
             "req-y07-forecast",
             actor="y07",
             generation=1,
-            detail={"case": "forecast", "tuning": tuning, "executed_code": "x", "code_root": "x"},
+            detail={"case": "forecast_demo", "tuning": tuning, "executed_code": "x", "code_root": "x"},
         )
         view = store.append(led, view, "transition", "y07", to_state="proposing", detail={})
         view = store.append(
@@ -945,7 +945,7 @@ def _search_world(paths: FactoryPaths) -> None:
             )
             record = {
                 "schema_version": "factory.tuning.trial_record/v1",
-                "case": "forecast",
+                "case": "forecast_demo",
                 "state": "complete",
                 "params": {"train.hgb.max_iter": 100 + n, HOSTILE["attr"]: 1},
                 "value": value,

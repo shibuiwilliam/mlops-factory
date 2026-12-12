@@ -51,7 +51,7 @@ from mlops_factory.explain.units import UnitError, full
 from mlops_factory.interfaces.cases import FRAUD_HISTORY_DAYS, FRAUD_MAX_HISTORY
 from mlops_factory.paths import FactoryPaths
 
-CASE = caseids.active("fraud")
+CASE = caseids.active("fraud_demo")
 UNIT_SET = "fraud-request/1"
 SCORE_FIELD = "fraud_score"
 THRESHOLD_FIELD = "threshold"
@@ -61,7 +61,7 @@ FIELDS: tuple[str, ...] = ("tx_time", "customer_id", "terminal_id", "amount", *H
 ENTRY_FIELDS: tuple[str, ...] = ("tx_time", "amount", "label", "label_observed_at")
 TX_COLUMNS: tuple[str, ...] = ("transaction_id", "tx_time", "customer_id", "terminal_id", "amount")
 EVENT_COLUMNS: tuple[str, ...] = ("transaction_id", "label", "observed_at", "version")
-SPLIT = "data/splits/fraud"
+SPLIT = "data/splits/fraud_demo"
 LabelState = tuple[int, int] | None
 """(label, observation delay in microseconds after the entry's own time), or None (not observed)."""
 

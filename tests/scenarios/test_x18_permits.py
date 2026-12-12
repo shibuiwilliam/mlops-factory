@@ -89,7 +89,7 @@ def test_expired_revoked_or_swapped_permits_are_refused(template: Template, tmp_
         other_report = w.save_forged(c1, reasons=["another evaluation of the same candidate"])
         e = refused("differs from the approved report", evaluation_report=other_report)
         assert e.detail["evaluation_report"] == other_report
-        refused("differs from the permit's target", target=ReleaseTarget(case="fraud"))
+        refused("differs from the permit's target", target=ReleaseTarget(case="fraud_demo"))
 
         # an old baseline's permit: c1 was approved as the first release; after rel-anomaly-1 it is stale
         refused("but the permit was approved against none (first release)", current="rel-anomaly-1")

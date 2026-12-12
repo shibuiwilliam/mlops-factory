@@ -1,7 +1,7 @@
 """U06: NLP baseline (TF-IDF + LogisticRegression), comparison (frozen MiniLM + LogisticRegression),
 dev threshold, Predictor, serving and batch.
 
-Every project is a temporary copy built by `mlops_factory.testing.nlp`: synthetic SMS look-alikes
+Every project is a temporary copy built by `mlops_factory.testing.nlp_demo`: synthetic SMS look-alikes
 (structure checks only, never performance evidence) and a tiny stand-in encoder generated offline in
 the all-MiniLM-L6-v2 file layout. One trained-and-frozen template is shared by the xdist workers of a
 session (built once, under a lock); tests that write copy it. The pipeline scenario runs the real
@@ -34,15 +34,23 @@ from sklearn.utils import murmurhash3_32
 
 from mlops_factory.canonical import canonical_bytes, digest_file, digest_json
 from mlops_factory.cases import case_module
-from mlops_factory.cases.nlp import MODELS, NOT_VALUE_CODE, PARAMS, STAGE_DEPS, devmetrics, evaldata, tfidf
-from mlops_factory.cases.nlp import pipeline as npl
-from mlops_factory.cases.nlp import text as tx
-from mlops_factory.cases.nlp.artifacts import schema_strings
-from mlops_factory.cases.nlp.builder import batch_input, build_requests
-from mlops_factory.cases.nlp.candidate import freeze_candidate, load_frozen
-from mlops_factory.cases.nlp.encoder import Encoder, EncoderError
-from mlops_factory.cases.nlp.predictor import NlpPredictor
-from mlops_factory.cases.nlp.threshold import CapStatusError
+from mlops_factory.cases.nlp_demo import (
+    MODELS,
+    NOT_VALUE_CODE,
+    PARAMS,
+    STAGE_DEPS,
+    devmetrics,
+    evaldata,
+    tfidf,
+)
+from mlops_factory.cases.nlp_demo import pipeline as npl
+from mlops_factory.cases.nlp_demo import text as tx
+from mlops_factory.cases.nlp_demo.artifacts import schema_strings
+from mlops_factory.cases.nlp_demo.builder import batch_input, build_requests
+from mlops_factory.cases.nlp_demo.candidate import freeze_candidate, load_frozen
+from mlops_factory.cases.nlp_demo.encoder import Encoder, EncoderError
+from mlops_factory.cases.nlp_demo.predictor import NlpPredictor
+from mlops_factory.cases.nlp_demo.threshold import CapStatusError
 from mlops_factory.contracts.contracts import EvaluationContract
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.contracts.registry import load_document
@@ -54,13 +62,13 @@ from mlops_factory.lineage.freeze import FreezeRefused, bundle_object_digest, lo
 from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines.runner import run
-from mlops_factory.testing import nlp as nlp_project
+from mlops_factory.testing import nlp_demo as nlp_project
 from mlops_factory.testing.pipeline_spec import stage_deps
 from mlops_factory.tracking.mlflow_adapter import TAG_BASELINE, TAG_TRIAL, MlflowTracking
 
 ROOT = Path(__file__).resolve().parents[2]
-CASE = "nlp"
-PKG = "src/mlops_factory/cases/nlp"
+CASE = "nlp_demo"
+PKG = "src/mlops_factory/cases/nlp_demo"
 CAP = 0.01
 CAP_STATUS = "proposal_pending_business_owner"
 TOKEN = re.compile(r"(?u)\b\w\w+\b")
@@ -445,7 +453,9 @@ def test_dev_report_has_spam_ap_ham_fpr_and_length_slices(
 ) -> None:
     dev = pd.read_parquet(template.paths.data / "splits" / CASE / "dev.parquet")
     store = MlflowTracking.local(template.paths.mlflow)
-    contract = load_document(template.root / "contracts/cases/nlp/evaluation.yaml", expect=EvaluationContract)
+    contract = load_document(
+        template.root / "contracts/cases/nlp_demo/evaluation.yaml", expect=EvaluationContract
+    )
     assert isinstance(contract, EvaluationContract)
     for model_dir in MODELS:
         doc = template.train_doc(model_dir)
@@ -582,7 +592,7 @@ def test_pipeline_trains_baseline_and_comparison_with_mlflow_evidence(tmp_path: 
         assert [r.run_id for r in found] == [doc["mlflow_run_id"]]
         r = found[0]
         runs[model_dir] = r
-        assert r.status == "FINISHED" and r.experiment == "nlp"
+        assert r.status == "FINISHED" and r.experiment == "nlp_demo"
         assert r.tags[TAG_BASELINE] == ("true" if model_dir == "tfidf" else "false")
         assert r.params["model_id"] == model_id and r.params["fit_rows"] == str(doc["fit"]["rows"])
         assert r.params["ham_fpr_cap"] == repr(CAP) and r.params["ham_fpr_cap_status"] == CAP_STATUS
@@ -647,7 +657,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(
         assert loaders <= {"skops", "json", "safetensors"}
         skops = [a for a in man.artifacts if a.loader == "skops"]
         assert [a.path for a in skops] == ["model/model.skops"] and skops[0].trusted_types == []
-        mv = store.get_model_version(f"nlp-{MODELS[model_dir]}", int(man.run.mlflow_model_version or 0))
+        mv = store.get_model_version(f"nlp_demo-{MODELS[model_dir]}", int(man.run.mlflow_model_version or 0))
         assert mv.run_id == man.run.mlflow_run_id == template.train_doc(model_dir)["mlflow_run_id"]
 
         pred = resolve_loader(CASE)(bundle, man)  # the loader serving and batch use
@@ -673,7 +683,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(
             resolve_loader(CASE)(broken, man)
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(
-                bundle, CandidateManifest.model_validate({**man.model_dump(), "case": "fraud"})
+                bundle, CandidateManifest.model_validate({**man.model_dump(), "case": "fraud_demo"})
             )
     # the MiniLM bundle without its encoder weights does not load either
     broken = tmp_path / "bundle-no-weights"
@@ -850,14 +860,14 @@ def test_cap_status_comes_from_the_protected_contract(template: Template, tmp_pa
     assert refused.value.reason == "inconsistent_inputs"
 
     # a decision for another value stops training; the decided value gives the approved status
-    _decide_cap(root, "pipelines/nlp/params.yaml train.ham_fpr_cap=0.02")
+    _decide_cap(root, "pipelines/nlp_demo/params.yaml train.ham_fpr_cap=0.02")
     with pytest.raises(CapStatusError, match="not the configured"):
         npl.train(root, work, params, tracking=store, models=["tfidf"])
     shutil.copy(
         template.root / "contracts" / "cases" / CASE / "autonomy.yaml",
-        root / "contracts/cases/nlp/autonomy.yaml",
+        root / "contracts/cases/nlp_demo/autonomy.yaml",
     )
-    _decide_cap(root, "pipelines/nlp/params.yaml train.ham_fpr_cap=0.01")
+    _decide_cap(root, "pipelines/nlp_demo/params.yaml train.ham_fpr_cap=0.01")
     approved = npl.train(root, work, params, tracking=store, models=["tfidf"])["tfidf"]
     assert approved["threshold"]["ham_fpr_cap_status"] == "approved_by_business_owner_2026-11-16"
     assert approved["trial_key"] != template.train_doc("tfidf")["trial_key"]  # a new trial
@@ -871,7 +881,7 @@ _TRACE = """
 import json, sys
 from pathlib import Path
 from mlops_factory.pipelines import stage
-code = stage.main([sys.argv[1], "--case", "nlp"])
+code = stage.main([sys.argv[1], "--case", "nlp_demo"])
 src = Path(sys.argv[2]).resolve()
 files = sorted(
     str(Path(m.__file__).resolve().relative_to(src.parent))
@@ -922,7 +932,7 @@ def test_stage_dependencies_cover_the_imported_code(template: Template, tmp_path
     assert npl.trial_key("tfidf", meta, tp, npl.code_digest(root)) != before
     rendered = stage_deps(root, CASE)
     assert "src/mlops_factory/evaluation/metrics.py" in rendered["train"]["deps"]
-    assert "contracts/cases/nlp/autonomy.yaml" in rendered["train"]["deps"]
+    assert "contracts/cases/nlp_demo/autonomy.yaml" in rendered["train"]["deps"]
 
 
 def test_encoder_scopes_environment_and_threads(template: Template, monkeypatch: pytest.MonkeyPatch) -> None:

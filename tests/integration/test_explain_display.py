@@ -361,7 +361,7 @@ def test_model_card_explanation_section_comes_from_the_report(w: ApprovalWorld) 
     copy = report_path(paths, CASE, att.report)
     st = copy.stat()
     os.utime(copy, ns=(st.st_atime_ns, st.st_mtime_ns + 10**12))
-    junk = reports_dir(paths) / "fraud" / f"{'ab' * 32}.json"
+    junk = reports_dir(paths) / "fraud_demo" / f"{'ab' * 32}.json"
     junk.parent.mkdir(parents=True)
     junk.write_bytes(b"\x00 partial write")
     stray = forged_unfaithful(report, "stored but never attached")
@@ -603,7 +603,7 @@ def test_permit_desk_shows_explanations_without_changing_the_decision(
         copy = next(iter(reports_dir(none_w.paths).rglob("*.json")))
         st = copy.stat()
         os.utime(copy, ns=(st.st_atime_ns, st.st_mtime_ns + 10**12))
-        junk = reports_dir(none_w.paths) / "fraud" / f"{'ab' * 32}.json"
+        junk = reports_dir(none_w.paths) / "fraud_demo" / f"{'ab' * 32}.json"
         junk.parent.mkdir(parents=True, exist_ok=True)
         junk.write_bytes(b"\x00 partial write")
         assert desk.review(evaluation_report=r1, record=False).digest == again.digest

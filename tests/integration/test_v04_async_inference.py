@@ -54,11 +54,11 @@ from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner
 
 from mlops_factory.approval.tokens import register_actor
 from mlops_factory.batch.run import run_batch
-from mlops_factory.cases.anomaly import features as ft
-from mlops_factory.cases.anomaly.candidate import freeze_candidate as anomaly_freeze
-from mlops_factory.cases.nlp.builder import batch_input as nlp_batch_input
-from mlops_factory.cases.nlp.builder import build_requests as nlp_requests
-from mlops_factory.cases.nlp.candidate import freeze_candidate as nlp_freeze
+from mlops_factory.cases.anomaly_demo import features as ft
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate as anomaly_freeze
+from mlops_factory.cases.nlp_demo.builder import batch_input as nlp_batch_input
+from mlops_factory.cases.nlp_demo.builder import build_requests as nlp_requests
+from mlops_factory.cases.nlp_demo.candidate import freeze_candidate as nlp_freeze
 from mlops_factory.contracts.base import Role
 from mlops_factory.interfaces.batch import BatchRequest
 from mlops_factory.orchestration import runtime as rt
@@ -91,8 +91,8 @@ from mlops_factory.serving.jobs import (
 from mlops_factory.serving.loader import LoadedCandidate, load_predictor
 from mlops_factory.serving.records import PredictionStore, ReleaseRef, bundle_summary_fields
 from mlops_factory.serving.worker import bind_listener, build_config
-from mlops_factory.testing import anomaly as anomaly_project
-from mlops_factory.testing import nlp as nlp_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
+from mlops_factory.testing import nlp_demo as nlp_project
 from mlops_factory.testing.kits.release import Faulty, RouterThread, free_ports
 from mlops_factory.tracking.env import merge_no_proxy
 
@@ -211,12 +211,12 @@ def _shared(name: str, build: Callable[[Path], Template], factory: pytest.TempPa
 
 @pytest.fixture(scope="module")
 def anomaly_template(tmp_path_factory: pytest.TempPathFactory) -> Template:
-    return _shared("anomaly", _build_anomaly, tmp_path_factory)
+    return _shared("anomaly_demo", _build_anomaly, tmp_path_factory)
 
 
 @pytest.fixture(scope="module")
 def nlp_template(tmp_path_factory: pytest.TempPathFactory) -> Template:
-    return _shared("nlp", _build_nlp, tmp_path_factory)
+    return _shared("nlp_demo", _build_nlp, tmp_path_factory)
 
 
 # ----------------------------------------------------------------------------- the serving world
@@ -495,7 +495,7 @@ def anomaly_env(anomaly_template: Template, server: str, tmp_path: Path) -> Iter
 
     def build(**kw: Any) -> Env:
         kw.setdefault("models", ("iforest",))
-        env = make_env(anomaly_template, "anomaly", server, tmp_path / f"e{len(made)}", **kw)
+        env = make_env(anomaly_template, "anomaly_demo", server, tmp_path / f"e{len(made)}", **kw)
         made.append(env)
         return env
 
@@ -794,7 +794,7 @@ def test_online_job_and_batch_agree_for_a_pytorch_candidate(
 ) -> None:
     import pandas as pd
 
-    env = make_env(nlp_template, "nlp", server, tmp_path, models=("minilm",))
+    env = make_env(nlp_template, "nlp_demo", server, tmp_path, models=("minilm",))
     try:
         dev = pd.read_parquet(nlp_project.work(env.root) / "features" / "dev.parquet").head(12)
         records = nlp_requests(dev)

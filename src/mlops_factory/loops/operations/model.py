@@ -30,7 +30,6 @@ from typing import Annotated, Literal
 from pydantic import Field, TypeAdapter
 
 from mlops_factory.contracts.base import (
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
@@ -40,6 +39,7 @@ from mlops_factory.contracts.base import (
     PosFloat,
     PosInt,
     Probability,
+    RecordCaseId,
     RelPath,
     UtcDateTime,
 )
@@ -182,7 +182,7 @@ class L01Input(FactoryModel):
 class ImprovementCase(FactoryModel):
     schema_version: Literal["factory.ops.improvement_case/v1"] = "factory.ops.improvement_case/v1"
     request_id: Identifier
-    case: CaseId
+    case: RecordCaseId
     loop: Identifier
     incident: Digest
     evidence: Digest

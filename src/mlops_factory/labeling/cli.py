@@ -128,7 +128,7 @@ def estimate_cmd(case: Case) -> None:
     """The population estimate from the random-audit sample only (values and counts, no labels); a
     token of a human role that reads quality (reviewer, owners, model operator)."""
     from mlops_factory.approval.tokens import load_token_hashes
-    from mlops_factory.contracts.base import CASES
+    from mlops_factory.caseids import ACTIVE_CASES as CASES
 
     from .desk import ReviewDesk
     from .models import ReviewRefused
@@ -151,7 +151,7 @@ def estimate_cmd(case: Case) -> None:
 def export_cmd(case: Case) -> None:
     """Write the case's label dataset (content-addressed; positions and digests, never inputs)."""
     from mlops_factory.approval.tokens import load_token_hashes
-    from mlops_factory.contracts.base import CASES
+    from mlops_factory.caseids import ACTIVE_CASES as CASES
 
     from .desk import ReviewDesk
     from .models import ReviewRefused

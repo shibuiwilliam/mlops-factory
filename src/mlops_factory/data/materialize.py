@@ -11,12 +11,13 @@ import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any, cast, get_args
+from typing import Any, cast
 
 import yaml
 
+from mlops_factory import caseids
 from mlops_factory.canonical import digest_bytes, digest_file, digest_json
-from mlops_factory.contracts.base import CaseId
+from mlops_factory.contracts.base import RecordCaseId
 from mlops_factory.contracts.case_descriptors import REGISTRY
 from mlops_factory.contracts.manifests import DataManifest, FileEntry, SourceRef
 from mlops_factory.data import fraud_generator as fg
@@ -74,7 +75,7 @@ def materialize_fraud(root: Path, profile: str) -> tuple[DataManifest, str]:
         schema_version="factory.manifest.data/v1",
         asset_id=asset,
         kind="synthetic",
-        case="fraud",
+        case="fraud_demo",
         source=SourceRef(
             url="generated://mlops_factory.data.fraud_generator",
             publisher="mlops-factory",
@@ -106,18 +107,19 @@ HF_ENDPOINT = "https://huggingface.co"
 HF_METADATA_DIR = ".cache"  # the hub client's per-download bookkeeping; never part of a published tree
 
 
-def model_case(model_id: str, spec: dict[str, Any]) -> CaseId:
+def model_case(model_id: str, spec: dict[str, Any]) -> RecordCaseId:
     """The case a pinned model belongs to: `case` in its models.yaml entry, else the one case whose descriptor
     lists `model:<id>`. An unknown or ambiguous model is an error; the case is never guessed from the name."""
     declared = spec.get("case")
     owners = [c for c, items in CASE_ASSETS.items() if f"model:{model_id}" in items]
     if declared is not None:
-        if declared not in get_args(CaseId) or (owners and declared not in owners):
+        # a models.yaml written before the rename may name the case by its old id: the case in use is meant
+        if declared not in caseids.all_known_names() or (owners and caseids.active(declared) not in owners):
             raise FetchError(f"{model_id}: case {declared!r} is not a case that uses this model")
-        return cast(CaseId, declared)
-    if len(owners) != 1 or owners[0] not in get_args(CaseId):
+        return cast(RecordCaseId, caseids.active(declared))
+    if len(owners) != 1 or owners[0] not in caseids.all_known_names():
         raise FetchError(f"{model_id}: cannot tell which case uses this model (found {owners})")
-    return cast(CaseId, owners[0])
+    return cast(RecordCaseId, owners[0])
 
 
 def _default_downloader(**kwargs: Any) -> Any:

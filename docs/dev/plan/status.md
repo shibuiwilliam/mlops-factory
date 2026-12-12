@@ -209,18 +209,18 @@
 | K20 | 開発者向けの文書の英語版（DEVELOPMENT・ARCHITECTURE・開発の入口） | [m18.md](m18.md) | done | K16、G15、V06、V07 | [K20](../../../tasks/evidence/K20.json) |
 | T18 | M18の全件回帰検査 | [m18.md](m18.md) | done | K16、K17、K18、K19、K20 | [T18](../../../tasks/evidence/T18.json) |
 | H17 | M19〜M22の土台（milestoneの追加・planの検査・v1ガードの更新・ADR-0085〜0088） | [m19.md](m19.md) | done | K20 | [H17](../../../tasks/evidence/H17.json) |
-| K21 | 利用者向け文書の依頼の型を、コマンドを書かない自然な依頼にする | [m19.md](m19.md) | todo | H17、H23 |  |
-| G16 | 自然な依頼からケースの手順を実行するproject skill（factory-case） | [m19.md](m19.md) | todo | K21 |  |
-| D04 | 固定モデルの取得の検査を直す（版の照合、tokenを送らない） | [m19.md](m19.md) | todo | H17、H23 |  |
-| Y39 | 実行状況の軽い読み取り（実行中、または直近の失敗と完了） | [m19.md](m19.md) | todo | H17、H23 |  |
-| Y40 | ヘッダの下の実行状況の欄（資源の画面へのリンクつき、en・ja） | [m19.md](m19.md) | todo | Y39 |  |
-| Y41 | 外部リンクの部品と、MLflowのexperiment・run・モデル版へのリンク | [m19.md](m19.md) | todo | Y40 |  |
-| Y42 | Temporalのworkflowへのリンク（pipeline・tuning・非同期の推論job） | [m19.md](m19.md) | todo | Y41 |  |
-| Y43 | M19のコンソールの仕様と手順書、実ブラウザの検査 | [m19.md](m19.md) | todo | K21、Y40、Y42 |  |
-| T19 | M19の全件回帰検査 | [m19.md](m19.md) | todo | H17、K21、G16、D04、Y39、Y40、Y41、Y42、Y43 |  |
-| V13 | case idの対応の一本化（旧名と新名の表。挙動は変えない） | [m20.md](m20.md) | todo | D04、G16、Y43 |  |
-| V14 | 評価器：holdoutの識別を引き継ぎ、人の再固定のcommandを足す | [m20.md](m20.md) | todo | V13 |  |
-| V15 | 新しいcase idの契約と型（contracts/cases/<case>_demo、旧記録の読取り） | [m20.md](m20.md) | todo | V14 |  |
+| K21 | 利用者向け文書の依頼の型を、コマンドを書かない自然な依頼にする | [m19.md](m19.md) | done | H17、H23 | [K21](../../../tasks/evidence/K21.json) |
+| G16 | 自然な依頼からケースの手順を実行するproject skill（factory-case） | [m19.md](m19.md) | done | K21 | [G16](../../../tasks/evidence/G16.json) |
+| D04 | 固定モデルの取得の検査を直す（版の照合、tokenを送らない） | [m19.md](m19.md) | done | H17、H23 | [D04](../../../tasks/evidence/D04.json) |
+| Y39 | 実行状況の軽い読み取り（実行中、または直近の失敗と完了） | [m19.md](m19.md) | done | H17、H23 | [Y39](../../../tasks/evidence/Y39.json) |
+| Y40 | ヘッダの下の実行状況の欄（資源の画面へのリンクつき、en・ja） | [m19.md](m19.md) | done | Y39 | [Y40](../../../tasks/evidence/Y40.json) |
+| Y41 | 外部リンクの部品と、MLflowのexperiment・run・モデル版へのリンク | [m19.md](m19.md) | done | Y40 | [Y41](../../../tasks/evidence/Y41.json) |
+| Y42 | Temporalのworkflowへのリンク（pipeline・tuning・非同期の推論job） | [m19.md](m19.md) | done | Y41 | [Y42](../../../tasks/evidence/Y42.json) |
+| Y43 | M19のコンソールの仕様と手順書、実ブラウザの検査 | [m19.md](m19.md) | done | K21、Y40、Y42 | [Y43](../../../tasks/evidence/Y43.json) |
+| T19 | M19の全件回帰検査 | [m19.md](m19.md) | done | H17、K21、G16、D04、Y39、Y40、Y41、Y42、Y43 | [T19](../../../tasks/evidence/T19.json) |
+| V13 | case idの対応の一本化（旧名と新名の表。挙動は変えない） | [m20.md](m20.md) | done | D04、G16、Y43 | [V13](../../../tasks/evidence/V13.json) |
+| V14 | 評価器：holdoutの識別を引き継ぎ、人の再固定のcommandを足す | [m20.md](m20.md) | done | V13 | [V14](../../../tasks/evidence/V14.json) |
+| V15 | 新しいcase idの契約と型（contracts/cases/<case>_demo、旧記録の読取り） | [m20.md](m20.md) | done | V14 | [V15](../../../tasks/evidence/V15.json) |
 | V16 | 6ケースのpackage・pipeline・登録を<case>_demoに切り替える | [m20.md](m20.md) | todo | V15 |  |
 | V17 | CLI・Makefile・コンソールなど利用者の面を新しい名前にする | [m20.md](m20.md) | todo | V16 |  |
 | V18 | 改名の文書と作業ルール（日本語・英語版・CLAUDE.md・AGENTS.md） | [m20.md](m20.md) | todo | V17 |  |
@@ -245,4 +245,4 @@
 | H23 | 手順書とagent定義の更新、実測の報告 | [m23.md](m23.md) | done | H20、H21、H22 | [H23](../../../tasks/evidence/H23.json) |
 | T23 | M23の全件回帰検査 | [m23.md](m23.md) | done | H18、H19、H20、H21、H22、H23 | [T23](../../../tasks/evidence/T23.json) |
 
-集計：done 211、todo 29
+集計：done 223、todo 17

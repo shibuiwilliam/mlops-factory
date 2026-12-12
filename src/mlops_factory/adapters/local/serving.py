@@ -45,7 +45,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import ValidationError
 
 from mlops_factory.adapters.local._calls import BoundedCalls, check_timeout
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.ports.errors import (
     CorruptData,

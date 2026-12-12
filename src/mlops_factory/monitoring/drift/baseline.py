@@ -37,12 +37,12 @@ from pydantic import Field
 
 from mlops_factory.canonical import digest_bytes, digest_json, loads_strict
 from mlops_factory.contracts.base import (
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
     NonEmptyStr,
     NonNegInt,
+    RecordCaseId,
     UtcDateTime,
 )
 from mlops_factory.evaluation.bootstrap import RowSampler, replicate, rng_for
@@ -133,7 +133,7 @@ class ConceptCohort:
 
 class Baseline(FactoryModel):
     schema_version: Literal["factory.monitoring.drift_baseline/v1"]
-    case: CaseId
+    case: RecordCaseId
     split: Literal["train", "dev", "train+dev", "replay"]
     data: Digest
     """Digest of the reference rows the profiles were computed from (the rows are not kept)."""

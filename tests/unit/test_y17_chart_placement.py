@@ -378,7 +378,7 @@ def test_s1_every_screen_with_a_chart_is_rendered_and_each_chart_switches_to_its
     for screen in (
         "/:",
         "/cases:",
-        "/cases/anomaly:",
+        "/cases/anomaly_demo:",
         "/models/sha256:",
         "/release:",
         "/releases/rel-",

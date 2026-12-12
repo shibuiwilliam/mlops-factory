@@ -264,7 +264,7 @@ def test_request_is_frozen_and_forbids_unknown_options() -> None:
         ({"seed": 1.0}, "seed"),
         ({"profile": "huge"}, "profile"),
         ({"profile": "LITE"}, "profile"),
-        ({"task": "forecast"}, "task"),
+        ({"task": "forecast_demo"}, "task"),
         ({"data": ""}, "data"),
         ({"data": 5}, "data"),
         ({"target": ""}, "target"),

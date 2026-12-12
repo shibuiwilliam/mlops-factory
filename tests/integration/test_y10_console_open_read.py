@@ -201,7 +201,7 @@ def test_every_screen_the_browser_rendered_is_there_at_once_with_the_bar_and_no_
         "a candidate's page was not rendered"
     )
     # the detail screens the links lead to
-    for detail in ("/cases/anomaly", "/releases/<id>"):
+    for detail in ("/cases/anomaly_demo", "/releases/<id>"):
         assert ("operator", detail) in seen, detail
     assert any(r.startswith("/permits/permit-") for _, r in seen) and any(
         r.startswith("/jobs/job-") for _, r in seen

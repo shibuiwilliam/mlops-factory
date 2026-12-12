@@ -138,10 +138,12 @@ def test_space_is_the_tunables_of_the_model_and_nothing_else(case: str) -> None:
 
 
 def test_space_digest_is_stable_and_changes_with_the_space() -> None:
-    exp, _, _ = contracts("forecast")
-    a = build_space("forecast", "hgb", exp)
-    assert a.digest == build_space("forecast", "hgb", exp).digest
-    narrowed = build_space("forecast", "hgb", exp, narrowing={"train.hgb.max_iter": {"low": 50, "high": 400}})
+    exp, _, _ = contracts("forecast_demo")
+    a = build_space("forecast_demo", "hgb", exp)
+    assert a.digest == build_space("forecast_demo", "hgb", exp).digest
+    narrowed = build_space(
+        "forecast_demo", "hgb", exp, narrowing={"train.hgb.max_iter": {"low": 50, "high": 400}}
+    )
     assert narrowed.digest != a.digest
     assert a.digest.startswith("sha256:") and len(a.digest) == 71
 
@@ -207,10 +209,10 @@ def test_nothing_of_the_real_params_outside_tunables_can_be_searched(case: str) 
 @pytest.mark.parametrize(
     ("case", "name"),
     [
-        ("anomaly", "train.alert_rate_cap"),
-        ("fraud", "train.review_share"),
-        ("fraud", "train.missed_fraud_cost"),
-        ("nlp", "train.ham_fpr_cap"),
+        ("anomaly_demo", "train.alert_rate_cap"),
+        ("fraud_demo", "train.review_share"),
+        ("fraud_demo", "train.missed_fraud_cost"),
+        ("nlp_demo", "train.ham_fpr_cap"),
     ],
 )
 def test_the_real_human_owned_params_exist_and_are_refused(case: str, name: str) -> None:
@@ -263,9 +265,9 @@ def test_acceptance_data_cannot_enter_the_space() -> None:
         ".factory/operator/labels",
         "acceptance.parquet",
     ):
-        assert "acceptance_data" in refusal_codes("anomaly", "iforest", paths=[name]), name
+        assert "acceptance_data" in refusal_codes("anomaly_demo", "iforest", paths=[name]), name
     codes = refusal_codes(
-        "fraud", "hgb", narrowing={"train.hgb.class_weight": {"choices": ["acceptance_labels"]}}
+        "fraud_demo", "hgb", narrowing={"train.hgb.class_weight": {"choices": ["acceptance_labels"]}}
     )
     assert codes == ["acceptance_data"]
 
@@ -295,13 +297,13 @@ def test_acceptance_data_cannot_enter_the_space() -> None:
     ],
 )
 def test_a_narrowed_range_outside_tunables_is_refused(narrowing: dict[str, Any], code: str) -> None:
-    assert code in refusal_codes("forecast", "hgb", narrowing=narrowing)
+    assert code in refusal_codes("forecast_demo", "hgb", narrowing=narrowing)
 
 
 def test_a_narrowed_range_inside_tunables_is_kept_and_may_touch_the_bounds() -> None:
-    exp, _, _ = contracts("forecast")
+    exp, _, _ = contracts("forecast_demo")
     s = build_space(
-        "forecast",
+        "forecast_demo",
         "hgb",
         exp,
         narrowing={
@@ -318,13 +320,13 @@ def test_a_narrowed_range_inside_tunables_is_kept_and_may_touch_the_bounds() -> 
     assert by["train.hgb.loss"].choices == ("squared_error", "absolute_error")
     assert (by["train.hgb.l2_regularization"].low, by["train.hgb.l2_regularization"].high) == (0.0, 50.0)
     # untouched params keep the full TUNABLES range
-    t = scope.tunables("forecast")["train.hgb.max_leaf_nodes"]
+    t = scope.tunables("forecast_demo")["train.hgb.max_leaf_nodes"]
     assert (by["train.hgb.max_leaf_nodes"].low, by["train.hgb.max_leaf_nodes"].high) == (t.low, t.high)
 
 
 def test_every_problem_is_reported_together() -> None:
     codes = refusal_codes(
-        "forecast",
+        "forecast_demo",
         "hgb",
         narrowing={
             "train.hgb.max_iter": {"low": 1},
@@ -338,7 +340,7 @@ def test_every_problem_is_reported_together() -> None:
 
 def test_a_narrowing_for_a_param_that_is_not_in_the_space_is_refused() -> None:
     codes = refusal_codes(
-        "forecast",
+        "forecast_demo",
         "hgb",
         paths=["train.hgb.max_iter"],
         narrowing={"train.hgb.learning_rate": {"low": 0.01, "high": 0.1}},
@@ -347,59 +349,61 @@ def test_a_narrowing_for_a_param_that_is_not_in_the_space_is_refused() -> None:
 
 
 def test_a_param_of_another_model_or_not_allowed_by_the_contract_is_refused() -> None:
-    assert refusal_codes("nlp", "tfidf", paths=["train.minilm.C"]) == ["wrong_model"]
-    assert refusal_codes("anomaly", "iforest", paths=["train.hgb.max_iter"]) == ["not_tunable"]
-    exp, _, _ = contracts("forecast")
+    assert refusal_codes("nlp_demo", "tfidf", paths=["train.minilm.C"]) == ["wrong_model"]
+    assert refusal_codes("anomaly_demo", "iforest", paths=["train.hgb.max_iter"]) == ["not_tunable"]
+    exp, _, _ = contracts("forecast_demo")
     d = exp.model_dump(mode="json")
     d["allowed_changes"] = [a for a in d["allowed_changes"] if a != scope.F_HGB]
-    without = ExperimentContractV2.model_validate(d)
+    without = type(exp).model_validate(d)
     with pytest.raises(SpaceRefusal) as ei:
-        build_space("forecast", "hgb", without, paths=["train.hgb.max_iter"])
+        build_space("forecast_demo", "hgb", without, paths=["train.hgb.max_iter"])
     assert ei.value.codes == ["not_in_contract"]
     with pytest.raises(SpaceRefusal) as ei:  # by default the params the contract no longer allows drop out
-        build_space("forecast", "hgb", without)
+        build_space("forecast_demo", "hgb", without)
     assert ei.value.codes == ["empty_space"]
     # a contract id resolves to its model directory key; an unknown model is refused
     assert (
-        build_space("forecast", "hgb-lag", exp, models={"hgb": "hgb-lag", "baseline": "seasonal-naive"}).model
+        build_space(
+            "forecast_demo", "hgb-lag", exp, models={"hgb": "hgb-lag", "baseline": "seasonal-naive"}
+        ).model
         == "hgb"
     )
     with pytest.raises(SpaceRefusal) as ei:
-        build_space("forecast", "svm", exp, models={"hgb": "hgb-lag"})
+        build_space("forecast_demo", "svm", exp, models={"hgb": "hgb-lag"})
     assert ei.value.codes == ["unknown_model"]
     with pytest.raises(SpaceRefusal) as ei:
-        build_space("anomaly", "iforest", exp)
+        build_space("anomaly_demo", "iforest", exp)
     assert "wrong_case" in ei.value.codes
 
 
 def test_the_seed_can_only_take_the_contract_seeds() -> None:
-    exp, _, _ = contracts("forecast")
-    s = build_space("forecast", "hgb", exp, include_seed=True)
+    exp, _, _ = contracts("forecast_demo")
+    s = build_space("forecast_demo", "hgb", exp, include_seed=True)
     seed = s.dimension(scope.SEED)
     assert seed.kind == "choice" and seed.choices == tuple(exp.seeds)
     narrowed = build_space(
-        "forecast", "hgb", exp, include_seed=True, narrowing={scope.SEED: {"choices": [1]}}
+        "forecast_demo", "hgb", exp, include_seed=True, narrowing={scope.SEED: {"choices": [1]}}
     )
     assert narrowed.dimension(scope.SEED).choices == (1,)
     for bad in ([5], [0, 99], [-1], [True], [1.0], ["0"]):
         assert "seed_not_in_contract" in refusal_codes(
-            "forecast", "hgb", include_seed=True, narrowing={scope.SEED: {"choices": bad}}
+            "forecast_demo", "hgb", include_seed=True, narrowing={scope.SEED: {"choices": bad}}
         ), bad
-    assert refusal_codes("forecast", "hgb", narrowing={scope.SEED: {"choices": [1]}}) == ["not_selected"]
+    assert refusal_codes("forecast_demo", "hgb", narrowing={scope.SEED: {"choices": [1]}}) == ["not_selected"]
     assert "wrong_type" in refusal_codes(
-        "forecast", "hgb", include_seed=True, narrowing={scope.SEED: {"low": 0, "high": 2}}
+        "forecast_demo", "hgb", include_seed=True, narrowing={scope.SEED: {"low": 0, "high": 2}}
     )
 
 
 def test_scales_follow_the_bounds_not_the_proposer() -> None:
-    exp, _, _ = contracts("forecast")
-    s = build_space("forecast", "hgb", exp)
+    exp, _, _ = contracts("forecast_demo")
+    s = build_space("forecast_demo", "hgb", exp)
     by = {d.path: d for d in s.dimensions}
     assert by["train.hgb.learning_rate"].log is True  # 0.001 .. 1.0 spans 1000x
     assert by["train.hgb.l2_regularization"].log is False  # includes 0
     assert by["train.hgb.max_leaf_nodes"].log is True  # 2 .. 255
     narrow = build_space(
-        "forecast", "hgb", exp, narrowing={"train.hgb.learning_rate": {"low": 0.02, "high": 0.2}}
+        "forecast_demo", "hgb", exp, narrowing={"train.hgb.learning_rate": {"low": 0.02, "high": 0.2}}
     )
     assert narrow.dimension("train.hgb.learning_rate").log is False
 
@@ -427,10 +431,10 @@ def anomaly_world(
     y = np.zeros(n, dtype=np.int64)
     y[rng.choice(n, positives, replace=False)] = 1
     ids = np.array([f"r{i:05d}" for i in range(n)])
-    truth = DevTruth("anomaly", ids, y, None, "sha256:" + "d" * 64)
-    exp, ev, data = contracts("anomaly")
+    truth = DevTruth("anomaly_demo", ids, y, None, "sha256:" + "d" * 64)
+    exp, ev, data = contracts("anomaly_demo")
     ev = ev.model_copy(update={"ci": ev.ci.model_copy(update={"resamples": 200})})
-    space = build_space("anomaly", "iforest", exp, forbidden_columns=data.forbidden_features)
+    space = build_space("anomaly_demo", "iforest", exp, forbidden_columns=data.forbidden_features)
     return paths, truth, ev, space, y
 
 
@@ -453,7 +457,7 @@ def make_objective(
     evaluate: Any,
     **kw: Any,
 ) -> DevOnlyObjective:
-    exp, _, data = contracts(truth.case if truth.case in CASES else "anomaly")
+    exp, _, data = contracts(truth.case if truth.case in CASES else "anomaly_demo")
     return DevOnlyObjective(
         paths=paths,
         experiment=exp,
@@ -544,8 +548,8 @@ def test_evidence_below_min_samples_gives_no_value_instead_of_a_guess(tmp_path: 
 
 
 ACCEPTANCE_REFS = (
-    "data/splits/anomaly/acceptance.parquet",
-    "data/splits/anomaly/acceptance_scores.parquet",
+    "data/splits/anomaly_demo/acceptance.parquet",
+    "data/splits/anomaly_demo/acceptance_scores.parquet",
     "data/labels/acceptance/y.parquet",
     "operator/labels.parquet",
     "tuning/holdout_scores.parquet",
@@ -612,7 +616,7 @@ def test_params_that_name_acceptance_data_are_refused(tmp_path: Path) -> None:
     for bad in (
         {**point(space), "train.acceptance_path": "x"},
         {**point(space), "data.holdout": 1},
-        {**point(space), "train.iforest.n_estimators": "data/splits/anomaly/acceptance.parquet"},
+        {**point(space), "train.iforest.n_estimators": "data/splits/anomaly_demo/acceptance.parquet"},
         {**point(space), "train.iforest.max_features": ["operator/y"]},
     ):
         with pytest.raises(AcceptanceAccessError):
@@ -640,13 +644,13 @@ def test_params_outside_the_space_are_refused_with_the_reason(tmp_path: Path) ->
 def test_the_case_of_truth_contract_and_space_must_agree(tmp_path: Path) -> None:
     paths, truth, ev, space, _ = anomaly_world(tmp_path)
     with pytest.raises(ObjectiveRefusal) as ei:
-        make_objective(paths, replace(truth, case="forecast"), ev, space, lambda p: None)
+        make_objective(paths, replace(truth, case="forecast_demo"), ev, space, lambda p: None)
     assert ei.value.code == "wrong_case"
 
 
 def test_run_next_trial_tells_the_study_and_fails_the_trial_on_acceptance_access(tmp_path: Path) -> None:
     paths, truth, ev, space, y = anomaly_world(tmp_path)
-    exp, ev_real, _ = contracts("anomaly")
+    exp, ev_real, _ = contracts("anomaly_demo")
     good = write_preds(paths, "tuning/g.parquet", truth.row_ids, y * 1.0)
     bad = write_preds(paths, "tuning/acceptance_x.parquet", truth.row_ids, y * 1.0)
     mode = {"ref": good}
@@ -664,10 +668,14 @@ def test_run_next_trial_tells_the_study_and_fails_the_trial_on_acceptance_access
         ]
         assert recs[0].value == pytest.approx(1.0)
         # an objective of another case (or search space) is not this study's, whatever its metric
-        fexp, fev, fdata = contracts("fraud")
-        fspace = build_space("fraud", "hgb", fexp, forbidden_columns=fdata.forbidden_features)
+        fexp, fev, fdata = contracts("fraud_demo")
+        fspace = build_space("fraud_demo", "hgb", fexp, forbidden_columns=fdata.forbidden_features)
         with open_study(
-            FactoryPaths(tmp_path / "fraud"), experiment=fexp, evaluation=fev, space=fspace, profile="lite"
+            FactoryPaths(tmp_path / "fraud_demo"),
+            experiment=fexp,
+            evaluation=fev,
+            space=fspace,
+            profile="lite",
         ) as fst:
             with pytest.raises(ObjectiveRefusal) as ei:
                 run_next_trial(fst, o)
@@ -701,8 +709,8 @@ def run_to_cap(study: TuningStudy, limit: int = 50) -> int:
 @pytest.mark.parametrize(("profile", "cap"), [("lite", 3), ("standard", 8), ("extended", 12)])
 def test_the_trial_cap_is_the_profiles_max_trials_per_request(tmp_path: Path, profile: str, cap: int) -> None:
     assert get_profile(profile).max_trials_per_request == cap  # the existing caps are unchanged
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     with open_study(
         FactoryPaths(tmp_path), experiment=exp, evaluation=ev, space=space, profile=profile
     ) as st:
@@ -716,8 +724,8 @@ def test_the_trial_cap_is_the_profiles_max_trials_per_request(tmp_path: Path, pr
 
 
 def test_the_cap_is_read_from_the_profile_object_not_from_a_number_in_the_study(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     five = replace(PROFILES["standard"], max_trials_per_request=5)  # the contract allows 8 here
     with open_study(
         FactoryPaths(tmp_path / "a"), experiment=exp, evaluation=ev, space=space, profile=five
@@ -726,13 +734,13 @@ def test_the_cap_is_read_from_the_profile_object_not_from_a_number_in_the_study(
     # a contract that allows more than the profile cannot raise the cap; one that allows less lowers it
     d = exp.model_dump(mode="json")
     d["budgets"]["lite"]["max_trials_per_request"] = 99
-    roomy = ExperimentContractV2.model_validate(d)
+    roomy = type(exp).model_validate(d)
     with open_study(
         FactoryPaths(tmp_path / "b"), experiment=roomy, evaluation=ev, space=space, profile="lite"
     ) as st:
         assert st.cap == 3 and run_to_cap(st) == 3
     d["budgets"]["lite"]["max_trials_per_request"] = 2
-    tight = ExperimentContractV2.model_validate(d)
+    tight = type(exp).model_validate(d)
     with open_study(
         FactoryPaths(tmp_path / "c"), experiment=tight, evaluation=ev, space=space, profile="lite"
     ) as st:
@@ -740,8 +748,8 @@ def test_the_cap_is_read_from_the_profile_object_not_from_a_number_in_the_study(
 
 
 def test_failed_and_cancelled_trials_use_up_the_cap_too(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     with open_study(FactoryPaths(tmp_path), experiment=exp, evaluation=ev, space=space, profile="lite") as st:
         for outcome in ("failed", "cancelled", "failed"):
             getattr(st, {"failed": "fail", "cancelled": "cancel"}[outcome])(st.ask().number, "boom")
@@ -754,8 +762,8 @@ def test_failed_and_cancelled_trials_use_up_the_cap_too(tmp_path: Path) -> None:
 def test_a_second_ask_while_a_trial_is_outstanding_is_refused_because_parallelism_is_one(
     tmp_path: Path,
 ) -> None:
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     with open_study(
         FactoryPaths(tmp_path), experiment=exp, evaluation=ev, space=space, profile="standard"
     ) as st:
@@ -782,11 +790,11 @@ def test_the_study_follows_the_contract_tuning_section(tmp_path: Path) -> None:
             assert (st.metric, st.direction) == (ev.primary_metric.name, ev.primary_metric.direction)
             assert st.parallelism == 1
     # a contract whose objective is not the evaluation contract's primary metric is refused
-    exp, ev, data = contracts("forecast")
+    exp, ev, data = contracts("forecast_demo")
     d = exp.model_dump(mode="json")
     d["tuning"]["objective"]["direction"] = "maximize"
-    wrong = ExperimentContractV2.model_validate(d)
-    space = build_space("forecast", "hgb", exp)
+    wrong = type(exp).model_validate(d)
+    space = build_space("forecast_demo", "hgb", exp)
     with pytest.raises(StudyRefusal) as ei:
         open_study(FactoryPaths(tmp_path / "w"), experiment=wrong, evaluation=ev, space=space, profile="lite")
     assert ei.value.code == "tuning_contract"
@@ -801,8 +809,8 @@ def build_ok(case: str, model: str, exp: ExperimentContractV2, data: DataContrac
 
 
 def test_a_pruner_is_only_for_iterative_models_and_never_by_the_callers_choice(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     with open_study(
         FactoryPaths(tmp_path / "a"), experiment=exp, evaluation=ev, space=space, profile="lite"
     ) as st:
@@ -822,8 +830,8 @@ def test_a_pruner_is_only_for_iterative_models_and_never_by_the_callers_choice(t
             pruner="median",
         )
     assert ei.value.code == "pruner_not_allowed"
-    vexp, vev, vdata = contracts("vision")
-    vspace = build_space("vision", "cnn", vexp, forbidden_columns=vdata.forbidden_features)
+    vexp, vev, vdata = contracts("vision_demo")
+    vspace = build_space("vision_demo", "cnn", vexp, forbidden_columns=vdata.forbidden_features)
     with open_study(
         FactoryPaths(tmp_path / "c"), experiment=vexp, evaluation=vev, space=vspace, profile="standard"
     ) as st:
@@ -831,7 +839,7 @@ def test_a_pruner_is_only_for_iterative_models_and_never_by_the_callers_choice(t
     # the contract says none for vision: the caller cannot turn one on
     d = vexp.model_dump(mode="json")
     d["tuning"]["pruner"] = "none"
-    vnone = ExperimentContractV2.model_validate(d)
+    vnone = type(vexp).model_validate(d)
     with pytest.raises(StudyRefusal) as ei:
         open_study(
             FactoryPaths(tmp_path / "d"),
@@ -845,8 +853,8 @@ def test_a_pruner_is_only_for_iterative_models_and_never_by_the_callers_choice(t
 
 
 def test_the_median_pruner_prunes_a_clearly_worse_trial_only_after_startup(tmp_path: Path) -> None:
-    vexp, vev, vdata = contracts("vision")
-    vspace = build_space("vision", "cnn", vexp, forbidden_columns=vdata.forbidden_features)
+    vexp, vev, vdata = contracts("vision_demo")
+    vspace = build_space("vision_demo", "cnn", vexp, forbidden_columns=vdata.forbidden_features)
     with open_study(
         FactoryPaths(tmp_path), experiment=vexp, evaluation=vev, space=vspace, profile="standard"
     ) as st:
@@ -873,7 +881,7 @@ def test_the_median_pruner_prunes_a_clearly_worse_trial_only_after_startup(tmp_p
 def forged_forecast_space() -> sp.SearchSpace:
     """The reviewer's PoC: a human-owned value and absurd bounds, a space no contract produces."""
     return sp.SearchSpace(
-        case="forecast",
+        case="forecast_demo",
         model="hgb",
         dimensions=(
             sp.Dimension(path="train.alert_rate_cap", model="hgb", kind="float", low=0.0, high=1.0),
@@ -884,14 +892,14 @@ def forged_forecast_space() -> sp.SearchSpace:
 
 
 def test_a_forged_search_space_is_refused_by_open_and_by_the_objective(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
+    exp, ev, data = contracts("forecast_demo")
     forged = forged_forecast_space()
     with pytest.raises(StudyRefusal) as ei:
         open_study(FactoryPaths(tmp_path), experiment=exp, evaluation=ev, space=forged, profile="lite")
     assert ei.value.code == "forged_space"
-    assert not (tmp_path / ".factory" / "tuning" / "forecast.db").exists()  # nothing was created for it
+    assert not (tmp_path / ".factory" / "tuning" / "forecast_demo.db").exists()  # nothing was created for it
     # also when it is a valid space with its bounds edited after the fact, or a recipe that lies
-    real = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    real = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     d = real.model_dump(mode="json")
     d["dimensions"][1]["low"] = 1e-9
     d["dimensions"][1]["high"] = 1e9
@@ -909,7 +917,9 @@ def test_a_forged_search_space_is_refused_by_open_and_by_the_objective(tmp_path:
             )
         assert ei.value.code == "forged_space"
     # a narrowed space whose dimensions were widened afterwards (digest no longer the recipe's)
-    narrow = build_space("forecast", "hgb", exp, narrowing={"train.hgb.max_iter": {"low": 50, "high": 100}})
+    narrow = build_space(
+        "forecast_demo", "hgb", exp, narrowing={"train.hgb.max_iter": {"low": 50, "high": 100}}
+    )
     wide = narrow.model_dump(mode="json")
     wide["dimensions"][0]["high"] = 2000
     with pytest.raises(StudyRefusal) as ei:
@@ -933,9 +943,9 @@ def test_a_forged_search_space_is_refused_by_open_and_by_the_objective(tmp_path:
 def test_a_space_from_json_or_another_contract_is_accepted_only_if_the_contract_would_build_it(
     tmp_path: Path,
 ) -> None:
-    exp, ev, data = contracts("forecast")
+    exp, ev, data = contracts("forecast_demo")
     space = build_space(
-        "forecast",
+        "forecast_demo",
         "hgb",
         exp,
         forbidden_columns=data.forbidden_features,
@@ -951,8 +961,8 @@ def test_a_space_from_json_or_another_contract_is_accepted_only_if_the_contract_
     # built under a contract with other seeds: refused under this one (and the other way round)
     d = exp.model_dump(mode="json")
     d["seeds"] = [0, 1]
-    other = ExperimentContractV2.model_validate(d)
-    other_space = build_space("forecast", "hgb", other, include_seed=True)
+    other = type(exp).model_validate(d)
+    other_space = build_space("forecast_demo", "hgb", other, include_seed=True)
     with pytest.raises(StudyRefusal) as ei:
         open_study(
             FactoryPaths(tmp_path / "b"), experiment=exp, evaluation=ev, space=other_space, profile="lite"
@@ -971,8 +981,8 @@ def test_a_space_from_json_or_another_contract_is_accepted_only_if_the_contract_
 
 
 def test_request_id_is_required_and_must_be_an_identifier(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     with pytest.raises(TypeError):
         TuningStudy.open(  # type: ignore[call-arg]
             FactoryPaths(tmp_path), experiment=exp, evaluation=ev, data=data, space=space, profile="lite"
@@ -1001,10 +1011,12 @@ def narrowings() -> list[dict[str, Any]]:
 
 
 def test_the_cap_counts_every_study_of_a_request_whatever_the_narrowing(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
+    exp, ev, data = contracts("forecast_demo")
     asked = 0
     for n in narrowings():
-        space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features, narrowing=n)
+        space = build_space(
+            "forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features, narrowing=n
+        )
         with open_study(
             FactoryPaths(tmp_path), experiment=exp, evaluation=ev, space=space, profile="lite"
         ) as st:
@@ -1020,14 +1032,14 @@ def test_the_cap_counts_every_study_of_a_request_whatever_the_narrowing(tmp_path
             assert st.request_asked() == asked
     assert asked == 3  # the lite cap, not 4 x 3
     # the studies are separate (distinct names) but one request
-    con = sqlite3.connect(tmp_path / ".factory" / "tuning" / "forecast.db")
+    con = sqlite3.connect(tmp_path / ".factory" / "tuning" / "forecast_demo.db")
     assert con.execute("SELECT COUNT(*) FROM studies").fetchone()[0] == 4
     con.close()
 
 
 def test_two_requests_have_independent_caps(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     for req in ("req-a", "req-b"):
         with open_study(
             FactoryPaths(tmp_path), experiment=exp, evaluation=ev, space=space, profile="lite", request_id=req
@@ -1043,8 +1055,8 @@ def test_two_requests_have_independent_caps(tmp_path: Path) -> None:
 
 
 def test_the_ledger_count_holds_the_cap_even_after_the_db_is_deleted(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     root = FactoryPaths(tmp_path)
     with open_study(root, experiment=exp, evaluation=ev, space=space, profile="standard") as st:
         for _ in range(5):
@@ -1077,8 +1089,8 @@ def test_the_ledger_count_holds_the_cap_even_after_the_db_is_deleted(tmp_path: P
 
 
 def test_a_raw_unsealed_or_edited_value_is_not_a_value(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     with open_study(
         FactoryPaths(tmp_path), experiment=exp, evaluation=ev, space=space, profile="standard"
     ) as st:
@@ -1100,7 +1112,7 @@ def test_a_raw_unsealed_or_edited_value_is_not_a_value(tmp_path: Path) -> None:
         with pytest.raises(StudyRefusal) as ei:
             st.tell(t.number, resealed)
         assert ei.value.code == "objective_mismatch"
-        wrong_case = result_mod._mint(**{**good.model_dump(exclude={"seal"}), "case": "fraud"})
+        wrong_case = result_mod._mint(**{**good.model_dump(exclude={"seal"}), "case": "fraud_demo"})
         with pytest.raises(StudyRefusal) as ei:
             st.tell(t.number, wrong_case)
         assert ei.value.code == "objective_mismatch"
@@ -1110,8 +1122,8 @@ def test_a_raw_unsealed_or_edited_value_is_not_a_value(tmp_path: Path) -> None:
 
 
 def test_parallelism_is_a_read_only_constant(tmp_path: Path) -> None:
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     with open_study(FactoryPaths(tmp_path), experiment=exp, evaluation=ev, space=space, profile="lite") as st:
         assert st.parallelism == 1
         with pytest.raises(AttributeError):
@@ -1123,7 +1135,7 @@ def test_parallelism_is_a_read_only_constant(tmp_path: Path) -> None:
 
 def test_run_next_trial_keeps_both_digests_with_the_trial(tmp_path: Path) -> None:
     paths, truth, ev, space, y = anomaly_world(tmp_path)
-    exp, ev_real, _ = contracts("anomaly")
+    exp, ev_real, _ = contracts("anomaly_demo")
     pred = write_preds(paths, "tuning/g.parquet", truth.row_ids, y * 1.0)
     o = make_objective(paths, truth, ev, space, lambda p: pred)
     with open_study(paths, experiment=exp, evaluation=ev_real, space=space, profile="lite") as st:
@@ -1145,7 +1157,7 @@ def test_run_next_trial_keeps_both_digests_with_the_trial(tmp_path: Path) -> Non
 
 def test_whatever_the_evaluation_does_the_trial_is_never_left_running(tmp_path: Path) -> None:
     paths, truth, ev, space, y = anomaly_world(tmp_path)
-    exp, ev_real, _ = contracts("anomaly")
+    exp, ev_real, _ = contracts("anomaly_demo")
     good = write_preds(paths, "tuning/g.parquet", truth.row_ids, y * 1.0)
 
     def boom(kind: type[BaseException]) -> Any:
@@ -1290,8 +1302,8 @@ def test_the_sampler_seed_derivation_is_the_documented_one() -> None:
 def test_the_parameter_sequence_can_be_rebuilt_from_the_records(tmp_path: Path) -> None:
     from mlops_factory.tuning.study import reproduce_params
 
-    exp, ev, data = contracts("forecast")
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    exp, ev, data = contracts("forecast_demo")
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     with open_study(
         FactoryPaths(tmp_path), experiment=exp, evaluation=ev, space=space, profile="extended"
     ) as st:

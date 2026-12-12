@@ -91,7 +91,7 @@ HARNESS = "p06-harness"
 HOLD_S = 1.5  # how long a held call waits when nobody stops it: longer than the kit's TIMEOUT_BOUND_S
 WAIT_S = 10.0
 MARK = "p06-compute-child"
-CASES = ("anomaly", "forecast", "fraud", "nlp", "recommendation", "vision")
+CASES = ("anomaly_demo", "forecast_demo", "fraud_demo", "nlp_demo", "recommendation_demo", "vision_demo")
 
 # The child: `python -I -c CHILD <mode> [--opt v ...] --workdir <job dir> --job-token <token>`.
 CHILD = f"""# {MARK}
@@ -902,49 +902,51 @@ def test_p06_s1_limits_and_composition(tmp_path: Path) -> None:
 # Computed before P06 edited `orchestration/stagecache.py` (2026-12-03), over `_project(..., real_code=False)`
 # with `_FIXED_INTERPRETER` and the lite profile's thread caps. Recomputed for V09 (2026-12-05: key schema v3,
 # whose environment facts name the OS and architecture; every earlier record misses, accepted), with the
-# fixture's fixed host (Darwin, arm64). P06 itself left the local key unchanged; V09 changed it.
+# fixture's fixed host (Darwin, arm64). P06 itself left the local key unchanged; V09 changed it. Recomputed
+# again for V16 (2026-12-12: the case ids are `<case>_demo`; the key covers the case id and the code paths, so
+# every earlier record misses, accepted: ADR-0086).
 GOLDEN_KEYS: dict[str, dict[str, str]] = {
-    "anomaly": {
-        "features": "sha256:4e7b04c1c0fbb62f4ff57b09287ef28f2f9d4ffe08557833094505a49cf590e9",
-        "predict_dev": "sha256:926a15c6d0b8eec4e547a0d5c26eda6f40b72e20bab779f7a151288438adb639",
-        "split": "sha256:9c9bbf4120ffefc2f530a9181838ec68f95ea03a16bb590f219d8be20ce9bf31",
-        "train": "sha256:429a40d43fd0425e5243d97efb6cf1504355aed69321c2c531174fed936a3b00",
-        "validate": "sha256:e2cb0ee69a8e874079a8d0ee9da0178ae0174346cfdfbc9d6695baac43dd132f",
+    "anomaly_demo": {
+        "features": "sha256:e8279fd4a723493c65cf8a6031ce9b2ab3f58d27b7432f2e14b03d15228e66ab",
+        "predict_dev": "sha256:ba55e33a89086305e5650b4a189a4c99690b482ccf7d8e787efb60540ed889d2",
+        "split": "sha256:5efd8e9e1675d91b065c3fe835522d825504327db2950e5c1ce68354c6fbb1f7",
+        "train": "sha256:4f215d2461de7270c64009c6449bafb79568b5f3bd46e869a680ae3abfebe335",
+        "validate": "sha256:ca900256f22b7fa6fc9022e447060b060d0a6ffb3bde6c5fe342ec83452ca50e",
     },
-    "forecast": {
-        "features": "sha256:388f61fc83a0fa4274e88d28b59283b48d8524dd00b69286acedcd395f7f9f6c",
-        "predict_dev": "sha256:2240d8732c11271834b8f2f039688facfe5c0b9fd3c8ea7a6a12c36136f3eb43",
-        "split": "sha256:322354bc888cc496d0a7d8fc32bcdf35f11e62f15739860073936df8138b98e6",
-        "train": "sha256:0aa8ae28d4bdbe1d2fd112bdfa783dc2a53b401a07055ac10729ba871add60cc",
-        "validate": "sha256:c5bd82816a65cf9569df5b18974dc42c59ac84878721ede86da46b9044a318d3",
+    "forecast_demo": {
+        "features": "sha256:7f5829ada5091a4e6355a80f8c3d4332f2b56aced1f8184a09461542614faa33",
+        "predict_dev": "sha256:bdbc65d9a912bf840179ab21108675a43c195cdfcf7d8effac307cc9d1dac36b",
+        "split": "sha256:2f5173b38703431e96029a9080f0fc99f4f753786eff2ddc04ee27eb7f5cf7d8",
+        "train": "sha256:4dce7f6a8b0c4bac732bd119c95d1540ace97c37fa769a5d654437a37afa3877",
+        "validate": "sha256:278e8937ddfbe266d0d08d92e5ee35224c19ff3d54b00e7356b2d76384d2bd4b",
     },
-    "fraud": {
-        "features": "sha256:5d2abfca68228086995a3edb32b1281b1862dcb0338e10f2f3c607dafa6828d6",
-        "predict_dev": "sha256:16f14e07d5e6468dbeee0b0280d0020a420bcf2e48df634363d3dff564d4f65d",
-        "split": "sha256:1ae25b2f524146e4c7ae40c73fd4b67f4796df25310677aba138ab722edbc7be",
-        "train": "sha256:b8470d4b638e300a777f4b95ccef637e5b5f5cfe8ccd7dc71e64c0f3bf50b03f",
-        "validate": "sha256:dfbc624b3739399d4d6c5c156ba94ca73a3b7623a1e89c378a83ef52aec2236a",
+    "fraud_demo": {
+        "features": "sha256:1bbc180e7d5fa7e5555f67805b3e1a0a371eff6797c7146da38b00b2ada71586",
+        "predict_dev": "sha256:88b26081ae32834a8690389c358675029cb419df1e7f460854773c01c4352189",
+        "split": "sha256:bab99a6b5fc98bd11e75f8fc16e5cf06d10ab05304dd66320aa95a550f323248",
+        "train": "sha256:29ab18fe423a22563230681eba75777526d5b308e48a485bb2be8679742fc420",
+        "validate": "sha256:578e098ad51815ecc2295e10fa9f0e93619bf6223f926973234da113cf81b080",
     },
-    "nlp": {
-        "features": "sha256:cd69e8b6cea34dd136e9a9078e689631f86c3806abb8f2d6d8ffac09800daf40",
-        "predict_dev": "sha256:1b1eb035a4cda5a0d0a6dad90ff80de3ea68f71e8fa40bdfdab09003a845d3b0",
-        "split": "sha256:b5b73cf953eabc432eb9078fdd7822d5b4c43527b4695edda7f66b7203b2b25c",
-        "train": "sha256:eb1a07dd26a54fc57f2faae601f4091dda558fa503def9f4d1cb7a059a2ffe57",
-        "validate": "sha256:889b384907b455dc89ae39c6f6a27c623f5083e161725dd700eccb5d7e451360",
+    "nlp_demo": {
+        "features": "sha256:cc7f9800dcdef8403ba60a39b6e89e0001f9f7e0718a6bfeef6e0fb293eb5cef",
+        "predict_dev": "sha256:7482dfc87a661c3693bf7f5c30d714379fca692300364add6c145e0399a3acaf",
+        "split": "sha256:1687cfc80df79ead6911c101ca28ece83849d70f41ae89ea6bbf70154e5830f5",
+        "train": "sha256:f94112fb2b7e6ac47d67aaf15db0a7986e3428ad5b4d9710168bb9b48291463a",
+        "validate": "sha256:f5079bf161f7b65110c65fc69b05374c2ba35d789b5c0065fbdeaf8f7ff32be2",
     },
-    "recommendation": {
-        "features": "sha256:89eae3256eade007b87b92565d551a0237ad3d26f7f7b88424feacf7685e28fc",
-        "predict_dev": "sha256:7d30199a0b46e617480d1134dfc8f4e9d9fd8f95aaabd9b212e8bd0622069905",
-        "split": "sha256:7cf2bb482b4c64728a1a0b719dc1106a60e517a2af367836e7c8999c957872ac",
-        "train": "sha256:4346fdfee3046373f1fca63ac5473e92ac9fa40c44fd5db224c8a7f46c61eb04",
-        "validate": "sha256:d4a47e33466bd069cce5a8c88150ba651a5d64dd9066dcb2005dffdfacfe0ab4",
+    "recommendation_demo": {
+        "features": "sha256:b53c57bf1c7d1e250f99254a1cbe22a478d165a09655a7c07f7000949a7daf19",
+        "predict_dev": "sha256:ee4214af42fd7ecac43d5fb2e042db7f37f1759c6f8511a0f4b3f10cd5fdee3d",
+        "split": "sha256:5988635e14d001d72738e82517d8c7ba679535bc9a1f182e285949d7dd2d51b3",
+        "train": "sha256:10f2076338e9d87918dbf8fee4be9813f27d167a68b7e68acaa71b9c2679c9af",
+        "validate": "sha256:624f0f65862dc4d5bf2ca59a5f19220bc840f51b93e2f013ba64e88158d6c558",
     },
-    "vision": {
-        "features": "sha256:7fdb4e618aef0269f60dd5a2b505487b62101fec66ccd6a8f7eef0878ff7bb9d",
-        "predict_dev": "sha256:fe9fdef3fea70c94ac99434a26bf29a7c648f226a2397441ee60811a5435bd2f",
-        "split": "sha256:ada14dd5c008ab49037823ca784e1c4967dca199b418d8ef261c20c2e867ba5f",
-        "train": "sha256:963ddc5c78efad425227cf078c580c6f187452c4cdd3d57487f154d3be7206e5",
-        "validate": "sha256:b84bec9262de008b5b2b509aa973ec4d32d58d40ae131f44f43c9b0a51d846d6",
+    "vision_demo": {
+        "features": "sha256:3d569ed4658d8a6e0482efd94c96ba396a135dc4df2ad058a8896546efd4af88",
+        "predict_dev": "sha256:c5100241772dede76be9b44b5a76b90e8cffbba338360ac5066917af1db49660",
+        "split": "sha256:aa3c3b528d15600a355dd20857aa00c7a1323210432afeb93082364fc548e385",
+        "train": "sha256:67e040c210b443cb3e4dc5a7a1125cc2ff99650191ee5dc7928170088bacebac",
+        "validate": "sha256:39b876d28d016bd27ebc5cb518c3a9498086e567db8a6876e8729e38049aec77",
     },
 }
 
@@ -1044,7 +1046,7 @@ class _RemoteRunner(FakeComputeRunner):
             job_id=job_id,
             operation="pipeline.stage",
             positional=("train",),
-            args={"case": "fraud"},
+            args={"case": "fraud_demo"},
             env_digest=self.env_digest,
             limits=ComputeLimits(wall_seconds=60, rss_bytes=1 << 30),
         )
@@ -1054,22 +1056,22 @@ class _RemoteRunner(FakeComputeRunner):
 def test_p06_s1_only_a_non_local_runner_adds_its_environment_digest_to_the_key(
     tmp_path: Path, h: ComputeH
 ) -> None:
-    root = tmp_path / "fraud"
-    _project(root, "fraud", real_code=False)
-    spec, doc = load_spec(root, "fraud"), load_params_doc(root, "fraud")
+    root = tmp_path / "fraud_demo"
+    _project(root, "fraud_demo", real_code=False)
+    spec, doc = load_spec(root, "fraud_demo"), load_params_doc(root, "fraud_demo")
     threads = dict(get_profile("lite").thread_env)
-    cache = sc.StageCache(root, "fraud")
+    cache = sc.StageCache(root, "fraud_demo")
     local = _request("j", "wait")
     assert local.env_digest is None
     assert (
         cache.key(spec, "train", doc, threads=threads, env_digest=local.env_digest)
-        == GOLDEN_KEYS["fraud"]["train"]
+        == GOLDEN_KEYS["fraud_demo"]["train"]
     )
     remote_a = _RemoteRunner(digest_bytes(b"linux-x86_64 image a")).request("j")
     remote_b = _RemoteRunner(digest_bytes(b"linux-x86_64 image b")).request("j")
     key_a = cache.key(spec, "train", doc, threads=threads, env_digest=remote_a.env_digest)
     key_b = cache.key(spec, "train", doc, threads=threads, env_digest=remote_b.env_digest)
-    assert len({GOLDEN_KEYS["fraud"]["train"], key_a, key_b}) == 3
+    assert len({GOLDEN_KEYS["fraud_demo"]["train"], key_a, key_b}) == 3
     assert key_a == cache.key(spec, "train", doc, threads=threads, env_digest=remote_a.env_digest)  # stable
     with pytest.raises(sc.StageCacheError):
         cache.key(spec, "train", doc, threads=threads, env_digest="not-a-digest")

@@ -39,7 +39,7 @@ from mlops_factory.paths import FactoryPaths
 from mlops_factory.snapshot import take_snapshot
 
 REPO = Path(__file__).resolve().parents[3]
-CASE = "anomaly"
+CASE = "anomaly_demo"
 T0 = datetime(2026, 11, 14, 1, 0, tzinfo=UTC)
 FEATURES = ("x1", "x2", "x3")
 SKOPS_ALLOWLIST = ("sklearn.tree._tree.Tree",)

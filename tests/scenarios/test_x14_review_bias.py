@@ -70,7 +70,7 @@ def truth_of_selected(desk: Any, item_ids: list[str]) -> list[str]:
 def test_audit_sample_alone_estimates_population_quality(
     tmp_path_factory: pytest.TempPathFactory, tmp_path: Path
 ) -> None:
-    w = kit.world(tmp_path_factory, "anomaly", tmp_path)
+    w = kit.world(tmp_path_factory, "anomaly_demo", tmp_path)
     src_train, train_rows = kit.rows(w, None, split="train")
     src_dev, dev_rows = kit.rows(w, None)
     t0 = w.clock()
@@ -90,7 +90,7 @@ def test_audit_sample_alone_estimates_population_quality(
         # a fixed audit nonce makes this run reproducible (production draws a secret one per request)
         with w.queue(DESIGN, nonce="x14-fixed-nonce") as q:
             return q.request(
-                ReviewRequest("anomaly", kind, tuple(ids), "label_shortage", "ops-loop", request_key=key)
+                ReviewRequest("anomaly_demo", kind, tuple(ids), "label_shortage", "ops-loop", request_key=key)
             )  # type: ignore[arg-type]
 
     hr = request("high_risk", pids, "x14-hr")
@@ -99,10 +99,10 @@ def test_audit_sample_alone_estimates_population_quality(
     rev = w.tokens["rev1"]
 
     with w.review_desk(DESIGN) as desk:
-        selected = [i.item_id for i in desk.store.items("anomaly")]
+        selected = [i.item_id for i in desk.store.items("anomaly_demo")]
         # the selected items are reviewed first (the hardest and riskiest predictions)
         label_items(desk, w, "rev1", selected, truth)
-        first = desk.estimate(rev, "anomaly")
+        first = desk.estimate(rev, "anomaly_demo")
         pop = first["population_estimate"]
         assert pop["status"] == "inconclusive" and pop["value"] is None and pop["ci95"] is None
         hr_desc = first["selected_samples"]["high_risk"]
@@ -123,7 +123,7 @@ def test_audit_sample_alone_estimates_population_quality(
     assert request("random_audit", rest, "x14-audit-rest").replayed  # the same request: the same sample
 
     with w.review_desk(DESIGN) as desk:
-        audited = [i for i in desk.store.items("anomaly") if "random_audit" in i.kinds]
+        audited = [i for i in desk.store.items("anomaly_demo") if "random_audit" in i.kinds]
         probs = sorted({round(i.selection("random_audit").probability, 12) for i in audited})  # type: ignore[union-attr]
         assert probs == pytest.approx(sorted({round(pi_a, 12), round(pi_b, 12)}))
         # sampled predictions that were already reviewed reuse their label; the rest wait
@@ -132,7 +132,7 @@ def test_audit_sample_alone_estimates_population_quality(
             truth_of_selected(desk, selected)
         )
         label_items(desk, w, "rev2", [i.item_id for i in audited], truth)
-        final = desk.estimate(rev, "anomaly")
+        final = desk.estimate(rev, "anomaly_demo")
     pop = final["population_estimate"]
     assert pop["status"] == "estimated" and pop["source"].startswith("random_audit only")
     assert pop["sampled"] == pop["resolved"] == len(audited) == audit_a.enqueued + nb

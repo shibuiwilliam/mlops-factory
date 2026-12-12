@@ -112,8 +112,8 @@ def _view(root: Path, loop_id: str | None) -> store.LoopView:
 
 
 def _contracts() -> tuple[EvaluationContract, DataContract]:
-    ev = load_document(REPO / "contracts/cases/anomaly/evaluation.yaml", expect=EvaluationContract)
-    data = load_document(REPO / "contracts/cases/anomaly/data.yaml", expect=DataContract)
+    ev = load_document(REPO / "contracts/cases/anomaly_demo/evaluation.yaml", expect=EvaluationContract)
+    data = load_document(REPO / "contracts/cases/anomaly_demo/data.yaml", expect=DataContract)
     assert isinstance(ev, EvaluationContract) and isinstance(data, DataContract)
     return ev, data
 
@@ -179,9 +179,9 @@ def _job(led: Ledger, key: str, end: str, failure_class: str | None, **fields: A
     job, _ = led.submit_job(
         "pipeline.repro",
         key,
-        {"case": "anomaly", "profile": "lite"},
+        {"case": "anomaly_demo", "profile": "lite"},
         actor="h05-test",
-        case_id="anomaly",
+        case_id="anomaly_demo",
         request_id="req-h05",
     )
     for state in ("reserved", "running") if end != "lost" else ("reserved",):
@@ -1082,9 +1082,9 @@ def test_review6_no_silent_guesses(tmp_path: Path) -> None:
     """Review #6: a cancelled job without a class became an implementation bug, an unknown adapter
     error became `cli_error`, and case or whitespace variants of a code were normalised."""
     with Ledger(tmp_path / "control.sqlite") as led:
-        job, _ = led.submit_job("pipeline.repro", "h05-cancel", {"case": "anomaly"}, actor="h05-test")
+        job, _ = led.submit_job("pipeline.repro", "h05-cancel", {"case": "anomaly_demo"}, actor="h05-test")
         cancelled = led.transition(job.job_id, "cancelled", expected_version=job.version, actor="h05-test")
-        job, _ = led.submit_job("pipeline.repro", "h05-failed", {"case": "anomaly"}, actor="h05-test")
+        job, _ = led.submit_job("pipeline.repro", "h05-failed", {"case": "anomaly_demo"}, actor="h05-test")
         failed = led.transition(job.job_id, "failed", expected_version=job.version, actor="h05-test")
     assert cancelled.failure_class is None and failed.failure_class is None
     sig = job_signal(cancelled)

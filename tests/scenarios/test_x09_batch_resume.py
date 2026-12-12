@@ -28,13 +28,13 @@ import yaml
 
 from mlops_factory.batch.run import published_dir, run_batch
 from mlops_factory.canonical import digest_file
-from mlops_factory.cases.anomaly import features as ft
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.cases.anomaly_demo import features as ft
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.interfaces.batch import BatchRequest, BatchResult
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
-CASE = "anomaly"
+CASE = "anomaly_demo"
 ROW_ID = "row_id"
 CRASHED = 137
 CHUNK_ROWS = 25  # 120 rows -> 5 chunks

@@ -49,7 +49,7 @@ from mlops_factory.explain.units import UnitError, full
 from mlops_factory.interfaces.cases import NLP_MAX_CHARS
 from mlops_factory.paths import FactoryPaths
 
-CASE = caseids.active("nlp")
+CASE = caseids.active("nlp_demo")
 GLOBAL_SET = "nlp-token-classes/1"
 LOCAL_SET = "nlp-words/1"
 SCORE_FIELD = "spam_score"
@@ -70,7 +70,7 @@ CLASS_RULES: dict[str, str] = {
     "short_words": f"at most {SHORT} characters",
     "other_words": "every other word",
 }
-SPLIT = "data/splits/nlp"
+SPLIT = "data/splits/nlp_demo"
 
 
 def word_class(word: str) -> int:

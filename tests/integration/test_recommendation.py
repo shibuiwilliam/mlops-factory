@@ -2,7 +2,7 @@
 Predictor, online + batch.
 
 Every project is a temporary copy built from the synthetic Online Retail look-alike of
-`mlops_factory.testing.recommendation` (structure checks only, never performance evidence). The
+`mlops_factory.testing.recommendation_demo` (structure checks only, never performance evidence). The
 pipeline scenario runs the real pipeline workflow (Temporal); the other scenarios call the same stage
 functions in-process (one trained-and-frozen project per module and worker) and record to a local MLflow
 SQLite file. Expected values are computed here from the split files with plain pandas/Python,
@@ -35,12 +35,12 @@ import pytest
 
 from mlops_factory.batch.run import run_batch
 from mlops_factory.canonical import digest_file, digest_json
-from mlops_factory.cases.recommendation import MODELS, STAGE_DEPS, cleaning, evaldata
-from mlops_factory.cases.recommendation import data as dt
-from mlops_factory.cases.recommendation import pipeline as rp
-from mlops_factory.cases.recommendation.candidate import freeze_candidate, load_frozen
-from mlops_factory.cases.recommendation.predictor import RecommendationPredictor, history_input
-from mlops_factory.cases.recommendation.requests import RequestBuilder, requests_table
+from mlops_factory.cases.recommendation_demo import MODELS, STAGE_DEPS, cleaning, evaldata
+from mlops_factory.cases.recommendation_demo import data as dt
+from mlops_factory.cases.recommendation_demo import pipeline as rp
+from mlops_factory.cases.recommendation_demo.candidate import freeze_candidate, load_frozen
+from mlops_factory.cases.recommendation_demo.predictor import RecommendationPredictor, history_input
+from mlops_factory.cases.recommendation_demo.requests import RequestBuilder, requests_table
 from mlops_factory.contracts.contracts import EvaluationContract
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.contracts.registry import load_document
@@ -63,13 +63,13 @@ from mlops_factory.lineage.freeze import FrozenCandidate, bundle_object_digest, 
 from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines.runner import run
-from mlops_factory.testing import recommendation as reco_project
+from mlops_factory.testing import recommendation_demo as reco_project
 from mlops_factory.testing.pipeline_spec import stage_deps
 from mlops_factory.tracking.mlflow_adapter import TAG_BASELINE, TAG_TRIAL, MlflowTracking
 
 ROOT = Path(__file__).resolve().parents[2]
-CASE = "recommendation"
-PKG = "src/mlops_factory/cases/recommendation"
+CASE = "recommendation_demo"
+PKG = "src/mlops_factory/cases/recommendation_demo"
 MARKER = "ZZMARKER4"  # a raw request value that must never appear in records, logs or errors
 
 
@@ -95,7 +95,7 @@ class Trained:
 
     def evaluation_contract(self) -> EvaluationContract:
         doc = load_document(
-            self.root / "contracts/cases/recommendation/evaluation.yaml", expect=EvaluationContract
+            self.root / "contracts/cases/recommendation_demo/evaluation.yaml", expect=EvaluationContract
         )
         assert isinstance(doc, EvaluationContract)
         return doc
@@ -188,7 +188,9 @@ def test_cleaning_rules_are_counted_and_reported(trained: Trained) -> None:
     assert cleaning.NON_PRODUCT.pattern == d02.NON_PRODUCT.pattern
 
     # the train stage reports its own counts on the train lines and the D02 exclusions with bounds
-    man = json.loads((trained.paths.data / "manifests" / "recommendation-split.manifest.json").read_text())
+    man = json.loads(
+        (trained.paths.data / "manifests" / "recommendation_demo-split.manifest.json").read_text()
+    )
     d02_counts = {e["reason"]: e["count"] for e in man["exclusions"]}
     train_split = trained.split("train")
     for model_dir, doc in trained.docs.items():
@@ -543,7 +545,7 @@ def test_pipeline_trains_baseline_and_comparisons_with_mlflow_evidence(tmp_path:
         assert [r.run_id for r in found] == [doc["mlflow_run_id"]]
         r = found[0]
         runs[model_dir] = r
-        assert r.status == "FINISHED" and r.experiment == "recommendation"
+        assert r.status == "FINISHED" and r.experiment == "recommendation_demo"
         assert r.tags[TAG_BASELINE] == ("true" if model_dir == "baseline" else "false")
         assert r.params["model_id"] == model_id and r.params["catalog_size"] == str(len(catalog))
         assert r.params["catalog_digest"] == digest_json(catalog)
@@ -603,7 +605,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(trained: Trained, tmp
             "config/ranking.json": "json",
         }
         mv = trained.store.get_model_version(
-            f"recommendation-{model_id}", int(man.run.mlflow_model_version or 0)
+            f"recommendation_demo-{model_id}", int(man.run.mlflow_model_version or 0)
         )
         assert mv.run_id == man.run.mlflow_run_id == trained.docs[model_dir]["mlflow_run_id"]
 
@@ -635,7 +637,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(trained: Trained, tmp
         target.write_bytes(bytes(data))
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(broken, man)
-        other = CandidateManifest.model_validate({**man.model_dump(), "case": "fraud"})
+        other = CandidateManifest.model_validate({**man.model_dump(), "case": "fraud_demo"})
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(bundle, other)
 
@@ -941,10 +943,10 @@ def test_split_manifest_change_is_a_new_trial_not_a_conflict(trained: Trained, t
     the trial key, so a new manifest over the same split files is a new trial."""
     root = _copy_project(trained, tmp_path)
     deps = stage_deps(root, CASE)["train"]["deps"]
-    manifest = root / ".factory/data/manifests/recommendation-split.manifest.json"
+    manifest = root / ".factory/data/manifests/recommendation_demo-split.manifest.json"
     assert {
-        ".factory/data/manifests/recommendation-split.manifest.json",
-        ".factory/work/recommendation/split.json",
+        ".factory/data/manifests/recommendation_demo-split.manifest.json",
+        ".factory/work/recommendation_demo/split.json",
     } <= set(deps)
     raw = json.loads(manifest.read_text())
     old = next(e["count"] for e in raw["exclusions"] if e["reason"] == "cancelled_invoice_lines")
@@ -983,7 +985,7 @@ def test_shared_code_change_is_a_new_trial_not_a_conflict(
 ) -> None:
     """Review 1B: the G01 metric/bootstrap code behind the logged dev CIs (and the case interface,
     canonical digests) are train dependencies and part of the code digest."""
-    from mlops_factory.cases.recommendation import SHARED_CODE
+    from mlops_factory.cases.recommendation_demo import SHARED_CODE
     from mlops_factory.tracking.mlflow_adapter import TrackingConflict
 
     root = _copy_project(trained, tmp_path)
@@ -1042,7 +1044,7 @@ def test_train_params_are_validated(trained: Trained) -> None:
 def test_ranking_invariants_fail_loudly(trained: Trained, monkeypatch: pytest.MonkeyPatch) -> None:
     """Review 3: batch stores types only, so the Predictor checks the declared output constraints
     (distinct catalog items, lengths, order, fallback values) before returning anything."""
-    from mlops_factory.cases.recommendation.models import Ranker, RankingInvariantError, check_ranking
+    from mlops_factory.cases.recommendation_demo.models import Ranker, RankingInvariantError, check_ranking
 
     catalog = frozenset(trained.predictors["baseline"].catalog)
     a, b = sorted(catalog)[:2]
@@ -1086,7 +1088,7 @@ def test_frozen_transform_names_every_predictor_module(
     import ast
     import importlib.util
 
-    from mlops_factory.cases.recommendation import predictor as pmod
+    from mlops_factory.cases.recommendation_demo import predictor as pmod
 
     files = pmod.predictor_code_files()
     for model_dir, fc in trained.frozen.items():
@@ -1108,14 +1110,17 @@ def test_frozen_transform_names_every_predictor_module(
                 targets += [a.name for a in node.names if a.name.startswith("mlops_factory")]
             for t in targets:
                 assert t in allowed, f"{name} imports {t}, which is neither digested nor type-only"
-    assert {"mlops_factory.cases.recommendation.data", "mlops_factory.cases.recommendation.artifacts"} <= set(
-        files
-    )
+    assert {
+        "mlops_factory.cases.recommendation_demo.data",
+        "mlops_factory.cases.recommendation_demo.artifacts",
+    } <= set(files)
     # a change to data.py alone changes the digest
     changed = dict(files)
     copy_of_data = tmp_path / "data_copy.py"
-    copy_of_data.write_text(files["mlops_factory.cases.recommendation.data"].read_text() + "\n# changed\n")
-    changed["mlops_factory.cases.recommendation.data"] = copy_of_data
+    copy_of_data.write_text(
+        files["mlops_factory.cases.recommendation_demo.data"].read_text() + "\n# changed\n"
+    )
+    changed["mlops_factory.cases.recommendation_demo.data"] = copy_of_data
     assert pmod.code_digest_of(changed) != pmod.predictor_code_digest()
     # a candidate frozen under other predictor code is refused (freeze it again instead)
     man = trained.frozen["svd-32"].manifest

@@ -392,7 +392,7 @@ def test_the_idempotent_activities_may_retry_but_a_stage_may_not() -> None:
 
 def _id(**kw: Any) -> str:
     base: dict[str, Any] = {
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "input_digest": _digest("a"),
         "params_digest": _digest("b"),
         "code_digest": _digest("c"),
@@ -404,7 +404,7 @@ def test_workflow_id_is_stable_and_differs_per_every_identity_part() -> None:
     base = _id()
     assert base == _id()
     variants = {
-        _id(case="fraud"),
+        _id(case="fraud_demo"),
         _id(input_digest=_digest("other")),
         _id(params_digest=_digest("other")),
         _id(code_digest=_digest("other")),  # edited stage code is a new workflow
@@ -434,7 +434,7 @@ def test_the_conflict_digest_is_exactly_the_identity_the_id_covers() -> None:
         {"code_digest": _digest("x")},
         {"profile": "extended"},
         {"budget_scopes": []},
-        {"case": "fraud"},
+        {"case": "fraud_demo"},
     )
     for change in changes:
         assert request_digest(_request(**{**req.model_dump(), **change})) != request_digest(req), change
@@ -451,7 +451,16 @@ def test_the_conflict_digest_is_exactly_the_identity_the_id_covers() -> None:
 
 def test_workflow_id_is_bounded_valid_and_free_of_collisions_over_thousands_of_inputs() -> None:
     rng = random.Random(20261121)
-    cases = ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp", "fixture", "a" * 20]
+    cases = [
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo",
+        "fixture",
+        "a" * 20,
+    ]
     seen: dict[str, tuple[Any, ...]] = {}
     for n in range(4000):
         parts = (

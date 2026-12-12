@@ -38,7 +38,7 @@ from mlops_factory.paths import FactoryPaths
 
 InputStatus = Literal["shown", "not_retained", "unverifiable", "retention_expired"]
 # cases whose replay builds requests of the dev period only (their history depends on it)
-DEV_ONLY = ("fraud", "forecast", "recommendation")
+DEV_ONLY = ("fraud_demo", "forecast_demo", "recommendation_demo")
 
 
 @dataclass(frozen=True)
@@ -161,17 +161,17 @@ class InputResolver:
             return self._digesters[key_id]
 
     def _sources(self, case: str, split: str) -> list[Path]:
-        if case == "fraud":
-            work = self.paths.work / "fraud"
+        if case == "fraud_demo":
+            work = self.paths.work / "fraud_demo"
             return [
                 work / "features.json",
                 work / "split.json",
                 *(work / "features").glob("*.parquet"),
                 *(work / "split").glob("*.parquet"),
             ]
-        if case in ("forecast", "recommendation"):
+        if case in ("forecast_demo", "recommendation_demo"):
             return [_split_file(self.paths, case, f"{s}.parquet") for s in ("train", "dev")]
-        suffix = "npz" if case == "vision" else "parquet"
+        suffix = "npz" if case == "vision_demo" else "parquet"
         return [_split_file(self.paths, case, f"{split}.{suffix}")]
 
     def _table(self, case: str, split: str) -> Any:
@@ -197,11 +197,11 @@ def _split_file(paths: FactoryPaths, case: str, name: str) -> Any:
 
 class _Anomaly:
     def __init__(self, paths: FactoryPaths, split: str) -> None:
-        from mlops_factory.cases.anomaly import features as ft
+        from mlops_factory.cases.anomaly_demo import features as ft
 
         self.ft = ft
         frame = pd.read_parquet(
-            _split_file(paths, "anomaly", f"{split}.parquet"), columns=["row_id", *ft.INPUT_COLUMNS]
+            _split_file(paths, "anomaly_demo", f"{split}.parquet"), columns=["row_id", *ft.INPUT_COLUMNS]
         )
         self.rows = {str(r): i for i, r in enumerate(frame["row_id"])}
         self.frame = frame.loc[:, list(ft.INPUT_COLUMNS)]
@@ -216,12 +216,12 @@ class _Anomaly:
 
 class _Vision:
     def __init__(self, paths: FactoryPaths, split: str) -> None:
-        with np.load(_split_file(paths, "vision", f"{split}.npz"), allow_pickle=False) as z:
+        with np.load(_split_file(paths, "vision_demo", f"{split}.npz"), allow_pickle=False) as z:
             self.rows = {str(r): i for i, r in enumerate(z["row_ids"])}
             self.images = np.asarray(z["images"])
 
     def record(self, row_id: str) -> dict[str, Any] | None:
-        from mlops_factory.cases.vision.builder import request_record
+        from mlops_factory.cases.vision_demo.builder import request_record
 
         i = self.rows.get(row_id)
         return None if i is None else request_record(self.images[i])
@@ -229,11 +229,13 @@ class _Vision:
 
 class _Nlp:
     def __init__(self, paths: FactoryPaths, split: str) -> None:
-        frame = pd.read_parquet(_split_file(paths, "nlp", f"{split}.parquet"), columns=["row_id", "text"])
+        frame = pd.read_parquet(
+            _split_file(paths, "nlp_demo", f"{split}.parquet"), columns=["row_id", "text"]
+        )
         self.texts = {str(r): t for r, t in zip(frame["row_id"], frame["text"], strict=True)}
 
     def record(self, row_id: str) -> dict[str, Any] | None:
-        from mlops_factory.cases.nlp.builder import build_request
+        from mlops_factory.cases.nlp_demo.builder import build_request
 
         text = self.texts.get(row_id)
         return None if text is None else build_request(text)
@@ -241,10 +243,10 @@ class _Nlp:
 
 class _Fraud:
     def __init__(self, paths: FactoryPaths, split: str) -> None:
-        from mlops_factory.cases.fraud import pipeline as fp
-        from mlops_factory.cases.fraud.requests import Builder
+        from mlops_factory.cases.fraud_demo import pipeline as fp
+        from mlops_factory.cases.fraud_demo.requests import Builder
 
-        inputs = fp.load_inputs(paths.work / "fraud")
+        inputs = fp.load_inputs(paths.work / "fraud_demo")
         idx = inputs.dev_idx if split == "dev" else inputs.train_idx
         self.rows = {str(inputs.history.row_id[i]): int(i) for i in idx}
         self.builder = Builder(inputs.history)
@@ -256,11 +258,11 @@ class _Fraud:
 
 class _Forecast:
     def __init__(self, paths: FactoryPaths, split: str) -> None:
-        from mlops_factory.cases.forecast import builder
-        from mlops_factory.cases.forecast import features as ft
+        from mlops_factory.cases.forecast_demo import builder
+        from mlops_factory.cases.forecast_demo import features as ft
 
         train_df, dev_df = (
-            pd.read_parquet(_split_file(paths, "forecast", f"{s}.parquet")) for s in ("train", "dev")
+            pd.read_parquet(_split_file(paths, "forecast_demo", f"{s}.parquet")) for s in ("train", "dev")
         )
         self.builder = builder
         self.grid = builder.series([train_df, dev_df])
@@ -277,13 +279,13 @@ class _Forecast:
 
 class _Recommendation:
     def __init__(self, paths: FactoryPaths, split: str) -> None:
-        from mlops_factory.cases.recommendation import data as dt
-        from mlops_factory.cases.recommendation.requests import RequestBuilder
+        from mlops_factory.cases.recommendation_demo import data as dt
+        from mlops_factory.cases.recommendation_demo.requests import RequestBuilder
 
         lines = {
             s: dt.check_lines(
                 pd.read_parquet(
-                    _split_file(paths, "recommendation", f"{s}.parquet"), columns=list(dt.LINE_COLUMNS)
+                    _split_file(paths, "recommendation_demo", f"{s}.parquet"), columns=list(dt.LINE_COLUMNS)
                 ),
                 s,
             )
@@ -310,10 +312,10 @@ class _Recommendation:
 
 
 _LOADERS: dict[str, Any] = {
-    "anomaly": _Anomaly,
-    "vision": _Vision,
-    "nlp": _Nlp,
-    "fraud": _Fraud,
-    "forecast": _Forecast,
-    "recommendation": _Recommendation,
+    "anomaly_demo": _Anomaly,
+    "vision_demo": _Vision,
+    "nlp_demo": _Nlp,
+    "fraud_demo": _Fraud,
+    "forecast_demo": _Forecast,
+    "recommendation_demo": _Recommendation,
 }

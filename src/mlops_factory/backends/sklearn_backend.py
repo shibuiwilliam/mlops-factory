@@ -161,7 +161,7 @@ class SklearnBackend:
         frame = pd.DataFrame(x, columns=self._names)
         if self._shape == "isolation_forest":
             return np.asarray(model.score_samples(frame), dtype=np.float64)
-        from mlops_factory.cases.fraud.models import one_thread  # the refcounted per-thread OpenMP limit
+        from mlops_factory.cases.fraud_demo.models import one_thread  # the refcounted per-thread OpenMP limit
 
         with one_thread():
             if self._shape == "proba_positive":

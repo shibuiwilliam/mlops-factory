@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -68,8 +69,9 @@ from mlops_factory.contracts.manifests import PluginRef
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE_COMMIT = "c9fa4dc841cf67fe3ec2e37ac7b0094ee3eeb83c"  # c9fa4dc (V08), before V10
-SIX = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
-NOT_CASES = ("toy_case", "", "Anomaly", "anomaly ", "html", "cases", "fraud-x")
+SIX = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
+SIX_BASE = tuple(c.removesuffix("_demo") for c in SIX)  # the ids at the base commit (before V16)
+NOT_CASES = ("toy_case", "", "Toy_case", "toy_case ", "html", "cases", "fraud-x")
 SHAPED_NOT_CASES = ("toy_case", "html", "cases")  # of the shape of a case id, but not a built-in case
 PROFILES = ("lite", "standard", "extended")
 TOY_CASE = "toy_case"
@@ -95,8 +97,8 @@ GOLDEN_SCRIPT = textwrap.dedent(
     if sys.argv[1]:
         sys.path.insert(0, sys.argv[1])
     work, out_path, contracts = Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
-    SIX = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
-    NOT_CASES = ("toy_case", "", "Anomaly", "anomaly ", "html", "cases", "fraud-x")
+    SIX = tuple(sys.argv[5].split(","))  # the ids of the tree under test (the base commit has the old ones)
+    NOT_CASES = ("toy_case", "", "Toy_case", "toy_case ", "html", "cases", "fraud-x")
     PROFILES = ("lite", "standard", "extended")
 
     import numpy as np
@@ -124,7 +126,7 @@ GOLDEN_SCRIPT = textwrap.dedent(
             "implemented": cases.implemented(c),
         }
     doc["lookup"] = lookup
-    words = [f"case:{c}" for c in SIX + NOT_CASES] + ["case:anomaly:x", "case", "cases:anomaly"]
+    words = [f"case:{c}" for c in SIX + NOT_CASES] + ["case:toy_case:x", "case", "cases:toy_case"]
     doc["trace"] = {w: item(w) for w in words}
     hexes = ("0123456789abcdef0123", "0123456789abcdef012", "0123456789ABCDEF0123", "0123456789abcdef01234")
     keys = [f"rp-{c}-{h}" for c in SIX + NOT_CASES for h in hexes] + ["rp--0123456789abcdef0123", "x"]
@@ -142,7 +144,7 @@ GOLDEN_SCRIPT = textwrap.dedent(
         return None, "m"
 
     def fake_fraud(root, profile):
-        calls.append(["fraud", profile])
+        calls.append(["fraud_demo", profile])
         return None, "f"
 
     materialize.fetch_model = fake_model
@@ -224,6 +226,18 @@ def _base_sources(into: Path) -> Path:
     return target / "src"
 
 
+def _as_renamed(doc: dict[str, Any]) -> dict[str, Any]:
+    """The reading of the base commit with its old case ids written as the ids of the tree (V16, ADR-0086):
+    every standalone old id (a key, a value, `case:<id>`, `<id>/lite/True`; not `fraud-transactions-v1-lite`)
+    and the id inside a replay key (`rp-<id>-<hex>`). The behaviour must equal the tree's after that."""
+    old = "|".join(SIX_BASE)
+    text = json.dumps(doc, sort_keys=True)
+    text = re.sub(rf"(?<![\w-])({old})(?![\w-])", r"\1_demo", text)
+    text = re.sub(rf"(?<=rp-)({old})(?=-[0-9a-fA-F])", r"\1_demo", text)
+    renamed: dict[str, Any] = json.loads(text)
+    return renamed
+
+
 def test_s1_the_six_cases_read_as_at_the_base_commit(tmp_path: Path) -> None:
     script = tmp_path / "golden.py"
     script.write_text(GOLDEN_SCRIPT, encoding="utf-8")
@@ -232,13 +246,23 @@ def test_s1_the_six_cases_read_as_at_the_base_commit(tmp_path: Path) -> None:
     contracts = ROOT / "contracts" / "cases"
     jobs = {}
     for label, src in (("base", str(base_src)), ("tree", "")):
+        names = SIX_BASE if label == "base" else SIX
         out = tmp_path / f"{label}.json"
         work = tmp_path / f"work-{label}"
         work.mkdir()
         jobs[label] = (
             out,
             subprocess.Popen(
-                [sys.executable, "-I", str(script), src, str(work), str(out), str(contracts)],
+                [
+                    sys.executable,
+                    "-I",
+                    str(script),
+                    src,
+                    str(work),
+                    str(out),
+                    str(contracts),
+                    ",".join(names),
+                ],
                 env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
@@ -250,7 +274,7 @@ def test_s1_the_six_cases_read_as_at_the_base_commit(tmp_path: Path) -> None:
         _, err = proc.communicate(timeout=280)
         assert proc.returncode == 0, f"{label}: {err[-3000:]}"
         docs[label] = json.loads(out.read_text(encoding="utf-8"))
-    base, tree = docs.pop("base"), docs.pop("tree")
+    base, tree = _as_renamed(docs.pop("base")), docs.pop("tree")
     # each child ran its own sources
     assert base.pop("source").startswith(str(base_src.resolve()))
     assert tree.pop("source") == str((ROOT / "src" / "mlops_factory" / "cases" / "__init__.py").resolve())
@@ -273,17 +297,23 @@ def test_s1_the_six_cases_read_as_at_the_base_commit(tmp_path: Path) -> None:
     assert all(tree["lookup"][c]["package"] == {"value": f"mlops_factory.cases.{c}"} for c in SIX)
     assert all(tree["lookup"][c]["implemented"] for c in SIX)
     assert not any(tree["lookup"][c]["implemented"] for c in NOT_CASES)
-    assert tree["trace"]["case:fraud"] == "case:fraud" and tree["trace"]["case:toy_case"] != "case:toy_case"
-    assert tree["replay"]["rp-nlp-0123456789abcdef0123"] == ["rp-nlp-0123456789abcdef0123", "nlp"]
-    assert tree["fetch"]["fraud/standard/False"]["result"] == [["fraud-transactions-v1-standard", "f"]]
-    assert tree["fetch"]["vision/lite/True"]["calls"] == [
+    assert (
+        tree["trace"]["case:fraud_demo"] == "case:fraud_demo"
+        and tree["trace"]["case:toy_case"] != "case:toy_case"
+    )
+    assert tree["replay"]["rp-nlp_demo-0123456789abcdef0123"] == [
+        "rp-nlp_demo-0123456789abcdef0123",
+        "nlp_demo",
+    ]
+    assert tree["fetch"]["fraud_demo/standard/False"]["result"] == [["fraud-transactions-v1-standard", "f"]]
+    assert tree["fetch"]["vision_demo/lite/True"]["calls"] == [
         ["registered", "fashion-mnist", True],
         ["model", "mobilenetv3_small_100", True],
     ]
     for c in SIX:
         for profile in PROFILES:
             got = tree["build"][f"{c}/{profile}"]
-            expected = f"fraud-transactions-v1-{profile}" if c == "fraud" else tree["case_assets"][c][0]
+            expected = f"fraud-transactions-v1-{profile}" if c == "fraud_demo" else tree["case_assets"][c][0]
             assert got["parents"] == [expected]
             assert got["outcome"]["raised"] == "Stop"
             assert len(got["files"]) >= 5  # train/dev/acceptance, assignment, review labels
@@ -304,7 +334,8 @@ def test_s1_the_built_in_table_agrees_with_every_enumeration_that_stays() -> Non
     from mlops_factory.interfaces.predictor import LOADERS
 
     builtin = REGISTRY.builtin_ids()
-    assert builtin == SIX == V1_CASES == get_args(CaseId) == get_args(CaseName)
+    assert builtin == SIX == get_args(CaseName)
+    assert V1_CASES == SIX_BASE == get_args(CaseId)  # the v1 contracts keep the old ids (V15)
     assert builtin == cases.CASES and tuple(BUILDERS) == builtin and tuple(CASE_ASSETS) == builtin
     assert case_ids() == builtin  # nothing else is registered at import
     assert {d.id: d.predictor_loader for d in REGISTRY.builtins()} == LOADERS
@@ -326,8 +357,8 @@ def test_s1_the_built_in_table_agrees_with_every_enumeration_that_stays() -> Non
     for desc in REGISTRY.builtins():
         assert desc.task == measures[_business(desc.id)["primary_metric"]["name"]]
     assert {d.task for d in REGISTRY.builtins()} == set(measures.values())
-    assert get_case("fraud").split_parent_asset("lite") == "fraud-transactions-v1-lite"
-    assert get_case("nlp").split_parent_asset("lite") == "sms-spam"
+    assert get_case("fraud_demo").split_parent_asset("lite") == "fraud-transactions-v1-lite"
+    assert get_case("nlp_demo").split_parent_asset("lite") == "sms-spam"
 
 
 # ================================================================================ the fictional seventh case
@@ -443,7 +474,7 @@ def test_s1_a_fictional_seventh_case_registers_without_editing_the_enumeration(t
         with pytest.raises(Exception, match="plugin case has no data"):
             build.build_case(tmp_path / "project", TOY_CASE)
         # the v1 enumerations do not change
-        assert cases.CASES == SIX and V1_CASES == SIX
+        assert cases.CASES == SIX and V1_CASES == SIX_BASE
         # its code runs through the plugin host only, in a separate process, on files
         rows = tmp_path / "rows.json"
         rows.write_text(json.dumps({"rows": [{"x": [1, 3]}, {"x": [0.5]}]}), encoding="utf-8")
@@ -471,7 +502,7 @@ def test_s1_registration_refuses_what_the_allow_list_does_not_admit(tmp_path: Pa
         REGISTRY.register(desc, allowed=_allow(("toy-case", ZERO)).plugins)
     # a built-in descriptor is the table, never a run-time registration
     with pytest.raises(CaseRefused, match="only a plugin case"):
-        REGISTRY.register(get_case("fraud"), allowed=())
+        REGISTRY.register(get_case("fraud_demo"), allowed=())
     builtin_like = CaseDescriptor(
         id="extra",
         origin="builtin",
@@ -485,14 +516,14 @@ def test_s1_registration_refuses_what_the_allow_list_does_not_admit(tmp_path: Pa
     allow = _allow(("toy-case", digest)).plugins
     # a used id: a built-in one, or a plugin case registered already; one plugin backs one case
     with pytest.raises(CaseRefused, match="registered"):
-        REGISTRY.register(_toy(plugin, case="fraud"), allowed=allow)
+        REGISTRY.register(_toy(plugin, case="fraud_demo"), allowed=allow)
     with REGISTRY.added(desc, allowed=allow):
         with pytest.raises(CaseRefused, match="a case of that id is registered"):
             REGISTRY.register(desc, allowed=allow)
         with pytest.raises(CaseRefused, match="another case is registered with that plugin"):
             REGISTRY.register(_toy(plugin, case="toy_case_two"), allowed=allow)
     with pytest.raises(CaseRefused, match="cannot be removed"):
-        REGISTRY.unregister("anomaly")
+        REGISTRY.unregister("anomaly_demo")
     REGISTRY.unregister("never_registered")  # nothing to do
     assert case_ids() == SIX
 
@@ -541,7 +572,7 @@ def test_s1_the_descriptor_refuses_what_contradicts_its_origin(tmp_path: Path) -
     with pytest.raises(CaseRefused):
         cd.CaseRegistry([_toy(plugin)])  # the built-in table holds built-in cases only
     with pytest.raises(CaseRefused):
-        cd.CaseRegistry([get_case("nlp"), get_case("nlp")])
+        cd.CaseRegistry([get_case("nlp_demo"), get_case("nlp_demo")])
     with pytest.raises(CaseRefused, match="no data"):
         _toy(plugin).split_parent_asset("lite")
 
@@ -598,10 +629,10 @@ def test_s1_a_trace_written_with_a_plugin_case_reads_back_after_it_is_gone(tmp_p
     plugin = PluginRef(id="toy-case", kind="case", distribution_digest=digest)
     name = sorted(EVENT_KINDS)[0]
     with REGISTRY.added(_toy(plugin), allowed=_allow(("toy-case", digest)).plugins):
-        written = Span(seq=0, name=name, items=[item(f"case:{TOY_CASE}"), item("case:fraud")])
+        written = Span(seq=0, name=name, items=[item(f"case:{TOY_CASE}"), item("case:fraud_demo")])
         text = written.model_dump_json()
     assert TOY_CASE not in case_ids()
-    assert json.loads(text)["items"] == [f"case:{TOY_CASE}", "case:fraud"]
+    assert json.loads(text)["items"] == [f"case:{TOY_CASE}", "case:fraud_demo"]
     back = Span.model_validate_json(text)  # read in a process where the case is not registered
     assert back == written
     # a child process that never registered it reads it too
@@ -613,7 +644,7 @@ def test_s1_a_trace_written_with_a_plugin_case_reads_back_after_it_is_gone(tmp_p
         [sys.executable, "-c", script], input=text, capture_output=True, text=True, timeout=120, check=False
     )
     assert out.returncode == 0, out.stderr[-1500:]
-    assert out.stdout.strip() == str([f"case:{TOY_CASE}", "case:fraud"])
+    assert out.stdout.strip() == str([f"case:{TOY_CASE}", "case:fraud_demo"])
     # writing without the registration digests the word; a word not of the shape of a case id is never stored
     assert item(f"case:{TOY_CASE}").startswith("case:#")
     assert stored_item(f"case:{TOY_CASE}") == f"case:{TOY_CASE}"
@@ -655,9 +686,9 @@ STAGED_SCRIPT = textwrap.dedent(
     import mlops_factory
     from mlops_factory.cases import case_module
     from mlops_factory.interfaces.predictor import resolve_loader
-    doc = {"package": mlops_factory.__file__, "case": case_module("anomaly").__name__}
+    doc = {"package": mlops_factory.__file__, "case": case_module("anomaly_demo").__name__}
     try:
-        loader = resolve_loader("anomaly")
+        loader = resolve_loader("anomaly_demo")
         doc["loader"] = f"{loader.__module__}:{loader.__name__}"
     except ModuleNotFoundError as exc:
         doc["missing"] = exc.name
@@ -679,7 +710,7 @@ def _run_staged(staged: Path, tmp_path: Path) -> dict[str, Any]:
     assert out.returncode == 0, out.stderr[-2000:]
     doc: dict[str, Any] = json.loads(out.stdout.strip().splitlines()[-1])
     assert doc["package"] == str(staged / "mlops_factory" / "__init__.py")  # the staged code, not the tree
-    assert doc["case"] == "mlops_factory.cases.anomaly"
+    assert doc["case"] == "mlops_factory.cases.anomaly_demo"
     assert "mlops_factory.contracts.case_descriptors" not in doc["modules"]
     return doc
 
@@ -690,7 +721,7 @@ CLOSURE_SCRIPT = textwrap.dedent(
     from pathlib import Path
     import mlops_factory
     from mlops_factory.interfaces.predictor import resolve_loader
-    resolve_loader("anomaly")
+    resolve_loader("anomaly_demo")
     root = Path(mlops_factory.__file__).resolve().parent
     files = sorted(
         Path(m.__file__).resolve().relative_to(root).as_posix()
@@ -715,7 +746,9 @@ def test_s1_a_built_in_case_loads_from_the_staged_sandbox_code_without_the_regis
        the loader resolves, and the registry is not in that closure."""
     from mlops_factory.isolation.sandbox import CODE_FILES
 
-    exact = _run_staged(_stage(tmp_path / "exact", [*CODE_FILES, *_package_files("cases/anomaly")]), tmp_path)
+    exact = _run_staged(
+        _stage(tmp_path / "exact", [*CODE_FILES, *_package_files("cases/anomaly_demo")]), tmp_path
+    )
     if "loader" not in exact:
         missing = str(exact["missing"])
         assert missing.startswith("mlops_factory.") and "case_descriptors" not in missing, missing
@@ -730,7 +763,7 @@ def test_s1_a_built_in_case_loads_from_the_staged_sandbox_code_without_the_regis
     closure = json.loads(out.stdout.strip().splitlines()[-1])
     assert "cases/__init__.py" in closure and "contracts/case_descriptors.py" not in closure
     full = _run_staged(_stage(tmp_path / "closure", closure), tmp_path)
-    assert full.get("loader") == "mlops_factory.cases.anomaly.predictor:load", full.get("missing")
+    assert full.get("loader") == "mlops_factory.cases.anomaly_demo.predictor:load", full.get("missing")
 
 
 # ================================================================================ the lists that stay
@@ -753,7 +786,7 @@ def test_s1_the_other_case_lists_equal_the_built_in_table() -> None:
     builtin = REGISTRY.builtin_ids()
     assert tuple(HYPOTHESIS_JSON_SCHEMA["properties"]["case"]["enum"]) == builtin
     assert set(INITIAL_SLO) == set(builtin)
-    assert builtin == m3.ALL_CASES and set(m3.CASES) == set(builtin) - {"anomaly"}
+    assert builtin == m3.ALL_CASES and set(m3.CASES) == set(builtin) - {"anomaly_demo"}
     console = ROOT / "console" / "src"
     assert (
         _ts_list(console / "components" / "CaseList.ts", r"CASE_NAMES:\s*readonly CaseName\[\]\s*=")

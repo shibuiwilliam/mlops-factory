@@ -154,7 +154,7 @@ def by_id_path(path: str, project: e2e.FixtureProject) -> str:
     finally:
         conn.close()
     ids = {
-        "{case}": "anomaly",
+        "{case}": "anomaly_demo",
         "{release}": project.release_id,
         "{permit}": project.permits["fresh"],
         "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
@@ -177,7 +177,7 @@ def write_routes(app: Any) -> list[tuple[str, str]]:
     return sorted((m, p) for (m, p) in api_routes(app) if m not in ("GET", "HEAD") and p != "/api/session")
 
 
-QUERIES: list[dict[str, Any]] = [{}, {"limit": 100}, {"limit": 1, "offset": 1}, {"case": "anomaly"}]
+QUERIES: list[dict[str, Any]] = [{}, {"limit": 100}, {"limit": 1, "offset": 1}, {"case": "anomaly_demo"}]
 
 
 def is_by_id_path(path: str) -> bool:
@@ -466,7 +466,7 @@ def test_a_route_addressed_by_an_id_refuses_every_query_parameter(
     assert len(by_id) >= 9, by_id  # a candidate each (three) and the six detail routes
     for path in by_id:
         assert anonymous.get(path).status_code == 200, path
-        for query in [*QUERIES[1:], {"project": "anomaly"}, {"model": "iforest"}, {"project": "bogus"}]:
+        for query in [*QUERIES[1:], {"project": "anomaly_demo"}, {"model": "iforest"}, {"project": "bogus"}]:
             r = anonymous.get(path, params=query)
             assert r.status_code == 422 and r.json()["error"] == "invalid_request", (
                 path,

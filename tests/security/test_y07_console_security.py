@@ -367,7 +367,7 @@ QUERIES: tuple[dict[str, Any], ...] = (
     {"limit": 101},
     {"offset": -1},
     {"zzz": "1"},
-    {"case": "anomaly"},
+    {"case": "anomaly_demo"},
     {"state": "failed"},
     {"case": REQUEST_MARKUP["script"]},
 )
@@ -394,7 +394,7 @@ def detail_ids(stack: Stack) -> dict[str, tuple[str, str, str]]:
     finally:
         conn.close()
     return {
-        "/api/cases/{case}": ("anomaly", "nowhere", "Nowhere"),
+        "/api/cases/{case}": ("anomaly_demo", "nowhere", "Nowhere"),
         "/api/releases/{release}": (stack.project.release_id, "rel-" + "0" * 64, "rel-1"),
         "/api/permits/{permit}": (stack.project.permits["fresh"], "permit-" + "0" * 16, "permit-xyz"),
         "/api/pipelines/{workflow}": (
@@ -637,7 +637,7 @@ def test_every_detail_route_answers_by_shape_and_by_existence_and_echoes_nothing
                 route,
             )  # (a case name that is not a case is "not found" too)
             # nothing but the id is accepted: a query parameter (also a Project filter) is refused
-            for query in ("project=anomaly", "model=iforest", "case=anomaly", "zzz=1"):
+            for query in ("project=anomaly", "model=iforest", "case=anomaly_demo", "zzz=1"):
                 stray = get(f"{real}?{query}")
                 assert stray.status == 422 and stray.json()["error"] == "invalid_request", (who, route, query)
             for bad in (wrong, markup, long):

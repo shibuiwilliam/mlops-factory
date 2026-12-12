@@ -122,7 +122,7 @@ def test_service_urls_and_model_references_are_allow_listed() -> None:
     digest = "sha256:" + "ab" * 32
     assert (
         check_model_ref(digest) == digest
-        and check_model_ref("models:/anomaly-iforest/3") == "models:/anomaly-iforest/3"
+        and check_model_ref("models:/anomaly_demo-iforest/3") == "models:/anomaly_demo-iforest/3"
     )
     for ref in (
         "../../etc/passwd",
@@ -192,7 +192,7 @@ def test_management_api_requires_a_token_and_refuses_cross_site_requests(desk_pr
         "idempotency_key": "q02-attack-key-1",
         "candidate": zero,
         "evaluation_report": zero,
-        "target": {"case": "anomaly", "environment": "local"},
+        "target": {"case": "anomaly_demo", "environment": "local"},
         "expected_current_release": None,
         "review": zero,
     }
@@ -399,7 +399,7 @@ def test_container_request_has_every_restriction_and_nothing_of_the_host(tmp_pat
     from mlops_factory.isolation import image, sandbox
 
     staged = sandbox.Staged(
-        root=tmp_path, candidate="c", case="anomaly", bundle_rel="objects/x", rows=3, digests={}
+        root=tmp_path, candidate="c", case="anomaly_demo", bundle_rel="objects/x", rows=3, digests={}
     )
     lim = sandbox.Limits()
     args = sandbox.container_args("img:tag", "mlops-factory-isolated-run-x", staged, lim)

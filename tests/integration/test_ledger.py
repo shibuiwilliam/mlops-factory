@@ -18,7 +18,7 @@ from mlops_factory.control.ledger import (
 )
 from mlops_factory.testing.workers import cas_reserve, submit_job
 
-PAYLOAD = {"case": "anomaly", "model": "iforest", "seed": 0}
+PAYLOAD = {"case": "anomaly_demo", "model": "iforest", "seed": 0}
 
 
 @pytest.fixture
@@ -139,7 +139,7 @@ def test_events_are_append_only_and_chain_detects_bypass(ledger: Ledger) -> None
 
 
 def test_request_state_is_separate_from_job_state(ledger: Ledger) -> None:
-    ledger.create_request("req-1", "anomaly", actor="operator")
+    ledger.create_request("req-1", "anomaly_demo", actor="operator")
     v = ledger.transition_request(
         "req-1", "Exploring", expected_version=0, actor="controller", reason="budget"
     )
@@ -157,10 +157,10 @@ def test_request_state_is_separate_from_job_state(ledger: Ledger) -> None:
 
 
 def test_trial_spec_is_immutable(ledger: Ledger) -> None:
-    assert ledger.put_trial("t1", "req-1", "anomaly", {"seed": 0}, actor="agent")
-    assert not ledger.put_trial("t1", "req-1", "anomaly", {"seed": 0}, actor="agent")
+    assert ledger.put_trial("t1", "req-1", "anomaly_demo", {"seed": 0}, actor="agent")
+    assert not ledger.put_trial("t1", "req-1", "anomaly_demo", {"seed": 0}, actor="agent")
     with pytest.raises(IdempotencyConflict):
-        ledger.put_trial("t1", "req-1", "anomaly", {"seed": 1}, actor="agent")
+        ledger.put_trial("t1", "req-1", "anomaly_demo", {"seed": 1}, actor="agent")
 
 
 _MIGRATE_RACER = """

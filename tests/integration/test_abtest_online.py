@@ -85,7 +85,7 @@ from mlops_factory.testing.kits.release import (
 pytestmark = [pytest.mark.slow, pytest.mark.timeout(900)]
 
 LOOPBACK = "127.0.0.1"
-ALL_CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+ALL_CASES = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 SUBJECTS = 24  # distinct subjects per case: P(all in one arm) = 2**-23
 
 
@@ -493,7 +493,7 @@ def test_assignment_matches_the_recorded_model_for_every_case(
 ) -> None:
     """S09-S1: for all 6 cases, the release, candidate and model recorded for every prediction are those
     of the arm the plan's hash assigns to the subject of its record, and both arms receive requests."""
-    if case == "anomaly":
+    if case == "anomaly_demo":
         anomaly_end_to_end(request.getfixturevalue("template"), tmp_path)
         return
     world = in_process(tmp_path, m3.shared_trained(tmp_path_factory, case))
@@ -621,7 +621,7 @@ def supervisor_restart(template: Any, tmp_path: Path) -> None:
         w.close()
 
 
-@pytest.mark.parametrize("world_kind", ("anomaly-supervisor-restart", "recommendation", "fraud"))
+@pytest.mark.parametrize("world_kind", ("anomaly-supervisor-restart", "recommendation_demo", "fraud_demo"))
 def test_assignment_is_stable_across_router_restarts(
     world_kind: str, tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, request: pytest.FixtureRequest
 ) -> None:
@@ -654,7 +654,7 @@ def test_assignment_is_stable_across_router_restarts(
 
         unknown = (  # an anonymous visitor (R3: no customer, no history) / a blank customer id
             {**records[0], "customer_id": None, "history": [], "country": None}
-            if case == "recommendation"
+            if case == "recommendation_demo"
             else {**records[0], "customer_id": "   "}
         )
         key = f"s09-unknown-{uuid.uuid4().hex}"
@@ -664,7 +664,7 @@ def test_assignment_is_stable_across_router_restarts(
         )
         with ABStore.for_paths(world.paths) as store:
             report = store.analyse(world.digest)
-        if case == "recommendation":  # control_excluded: control answers, outside the experiment
+        if case == "recommendation_demo":  # control_excluded: control answers, outside the experiment
             assert r.status_code == 200, (r.status_code, error_of(r))
             assert r.headers["x-factory-release"] == rel(world.control)
             (ev,) = events_of(world.paths, r.headers["x-prediction-id"])

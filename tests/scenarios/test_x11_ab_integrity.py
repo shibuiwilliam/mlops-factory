@@ -391,7 +391,7 @@ def test_differential_outcome_missingness_is_invalid(tmp_path: Path) -> None:
     sim = PlannedValue(value=0.2, source="simulated")
     plan = make_plan(
         experiment_id="x11-loss",
-        case="nlp",
+        case="nlp_demo",
         salt="s",
         starts_at=T0,
         ends_at=T0 + 14 * D,

@@ -73,7 +73,9 @@ def trained_copy(tmp_path_factory: pytest.TempPathFactory, case: str, dest: Path
 
 
 def world_of(paths: FactoryPaths, case: str, candidate: str) -> tuple[Monitor, Any]:
-    world = importlib.import_module(f"mlops_factory.monitoring.scenarios.{case}").build(paths, candidate)
+    world = importlib.import_module(f"mlops_factory.monitoring.scenarios.{case.removesuffix('_demo')}").build(
+        paths, candidate
+    )
     return world.prepare(paths), world
 
 
@@ -200,17 +202,17 @@ def test_seasonal_demand_is_watched_not_retrained(
     Evidently offline page of the case's report is rendered by O02's generator and labelled simulated."""
     from mlops_factory.loops.operations.offline import offline_report
 
-    paths, t = trained_copy(tmp_path_factory, "forecast", tmp_path)
+    paths, t = trained_copy(tmp_path_factory, "forecast_demo", tmp_path)
     mark_replay_project(paths, reason="private test copy of the forecast fixture project (L02-S1)")
     before = factory_state(paths)
-    monitor, world = world_of(paths, "forecast", t.baseline)
+    monitor, world = world_of(paths, "forecast_demo", t.baseline)
     runs = run_all(monitor, world.scenarios)
     season, shift = runs["forecast-daily-season"], runs["forecast-demand-level-shift"]
     obs = [*observations(season, with_global=True), *observations(shift)]
-    loop = OperationsLoop(paths.root, OpsConfig(case="forecast", stream="l02-s1", simulated=True))
+    loop = OperationsLoop(paths.root, OpsConfig(case="forecast_demo", stream="l02-s1", simulated=True))
     out = loop.run(obs)
     assert (out["new"], out["replayed"], out["refused"]) == (len(obs), 0, 0)
-    view = loop_view(paths, "forecast", "l02-s1")
+    view = loop_view(paths, "forecast_demo", "l02-s1")
     seen = by_report(view)
     assert view.pinned is not None and view.pinned["config"] == monitor.config.content_digest()
     assert view.pinned["baseline"] == monitor.baseline.content_digest()
@@ -243,22 +245,25 @@ def test_seasonal_demand_is_watched_not_retrained(
     (case,) = view.cases
     rid = case["request_id"]
     assert out["improvement_cases"][0]["request_id"] == rid
-    assert request_rows(paths) == [(rid, "forecast", "Contracted")] and l01_accepts(paths, rid, "forecast")
+    assert request_rows(paths) == [(rid, "forecast_demo", "Contracted")] and l01_accepts(
+        paths, rid, "forecast_demo"
+    )
     assert case["report"] == shift.steps[1].report and case["store"] == shift.replay
     assert case["confirmed_by"] == [shift.steps[0].report]
     assert (
-        case["label_status"] == "mature" and case["mature_labels"] >= settings("forecast").min_mature_labels
+        case["label_status"] == "mature"
+        and case["mature_labels"] >= settings("forecast_demo").min_mature_labels
     )
     report2 = load_report(monitor.paths, case["report"])
     assert report2.labels is not None and case["labels"] == report2.labels.digest
     assert case["mature_labels"] == report2.labels.mature
-    margin = settings("forecast").max_degradation
+    margin = settings("forecast_demo").max_degradation
     assert margin is not None and case["threshold"] == -margin
     assert case["metric_delta"] is not None and case["metric_delta"] < -margin
     assert case["simulated"] is True and case["starts_training"] is False and case["requires_human"] is True
     assert case["l01"] == {
         "request_state": "Contracted",
-        "command": f"factory experiment run forecast --request {rid}",
+        "command": f"factory experiment run forecast_demo --request {rid}",
     }
     assert parse_time(case["issued_at"]) == shift.steps[1].as_of  # issued at the confirming check
     inc = view.incidents[case["incident"]]
@@ -278,7 +283,7 @@ def test_seasonal_demand_is_watched_not_retrained(
     step2 = next(s for s in world.scenarios if s.id == "forecast-demand-level-shift").steps[1]
     page = offline_report(
         paths.root,
-        "forecast",
+        "forecast_demo",
         "l02-s1",
         report=case["report"],
         reference=world.reference.inputs,
@@ -288,7 +293,7 @@ def test_seasonal_demand_is_watched_not_retrained(
     assert path.is_relative_to(paths.root / shift.replay) and page["simulated"] is True
     body = path.read_text(encoding="utf-8")
     assert "SIMULATED replay" in body and case["report"] in body
-    assert loop_view(paths, "forecast", "l02-s1").reports[0]["digest"] == page["digest"]
+    assert loop_view(paths, "forecast_demo", "l02-s1").reports[0]["digest"] == page["digest"]
     assert not (paths.reports / "drift").exists()  # never the live report directory
 
 
@@ -306,20 +311,20 @@ def test_fraud_pattern_change_waits_for_mature_labels(
     people for review once; it never becomes a case. Replaying the stream changes nothing."""
     from mlops_factory.monitoring.scenarios import fraud
 
-    paths, t = trained_copy(tmp_path_factory, "fraud", tmp_path)
+    paths, t = trained_copy(tmp_path_factory, "fraud_demo", tmp_path)
     mark_replay_project(paths, reason="private test copy of the fraud fixture project (L02-S2)")
     before = factory_state(paths)
-    monitor, world = world_of(paths, "fraud", t.baseline)
+    monitor, world = world_of(paths, "fraud_demo", t.baseline)
     pattern = monitor.run(fraud.new_pattern(paths, t.baseline))
     growth = monitor.run(next(s for s in world.scenarios if s.id == "fraud-volume-growth"))
     coverage = CoverageSpec(
         min_coverage=fraud.COVERAGE_MIN, min_labels=fraud.COVERAGE_LABELS, provenance="replay_value"
     )
     p_obs = observations(pattern, labels="f01", coverage=coverage)
-    cfg = OpsConfig(case="fraud", stream="l02-s2-pattern", simulated=True)
+    cfg = OpsConfig(case="fraud_demo", stream="l02-s2-pattern", simulated=True)
     out = OperationsLoop(paths.root, cfg).run(p_obs)
     assert (out["new"], out["refused"]) == (3, 0)
-    view = loop_view(paths, "fraud", "l02-s2-pattern")
+    view = loop_view(paths, "fraud_demo", "l02-s2-pattern")
     seen = by_report(view)
     day37, day38, mature = (seen[s.report][0] for s in pattern.steps)
     for o, step in zip((day37, day38), pattern.steps[:2], strict=True):
@@ -348,22 +353,24 @@ def test_fraud_pattern_change_waits_for_mature_labels(
         for k in ("input", "prediction", "label_prior")
         if judged.signal(k).verdict == "drift"  # type: ignore[arg-type]
     }
-    assert request_rows(paths) == [(rid, "fraud", "Contracted")] and l01_accepts(paths, rid, "fraud")
+    assert request_rows(paths) == [(rid, "fraud_demo", "Contracted")] and l01_accepts(
+        paths, rid, "fraud_demo"
+    )
     issued = [a for a in view.actions() if a["kind"] == "improvement_case"]
     assert [a["obs"] for a in issued] == [mature["obs"]]  # nothing before the cohorts matured
     assert not [a for a in view.actions() if a["kind"] in ("request_review", "escalate", "rollback")]
 
     # replaying the stream (a new loop object, the same observations) decides nothing again
-    events = ops_kinds(paths, cfg_lid := store.loop_id("fraud", "l02-s2-pattern"))
+    events = ops_kinds(paths, cfg_lid := store.loop_id("fraud_demo", "l02-s2-pattern"))
     again = OperationsLoop(paths.root, cfg).run(p_obs)
     assert (again["new"], again["replayed"]) == (0, 3) and ops_kinds(paths, cfg_lid) == events
 
     # volume growth: labels of frame windows (declared by the replay rule): wait, wait, then review once
-    g_out = OperationsLoop(paths.root, OpsConfig(case="fraud", stream="l02-s2-growth", simulated=True)).run(
-        observations(growth)
-    )
+    g_out = OperationsLoop(
+        paths.root, OpsConfig(case="fraud_demo", stream="l02-s2-growth", simulated=True)
+    ).run(observations(growth))
     assert g_out["new"] == 3 and g_out["improvement_cases"] == []
-    gview = loop_view(paths, "fraud", "l02-s2-growth")
+    gview = loop_view(paths, "fraud_demo", "l02-s2-growth")
     g37, g38, gm = (by_report(gview)[s.report][0] for s in growth.steps)
     assert [g37["action"]["kind"], g38["action"]["kind"]] == ["wait_for_labels", "wait_for_labels"]
     assert gm["labels"]["status"] == "mature" and gm["signals"]["concept"] != "drift"
@@ -380,10 +387,10 @@ def test_fraud_pattern_change_waits_for_mature_labels(
     queue = StandInQueue()
     s_out = OperationsLoop(
         paths.root,
-        OpsConfig(case="fraud", stream="l02-s2-shortage", simulated=True),
+        OpsConfig(case="fraud_demo", stream="l02-s2-shortage", simulated=True),
         review_queue=queue.opener,
     ).run([*days, late])
-    sview = loop_view(paths, "fraud", "l02-s2-shortage")
+    sview = loop_view(paths, "fraud_demo", "l02-s2-shortage")
     first38, short = by_report(sview)[pattern.steps[1].report]
     assert first38["action"]["kind"] == "wait_for_labels"
     assert (
@@ -393,7 +400,7 @@ def test_fraud_pattern_change_waits_for_mature_labels(
     assert {d["action"] for d in short["decisions"]} == {"suppressed_duplicate"}  # same window, same cohort
     assert s_out["improvement_cases"] == [] and sview.cases == []
     (req,) = queue.requests
-    assert (req.kind, req.reason, req.case) == ("random_audit", "label_shortage", "fraud")
+    assert (req.kind, req.reason, req.case) == ("random_audit", "label_shortage", "fraud_demo")
     assert len(req.prediction_ids) == short["labels"]["shortage"] > 0
     assert queue.clocks == [pattern.steps[2].as_of]  # the queue judges retention on the replay's clock
     from mlops_factory.feedback.ledger import FeedbackLedger
@@ -401,7 +408,7 @@ def test_fraud_pattern_change_waits_for_mature_labels(
     span = load_report(monitor.paths, pattern.steps[1].report).window
     assert span.start is not None and span.end is not None
     with FeedbackLedger.open(paths, clock=lambda: late.at) as ledger:
-        threads = ledger.threads("fraud", late.at)
+        threads = ledger.threads("fraud_demo", late.at)
         for pid in req.prediction_ids:  # predictions of the window whose label never arrived
             ref = ledger.prediction(pid)
             assert ref is not None and ref.candidate == t.baseline and pid not in threads
@@ -422,7 +429,7 @@ def _blue_predictions(paths: FactoryPaths, release_id: str, at: datetime) -> lis
     from mlops_factory.feedback.predictions import BatchOutputs, case_predictions
 
     with Ledger(paths.control_db) as led:
-        preds = list(case_predictions(led.conn, BatchOutputs(paths), "anomaly", at))
+        preds = list(case_predictions(led.conn, BatchOutputs(paths), "anomaly_demo", at))
     return sorted((p for p in preds if p.release_id == release_id), key=lambda p: p.prediction_id)
 
 
@@ -808,7 +815,7 @@ def _windows(base: Scenario, spans: list[tuple[int, int, int]], seed: int) -> Sc
             )
         )
     return Scenario(
-        "l02-s5-shift-continues", "forecast", "injected", "the shifted level persists", tuple(steps)
+        "l02-s5-shift-continues", "forecast_demo", "injected", "the shifted level persists", tuple(steps)
     )
 
 
@@ -826,13 +833,13 @@ def test_cooldown_and_dedup_survive_replay_and_restart(
     from mlops_factory.approval.tokens import register_actor
     from mlops_factory.loops.operations.loop import ResolveRefused
 
-    paths, t = trained_copy(tmp_path_factory, "forecast", tmp_path)
+    paths, t = trained_copy(tmp_path_factory, "forecast_demo", tmp_path)
     mark_replay_project(paths, reason="private test copy of the forecast fixture project (L02-S5)")
     person = register_actor(paths, "local-operator", Role.model_operator)
     agent = register_actor(paths, "claude", Role.agent)
     monkeypatch.delenv("CLAUDECODE", raising=False)
     monkeypatch.delenv("FACTORY_CLAUDE_CHILD", raising=False)
-    monitor, world = world_of(paths, "forecast", t.baseline)
+    monitor, world = world_of(paths, "forecast_demo", t.baseline)
     scenario = next(s for s in world.scenarios if s.id == "forecast-demand-level-shift")
     shift = monitor.run(scenario)
     w2 = shift.steps[1]
@@ -845,8 +852,17 @@ def test_cooldown_and_dedup_survive_replay_and_restart(
     first = [*observations(shift), recheck]
     file = tmp_path / "observations.jsonl"
     dump_observations(file, first)
-    args = ["run", "--case", "forecast", "--stream", "l02-s5", "--observations", str(file), "--simulated"]
-    lid = store.loop_id("forecast", "l02-s5")
+    args = [
+        "run",
+        "--case",
+        "forecast_demo",
+        "--stream",
+        "l02-s5",
+        "--observations",
+        str(file),
+        "--simulated",
+    ]
+    lid = store.loop_id("forecast_demo", "l02-s5")
 
     crashed = _cli(paths.root, args, crash="ops_after_observed")
     assert crashed.returncode == 137, crashed.stderr[-2000:]
@@ -857,29 +873,29 @@ def test_cooldown_and_dedup_survive_replay_and_restart(
     out = json.loads(resumed.stdout)
     assert (out["new"], out["replayed"], out["resumes"]) == (1, 2, 1)
     (rid,) = [c["request_id"] for c in out["improvement_cases"]]
-    assert request_rows(paths) == [(rid, "forecast", "Contracted")]
+    assert request_rows(paths) == [(rid, "forecast_demo", "Contracted")]
     again = _cli(paths.root, args)
     assert again.returncode == 0 and json.loads(again.stdout)["new"] == 0
-    cfg = OpsConfig(case="forecast", stream="l02-s5", simulated=True)
+    cfg = OpsConfig(case="forecast_demo", stream="l02-s5", simulated=True)
     assert OperationsLoop(paths.root, cfg).run(first)["new"] == 0
-    assert request_rows(paths) == [(rid, "forecast", "Contracted")]
-    view = loop_view(paths, "forecast", "l02-s5")
+    assert request_rows(paths) == [(rid, "forecast_demo", "Contracted")]
+    view = loop_view(paths, "forecast_demo", "l02-s5")
     rc = next(o for o in view.processed.values() if o["at"] == format_utc(recheck.at))
     assert {d["action"] for d in rc["decisions"]} == {"suppressed_duplicate"}
     assert rc["action"]["status"] == "held" and rc["action"]["reason"] == "suppressed_duplicate"
-    status = _cli(paths.root, ["status", "--case", "forecast", "--stream", "l02-s5"])
+    status = _cli(paths.root, ["status", "--case", "forecast_demo", "--stream", "l02-s5"])
     assert status.returncode == 0 and json.loads(status.stdout)["improvement_cases"][0]["request_id"] == rid
 
     # the same reports under another stream of the case: no second request for the same incident
     other = OperationsLoop(
-        paths.root, OpsConfig(case="forecast", stream="l02-s5-recalibrated", simulated=True)
+        paths.root, OpsConfig(case="forecast_demo", stream="l02-s5-recalibrated", simulated=True)
     )
     other.run(first)
-    oview = loop_view(paths, "forecast", "l02-s5-recalibrated")
+    oview = loop_view(paths, "forecast_demo", "l02-s5-recalibrated")
     o2 = by_report(oview)[w2.report][0]
     assert (o2["action"]["kind"], o2["action"]["status"]) == ("improvement_case", "held")
     assert o2["action"]["reason"] == "already_issued" and oview.cases == []
-    assert request_rows(paths) == [(rid, "forecast", "Contracted")]
+    assert request_rows(paths) == [(rid, "forecast_demo", "Contracted")]
 
     # the level stays shifted: four later windows (hours after the first window's start: start, end, check)
     later = monitor.run(
@@ -892,10 +908,10 @@ def test_cooldown_and_dedup_survive_replay_and_restart(
     loop.run([x1])
     incident = view.cases[0]["incident"]
     with pytest.raises(ResolveRefused):
-        resolve(paths.root, "forecast", "l02-s5", incident, token=agent, reason="an agent closes it")
+        resolve(paths.root, "forecast_demo", "l02-s5", incident, token=agent, reason="an agent closes it")
     resolve(
         paths.root,
-        "forecast",
+        "forecast_demo",
         "l02-s5",
         incident,
         token=person,
@@ -903,16 +919,16 @@ def test_cooldown_and_dedup_survive_replay_and_restart(
         at=x1.at + timedelta(hours=1),
     )
     # resolved, the request still open: a new stream with the same reports still issues nothing
-    third = OperationsLoop(paths.root, OpsConfig(case="forecast", stream="l02-s5-third", simulated=True))
+    third = OperationsLoop(paths.root, OpsConfig(case="forecast_demo", stream="l02-s5-third", simulated=True))
     third.run(first)
-    t2 = by_report(loop_view(paths, "forecast", "l02-s5-third"))[w2.report][0]
+    t2 = by_report(loop_view(paths, "forecast_demo", "l02-s5-third"))[w2.report][0]
     assert t2["action"]["status"] == "held" and t2["action"]["reason"] == "already_issued"
     assert len(request_rows(paths)) == 1
     loop.run([x2])
     with Ledger(paths.control_db) as led:
         led.transition_request(rid, "Stopped", expected_version=0, actor="local-operator", reason="not now")
     loop.run([x3, x4])
-    view = loop_view(paths, "forecast", "l02-s5")
+    view = loop_view(paths, "forecast_demo", "l02-s5")
     seen = by_report(view)
     acts = [seen[s.report][0]["action"] for s in later.steps]
     concepts = [
@@ -984,7 +1000,7 @@ def test_o02_followups_replay_marker_cohort_keys_and_concept_source(
     assert is_simulated(cfg) and cfg.replay is None  # O03's v3..v4: the legacy notes prefix
     with pytest.raises(ConfigError, match="replay"):
         store_config(paths, cfg)
-    v1 = default_config("anomaly")
+    v1 = default_config("anomaly_demo")
     assert not is_simulated(v1) and "replay" not in json.loads(doc_bytes(v1))  # live digests unchanged
     marked = next_version(v1, replay=ReplayMarker(source="l02-test", synthetic_values=["min_mature_labels"]))
     assert is_simulated(marked) and json.loads(doc_bytes(marked))["replay"]["simulated"] is True
@@ -995,13 +1011,13 @@ def test_o02_followups_replay_marker_cohort_keys_and_concept_source(
     replay_store.root.mkdir(parents=True)
     store_config(replay_store, v1)
     _, marked_path = store_config(replay_store, marked)
-    assert load_config(replay_store, "anomaly").content_digest() == marked.content_digest()
+    assert load_config(replay_store, "anomaly_demo").content_digest() == marked.content_digest()
     with pytest.raises(ConfigError, match="drops the replay marker"):
         store_config(replay_store, next_version(marked, replay=None))
     assert next_version(marked).replay == marked.replay  # later versions inherit the marker
-    shutil.copy(marked_path, config_dir(paths, "anomaly") / marked_path.name)  # copied by hand into live
+    shutil.copy(marked_path, config_dir(paths, "anomaly_demo") / marked_path.name)  # copied by hand into live
     with pytest.raises(ConfigError, match="load"):
-        load_config(paths, "anomaly")
+        load_config(paths, "anomaly_demo")
     step = next(s for s in world.scenarios if s.id == "anomaly-calibration-offset").steps[0]
     frame = step.frame.without_ids()
     live = window_from_frame(cfg, frame.inputs, split="serving", outputs=frame.outputs)
@@ -1055,7 +1071,7 @@ def test_o02_followups_replay_marker_cohort_keys_and_concept_source(
     assert "source" not in json.loads(doc_bytes(base))["concept"]
     concept = world.concept
     assert concept is not None and concept.labels is not None and concept.scores is not None
-    src = concept_source(paths, "anomaly", concept.row_ids, "dev")
+    src = concept_source(paths, "anomaly_demo", concept.row_ids, "dev")
     assert (src.split, src.rows, src.verified) == ("dev", len(concept), True)
     assert src.rows_digest == digest_json([str(i) for i in concept.row_ids])
     ref = concept_reference(cfg, concept.labels, concept.scores, source=src)
@@ -1063,9 +1079,9 @@ def test_o02_followups_replay_marker_cohort_keys_and_concept_source(
     with pytest.raises(BaselineError):
         concept_reference(cfg, concept.labels[:-1], concept.scores[:-1], source=src)
     with pytest.raises(BaselineError):
-        concept_source(paths, "anomaly", concept.row_ids, "acceptance")
+        concept_source(paths, "anomaly_demo", concept.row_ids, "acceptance")
     with pytest.raises(BaselineError):
-        concept_source(paths, "anomaly", concept.row_ids, "train")  # dev rows are not train rows
+        concept_source(paths, "anomaly_demo", concept.row_ids, "train")  # dev rows are not train rows
     ref_frame = world.reference
     built = build_baseline(
         cfg,
@@ -1197,7 +1213,7 @@ def test_effects_in_flight_replay_separation_and_rolling_case_bound(
         }
 
     def live(stream: str, **kw: Any) -> OperationsLoop:
-        return OperationsLoop(root, OpsConfig(case="forecast", stream=stream, simulated=False), **kw)
+        return OperationsLoop(root, OpsConfig(case="forecast_demo", stream=stream, simulated=False), **kw)
 
     # 1) a person resolves while the rollback call runs: the started rollback stands and is recorded
     calls: list[int] = []
@@ -1205,7 +1221,9 @@ def test_effects_in_flight_replay_separation_and_rolling_case_bound(
     class Ctl:
         def rollback(self, *, reason: str, expected_generation: int) -> Any:
             calls.append(expected_generation)
-            out = resolve(root, "forecast", "inflight", d["a"], token=person, reason="a person, meanwhile")
+            out = resolve(
+                root, "forecast_demo", "inflight", d["a"], token=person, reason="a person, meanwhile"
+            )
             assert out["pending_effects"] == 1  # the started rollback is not cancelled
             return SimpleNamespace(
                 ok=True,
@@ -1220,7 +1238,7 @@ def test_effects_in_flight_replay_separation_and_rolling_case_bound(
     inflight = live("inflight", controller=lambda case: Ctl())
     _seed(paths, inflight, rollback_action(d["b"], d["a"]), at=now, oid=d["c"])
     inflight.run([])
-    view = loop_view(paths, "forecast", "inflight")
+    view = loop_view(paths, "forecast_demo", "inflight")
     assert (
         calls == [2]
         and view.effects[d["b"]]["status"] == "done"
@@ -1266,10 +1284,10 @@ def test_effects_in_flight_replay_separation_and_rolling_case_bound(
     with pytest.raises(Crash):
         lost.run([])
     monkeypatch.setattr(loop_mod, "crash_point", lambda name: None)
-    out = resolve(root, "forecast", "lost", d["a"], token=person, reason="seen")
+    out = resolve(root, "forecast_demo", "lost", d["a"], token=person, reason="seen")
     assert out["pending_effects"] == 1  # started: not cancelled by the resolution
     lost.run([])
-    eff_d = loop_view(paths, "forecast", "lost").effects[d["d"]]
+    eff_d = loop_view(paths, "forecast_demo", "lost").effects[d["d"]]
     assert eff_d["status"] == "not_done" and plain == []
     #    b) still open at the restart: the rollback is done now (the policy asked again)
     again = live("again", controller=lambda case: Plain())
@@ -1279,7 +1297,7 @@ def test_effects_in_flight_replay_separation_and_rolling_case_bound(
         again.run([])
     monkeypatch.setattr(loop_mod, "crash_point", lambda name: None)
     again.run([])
-    assert loop_view(paths, "forecast", "again").effects[d["e"]]["status"] == "done" and plain == [2]
+    assert loop_view(paths, "forecast_demo", "again").effects[d["e"]]["status"] == "done" and plain == [2]
 
     # 3) a review request: resolved in flight, and reconciled by the same key after a crash
     queue = StandInQueue()
@@ -1302,14 +1320,14 @@ def test_effects_in_flight_replay_separation_and_rolling_case_bound(
         rv.run([])
     monkeypatch.setattr(loop_mod, "crash_point", lambda name: None)
     assert len(queue.requests) == 1
-    resolve(root, "forecast", "review", d["f"], token=person, reason="reviewed by hand")
+    resolve(root, "forecast_demo", "review", d["f"], token=person, reason="reviewed by hand")
     rv.run([])
-    rv_eff = loop_view(paths, "forecast", "review").effects[d["b"]]
+    rv_eff = loop_view(paths, "forecast_demo", "review").effects[d["b"]]
     assert (rv_eff["status"], rv_eff["reconciled"], rv_eff["replayed"]) == ("done", True, True)
     assert len(queue.requests) == 1  # the queue's own record: it had the request; nothing new
 
     # 4) replays: only in a replay copy, and never holding or bounding the live loops
-    sim = OperationsLoop(root, OpsConfig(case="forecast", stream="replay", simulated=True))
+    sim = OperationsLoop(root, OpsConfig(case="forecast_demo", stream="replay", simulated=True))
     with pytest.raises(OpsError, match="replay copy"):
         sim.run([])
     mark_replay_project(paths, reason="the bare test project is a disposable replay copy")

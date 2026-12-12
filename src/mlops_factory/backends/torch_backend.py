@@ -7,15 +7,15 @@ below run in a torch process at build time (`convert_small_cnn`, `convert_with_e
 
 Models (a closed table keyed by the candidate's `model_id`; candidate data never names a class or a module):
 
-* `small-cnn` (`model/model.safetensors`): the two-block CNN of `cases.vision.cnn`, channels read from the
-  tensor shapes, rebuilt by that module's own `load`; input float32 `(n, 1, 28, 28)` (already normalised by
-  the Predictor), output `(n, 10)` logits as float64;
+* `small-cnn` (`model/model.safetensors`): the two-block CNN of `cases.vision_demo.cnn`, channels read from
+  the tensor shapes, rebuilt by that module's own `load`; input float32 `(n, 1, 28, 28)` (already
+  normalised by the Predictor), output `(n, 10)` logits as float64;
 * `mobilenetv3-transfer` (`model/backbone.safetensors` + `model/head.safetensors`): the frozen timm
-  MobileNetV3-Small backbone and the trained head, rebuilt by `cases.vision.transfer`; the backbone must be
-  the one the head was trained on; input float32 `(n, 3, s, s)`, output `(n, 10)` logits;
+  MobileNetV3-Small backbone and the trained head, rebuilt by `cases.vision_demo.transfer`; the backbone
+  must be the one the head was trained on; input float32 `(n, 3, s, s)`, output `(n, 10)` logits;
 * `minilm-logreg` (`model/encoder/model.safetensors` + `model/encoder/config.json`): the frozen MiniLM
   encoder (BERT, mean pooling, L2 normalisation) built from config + weights exactly as the legacy
-  `cases.nlp.encoder.Encoder` does; input int64 `(n, 3, t)` (ids, attention mask, token types; zero
+  `cases.nlp_demo.encoder.Encoder` does; input int64 `(n, 3, t)` (ids, attention mask, token types; zero
   padded), output `(n, 384)` embeddings as float64. Each text runs alone on its own unpadded length.
 
 Computation is the legacy computation: fixed chunks of `CHUNK` images (the last padded) inside the model's
@@ -74,7 +74,7 @@ from mlops_factory.interfaces.predictor import PredictorLoadError
 
 LIBRARY: Final = "torch"
 FORMAT: Final = "safetensors"
-CHUNK: Final = 8  # = cases.vision.runtime.CHUNK (a test keeps them equal)
+CHUNK: Final = 8  # = cases.vision_demo.runtime.CHUNK (a test keeps them equal)
 OPSET: Final = 17
 # Explicit agreement bounds (see the module docstring): family -> max abs difference allowed.
 PARITY_ATOL: Final[Mapping[str, float]] = MappingProxyType({"cnn": 1e-4, "minilm_embedding": 1e-5})
@@ -208,9 +208,9 @@ def _safetensors_shapes(data: bytes) -> dict[str, tuple[int, ...]]:
 
 
 def build_small_cnn(data: bytes) -> tuple[Any, dict[str, Any]]:
-    """The CNN of `cases.vision.cnn` from its safetensors bytes (channels read from the tensor shapes)."""
-    from mlops_factory.cases.vision import cnn
-    from mlops_factory.cases.vision.artifacts import ArtifactError
+    """The CNN of `cases.vision_demo.cnn` from its safetensors bytes (channels read from tensor shapes)."""
+    from mlops_factory.cases.vision_demo import cnn
+    from mlops_factory.cases.vision_demo.artifacts import ArtifactError
 
     shapes = _safetensors_shapes(data)
     if set(shapes) != CNN_KEYS:
@@ -223,8 +223,8 @@ def build_small_cnn(data: bytes) -> tuple[Any, dict[str, Any]]:
 
 
 def build_mobilenet(backbone: bytes, head: bytes) -> Any:
-    from mlops_factory.cases.vision import transfer
-    from mlops_factory.cases.vision.artifacts import ArtifactError
+    from mlops_factory.cases.vision_demo import transfer
+    from mlops_factory.cases.vision_demo.artifacts import ArtifactError
 
     shapes = _safetensors_shapes(head)
     if set(shapes) != {"weight", "bias"} or len(shapes["weight"]) != 2 or shapes["weight"][0] != N_CLASSES:
@@ -265,9 +265,9 @@ def _embedder_class() -> Any:
 
 
 def build_minilm(weights: bytes, config: bytes) -> Any:
-    """The frozen encoder as `cases.nlp.encoder.Encoder._build` builds it: BertModel from the config, strict
-    weights (only `embeddings.position_ids` may be extra), eval mode, no gradients, offline environment."""
-    from mlops_factory.cases.nlp.encoder import IGNORED_WEIGHT_KEYS, scoped_env
+    """The frozen encoder as `cases.nlp_demo.encoder.Encoder._build` builds it: BertModel from the config,
+    strict weights (only `embeddings.position_ids` may be extra), eval mode, no gradients, offline."""
+    from mlops_factory.cases.nlp_demo.encoder import IGNORED_WEIGHT_KEYS, scoped_env
 
     try:
         cfg = loads_strict(config.decode("utf-8"))
@@ -407,7 +407,7 @@ class TorchBackend:
             )
         import torch
 
-        from mlops_factory.cases.vision.runtime import torch_threads
+        from mlops_factory.cases.vision_demo.runtime import torch_threads
 
         with self._lock, torch_threads(self._threads), torch.inference_mode():
             try:

@@ -31,6 +31,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -652,7 +653,7 @@ class ServingH(_Hooks):
         root: Path,
         python: str,
         *,
-        case: str = "fraud",
+        case: str = "fraud_demo",
         adapter: type[LocalServingTarget] = LocalServingTarget,
         bounded: bool = True,
     ) -> None:
@@ -865,13 +866,13 @@ def test_p08_s1_switch_route_keeps_the_generation_compare_and_swap(
     tmp_path: Path, stand_in_python: str
 ) -> None:
     h = ServingH(tmp_path / "p", stand_in_python)
-    spec = SlotSpec(case="fraud", slot="blue", candidate=_digest("c1"))
+    spec = SlotSpec(case="fraud_demo", slot="blue", candidate=_digest("c1"))
     status = h.port.start(spec, timeout_s=LONG)
     assert status.state == "ready"
 
     def switch(generation: int, expected: int | None, release_id: str = "rel-1") -> Any:
         return h.port.switch_route(
-            "fraud",
+            "fraud_demo",
             slot="blue",
             release_id=release_id,
             candidate=spec.candidate,
@@ -892,15 +893,15 @@ def test_p08_s1_switch_route_keeps_the_generation_compare_and_swap(
     second = switch(2, 1, release_id="rel-2")
     assert (first.generation, second.generation) == (1, 2)
     # the router's own view of the file is the route the port returned
-    table = rt.RouteTable(rt.route_path(h.paths, "fraud"), "fraud").get()
+    table = rt.RouteTable(rt.route_path(h.paths, "fraud_demo"), "fraud_demo").get()
     assert table is not None and serving_adapter.route_of(table) == second == h.port.route(
-        "fraud", timeout_s=LONG
+        "fraud_demo", timeout_s=LONG
     )
 
 
 def test_p08_s1_the_route_never_leaves_loopback(tmp_path: Path, stand_in_python: str) -> None:
     h = ServingH(tmp_path / "p", stand_in_python)
-    spec = SlotSpec(case="fraud", slot="green", candidate=_digest("c1"))
+    spec = SlotSpec(case="fraud_demo", slot="green", candidate=_digest("c1"))
     status = h.port.start(spec, timeout_s=LONG)
     assert status.upstream == f"http://127.0.0.1:{h.slot_ports['green']}"
     for upstream in (
@@ -913,7 +914,7 @@ def test_p08_s1_the_route_never_leaves_loopback(tmp_path: Path, stand_in_python:
         retained = [RetainedRelease(release_id="rel-0", candidate=_digest("c0"), upstream=upstream)]
         with pytest.raises(Refused, match=r"upstream must be http://127\.0\.0\.1"):
             h.port.switch_route(
-                "fraud",
+                "fraud_demo",
                 slot="green",
                 release_id="rel-1",
                 candidate=spec.candidate,
@@ -924,11 +925,11 @@ def test_p08_s1_the_route_never_leaves_loopback(tmp_path: Path, stand_in_python:
             )
         assert h._route_bytes() is None, "a refused switch wrote the route"
     # a route document on disk that names another host is not served through the port (nor by the router)
-    path = rt.route_path(h.paths, "fraud")
+    path = rt.route_path(h.paths, "fraud_demo")
     path.parent.mkdir(parents=True, exist_ok=True)
     doc = {
         "schema_version": rt.ROUTE_SCHEMA,
-        "case": "fraud",
+        "case": "fraud_demo",
         "generation": 1,
         "release_id": "rel-1",
         "candidate": spec.candidate,
@@ -938,14 +939,14 @@ def test_p08_s1_the_route_never_leaves_loopback(tmp_path: Path, stand_in_python:
     }
     path.write_text(json.dumps(doc))
     with pytest.raises(CorruptData) as info:
-        h.port.route("fraud", timeout_s=LONG)
+        h.port.route("fraud_demo", timeout_s=LONG)
     assert isinstance(info.value.__cause__, rt.RouteError)
-    assert rt.RouteTable(path, "fraud").get() is None
+    assert rt.RouteTable(path, "fraud_demo").get() is None
     # an unknown case or slot is refused before anything is read or written
     with pytest.raises(Refused):
         h.port.route("bank", timeout_s=LONG)
     with pytest.raises(Refused):
-        h.port.find("fraud", cast(SlotName, "red"), timeout_s=LONG)
+        h.port.find("fraud_demo", cast(SlotName, "red"), timeout_s=LONG)
 
 
 # ======================================================================= P08-S1: golden slots and routes
@@ -984,7 +985,7 @@ def test_p08_s1_slots_and_routes_through_the_port_equal_the_direct_path(
     """The release controller's path (`ProcessLauncher.start`, `wait_ready`, `publish_route`,
     `ProcessSlot.stop`) and the port's, on two projects with the same ports one after the other: the same slot
     records, route documents and router state."""
-    case, blue_c, green_c = "anomaly", _digest("blue"), _digest("green")
+    case, blue_c, green_c = "anomaly_demo", _digest("blue"), _digest("green")
     blue, green = _free_ports(2)
     views: dict[str, list[Any]] = {}
 
@@ -1094,16 +1095,16 @@ def test_p08_s1_a_slot_held_by_something_not_ours_is_refused_and_left_alone(
     holder.listen(1)
     try:
         with pytest.raises(Refused) as info:
-            h.port.start(SlotSpec(case="fraud", slot="blue", candidate=_digest("c1")), timeout_s=LONG)
+            h.port.start(SlotSpec(case="fraud_demo", slot="blue", candidate=_digest("c1")), timeout_s=LONG)
         assert isinstance(info.value.__cause__, SlotBusy)
-        assert h.effects("launch") == 0 and read_slot(h.paths, "fraud", h.slot_ports["blue"]) is None
+        assert h.effects("launch") == 0 and read_slot(h.paths, "fraud_demo", h.slot_ports["blue"]) is None
     finally:
         holder.close()
     # a worker that fails its start leaves the slot failed and never ready
     h.corrupt_candidate(_digest("c2"))
-    failed = h.port.start(SlotSpec(case="fraud", slot="green", candidate=_digest("c2")), timeout_s=LONG)
-    assert failed.state == "failed" and not h.port.ready("fraud", "green", timeout_s=1.0)
-    found = h.port.find("fraud", "green", timeout_s=LONG)
+    failed = h.port.start(SlotSpec(case="fraud_demo", slot="green", candidate=_digest("c2")), timeout_s=LONG)
+    assert failed.state == "failed" and not h.port.ready("fraud_demo", "green", timeout_s=1.0)
+    found = h.port.find("fraud_demo", "green", timeout_s=LONG)
     if found is not None and found.state == "not_owned":
         # the free port picked for green was taken by another process of the parallel run after the failed
         # start (T15, 2026-12-05): a correct answer about something not ours, only if something listens there
@@ -1114,7 +1115,7 @@ def test_p08_s1_a_slot_held_by_something_not_ours_is_refused_and_left_alone(
 
 
 def test_p08_s1_the_default_ports_are_the_release_controllers() -> None:
-    assert ControllerConfig(case="anomaly").ports == (
+    assert ControllerConfig(case="anomaly_demo").ports == (
         serving_adapter.DEFAULT_PORTS["blue"],
         serving_adapter.DEFAULT_PORTS["green"],
     )
@@ -1493,6 +1494,22 @@ def test_p08_s2_the_ledger_readers_load_no_temporal_module() -> None:
 # ======================================================================= P08-S1: pinned files untouched
 
 
+# V16 (ADR-0086): the case packages and pipeline directories were renamed `<case>` -> `<case>_demo`. A renamed
+# file is compared with the bytes of its predecessor at the baseline commit (a moved file with the same bytes
+# is no change); the changed files are recorded in contracts/pins/accepted-changes.yaml under the new path.
+_CASE_DIR = r"(src/mlops_factory/cases|pipelines)/(anomaly|fraud|forecast|recommendation|vision|nlp)"
+
+
+def _predecessor(path: str) -> str:
+    """The path a file had before the V16 rename (the path itself when it was not renamed)."""
+    return re.sub(rf"^{_CASE_DIR}_demo/", r"\1/\2/", path)
+
+
+def _successor(path: str) -> str:
+    """The path a file of the baseline commit has since the V16 rename."""
+    return re.sub(rf"^{_CASE_DIR}/", r"\1/\2_demo/", path)
+
+
 def _blob(data: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
 
@@ -1532,7 +1549,7 @@ def test_p08_s1_the_pinned_files_are_not_edited() -> None:
     git = shutil.which("git")
     assert git is not None, "git is needed to compare the pinned files (no skip)"
     listed = subprocess.run(
-        [git, "ls-tree", "-r", "-z", START_COMMIT, "--", *sorted(pinned)],
+        [git, "ls-tree", "-r", "-z", START_COMMIT, "--", *sorted(_predecessor(p) for p in pinned)],
         cwd=ROOT,
         capture_output=True,
         check=False,
@@ -1542,7 +1559,7 @@ def test_p08_s1_the_pinned_files_are_not_edited() -> None:
     for entry in listed.stdout.split(b"\0"):
         if entry:
             meta, _, name = entry.partition(b"\t")
-            blobs[name.decode()] = meta.split()[2].decode()
+            blobs[_successor(name.decode())] = meta.split()[2].decode()
     added = sorted(pinned - set(blobs))
     assert not added, f"pinned files that did not exist at {START_COMMIT}: {added}"
     changed = sorted(p for p in pinned if _blob((ROOT / p).read_bytes()) != blobs[p])
@@ -1558,4 +1575,4 @@ def test_p08_s1_the_pinned_files_are_not_edited() -> None:
     changed = [p for p in changed if not accepted_pins.accepted(p, (ROOT / p).read_bytes())]
     assert not changed, f"P08 must not edit these files: {changed}"
     # the slot path the adapter reads is today's
-    assert slot_path(FactoryPaths(ROOT), "fraud", 8101).name == "fraud-8101.json"
+    assert slot_path(FactoryPaths(ROOT), "fraud_demo", 8101).name == "fraud_demo-8101.json"

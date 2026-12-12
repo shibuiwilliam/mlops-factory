@@ -59,7 +59,7 @@ from mlops_factory.explain.units import UnitError, full
 from mlops_factory.interfaces.cases import RECO_DEFAULT_K, RECO_FALLBACKS, RECO_MAX_HISTORY_LINES, RECO_MAX_K
 from mlops_factory.paths import FactoryPaths
 
-CASE = caseids.active("recommendation")
+CASE = caseids.active("recommendation_demo")
 GLOBAL_SET = "recommendation-recency/1"
 LOCAL_SET = "recommendation-baskets/1"
 BUCKETS: tuple[str, ...] = ("latest_basket", "baskets_2_3", "baskets_4_10", "older_baskets")
@@ -67,7 +67,7 @@ MAX_LOCAL_BASKETS = 10
 EMPTY_UNIT = "history"
 FIELDS: tuple[str, ...] = ("customer_id", "country", "as_of", "k", "history")
 LINE_FIELDS: tuple[str, ...] = ("invoice_no", "invoice_date", "stock_code", "quantity", "unit_price")
-SPLIT = "data/splits/recommendation"
+SPLIT = "data/splits/recommendation_demo"
 EXPLAINED = "share of the request's recommended items still recommended"
 SENTINEL = "~control-item-{:02d}"
 

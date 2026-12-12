@@ -39,8 +39,8 @@ from mlops_factory.interfaces.evaluation import CASE_KIND
 from mlops_factory.loops.experiment.hypothesis import verdict
 from mlops_factory.paths import FactoryPaths
 
-SUPPORTED = ("anomaly", "forecast")
-SCORE_COLUMN = {"anomaly": "score", "forecast": "prediction"}
+SUPPORTED = ("anomaly_demo", "forecast_demo")
+SCORE_COLUMN = {"anomaly_demo": "score", "forecast_demo": "prediction"}
 
 
 class CaseNotSupported(LookupError):
@@ -63,8 +63,8 @@ class DevTruth:
 def load_truth(project: Path, case: str) -> DevTruth:
     """Dev labels/targets of the project's split, in evaluation order (trusted side)."""
     split = FactoryPaths(project).data / "splits" / case / "dev.parquet"
-    if case == "anomaly":
-        from mlops_factory.cases.anomaly import features as aft
+    if case == "anomaly_demo":
+        from mlops_factory.cases.anomaly_demo import features as aft
 
         df = pd.read_parquet(split, columns=["row_id", aft.TARGET])
         return DevTruth(
@@ -74,9 +74,9 @@ def load_truth(project: Path, case: str) -> DevTruth:
             None,
             digest_file(split),
         )
-    if case == "forecast":
-        from mlops_factory.cases.forecast import features as fft
-        from mlops_factory.cases.forecast.report import day_blocks
+    if case == "forecast_demo":
+        from mlops_factory.cases.forecast_demo import features as fft
+        from mlops_factory.cases.forecast_demo.report import day_blocks
 
         df = pd.read_parquet(split, columns=["row_id", fft.TS, fft.TARGET, fft.TARGET_MISSING])
         ok = df.loc[~df[fft.TARGET_MISSING].astype(bool)].sort_values(fft.TS)

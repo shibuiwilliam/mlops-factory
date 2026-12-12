@@ -71,7 +71,7 @@ def _look(cache: sc.StageCache, spec: PipelineSpec, stage: str, key: str) -> sc.
     return cache.lookup(stage, key, spec.stage(stage).outputs)
 
 
-CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+CASES = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 SMS = (
     "WINNER!! As a valued network customer you have been selected to receive a 900 pound prize reward! "
     "To claim call 09061701461. Claim code KL341. Valid 12 hours only."
@@ -91,7 +91,7 @@ def _leaks(exc: BaseException, *needles: str) -> list[str]:
 
 # The `dvc.yaml` of each case as committed before J04 retired DVC (deps, params, outs per stage).
 RETIRED_DVC_YAML: dict[str, str] = {
-    "anomaly": """\
+    "anomaly_demo": """\
 stages:
   validate:
     deps:
@@ -99,78 +99,78 @@ stages:
     - src/mlops_factory/data/validate.py
     - uv.lock
     - .factory/data/manifests/ai4i2020.manifest.json
-    - .factory/data/manifests/anomaly-split.manifest.json
+    - .factory/data/manifests/anomaly_demo-split.manifest.json
     params:
-    - pipelines/anomaly/params.yaml:
+    - pipelines/anomaly_demo/params.yaml:
       - assets
     outs:
-    - .factory/work/anomaly/validate.json
+    - .factory/work/anomaly_demo/validate.json
   split:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - .factory/work/anomaly/validate.json
+    - .factory/work/anomaly_demo/validate.json
     params: []
     outs:
-    - .factory/work/anomaly/split.json
-    - .factory/work/anomaly/split
+    - .factory/work/anomaly_demo/split.json
+    - .factory/work/anomaly_demo/split
   features:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - contracts/cases/anomaly/data.yaml
-    - .factory/work/anomaly/split.json
+    - contracts/cases/anomaly_demo/data.yaml
+    - .factory/work/anomaly_demo/split.json
     params:
-    - pipelines/anomaly/params.yaml:
+    - pipelines/anomaly_demo/params.yaml:
       - features
     outs:
-    - .factory/work/anomaly/features.json
-    - .factory/work/anomaly/features
+    - .factory/work/anomaly_demo/features.json
+    - .factory/work/anomaly_demo/features
   train:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/anomaly/__init__.py
-    - src/mlops_factory/cases/anomaly/artifacts.py
-    - src/mlops_factory/cases/anomaly/baseline.py
-    - src/mlops_factory/cases/anomaly/devmetrics.py
-    - src/mlops_factory/cases/anomaly/features.py
-    - src/mlops_factory/cases/anomaly/iforest.py
-    - src/mlops_factory/cases/anomaly/models.py
-    - src/mlops_factory/cases/anomaly/pipeline.py
-    - src/mlops_factory/cases/anomaly/threshold.py
-    - contracts/cases/anomaly/data.yaml
+    - src/mlops_factory/cases/anomaly_demo/__init__.py
+    - src/mlops_factory/cases/anomaly_demo/artifacts.py
+    - src/mlops_factory/cases/anomaly_demo/baseline.py
+    - src/mlops_factory/cases/anomaly_demo/devmetrics.py
+    - src/mlops_factory/cases/anomaly_demo/features.py
+    - src/mlops_factory/cases/anomaly_demo/iforest.py
+    - src/mlops_factory/cases/anomaly_demo/models.py
+    - src/mlops_factory/cases/anomaly_demo/pipeline.py
+    - src/mlops_factory/cases/anomaly_demo/threshold.py
+    - contracts/cases/anomaly_demo/data.yaml
     - src/mlops_factory/evaluation/metrics.py
-    - .factory/work/anomaly/features.json
+    - .factory/work/anomaly_demo/features.json
     params:
-    - pipelines/anomaly/params.yaml:
+    - pipelines/anomaly_demo/params.yaml:
       - train
       - device
     outs:
-    - .factory/work/anomaly/model
+    - .factory/work/anomaly_demo/model
   predict_dev:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/anomaly/__init__.py
-    - src/mlops_factory/cases/anomaly/artifacts.py
-    - src/mlops_factory/cases/anomaly/baseline.py
-    - src/mlops_factory/cases/anomaly/features.py
-    - src/mlops_factory/cases/anomaly/iforest.py
-    - src/mlops_factory/cases/anomaly/models.py
-    - src/mlops_factory/cases/anomaly/pipeline.py
-    - .factory/work/anomaly/model
+    - src/mlops_factory/cases/anomaly_demo/__init__.py
+    - src/mlops_factory/cases/anomaly_demo/artifacts.py
+    - src/mlops_factory/cases/anomaly_demo/baseline.py
+    - src/mlops_factory/cases/anomaly_demo/features.py
+    - src/mlops_factory/cases/anomaly_demo/iforest.py
+    - src/mlops_factory/cases/anomaly_demo/models.py
+    - src/mlops_factory/cases/anomaly_demo/pipeline.py
+    - .factory/work/anomaly_demo/model
     params:
-    - pipelines/anomaly/params.yaml:
+    - pipelines/anomaly_demo/params.yaml:
       - device
     outs:
-    - .factory/work/anomaly/predictions
+    - .factory/work/anomaly_demo/predictions
 """,
-    "fraud": """\
+    "fraud_demo": """\
 stages:
   validate:
     deps:
@@ -178,48 +178,48 @@ stages:
     - src/mlops_factory/data/validate.py
     - uv.lock
     - .factory/data/manifests/fraud-transactions-v1-lite.manifest.json
-    - .factory/data/manifests/fraud-split.manifest.json
+    - .factory/data/manifests/fraud_demo-split.manifest.json
     params:
-    - pipelines/fraud/params.yaml:
+    - pipelines/fraud_demo/params.yaml:
       - assets
     outs:
-    - .factory/work/fraud/validate.json
+    - .factory/work/fraud_demo/validate.json
   split:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - .factory/work/fraud/validate.json
+    - .factory/work/fraud_demo/validate.json
     params: []
     outs:
-    - .factory/work/fraud/split.json
-    - .factory/work/fraud/split
+    - .factory/work/fraud_demo/split.json
+    - .factory/work/fraud_demo/split
   features:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - contracts/cases/fraud/data.yaml
-    - .factory/work/fraud/split.json
+    - contracts/cases/fraud_demo/data.yaml
+    - .factory/work/fraud_demo/split.json
     params:
-    - pipelines/fraud/params.yaml:
+    - pipelines/fraud_demo/params.yaml:
       - features
     outs:
-    - .factory/work/fraud/features.json
-    - .factory/work/fraud/features
+    - .factory/work/fraud_demo/features.json
+    - .factory/work/fraud_demo/features
   train:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/fraud/__init__.py
-    - src/mlops_factory/cases/fraud/artifacts.py
-    - src/mlops_factory/cases/fraud/devmetrics.py
-    - src/mlops_factory/cases/fraud/features.py
-    - src/mlops_factory/cases/fraud/models.py
-    - src/mlops_factory/cases/fraud/pipeline.py
-    - src/mlops_factory/cases/fraud/requests.py
-    - src/mlops_factory/cases/fraud/threshold.py
+    - src/mlops_factory/cases/fraud_demo/__init__.py
+    - src/mlops_factory/cases/fraud_demo/artifacts.py
+    - src/mlops_factory/cases/fraud_demo/devmetrics.py
+    - src/mlops_factory/cases/fraud_demo/features.py
+    - src/mlops_factory/cases/fraud_demo/models.py
+    - src/mlops_factory/cases/fraud_demo/pipeline.py
+    - src/mlops_factory/cases/fraud_demo/requests.py
+    - src/mlops_factory/cases/fraud_demo/threshold.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/evaluation/metrics.py
     - src/mlops_factory/interfaces/cases.py
@@ -230,31 +230,31 @@ stages:
     - src/mlops_factory/tabular/params.py
     - src/mlops_factory/tabular/process.py
     - src/mlops_factory/tabular/train.py
-    - contracts/cases/fraud/autonomy.yaml
-    - contracts/cases/fraud/business.yaml
-    - contracts/cases/fraud/data.yaml
-    - contracts/cases/fraud/evaluation.yaml
-    - .factory/work/fraud/split.json
-    - .factory/work/fraud/features.json
+    - contracts/cases/fraud_demo/autonomy.yaml
+    - contracts/cases/fraud_demo/business.yaml
+    - contracts/cases/fraud_demo/data.yaml
+    - contracts/cases/fraud_demo/evaluation.yaml
+    - .factory/work/fraud_demo/split.json
+    - .factory/work/fraud_demo/features.json
     params:
-    - pipelines/fraud/params.yaml:
+    - pipelines/fraud_demo/params.yaml:
       - train
       - device
     outs:
-    - .factory/work/fraud/model
+    - .factory/work/fraud_demo/model
   predict_dev:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/fraud/__init__.py
-    - src/mlops_factory/cases/fraud/artifacts.py
-    - src/mlops_factory/cases/fraud/devmetrics.py
-    - src/mlops_factory/cases/fraud/features.py
-    - src/mlops_factory/cases/fraud/models.py
-    - src/mlops_factory/cases/fraud/pipeline.py
-    - src/mlops_factory/cases/fraud/requests.py
-    - src/mlops_factory/cases/fraud/threshold.py
+    - src/mlops_factory/cases/fraud_demo/__init__.py
+    - src/mlops_factory/cases/fraud_demo/artifacts.py
+    - src/mlops_factory/cases/fraud_demo/devmetrics.py
+    - src/mlops_factory/cases/fraud_demo/features.py
+    - src/mlops_factory/cases/fraud_demo/models.py
+    - src/mlops_factory/cases/fraud_demo/pipeline.py
+    - src/mlops_factory/cases/fraud_demo/requests.py
+    - src/mlops_factory/cases/fraud_demo/threshold.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/evaluation/metrics.py
     - src/mlops_factory/interfaces/cases.py
@@ -265,16 +265,16 @@ stages:
     - src/mlops_factory/tabular/params.py
     - src/mlops_factory/tabular/process.py
     - src/mlops_factory/tabular/train.py
-    - .factory/work/fraud/split.json
-    - .factory/work/fraud/features.json
-    - .factory/work/fraud/model
+    - .factory/work/fraud_demo/split.json
+    - .factory/work/fraud_demo/features.json
+    - .factory/work/fraud_demo/model
     params:
-    - pipelines/fraud/params.yaml:
+    - pipelines/fraud_demo/params.yaml:
       - device
     outs:
-    - .factory/work/fraud/predictions
+    - .factory/work/fraud_demo/predictions
 """,
-    "forecast": """\
+    "forecast_demo": """\
 stages:
   validate:
     deps:
@@ -282,43 +282,43 @@ stages:
     - src/mlops_factory/data/validate.py
     - uv.lock
     - .factory/data/manifests/bike-sharing.manifest.json
-    - .factory/data/manifests/forecast-split.manifest.json
+    - .factory/data/manifests/forecast_demo-split.manifest.json
     params:
-    - pipelines/forecast/params.yaml:
+    - pipelines/forecast_demo/params.yaml:
       - assets
     outs:
-    - .factory/work/forecast/validate.json
+    - .factory/work/forecast_demo/validate.json
   split:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - .factory/work/forecast/validate.json
+    - .factory/work/forecast_demo/validate.json
     params: []
     outs:
-    - .factory/work/forecast/split.json
-    - .factory/work/forecast/split
+    - .factory/work/forecast_demo/split.json
+    - .factory/work/forecast_demo/split
   features:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - contracts/cases/forecast/data.yaml
-    - .factory/work/forecast/split.json
+    - contracts/cases/forecast_demo/data.yaml
+    - .factory/work/forecast_demo/split.json
     params:
-    - pipelines/forecast/params.yaml:
+    - pipelines/forecast_demo/params.yaml:
       - features
     outs:
-    - .factory/work/forecast/features.json
-    - .factory/work/forecast/features
+    - .factory/work/forecast_demo/features.json
+    - .factory/work/forecast_demo/features
   train:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/forecast/__init__.py
-    - src/mlops_factory/cases/forecast/artifacts.py
-    - src/mlops_factory/cases/forecast/boosters.py
+    - src/mlops_factory/cases/forecast_demo/__init__.py
+    - src/mlops_factory/cases/forecast_demo/artifacts.py
+    - src/mlops_factory/cases/forecast_demo/boosters.py
     - src/mlops_factory/profiles.py
     - src/mlops_factory/tabular/__init__.py
     - src/mlops_factory/tabular/formats.py
@@ -326,12 +326,12 @@ stages:
     - src/mlops_factory/tabular/params.py
     - src/mlops_factory/tabular/process.py
     - src/mlops_factory/tabular/train.py
-    - src/mlops_factory/cases/forecast/features.py
-    - src/mlops_factory/cases/forecast/hgb.py
-    - src/mlops_factory/cases/forecast/models.py
-    - src/mlops_factory/cases/forecast/naive.py
-    - src/mlops_factory/cases/forecast/pipeline.py
-    - src/mlops_factory/cases/forecast/report.py
+    - src/mlops_factory/cases/forecast_demo/features.py
+    - src/mlops_factory/cases/forecast_demo/hgb.py
+    - src/mlops_factory/cases/forecast_demo/models.py
+    - src/mlops_factory/cases/forecast_demo/naive.py
+    - src/mlops_factory/cases/forecast_demo/pipeline.py
+    - src/mlops_factory/cases/forecast_demo/report.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/skops_io.py
     - src/mlops_factory/interfaces/cases.py
@@ -342,23 +342,23 @@ stages:
     - src/mlops_factory/evaluation/metrics.py
     - src/mlops_factory/evaluation/bootstrap.py
     - src/mlops_factory/interfaces/evaluation.py
-    - contracts/cases/forecast/data.yaml
-    - contracts/cases/forecast/evaluation.yaml
-    - .factory/work/forecast/features.json
+    - contracts/cases/forecast_demo/data.yaml
+    - contracts/cases/forecast_demo/evaluation.yaml
+    - .factory/work/forecast_demo/features.json
     params:
-    - pipelines/forecast/params.yaml:
+    - pipelines/forecast_demo/params.yaml:
       - train
       - device
     outs:
-    - .factory/work/forecast/model
+    - .factory/work/forecast_demo/model
   predict_dev:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/forecast/__init__.py
-    - src/mlops_factory/cases/forecast/artifacts.py
-    - src/mlops_factory/cases/forecast/boosters.py
+    - src/mlops_factory/cases/forecast_demo/__init__.py
+    - src/mlops_factory/cases/forecast_demo/artifacts.py
+    - src/mlops_factory/cases/forecast_demo/boosters.py
     - src/mlops_factory/profiles.py
     - src/mlops_factory/tabular/__init__.py
     - src/mlops_factory/tabular/formats.py
@@ -366,26 +366,26 @@ stages:
     - src/mlops_factory/tabular/params.py
     - src/mlops_factory/tabular/process.py
     - src/mlops_factory/tabular/train.py
-    - src/mlops_factory/cases/forecast/features.py
-    - src/mlops_factory/cases/forecast/hgb.py
-    - src/mlops_factory/cases/forecast/models.py
-    - src/mlops_factory/cases/forecast/naive.py
-    - src/mlops_factory/cases/forecast/pipeline.py
+    - src/mlops_factory/cases/forecast_demo/features.py
+    - src/mlops_factory/cases/forecast_demo/hgb.py
+    - src/mlops_factory/cases/forecast_demo/models.py
+    - src/mlops_factory/cases/forecast_demo/naive.py
+    - src/mlops_factory/cases/forecast_demo/pipeline.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/skops_io.py
     - src/mlops_factory/interfaces/cases.py
     - src/mlops_factory/contracts/base.py
     - src/mlops_factory/contracts/contracts.py
     - src/mlops_factory/contracts/registry.py
-    - contracts/cases/forecast/data.yaml
-    - .factory/work/forecast/model
+    - contracts/cases/forecast_demo/data.yaml
+    - .factory/work/forecast_demo/model
     params:
-    - pipelines/forecast/params.yaml:
+    - pipelines/forecast_demo/params.yaml:
       - device
     outs:
-    - .factory/work/forecast/predictions
+    - .factory/work/forecast_demo/predictions
 """,
-    "recommendation": """\
+    "recommendation_demo": """\
 stages:
   validate:
     deps:
@@ -393,84 +393,84 @@ stages:
     - src/mlops_factory/data/validate.py
     - uv.lock
     - .factory/data/manifests/online-retail.manifest.json
-    - .factory/data/manifests/recommendation-split.manifest.json
+    - .factory/data/manifests/recommendation_demo-split.manifest.json
     params:
-    - pipelines/recommendation/params.yaml:
+    - pipelines/recommendation_demo/params.yaml:
       - assets
     outs:
-    - .factory/work/recommendation/validate.json
+    - .factory/work/recommendation_demo/validate.json
   split:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - .factory/work/recommendation/validate.json
+    - .factory/work/recommendation_demo/validate.json
     params: []
     outs:
-    - .factory/work/recommendation/split.json
-    - .factory/work/recommendation/split
+    - .factory/work/recommendation_demo/split.json
+    - .factory/work/recommendation_demo/split
   features:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - contracts/cases/recommendation/data.yaml
-    - .factory/work/recommendation/split.json
+    - contracts/cases/recommendation_demo/data.yaml
+    - .factory/work/recommendation_demo/split.json
     params:
-    - pipelines/recommendation/params.yaml:
+    - pipelines/recommendation_demo/params.yaml:
       - features
     outs:
-    - .factory/work/recommendation/features.json
-    - .factory/work/recommendation/features
+    - .factory/work/recommendation_demo/features.json
+    - .factory/work/recommendation_demo/features
   train:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/recommendation/__init__.py
-    - src/mlops_factory/cases/recommendation/artifacts.py
-    - src/mlops_factory/cases/recommendation/cleaning.py
-    - src/mlops_factory/cases/recommendation/data.py
-    - src/mlops_factory/cases/recommendation/devmetrics.py
-    - src/mlops_factory/cases/recommendation/models.py
-    - src/mlops_factory/cases/recommendation/pipeline.py
+    - src/mlops_factory/cases/recommendation_demo/__init__.py
+    - src/mlops_factory/cases/recommendation_demo/artifacts.py
+    - src/mlops_factory/cases/recommendation_demo/cleaning.py
+    - src/mlops_factory/cases/recommendation_demo/data.py
+    - src/mlops_factory/cases/recommendation_demo/devmetrics.py
+    - src/mlops_factory/cases/recommendation_demo/models.py
+    - src/mlops_factory/cases/recommendation_demo/pipeline.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/interfaces/cases.py
     - src/mlops_factory/evaluation/metrics.py
     - src/mlops_factory/evaluation/bootstrap.py
-    - contracts/cases/recommendation/data.yaml
-    - contracts/cases/recommendation/evaluation.yaml
-    - .factory/data/manifests/recommendation-split.manifest.json
-    - .factory/work/recommendation/split.json
-    - .factory/work/recommendation/features.json
+    - contracts/cases/recommendation_demo/data.yaml
+    - contracts/cases/recommendation_demo/evaluation.yaml
+    - .factory/data/manifests/recommendation_demo-split.manifest.json
+    - .factory/work/recommendation_demo/split.json
+    - .factory/work/recommendation_demo/features.json
     params:
-    - pipelines/recommendation/params.yaml:
+    - pipelines/recommendation_demo/params.yaml:
       - train
       - device
     outs:
-    - .factory/work/recommendation/model
+    - .factory/work/recommendation_demo/model
   predict_dev:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/recommendation/__init__.py
-    - src/mlops_factory/cases/recommendation/artifacts.py
-    - src/mlops_factory/cases/recommendation/cleaning.py
-    - src/mlops_factory/cases/recommendation/data.py
-    - src/mlops_factory/cases/recommendation/models.py
-    - src/mlops_factory/cases/recommendation/pipeline.py
+    - src/mlops_factory/cases/recommendation_demo/__init__.py
+    - src/mlops_factory/cases/recommendation_demo/artifacts.py
+    - src/mlops_factory/cases/recommendation_demo/cleaning.py
+    - src/mlops_factory/cases/recommendation_demo/data.py
+    - src/mlops_factory/cases/recommendation_demo/models.py
+    - src/mlops_factory/cases/recommendation_demo/pipeline.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/interfaces/cases.py
-    - .factory/work/recommendation/features.json
-    - .factory/work/recommendation/model
+    - .factory/work/recommendation_demo/features.json
+    - .factory/work/recommendation_demo/model
     params:
-    - pipelines/recommendation/params.yaml:
+    - pipelines/recommendation_demo/params.yaml:
       - device
     outs:
-    - .factory/work/recommendation/predictions
+    - .factory/work/recommendation_demo/predictions
 """,
-    "vision": """\
+    "vision_demo": """\
 stages:
   validate:
     deps:
@@ -478,53 +478,53 @@ stages:
     - src/mlops_factory/data/validate.py
     - uv.lock
     - .factory/data/manifests/fashion-mnist.manifest.json
-    - .factory/data/manifests/vision-split.manifest.json
+    - .factory/data/manifests/vision_demo-split.manifest.json
     params:
-    - pipelines/vision/params.yaml:
+    - pipelines/vision_demo/params.yaml:
       - assets
     outs:
-    - .factory/work/vision/validate.json
+    - .factory/work/vision_demo/validate.json
   split:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - .factory/work/vision/validate.json
+    - .factory/work/vision_demo/validate.json
     params: []
     outs:
-    - .factory/work/vision/split.json
-    - .factory/work/vision/split
+    - .factory/work/vision_demo/split.json
+    - .factory/work/vision_demo/split
   features:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - contracts/cases/vision/data.yaml
-    - .factory/work/vision/split.json
+    - contracts/cases/vision_demo/data.yaml
+    - .factory/work/vision_demo/split.json
     params:
-    - pipelines/vision/params.yaml:
+    - pipelines/vision_demo/params.yaml:
       - features
     outs:
-    - .factory/work/vision/features.json
-    - .factory/work/vision/features
+    - .factory/work/vision_demo/features.json
+    - .factory/work/vision_demo/features
   train:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/vision/__init__.py
-    - src/mlops_factory/cases/vision/artifacts.py
-    - src/mlops_factory/cases/vision/builder.py
-    - src/mlops_factory/cases/vision/cnn.py
-    - src/mlops_factory/cases/vision/data.py
-    - src/mlops_factory/cases/vision/devmetrics.py
-    - src/mlops_factory/cases/vision/linear.py
-    - src/mlops_factory/cases/vision/models.py
-    - src/mlops_factory/cases/vision/pipeline.py
-    - src/mlops_factory/cases/vision/png.py
-    - src/mlops_factory/cases/vision/preprocess.py
-    - src/mlops_factory/cases/vision/runtime.py
-    - src/mlops_factory/cases/vision/transfer.py
+    - src/mlops_factory/cases/vision_demo/__init__.py
+    - src/mlops_factory/cases/vision_demo/artifacts.py
+    - src/mlops_factory/cases/vision_demo/builder.py
+    - src/mlops_factory/cases/vision_demo/cnn.py
+    - src/mlops_factory/cases/vision_demo/data.py
+    - src/mlops_factory/cases/vision_demo/devmetrics.py
+    - src/mlops_factory/cases/vision_demo/linear.py
+    - src/mlops_factory/cases/vision_demo/models.py
+    - src/mlops_factory/cases/vision_demo/pipeline.py
+    - src/mlops_factory/cases/vision_demo/png.py
+    - src/mlops_factory/cases/vision_demo/preprocess.py
+    - src/mlops_factory/cases/vision_demo/runtime.py
+    - src/mlops_factory/cases/vision_demo/transfer.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/contracts/base.py
     - src/mlops_factory/contracts/manifests.py
@@ -533,45 +533,45 @@ stages:
     - src/mlops_factory/lineage/docs.py
     - src/mlops_factory/paths.py
     - src/mlops_factory/skops_io.py
-    - contracts/cases/vision/data.yaml
-    - contracts/cases/vision/experiment.yaml
+    - contracts/cases/vision_demo/data.yaml
+    - contracts/cases/vision_demo/experiment.yaml
     - .factory/data/manifests/model-mobilenetv3_small_100.manifest.json
     - .factory/models/mobilenetv3_small_100/model.safetensors
     - .factory/models/mobilenetv3_small_100/config.json
-    - .factory/work/vision/features.json
+    - .factory/work/vision_demo/features.json
     params:
-    - pipelines/vision/params.yaml:
+    - pipelines/vision_demo/params.yaml:
       - train
       - device
     outs:
-    - .factory/work/vision/model
+    - .factory/work/vision_demo/model
   predict_dev:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/vision/__init__.py
-    - src/mlops_factory/cases/vision/artifacts.py
-    - src/mlops_factory/cases/vision/cnn.py
-    - src/mlops_factory/cases/vision/data.py
-    - src/mlops_factory/cases/vision/linear.py
-    - src/mlops_factory/cases/vision/models.py
-    - src/mlops_factory/cases/vision/pipeline.py
-    - src/mlops_factory/cases/vision/preprocess.py
-    - src/mlops_factory/cases/vision/runtime.py
-    - src/mlops_factory/cases/vision/transfer.py
+    - src/mlops_factory/cases/vision_demo/__init__.py
+    - src/mlops_factory/cases/vision_demo/artifacts.py
+    - src/mlops_factory/cases/vision_demo/cnn.py
+    - src/mlops_factory/cases/vision_demo/data.py
+    - src/mlops_factory/cases/vision_demo/linear.py
+    - src/mlops_factory/cases/vision_demo/models.py
+    - src/mlops_factory/cases/vision_demo/pipeline.py
+    - src/mlops_factory/cases/vision_demo/preprocess.py
+    - src/mlops_factory/cases/vision_demo/runtime.py
+    - src/mlops_factory/cases/vision_demo/transfer.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/interfaces/cases.py
     - src/mlops_factory/paths.py
     - src/mlops_factory/skops_io.py
-    - .factory/work/vision/model
+    - .factory/work/vision_demo/model
     params:
-    - pipelines/vision/params.yaml:
+    - pipelines/vision_demo/params.yaml:
       - device
     outs:
-    - .factory/work/vision/predictions
+    - .factory/work/vision_demo/predictions
 """,
-    "nlp": """\
+    "nlp_demo": """\
 stages:
   validate:
     deps:
@@ -579,51 +579,51 @@ stages:
     - src/mlops_factory/data/validate.py
     - uv.lock
     - .factory/data/manifests/sms-spam.manifest.json
-    - .factory/data/manifests/nlp-split.manifest.json
+    - .factory/data/manifests/nlp_demo-split.manifest.json
     params:
-    - pipelines/nlp/params.yaml:
+    - pipelines/nlp_demo/params.yaml:
       - assets
     outs:
-    - .factory/work/nlp/validate.json
+    - .factory/work/nlp_demo/validate.json
   split:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - .factory/work/nlp/validate.json
+    - .factory/work/nlp_demo/validate.json
     params: []
     outs:
-    - .factory/work/nlp/split.json
-    - .factory/work/nlp/split
+    - .factory/work/nlp_demo/split.json
+    - .factory/work/nlp_demo/split
   features:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - contracts/cases/nlp/data.yaml
-    - .factory/work/nlp/split.json
+    - contracts/cases/nlp_demo/data.yaml
+    - .factory/work/nlp_demo/split.json
     params:
-    - pipelines/nlp/params.yaml:
+    - pipelines/nlp_demo/params.yaml:
       - features
     outs:
-    - .factory/work/nlp/features.json
-    - .factory/work/nlp/features
+    - .factory/work/nlp_demo/features.json
+    - .factory/work/nlp_demo/features
   train:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/nlp/__init__.py
-    - src/mlops_factory/cases/nlp/artifacts.py
-    - src/mlops_factory/cases/nlp/devmetrics.py
-    - src/mlops_factory/cases/nlp/encoder.py
-    - src/mlops_factory/cases/nlp/linear.py
-    - src/mlops_factory/cases/nlp/minilm.py
-    - src/mlops_factory/cases/nlp/models.py
-    - src/mlops_factory/cases/nlp/pipeline.py
-    - src/mlops_factory/cases/nlp/text.py
-    - src/mlops_factory/cases/nlp/tfidf.py
-    - src/mlops_factory/cases/nlp/threshold.py
+    - src/mlops_factory/cases/nlp_demo/__init__.py
+    - src/mlops_factory/cases/nlp_demo/artifacts.py
+    - src/mlops_factory/cases/nlp_demo/devmetrics.py
+    - src/mlops_factory/cases/nlp_demo/encoder.py
+    - src/mlops_factory/cases/nlp_demo/linear.py
+    - src/mlops_factory/cases/nlp_demo/minilm.py
+    - src/mlops_factory/cases/nlp_demo/models.py
+    - src/mlops_factory/cases/nlp_demo/pipeline.py
+    - src/mlops_factory/cases/nlp_demo/text.py
+    - src/mlops_factory/cases/nlp_demo/tfidf.py
+    - src/mlops_factory/cases/nlp_demo/threshold.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/contracts/base.py
     - src/mlops_factory/contracts/contracts.py
@@ -634,32 +634,32 @@ stages:
     - src/mlops_factory/interfaces/cases.py
     - src/mlops_factory/skops_io.py
     - src/mlops_factory/tracking/mlflow_adapter.py
-    - contracts/cases/nlp/data.yaml
-    - contracts/cases/nlp/autonomy.yaml
+    - contracts/cases/nlp_demo/data.yaml
+    - contracts/cases/nlp_demo/autonomy.yaml
     - .factory/data/manifests/model-all-minilm-l6-v2.manifest.json
-    - .factory/work/nlp/features.json
+    - .factory/work/nlp_demo/features.json
     params:
-    - pipelines/nlp/params.yaml:
+    - pipelines/nlp_demo/params.yaml:
       - train
       - device
     outs:
-    - .factory/work/nlp/model
+    - .factory/work/nlp_demo/model
   predict_dev:
     deps:
     - src/mlops_factory/pipelines/stage.py
     - src/mlops_factory/data/validate.py
     - uv.lock
-    - src/mlops_factory/cases/nlp/__init__.py
-    - src/mlops_factory/cases/nlp/artifacts.py
-    - src/mlops_factory/cases/nlp/devmetrics.py
-    - src/mlops_factory/cases/nlp/encoder.py
-    - src/mlops_factory/cases/nlp/linear.py
-    - src/mlops_factory/cases/nlp/minilm.py
-    - src/mlops_factory/cases/nlp/models.py
-    - src/mlops_factory/cases/nlp/pipeline.py
-    - src/mlops_factory/cases/nlp/text.py
-    - src/mlops_factory/cases/nlp/tfidf.py
-    - src/mlops_factory/cases/nlp/threshold.py
+    - src/mlops_factory/cases/nlp_demo/__init__.py
+    - src/mlops_factory/cases/nlp_demo/artifacts.py
+    - src/mlops_factory/cases/nlp_demo/devmetrics.py
+    - src/mlops_factory/cases/nlp_demo/encoder.py
+    - src/mlops_factory/cases/nlp_demo/linear.py
+    - src/mlops_factory/cases/nlp_demo/minilm.py
+    - src/mlops_factory/cases/nlp_demo/models.py
+    - src/mlops_factory/cases/nlp_demo/pipeline.py
+    - src/mlops_factory/cases/nlp_demo/text.py
+    - src/mlops_factory/cases/nlp_demo/tfidf.py
+    - src/mlops_factory/cases/nlp_demo/threshold.py
     - src/mlops_factory/canonical.py
     - src/mlops_factory/contracts/base.py
     - src/mlops_factory/contracts/contracts.py
@@ -669,12 +669,12 @@ stages:
     - src/mlops_factory/evaluation/metrics.py
     - src/mlops_factory/interfaces/cases.py
     - src/mlops_factory/skops_io.py
-    - .factory/work/nlp/model
+    - .factory/work/nlp_demo/model
     params:
-    - pipelines/nlp/params.yaml:
+    - pipelines/nlp_demo/params.yaml:
       - device
     outs:
-    - .factory/work/nlp/predictions
+    - .factory/work/nlp_demo/predictions
 """,
 }
 
@@ -724,10 +724,10 @@ def test_guard_accepts_references_digests_and_status_codes() -> None:
     digest = "sha256:" + "ab" * 32
     pl.ensure_value_safe(
         {
-            "case": "nlp",
+            "case": "nlp_demo",
             "stage": "train",
             "cache_key": digest,
-            "outputs": {".factory/work/nlp/model": digest},
+            "outputs": {".factory/work/nlp_demo/model": digest},
             "note": "exit 0",
             "n": 3,
             "ok": True,
@@ -751,7 +751,7 @@ def test_payload_size_guard_refuses_a_payload_under_the_item_limits_but_over_the
 
 def test_model_type_check_rejects_raw_data_without_echoing_it() -> None:
     for field, bad in (("case", SMS), ("stage", HOME_PATH), ("workflow_id", SECRET)):
-        data = {"case": "nlp", "stage": "train", field: bad}
+        data = {"case": "nlp_demo", "stage": "train", field: bad}
         with pytest.raises(pl.PayloadRefused) as ei:
             pl.safe_validate(pl.StageRequest, data)
         assert ei.value.code == pl.INVALID_SCHEMA
@@ -766,7 +766,7 @@ def test_model_type_check_rejects_raw_data_without_echoing_it() -> None:
 @pytest.mark.parametrize("extra", ["text", "sms", "image", "labels", "history", "anything"])
 def test_unknown_fields_are_refused_by_the_type(extra: str) -> None:
     with pytest.raises(pl.PayloadRefused) as ei:
-        pl.safe_validate(pl.StageRequest, {"case": "nlp", "stage": "train", extra: SMS})
+        pl.safe_validate(pl.StageRequest, {"case": "nlp_demo", "stage": "train", extra: SMS})
     assert ei.value.code == pl.INVALID_SCHEMA
     assert not _leaks(ei.value, SMS)
 
@@ -780,19 +780,21 @@ def test_strict_types_do_not_coerce() -> None:
         {"budget_scopes": "x"},
     ):
         with pytest.raises(pl.PayloadRefused):
-            pl.safe_validate(pl.StageRequest, {"case": "nlp", "stage": "train", **bad})
+            pl.safe_validate(pl.StageRequest, {"case": "nlp_demo", "stage": "train", **bad})
 
 
 def test_a_cache_hit_can_never_be_typed_as_a_new_training() -> None:
     with pytest.raises(ValidationError):
-        pl.StageResult(case="nlp", stage="train", status="hit", reason="cache_hit", cache="hit", trained=True)
+        pl.StageResult(
+            case="nlp_demo", stage="train", status="hit", reason="cache_hit", cache="hit", trained=True
+        )
     with pytest.raises(ValidationError):
-        pl.StageResult(case="nlp", stage="train", status="ran", reason="executed", trained=False)
+        pl.StageResult(case="nlp_demo", stage="train", status="ran", reason="executed", trained=False)
     with pytest.raises(ValidationError):  # a stage that is not a training stage never counts as one
-        pl.StageResult(case="nlp", stage="split", status="ran", reason="executed", trained=True)
-    ok = pl.StageResult(case="nlp", stage="train", status="ran", reason="executed", trained=True)
+        pl.StageResult(case="nlp_demo", stage="split", status="ran", reason="executed", trained=True)
+    ok = pl.StageResult(case="nlp_demo", stage="train", status="ran", reason="executed", trained=True)
     assert ok.trained
-    hit = pl.StageResult(case="nlp", stage="train", status="hit", reason="cache_hit", cache="hit")
+    hit = pl.StageResult(case="nlp_demo", stage="train", status="hit", reason="cache_hit", cache="hit")
     assert not hit.trained
 
 
@@ -805,7 +807,7 @@ def test_model_built_without_validation_is_still_refused() -> None:
 
 def test_converter_guards_encode_and_decode() -> None:
     conv = pl.guarded_data_converter().payload_converter
-    req = pl.StageRequest(case="nlp", stage="train", attempt=2)
+    req = pl.StageRequest(case="nlp_demo", stage="train", attempt=2)
     [payload] = conv.to_payloads([req])
     assert conv.from_payloads([payload], [pl.StageRequest]) == [req]
     # encode: raw values, bytes, free text, secrets, other models
@@ -841,7 +843,7 @@ def test_converter_guards_encode_and_decode() -> None:
     # decode into a typed model: a wrong shape is refused without the value
     wrong = temporalio.api.common.v1.Payload(
         metadata={"encoding": b"json/plain"},
-        data=json.dumps({"case": "nlp", "stage": "train", "x": "y"}).encode(),
+        data=json.dumps({"case": "nlp_demo", "stage": "train", "x": "y"}).encode(),
     )
     with pytest.raises(pl.PayloadRefused):
         conv.from_payloads([wrong], [pl.StageRequest])
@@ -927,7 +929,7 @@ def test_stage_activity_is_never_retried_by_temporal() -> None:
 
 
 def test_stage_child_keeps_the_hash_seed_and_the_supervisor_token(tmp_path: Path) -> None:
-    argv = STAGE_OPERATION.argv({"positional": ["train"], "args": {"case": "nlp"}}, "tok123", tmp_path)
+    argv = STAGE_OPERATION.argv({"positional": ["train"], "args": {"case": "nlp_demo"}}, "tok123", tmp_path)
     assert "-I" not in argv and argv[1:3] == ["-s", "-P"]  # -I would ignore PYTHONHASHSEED
     assert argv[3:7] == ["-m", "mlops_factory.pipelines.stage", "train", "--case"]
     assert argv[-2:] == ["--job-token", "tok123"] and "--workdir" in argv
@@ -964,8 +966,8 @@ def test_the_table_baseline_is_what_the_retired_dvc_yaml_files_declared() -> Non
 
 
 def test_the_equivalence_check_detects_a_dropped_dependency_param_output_or_edge() -> None:
-    spec = spec_for_case("nlp")
-    view = dvc_render_view("nlp")
+    spec = spec_for_case("nlp_demo")
+    view = dvc_render_view("nlp_demo")
     assert dependency_differences(spec, view) == []
 
     def mutated(stage: str, **changes: Any) -> PipelineSpec:
@@ -1000,7 +1002,7 @@ def test_the_equivalence_check_detects_a_dropped_dependency_param_output_or_edge
     )
     assert any("undocumented extra" in d for d in dependency_differences(extra, view))
     with pytest.raises(PipelineSpecError):
-        assert_equivalent_to_dvc(extra, yaml.safe_load(_dvc_text("nlp")))
+        assert_equivalent_to_dvc(extra, yaml.safe_load(_dvc_text("nlp_demo")))
 
 
 def _dvc_text(case: str) -> str:
@@ -1025,25 +1027,25 @@ def test_dvc_view_derives_edges_through_output_directories() -> None:
 
 
 def test_load_spec_prefers_pipeline_yaml_and_validates_it(tmp_path: Path) -> None:
-    derived = load_spec(tmp_path, "nlp")  # no pipeline.yaml: derived from the DVC tables
-    assert derived == spec_for_case("nlp")
-    path = tmp_path / "pipelines/nlp/pipeline.yaml"
+    derived = load_spec(tmp_path, "nlp_demo")  # no pipeline.yaml: derived from the DVC tables
+    assert derived == spec_for_case("nlp_demo")
+    path = tmp_path / "pipelines/nlp_demo/pipeline.yaml"
     path.parent.mkdir(parents=True)
     doc = derived.model_dump()
     doc["stages"] = [s for s in doc["stages"] if s["name"] != "predict_dev"]
     path.write_text(yaml.safe_dump(doc))
-    loaded = load_spec(tmp_path, "nlp")
+    loaded = load_spec(tmp_path, "nlp_demo")
     assert [s.name for s in loaded.stages] == ["validate", "split", "features", "train"]
     # another case's file, and an invalid one, are refused (and the refusal does not echo the file)
-    doc["case"] = "fraud"
+    doc["case"] = "fraud_demo"
     path.write_text(yaml.safe_dump(doc))
     with pytest.raises(PipelineSpecError):
-        load_spec(tmp_path, "nlp")
-    doc["case"] = "nlp"
+        load_spec(tmp_path, "nlp_demo")
+    doc["case"] = "nlp_demo"
     doc["stages"][0]["note"] = SECRET  # an unknown field
     path.write_text(yaml.safe_dump(doc))
     with pytest.raises(PipelineSpecError) as ei:
-        load_spec(tmp_path, "nlp")
+        load_spec(tmp_path, "nlp_demo")
     assert SECRET not in str(ei.value)
 
 
@@ -1129,7 +1131,7 @@ def _mutate_params(params: dict[str, Any], key: str) -> dict[str, Any]:
     return new
 
 
-@pytest.mark.parametrize("case", ["nlp", "anomaly"])
+@pytest.mark.parametrize("case", ["nlp_demo", "anomaly_demo"])
 def test_each_dependency_change_invalidates_the_stages_dvc_would_rerun_and_the_documented_extras(
     case: str, tmp_path: Path
 ) -> None:
@@ -1170,12 +1172,12 @@ def test_each_dependency_change_invalidates_the_stages_dvc_would_rerun_and_the_d
 
 
 def test_the_named_examples_of_the_acceptance_scenario(tmp_path: Path) -> None:
-    spec = spec_for_case("nlp")
-    params = default_params("nlp")
+    spec = spec_for_case("nlp_demo")
+    params = default_params("nlp_demo")
     _materialise(tmp_path, spec)
     _run(tmp_path, spec, params)
     # a train-stage code dependency: train and predict_dev miss, validate/split/features hit
-    train_code = next(p for p in spec.stage("train").code_deps if "/cases/nlp/" in p)
+    train_code = next(p for p in spec.stage("train").code_deps if "/cases/nlp_demo/" in p)
     with (tmp_path / train_code).open("a") as fh:
         fh.write("# changed\n")
     ran = _run(tmp_path, spec, params)
@@ -1191,11 +1193,11 @@ def test_the_named_examples_of_the_acceptance_scenario(tmp_path: Path) -> None:
 def test_identical_upstream_bytes_keep_downstream_stages_cached(tmp_path: Path) -> None:
     """Content-addressed reuse, as in DVC: a stage that re-runs but writes the same bytes does not
     invalidate the stage that reads only its output."""
-    spec = spec_for_case("nlp")
-    params = default_params("nlp")
+    spec = spec_for_case("nlp_demo")
+    params = default_params("nlp_demo")
     _materialise(tmp_path, spec)
     _run(tmp_path, spec, params)
-    cache = sc.StageCache(tmp_path, "nlp")
+    cache = sc.StageCache(tmp_path, "nlp_demo")
     key_before = json.loads(cache.record_path("split").read_text())["key"]
     # `validate` re-runs (its code changed) but writes exactly the bytes it wrote before
     with (tmp_path / "src/mlops_factory/data/validate.py").open("a") as fh:
@@ -1217,11 +1219,11 @@ def test_identical_upstream_bytes_keep_downstream_stages_cached(tmp_path: Path) 
 
 @pytest.fixture
 def cached(tmp_path: Path) -> tuple[Path, PipelineSpec, dict[str, Any], sc.StageCache]:
-    spec = spec_for_case("nlp")
-    params = default_params("nlp")
+    spec = spec_for_case("nlp_demo")
+    params = default_params("nlp_demo")
     _materialise(tmp_path, spec)
     _run(tmp_path, spec, params)
-    return tmp_path, spec, params, sc.StageCache(tmp_path, "nlp")
+    return tmp_path, spec, params, sc.StageCache(tmp_path, "nlp_demo")
 
 
 def test_hit_requires_the_key_and_every_output(
@@ -1237,20 +1239,20 @@ def test_hit_requires_the_key_and_every_output(
     assert not miss.hit and miss.kind is None and miss.reason == sc.KEY_CHANGED
     # a stage never recorded
     assert _look(cache, spec, "train", key).reason == sc.KEY_CHANGED  # recorded, other key
-    fresh = sc.StageCache(root, "fraud")
+    fresh = sc.StageCache(root, "fraud_demo")
     assert _look(fresh, spec, "train", key).reason == sc.NO_RECORD
     # a deleted output is a miss (file output, then directory output)
-    (root / ".factory/work/nlp/features.json").unlink()
+    (root / ".factory/work/nlp_demo/features.json").unlink()
     assert _look(cache, spec, "features", key).reason == sc.OUTPUT_MISSING
     # a modified output (a file inside a recorded directory) is a miss
-    (root / ".factory/work/nlp/features.json").write_text("rewritten")
-    (root / ".factory/work/nlp/features/data").write_text("tampered")
+    (root / ".factory/work/nlp_demo/features.json").write_text("rewritten")
+    (root / ".factory/work/nlp_demo/features/data").write_text("tampered")
     changed = _look(cache, spec, "features", key)
     assert changed.reason == sc.OUTPUT_CHANGED and changed.detail
     # restoring the exact bytes makes it a hit again
     k = cache.key(spec, "features", params)
-    (root / ".factory/work/nlp/features.json").write_text(k)
-    (root / ".factory/work/nlp/features/data").write_text(k)
+    (root / ".factory/work/nlp_demo/features.json").write_text(k)
+    (root / ".factory/work/nlp_demo/features/data").write_text(k)
     assert _look(cache, spec, "features", key).hit
 
 
@@ -1261,11 +1263,11 @@ def test_a_removed_directory_output_and_a_symlinked_output_are_misses(
 
     root, spec, params, cache = cached
     key = cache.key(spec, "split", params)
-    shutil.rmtree(root / ".factory/work/nlp/split")
+    shutil.rmtree(root / ".factory/work/nlp_demo/split")
     assert _look(cache, spec, "split", key).reason == sc.OUTPUT_MISSING
     outside = root / "elsewhere"
     outside.mkdir()
-    (root / ".factory/work/nlp/split").symlink_to(outside)
+    (root / ".factory/work/nlp_demo/split").symlink_to(outside)
     assert _look(cache, spec, "split", key).reason == sc.OUTPUT_CHANGED  # a symlink is never hashed through
 
 
@@ -1273,12 +1275,12 @@ def test_record_format_permissions_and_atomicity(
     cached: tuple[Path, PipelineSpec, dict[str, Any], sc.StageCache],
 ) -> None:
     root, spec, params, cache = cached
-    path = root / ".factory/work/nlp/.stage-cache/train.json"
+    path = root / ".factory/work/nlp_demo/.stage-cache/train.json"
     assert path == cache.record_path("train") and path.is_file()
     doc = json.loads(path.read_text())
     assert set(doc) == {"schema", "stage", "key", "outputs", "created_at"}
     assert doc["stage"] == "train" and doc["key"] == cache.key(spec, "train", params)
-    assert doc["outputs"] == [{"path": ".factory/work/nlp/model", "digest": doc["outputs"][0]["digest"]}]
+    assert doc["outputs"] == [{"path": ".factory/work/nlp_demo/model", "digest": doc["outputs"][0]["digest"]}]
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
     assert not list(path.parent.glob("*.tmp"))
@@ -1320,7 +1322,7 @@ def test_an_unreadable_or_hostile_record_is_a_miss_not_a_crash(
 
 
 def test_stage_and_case_names_cannot_escape_the_cache_directory(tmp_path: Path) -> None:
-    cache = sc.StageCache(tmp_path, "nlp")
+    cache = sc.StageCache(tmp_path, "nlp_demo")
     for bad in ("../x", "a/b", "", "A", ".hidden"):
         with pytest.raises(sc.StageCacheError):
             cache.record_path(bad)
@@ -1329,7 +1331,7 @@ def test_stage_and_case_names_cannot_escape_the_cache_directory(tmp_path: Path) 
 
 
 def test_in_progress_marker_is_exclusive_and_survives_until_ended(tmp_path: Path) -> None:
-    cache = sc.StageCache(tmp_path, "nlp")
+    cache = sc.StageCache(tmp_path, "nlp_demo")
     key = "sha256:" + "3" * 64
     assert cache.begin("train", key, 1) is True
     assert cache.begin("train", key, 1) is False  # a second delivery cannot take it
@@ -1345,21 +1347,21 @@ def test_in_progress_marker_is_exclusive_and_survives_until_ended(tmp_path: Path
 
 
 def test_record_refuses_an_empty_or_missing_output(tmp_path: Path) -> None:
-    cache = sc.StageCache(tmp_path, "nlp")
+    cache = sc.StageCache(tmp_path, "nlp_demo")
     with pytest.raises(sc.StageCacheError):
         cache.record("train", "sha256:" + "4" * 64, [])
     with pytest.raises(PipelineSpecError):
-        cache.record("train", "sha256:" + "4" * 64, [".factory/work/nlp/model"])
+        cache.record("train", "sha256:" + "4" * 64, [".factory/work/nlp_demo/model"])
 
 
 def test_cache_key_ignores_nothing_it_declares(tmp_path: Path) -> None:
     """Mutation guard: dropping a code dep, a param key or an input from the key function would make one
     of these equal. Each single change moves the key of the stage that declares it."""
-    spec = spec_for_case("nlp")
-    params = default_params("nlp")
+    spec = spec_for_case("nlp_demo")
+    params = default_params("nlp_demo")
     _materialise(tmp_path, spec)
     _run(tmp_path, spec, params)  # the upstream outputs exist
-    cache = sc.StageCache(tmp_path, "nlp")
+    cache = sc.StageCache(tmp_path, "nlp_demo")
     base = cache.key(spec, "train", params)
     st = spec.stage("train")
     for dep in st.code_deps:
@@ -1384,7 +1386,7 @@ def test_cache_key_ignores_nothing_it_declares(tmp_path: Path) -> None:
     # a param the stage does not declare does not move it
     assert cache.key(spec, "train", {**params, "assets": ["other"]}) == base
     # missing input: refused, never silently ignored
-    (tmp_path / ".factory/work/nlp/features.json").unlink()
+    (tmp_path / ".factory/work/nlp_demo/features.json").unlink()
     with pytest.raises(PipelineSpecError):
         cache.key(spec, "train", params)
     assert os.path.exists(tmp_path / st.code_deps[0])
@@ -1404,7 +1406,7 @@ def test_the_declared_output_set_is_part_of_the_key_and_of_the_lookup(
     doc = spec.model_dump()
     for st in doc["stages"]:
         if st["name"] == "features":
-            st["outputs"].append(".factory/work/nlp/features-extra")
+            st["outputs"].append(".factory/work/nlp_demo/features-extra")
     wider = PipelineSpec.model_validate(doc)
     assert cache.key(wider, "features", params) != key  # A
     assert not cache.lookup(
@@ -1427,11 +1429,11 @@ def test_the_declared_output_set_is_part_of_the_key_and_of_the_lookup(
 def test_key_binds_python_the_python_version_file_and_the_thread_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    spec = spec_for_case("nlp")
-    params = default_params("nlp")
+    spec = spec_for_case("nlp_demo")
+    params = default_params("nlp_demo")
     _materialise(tmp_path, spec)
     _run(tmp_path, spec, params)
-    cache = sc.StageCache(tmp_path, "nlp")
+    cache = sc.StageCache(tmp_path, "nlp_demo")
     base = cache.key(spec, "train", params)
     two = cache.key(spec, "train", params, threads={"OMP_NUM_THREADS": "2"})
     four = cache.key(spec, "train", params, threads={"OMP_NUM_THREADS": "4"})
@@ -1466,8 +1468,8 @@ def test_spec_is_a_documented_superset_of_the_dvc_deps(case: str) -> None:
 
 
 def test_a_dropped_or_an_unlisted_dependency_is_reported() -> None:
-    spec = spec_for_case("nlp")
-    view = dvc_render_view("nlp")
+    spec = spec_for_case("nlp_demo")
+    view = dvc_render_view("nlp_demo")
 
     def with_stage(stage: str, **changes: Any) -> PipelineSpec:
         doc = spec.model_dump()
@@ -1528,7 +1530,7 @@ def test_every_params_key_a_stage_reads_is_declared() -> None:
     reads are compared with the stage's declared params."""
     fns = _stage_functions()
     assert set(fns) == {"validate", "split", "features", "train", "predict_dev"}
-    spec = spec_for_case("nlp")
+    spec = spec_for_case("nlp_demo")
     reads = {name: _read_param_keys(fn) for name, fn in fns.items()}
     for name, got in reads.items():
         assert got <= set(spec.stage(name).params), (
@@ -1567,8 +1569,8 @@ def _work_names(fn: ast.FunctionDef) -> set[str]:
 
 
 def test_every_work_file_a_stage_touches_is_a_declared_input_or_its_own_output() -> None:
-    spec = spec_for_case("nlp")
-    prefix = ".factory/work/nlp/"
+    spec = spec_for_case("nlp_demo")
+    prefix = ".factory/work/nlp_demo/"
     for name, fn in _stage_functions().items():
         st = spec.stage(name)
         allowed = {p.removeprefix(prefix) for p in (*st.inputs, *st.outputs) if p.startswith(prefix)}
@@ -1581,15 +1583,15 @@ def test_every_work_file_a_stage_touches_is_a_declared_input_or_its_own_output()
 
 
 def test_optional_params_are_part_of_the_key_with_an_explicit_absent_marker(tmp_path: Path) -> None:
-    spec = spec_for_case("nlp")
-    params = default_params("nlp")
+    spec = spec_for_case("nlp_demo")
+    params = default_params("nlp_demo")
     assert "lagged_inputs" not in params and "contract_case" not in params
     _materialise(tmp_path, spec)
     _run(tmp_path, spec, params)
-    cache = sc.StageCache(tmp_path, "nlp")
+    cache = sc.StageCache(tmp_path, "nlp_demo")
     absent = cache.key(spec, "features", params)  # does not raise although the file lacks the keys
     assert cache.key(spec, "features", {**params, "lagged_inputs": ["weathersit"]}) != absent
-    assert cache.key(spec, "features", {**params, "contract_case": "fraud"}) != absent
+    assert cache.key(spec, "features", {**params, "contract_case": "fraud_demo"}) != absent
     assert cache.key(spec, "validate", {**params, "lagged_inputs": ["x"]}) == cache.key(
         spec, "validate", params
     )
@@ -1599,7 +1601,7 @@ def test_optional_params_are_part_of_the_key_with_an_explicit_absent_marker(tmp_
 
 
 def test_marker_owner_states_audited_clear_and_resolution(tmp_path: Path) -> None:
-    cache = sc.StageCache(tmp_path, "nlp")
+    cache = sc.StageCache(tmp_path, "nlp_demo")
     key = "sha256:" + "6" * 64
     assert cache.marker_status("train").state == "none" and not cache.marker_status("train").blocks
     assert cache.begin("train", key, 1)
@@ -1715,7 +1717,7 @@ def test_guard_refuses_str_subclasses_and_enums_that_lie_about_themselves() -> N
 
 
 def test_identifier_fields_have_a_strict_pattern_a_length_cap_and_no_word_structure() -> None:
-    ok = {"case": "nlp", "stage": "predict_dev"}
+    ok = {"case": "nlp_demo", "stage": "predict_dev"}
     pl.safe_validate(pl.StageRequest, {**ok, "workflow_id": "case-pipeline-nlp-0123456789abcdef"})
     pl.safe_validate(pl.StageRequest, {**ok, "request_id": "req-1", "budget_scopes": ["profile:lite"]})
     long_text = "_".join(NOTE_SMS.lower().split())[:132]
@@ -1743,7 +1745,7 @@ def test_identifier_fields_have_a_strict_pattern_a_length_cap_and_no_word_struct
 
 
 def test_note_and_reason_are_codes_not_prose() -> None:
-    base = {"case": "nlp", "stage": "train", "status": "failed"}
+    base = {"case": "nlp_demo", "stage": "train", "status": "failed"}
     pl.safe_validate(pl.StageResult, {**base, "reason": "stage_failed", "note": "exit_2"})
     for bad in (
         {"reason": "stage_failed", "note": " ".join(NOTE_SMS.split()[:12])},
@@ -1774,7 +1776,7 @@ def test_every_reason_code_the_activity_can_return_is_in_the_closed_vocabulary()
     assert {"executed", "cache_hit", "owner_dead", "failed_unrecorded", "inputs_changed"} <= codes
     assert codes <= set(get_args(pl.Reason)), sorted(codes - set(get_args(pl.Reason)))
     for code in codes:
-        pl.StageResult(case="nlp", stage="split", status="failed", reason=code)  # type: ignore[arg-type]
+        pl.StageResult(case="nlp_demo", stage="split", status="failed", reason=code)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("case", CASES)

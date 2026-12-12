@@ -41,8 +41,8 @@ from typing import Any
 import yaml
 from filelock import FileLock, Timeout
 
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.cases import CaseNotImplemented, case_module
-from mlops_factory.contracts.base import CASES
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 STAGES = ("validate", "split", "features", "train", "predict_dev")
@@ -52,16 +52,16 @@ CODE_DEPS = ["src/mlops_factory/pipelines/stage.py", "src/mlops_factory/data/val
 # `PARAM_NOTES`, which replace the defaults below. Header lines are written above the generated
 # params.yaml (yaml.safe_dump drops comments).
 CASE_PARAM_NOTES: dict[str, tuple[str, ...]] = {
-    "anomaly": (
+    "anomaly_demo": (
         "train.alert_rate_cap 0.05 was approved by the business_owner on 2026-11-15",
-        "(contracts/cases/anomaly/autonomy.yaml human_decisions alert-rate-cap). The loss assumptions",
+        "(contracts/cases/anomaly_demo/autonomy.yaml human_decisions alert-rate-cap). The loss assumptions",
         "(missed_failure_cost) are still unknown, so this is a review-capacity cap, not a cost optimum.",
     )
 }
 
 CASE_PARAMS: dict[str, dict[str, Any]] = {
-    "anomaly": {
-        "assets": ["ai4i2020", "anomaly-split"],
+    "anomaly_demo": {
+        "assets": ["ai4i2020", "anomaly_demo-split"],
         "features": [
             "Type",
             "Air temperature [K]",
@@ -77,12 +77,12 @@ CASE_PARAMS: dict[str, dict[str, Any]] = {
             "iforest": {"n_estimators": 100, "max_samples": 256, "max_features": 1.0},
         },
     },
-    "fraud": {
-        "assets": ["fraud-transactions-v1-lite", "fraud-split"],
+    "fraud_demo": {
+        "assets": ["fraud-transactions-v1-lite", "fraud_demo-split"],
         "features": ["tx_time", "customer_id", "terminal_id", "amount"],
     },
-    "forecast": {
-        "assets": ["bike-sharing", "forecast-split"],
+    "forecast_demo": {
+        "assets": ["bike-sharing", "forecast_demo-split"],
         "features": [
             "ts",
             "season",
@@ -97,12 +97,12 @@ CASE_PARAMS: dict[str, dict[str, Any]] = {
         # known only after the hour ends: history inputs that U03 must shift by >= 1h (review fix #11)
         "lagged_inputs": ["weathersit", "temp", "atemp", "hum", "windspeed"],
     },
-    "recommendation": {
-        "assets": ["online-retail", "recommendation-split"],
+    "recommendation_demo": {
+        "assets": ["online-retail", "recommendation_demo-split"],
         "features": ["CustomerID", "InvoiceNo", "Quantity", "InvoiceDate", "UnitPrice", "Country"],
     },
-    "vision": {"assets": ["fashion-mnist", "vision-split"], "features": []},
-    "nlp": {"assets": ["sms-spam", "nlp-split"], "features": ["text", "dup_group"]},
+    "vision_demo": {"assets": ["fashion-mnist", "vision_demo-split"], "features": []},
+    "nlp_demo": {"assets": ["sms-spam", "nlp_demo-split"], "features": ["text", "dup_group"]},
 }
 
 

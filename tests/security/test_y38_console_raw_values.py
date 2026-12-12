@@ -31,6 +31,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.console import e2echeck as e2e
 from mlops_factory.console import e2efixture
 from mlops_factory.console.app import create_app
@@ -38,7 +39,6 @@ from mlops_factory.console.readmodels.build import marker
 from mlops_factory.console.readmodels.dashboard import dashboard_files_refused
 from mlops_factory.console.readmodels.files import contract_refused
 from mlops_factory.console.readmodels.ledger import ledger_refused
-from mlops_factory.contracts.base import CASES
 from mlops_factory.paths import FactoryPaths, find_project_root
 from mlops_factory.runtime.router import publish_route
 from mlops_factory.testing.kits.approval import shared_template
@@ -49,8 +49,8 @@ QUERIES: tuple[dict[str, str], ...] = (
     {},
     {"limit": "100"},
     {"limit": "1", "offset": "1"},
-    {"project": "anomaly"},
-    {"project": "anomaly", "model": "iforest"},
+    {"project": "anomaly_demo"},
+    {"project": "anomaly_demo", "model": "iforest"},
     {"project": "<script>window.__xss_request=1</script>"},
 )
 NOWHERE = ("sha256:" + "0" * 64, "%3Cscript%3E", "a" * 300)
@@ -405,7 +405,7 @@ def test_a_pipe_beside_the_job_store_stops_no_screen(world: World, tmp_path: Pat
 DASHBOARD_ROUTES = (
     "/api/overview",
     "/api/cases",
-    "/api/cases/anomaly",
+    "/api/cases/anomaly_demo",
     "/api/releases",
     "/api/releases/{release}",
     "/api/inference",
@@ -571,9 +571,9 @@ def test_a_link_on_the_way_to_what_the_dashboard_reads_is_not_followed(
 
 # the contracts the dashboard's build reads: of every case, its label rule and its primary metric
 DASHBOARD_CONTRACTS = (
-    "cases/anomaly/data.yaml",
-    "cases/anomaly/evaluation.yaml",
-    "cases/nlp/data.yaml",  # of a case the fixture has no prediction of
+    "cases/anomaly_demo/data.yaml",
+    "cases/anomaly_demo/evaluation.yaml",
+    "cases/nlp_demo/data.yaml",  # of a case the fixture has no prediction of
 )
 
 
@@ -618,7 +618,7 @@ def as_kind(target: Path, kind: str, tmp_path: Path) -> Path:
     [
         *[(r, k) for r in DASHBOARD_CONTRACTS for k in ("a pipe", "a link to a pipe", "a directory")],
         # (a directory is what belongs at a case's place: a pipe stands there instead)
-        ("cases/anomaly", "a pipe"),
+        ("cases/anomaly_demo", "a pipe"),
     ],
 )
 def test_a_contract_the_dashboard_reads_that_is_not_a_plain_file_makes_its_screens_unavailable(
@@ -649,15 +649,17 @@ def test_the_contracts_of_this_checkout_are_not_refused() -> None:
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("relative", ["", "cases", "cases/anomaly", "cases/anomaly/data.yaml", "to nothing"])
+@pytest.mark.parametrize(
+    "relative", ["", "cases", "cases/anomaly_demo", "cases/anomaly_demo/data.yaml", "to nothing"]
+)
 def test_contracts_reached_through_a_link_to_plain_files_are_read_as_before(
     world: World, tmp_path: Path, relative: str
 ) -> None:
     paths = own_contracts(world, tmp_path)
     contracts = paths.root / "contracts"
     if relative == "to nothing":  # a link that leads nowhere blocks nobody: the readers say they cannot read
-        (contracts / "cases" / "nlp").mkdir(parents=True, exist_ok=True)
-        (contracts / "cases" / "nlp" / "data.yaml").symlink_to(tmp_path / "nowhere.yaml")
+        (contracts / "cases" / "nlp_demo").mkdir(parents=True, exist_ok=True)
+        (contracts / "cases" / "nlp_demo" / "data.yaml").symlink_to(tmp_path / "nowhere.yaml")
     else:
         link = contracts / relative if relative else contracts
         moved = tmp_path / "moved"
@@ -667,7 +669,7 @@ def test_contracts_reached_through_a_link_to_plain_files_are_read_as_before(
     for client in serve(paths):
         for route in dashboard_routes(world):
             assert status_of(client, route)[0] == 200, route
-        listed = status_of(client, "/api/cases/anomaly")[1]["item"]["contracts"]
+        listed = status_of(client, "/api/cases/anomaly_demo")[1]["item"]["contracts"]
         assert listed and [c["name"] for c in listed if c["digest"]["state"] != "measured"] == []
 
 
@@ -678,13 +680,13 @@ def test_another_contract_that_is_not_a_plain_file_is_listed_as_unreadable_and_s
     world: World, tmp_path: Path, name: str, kind: str
 ) -> None:
     paths = own_contracts(world, tmp_path)
-    target = paths.root / "contracts" / "cases" / "anomaly" / f"{name}.yaml"
+    target = paths.root / "contracts" / "cases" / "anomaly_demo" / f"{name}.yaml"
     for client in serve(paths):
-        before = {c["name"]: c for c in status_of(client, "/api/cases/anomaly")[1]["item"]["contracts"]}
+        before = {c["name"]: c for c in status_of(client, "/api/cases/anomaly_demo")[1]["item"]["contracts"]}
     aside(target, tmp_path / "aside")
     pipe = as_kind(target, kind, tmp_path)
     for client in serve(paths):
-        status, body = status_of(client, "/api/cases/anomaly", pipe)
+        status, body = status_of(client, "/api/cases/anomaly_demo", pipe)
         assert status == 200
         listed = {c["name"]: c for c in body["item"]["contracts"]}
         assert set(listed) == set(before) | {name}, "listed, never left out"
@@ -715,11 +717,11 @@ def test_a_route_document_that_is_not_a_plain_file_is_unreadable_not_absent(
     record = routes / "anomaly.json"
 
     def anomaly(body: dict[str, Any]) -> list[dict[str, Any]]:
-        return [r for r in body["routes"] if r["dimensions"].get("case") == "anomaly"]
+        return [r for r in body["routes"] if r["dimensions"].get("case") == "anomaly_demo"]
 
     publish_route(
         paths,
-        case="anomaly",
+        case="anomaly_demo",
         generation=7,
         release_id=world.project.release_id,
         candidate=world.project.release_candidate,
@@ -747,9 +749,13 @@ def test_a_route_document_that_is_not_a_plain_file_is_unreadable_not_absent(
         [row] = anomaly(body)
         [value] = row["values"]
         assert (value["metric"], value["state"], value["value"]) == ("route_generation", "refused", None)
-        for route in ("/api/cases/anomaly", f"/api/releases/{world.project.release_id}", "/api/kill-switch"):
+        for route in (
+            "/api/cases/anomaly_demo",
+            f"/api/releases/{world.project.release_id}",
+            "/api/kill-switch",
+        ):
             assert status_of(client, route, pipe)[0] == 200, route
-        [row] = anomaly(status_of(client, "/api/cases/anomaly", pipe)[1])
+        [row] = anomaly(status_of(client, "/api/cases/anomaly_demo", pipe)[1])
         assert row["values"][0]["state"] == "refused"
 
 
@@ -783,7 +789,7 @@ def test_a_server_record_that_is_not_a_plain_file_leaves_the_server_unreadable_n
         assert status == 200
         assert (body["temporal"]["server"], body["temporal"]["ui_url"]) == ("unreadable", None)
         assert body["items"], "the workflows of the ledger are listed as before"
-        for route in ("/api/cases/anomaly", "/api/kill-switch"):
+        for route in ("/api/cases/anomaly_demo", "/api/kill-switch"):
             assert status_of(client, route, pipe)[0] == 200, route
 
 
@@ -793,12 +799,12 @@ def test_a_runner_record_that_is_not_a_plain_file_is_unreadable_not_absent(
     world: World, tmp_path: Path, kind: str
 ) -> None:
     paths = copy_of(world, tmp_path)
-    record = paths.work / "anomaly" / "pipeline-run.json"
+    record = paths.work / "anomaly_demo" / "pipeline-run.json"
     record.parent.mkdir(parents=True, exist_ok=True)
     record.unlink(missing_ok=True)
     for client in serve(paths):
         listed = client.get("/api/pipelines").json()["last_runs"]
-        assert "anomaly" not in [r["case"] for r in listed], "a record that is not there is not listed"
+        assert "anomaly_demo" not in [r["case"] for r in listed], "a record that is not there is not listed"
         if kind == "a link":
             target = tmp_path / "record.json"
             target.write_text(json.dumps({"state": "succeeded", "exit_code": 0}), "utf-8")
@@ -811,7 +817,7 @@ def test_a_runner_record_that_is_not_a_plain_file_is_unreadable_not_absent(
             record.mkdir()
         status, body = status_of(client, "/api/pipelines", record)
         assert status == 200
-        [item] = [r for r in body["last_runs"] if r["case"] == "anomaly"]
+        [item] = [r for r in body["last_runs"] if r["case"] == "anomaly_demo"]
         assert (item["integrity"], item["status"]) == ("unreadable", None)
         assert [item[k]["value"] for k in ("exit_code", "training_runs", "wall_seconds")] == [None] * 3
         # the sources do not call a record that is there "looked for and not found"
@@ -824,12 +830,12 @@ def test_a_runner_record_below_a_linked_directory_is_unreadable_not_absent(
     world: World, tmp_path: Path
 ) -> None:
     paths = copy_of(world, tmp_path)
-    record = paths.work / "anomaly" / "pipeline-run.json"
+    record = paths.work / "anomaly_demo" / "pipeline-run.json"
     record.parent.mkdir(parents=True, exist_ok=True)
     record.write_text(json.dumps({"state": "succeeded", "exit_code": 0, "training_runs": 1}), "utf-8")
 
     def shown(client: TestClient) -> dict[str, Any]:
-        [item] = [r for r in client.get("/api/pipelines").json()["last_runs"] if r["case"] == "anomaly"]
+        [item] = [r for r in client.get("/api/pipelines").json()["last_runs"] if r["case"] == "anomaly_demo"]
         return dict(item)
 
     for client in serve(paths):

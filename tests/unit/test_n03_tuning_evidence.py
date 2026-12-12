@@ -53,9 +53,12 @@ STUDY = "anomaly.0123456789ab.ba9876543210.deadbeef"
 
 # golden hashes of the cards of the toy candidate, computed with the code BEFORE N03 (no search, no ledger):
 # a candidate no search made must render exactly as before
-GOLDEN_PLAIN = "62c1772c08e2ee4f59e9112e7a68f890ca1d67522ab20662c03821bf95822f11"
-GOLDEN_WITH_EVALUATION = "e95ec6db32172b884f5a904b998b170829670d57a5b27b3f272592a5c046b6bd"
-GOLDEN_CASE_CARD = "277222379c39c8a0bc03ccc9e76d91e02e201502d045dac7cb86fe9444c21223"
+# V16 (ADR-0086): recomputed once; the cards name the case (`anomaly_demo`) and quote digests of documents
+# that hold it.
+# The shape is the one before N03 (no search text, asserted below); only the id and the digests moved.
+GOLDEN_PLAIN = "66ea8d9bc6efa6c93abc487aedef55a2a04e927bba027e00b9044fd13ceae557"
+GOLDEN_WITH_EVALUATION = "c713bcb7bb459efc279460cb9fc03cd1bf67b5f10c0de459178d49ace028cea9"
+GOLDEN_CASE_CARD = "40deba3dd37e2c75be35e813a8838fb505ca7358fe4a2a0bfd3ad956f6692e6a"
 # The candidate records the machine it was frozen on, and the cards print it, so the hashes above hold for one
 # environment only. They are pinned to the one they were computed on: an OS update (macOS 27.0.1 -> 27.2.1,
 # 2026-11-29) changed the recorded name although nothing in the renderer changed.
@@ -118,9 +121,9 @@ def evaluation_report(toy: ToyProject, fc: FrozenCandidate) -> EvaluationReport:
 
 
 def space_of_anomaly() -> Any:
-    d = REPO / "contracts" / "cases" / "anomaly"
+    d = REPO / "contracts" / "cases" / "anomaly_demo"
     exp, data = load_document(d / "experiment.v2.yaml"), load_document(d / "data.yaml")
-    return exp, build_space("anomaly", "iforest", exp, forbidden_columns=data.forbidden_features)
+    return exp, build_space("anomaly_demo", "iforest", exp, forbidden_columns=data.forbidden_features)
 
 
 # point -> (outcome, dev value, params). Point k is study trial k-1; proposal 0 is the range proposal.
@@ -214,7 +217,7 @@ class Loop:
         led: Ledger,
         *,
         request: str = REQUEST,
-        case: str = "anomaly",
+        case: str = "anomaly_demo",
         parallelism: int = 1,
         generation: int = 1,
     ) -> None:
@@ -271,7 +274,7 @@ class Loop:
         }.get(outcome)
         dumped: dict[str, Any] = TrialRecord.model_validate(
             {
-                "case": "anomaly",
+                "case": "anomaly_demo",
                 "state": state,
                 "params": params,
                 "value": value,
@@ -525,7 +528,7 @@ def test_report_counts_every_point_once_and_separates_the_outcomes(
         "data_contract": DIGEST,
         "evaluation_contract": DIGEST,
     }
-    assert r.loop == lid and r.request == REQUEST and r.case == "anomaly"
+    assert r.loop == lid and r.request == REQUEST and r.case == "anomaly_demo"
     assert r.loop_state == "frozen" and r.stop_outcome == "candidate_frozen"
     assert r.stop_rule == {"used": 3, "limit": 3}
     assert [rg.ranges for rg in r.ranges] == [RANGES] and r.ranges[0].points == 7
@@ -561,7 +564,7 @@ def test_a_loop_that_is_not_a_search_has_no_search_report(frozen: tuple[ToyProje
     toy.paths.ensure()
     with Ledger(toy.paths.control_db) as led:
         view = store.create(
-            led, "req-plain", actor="t", generation=1, detail={"case": "anomaly", "tuning": None}
+            led, "req-plain", actor="t", generation=1, detail={"case": "anomaly_demo", "tuning": None}
         )
         with pytest.raises(ValueError, match="not a search loop"):
             rpt.build_search_report(view)
@@ -701,7 +704,7 @@ def test_a_search_report_that_does_not_belong_to_the_candidate_is_refused(
     with pytest.raises(CardError, match="froze no candidate"):
         render_model_card(replace(ev, search=r.model_copy(update={"loop_state": "halted"})))
     with pytest.raises(CardError, match="search report is for case"):
-        render_model_card(replace(ev, search=r.model_copy(update={"case": "fraud"})))
+        render_model_card(replace(ev, search=r.model_copy(update={"case": "fraud_demo"})))
 
 
 def test_card_says_when_the_reproduction_is_a_mismatch_and_not_a_success(
@@ -744,7 +747,7 @@ def test_acceptance_part_shows_search_trials_and_holdout_use_as_separate_counts(
         intake.admit(
             candidate=fc.digest,
             evaluation_contract=digest_json({"c": 1}),
-            case="anomaly",
+            case="anomaly_demo",
             request_id=REQUEST,
             holdout=HOLDOUT,
             baseline=None,
@@ -818,7 +821,7 @@ def test_an_evaluation_admitted_while_the_search_ran_is_visible(
             Intake(led).admit(
                 candidate=fc.digest,
                 evaluation_contract=digest_json({"c": 2}),
-                case="anomaly",
+                case="anomaly_demo",
                 request_id=REQUEST,
                 holdout=HOLDOUT,
                 baseline=None,
@@ -868,7 +871,7 @@ def test_a_candidate_no_search_made_gets_the_card_it_got_before_byte_for_byte(
     # a ledger exists, with a loop that is not a search, and a search of ANOTHER request: still the same cards
     toy.paths.ensure()
     with Ledger(toy.paths.control_db) as led:
-        store.create(led, REQUEST, actor="t", generation=1, detail={"case": "anomaly", "tuning": None})
+        store.create(led, REQUEST, actor="t", generation=1, detail={"case": "anomaly_demo", "tuning": None})
         other = Loop(led, request="req-other")
         other.run(frozen_ref=write_frozen(toy, other.view.loop_id))
     assert tuple(sha(x) for x in _cards(toy, fc)) == (GOLDEN_PLAIN, GOLDEN_WITH_EVALUATION, GOLDEN_CASE_CARD)
@@ -1001,7 +1004,7 @@ def test_the_only_frozen_loop_is_context_and_is_worded_as_not_proven(
         loop = Loop(led)
         loop.run(frozen_ref=write_frozen(toy, loop.view.loop_id))  # its frozen record names no run
         # a non-search loop of the same request does not count as a search
-        store.create(led, REQUEST, actor="t", generation=2, detail={"case": "anomaly", "tuning": None})
+        store.create(led, REQUEST, actor="t", generation=2, detail={"case": "anomaly_demo", "tuning": None})
     ev = collect_evidence(toy.paths, fc.digest, toy.tracking)
     assert ev.search is not None and ev.search_link is not None
     assert ev.search_link.basis == "only_frozen_loop" and (
@@ -1071,9 +1074,9 @@ def genuine_history(
     from mlops_factory.tuning import result as result_mod
     from mlops_factory.tuning.study import TuningStudy
 
-    d = REPO / "contracts" / "cases" / "anomaly"
+    d = REPO / "contracts" / "cases" / "anomaly_demo"
     exp, ev, data = (load_document(d / f"{x}.yaml") for x in ("experiment.v2", "evaluation", "data"))
-    space = build_space("anomaly", "iforest", exp, forbidden_columns=data.forbidden_features)  # type: ignore[arg-type]
+    space = build_space("anomaly_demo", "iforest", exp, forbidden_columns=data.forbidden_features)  # type: ignore[arg-type]
     values = [0.3, 0.5, 0.4, 0.6, 0.2, 0.7, 0.1]
     with TuningStudy.open(
         FactoryPaths(tmp_path / "genuine"),
@@ -1089,7 +1092,7 @@ def genuine_history(
             study.tell(
                 a.number,
                 result_mod._mint(
-                    case="anomaly",
+                    case="anomaly_demo",
                     metric=study.metric,
                     direction=study.direction,
                     value=v,
@@ -1108,7 +1111,12 @@ def test_a_truncated_history_is_not_a_match_whatever_prefix_is_given(tmp_path: P
     recs, dims, cap, exp = genuine_history(tmp_path, 5)
     assert len(recs) == 5 and cap >= 5
     space = space_of_anomaly()[1]
-    kw: dict[str, Any] = {"cap": cap, "space_digest": space.digest, "case": "anomaly", "model": "iforest"}
+    kw: dict[str, Any] = {
+        "cap": cap,
+        "space_digest": space.digest,
+        "case": "anomaly_demo",
+        "model": "iforest",
+    }
     kw["seeds"] = list(exp.seeds)
     whole = rpt.reproduce_records(recs, dims, asked=5, **kw)
     assert whole.status == "match" and whole.replay_identical is True and whole.space_digest_verified is True

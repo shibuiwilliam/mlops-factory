@@ -19,7 +19,7 @@ import contextlib
 import re
 from typing import get_args
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 
 from . import api, asyncjobs, pipelines, search
 from .build import Sources, dash_row, marker, measure_of, own_row, parse_time, utcnow

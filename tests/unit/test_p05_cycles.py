@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -278,7 +279,7 @@ def test_p05_s1_the_moved_types_are_the_same_objects_at_their_old_paths() -> Non
 
 def _request_doc() -> dict[str, object]:
     return {
-        "case": "fraud",
+        "case": "fraud_demo",
         "candidate": "sha256:" + "a" * 64,
         "snapshot": "sha256:" + "b" * 64,
         "job": "sha256:" + "c" * 64,
@@ -287,19 +288,19 @@ def _request_doc() -> dict[str, object]:
 
 
 def _search(root: Path) -> searching.Search:
-    d = ROOT / "contracts" / "cases" / "anomaly"
+    d = ROOT / "contracts" / "cases" / "anomaly_demo"
     ev, data = load_document(d / "evaluation.yaml"), load_document(d / "data.yaml")
     assert isinstance(ev, EvaluationContract) and isinstance(data, DataContract)
     return searching.Search(
         root=root,
-        case="anomaly",
+        case="anomaly_demo",
         model="iforest",
         profile="lite",
         request="req-p05",
-        experiment=searching.load_experiment_v2(ROOT, "anomaly"),
+        experiment=searching.load_experiment_v2(ROOT, "anomaly_demo"),
         evaluation=ev,
         data=data,
-        models=dict(case_module("anomaly").MODELS),
+        models=dict(case_module("anomaly_demo").MODELS),
     )
 
 
@@ -307,7 +308,7 @@ def _range_hypothesis(ranges: dict[str, object]) -> ExperimentHypothesis:
     return ExperimentHypothesis.model_validate(
         {
             "schema_version": SCHEMA,
-            "case": "anomaly",
+            "case": "anomaly_demo",
             "model": "iforest",
             "observation": "aggregate dev metric of the incumbent",
             "change": "search the isolation forest",
@@ -337,7 +338,7 @@ def test_p05_s1_a_search_still_reaches_tuning_when_it_runs(tmp_path: Path) -> No
     h = _range_hypothesis({path: {"low": 50, "high": 200}})
     space = search.space_of(h)
     direct = build_space(
-        "anomaly",
+        "anomaly_demo",
         "iforest",
         search.experiment,
         forbidden_columns=search.data.forbidden_features,
@@ -408,6 +409,22 @@ def _pinned_paths() -> set[str]:
     return out - NOT_SOURCE
 
 
+# V16 (ADR-0086): the case packages and pipeline directories were renamed `<case>` -> `<case>_demo`. A renamed
+# file is compared with the bytes of its predecessor at the baseline commit (a moved file with the same bytes
+# is no change); the changed files are recorded in contracts/pins/accepted-changes.yaml under the new path.
+_CASE_DIR = r"(src/mlops_factory/cases|pipelines)/(anomaly|fraud|forecast|recommendation|vision|nlp)"
+
+
+def _predecessor(path: str) -> str:
+    """The path a file had before the V16 rename (the path itself when it was not renamed)."""
+    return re.sub(rf"^{_CASE_DIR}_demo/", r"\1/\2/", path)
+
+
+def _successor(path: str) -> str:
+    """The path a file of the baseline commit has since the V16 rename."""
+    return re.sub(rf"^{_CASE_DIR}/", r"\1/\2_demo/", path)
+
+
 def _blob_id(data: bytes) -> str:
     """The git blob id of `data` (what `git ls-tree` prints)."""
     return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
@@ -437,7 +454,7 @@ def _baseline_blobs(paths: Iterable[str]) -> dict[str, str]:
         if not entry:
             continue
         meta, _, name = entry.partition(b"\t")
-        blobs[name.decode()] = meta.split()[2].decode()
+        blobs[_successor(name.decode())] = meta.split()[2].decode()
     wanted = set(paths)
     return {p: b for p, b in blobs.items() if p in wanted or p.startswith(f"src/{PKG}/cases/")}
 
@@ -448,7 +465,7 @@ def test_p05_s1_the_pinned_set_is_the_one_the_keys_hash() -> None:
         "src/mlops_factory/pipelines/stage.py",  # every stage's code dep
         "src/mlops_factory/serving/loader.py",  # candidate loading path (LOADING_MEMBERS, V11)
         "src/mlops_factory/evaluation/acceptance.py",
-        "src/mlops_factory/cases/fraud/pipeline.py",
+        "src/mlops_factory/cases/fraud_demo/pipeline.py",
         "src/mlops_factory/cases/__init__.py",
     ):
         assert must in pinned, must

@@ -440,7 +440,7 @@ def _use_loader(monkeypatch: pytest.MonkeyPatch, build: Callable[[Path, Any], An
         return build(bundle_dir, manifest)
 
     monkeypatch.setattr(predictor_mod, "s01_test_loader", loader, raising=False)
-    monkeypatch.setitem(predictor_mod.LOADERS, "anomaly", f"{predictor_mod.__name__}:s01_test_loader")
+    monkeypatch.setitem(predictor_mod.LOADERS, "anomaly_demo", f"{predictor_mod.__name__}:s01_test_loader")
     return calls
 
 
@@ -536,17 +536,17 @@ def test_tampered_or_unloadable_bundle_refuses_to_start(
         return p
 
     _use_loader(monkeypatch, raising)
-    start_refused(r"loader for case 'anomaly' failed .*ValueError: model\.npz")
+    start_refused(r"loader for case 'anomaly_demo' failed .*ValueError: model\.npz")
     _use_loader(monkeypatch, lambda b, m: object())
     start_refused("does not implement Predictor")
     _use_loader(monkeypatch, schema_mismatch)
     start_refused(r"signature mismatch\): input_schema")
     _use_loader(monkeypatch, other_candidate)
     start_refused(r"signature mismatch\): candidate: .*model_version: predictor reports 7")
-    monkeypatch.setitem(predictor_mod.LOADERS, "anomaly", "mlops_factory.serving.no_such_loader:load")
+    monkeypatch.setitem(predictor_mod.LOADERS, "anomaly_demo", "mlops_factory.serving.no_such_loader:load")
     start_refused("cannot be imported")
-    monkeypatch.delitem(predictor_mod.LOADERS, "anomaly")
-    start_refused("no predictor loader registered for case 'anomaly'")
+    monkeypatch.delitem(predictor_mod.LOADERS, "anomaly_demo")
+    start_refused("no predictor loader registered for case 'anomaly_demo'")
 
     # a candidate frozen without a numeric registry version is not served
     unregistered = freeze(

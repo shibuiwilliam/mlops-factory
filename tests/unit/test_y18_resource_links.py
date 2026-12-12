@@ -40,10 +40,10 @@ from typing import Any
 import pytest
 from filelock import FileLock
 
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.console.readmodels import detail_models
 from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
 from mlops_factory.console.webcheck import offline_env
-from mlops_factory.contracts.base import CASES
 
 ROOT = Path(__file__).resolve().parents[2]
 CONSOLE = ROOT / "console"
@@ -211,7 +211,7 @@ def test_the_router_has_a_screen_for_every_kind_of_detail_and_the_frontends_list
 def test_each_kind_of_resource_opens_the_right_route(vitest: list[dict[str, str]]) -> None:
     f = "resources.test.ts"
     for path in (
-        "anomaly opens /cases/anomaly",
+        "anomaly opens /cases/anomaly_demo",
         "opens /models/sha256:",
         "opens /releases/rel-",
         "opens /permits/permit-0123456789abcdef",
@@ -365,7 +365,7 @@ def test_every_heading_label_and_word_of_the_detail_screens_has_its_chip(
     """Y13's coverage runs on every detail screen, also with a Project and a Model selected (Y15's)."""
     f = "chipCoverage.test.tsx"
     for screen in (
-        "Case detail (/cases/anomaly)",
+        "Case detail (/cases/anomaly_demo)",
         "Release detail (/releases/rel-",
         "Release detail (retained slot)",
         "Permit detail (/permits/permit-",

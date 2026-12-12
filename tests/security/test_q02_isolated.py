@@ -26,18 +26,18 @@ from typing import Any
 
 import pytest
 
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.contracts.contracts import DataContract
 from mlops_factory.contracts.registry import load_document
 from mlops_factory.evaluation.acceptance import evaluation_contract
 from mlops_factory.evaluation.cases import AnomalyAdapter
 from mlops_factory.isolation import attacks, image, sandbox
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
 pytestmark = pytest.mark.isolated
 
-CASE = "anomaly"
+CASE = "anomaly_demo"
 
 
 @dataclass(frozen=True)

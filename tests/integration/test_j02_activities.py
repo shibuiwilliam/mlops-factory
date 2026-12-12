@@ -102,7 +102,7 @@ def project(tmp_path: Path) -> Path:
         root,
         "fixture",
         {"assets": ["fixture-split"], "features": FEATS, "train": {"scale": 1.0}, "device": "cpu"},
-        contract_case="anomaly",
+        contract_case="anomaly_demo",
     )
     return root
 
@@ -134,7 +134,7 @@ def _jobs(root: Path) -> list[Any]:
 
 def test_spec_of_the_fixture_project_declares_what_the_retired_dvc_dag_declared(project: Path) -> None:
     params = yaml.safe_load((project / "pipelines/fixture/params.yaml").read_text())
-    doc = dvc_table_doc("fixture", params=params, contract_case="anomaly")
+    doc = dvc_table_doc("fixture", params=params, contract_case="anomaly_demo")
     assert_equivalent_to_dvc(spec_for_case("fixture", root=project), doc)
 
 

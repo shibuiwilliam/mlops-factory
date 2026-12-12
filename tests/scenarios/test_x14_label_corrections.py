@@ -46,13 +46,13 @@ def _labels(table: Any) -> dict[str, tuple[int, Any]]:
 def test_corrections_are_new_versions_and_history_is_kept(
     tmp_path_factory: pytest.TempPathFactory, tmp_path: Path
 ) -> None:
-    p = testkit.project(tmp_path_factory, "fraud", tmp_path)
-    split = p.paths.data / "splits" / "fraud" / "dev.parquet"
+    p = testkit.project(tmp_path_factory, "fraud_demo", tmp_path)
+    split = p.paths.data / "splits" / "fraud_demo" / "dev.parquet"
     truth = {
         str(r): int(y)
         for r, y in pd.read_parquet(split, columns=["row_id", "is_fraud"]).itertuples(index=False)
     }
-    source = replay_source(p.paths, "fraud", n=20)
+    source = replay_source(p.paths, "fraud_demo", n=20)
     rows = list(source.rows)
     corrected = [r for r in rows if any(d.version == 2 for d in r.disclosures)]
     never = [r for r in rows if not r.disclosures]
@@ -109,7 +109,7 @@ def test_corrections_are_new_versions_and_history_is_kept(
         lv1, lv2 = ledger.thread(pid[late.tag]).versions
         assert lv1.recorded_at > lv2.recorded_at
         assert ledger.thread(pid[late.tag], as_of=lv2.recorded_at).status == "incomplete"
-        view = cohorts(ledger, "fraud", lv2.recorded_at, POLICY)
+        view = cohorts(ledger, "fraud_demo", lv2.recorded_at, POLICY)
         status = {m.prediction.prediction_id: m.status for c in view.cohorts for m in c.members}
         assert status[pid[late.tag]] == "incomplete"
         done = ledger.thread(pid[late.tag], as_of=lv1.recorded_at)
@@ -117,9 +117,9 @@ def test_corrections_are_new_versions_and_history_is_kept(
 
         # snapshots before and after a correction differ; the earlier one keeps the first label
         t_a = v2.recorded_at - US
-        snap_a = build_snapshot(ledger, "fraud", t_a, POLICY)
+        snap_a = build_snapshot(ledger, "fraud_demo", t_a, POLICY)
         bytes_a = snap_a.file.read_bytes()
-        snap_b = build_snapshot(ledger, "fraud", clock.now(), POLICY)
+        snap_b = build_snapshot(ledger, "fraud_demo", clock.now(), POLICY)
         assert snap_a.digest != snap_b.digest and snap_a.file.read_bytes() == bytes_a
         assert digest_file(snap_a.file) == digest_bytes(bytes_a) == snap_a.manifest.files[0].digest
         in_a, in_b = (
@@ -222,7 +222,7 @@ def test_corrections_are_new_versions_and_history_is_kept(
         assert un.head.label is None and un.head.event().label is None
         at = now + timedelta(hours=2, minutes=1)
         clock.set(at)
-        view = cohorts(ledger, "fraud", at, POLICY)
+        view = cohorts(ledger, "fraud_demo", at, POLICY)
         members = {m.prediction.prediction_id: m for c in view.cohorts for m in c.members}
         assert {members[pid[u.tag]].status for u in unobserved} == {"unobserved"}
         q = quality(view, ledger)
@@ -284,7 +284,7 @@ def test_corrections_are_new_versions_and_history_is_kept(
                 source="synthetic_truth",
                 observed_at=late_at,
                 version=2,
-                corrects=feedback_id("fraud", gone, 1),
+                corrects=feedback_id("fraud_demo", gone, 1),
             ),
             SVC,
             channel="library",
@@ -292,7 +292,7 @@ def test_corrections_are_new_versions_and_history_is_kept(
         )
         assert (res.outcome, res.input_expired) == ("recorded", True)
         clock.set(late_at + timedelta(minutes=1))
-        view = cohorts(ledger, "fraud", clock.now(), POLICY)
+        view = cohorts(ledger, "fraud_demo", clock.now(), POLICY)
         members = {m.prediction.prediction_id: m for c in view.cohorts for m in c.members}
         old_member, gone_member = members[pid[old.tag]], members[pid[gone.tag]]
         assert old_member.status == "labelled" and old_member.head is not None
@@ -302,7 +302,7 @@ def test_corrections_are_new_versions_and_history_is_kept(
         )
         assert gone_member.status == "unobserved"  # withdrawn: neither a label nor a negative
         assert pid[gone.tag] not in {m.prediction.prediction_id for m in quality_members(view)}
-        snap_c = build_snapshot(ledger, "fraud", clock.now(), POLICY)
+        snap_c = build_snapshot(ledger, "fraud_demo", clock.now(), POLICY)
         in_c = _labels(read_snapshot(p.paths, snap_c.digest))
         assert old.row_id not in in_c and gone.row_id not in in_c
         assert {e.reason: e.count for e in snap_c.manifest.exclusions}.get("input_expired", 0) >= 1
@@ -325,7 +325,7 @@ def test_corrections_are_new_versions_and_history_is_kept(
                     " source, label_json, unobserved_reason, observed_at, observed_epoch, recorded_at,"
                     " recorded_epoch, maturity, input_expired, actor_id, actor_role, channel, content_digest,"
                     " event_digest, event_json FROM feedback_events WHERE feedback_id=?",
-                    (feedback_id("fraud", r, 1),),
+                    (feedback_id("fraud_demo", r, 1),),
                 )
         finally:
             conn.close()

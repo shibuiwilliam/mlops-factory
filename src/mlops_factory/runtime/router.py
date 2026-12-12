@@ -123,13 +123,13 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route as StarletteRoute
 from uvicorn.config import LOGGING_CONFIG
 
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.contracts.base import (
-    CASES,
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
     NonNegInt,
+    RecordCaseId,
     UtcDateTime,
 )
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
@@ -203,7 +203,7 @@ class RetainedRelease(FactoryModel):
 
 class RouteDoc(FactoryModel):
     schema_version: Literal["factory.runtime.route/v1"] = "factory.runtime.route/v1"
-    case: CaseId
+    case: RecordCaseId
     generation: NonNegInt
     release_id: Identifier
     candidate: Digest

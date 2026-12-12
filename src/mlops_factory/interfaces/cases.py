@@ -170,7 +170,7 @@ _RECO_LINE = [
 ]
 
 _INPUT: dict[str, list[dict[str, Any]]] = {
-    "fraud": [
+    "fraud_demo": [
         _f("tx_time", "time"),
         _f("customer_id", "str", max_chars=64),
         _f("terminal_id", "str", max_chars=64),
@@ -178,45 +178,45 @@ _INPUT: dict[str, list[dict[str, Any]]] = {
         _f("customer_history", "list[object]", max_items=FRAUD_MAX_HISTORY, item_fields=_FRAUD_ENTRY),
         _f("terminal_history", "list[object]", max_items=FRAUD_MAX_HISTORY, item_fields=_FRAUD_ENTRY),
     ],
-    "forecast": [
+    "forecast_demo": [
         _f("origin", "time", on_the_hour=True),
         _f("horizon_hours", "int", values=[FORECAST_HORIZON_HOURS]),
         _f("calendar", "object", item_fields=[_f(c, "int") for c in FORECAST_CALENDAR]),
         _f("history", "list[object]", max_items=FORECAST_HISTORY_HOURS, item_fields=_FORECAST_ENTRY),
     ],
-    "recommendation": [
+    "recommendation_demo": [
         _f("customer_id", "str", nullable=True, max_chars=64),
         _f("country", "str", nullable=True, max_chars=64),
         _f("as_of", "time"),
         _f("k", "int", min=1, max=RECO_MAX_K),
         _f("history", "list[object]", max_items=RECO_MAX_HISTORY_LINES, item_fields=_RECO_LINE),
     ],
-    "vision": [_f("image_png", "str", encoding="base64", max_bytes=VISION_MAX_PNG_BYTES)],
-    "nlp": [_f("text", "str", min_chars=1, max_chars=NLP_MAX_CHARS)],
+    "vision_demo": [_f("image_png", "str", encoding="base64", max_bytes=VISION_MAX_PNG_BYTES)],
+    "nlp_demo": [_f("text", "str", min_chars=1, max_chars=NLP_MAX_CHARS)],
 }
 
 _OUTPUT: dict[str, list[dict[str, Any]]] = {
-    "fraud": [
+    "fraud_demo": [
         _f("fraud_score", "float", direction=FRAUD_SCORE_DIRECTION),
         _f("threshold", "float"),
         _f("review_recommended", "bool", rule="fraud_score_gte_threshold"),
         _f("policy", "str"),
     ],
-    "forecast": [
+    "forecast_demo": [
         _f("target_time", "str", format="time"),
         _f("prediction", "float", min=0.0),
         _f("fallback", "bool"),
     ],
-    "recommendation": [
+    "recommendation_demo": [
         _f("items", "list[str]"),
         _f("scores", "list[float]", order="non_increasing"),
         _f("fallback", "str", values=list(RECO_FALLBACKS)),
     ],
-    "vision": [
+    "vision_demo": [
         _f("label", "int", values=list(range(VISION_CLASSES))),
         *(_f(f"score_{k}", "float", min=0.0, max=1.0) for k in range(VISION_CLASSES)),
     ],
-    "nlp": [
+    "nlp_demo": [
         _f("spam_score", "float", direction=NLP_SCORE_DIRECTION),
         _f("threshold", "float"),
         _f("label", "str", values=list(NLP_LABELS), rule="spam_if_spam_score_gte_threshold"),

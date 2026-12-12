@@ -15,6 +15,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -304,9 +305,17 @@ def test_s1_every_new_directory_is_a_demo_case_and_holds_exactly_the_old_files()
 PINS = "contracts/pins/accepted-changes.yaml"
 # the code this version edits on purpose; each is recorded in the table of accepted changes (below)
 EDITED_ON_PURPOSE = {
-    "src/mlops_factory/contracts/registry.py",  # LAZY_MODELS: the seven new versions
+    "src/mlops_factory/contracts/registry.py",  # LAZY_MODELS: the seven new versions (V15); the readers (V16)
     "src/mlops_factory/contracts/experiment_diff.py",  # per-case rules read through the old name
     PINS,
+    # V16 (the switch, ADR-0086): the records of any time take either naming (`RecordCaseId`: the exported
+    # JSON Schemas stay as they were, below), a workflow id may hold `_` (a case id does), the built-in case
+    # table lists the new ids, and the pipeline spec and manifests take the record type
+    "src/mlops_factory/contracts/base.py",
+    "src/mlops_factory/contracts/manifests.py",
+    "src/mlops_factory/contracts/pipeline_spec.py",
+    "src/mlops_factory/contracts/payload_base.py",
+    "src/mlops_factory/contracts/case_descriptors.py",
 }
 
 
@@ -331,23 +340,29 @@ def test_s1_the_old_files_and_the_v1_pins_equal_the_base_commit() -> None:
         if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != base:
             changed.append(name)
     assert sorted(set(changed) - EDITED_ON_PURPOSE) == [], "an old contract, schema, pin or model changed"
-    # base.py, contracts.py and manifests.py (pinned by the stage caches and the guards) are as they were
-    for name in ("base.py", "contracts.py", "manifests.py"):
-        assert f"src/mlops_factory/contracts/{name}" not in changed
+    # contracts.py (the v1 contract models, pinned by the stage caches and the guards) is as it was;
+    # base.py and manifests.py changed in V16 only to take both namings in records (their exported schemas
+    # did not move: every `contracts/schemas/v1/*.schema.json` is in `names` above and equals the base commit)
+    assert "src/mlops_factory/contracts/contracts.py" not in changed
+    assert [
+        n for n in changed if n.startswith("contracts/") and n != PINS
+    ] == []  # no v1 file, schema or policy moved
 
 
-def test_s1_the_accepted_changes_table_only_gained_entries_and_the_registry_digest_moved() -> None:
+def test_s1_the_accepted_changes_table_keeps_every_entry_of_v15_under_its_path_or_its_renamed_path() -> None:
+    """V16 renamed `cases/<case>` to `cases/<case>_demo` and changed the registry again: an entry of the table
+    of V15 is still there (at its path or at the renamed path) with the digest of today's bytes."""
     now = {e["path"]: e for e in yaml.safe_load((DEMO_ROOT / PINS).read_text(encoding="utf-8"))["changes"]}
     base = {e["path"]: e for e in yaml.safe_load(_git("show", f"{BASE_COMMIT}:{PINS}").decode())["changes"]}
-    assert base and set(base) <= set(now)
-    moved = sorted(p for p in base if now[p] != base[p])
-    assert moved == ["src/mlops_factory/contracts/registry.py"], moved  # its bytes changed by this task
-    assert now["src/mlops_factory/contracts/registry.py"]["task"] == "V15"
-    registry = ROOT / "src/mlops_factory/contracts/registry.py"
-    assert (
-        now["src/mlops_factory/contracts/registry.py"]["sha256"]
-        == hashlib.sha256(registry.read_bytes()).hexdigest()
-    )
+    assert base
+    for path in base:
+        renamed = re.sub(
+            r"/cases/(anomaly|fraud|forecast|recommendation|vision|nlp)/", r"/cases/\1_demo/", path
+        )
+        assert renamed in now, path
+        assert now[renamed]["sha256"] == hashlib.sha256((ROOT / renamed).read_bytes()).hexdigest(), renamed
+    registry = "src/mlops_factory/contracts/registry.py"
+    assert now[registry]["sha256"] == hashlib.sha256((ROOT / registry).read_bytes()).hexdigest()
 
 
 def test_s1_the_v1_digest_list_still_verifies_and_lists_no_new_file() -> None:
@@ -372,8 +387,9 @@ def test_s1_the_v1_digest_list_still_verifies_and_lists_no_new_file() -> None:
 def test_s1_the_v1_enumeration_is_unchanged_and_still_equals_the_active_ids() -> None:
     assert get_args(CaseId) == OLD
     assert CASES == OLD
-    assert caseids.ACTIVE_NAMING == "legacy"  # V16 flips it, with the pieces named in caseids.py
-    assert tuple(CASES) == caseids.active_case_ids()
+    assert caseids.ACTIVE_NAMING == "demo"  # V16 flipped it, with the pieces named in caseids.py
+    assert tuple(CASES) == caseids.active_case_ids(naming="legacy")  # the v1 enumeration is the old naming
+    assert caseids.active_case_ids() == dc.DEMO_CASES  # the ids in use are the demo versions' ids
     for model in OLD_MODEL.values():
         assert "case" in model.model_fields
 
@@ -468,17 +484,25 @@ def test_s1_an_old_id_in_a_grant_scope_is_refused_with_the_new_id() -> None:
     assert parse_document(other)
 
 
-def test_s1_existing_readers_do_not_read_the_new_versions() -> None:
+def test_s1_the_readers_of_the_old_models_read_the_demo_version_of_the_same_contract_only() -> None:
+    """V16: `expect=EvaluationContract` means "the evaluation contract of a case", whatever its id's naming;
+    the experiment reader reads the four versions; another contract is still refused."""
     v3 = _doc_of("fraud_demo", "experiment.yaml")
     v4 = _doc_of("fraud_demo", "experiment.v2.yaml")
-    for doc in (v3, v4):
-        with pytest.raises(DocumentError, match="unknown schema_version for this reader"):
-            parse_experiment_contract(doc)
-    # a reader that names its model refuses a document of another version, even when the ids are the same
+    assert isinstance(parse_experiment_contract(v3), dc.ExperimentContractV3)
+    assert isinstance(parse_experiment_contract(v4), dc.ExperimentContractV4)
+    assert isinstance(parse_experiment_contract(_doc_of("fraud", "experiment.yaml")), ExperimentContract)
+    # a reader that names its model reads that contract in either naming, and no other document
     for file, expect in (("evaluation.yaml", EvaluationContract), ("business.yaml", BusinessContract)):
+        assert isinstance(
+            load_document(DEMO_ROOT / "contracts/cases/fraud_demo" / file, expect=expect), expect
+        )
+        assert isinstance(load_document(ROOT / "contracts/cases/fraud" / file, expect=expect), expect)
+        other = BusinessContract if expect is EvaluationContract else EvaluationContract
         with pytest.raises(DocumentError, match="expected"):
-            load_document(DEMO_ROOT / "contracts/cases/fraud_demo" / file, expect=expect)
-        load_document(ROOT / "contracts/cases/fraud" / file, expect=expect)
+            load_document(DEMO_ROOT / "contracts/cases/fraud_demo" / file, expect=other)
+    with pytest.raises(DocumentError, match="expected"):  # experiment v3 is not experiment v2's successor
+        load_document(DEMO_ROOT / "contracts/cases/fraud_demo/experiment.yaml", expect=ExperimentContractV2)
     doc = load_document(
         DEMO_ROOT / "contracts/cases/fraud_demo/evaluation.yaml", expect=dc.EvaluationContractV2
     )
@@ -607,12 +631,15 @@ def _candidate(case: str) -> dict[str, Any]:
 
 def test_s2_old_candidates_read_and_map_to_the_new_case() -> None:
     for old in OLD:
-        doc = parse_candidate(_candidate(old))  # v1 stays closed to the old ids and reads them
+        doc = parse_candidate(_candidate(old))  # a record written before the switch reads as it was
         assert doc.case == old
         assert dc.record_case(doc.case) == f"{old}_demo"
         assert caseids.holdout_case(doc.case) == old
+        assert (
+            parse_candidate(_candidate(f"{old}_demo")).case == f"{old}_demo"
+        )  # a record written since (V16)
         with pytest.raises(DocumentError, match="case"):
-            parse_candidate(_candidate(f"{old}_demo"))  # a demo id is not a v1 case
+            parse_candidate(_candidate(f"{old}_extra"))  # no other id
     v1 = _candidate("fraud")
     assert (
         parse_candidate_any(v1).content_digest() == parse_candidate(v1).content_digest()
@@ -708,17 +735,17 @@ def test_s2_record_case_maps_both_names_and_refuses_the_rest() -> None:
             dc.record_case(hostile)
 
 
-def test_s2_an_old_id_as_new_input_is_refused_with_the_new_id_only_after_the_flip() -> None:
-    # today (legacy naming): old ids are the active ids, the demo ids are not in use yet. Nothing changes.
+def test_s2_an_old_id_as_new_input_is_refused_with_the_new_id_after_the_flip() -> None:
+    # V16 flipped the naming: the old id is reserved for reading records, with a hint naming the new id
     for old, new in zip(OLD, NEW, strict=True):
-        assert caseids.parse_input(old) == old
-        with pytest.raises(caseids.CaseIdError, match="not in use yet"):
-            caseids.parse_input(new)
-        # after the flip: the old id is reserved for reading records, with a hint naming the new id
         with pytest.raises(caseids.CaseIdError, match=new):
-            caseids.parse_input(old, naming="demo")
-        assert caseids.parse_input(new, naming="demo") == new
-    assert caseids.ACTIVE_NAMING == "legacy"
+            caseids.parse_input(old)
+        assert caseids.parse_input(new) == new
+        # the old naming, asked for explicitly, is what it was
+        assert caseids.parse_input(old, naming="legacy") == old
+        with pytest.raises(caseids.CaseIdError, match="not in use yet"):
+            caseids.parse_input(new, naming="legacy")
+    assert caseids.ACTIVE_NAMING == "demo"
 
 
 # ----- importing the registry must not load the new module (the stage processes import it)

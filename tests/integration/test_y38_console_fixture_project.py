@@ -126,15 +126,15 @@ def test_quick_and_tracking_hold_the_planted_runs(visit: Visit) -> None:
     kinds = {e["experiment_id"]: (e["kind"], e["case"], e["quick_run"]) for e in experiments}
     assert kinds == {
         "0": ("default", None, None),
-        "1": ("case", "anomaly", None),
+        "1": ("case", "anomaly_demo", None),
         "2": ("quick", None, visit.project.quick_run),
         "3": ("other", None, None),
     }
     models = read(visit, "/api/tracking/models")["items"]
     versions = {
-        m["model_name"]: [v["version"] for v in m["versions"]] for m in models if m["case"] == "anomaly"
+        m["model_name"]: [v["version"] for v in m["versions"]] for m in models if m["case"] == "anomaly_demo"
     }
-    assert versions == {"anomaly-iforest": [1], "anomaly-robust-distance": [1]}
+    assert versions == {"anomaly_demo-iforest": [1], "anomaly_demo-robust-distance": [1]}
     recent = read(visit, "/api/activity/recent")
     assert recent["recent_quick"]["value"] == 1  # the one run made yesterday; the others are older
     assert recent["tracking_experiments"]["value"] == len(experiments)
@@ -160,7 +160,7 @@ def test_evaluations_hold_an_inconclusive_a_refused_report_and_a_refused_intake(
 def test_development_search_data_and_inference_hold_records(visit: Visit) -> None:
     released = visit.project.release_candidate
     loops = {i["loop_id"]: i["case"] for i in read(visit, "/api/development")["items"]}
-    assert loops == {visit.data.loop: "anomaly", SEARCH_LOOP: "forecast"}
+    assert loops == {visit.data.loop: "anomaly_demo", SEARCH_LOOP: "forecast_demo"}
     [search] = read(visit, "/api/tuning")["items"]
     assert (search["loop_id"], search["searched"], search["trial_count"]["value"]) == (SEARCH_LOOP, True, 2)
     manifests = {
@@ -170,8 +170,8 @@ def test_development_search_data_and_inference_hold_records(visit: Visit) -> Non
     # the one planted as JSON is read, the one planted as broken is refused; the case's own two are read
     assert manifests == {
         "ai4i2020": ("read", None),
-        "anomaly-labels-review": ("read", None),
-        "anomaly-split": ("read", None),
+        "anomaly_demo-labels-review": ("read", None),
+        "anomaly_demo-split": ("read", None),
         "sms-spam": ("refused", "invalid_json"),
     }
     cards = {
@@ -185,7 +185,7 @@ def test_development_search_data_and_inference_hold_records(visit: Visit) -> Non
     steps = {
         (run["run_kind"], run["profile"], step["step"]): step["step_state"]
         for run in case_runs["items"]
-        if run["case"] == "anomaly"
+        if run["case"] == "anomaly_demo"
         for step in run["steps"]
     }
     assert steps[("case_run", "lite", "setup")] == "done"
@@ -295,7 +295,7 @@ def test_nothing_the_browser_rendered_or_saw_and_no_process_output_holds_a_canar
         ("/quick", visit.data.quick_hostile),
         ("/evaluations", visit.data.inconclusive_report[:19]),
         ("/development", visit.data.loop),
-        ("/data", "anomaly-labels-review"),
+        ("/data", "anomaly_demo-labels-review"),
         ("/inference", visit.project.release_candidate[:19]),
         ("/async-jobs", visit.data.async_job),
         ("/activity", visit.data.loop),

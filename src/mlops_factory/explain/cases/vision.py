@@ -49,13 +49,13 @@ from mlops_factory.explain.units import UnitError, full
 from mlops_factory.interfaces.cases import VISION_CLASSES, VISION_MAX_PNG_BYTES, VISION_SIZE
 from mlops_factory.paths import FactoryPaths
 
-CASE = caseids.active("vision")
+CASE = caseids.active("vision_demo")
 UNIT_SET = "vision-patches/1"
 PATCH = 4
 GRID = VISION_SIZE // PATCH
 UNITS: tuple[str, ...] = tuple(f"patch_r{r}_c{c}" for r in range(GRID) for c in range(GRID))
 SCORE_FIELDS: tuple[str, ...] = tuple(f"score_{k}" for k in range(VISION_CLASSES))
-DEV_FILE = "data/splits/vision/dev.npz"
+DEV_FILE = "data/splits/vision_demo/dev.npz"
 _SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _RAW = VISION_SIZE * (VISION_SIZE + 1)
 _CACHE = 4096

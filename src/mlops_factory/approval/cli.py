@@ -64,7 +64,7 @@ def _desk(paths: FactoryPaths, tracking_uri: str | None = None) -> PermitDesk:
     from .tokens import load_token_hashes
 
     if tracking_uri is None:
-        from mlops_factory.cases.anomaly.pipeline import open_tracking
+        from mlops_factory.cases.anomaly_demo.pipeline import open_tracking
 
         tracking = open_tracking(paths.root)
     else:

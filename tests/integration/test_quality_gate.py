@@ -30,7 +30,7 @@ from mlops_factory.interfaces.evaluation import GateResult
 from mlops_factory.paths import FactoryPaths
 
 ROOT = Path(__file__).resolve().parents[2]
-CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+CASES = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 DECISIONS = (
     "improved:",
     "regressed:",
@@ -52,9 +52,9 @@ def _contract(case: str) -> EvaluationContract:
 def _pending(case: str) -> EvaluationContract:
     """A real contract with every threshold still Unknown: anomaly's preserved v1 (v2 decided its
     thresholds on 2026-11-15), the committed contract for the other cases."""
-    if case != "anomaly":
+    if case != "anomaly_demo":
         return _contract(case)
-    path = ROOT / "contracts" / "cases" / "anomaly" / "history" / "evaluation.v1.yaml"
+    path = ROOT / "contracts" / "cases" / "anomaly_demo" / "history" / "evaluation.v1.yaml"
     doc = load_document(path, expect=EvaluationContract)
     assert isinstance(doc, EvaluationContract) and doc.version == 1
     return doc
@@ -71,7 +71,8 @@ def _decided(
     resamples: int = 200,
 ) -> EvaluationContract:
     """The real contract with the given thresholds decided (None keeps the field Unknown)."""
-    doc: dict[str, Any] = _pending(case).model_dump(mode="json")
+    base = _pending(case)
+    doc: dict[str, Any] = base.model_dump(mode="json")
     if floor is not None:
         doc["absolute_floor"] = floor
     if improvement is not None:
@@ -84,7 +85,9 @@ def _decided(
         for s in doc["slices"]:
             s["non_inferiority_margin"] = slice_margin
     doc["ci"]["resamples"] = resamples
-    return EvaluationContract.model_validate(doc)
+    return type(base).model_validate(
+        doc
+    )  # the version of the case's own contract (V16: the demo cases read v2)
 
 
 def _anomaly(seed: int = 0, h_positives: int = 60) -> dict[str, Any]:
@@ -123,7 +126,7 @@ def _codes(result: GateResult) -> list[str]:
 
 
 def test_gate_improvement_regression_and_no_change() -> None:
-    contract = _decided("anomaly", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05)
+    contract = _decided("anomaly_demo", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05)
     d = _anomaly()
     params = {"recall_at_alert_rate": {"alert_rate": 0.15}}
 
@@ -160,7 +163,9 @@ def test_gate_improvement_regression_and_no_change() -> None:
 
     # minimize metric with time blocks: lower MAE is better and gives a positive delta
     f = _forecast()
-    fc = _decided("forecast", improvement=1.0, margin=1.0, slice_margin=2.0, keep_slices=("night", "daytime"))
+    fc = _decided(
+        "forecast_demo", improvement=1.0, margin=1.0, slice_margin=2.0, keep_slices=("night", "daytime")
+    )
     good = evaluate_gate(fc, GateInputs(f["y"], f["good"], f["base"], slices=f["slices"], blocks=f["day"]))
     bad = evaluate_gate(fc, GateInputs(f["y"], f["bad"], f["base"], slices=f["slices"], blocks=f["day"]))
     assert good.verdict == "pass" and good.comparisons[0].delta.value > 0  # type: ignore[operator]
@@ -169,7 +174,7 @@ def test_gate_improvement_regression_and_no_change() -> None:
 
 
 def test_gate_inconclusive_conditions() -> None:
-    contract = _decided("anomaly", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05)
+    contract = _decided("anomaly_demo", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05)
     d = _anomaly()
     full = GateInputs(d["y"], d["good"], d["base"], slices=d["slices"])
     assert evaluate_gate(contract, full).verdict == "pass"  # the reference case passes
@@ -204,7 +209,9 @@ def test_gate_inconclusive_conditions() -> None:
     assert "evidence_missing: slice 'type_m' mask not provided" in r.reasons
 
     # cluster bootstrap without cluster ids (fraud: customer_id)
-    fraud = _decided("fraud", floor=0.1, improvement=0.01, margin=0.01, slice_margin=0.05, keep_slices=())
+    fraud = _decided(
+        "fraud_demo", floor=0.1, improvement=0.01, margin=0.01, slice_margin=0.05, keep_slices=()
+    )
     r = evaluate_gate(fraud, GateInputs(d["y"], d["good"], d["base"]))
     assert r.verdict == "inconclusive"
     assert any(x.startswith("evidence_missing: cluster_bootstrap needs cluster ids") for x in r.reasons)
@@ -212,7 +219,7 @@ def test_gate_inconclusive_conditions() -> None:
 
     # time blocks below min_samples.time_blocks (30) for forecast
     f = _forecast(days=20)
-    fc = _decided("forecast", floor=40.0, keep_slices=())
+    fc = _decided("forecast_demo", floor=40.0, keep_slices=())
     r = evaluate_gate(fc, GateInputs(f["y"], f["base"], blocks=f["day"]))
     assert (
         r.verdict == "inconclusive"
@@ -220,7 +227,7 @@ def test_gate_inconclusive_conditions() -> None:
     )
 
     # multiclass: class 9 never occurs in the labels
-    vision = _decided("vision", floor=0.5, keep_slices=())
+    vision = _decided("vision_demo", floor=0.5, keep_slices=())
     labels = np.repeat(np.arange(9), 60)
     r = evaluate_gate(
         vision, GateInputs(labels, labels.copy()), metric_params={"macro_f1": {"n_classes": 10}}
@@ -234,15 +241,15 @@ def test_initial_baseline_floor_is_separate_from_comparison() -> None:
     assert 0.3 < ap_base < 0.6
 
     # floor decided, margins still pending: the initial baseline is decided on the floor alone
-    floor_only = _decided("anomaly", floor=0.2)
+    floor_only = _decided("anomaly_demo", floor=0.2)
     first = evaluate_gate(floor_only, GateInputs(d["y"], d["base"]))
     assert first.verdict == "pass" and "floor_met" in _codes(first)
     ref = first.comparisons[0]
     assert ref.baseline.method == "absolute_floor" and ref.baseline.value == 0.2
     assert ref.delta.value == pytest.approx(ap_base - 0.2)
     assert first.slices == {}  # slice margins are non-inferiority margins: not used for a first model
-    assert evaluate_gate(_decided("anomaly", floor=0.8), GateInputs(d["y"], d["base"])).verdict == "fail"
-    straddle = evaluate_gate(_decided("anomaly", floor=float(ap_base)), GateInputs(d["y"], d["base"]))
+    assert evaluate_gate(_decided("anomaly_demo", floor=0.8), GateInputs(d["y"], d["base"])).verdict == "fail"
+    straddle = evaluate_gate(_decided("anomaly_demo", floor=float(ap_base)), GateInputs(d["y"], d["base"]))
     assert straddle.verdict == "inconclusive" and "floor_uncertain" in _codes(straddle)
     # ...but the same contract cannot decide an update (its comparison thresholds are pending)
     upd = evaluate_gate(floor_only, GateInputs(d["y"], d["good"], d["base"], slices=d["slices"]))
@@ -250,7 +257,7 @@ def test_initial_baseline_floor_is_separate_from_comparison() -> None:
     assert any(r.startswith("threshold_pending: min_improvement") for r in upd.reasons)
 
     # margins decided, floor pending: updates are decided by comparison, a first model is not
-    compare_only = _decided("anomaly", improvement=0.02, margin=0.02, slice_margin=0.05)
+    compare_only = _decided("anomaly_demo", improvement=0.02, margin=0.02, slice_margin=0.05)
     assert (
         evaluate_gate(compare_only, GateInputs(d["y"], d["good"], d["base"], slices=d["slices"])).verdict
         == "pass"
@@ -261,7 +268,7 @@ def test_initial_baseline_floor_is_separate_from_comparison() -> None:
     )
 
     # clearing the floor does not stand in for the comparison: above the floor, worse than current
-    both = _decided("anomaly", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05)
+    both = _decided("anomaly_demo", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05)
     assert evaluate_gate(both, GateInputs(d["y"], d["base"])).verdict == "pass"
     assert evaluate_gate(both, GateInputs(d["y"], d["base"], d["good"], slices=d["slices"])).verdict == "fail"
 
@@ -269,29 +276,29 @@ def test_initial_baseline_floor_is_separate_from_comparison() -> None:
     f = _forecast()
     assert (
         evaluate_gate(
-            _decided("forecast", floor=30.0), GateInputs(f["y"], f["base"], blocks=f["day"])
+            _decided("forecast_demo", floor=30.0), GateInputs(f["y"], f["base"], blocks=f["day"])
         ).verdict
         == "pass"
     )
     assert (
         evaluate_gate(
-            _decided("forecast", floor=10.0), GateInputs(f["y"], f["base"], blocks=f["day"])
+            _decided("forecast_demo", floor=10.0), GateInputs(f["y"], f["base"], blocks=f["day"])
         ).verdict
         == "fail"
     )
 
 
 def test_threshold_proposal_uses_dev_only(tmp_path: Path) -> None:
-    contract = _decided("anomaly")  # thresholds still pending (fewer resamples to stay fast)
-    assert contract.absolute_floor == _pending("anomaly").absolute_floor
+    contract = _decided("anomaly_demo")  # thresholds still pending (fewer resamples to stay fast)
+    assert contract.absolute_floor == _pending("anomaly_demo").absolute_floor
     d = _anomaly(h_positives=5)
     kw: dict[str, Any] = {"slices": d["slices"]}
 
-    operator = tmp_path / ".factory" / "operator" / "acceptance" / "anomaly"
+    operator = tmp_path / ".factory" / "operator" / "acceptance" / "anomaly_demo"
     operator.mkdir(parents=True)
     acc_file = operator / "acceptance.parquet"
     pd.DataFrame({"row_id": ["a", "b"], "score": [0.1, 0.9]}).to_parquet(acc_file)
-    dev_dir = tmp_path / ".factory" / "work" / "anomaly" / "predictions" / "baseline"
+    dev_dir = tmp_path / ".factory" / "work" / "anomaly_demo" / "predictions" / "baseline"
     dev_dir.mkdir(parents=True)
     disguised = dev_dir / "dev.parquet"
     disguised.symlink_to(acc_file)
@@ -318,7 +325,7 @@ def test_threshold_proposal_uses_dev_only(tmp_path: Path) -> None:
         propose_thresholds(contract, d["y"], d["base"], split="dev", source=None, **kw)
 
     # dev baseline -> a draft; the contract file is not touched
-    contract_file = ROOT / "contracts" / "cases" / "anomaly" / "evaluation.yaml"
+    contract_file = ROOT / "contracts" / "cases" / "anomaly_demo" / "evaluation.yaml"
     before = contract_file.read_bytes()
     proposal = propose_thresholds(contract, d["y"], d["base"], split="dev", source=disguised, **kw)
     ap_base = average_precision_score(d["y"], d["base"])
@@ -332,7 +339,7 @@ def test_threshold_proposal_uses_dev_only(tmp_path: Path) -> None:
     assert again == proposal  # deterministic
 
     path = write_threshold_draft(proposal, FactoryPaths(tmp_path))
-    assert path.is_relative_to(tmp_path / ".factory" / "reports" / "evaluation" / "anomaly")
+    assert path.is_relative_to(tmp_path / ".factory" / "reports" / "evaluation" / "anomaly_demo")
     doc = json.loads(path.read_text())
     assert doc["status"] == "draft" and doc["requires_confirmation_by"] == "evaluation_owner"
     assert doc["source_split"] == "dev" and doc["evaluation_contract"] == contract.content_digest()
@@ -342,7 +349,7 @@ def test_threshold_proposal_uses_dev_only(tmp_path: Path) -> None:
 
     # once the evaluation_owner adopts the draft, the gate can decide with it
     adopted = _decided(
-        "anomaly",
+        "anomaly_demo",
         floor=proposal.absolute_floor,
         improvement=proposal.min_improvement,
         margin=proposal.non_inferiority_margin,
@@ -366,16 +373,16 @@ def test_threshold_proposal_uses_dev_only(tmp_path: Path) -> None:
 def _tiny(case: str) -> tuple[GateInputs, GateInputs, dict[str, dict[str, float]]]:
     """(initial, update, params) with a perfect candidate, so only pending thresholds can block."""
     rng = np.random.default_rng(1)
-    if case in ("anomaly", "fraud", "nlp"):
+    if case in ("anomaly_demo", "fraud_demo", "nlp_demo"):
         y = np.r_[np.ones(60), np.zeros(60)].astype(int)
         cand, base = y + 0.01 * rng.random(120), rng.random(120)
         clusters = np.arange(120) // 2
         return GateInputs(y, cand, clusters=clusters), GateInputs(y, cand, base, clusters=clusters), {}
-    if case == "forecast":
+    if case == "forecast_demo":
         y = rng.normal(100, 10, size=24 * 35)
         day = np.repeat(np.arange(35), 24)
         return GateInputs(y, y.copy(), blocks=day), GateInputs(y, y.copy(), y + 20, blocks=day), {}
-    if case == "vision":
+    if case == "vision_demo":
         y = np.repeat(np.arange(10), 60)
         params = {"macro_f1": {"n_classes": 10.0}}
         return GateInputs(y, y.copy()), GateInputs(y, y.copy(), (y + 1) % 10), params
@@ -388,7 +395,7 @@ def _tiny(case: str) -> tuple[GateInputs, GateInputs, dict[str, dict[str, float]
 
 # anomaly's thresholds were decided by the evaluation_owner in contract v2 (2026-11-15); the other
 # committed contracts are still pending.
-PENDING_CASES = tuple(c for c in CASES if c != "anomaly")
+PENDING_CASES = tuple(c for c in CASES if c != "anomaly_demo")
 
 
 @pytest.mark.parametrize("case", PENDING_CASES)
@@ -421,11 +428,11 @@ def test_pending_thresholds_make_the_gate_inconclusive(case: str) -> None:
 
 def test_decided_anomaly_contract_v2_makes_decisions() -> None:
     """The committed anomaly v2 contract decides; its report-only slices never block (G01 integration)."""
-    contract = _contract("anomaly")
+    contract = _contract("anomaly_demo")
     assert contract.version == 2 and contract.absolute_floor == 0.05
     assert contract.min_improvement == contract.non_inferiority_margin == 0.037
     assert all(not s.required for s in contract.slices)
-    initial, update, params = _tiny("anomaly")
+    initial, update, params = _tiny("anomaly_demo")
     n = len(initial.y_true)
     slices = {
         "type_l": np.arange(n) % 3 == 0,
@@ -447,13 +454,13 @@ def test_decided_anomaly_contract_v2_makes_decisions() -> None:
 
 def test_one_pending_slice_margin_blocks_only_updates() -> None:
     d = _anomaly()
-    doc = _decided("anomaly", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05).model_dump(
+    doc = _decided("anomaly_demo", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05).model_dump(
         mode="json"
     )
-    doc["slices"][2]["non_inferiority_margin"] = _pending("anomaly").model_dump(mode="json")["slices"][2][
-        "non_inferiority_margin"
-    ]
-    contract = EvaluationContract.model_validate(doc)
+    doc["slices"][2]["non_inferiority_margin"] = _pending("anomaly_demo").model_dump(mode="json")["slices"][
+        2
+    ]["non_inferiority_margin"]
+    contract = type(_pending("anomaly_demo")).model_validate(doc)
     upd = evaluate_gate(contract, GateInputs(d["y"], d["good"], d["base"], slices=d["slices"]))
     assert upd.verdict == "inconclusive"
     assert [r for r in upd.reasons if r.startswith("threshold_pending:")] == [
@@ -467,7 +474,7 @@ def test_one_pending_slice_margin_blocks_only_updates() -> None:
 
 
 def test_multiclass_gate_needs_n_classes_and_finite_predictions() -> None:
-    vision = _decided("vision", floor=0.9, keep_slices=())
+    vision = _decided("vision_demo", floor=0.9, keep_slices=())
     labels = np.repeat(np.arange(9), 60)  # class 9 absent
     r = evaluate_gate(vision, GateInputs(labels, labels.copy()))  # no n_classes: not inferred
     assert r.verdict == "inconclusive"
@@ -481,7 +488,7 @@ def test_multiclass_gate_needs_n_classes_and_finite_predictions() -> None:
     first = evaluate_gate(vision, GateInputs(y, nan_pred), metric_params=params)
     assert first.verdict == "inconclusive"
     assert any(x.startswith("metric_undefined: macro_f1") for x in first.reasons)
-    update = _decided("vision", improvement=0.0, margin=0.01, slice_margin=0.01)
+    update = _decided("vision_demo", improvement=0.0, margin=0.01, slice_margin=0.01)
     masks = {f"class_{k}": y == k for k in range(10)}
     base = np.where(np.arange(len(y)) % 10 == 0, (y + 1) % 10, y)  # 90% correct
     upd = evaluate_gate(update, GateInputs(y, nan_pred, base, slices=masks), metric_params=params)
@@ -494,15 +501,15 @@ def test_multiclass_gate_needs_n_classes_and_finite_predictions() -> None:
 
 def test_contract_ci_max_width_and_slice_min_samples() -> None:
     d = _anomaly()
-    base_doc = _decided("anomaly", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05).model_dump(
-        mode="json"
-    )
-    pending = _pending("anomaly").model_dump(mode="json")["min_improvement"]
+    base_doc = _decided(
+        "anomaly_demo", floor=0.2, improvement=0.02, margin=0.02, slice_margin=0.05
+    ).model_dump(mode="json")
+    pending = _pending("anomaly_demo").model_dump(mode="json")["min_improvement"]
 
     def variant(edit: Any) -> EvaluationContract:
         doc = copy.deepcopy(base_doc)
         edit(doc)
-        return EvaluationContract.model_validate(doc)
+        return type(_pending("anomaly_demo")).model_validate(doc)
 
     full = GateInputs(d["y"], d["good"], d["base"], slices=d["slices"])
     narrow = variant(lambda doc: doc["ci"].update(max_width=0.01))
@@ -531,13 +538,13 @@ def test_contract_ci_max_width_and_slice_min_samples() -> None:
 
 
 def test_dev_source_check_catches_links_names_and_foreign_rows(tmp_path: Path) -> None:
-    contract = _decided("anomaly")
+    contract = _decided("anomaly_demo")
     d = _anomaly()
-    operator = tmp_path / ".factory" / "operator" / "acceptance" / "anomaly"
+    operator = tmp_path / ".factory" / "operator" / "acceptance" / "anomaly_demo"
     operator.mkdir(parents=True)
     acc = operator / "acceptance.parquet"
     pd.DataFrame({"row_id": ["a1", "a2"], "score": [0.1, 0.9]}).to_parquet(acc)
-    work = tmp_path / ".factory" / "work" / "anomaly" / "predictions" / "baseline"
+    work = tmp_path / ".factory" / "work" / "anomaly_demo" / "predictions" / "baseline"
     work.mkdir(parents=True)
 
     # a hard link to acceptance data under a dev name (same inode)
@@ -576,7 +583,7 @@ def test_dev_source_check_catches_links_names_and_foreign_rows(tmp_path: Path) -
     with pytest.raises(ThresholdInputRefused):
         read_dev_predictions(dev, "binary", dev_row_ids={"d1", "d2"})
     assert len(read_dev_predictions(dev, "binary", dev_row_ids={"d1", "d2", "a1"})) == 3
-    assignment = tmp_path / ".factory" / "data" / "splits" / "anomaly" / "assignment.parquet"
+    assignment = tmp_path / ".factory" / "data" / "splits" / "anomaly_demo" / "assignment.parquet"
     assignment.parent.mkdir(parents=True)
     ids = np.array([f"r{i}" for i in range(len(d["y"]))])
     pd.DataFrame(
@@ -601,7 +608,7 @@ def test_threshold_draft_never_follows_a_symlink_into_contracts(tmp_path: Path) 
     dev = tmp_path / "dev" / "dev.parquet"
     dev.parent.mkdir()
     pd.DataFrame({"row_id": ["r1"], "score": [0.5]}).to_parquet(dev)
-    proposal = propose_thresholds(_decided("anomaly"), d["y"], d["base"], split="dev", source=dev)
+    proposal = propose_thresholds(_decided("anomaly_demo"), d["y"], d["base"], split="dev", source=dev)
 
     def project(name: str) -> Path:
         root = tmp_path / name
@@ -613,11 +620,11 @@ def test_threshold_draft_never_follows_a_symlink_into_contracts(tmp_path: Path) 
     (a / ".factory" / "reports").symlink_to(a / "contracts")
     b = project("b")  # .factory/reports/evaluation/anomaly -> contracts/
     (b / ".factory" / "reports" / "evaluation").mkdir(parents=True)
-    (b / ".factory" / "reports" / "evaluation" / "anomaly").symlink_to(b / "contracts")
+    (b / ".factory" / "reports" / "evaluation" / "anomaly_demo").symlink_to(b / "contracts")
     c = project("c")  # the draft file itself -> contracts/evaluation.yaml
-    (c / ".factory" / "reports" / "evaluation" / "anomaly").mkdir(parents=True)
+    (c / ".factory" / "reports" / "evaluation" / "anomaly_demo").mkdir(parents=True)
     (c / "contracts" / "evaluation.yaml").write_text("kept\n")
-    (c / ".factory" / "reports" / "evaluation" / "anomaly" / "threshold-proposal-v1.json").symlink_to(
+    (c / ".factory" / "reports" / "evaluation" / "anomaly_demo" / "threshold-proposal-v1.json").symlink_to(
         c / "contracts" / "evaluation.yaml"
     )
     for root in (a, b, c):
@@ -630,12 +637,14 @@ def test_threshold_draft_never_follows_a_symlink_into_contracts(tmp_path: Path) 
     written = write_threshold_draft(proposal, FactoryPaths(ok))
     assert (
         written
-        == (ok / ".factory" / "reports" / "evaluation" / "anomaly" / "threshold-proposal-v1.json").resolve()
+        == (
+            ok / ".factory" / "reports" / "evaluation" / "anomaly_demo" / "threshold-proposal-v1.json"
+        ).resolve()
     )
 
 
 def test_frozen_thresholds_are_passed_per_model() -> None:
-    contract = _decided("anomaly", improvement=0.02, margin=0.02, slice_margin=0.05)
+    contract = _decided("anomaly_demo", improvement=0.02, margin=0.02, slice_margin=0.05)
     d = _anomaly()
     inputs = GateInputs(d["y"], d["good"], d["base"], slices=d["slices"])
     common = {"recall_at_alert_rate": {"alert_rate": 0.15}}

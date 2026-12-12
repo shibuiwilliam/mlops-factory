@@ -113,7 +113,7 @@ def test_a_task_that_may_touch_agent_files_cannot_run_in_the_loop(tmp_path: Path
 
 
 def test_an_unrelated_task_still_runs_in_the_loop(tmp_path: Path) -> None:
-    assert protected.protected_overlap(tmp_path, ["src/mlops_factory/cases/anomaly/features.py"]) == []
+    assert protected.protected_overlap(tmp_path, ["src/mlops_factory/cases/anomaly_demo/features.py"]) == []
 
 
 # ------------------------------------------------------------------ parallel implementers

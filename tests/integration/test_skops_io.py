@@ -21,7 +21,7 @@ HELPER = _LISTS.format(prelude="from mlops_factory.skops_io import skops_io; sko
 PLAIN = _LISTS.format(prelude="import skops.io")
 AFTER = """
 import importlib.util, sys
-import mlops_factory.cases.anomaly.predictor  # the anomaly serving path
+import mlops_factory.cases.anomaly_demo.predictor  # the anomaly serving path
 print("torch" in sys.modules, importlib.util.find_spec("torch") is not None)
 """
 

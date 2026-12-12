@@ -118,7 +118,7 @@ def workflow(paths: FactoryPaths, wid: str, ts: str, *, end: str | None = "succe
 
 def loop(paths: FactoryPaths, request: str, ts: str, *, tuning: Any = None, state: str | None = None) -> str:
     lid = f"exploop-{request}-1"
-    detail: dict[str, Any] = {"request": request, "case": "forecast", "generation": 1, "note": CANARY}
+    detail: dict[str, Any] = {"request": request, "case": "forecast_demo", "generation": 1, "note": CANARY}
     if tuning is not None:
         detail["tuning"] = tuning
     event(paths, "experiment_loop", lid, "created", ts, detail)
@@ -135,7 +135,7 @@ def batch(paths: FactoryPaths, digit: str, created: Any, state: str = "completed
         " updated_at)"
         " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         "bj-" + digit * 64,
-        "fraud",
+        "fraud_demo",
         D,
         None,
         CANARY,
@@ -170,7 +170,7 @@ def ledger_job(
         " failure_class, result_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         job,
         operation,
-        "nlp",
+        "nlp_demo",
         state,
         f"final:nlp:lite:{step}#{int(job[-2:], 16)}",
         json.dumps({"argv": [CANARY]}),
@@ -199,7 +199,7 @@ def intake(
         ident,
         D,
         f"{D}{n}",
-        "anomaly",
+        "anomaly_demo",
         f"req-{CANARY}-{n}",
         D,
         n,
@@ -221,7 +221,7 @@ def async_jobs(paths: FactoryPaths, n: int = 1) -> list[str]:
     )
     out = [
         store.create(
-            owner=CANARY, case="vision", records=[{"text": CANARY}], client_key=f"k{i}"
+            owner=CANARY, case="vision_demo", records=[{"text": CANARY}], client_key=f"k{i}"
         ).record.job_id
         for i in range(n)
     ]
@@ -306,13 +306,13 @@ def test_s1_all_eight_kinds_are_one_series_newest_first_with_their_state_and_lin
     got = [(i["kind"], i["run_state"], i["link"], i["ref"], i["case"]) for i in answer["items"]]
     assert got == [
         # the loops, batch, job and intake rows are in 2027; the quick run's manifest says 2026
-        ("pipeline", "succeeded", "workflow", refs["pipeline"], "forecast"),
-        ("tuning", "frozen", "loop", refs["tuning"], "forecast"),
-        ("experiment_loop", "observing", "loop", refs["experiment_loop"], "forecast"),
-        ("batch", "completed", "job", refs["batch"], "fraud"),
-        ("async_job", "queued", "job", refs["async_job"], "vision"),
-        ("case_run", "succeeded", "job", refs["case_run"], "nlp"),
-        ("acceptance", "completed", "evaluation", REPORT, "anomaly"),
+        ("pipeline", "succeeded", "workflow", refs["pipeline"], "forecast_demo"),
+        ("tuning", "frozen", "loop", refs["tuning"], "forecast_demo"),
+        ("experiment_loop", "observing", "loop", refs["experiment_loop"], "forecast_demo"),
+        ("batch", "completed", "job", refs["batch"], "fraud_demo"),
+        ("async_job", "queued", "job", refs["async_job"], "vision_demo"),
+        ("case_run", "succeeded", "job", refs["case_run"], "nlp_demo"),
+        ("acceptance", "completed", "evaluation", REPORT, "anomaly_demo"),
         ("quick", "succeeded", "quick", QUICK, None),
     ]
     times = [datetime.fromisoformat(i["time"]) for i in answer["items"]]
@@ -331,13 +331,17 @@ def test_s1_a_real_experiment_loop_of_the_writer_is_listed_with_its_recorded_sea
 ) -> None:
     with Ledger(paths.control_db) as led:
         loop_store.create(
-            led, "req-real", actor="t", generation=1, detail={"case": "anomaly", "tuning": {"enabled": True}}
+            led,
+            "req-real",
+            actor="t",
+            generation=1,
+            detail={"case": "anomaly_demo", "tuning": {"enabled": True}},
         )
     (item,) = ask(paths)["items"]
     assert (item["kind"], item["run_state"], item["case"], item["search_established"]) == (
         "tuning",
         "observing",
-        "anomaly",
+        "anomaly_demo",
         True,
     )
 
@@ -411,7 +415,7 @@ def test_s1_the_pipeline_states_are_those_of_the_pipelines_screen(paths: Factory
     workflow(paths, WORKFLOW_2, "2027-01-01T00:00:00Z", end=None)
     workflow(paths, WORKFLOW, "2027-01-02T00:00:00Z", end="failed")
     ledger_job(paths, "job-" + "5e" * 8, "2027-01-03T00:00:00Z", state="running", operation="pipeline.stage")
-    sql(paths.control_db, "UPDATE jobs SET case_id = 'anomaly'")
+    sql(paths.control_db, "UPDATE jobs SET case_id = 'anomaly_demo'")
     mine = {i["ref"]: i["run_state"] for i in ask(paths)["items"]}
     screen = pipelines.pipelines(ReadModels(paths), PipelineQuery())
     assert screen.items is not None
@@ -420,7 +424,9 @@ def test_s1_the_pipeline_states_are_those_of_the_pipelines_screen(paths: Factory
 
 
 def run_events(paths: FactoryPaths, wid: str, run_id: str, ts: str, end: Any = "succeeded") -> None:
-    event(paths, "pipeline_workflow", wid, "workflow_started", ts, {"run_id": run_id, "case": "forecast"})
+    event(
+        paths, "pipeline_workflow", wid, "workflow_started", ts, {"run_id": run_id, "case": "forecast_demo"}
+    )
     if end is not None:
         event(paths, "pipeline_workflow", wid, "workflow_finished", ts, {"run_id": run_id, "state": end})
 
@@ -737,7 +743,7 @@ def test_s1_the_routes_are_global_get_only_and_fail_with_a_fixed_code(
     paths: FactoryPaths, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert ROUTE_CLASSES["/api/activity"] == ROUTE_CLASSES["/api/activity/recent"] == "global"
-    asked = client.get("/api/activity", params={"project": "fraud"}).json()
+    asked = client.get("/api/activity", params={"project": "fraud_demo"}).json()
     assert asked["scope"]["applied"] == "global"
     for params in ({"zzz": "1"}, {"limit": 101}, {"offset": -1}, {"kind": "batch"}):
         assert client.get("/api/activity", params=params).status_code == 422, params

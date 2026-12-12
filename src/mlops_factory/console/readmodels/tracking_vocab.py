@@ -28,7 +28,7 @@ from __future__ import annotations
 import math
 import re
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.quick.families import FAMILY_NAME_BODY, FAMILY_NAME_MAX
 
 from . import vocab

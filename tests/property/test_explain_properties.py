@@ -44,7 +44,7 @@ class FnPredictor:
         self.fn = fn
         self.batches: list[int] = []
         self._info = PredictorInfo(
-            case="anomaly",
+            case="anomaly_demo",
             candidate="sha256:" + "a" * 64,
             model_id="synthetic",
             model_version=1,

@@ -48,7 +48,7 @@ from mlops_factory.loops.experiment.proposers import ClaudeProposer, Determinist
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines.runner import case_params, render
 from mlops_factory.profiles import PROFILES
-from mlops_factory.testing import anomaly as ta
+from mlops_factory.testing import anomaly_demo as ta
 from mlops_factory.testing.kits import loops as testkit
 from mlops_factory.tuning.space import build_space
 from mlops_factory.tuning.study import (
@@ -63,7 +63,7 @@ from mlops_factory.tuning.study import (
 REPO = Path(__file__).resolve().parents[2]
 ROWS = 4000
 WEAK = {"n_estimators": 10, "max_samples": 16, "max_features": 0.1}
-BOUNDS = {t.path: (t.low, t.high) for t in scope.TUNABLES["anomaly"]}
+BOUNDS = {t.path: (t.low, t.high) for t in scope.TUNABLES["anomaly_demo"]}
 STOP = {"action": "stop", "reason": "nothing more worth a trial"}
 GIB = 1024**3
 
@@ -95,7 +95,7 @@ class Trainer:
         self.flat = flat
         self.script = script or {}
         self.calls: list[dict[str, Any]] = []
-        dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly" / "dev.parquet")
+        dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly_demo" / "dev.parquet")
         self.ids = dev["row_id"].astype(str).to_numpy()
         self.y = dev["Machine failure"].to_numpy(float)
 
@@ -180,14 +180,16 @@ def project(base_root: Path, tmp_path: Path, *, iforest: dict[str, Any] | None =
     dst = tmp_path / "proj"
     shutil.copytree(base_root, dst, symlinks=True)
     if iforest is not None:
-        p = case_params("anomaly")
+        p = case_params("anomaly_demo")
         p["train"]["iforest"] = dict(iforest)
-        render(dst, "anomaly", p)
+        render(dst, "anomaly_demo", p)
     return dst
 
 
 def search(root: Path, request: str, proposer: Any, runner: Any, **kw: Any) -> dict[str, Any]:
-    cfg = ExperimentConfig(**{"case": "anomaly", "request": request, "profile": "lite", "tuning": True, **kw})
+    cfg = ExperimentConfig(
+        **{"case": "anomaly_demo", "request": request, "profile": "lite", "tuning": True, **kw}
+    )
     return ExperimentLoop(root, cfg, proposer, runner=runner).run()
 
 
@@ -216,13 +218,13 @@ def study_records(root: Path, evs: list[dict[str, Any]], profile: str = "lite") 
 
 def reopen(root: Path, evs: list[dict[str, Any]], profile: str = "lite") -> TuningStudy:
     admitted = of(evs, "range_admitted")[-1]
-    d = REPO / "contracts" / "cases" / "anomaly"
-    exp = load_document(root / "contracts" / "cases" / "anomaly" / "experiment.v2.yaml")
+    d = REPO / "contracts" / "cases" / "anomaly_demo"
+    exp = load_document(root / "contracts" / "cases" / "anomaly_demo" / "experiment.v2.yaml")
     ev, data = load_document(d / "evaluation.yaml"), load_document(d / "data.yaml")
     assert isinstance(exp, ExperimentContractV2)
     assert isinstance(ev, EvaluationContract) and isinstance(data, DataContract)
     space = build_space(
-        "anomaly",
+        "anomaly_demo",
         "iforest",
         exp,
         forbidden_columns=data.forbidden_features,
@@ -245,7 +247,7 @@ def events_request(evs: list[dict[str, Any]]) -> str:
 
 
 def dev_truth(root: Path) -> tuple[np.ndarray, np.ndarray]:
-    dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly" / "dev.parquet")
+    dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly_demo" / "dev.parquet")
     dev = dev.assign(row_id=dev["row_id"].astype(str)).sort_values("row_id")
     return dev["row_id"].to_numpy(), dev["Machine failure"].to_numpy(float)
 
@@ -315,7 +317,7 @@ def test_each_point_comes_from_the_study_runs_as_a_trial_and_is_recorded_as_type
     for i, p in enumerate(pts):
         assert sorted(p) == sorted(BOUNDS)
         for path, v in p.items():
-            assert scope.tunables("anomaly")[path].problem(v) is None, (path, v)
+            assert scope.tunables("anomaly_demo")[path].problem(v) is None, (path, v)
         assert trainer.calls[i + 1]["params"] == {k.rsplit(".", 1)[1]: v for k, v in p.items()}
         assert of(evs, "trial_admitted")[i + 1]["tuning"]["trial_number"] == i
     # the typed records: the study's own records equal what the ledger kept, in the same JSON model
@@ -329,13 +331,13 @@ def test_each_point_comes_from_the_study_runs_as_a_trial_and_is_recorded_as_type
     for r, n in zip(recs, (1, 2, 3), strict=True):
         assert r.value == pytest.approx(independent_ap(root, results[n]["outputs"]), rel=1e-9)
         assert r.prediction_digest == results[n]["outputs"]["predictions"]["digest"]
-        assert r.split_digest == digest_file(paths.data / "splits" / "anomaly" / "dev.parquet")
+        assert r.split_digest == digest_file(paths.data / "splits" / "anomaly_demo" / "dev.parquet")
         assert r.objective_split == "dev_validation" and r.value_is_optimistic_after_selection is True
         assert (r.tuning.sampler, r.tuning.parallelism, r.tuning.direction) == ("tpe", 1, "maximize")
     # the sequence is a pure function of the contract seed and the told values: rebuilt from the records alone
     space_ranges = of(evs, "range_admitted")[0]["ranges"]
-    exp = load_document(root / "contracts" / "cases" / "anomaly" / "experiment.v2.yaml")
-    space = build_space("anomaly", "iforest", exp, narrowing=space_ranges, paths=list(space_ranges))  # type: ignore[arg-type]
+    exp = load_document(root / "contracts" / "cases" / "anomaly_demo" / "experiment.v2.yaml")
+    space = build_space("anomaly_demo", "iforest", exp, narrowing=space_ranges, paths=list(space_ranges))  # type: ignore[arg-type]
     assert reproduce_params(recs, space, cap=3)[:3] == pts
     # each trial is one workflow (the stand-in derives the id from the params, as the runner does)
     wf = [d["workflow"]["workflow_id"] for d in of(evs, "tuning_trial")]
@@ -351,7 +353,7 @@ def test_each_point_comes_from_the_study_runs_as_a_trial_and_is_recorded_as_type
         assert reservations(root, out["loop"])[f"{out['loop']}:t{n}:a1"]["state"] == "committed"
     # the study lives in the project's own SQLite under .factory/tuning; it holds no pickle, and the project
     # holds no pickle or joblib file for it
-    db = paths.factory / "tuning" / "anomaly.db"
+    db = paths.factory / "tuning" / "anomaly_demo.db"
     assert db.is_file() and pickle_free(db)
     assert not [
         p for p in (paths.factory / "tuning").rglob("*") if p.suffix in (".pkl", ".pickle", ".joblib")
@@ -408,7 +410,7 @@ def test_the_trial_cap_the_stagnation_limit_and_the_wall_clock_stop_the_search(
     # but never reserved, so the study records it cancelled (not run) and the loop stops on `budget`
     root = project(base, tmp_path / "c")
     with Ledger(FactoryPaths(root).control_db) as led:
-        led.create_request("req-wall", "anomaly", actor="operator")
+        led.create_request("req-wall", "anomaly_demo", actor="operator")
         Budget(led).set_limits(
             "request:req-wall",
             {"trials": 8, "wall_seconds": 45, "cpu_seconds": 7200, "llm_usd_estimated": 5},
@@ -582,7 +584,7 @@ def test_a_cancelled_loop_leaves_its_trial_open_and_resumes_it_or_cancels_it_in_
     out = search(root, "req-halt", DeterministicProposer(), trainer, profile="standard", max_trials=4)
     assert out["state"] == "stopped"
     set_stop(root, "0")
-    contract = root / "contracts" / "cases" / "anomaly" / "experiment.yaml"
+    contract = root / "contracts" / "cases" / "anomaly_demo" / "experiment.yaml"
     contract.write_text(contract.read_text() + "\n# edited while the loop was stopped\n")
     done = search(root, "req-halt", DeterministicProposer(), trainer, profile="standard", max_trials=4)
     assert done["state"] == "halted" and done["final"]["reason"] == "protected_changed"
@@ -658,7 +660,7 @@ def test_a_damaged_study_database_halts_the_search_before_any_trial_and_is_never
     base: Path, tmp_path: Path
 ) -> None:
     root = project(base, tmp_path, iforest=WEAK)
-    db = FactoryPaths(root).factory / "tuning" / "anomaly.db"
+    db = FactoryPaths(root).factory / "tuning" / "anomaly_demo.db"
     db.parent.mkdir(parents=True, exist_ok=True)
     garbage = b"\x80\x04 this is a pickle stream, not an SQLite database"
     db.write_bytes(garbage)
@@ -680,7 +682,7 @@ def test_a_damaged_study_database_halts_the_search_before_any_trial_and_is_never
 def _claude_range(ranges: dict[str, Any], params: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA,
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "model": "iforest",
         "observation": "aggregate dev metric of the incumbent",
         "change": "search the isolation forest",
@@ -723,7 +725,9 @@ def test_claude_and_deterministic_searches_share_one_study_machinery(base: Path,
     assert of(cl_evs, "claude_started")[0]["prompt_version"] == proposers.PROMPT_VERSION_SEARCH
     prompt = testkit.calls(shim)[0]["prompt"]
     assert "train.alert_rate_cap" not in prompt and "never pick a point" in prompt
-    products = pd.read_parquet(FactoryPaths(c_root).data / "splits" / "anomaly" / "dev.parquet")["Product ID"]
+    products = pd.read_parquet(FactoryPaths(c_root).data / "splits" / "anomaly_demo" / "dev.parquet")[
+        "Product ID"
+    ]
     assert not any(str(i) in prompt for i in products)  # aggregates only: no product ids, no rows
 
     # a narrower range proposed by Claude: every point is inside it, fixed params are kept, another study
@@ -796,7 +800,7 @@ def test_claude_ranges_outside_tunables_are_refused_and_no_trial_is_reserved(
 # -------------------- S3: one frozen candidate, no acceptance
 
 
-def _admit(led: Ledger, candidate: str, request: str, case: str = "anomaly") -> Any:
+def _admit(led: Ledger, candidate: str, request: str, case: str = "anomaly_demo") -> Any:
     return Intake(led).admit(
         candidate=candidate,
         evaluation_contract="sha256:" + "c" * 64,
@@ -815,7 +819,7 @@ def test_the_search_ends_at_one_frozen_candidate_and_the_acceptance_rules_still_
 ) -> None:
     root = project(base, tmp_path, iforest=WEAK)
     paths = FactoryPaths(root)
-    assert (paths.factory / "operator" / "acceptance" / "anomaly" / "acceptance.parquet").is_file()
+    assert (paths.factory / "operator" / "acceptance" / "anomaly_demo" / "acceptance.parquet").is_file()
     read: list[str] = []
     real = pd.read_parquet
 
@@ -856,7 +860,7 @@ def test_the_search_ends_at_one_frozen_candidate_and_the_acceptance_rules_still_
     assert doc["acceptance_slots"]["request_used"] == 0 and doc["acceptance_slots"]["request_cap"] == 2
     assert not (paths.factory / "reports" / "evaluation").exists()
     # the study never saw the acceptance split: every digest it recorded is the dev split's
-    dev_digest = digest_file(paths.data / "splits" / "anomaly" / "dev.parquet")
+    dev_digest = digest_file(paths.data / "splits" / "anomaly_demo" / "dev.parquet")
     assert {r.split_digest for r in tuned(evs)} == {dev_digest}
 
     # the acceptance rules are unchanged for the best trial: one candidate once, two per request
@@ -921,15 +925,15 @@ def test_the_tune_commands_report_the_search_from_the_ledger(base: Path, tmp_pat
     assert status.returncode == 0, status.stderr
     doc = json.loads(status.stdout)
     assert doc["loop"] == out["loop"] and len(doc["search"]["trials"]) == 3
-    assert doc["study_db"] == {"path": ".factory/tuning/anomaly.db", "exists": True, "pickle_free": True}
+    assert doc["study_db"] == {"path": ".factory/tuning/anomaly_demo.db", "exists": True, "pickle_free": True}
     rows = [json.loads(line) for line in _cli(root, "records", "--request", "req-cli").stdout.splitlines()]
     assert [r["record"]["state"] for r in rows] == ["complete"] * 3
     assert [TrialRecord.model_validate(r["record"]).params for r in rows] == points(events(root, out["loop"]))
     assert _cli(root, "status", "--request", "req-none").returncode == 1
     # a start the loop refuses is the loop's refusal (64), before any budget: a case without a dev comparison
-    refused = _cli(root, "run", "fraud", "--request", "req-fraud")
+    refused = _cli(root, "run", "fraud_demo", "--request", "req-fraud")
     assert refused.returncode == 64 and json.loads(refused.stdout)["reason"] == "case_not_supported"
-    assert _cli(root, "run", "anomaly", "--request", "r", "--profile", "huge").returncode != 0
+    assert _cli(root, "run", "anomaly_demo", "--request", "r", "--profile", "huge").returncode != 0
     help_ = _cli(root, "--help")
     assert help_.returncode == 0 and "run" in help_.stdout and "records" in help_.stdout
 
@@ -941,9 +945,9 @@ def test_the_tune_commands_report_the_search_from_the_ledger(base: Path, tmp_pat
 def test_a_trial_is_one_real_pipeline_workflow_run_in_the_loops_workspace(tmp_path: Path) -> None:
     root = ta.make_project(tmp_path, n=ROWS)
     _policy(root)
-    p = case_params("anomaly")
+    p = case_params("anomaly_demo")
     p["train"]["iforest"] = dict(WEAK)
-    render(root, "anomaly", p)
+    render(root, "anomaly_demo", p)
     out = search(
         root, "req-real", DeterministicProposer(), None, profile="lite", max_trials=2, trials_per_range=2
     )
@@ -969,16 +973,18 @@ def test_a_trial_is_one_real_pipeline_workflow_run_in_the_loops_workspace(tmp_pa
     assert all(d["workflow_problems"] == [] for d in of(evs, "tuning_trial"))
     ws = workspace.loop_dir(FactoryPaths(root), out["loop"]) / "workspace"
     assert (ws / ".factory" / "temporal").is_dir() and not (ws / ".dvc").exists()
-    rendered = yaml.safe_load((ws / "pipelines" / "anomaly" / "params.yaml").read_text())["train"]["iforest"]
+    rendered = yaml.safe_load((ws / "pipelines" / "anomaly_demo" / "params.yaml").read_text())["train"][
+        "iforest"
+    ]
     assert rendered == of(evs, "trial_admitted")[2]["params"]["train"]["iforest"]  # the last trial's point
-    assert pickle_free(FactoryPaths(root).factory / "tuning" / "anomaly.db")
+    assert pickle_free(FactoryPaths(root).factory / "tuning" / "anomaly_demo.db")
 
 
 # -------------------- review follow-ups: contract edits, profile, fixed lists, caps, forecast, digests
 
 
 def _edit_v2_seeds(root: Path) -> None:
-    f = root / "contracts" / "cases" / "anomaly" / "experiment.v2.yaml"
+    f = root / "contracts" / "cases" / "anomaly_demo" / "experiment.v2.yaml"
     doc = yaml.safe_load(f.read_text())
     doc["seeds"] = [*doc["seeds"], 7]
     f.write_text(yaml.safe_dump(doc, allow_unicode=True))
@@ -987,7 +993,7 @@ def _edit_v2_seeds(root: Path) -> None:
 def _study_count(root: Path) -> int:
     import sqlite3
 
-    con = sqlite3.connect(FactoryPaths(root).factory / "tuning" / "anomaly.db")
+    con = sqlite3.connect(FactoryPaths(root).factory / "tuning" / "anomaly_demo.db")
     try:
         return int(con.execute("SELECT count(*) FROM studies").fetchone()[0])
     finally:
@@ -1005,7 +1011,7 @@ def test_a_v2_contract_edit_while_stopped_settles_the_recorded_study_and_opens_n
     study_id = next(r["tuning"]["study_id"] for r in of(evs, "proposal") if isinstance(r.get("tuning"), dict))
     assert _study_count(root) == 1
     paths = FactoryPaths(root)
-    assert settle_orphan_trial(paths, "anomaly", study_id, 1).state == "running"  # type: ignore[union-attr]
+    assert settle_orphan_trial(paths, "anomaly_demo", study_id, 1).state == "running"  # type: ignore[union-attr]
     set_stop(root, "0")
     _edit_v2_seeds(root)  # a semantic edit: the experiment digest, hence the study's name, changes
     done = search(root, "req-v2", DeterministicProposer(), trainer, profile="standard", max_trials=4)
@@ -1014,7 +1020,7 @@ def test_a_v2_contract_edit_while_stopped_settles_the_recorded_study_and_opens_n
     evs = events(root, out["loop"])
     assert [(f["trial"], f["failure_class"]) for f in of(evs, "trial_failed")] == [(2, "abandoned")]
     # the old study's trial is settled by its recorded id: cancelled / abandoned, never RUNNING for ever
-    old = settle_orphan_trial(paths, "anomaly", study_id, 1)
+    old = settle_orphan_trial(paths, "anomaly_demo", study_id, 1)
     assert old is not None and (old.state, old.outcome_reason) == ("cancelled", "abandoned")
     ended = [d for d in of(evs, "tuning_trial") if d["proposal"] == 2]
     assert len(ended) == 1 and ended[0]["orphan_study"] is True
@@ -1033,7 +1039,7 @@ def test_a_study_trial_that_is_missing_is_an_explicit_event_never_a_silent_skip(
     out = search(root, "req-miss", DeterministicProposer(), trainer, profile="standard", max_trials=3)
     assert out["state"] == "stopped"
     set_stop(root, "0")
-    (FactoryPaths(root).factory / "tuning" / "anomaly.db").unlink()  # the working store is lost
+    (FactoryPaths(root).factory / "tuning" / "anomaly_demo.db").unlink()  # the working store is lost
     done = search(root, "req-miss", DeterministicProposer(), trainer, profile="standard", max_trials=3)
     evs = events(root, out["loop"])
     failed = of(evs, "tuning_sync_failed")
@@ -1155,15 +1161,17 @@ def test_the_acceptance_digests_the_objective_refuses_are_the_split_manifests_ac
     from mlops_factory.loops.experiment import searching
 
     paths = FactoryPaths(base)
-    want = digest_file(paths.factory / "operator" / "acceptance" / "anomaly" / "acceptance.parquet")
-    man = json.loads((paths.data / "manifests" / "anomaly-split.manifest.json").read_text())
+    want = digest_file(paths.factory / "operator" / "acceptance" / "anomaly_demo" / "acceptance.parquet")
+    man = json.loads((paths.data / "manifests" / "anomaly_demo-split.manifest.json").read_text())
     listed = [f["digest"] for f in man["files"] if f["path"].startswith("operator/")]
     assert listed == [want] and want.startswith("sha256:")
-    assert searching.acceptance_digests(base, ["ai4i2020", "anomaly-split"]) == [
+    assert searching.acceptance_digests(base, ["ai4i2020", "anomaly_demo-split"]) == [
         want
     ]  # the raw asset adds none
     assert searching.acceptance_digests(base, ["no-such-asset"]) == []
-    train, dev = (digest_file(paths.data / "splits" / "anomaly" / f"{n}.parquet") for n in ("train", "dev"))
+    train, dev = (
+        digest_file(paths.data / "splits" / "anomaly_demo" / f"{n}.parquet") for n in ("train", "dev")
+    )
     assert want not in (train, dev)
 
 
@@ -1172,7 +1180,7 @@ class ForecastTrainer:
     with the number of boosting iterations, written for the evaluable dev hours the evaluator scores."""
 
     def __init__(self, root: Path) -> None:
-        dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "forecast" / "dev.parquet")
+        dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "forecast_demo" / "dev.parquet")
         dev = dev.loc[~dev["target_missing"].astype(bool)]
         self.ids = dev["row_id"].astype(str).to_numpy()
         self.y = dev["cnt"].to_numpy(float)
@@ -1208,24 +1216,24 @@ class ForecastTrainer:
 
 
 def test_a_forecast_search_minimises_mae_through_the_same_study(tmp_path: Path) -> None:
-    from mlops_factory.testing import forecast as tf
+    from mlops_factory.testing import forecast_demo as tf
 
     root = tf.make_project(tmp_path)
     _policy(root)
-    p = case_params("forecast")
+    p = case_params("forecast_demo")
     p["train"]["hgb"].update(max_iter=5)  # a weak incumbent: more iterations lower the stand-in's error
     for f in ("assets", "features", "lagged_inputs"):
-        p[f] = yaml.safe_load((root / "pipelines" / "forecast" / "params.yaml").read_text())[f]
-    render(root, "forecast", p)
+        p[f] = yaml.safe_load((root / "pipelines" / "forecast_demo" / "params.yaml").read_text())[f]
+    render(root, "forecast_demo", p)
     trainer = ForecastTrainer(root)
-    out = search(root, "req-fc", DeterministicProposer(), trainer, case="forecast")
+    out = search(root, "req-fc", DeterministicProposer(), trainer, case="forecast_demo")
     assert out["final"]["reason"] == "trial_cap" and [t["trial"] for t in out["trials"]] == [0, 1, 2, 3]
     evs = events(root, out["loop"])
     recs = tuned(evs)
     assert len(recs) == 3 and all(r.state == "complete" for r in recs)
     assert {r.tuning.direction for r in recs} == {"minimize"}
     # the value is MAE recomputed here from the stored predictions and the project's dev targets
-    dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "forecast" / "dev.parquet")
+    dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "forecast_demo" / "dev.parquet")
     truth = dev.loc[~dev["target_missing"].astype(bool)].assign(row_id=lambda d: d["row_id"].astype(str))
     results = {r["trial"]: r for r in of(evs, "trial_result") if r["ok"]}
     for r, n in zip(recs, (1, 2, 3), strict=True):
@@ -1239,9 +1247,9 @@ def test_a_forecast_search_minimises_mae_through_the_same_study(tmp_path: Path) 
         )
     # points are inside the hgb TUNABLES (including the loss choice) and the loop adopted by LOWER error
     for pt in points(evs):
-        assert sorted(pt) == sorted(t.path for t in scope.TUNABLES["forecast"])
+        assert sorted(pt) == sorted(t.path for t in scope.TUNABLES["forecast_demo"])
         for path, v in pt.items():
-            assert scope.tunables("forecast")[path].problem(v) is None
+            assert scope.tunables("forecast_demo")[path].problem(v) is None
     decisions = of(evs, "decision")
     assert any(d["outcome"] == "adopted" for d in decisions)
     for d in decisions:
@@ -1250,7 +1258,7 @@ def test_a_forecast_search_minimises_mae_through_the_same_study(tmp_path: Path) 
                 d["metric"]["value"] < d["incumbent_metric"]["value"] and d["delta"]["value"] > 0
             )  # oriented
     assert out["state"] == "frozen" and out["exit_code"] == 0
-    assert tuned(evs) == study_records_for(root, evs, "forecast")
+    assert tuned(evs) == study_records_for(root, evs, "forecast_demo")
 
 
 def study_records_for(root: Path, evs: list[dict[str, Any]], case: str) -> list[TrialRecord]:

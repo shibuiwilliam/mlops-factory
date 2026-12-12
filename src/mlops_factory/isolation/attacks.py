@@ -24,7 +24,7 @@ from . import probe as probe_module
 from .image import NAME_PREFIX
 from .sandbox import Limits, RawRun, run_staged, stage
 
-PREDICTOR_PATH = "code/mlops_factory/cases/anomaly/predictor.py"
+PREDICTOR_PATH = "code/mlops_factory/cases/anomaly_demo/predictor.py"
 PROBE_PATH = "code/q02_probe.py"
 CONFIG_PATH = "probe.json"
 MALICIOUS_PREDICTOR = b'''"""A candidate whose loader runs the attack probe instead of loading a model."""

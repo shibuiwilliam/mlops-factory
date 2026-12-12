@@ -102,7 +102,7 @@ def document(**over: Any) -> dict[str, Any]:
         "schema_version": "factory.manifest.data/v1",
         "asset_id": "ai4i2020",
         "kind": "raw",
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "source": {
             "url": "https://archive.ics.uci.edu/static/public/601/ai4i+2020+predictive+maintenance+dataset.zip",
             "license": "CC BY 4.0",
@@ -173,14 +173,14 @@ def produced(tmp_path_factory: pytest.TempPathFactory) -> ToyProject:
     contract = load_document(toy.contracts_dir / "data.yaml", expect=DataContract)
     assert isinstance(contract, DataContract)
     split = CaseSplit(
-        "anomaly",
+        "anomaly_demo",
         pd.DataFrame({"row_id": ["a"]}),
         pd.Series(["train"]),
         {"train_positive_not_fitted": 3},
         {"failures": 987654},
     )
     build.write_data_card(
-        root, "anomaly", contract, split, {"train": 1, "dev": 0}, {"forbidden_declared": ["TWF"]}
+        root, "anomaly_demo", contract, split, {"train": 1, "dev": 0}, {"forbidden_declared": ["TWF"]}
     )
     conn = connect(paths.control_db)
     migrate(conn)
@@ -203,7 +203,9 @@ def test_s1_a_manifest_of_a_producer_shows_its_source_license_digests_and_counts
     assert fraud["license_name"] == raw["source"]["license"] and fraud["license_length"] is None
     assert fraud["source_url"] == raw["source"]["url"] and fraud["source_kind"] == "generated"
     assert (
-        fraud["row_count"] == raw["row_count"] and fraud["kind"] == "synthetic" and fraud["case"] == "fraud"
+        fraud["row_count"] == raw["row_count"]
+        and fraud["kind"] == "synthetic"
+        and fraud["case"] == "fraud_demo"
     )
     assert [(f["file_digest"], f["size_bytes"]) for f in fraud["files"]] == [
         (f["digest"], f["bytes"]) for f in raw["files"]
@@ -218,7 +220,7 @@ def test_s1_a_manifest_of_a_producer_shows_its_source_license_digests_and_counts
     assert fraud["exclusion_count"] == 0 and fraud["excluded_row_count"] == 0
     assert fraud["note_count"] == len(raw["notes"]) > 0 and fraud["parent_count"] == 0
 
-    split = items["anomaly-split"]
+    split = items["anomaly_demo-split"]
     assert split["manifest_digest"] == produced.split.content_digest()
     assert split["row_count"] == 240
     assert [(s["split_name"], s["row_count"]) for s in split["split_counts"]] == [
@@ -605,10 +607,10 @@ def test_s1_no_data_body_operator_file_or_run_log_is_opened_or_listed(
     produced: ToyProject, log: OpenLog
 ) -> None:
     paths = produced.paths
-    logs = paths.reports / "case-runs" / "anomaly"
+    logs = paths.reports / "case-runs" / "anomaly_demo"
     logs.mkdir(parents=True, exist_ok=True)
     (logs / "anomaly-demo-00000000.log").write_text("raw output", encoding="utf-8")
-    assert (paths.operator / "acceptance" / "anomaly" / "acceptance.csv").is_file()
+    assert (paths.operator / "acceptance" / "anomaly_demo" / "acceptance.csv").is_file()
     assert (paths.raw / "toy-readings" / "readings.csv").is_file()
     log.opened.clear()
     log.listed.clear()
@@ -676,7 +678,7 @@ def test_s1_the_dataset_ids_publishers_licenses_and_addresses_are_the_ones_the_p
 # ----------------------------------------------------------------------------- S2: the cards
 
 
-def slot(answer: dict[str, Any], kind: str, place: str, case: str = "anomaly") -> dict[str, Any]:
+def slot(answer: dict[str, Any], kind: str, place: str, case: str = "anomaly_demo") -> dict[str, Any]:
     found = [c for c in answer["slots"] if (c["card_kind"], c["place"], c["case"]) == (kind, place, case)]
     assert len(found) == 1
     return found[0]
@@ -692,11 +694,11 @@ def test_s2_the_cards_the_generators_wrote_are_listed_with_known_headings_and_th
         (c["card_kind"], c["place"], c["case"]) for c in answer["slots"] if c["card_state"] == "present"
     ]
     assert present == [
-        ("data_card", "split_card", "anomaly"),
-        ("data_card", "report_card", "anomaly"),
-        ("model_card", "report_card", "anomaly"),
+        ("data_card", "split_card", "anomaly_demo"),
+        ("data_card", "report_card", "anomaly_demo"),
+        ("model_card", "report_card", "anomaly_demo"),
     ]
-    assert {c["card_state"] for c in answer["slots"] if c["case"] != "anomaly"} == {"not_generated"}
+    assert {c["card_state"] for c in answer["slots"] if c["case"] != "anomaly_demo"} == {"not_generated"}
     report = slot(answer, "model_card", "report_card")
     file = produced.root / report["card_path"]
     assert report["card_path"] == "docs/dev/report/cards/anomaly/model-card.md"
@@ -746,7 +748,7 @@ def test_s2_the_cards_the_generators_wrote_are_listed_with_known_headings_and_th
     assert split["title_state"] == "as_generated" and split["section_ids"] == ["facts", "known_limits"]
     assert (split["candidate_line"], split["candidate"]) == ("none", None)
     assert answer["local_stores"][0] == {
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "store": "present",
         "problem": None,
         "card_count": 1,
@@ -791,7 +793,9 @@ def write_card(paths: FactoryPaths, rel: str, text: str | bytes) -> Path:
     return path
 
 
-def model_card(case: str = "anomaly", model: str = "iforest", candidate: str = D, extra: str = "") -> str:
+def model_card(
+    case: str = "anomaly_demo", model: str = "iforest", candidate: str = D, extra: str = ""
+) -> str:
     return f"# Model Card: {case} / `{model}`\n\n## Identity\n\n| item | value |\n|---|---|\n| candidate | `{candidate}` |\n{extra}"
 
 
@@ -805,22 +809,22 @@ def test_s2_a_card_that_is_not_what_the_generator_writes_says_so(paths: FactoryP
     write_card(
         paths,
         "docs/dev/report/cards/fraud/model-card.md",
-        model_card("fraud", "my-own-model", extra=f"| candidate | `{other}` |\n"),
+        model_card("fraud_demo", "my-own-model", extra=f"| candidate | `{other}` |\n"),
     )
-    write_card(paths, "docs/dev/report/cards/vision/model-card.md", model_card("nlp"))
+    write_card(paths, "docs/dev/report/cards/vision/model-card.md", model_card("nlp_demo"))
     write_card(paths, "docs/dev/report/cards/nlp/model-card.md", b"\xff\xfe## Identity\n")
     write_card(paths, "docs/user/cards/data/anomaly.md", "# Data card: anomaly\n")
     answer = cards(paths)
-    odd = slot(answer, "model_card", "report_card", "anomaly")
+    odd = slot(answer, "model_card", "report_card", "anomaly_demo")
     assert (odd["title_state"], odd["section_ids"], odd["other_heading_count"]) == ("other", ["data"], 2)
     assert (odd["candidate_line"], odd["model_id"]) == ("none", None)
-    two = slot(answer, "model_card", "report_card", "fraud")
+    two = slot(answer, "model_card", "report_card", "fraud_demo")
     assert (two["candidate_line"], two["candidate"], two["candidate_state"]) == ("several", None, None)
     assert two["model_id"] == marked("my-own-model") and two["model_id_length"] == len("my-own-model")
     assert other not in json.dumps(answer)
     # the title of another case is not this slot's title
-    assert slot(answer, "model_card", "report_card", "vision")["title_state"] == "other"
-    latin = slot(answer, "model_card", "report_card", "nlp")
+    assert slot(answer, "model_card", "report_card", "vision_demo")["title_state"] == "other"
+    latin = slot(answer, "model_card", "report_card", "nlp_demo")
     assert latin["card_state"] == "present" and latin["title_state"] == "not_utf8"
     for name in ("section_ids", "other_heading_count", "candidate_line", "candidate", "model_id"):
         assert latin[name] is None, name
@@ -850,13 +854,13 @@ def test_s2_a_card_file_that_cannot_be_used_is_never_said_to_be_not_generated(
     outside = tmp_path / "outside.md"
     outside.write_text(model_card(), encoding="utf-8")
     base = paths.root / "docs/dev/report/cards"
-    for case in ("anomaly", "fraud", "forecast", "recommendation", "vision"):
+    for case in ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo"):
         (base / case).mkdir(parents=True)
-    (base / "anomaly" / "model-card.md").symlink_to(outside)
-    os.mkfifo(base / "fraud" / "model-card.md")
+    (base / "anomaly_demo" / "model-card.md").symlink_to(outside)
+    os.mkfifo(base / "fraud_demo" / "model-card.md")
     write_card(paths, "docs/dev/report/cards/forecast/model-card.md", "x" * (dr.CARD_LIMIT + 1))
-    os.link(outside, base / "recommendation" / "model-card.md")
-    locked = write_card(paths, "docs/dev/report/cards/vision/model-card.md", model_card("vision"))
+    os.link(outside, base / "recommendation_demo" / "model-card.md")
+    locked = write_card(paths, "docs/dev/report/cards/vision/model-card.md", model_card("vision_demo"))
     locked.chmod(0)
     try:
         answer = cards(paths)
@@ -867,15 +871,22 @@ def test_s2_a_card_file_that_cannot_be_used_is_never_said_to_be_not_generated(
             slot(answer, "model_card", "report_card", c)["card_state"],
             slot(answer, "model_card", "report_card", c)["problem"],
         )
-        for c in ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+        for c in (
+            "anomaly_demo",
+            "fraud_demo",
+            "forecast_demo",
+            "recommendation_demo",
+            "vision_demo",
+            "nlp_demo",
+        )
     }
     assert got == {
-        "anomaly": ("refused", "symlink_in_path"),
-        "fraud": ("refused", "not_a_file"),
-        "forecast": ("refused", "too_large"),
-        "recommendation": ("refused", "linked_file"),
-        "vision": ("unreadable", "unreadable"),
-        "nlp": ("not_generated", None),
+        "anomaly_demo": ("refused", "symlink_in_path"),
+        "fraud_demo": ("refused", "not_a_file"),
+        "forecast_demo": ("refused", "too_large"),
+        "recommendation_demo": ("refused", "linked_file"),
+        "vision_demo": ("unreadable", "unreadable"),
+        "nlp_demo": ("not_generated", None),
     }
     for card in answer["slots"]:
         if card["card_state"] != "present":
@@ -931,7 +942,7 @@ def test_s2_a_link_down_to_a_local_card_directory_refuses_it(tmp_path: Path, lin
 def test_s2_an_unreadable_card_directory_is_unreadable_never_empty_or_not_generated(
     paths: FactoryPaths,
 ) -> None:
-    local = paths.reports / "model-cards" / "anomaly"
+    local = paths.reports / "model-cards" / "anomaly_demo"
     write_card(paths, f".factory/reports/model-cards/anomaly/iforest-{'ab' * 8}.md", model_card())
     write_card(paths, "docs/user/cards/data/anomaly.md", "# Data card: anomaly\n")
     split = paths.root / "docs/user/cards/data"
@@ -953,7 +964,7 @@ def test_s2_an_unreadable_card_directory_is_unreadable_never_empty_or_not_genera
     assert slot(answer, "data_card", "split_card")["card_state"] == "unreadable"
     # the other cases' directories do not exist: missing, with no count
     assert answer["local_stores"][1] == {
-        "case": "fraud",
+        "case": "fraud_demo",
         "store": "missing",
         "problem": None,
         "card_count": None,
@@ -1090,10 +1101,10 @@ def test_s2_the_step_states_are_the_ones_the_case_driver_records(paths: FactoryP
     with ledger_of(paths) as led:
         drivers = {}
         for case, script in (
-            ("anomaly", {"fetch": 3}),
-            ("fraud", {"doctor": "wait"}),
-            ("forecast", {"fetch": "interrupt"}),
-            ("vision", {}),
+            ("anomaly_demo", {"fetch": 3}),
+            ("fraud_demo", {"doctor": "wait"}),
+            ("forecast_demo", {"fetch": "interrupt"}),
+            ("vision_demo", {}),
         ):
             driver = casedriver.CaseDriver(led, Runner(script), profile="lite")
             drivers[case] = driver
@@ -1103,8 +1114,8 @@ def test_s2_the_step_states_are_the_ones_the_case_driver_records(paths: FactoryP
             else:
                 driver.run(case)
         approved = casedriver.CaseDriver(led, Runner({"setup": "wait"}), profile="standard")
-        approved.run("nlp")
-        approved.approve("nlp", "setup", actor_id="alice", role="reviewer", note="CANARY-note")
+        approved.run("nlp_demo")
+        approved.approve("nlp_demo", "setup", actor_id="alice", role="reviewer", note="CANARY-note")
         # a step that another running process holds: recorded as running with a pid that is not this one
         job, _ = led.submit_job(
             casedriver.OPERATION, "final:recommendation:lite:setup#1", {"n": 1}, actor="x"
@@ -1120,14 +1131,14 @@ def test_s2_the_step_states_are_the_ones_the_case_driver_records(paths: FactoryP
             job_token="t",
         )
         owner = {case: {v.step: v.state for v in d.status(case).steps} for case, d in drivers.items()}
-        owner_nlp = {v.step: (v.state, v.reason) for v in approved.status("nlp").steps}
+        owner_nlp = {v.step: (v.state, v.reason) for v in approved.status("nlp_demo").steps}
     answer = runs(paths)
     assert answer["store"] == "present" and not answer["truncated"]
     assert answer["unattributed"]["value"] == 0 and answer["unlisted"]["value"] == 0
     for case, expected in owner.items():
         got = states(run_of(answer, "case_run", case))
         assert got == {step: OWNER.get(state, "not_run") for step, state in expected.items()}, case
-    assert states(run_of(answer, "case_run", "anomaly")) == {
+    assert states(run_of(answer, "case_run", "anomaly_demo")) == {
         "setup": "done",
         "doctor": "done",
         "fetch": "failed",
@@ -1135,14 +1146,14 @@ def test_s2_the_step_states_are_the_ones_the_case_driver_records(paths: FactoryP
         "demo": "not_run",
         "acceptance": "not_run",
     }
-    assert states(run_of(answer, "case_run", "fraud"))["doctor"] == "waiting_human"
-    assert states(run_of(answer, "case_run", "forecast"))["fetch"] == "interrupted"
+    assert states(run_of(answer, "case_run", "fraud_demo"))["doctor"] == "waiting_human"
+    assert states(run_of(answer, "case_run", "forecast_demo"))["fetch"] == "interrupted"
     assert owner_nlp["setup"] == ("pending", "approved")  # the driver's word for it
-    assert states(run_of(answer, "case_run", "nlp", "standard"))["setup"] == "approved_not_rerun"
-    assert states(run_of(answer, "case_run", "recommendation"))["setup"] == "unfinished"
-    complete = run_of(answer, "case_run", "vision")
+    assert states(run_of(answer, "case_run", "nlp_demo", "standard"))["setup"] == "approved_not_rerun"
+    assert states(run_of(answer, "case_run", "recommendation_demo"))["setup"] == "unfinished"
+    complete = run_of(answer, "case_run", "vision_demo")
     assert (complete["run_state"], complete["done_count"], complete["step_total"]) == ("all_done", 6, 6)
-    anomaly = run_of(answer, "case_run", "anomaly")
+    anomaly = run_of(answer, "case_run", "anomaly_demo")
     assert (anomaly["run_state"], anomaly["done_count"]) == ("partial", 2)
     setup, fetch, check = anomaly["steps"][0], anomaly["steps"][2], anomaly["steps"][3]
     assert (
@@ -1166,7 +1177,7 @@ def test_s2_the_step_states_are_the_ones_the_case_driver_records(paths: FactoryP
         "invalid_fields": [],
     }
     # a case with no record is one row: not run, 0 of the steps, and no profile
-    replay = run_of(answer, "offline_replay", "anomaly", None)
+    replay = run_of(answer, "offline_replay", "anomaly_demo", None)
     assert (replay["run_state"], replay["done_count"], states(replay)) == (
         "not_run",
         0,
@@ -1182,19 +1193,19 @@ def test_s2_smoke_and_demo_of_the_offline_replay_are_recorded_under_their_own_ki
 ) -> None:
     with ledger_of(paths) as led:
         casedriver.CaseDriver(led, Runner({}), profile="lite", steps=("smoke",), label="replay").run(
-            "anomaly"
+            "anomaly_demo"
         )
         total = len(
             led.conn.execute("SELECT 1 FROM jobs WHERE operation=?", (casedriver.OPERATION,)).fetchall()
         )
     answer = runs(paths)
-    replay = run_of(answer, "offline_replay", "anomaly")
+    replay = run_of(answer, "offline_replay", "anomaly_demo")
     assert (states(replay), replay["run_state"], replay["done_count"]) == (
         {"smoke": "done", "demo": "not_run"},
         "partial",
         1,
     )
-    assert run_of(answer, "case_run", "anomaly", None)["run_state"] == "not_run"
+    assert run_of(answer, "case_run", "anomaly_demo", None)["run_state"] == "not_run"
     assert total == 1 and answer["record_count"]["value"] == 1
 
 
@@ -1291,13 +1302,13 @@ def test_s2_one_record_that_cannot_be_assigned_makes_no_step_not_run(paths: Fact
     job_row(paths, "final:fraud:lite:setup#1", "failed")
     job_row(paths, key, "failed")
     answer = runs(paths)
-    anomaly = run_of(answer, "case_run", "anomaly")
+    anomaly = run_of(answer, "case_run", "anomaly_demo")
     # a success stands; everything else may be changed by the record that cannot be read
     assert states(anomaly) == {"setup": "done", **dict.fromkeys(casedriver.STEPS[1:], "unknown")}
     assert (anomaly["run_state"], anomaly["done_count"]) == ("unknown", None)
     assert anomaly["steps"][0]["attempt_count"] is None
-    assert states(run_of(answer, "case_run", "fraud"))["setup"] == "unknown"
-    for row in rows_of(answer, "offline_replay", "nlp").values():
+    assert states(run_of(answer, "case_run", "fraud_demo"))["setup"] == "unknown"
+    for row in rows_of(answer, "offline_replay", "nlp_demo").values():
         assert states(row) == {"smoke": "unknown", "demo": "unknown"}
     assert "not_run" not in {s for r in answer["items"] for s in states(r).values()}
     assert answer["unattributed"]["value"] == 1 and answer["record_count"]["value"] == 3
@@ -1315,7 +1326,7 @@ def test_s2_an_event_that_cannot_be_assigned_makes_steps_that_rest_on_events_unk
     job_row(paths, "final:anomaly:lite:doctor#1", "cancelled", failure="waiting_human")
     event_row(paths, entity, kind)
     answer = runs(paths)
-    got = states(run_of(answer, "case_run", "anomaly"))
+    got = states(run_of(answer, "case_run", "anomaly_demo"))
     assert got["setup"] == "failed"  # rests on the job alone
     assert got["doctor"] == "unknown" and got["fetch"] == "unknown"
     assert answer["unattributed"]["value"] == 1
@@ -1331,7 +1342,7 @@ def test_s2_a_step_stopped_for_a_person_waits_until_an_approval_is_recorded(
     job_row(paths, "final:anomaly:lite:setup#1", "cancelled", failure="waiting_human", exit_code=75)
     if event is not None:
         event_row(paths, "final:anomaly:lite:setup", event)
-    step = run_of(runs(paths), "case_run", "anomaly")["steps"][0]
+    step = run_of(runs(paths), "case_run", "anomaly_demo")["steps"][0]
     assert (step["step_state"], step["attempt_count"], step["exit_code"]) == (state, 1, 75)
 
 
@@ -1344,7 +1355,7 @@ def test_s2_a_state_or_failure_class_outside_the_ledgers_words_is_unknown_for_th
     job_row(paths, "final:anomaly:lite:check#1", "planned")
     job_row(paths, "final:anomaly:lite:demo#1", "failed")
     job_row(paths, "final:anomaly:lite:demo#2", "lost")
-    run = run_of(runs(paths), "case_run", "anomaly")
+    run = run_of(runs(paths), "case_run", "anomaly_demo")
     assert states(run) == {
         "setup": "unknown",
         "doctor": "unknown",
@@ -1382,7 +1393,7 @@ def test_s2_a_value_of_an_attempt_that_cannot_be_shown_is_named_and_the_step_sta
     job_row(paths, "final:anomaly:lite:setup#1")
     raw(paths, f"UPDATE jobs SET {column} = ?", value)
     answer = runs(paths)
-    step = run_of(answer, "case_run", "anomaly")["steps"][0]
+    step = run_of(answer, "case_run", "anomaly_demo")["steps"][0]
     assert step["step_state"] == "done" and step["invalid_fields"] == fields
     for name in fields:
         assert step[name] is None
@@ -1400,14 +1411,18 @@ def test_s2_records_of_other_labels_profiles_and_steps_are_counted_and_make_an_e
     job_row(paths, "final:nlp:lite:setup#1")
     answer = runs(paths)
     assert answer["unlisted"]["value"] == 5 and answer["unattributed"]["value"] == 0
-    for kind, case in (("case_run", "fraud"), ("case_run", "forecast"), ("offline_replay", "vision")):
+    for kind, case in (
+        ("case_run", "fraud_demo"),
+        ("case_run", "forecast_demo"),
+        ("offline_replay", "vision_demo"),
+    ):
         row = run_of(answer, kind, case, None)
         assert set(states(row).values()) == {"unknown"} and row["done_count"] is None, (kind, case)
     assert (
-        run_of(answer, "case_run", "anomaly", None)["run_state"] == "not_run"
+        run_of(answer, "case_run", "anomaly_demo", None)["run_state"] == "not_run"
     )  # another label is not this run
     assert (
-        states(run_of(answer, "case_run", "nlp"))["doctor"] == "not_run"
+        states(run_of(answer, "case_run", "nlp_demo"))["doctor"] == "not_run"
     )  # the listed profile stands for itself
 
 
@@ -1425,9 +1440,9 @@ def test_s2_a_cut_read_says_so_with_the_exact_total_and_claims_no_step_not_run(
     assert answer["truncated"] and answer["record_count"]["value"] == 8
     for name in ("unattributed", "unlisted"):
         assert answer[name]["state"] == "not_measured" and answer[name]["value"] is None
-    for row in rows_of(answer, "case_run", "nlp").values():
+    for row in rows_of(answer, "case_run", "nlp_demo").values():
         assert set(states(row).values()) == {"unknown"}
-    assert run_of(answer, "case_run", "anomaly")["steps"][2]["step_state"] == "unknown"
+    assert run_of(answer, "case_run", "anomaly_demo")["steps"][2]["step_state"] == "unknown"
 
 
 def within(seconds: float, call: Any) -> Any:
@@ -1570,10 +1585,10 @@ def test_s2_the_three_routes_are_global_get_only_and_answer_with_the_selection_e
     put(paths, "ai4i2020", document())
     for route in ROUTES:
         assert ROUTE_CLASSES[route] == "global"
-        answer = client.get(route, params={"project": "fraud", "model": "xgboost"})
+        answer = client.get(route, params={"project": "fraud_demo", "model": "xgboost"})
         assert answer.status_code == 200, answer.text
         assert answer.json()["scope"] == {
-            "project": "fraud",
+            "project": "fraud_demo",
             "model": "xgboost",
             "applied": "global",
             "unfiltered_sections": [],
@@ -1585,7 +1600,7 @@ def test_s2_the_three_routes_are_global_get_only_and_answer_with_the_selection_e
     paths_of = {p for p in client.app.openapi()["paths"] if p.startswith("/api/data")}  # type: ignore[attr-defined]
     assert paths_of == set(ROUTES)
     # the anomaly manifest is listed also under another Project: the list is about the whole factory
-    assert client.get("/api/data/manifests", params={"project": "fraud"}).json()["total"]["value"] == 1
+    assert client.get("/api/data/manifests", params={"project": "fraud_demo"}).json()["total"]["value"] == 1
 
 
 def test_s2_an_unexpected_failure_is_503_with_a_fixed_code_and_no_cause(
@@ -1657,7 +1672,14 @@ def test_s2_the_fixed_places_of_the_cards_are_the_layouts_and_the_generators() -
     assert 'return paths.data / "manifests" / f"{asset_id}.manifest.json"' in (
         SRC / "data/fetch.py"
     ).read_text(encoding="utf-8")
-    assert set(vocab.CASE_MODELS) == {"anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"}
+    assert set(vocab.CASE_MODELS) == {
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo",
+    }
     assert datetime.now(UTC).tzinfo is UTC
 
 
@@ -1676,7 +1698,7 @@ def test_review1_an_unassigned_record_leaves_no_row_that_says_there_is_none(path
         assert item["profile"] is not None, item["case"]  # no row that stands for "no record"
         assert item["profile_basis"] == "not_established"
         assert set(states(item).values()) == {"unknown"} and item["done_count"] is None
-    assert sorted(rows_of(answer, "case_run", "nlp")) == ["extended", "lite", "standard"]
+    assert sorted(rows_of(answer, "case_run", "nlp_demo")) == ["extended", "lite", "standard"]
     # a count is not claimed either: the unassigned record may be one of another label
     assert answer["unattributed"]["value"] == 1
     assert answer["unlisted"]["state"] == "not_measured" and answer["unlisted"]["value"] is None
@@ -1695,14 +1717,14 @@ def test_review1_a_cut_read_drops_no_listed_profile(
     monkeypatch.setattr(dr, "MAX_JOBS", 1)
     answer = runs(paths)
     assert answer["truncated"] is True and answer["complete"] is False
-    anomaly = rows_of(answer, "case_run", "anomaly")
+    anomaly = rows_of(answer, "case_run", "anomaly_demo")
     assert sorted(anomaly) == ["extended", "lite", "standard"]
     assert (
         anomaly["lite"]["profile_basis"] == "recorded"
         and anomaly["standard"]["profile_basis"] == "not_established"
     )
     assert set(states(anomaly["standard"]).values()) == {"unknown"}
-    assert rows_of(answer, "case_run", "nlp")["lite"]["profile_basis"] == "not_established"
+    assert rows_of(answer, "case_run", "nlp_demo")["lite"]["profile_basis"] == "not_established"
     assert None not in {r["profile"] for r in answer["items"]}
 
 
@@ -1711,9 +1733,9 @@ def test_review1_only_a_complete_read_says_there_is_no_record(paths: FactoryPath
     job_row(paths, "final:fraud:lite:setup#1")
     answer = runs(paths)
     assert answer["complete"] is True
-    assert rows_of(answer, "case_run", "anomaly")[None]["profile_basis"] == "none"
-    assert rows_of(answer, "case_run", "forecast")[None]["profile_basis"] == "only_unlisted"
-    assert list(rows_of(answer, "case_run", "fraud")) == ["lite"]
+    assert rows_of(answer, "case_run", "anomaly_demo")[None]["profile_basis"] == "none"
+    assert rows_of(answer, "case_run", "forecast_demo")[None]["profile_basis"] == "only_unlisted"
+    assert list(rows_of(answer, "case_run", "fraud_demo")) == ["lite"]
     assert answer["unlisted"]["value"] == 1
     missing = make_project(paths.root.parent / "none", ledger=False)
     assert runs(missing)["complete"] is False
@@ -1729,7 +1751,7 @@ def candidate_copy(produced: ToyProject, tmp_path: Path) -> tuple[FactoryPaths, 
     shutil.copytree(produced.root, root, symlinks=True)
     paths = FactoryPaths(root)
     digest = (root / "frozen.txt").read_text(encoding="utf-8")
-    card = paths.reports / "model-cards" / "anomaly" / f"robust-distance-{digest[7:23]}.md"
+    card = paths.reports / "model-cards" / "anomaly_demo" / f"robust-distance-{digest[7:23]}.md"
     assert card.is_file()
     return paths, digest, card
 
@@ -1871,7 +1893,7 @@ def test_review3_a_time_without_a_time_zone_is_invalid_here(paths: FactoryPaths,
 
 def test_review3_a_ledger_time_without_a_time_zone_is_invalid(paths: FactoryPaths) -> None:
     job_row(paths, "final:anomaly:lite:setup#1", updated="2026-11-20T01:02:03")
-    step = run_of(runs(paths), "case_run", "anomaly")["steps"][0]
+    step = run_of(runs(paths), "case_run", "anomaly_demo")["steps"][0]
     assert step["updated_at"] is None and step["invalid_fields"] == ["updated_at"]
 
 
@@ -2123,7 +2145,7 @@ NEEDS_MODES = {"no access", "unlistable directory", "unlistable docs", "unsearch
 
 
 def candidate_doc_file(
-    paths: FactoryPaths, case: str = "anomaly", model: str = "iforest", n: int = 1, **over: Any
+    paths: FactoryPaths, case: str = "anomaly_demo", model: str = "iforest", n: int = 1, **over: Any
 ) -> tuple[str, Path]:
     """A candidate document as the lineage store keeps it: the bytes hash to the name."""
     doc: dict[str, Any] = {
@@ -2215,7 +2237,7 @@ def state_of(measure: dict[str, Any]) -> tuple[str, str | None, Any]:
     return measure["state"], measure["reason"], measure["value"]
 
 
-MODEL = {"project": "anomaly", "model": "iforest"}
+MODEL = {"project": "anomaly_demo", "model": "iforest"}
 
 
 @pytest.mark.parametrize("how", UNREADABLE_DOCUMENT)
@@ -2226,9 +2248,9 @@ def test_recheck1_the_cases_never_count_without_a_candidate_document_they_cannot
     refused = ("refused", "unreadable", None)
 
     def healthy() -> None:
-        for query in ({}, {"project": "anomaly"}, MODEL):
+        for query in ({}, {"project": "anomaly_demo"}, MODEL):
             answer = screen_of_cases(paths, **query)
-            anomaly = next(i for i in answer["items"] if i["case"] == "anomaly")
+            anomaly = next(i for i in answer["items"] if i["case"] == "anomaly_demo")
             assert state_of(anomaly["candidate_count"]) == ("measured", None, 1), query
             assert anomaly["newest_candidate"]["state"] == "measured"
             assert state_of(answer["scanned"]) == ("measured", None, 1)
@@ -2236,7 +2258,7 @@ def test_recheck1_the_cases_never_count_without_a_candidate_document_they_cannot
 
     healthy()
     with spoiled_document(paths, document_path, how, tmp_path):
-        for query in ({}, {"project": "anomaly"}, MODEL, {"project": "fraud"}):
+        for query in ({}, {"project": "anomaly_demo"}, MODEL, {"project": "fraud_demo"}):
             answer = screen_of_cases(paths, **query)
             # which case the document belongs to is not known: no case's count or newest rests on it
             for item in answer["items"]:
@@ -2260,7 +2282,7 @@ def test_recheck1_the_candidate_list_never_gives_a_total_that_leaves_a_document_
 
     digest, document_path = candidate_doc_file(paths)
     with spoiled_document(paths, document_path, how, tmp_path):
-        for query in ({}, {"case": "anomaly"}, MODEL):
+        for query in ({}, {"case": "anomaly_demo"}, MODEL):
             answer = screen_of_candidates(paths, **query)
             listed = [(i["candidate"], i["integrity"]) for i in answer["items"]]
             assert answer["total"]["value"] != 0 and answer["scanned"]["value"] != 0, (query, answer["total"])
@@ -2274,7 +2296,7 @@ def test_recheck1_the_candidate_list_never_gives_a_total_that_leaves_a_document_
             if how not in LEFT_IN_THE_LISTING:
                 assert answer["total"]["state"] == "not_measured", (query, answer["total"])
         # the case's page neither fails nor says the case has no candidate
-        page = details.case_detail(ReadModels(paths), "anomaly")
+        page = details.case_detail(ReadModels(paths), "anomaly_demo")
         assert page is not None and page.candidates != []
         assert page.item.candidate_count.state == "refused"
     assert state_of(screen_of_candidates(paths)["total"]) == ("measured", None, 1)
@@ -2286,7 +2308,7 @@ def test_recheck1_a_case_page_keeps_the_candidates_it_can_read(paths: FactoryPat
     readable, _ = candidate_doc_file(paths, n=2)
     _digest, other = candidate_doc_file(paths, model="robust-distance", n=1)
     with spoiled_document(paths, other, "symlink", tmp_path):
-        page = details.case_detail(ReadModels(paths), "anomaly")
+        page = details.case_detail(ReadModels(paths), "anomaly_demo")
         assert page is not None and page.candidates is not None
         assert [c.candidate for c in page.candidates] == [readable]
 
@@ -2335,7 +2357,7 @@ def operated(paths: FactoryPaths) -> tuple[FactoryPaths, Path]:
         conn.execute(
             "INSERT INTO release_operations(op_id, case_id, kind, state, to_release, candidate, owner_pid,"
             " owner_create_time, owner_token, lease_s, lease_expires_epoch, created_at, updated_at,"
-            " started_epoch, ended_epoch) VALUES ('op-1', 'anomaly', 'deploy', 'completed', 'rel-1', ?, 1, 1.0,"
+            " started_epoch, ended_epoch) VALUES ('op-1', 'anomaly_demo', 'deploy', 'completed', 'rel-1', ?, 1, 1.0,"
             " 't', 1.0, 1.0, ?, ?, 1.0, 2.0)",
             (digest, NOW, NOW),
         )
@@ -2420,7 +2442,7 @@ def test_recheck2_a_read_that_does_not_rest_on_the_documents_stays_measured(
             assert answer.total.state == "measured", answer
             assert "candidate_scan" not in answer.scope.unfiltered_sections
         # without a model the ledger's rows are counted as they are
-        assert api.operations(rm, m.PageQuery(project="anomaly")).total.value == 1
+        assert api.operations(rm, m.PageQuery(project="anomaly_demo")).total.value == 1
 
 
 @pytest.mark.parametrize("there", ["nothing", ".factory/lineage", ".factory/lineage/docs"])
@@ -2432,7 +2454,7 @@ def test_recheck6_a_fresh_project_has_no_candidate_and_nothing_unread(
 
     if there != "nothing":
         (paths.root / there).mkdir(parents=True)
-    for query in ({}, {"case": "anomaly"}, MODEL):
+    for query in ({}, {"case": "anomaly_demo"}, MODEL):
         answer = screen_of_candidates(paths, **query)
         assert answer["items"] == [] and "candidate_scan" not in answer["scope"]["unfiltered_sections"]
         total = answer["total"]
@@ -2441,7 +2463,7 @@ def test_recheck6_a_fresh_project_has_no_candidate_and_nothing_unread(
         else:  # no store: nothing was recorded, which is not "cannot be read"
             assert state_of(total) == ("not_measured", "not_recorded", None), (query, total)
             assert total["note"] == "no candidate store"
-    for query in ({}, {"project": "anomaly"}, MODEL):
+    for query in ({}, {"project": "anomaly_demo"}, MODEL):
         answer = screen_of_cases(paths, **query)
         assert "candidate_scan" not in answer["scope"]["unfiltered_sections"]
         for item in answer["items"]:
@@ -2451,7 +2473,7 @@ def test_recheck6_a_fresh_project_has_no_candidate_and_nothing_unread(
             assert item["newest_candidate"]["note"] == "no candidate frozen"
         assert answer["scanned"]["note"] != NOTE_DOCUMENTS
     # the case's page says there is none, not that the list cannot be read
-    page = details.case_detail(ReadModels(paths), "anomaly")
+    page = details.case_detail(ReadModels(paths), "anomaly_demo")
     assert page is not None and page.candidates == []
     # the reads that rest on the documents are measured, and nothing is "incomplete"
     for name, answer in scoped_reads(paths).items():
@@ -2533,7 +2555,7 @@ def test_recheck4_a_read_error_that_clears_is_not_remembered(
     from mlops_factory.console.readmodels import candidates
 
     digest, document_path = candidate_doc_file(paths)
-    card = paths.reports / "model-cards" / "anomaly" / f"iforest-{digest[7:23]}.md"
+    card = paths.reports / "model-cards" / "anomaly_demo" / f"iforest-{digest[7:23]}.md"
     card.parent.mkdir(parents=True)
     card.write_text("# Model Card\n", encoding="utf-8")
     report = report_of(paths, digest, "faithful")
@@ -2639,7 +2661,7 @@ def test_recheck4_a_failed_listing_makes_the_counts_that_rest_on_it_not_known(
     monkeypatch.setattr(candidates.os, "scandir", flaky)
     if read == "cases":
         answer = screen_of_cases(paths)
-        anomaly = next(i for i in answer["items"] if i["case"] == "anomaly")
+        anomaly = next(i for i in answer["items"] if i["case"] == "anomaly_demo")
         assert state_of(anomaly["candidate_count"]) == ("refused", "unreadable", None), anomaly
         assert answer["scanned"]["state"] == "not_measured"
     elif read == "operations":
@@ -2722,7 +2744,7 @@ def test_recheck5_a_candidate_field_of_the_wrong_type_refuses_only_that_value(
         over[head] = value
     digest, _ = candidate_doc_file(paths, **over)
     (item,) = screen_of_candidates(paths)["items"]
-    assert item["candidate"] == digest and item["integrity"] == "verified" and item["case"] == "anomaly"
+    assert item["candidate"] == digest and item["integrity"] == "verified" and item["case"] == "anomaly_demo"
     for name in ("registry_model", "registry_version", "inference_backend", "backend_format"):
         measure = item[name]
         if name in refused:

@@ -363,7 +363,7 @@ def test_run_records_params_metrics_datasets_resources_and_signature(
         experiment=exp,
         status="FINISHED",
         job_id="job-1234",
-        case_id="fraud",
+        case_id="fraud_demo",
         request_id="req-7",
         baseline=False,
         params={
@@ -399,7 +399,7 @@ def test_run_records_params_metrics_datasets_resources_and_signature(
     t = run.tags
     assert (t["factory.job_id"], t["factory.case_id"], t["factory.request_id"]) == (
         "job-1234",
-        "fraud",
+        "fraud_demo",
         "req-7",
     )
     assert t[TAG_BASELINE] == "false" and TAG_FAILURE not in t

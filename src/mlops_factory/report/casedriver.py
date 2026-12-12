@@ -47,7 +47,8 @@ import psutil
 
 from mlops_factory.approval.tokens import TOKEN_ENV, HumanOperation, OperationRefused, check_human
 from mlops_factory.canonical import digest_bytes
-from mlops_factory.contracts.base import CASES, Role
+from mlops_factory.caseids import ACTIVE_CASES as CASES
+from mlops_factory.contracts.base import Role
 from mlops_factory.control.budget import Budget
 from mlops_factory.control.ledger import Job, Ledger, LedgerError
 from mlops_factory.loops.refusals import agent_session_env, agent_session_marker
@@ -59,7 +60,7 @@ ENTITY = "case_step"
 MAX_ATTEMPTS = 3
 EXIT_WAITING_HUMAN = 75
 EXIT_STOPPED = 77
-_IDENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-]{0,63}$")
+_IDENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]{0,63}$")  # `_`: the case ids are `<case>_demo` (V16)
 
 StepState = Literal["done", "pending", "failed", "interrupted", "waiting_human", "running"]
 RunState = Literal["completed", "incomplete", "waiting_human", "failed", "stopped", "busy"]

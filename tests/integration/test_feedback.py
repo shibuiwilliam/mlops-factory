@@ -28,7 +28,8 @@ from starlette.testclient import TestClient
 from mlops_factory.approval.app import create_app as approval_app
 from mlops_factory.approval.tokens import register_actor
 from mlops_factory.canonical import digest_file, loads_strict
-from mlops_factory.contracts.base import CASES, Role
+from mlops_factory.caseids import ACTIVE_CASES as CASES
+from mlops_factory.contracts.base import Role
 from mlops_factory.contracts.manifests import DataManifest, PredictionEvent, Resources, RunRecord, TrialSpec
 from mlops_factory.feedback.cohorts import cohorts, qualities, quality, window_start
 from mlops_factory.feedback.ledger import FeedbackLedger
@@ -58,12 +59,12 @@ T_PRED = datetime(2026, 11, 2, 8, 0, tzinfo=UTC)
 US = timedelta(microseconds=1)
 # the delay rules of the task (F01): contract delays, and F01's replay delays for the timeless cases
 EXPECTED_RULES = {
-    "fraud": (timedelta(days=7), "contract"),
-    "forecast": (timedelta(hours=1), "contract"),
-    "recommendation": (timedelta(0), "contract"),
-    "anomaly": (timedelta(days=1), "replay_assumption"),
-    "vision": (timedelta(hours=2), "replay_assumption"),
-    "nlp": (timedelta(hours=6), "replay_assumption"),
+    "fraud_demo": (timedelta(days=7), "contract"),
+    "forecast_demo": (timedelta(hours=1), "contract"),
+    "recommendation_demo": (timedelta(0), "contract"),
+    "anomaly_demo": (timedelta(days=1), "replay_assumption"),
+    "vision_demo": (timedelta(hours=2), "replay_assumption"),
+    "nlp_demo": (timedelta(hours=6), "replay_assumption"),
 }
 MARKER = "FREE-PRIZE-f01-marker call 0800 now"  # an SMS-like text that must never come back
 PREDICT = "/v1/predict"
@@ -156,15 +157,15 @@ def test_feedback_matches_predictions_and_refuses_what_it_cannot_match(
     and an input past the case's retention."""
     from mlops_factory.batch import run as batch_run
     from mlops_factory.batch.job import BatchStore, plan_job, read_input
-    from mlops_factory.cases.anomaly import features as ft
+    from mlops_factory.cases.anomaly_demo import features as ft
     from mlops_factory.interfaces.batch import BatchRequest
     from mlops_factory.serving.app import create_app
     from mlops_factory.serving.loader import load_predictor
     from mlops_factory.serving.records import PredictionStore, ReleaseRef, bundle_summary_fields
 
-    p = testkit.project(tmp_path_factory, "anomaly", tmp_path)
+    p = testkit.project(tmp_path_factory, "anomaly_demo", tmp_path)
     paths = p.paths
-    rows = list(replay_source(paths, "anomaly", n=12).rows)
+    rows = list(replay_source(paths, "anomaly_demo", n=12).rows)
     truth = [int(r.disclosures[0].label) for r in rows]
     clock = VirtualClock(T_PRED - timedelta(days=2))
     loaded = load_predictor(paths, p.candidate)
@@ -211,10 +212,10 @@ def test_feedback_matches_predictions_and_refuses_what_it_cannot_match(
         return out
 
     done_inp = batch_input("done.parquet", rows[:3], ["r-000", "r-001", "r-002"])
-    done = batch_run.run_batch(paths, BatchRequest("anomaly", p.candidate, done_inp))
+    done = batch_run.run_batch(paths, BatchRequest("anomaly_demo", p.candidate, done_inp))
     assert done.state == "completed"
     cancel_inp = batch_input("cancel.parquet", rows[3:5], ["r-100", "r-101"])
-    contract, rate = batch_run.deployment_policy(paths, "anomaly")
+    contract, rate = batch_run.deployment_policy(paths, "anomaly_demo")
     plan = plan_job(
         inp=read_input(cancel_inp),
         info=loaded.predictor.info,
@@ -223,7 +224,7 @@ def test_feedback_matches_predictions_and_refuses_what_it_cannot_match(
         chunk_rows=1,
         deployment_contract=contract,
         max_failed_row_rate=rate,
-        code_digest=batch_run.code_digest(loaded.predictor, "anomaly"),
+        code_digest=batch_run.code_digest(loaded.predictor, "anomaly_demo"),
     )
     with BatchStore.open(paths.control_db) as holder:
         assert holder.claim(plan).owned
@@ -244,7 +245,7 @@ def test_feedback_matches_predictions_and_refuses_what_it_cannot_match(
             )
             assert (res.outcome, res.replayed, res.status, res.version) == ("recorded", False, 201, 1)
             first[i] = res
-        view = cohorts(ledger, "anomaly", T_PRED + timedelta(days=10), POLICY)
+        view = cohorts(ledger, "anomaly_demo", T_PRED + timedelta(days=10), POLICY)
         labelled = {
             m.prediction.prediction_id for c in view.cohorts for m in c.members if m.status == "labelled"
         }
@@ -322,7 +323,12 @@ def test_feedback_matches_predictions_and_refuses_what_it_cannot_match(
         ):
             obs = wall if pid.startswith("bj-") else observed
             res = ledger.append(sub(fid, pid, 1, observed=obs), SVC, channel="library", now=when)
-            assert (res.outcome, res.reason, res.status, res.case) == ("quarantined", reason, 202, "anomaly")
+            assert (res.outcome, res.reason, res.status, res.case) == (
+                "quarantined",
+                reason,
+                202,
+                "anomaly_demo",
+            )
             again = ledger.append(
                 sub(fid, pid, 1, observed=obs), SVC, channel="library", now=when + timedelta(hours=1)
             )
@@ -341,12 +347,12 @@ def test_feedback_matches_predictions_and_refuses_what_it_cannot_match(
             channel="library",
             now=wall + timedelta(minutes=1),
         )
-        assert res.outcome == "recorded" and res.case == "anomaly"
+        assert res.outcome == "recorded" and res.case == "anomaly_demo"
         kinds = rows_of(paths, "SELECT prediction_kind FROM feedback_events WHERE feedback_id='s1-batch'")
         assert kinds[0][0] == "batch"
 
         # the input's retention (contract retention_days: 30) at arrival
-        rule = rule_for(paths.root, "anomaly")
+        rule = rule_for(paths.root, "anomaly_demo")
         assert rule.retention == timedelta(days=30)
         late = ledger.append(
             sub("s1-late", pids[4], truth[4], observed=observed),
@@ -380,7 +386,7 @@ def test_feedback_matches_predictions_and_refuses_what_it_cannot_match(
             now=arrive,
         )
         assert v2.outcome == "recorded" and ledger.thread(pids[6]).status == "incomplete"
-        mid = cohorts(ledger, "anomaly", arrive + US, POLICY)
+        mid = cohorts(ledger, "anomaly_demo", arrive + US, POLICY)
         assert {
             m.status for c in mid.cohorts for m in c.members if m.prediction.prediction_id == pids[6]
         } == {"incomplete"}
@@ -455,8 +461,8 @@ def test_only_mature_cohorts_reach_quality_and_retraining(
     cohort stay out of the metric and the snapshot; a missing label is never a negative."""
     from sklearn.metrics import average_precision_score
 
-    p = testkit.project(tmp_path_factory, "fraud", tmp_path)
-    source = replay_source(p.paths, "fraud", n=60)
+    p = testkit.project(tmp_path_factory, "fraud_demo", tmp_path)
+    source = replay_source(p.paths, "fraud_demo", n=60)
     rows = list(source.rows)
     days = sorted({window_start(r.at, DAY) for r in rows})
     assert len(days) >= 8
@@ -491,15 +497,15 @@ def test_only_mature_cohorts_reach_quality_and_retraining(
         # before any cohort is due: nothing measured, nothing to snapshot
         early = days[0] + delay
         driver.advance(early)
-        view0 = cohorts(ledger, "fraud", early, POLICY)
+        view0 = cohorts(ledger, "fraud_demo", early, POLICY)
         assert {c.status for c in view0.cohorts} == {"immature"}
         q0 = quality(view0, ledger)
         assert (q0.value, q0.n) == (None, 0)
         with pytest.raises(SnapshotError):
-            build_snapshot(ledger, "fraud", early, POLICY)
+            build_snapshot(ledger, "fraud_demo", early, POLICY)
 
         driver.advance(as_of)
-        view = cohorts(ledger, "fraud", as_of, POLICY)
+        view = cohorts(ledger, "fraud_demo", as_of, POLICY)
         assert view.watermark == as_of - delay
         want = expected(as_of)
         got = {c.start: c for c in view.cohorts}
@@ -531,7 +537,7 @@ def test_only_mature_cohorts_reach_quality_and_retraining(
         else:
             assert q.value is None  # one class only: inconclusive, never a fabricated value
 
-        snap = build_snapshot(ledger, "fraud", as_of, POLICY)
+        snap = build_snapshot(ledger, "fraud_demo", as_of, POLICY)
         table = read_snapshot(p.paths, snap.digest)
         assert sorted(table.column("row_id").to_pylist()) == sorted(by_tag[t].row_id for t in mature_tags)
         assert set(table.column("prediction_id").to_pylist()) <= {pid[t] for t in mature_tags}
@@ -542,7 +548,7 @@ def test_only_mature_cohorts_reach_quality_and_retraining(
         # the late labels count once they arrive: the late cohort matures later
         driver.advance()
         end = clock.now()
-        final = {c.start: c for c in cohorts(ledger, "fraud", end, POLICY).cohorts}
+        final = {c.start: c for c in cohorts(ledger, "fraud_demo", end, POLICY).cohorts}
         assert final[late_day].labelled == sum(
             1 for r in rows if window_start(r.at, DAY) == late_day and r.disclosures
         )
@@ -559,9 +565,9 @@ def test_mature_cohort_becomes_an_immutable_snapshot_with_lineage(
     ledger's (a reviewer's correction wins, a missing label is absent, a model output is never a
     label); feedback -> snapshot -> next trial -> run is one lineage path; a later snapshot is new
     and leaves the old one intact."""
-    p = testkit.project(tmp_path_factory, "anomaly", tmp_path)
+    p = testkit.project(tmp_path_factory, "anomaly_demo", tmp_path)
     paths = p.paths
-    source = replay_source(paths, "anomaly", n=30)
+    source = replay_source(paths, "anomaly_demo", n=30)
     rows = sorted(source.rows, key=lambda r: r.at)
     withheld = rows[3]  # its label is never disclosed in this replay window
 
@@ -583,16 +589,16 @@ def test_mature_cohort_becomes_an_immutable_snapshot_with_lineage(
                 source="review",
                 observed_at=as_of - timedelta(minutes=30),
                 version=2,
-                corrects=replay_feedback_id("anomaly", corrected, 1),
+                corrects=replay_feedback_id("anomaly_demo", corrected, 1),
             ),
             REVIEWER,
             channel="library",
             now=as_of - timedelta(minutes=20),
         )
         assert res.outcome == "recorded"
-        snap = build_snapshot(ledger, "anomaly", as_of, POLICY)
+        snap = build_snapshot(ledger, "anomaly_demo", as_of, POLICY)
         assert snap.created and snap.manifest.kind == "labels_review" and snap.manifest.created_at == as_of
-        again = build_snapshot(ledger, "anomaly", as_of, POLICY)
+        again = build_snapshot(ledger, "anomaly_demo", as_of, POLICY)
         assert (again.digest, again.created) == (snap.digest, False)
 
         # content-addressed, read-only, verified
@@ -638,13 +644,13 @@ def test_mature_cohort_becomes_an_immutable_snapshot_with_lineage(
             next_trial_inputs(paths, base.inputs, snap.digest, simulated=True)
         # a view later than the (virtual) clock is refused: cohorts not due would count as due
         with pytest.raises(SnapshotError, match="after now"):
-            build_snapshot(ledger, "anomaly", clock.now() + DAY, POLICY)
+            build_snapshot(ledger, "anomaly_demo", clock.now() + DAY, POLICY)
 
         # a later snapshot (after the clock moved on) is new; the old one is unchanged and still verifies
         old_bytes = f.read_bytes()
         driver.advance()
         clock.set(clock.now() + DAY * 2)
-        later = build_snapshot(ledger, "anomaly", clock.now(), POLICY)
+        later = build_snapshot(ledger, "anomaly_demo", clock.now(), POLICY)
         assert later.digest != snap.digest and later.rows > snap.rows
         assert f.read_bytes() == old_bytes and load_snapshot(paths, snap.digest) == snap.manifest
 
@@ -662,11 +668,11 @@ def test_mature_cohort_becomes_an_immutable_snapshot_with_lineage(
 
     # lineage through a replay of train rows (a replay of train rows exercises the mechanism; its labels
     # are the split's own): feedback -> snapshot -> next trial -> run; snapshot -> split -> raw
-    train_source = replay_source(paths, "anomaly", n=24, split="train")
+    train_source = replay_source(paths, "anomaly_demo", n=24, split="train")
     with testkit.replaying(p, train_source) as (ledger, driver, clock):
         driver.advance()
         clock.set(clock.now() + DAY * 2)
-        tsnap = build_snapshot(ledger, "anomaly", clock.now(), POLICY, splits=("train",))
+        tsnap = build_snapshot(ledger, "anomaly_demo", clock.now(), POLICY, splits=("train",))
         assert set(tsnap.manifest.split_counts or {}) == {"train"} and not tsnap.approved
         assert {e.reason for e in tsnap.manifest.exclusions} >= {"split_dev"}
         # the coverage policy is the caller's value, not a recorded human decision
@@ -675,8 +681,8 @@ def test_mature_cohort_becomes_an_immutable_snapshot_with_lineage(
         assert (
             next_trial_inputs(paths, base.inputs, tsnap.digest, simulated=True).data_manifest == tsnap.digest
         )
-        _decide(paths, ledger, clock.now, "data-owner-1", Role.data_owner, "anomaly", POLICY)
-        approved = build_snapshot(ledger, "anomaly", clock.now(), POLICY, splits=("train",))
+        _decide(paths, ledger, clock.now, "data-owner-1", Role.data_owner, "anomaly_demo", POLICY)
+        approved = build_snapshot(ledger, "anomaly_demo", clock.now(), POLICY, splits=("train",))
         assert approved.approved and approved.digest != tsnap.digest
         assert approved.view.policy_provenance["decision"]["decided_by"] == "data-owner-1"
         inputs = next_trial_inputs(paths, base.inputs, approved.digest)
@@ -724,22 +730,22 @@ def test_mature_cohort_becomes_an_immutable_snapshot_with_lineage(
 def _oracle(paths: FactoryPaths, case: str) -> dict[str, Any]:
     """row id -> (truth, prediction time or None) read from the dev split (not through `sources`)."""
     split = paths.data / "splits" / case
-    if case == "vision":
+    if case == "vision_demo":
         with np.load(split / "dev.npz", allow_pickle=False) as z:
             return {str(r): (int(v), None) for r, v in zip(z["row_ids"], z["labels"], strict=True)}
-    if case == "anomaly":
+    if case == "anomaly_demo":
         f = pd.read_parquet(split / "dev.parquet", columns=["row_id", "Machine failure"])
         return {str(r): (int(v), None) for r, v in zip(f["row_id"], f["Machine failure"], strict=True)}
-    if case == "nlp":
+    if case == "nlp_demo":
         f = pd.read_parquet(split / "dev.parquet", columns=["row_id", "label"])
         return {str(r): (str(v), None) for r, v in zip(f["row_id"], f["label"], strict=True)}
-    if case == "forecast":
+    if case == "forecast_demo":
         f = pd.read_parquet(split / "dev.parquet", columns=["row_id", "ts", "cnt"]).dropna(subset=["cnt"])
         return {
             str(r): (round(float(c)), pd.Timestamp(t).to_pydatetime())
             for r, t, c in zip(f["row_id"], f["ts"], f["cnt"], strict=True)
         }
-    if case == "fraud":
+    if case == "fraud_demo":
         f = pd.read_parquet(
             split / "dev.parquet", columns=["row_id", "transaction_id", "tx_time", "is_fraud"]
         )
@@ -782,7 +788,7 @@ def test_replay_discloses_labels_by_each_case_rule(
 
     def expected_times(r: Any) -> list[tuple[int, datetime]]:
         truth, at = oracle[r.row_id]
-        if case == "fraud":
+        if case == "fraud_demo":
             _, last = truth
             return [(v, at + delay * v) for v in range(1, last + 1)]  # v1 at +7 days, v2 at +14 days
         start = r.at if at is None else at
@@ -818,7 +824,7 @@ def test_replay_discloses_labels_by_each_case_rule(
                 wrong_time += 1
             for v in versions:
                 label = rule.decode(v.label)
-                if case == "fraud":
+                if case == "fraud_demo":
                     y, last = truth
                     ok = (
                         (label == y) if v.version == last else (label != y)
@@ -827,7 +833,7 @@ def test_replay_discloses_labels_by_each_case_rule(
                     ok = label == truth
                 wrong_label += 0 if ok else 1
         assert (wrong_time, wrong_label) == (0, 0)
-        if case == "fraud":
+        if case == "fraud_demo":
             assert any(oracle[r.row_id][0][1] == 0 for r in rows)  # some labels never arrive
             assert any(oracle[r.row_id][0][1] == 2 for r in rows)  # some are corrected
             assert all(v.source == "synthetic_truth" for v in stored.values())
@@ -851,7 +857,7 @@ def test_feedback_api_is_authenticated_and_never_echoes_inputs(
     w = approval.world(template, tmp_path)
     w.tokens["rev"] = register_actor(w.paths, "rev", Role.reviewer)
     w.tokens["dataown"] = register_actor(w.paths, "dataown", Role.data_owner)
-    rows = list(replay_source(w.paths, "anomaly", n=4).rows)
+    rows = list(replay_source(w.paths, "anomaly_demo", n=4).rows)
     clock = VirtualClock(approval.T0 - timedelta(days=2))
     pids = []
     with serve_candidate(w.paths, w.candidates[0], clock) as predict:
@@ -907,7 +913,7 @@ def test_feedback_api_is_authenticated_and_never_echoes_inputs(
         r = post(body("s6-a", pids[0], 1), bearer("svc"))
         assert r.status_code == 201 and r.headers["cache-control"] == "no-store"
         answer = r.json()
-        assert answer["outcome"] == "recorded" and answer["case"] == "anomaly" and "label" not in answer
+        assert answer["outcome"] == "recorded" and answer["case"] == "anomaly_demo" and "label" not in answer
         r2 = post(body("s6-a", pids[0], 1), bearer("svc"))
         assert (
             r2.status_code == 200
@@ -1000,17 +1006,17 @@ def test_review_views_after_now_are_refused(tmp_path: Path) -> None:
     from mlops_factory.feedback.cli import feedback_app
     from mlops_factory.feedback.ledger import AsOfInFuture
 
-    paths, clock, _pids = _bare(tmp_path, "fraud", [{"fraud_score": 0.5}] * 3)
+    paths, clock, _pids = _bare(tmp_path, "fraud_demo", [{"fraud_score": 0.5}] * 3)
     with FeedbackLedger.open(paths, clock=clock.now) as ledger:
         clock.set(T_REV + timedelta(days=1))
-        assert {c.status for c in cohorts(ledger, "fraud", clock.now(), POLICY).cohorts} == {"immature"}
+        assert {c.status for c in cohorts(ledger, "fraud_demo", clock.now(), POLICY).cohorts} == {"immature"}
         with pytest.raises(AsOfInFuture):
-            cohorts(ledger, "fraud", clock.now() + timedelta(days=30), POLICY)
+            cohorts(ledger, "fraud_demo", clock.now() + timedelta(days=30), POLICY)
         with pytest.raises(SnapshotError, match="after now"):
-            build_snapshot(ledger, "fraud", clock.now() + timedelta(days=30), POLICY)
+            build_snapshot(ledger, "fraud_demo", clock.now() + timedelta(days=30), POLICY)
     result = CliRunner().invoke(
         feedback_app,
-        ["cohorts", "--case", "fraud", "--min-coverage", "0.5", "--as-of", "2999-01-01T00:00:00Z"],
+        ["cohorts", "--case", "fraud_demo", "--min-coverage", "0.5", "--as-of", "2999-01-01T00:00:00Z"],
         env={"FACTORY_PROJECT_ROOT": str(paths.root)},
     )
     assert result.exit_code == 64
@@ -1019,8 +1025,8 @@ def test_review_views_after_now_are_refused(tmp_path: Path) -> None:
 def test_review_append_only_tables_refuse_replace(tmp_path: Path) -> None:
     """Review 3: INSERT OR REPLACE deletes the old row without the delete trigger (recursive_triggers
     is off); every append-only table refuses an insert that meets an existing key."""
-    paths, clock, pids = _bare(tmp_path, "fraud", [{"fraud_score": 0.5}] * 2)
-    rec = testkit.Recorder(paths, "fraud", CAND_A, clock)
+    paths, clock, pids = _bare(tmp_path, "fraud_demo", [{"fraud_score": 0.5}] * 2)
+    rec = testkit.Recorder(paths, "fraud_demo", CAND_A, clock)
     failed = rec.fail(1)
     rec.close()
     manifest = "sha256:" + "c" * 64
@@ -1038,14 +1044,14 @@ def test_review_append_only_tables_refuse_replace(tmp_path: Path) -> None:
             bound_by="test",
             now=clock.now(),
         )
-        _decide(paths, ledger, clock.now, "owner", Role.data_owner, "fraud", POLICY)
+        _decide(paths, ledger, clock.now, "owner", Role.data_owner, "fraud_demo", POLICY)
     conn = sqlite3.connect(paths.control_db)
     try:
         with conn:
             conn.execute(
                 "INSERT INTO feedback_snapshots(snapshot, case_id, as_of, file_path, file_digest, n_rows,"
                 " approved, policy_json, cohorts_json, created_at)"
-                " VALUES ('s', 'fraud', 't', 'f', 'd', 1, 0, '{}', '[]', 't')"
+                " VALUES ('s', 'fraud_demo', 't', 'f', 'd', 1, 0, '{}', '[]', 't')"
             )
         before = {t: dump_table(conn, t) for t in APPEND_ONLY}
         events_cols = (
@@ -1101,7 +1107,7 @@ def test_review_forks_and_foreign_corrections_never_block_a_prediction(tmp_path:
     used); a feedback id that a stored correction names is reserved for that correction's prediction
     (re-review: another prediction taking it as its version 1 blocked the waiting chain for good), so
     every chain that was accepted can still complete."""
-    paths, clock, pids = _bare(tmp_path, "fraud", [{"fraud_score": 0.5}] * 6)
+    paths, clock, pids = _bare(tmp_path, "fraud_demo", [{"fraud_score": 0.5}] * 6)
     p1, p2, p3, p4, p5, p6 = pids
     with FeedbackLedger.open(paths, clock=clock.now) as ledger:
         clock.set(T_REV + timedelta(days=8))
@@ -1173,7 +1179,7 @@ def test_review_cohorts_and_quality_are_per_model(tmp_path: Path) -> None:
     truth = {CAND_A: [1, 0, 1, 0], CAND_B: [1, 1, 0, 0]}
     pids = {}
     for cand in (CAND_A, CAND_B):
-        rec = testkit.Recorder(paths, "fraud", cand, clock)
+        rec = testkit.Recorder(paths, "fraud_demo", cand, clock)
         pids[cand] = rec.predict([{"fraud_score": s} for s in scores[cand]])
         rec.close()
     with FeedbackLedger.open(paths, clock=clock.now) as ledger:
@@ -1182,7 +1188,7 @@ def test_review_cohorts_and_quality_are_per_model(tmp_path: Path) -> None:
             for i, pid in enumerate(pids[cand]):
                 _label(ledger, f"q-{cand[7:11]}-{i}", pid, truth[cand][i], clock.now())
         clock.set(T_REV + timedelta(days=9))
-        view = cohorts(ledger, "fraud", clock.now(), POLICY)
+        view = cohorts(ledger, "fraud_demo", clock.now(), POLICY)
         assert len(view.cohorts) == 2 and {c.candidate for c in view.cohorts} == {CAND_A, CAND_B}
         assert {c.status for c in view.cohorts} == {"mature"} and {c.predictions for c in view.cohorts} == {4}
         mixed = quality(view, ledger)
@@ -1201,7 +1207,7 @@ def test_review_count_labels_are_bounded(tmp_path: Path) -> None:
     from mlops_factory.feedback import snapshot as snapshot_mod
     from mlops_factory.feedback.rules import MAX_COUNT
 
-    paths, clock, pids = _bare(tmp_path, "forecast", [{"prediction": 3.0}] * 3)
+    paths, clock, pids = _bare(tmp_path, "forecast_demo", [{"prediction": 3.0}] * 3)
     with FeedbackLedger.open(paths, clock=clock.now) as ledger:
         clock.set(T_REV + timedelta(hours=2))
         for i, bad in enumerate((10**20, MAX_COUNT + 1, -1)):
@@ -1214,7 +1220,7 @@ def test_review_count_labels_are_bounded(tmp_path: Path) -> None:
         assert (
             _label(ledger, "cnt-ok", pids[1], MAX_COUNT, clock.now(), source="original").outcome == "recorded"
         )
-        rule = ledger.rule("forecast")
+        rule = ledger.rule("forecast_demo")
     row = {
         "row_id": "r",
         "split": "dev",
@@ -1236,7 +1242,7 @@ def test_review_count_labels_are_bounded(tmp_path: Path) -> None:
 def test_review_non_canonical_prediction_ids_are_unknown(tmp_path: Path) -> None:
     """Review 10: `pa-<hex>.00` (an alias of `.0`) is not a prediction id; it was quarantined as a
     failed prediction although the prediction is ok."""
-    paths, clock, pids = _bare(tmp_path, "fraud", [{"fraud_score": 0.5}])
+    paths, clock, pids = _bare(tmp_path, "fraud_demo", [{"fraud_score": 0.5}])
     with FeedbackLedger.open(paths, clock=clock.now) as ledger:
         clock.set(T_REV + timedelta(days=8))
         for k, alias in enumerate((pids[0][:-1] + "00", pids[0][:-1] + "000", pids[0] + "0")):
@@ -1255,36 +1261,36 @@ def test_review_coverage_policy_records_its_provenance(tmp_path: Path) -> None:
 
     from mlops_factory.feedback.cli import feedback_app
 
-    paths, clock, _pids = _bare(tmp_path, "fraud", [{"fraud_score": 0.5}] * 2)
+    paths, clock, _pids = _bare(tmp_path, "fraud_demo", [{"fraud_score": 0.5}] * 2)
     with FeedbackLedger.open(paths, clock=clock.now) as ledger:
         clock.set(T_REV + timedelta(days=9))
-        view = cohorts(ledger, "fraud", clock.now(), POLICY)
+        view = cohorts(ledger, "fraud_demo", clock.now(), POLICY)
         assert view.policy_provenance["approved"] is False and view.policy_provenance["decision"] is None
         for k, role in enumerate((Role.service, Role.agent, Role.reviewer, Role.model_operator)):
             with pytest.raises(FeedbackRefused) as info:
-                _decide(paths, ledger, clock.now, f"not-owner-{k}", role, "fraud", POLICY)
+                _decide(paths, ledger, clock.now, f"not-owner-{k}", role, "fraud_demo", POLICY)
             assert (info.value.status, info.value.code) == (403, "forbidden")
-        d = _decide(paths, ledger, clock.now, "eval", Role.evaluation_owner, "fraud", POLICY)
+        d = _decide(paths, ledger, clock.now, "eval", Role.evaluation_owner, "fraud_demo", POLICY)
         assert d.min_coverage == POLICY.min_coverage and d.actor_role == "evaluation_owner"
-        assert cohorts(ledger, "fraud", clock.now(), POLICY).approved
+        assert cohorts(ledger, "fraud_demo", clock.now(), POLICY).approved
         other = CoveragePolicy(min_coverage=0.1, min_labels=1)
-        assert not cohorts(ledger, "fraud", clock.now(), other).approved
+        assert not cohorts(ledger, "fraud_demo", clock.now(), other).approved
     env = {"FACTORY_PROJECT_ROOT": str(paths.root)}
     runner = CliRunner()
     as_of = ["--as-of", (T_REV + timedelta(days=9)).isoformat()]
-    decided = runner.invoke(feedback_app, ["cohorts", "--case", "fraud", *as_of], env=env)
+    decided = runner.invoke(feedback_app, ["cohorts", "--case", "fraud_demo", *as_of], env=env)
     assert decided.exit_code == 0 and jsonlib.loads(decided.stdout)["policy_provenance"]["approved"] is True
     caller = runner.invoke(
-        feedback_app, ["cohorts", "--case", "fraud", "--min-coverage", "0.1", *as_of], env=env
+        feedback_app, ["cohorts", "--case", "fraud_demo", "--min-coverage", "0.1", *as_of], env=env
     )
     assert caller.exit_code == 0 and jsonlib.loads(caller.stdout)["policy_provenance"]["approved"] is False
-    none = runner.invoke(feedback_app, ["cohorts", "--case", "nlp", *as_of], env=env)
+    none = runner.invoke(feedback_app, ["cohorts", "--case", "nlp_demo", *as_of], env=env)
     assert none.exit_code == 1  # no decision recorded for nlp and no value given
 
     # re-review: a decision needs a token (no bare-Actor path); refusals carry the CLI channel; the
     # kill switch stops new decisions
     assert not hasattr(FeedbackLedger, "decide_coverage")
-    decide = ["decide-coverage", "--case", "fraud", "--min-coverage", "0.001", "--reason", "test"]
+    decide = ["decide-coverage", "--case", "fraud_demo", "--min-coverage", "0.001", "--reason", "test"]
     svc_token = register_actor(paths, "svc-cli", Role.service)
     r = runner.invoke(feedback_app, decide, env=env | {"FACTORY_OPERATOR_TOKEN": svc_token})
     assert r.exit_code == 1
@@ -1317,23 +1323,25 @@ def test_review_chain_completed_after_retention_stays_out_of_snapshots(tmp_path:
     from mlops_factory.contracts.manifests import DataManifest as Manifest
     from mlops_factory.contracts.manifests import FileEntry, SourceRef
 
-    paths, clock, pids = _bare(tmp_path, "fraud", [{"fraud_score": 0.2}, {"fraud_score": 0.7}])
-    split = paths.data / "splits" / "fraud" / "dev.parquet"
+    paths, clock, pids = _bare(tmp_path, "fraud_demo", [{"fraud_score": 0.2}, {"fraud_score": 0.7}])
+    split = paths.data / "splits" / "fraud_demo" / "dev.parquet"
     split.parent.mkdir(parents=True)
     pd.DataFrame({"row_id": ["r-a", "r-b"]}).to_parquet(split, index=False)
     man = Manifest(
         schema_version="factory.manifest.data/v1",
-        asset_id="fraud-split",
+        asset_id="fraud_demo-split",
         kind="split",
-        case="fraud",
+        case="fraud_demo",
         source=SourceRef(url="derived://test", license="test data", publisher="mlops-factory"),
         files=[
-            FileEntry(path="data/splits/fraud/dev.parquet", digest=_digest(split), bytes=split.stat().st_size)
+            FileEntry(
+                path="data/splits/fraud_demo/dev.parquet", digest=_digest(split), bytes=split.stat().st_size
+            )
         ],
         created_at=T_REV,
     )
     (paths.data / "manifests").mkdir(parents=True)
-    (paths.data / "manifests" / "fraud-split.manifest.json").write_text(man.model_dump_json())
+    (paths.data / "manifests" / "fraud_demo-split.manifest.json").write_text(man.model_dump_json())
     p_a, p_b = pids
     with FeedbackLedger.open(paths, clock=clock.now) as ledger:
         for i, (pid, row) in enumerate(((p_a, "r-a"), (p_b, "r-b"))):
@@ -1355,7 +1363,7 @@ def test_review_chain_completed_after_retention_stays_out_of_snapshots(tmp_path:
         clock.set(T_REV + timedelta(days=32))
         thread = ledger.thread(p_b)
         assert thread.status == "labelled" and thread.head is not None and not thread.head.input_expired
-        snap = build_snapshot(ledger, "fraud", clock.now(), POLICY)
+        snap = build_snapshot(ledger, "fraud_demo", clock.now(), POLICY)
         table = read_snapshot(paths, snap.digest)
         assert table.column("row_id").to_pylist() == ["r-a"]
         assert {e.reason: e.count for e in snap.manifest.exclusions}["input_expired"] == 1
@@ -1371,12 +1379,12 @@ def test_review_api_refuses_instead_of_failing(
 
     template = approval.shared_template(tmp_path_factory)
     w = approval.world(template, tmp_path)
-    rows = list(replay_source(w.paths, "anomaly", n=2).rows)
+    rows = list(replay_source(w.paths, "anomaly_demo", n=2).rows)
     frame = pd.DataFrame([r.record for r in rows])
     frame.insert(0, "row_id", ["r-000", "r-001"])
     inp = tmp_path / "batch.parquet"
     frame.to_parquet(inp, index=False)
-    done = batch_run.run_batch(w.paths, BatchRequest("anomaly", w.candidates[0], inp))
+    done = batch_run.run_batch(w.paths, BatchRequest("anomaly_demo", w.candidates[0], inp))
     assert done.state == "completed" and done.output_manifest is not None
     out = done.output_manifest.parent / "output.parquet"
     out.chmod(0o644)

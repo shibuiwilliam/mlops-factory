@@ -78,7 +78,7 @@ def test_target_derived_columns_are_detected() -> None:
     df = pd.read_csv(FIX / "forecast/clean.csv")
     hits = va.detect_target_reproduction(df, ["casual", "registered", "temp", "hum"], "cnt")
     assert hits == ["casual+registered"]
-    contract = load_case_contracts(ROOT, "forecast")["data"]
+    contract = load_case_contracts(ROOT, "forecast_demo")["data"]
     with pytest.raises(va.LeakageError, match="forbidden"):
         va.check_feature_columns(["temp", "registered"], contract)  # type: ignore[arg-type]
 
@@ -141,7 +141,7 @@ def test_transformer_must_be_fitted_on_train_rows_only() -> None:
 
 
 def test_schema_validation_reports_missing_and_nulls() -> None:
-    contract = load_case_contracts(ROOT, "anomaly")["data"]
+    contract = load_case_contracts(ROOT, "anomaly_demo")["data"]
     df = pd.read_csv(FIX / "anomaly/dirty.csv")
     with pytest.raises(va.SchemaError, match="nulls"):
         va.validate_schema(df, contract)  # type: ignore[arg-type]
@@ -153,7 +153,7 @@ def test_retail_exclusions_on_fixture() -> None:
     from mlops_factory.data.cases import recommendation
     from mlops_factory.paths import FactoryPaths
 
-    contract = load_case_contracts(ROOT, "recommendation")["data"]
+    contract = load_case_contracts(ROOT, "recommendation_demo")["data"]
     frame = pd.read_csv(
         FIX / "recommendation/clean.csv", dtype={"InvoiceNo": str, "StockCode": str, "CustomerID": str}
     )

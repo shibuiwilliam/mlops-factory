@@ -50,7 +50,7 @@ from mlops_factory.serving.worker import EXIT_WARMUP, bind_listener, build_confi
 from mlops_factory.tracking.server import port_in_use
 
 LOOPBACK = "127.0.0.1"
-CASE = "anomaly"
+CASE = "anomaly_demo"
 
 
 def free_port() -> int:
@@ -329,8 +329,8 @@ class ReleaseWorld:
         """Input records of the fixture dev split with their label (the label stays in the test)."""
         import pandas as pd
 
-        from mlops_factory.cases.anomaly import features as ft
-        from mlops_factory.testing import anomaly as anomaly_project
+        from mlops_factory.cases.anomaly_demo import features as ft
+        from mlops_factory.testing import anomaly_demo as anomaly_project
 
         frame = pd.read_parquet(anomaly_project.work(self.root) / "features" / "dev.parquet")
         rows = frame.iloc[offset : offset + n]

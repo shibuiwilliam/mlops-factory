@@ -32,13 +32,13 @@ from typing import Any, get_args
 import pytest
 from fastapi.testclient import TestClient
 
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.console import e2echeck as e2e
 from mlops_factory.console.app import create_app
 from mlops_factory.console.readmodels import tracking
 from mlops_factory.console.readmodels import tracking_vocab as tv
 from mlops_factory.console.readmodels.dashboard import ReadModels
 from mlops_factory.console.readmodels.tracking_models import TrackingQuery, TrackingRunsQuery
-from mlops_factory.contracts.base import CASES
 from mlops_factory.control.db import connect, migrate
 from mlops_factory.paths import FactoryPaths
 
@@ -478,16 +478,18 @@ def test_s1_a_wal_store_is_read_with_what_was_committed_and_the_main_file_is_not
     try:
         assert writer.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
         writer.execute("PRAGMA wal_autocheckpoint=0")
-        writer.execute("INSERT INTO experiments VALUES (9, 'fraud', 'x', 'active', 1, 1, 'default')")
+        writer.execute("INSERT INTO experiments VALUES (9, 'fraud_demo', 'x', 'active', 1, 1, 'default')")
         writer.commit()  # committed, only in the -wal file
         writer.execute(
-            "INSERT INTO experiments VALUES (10, 'nlp', 'x', 'active', 1, 1, 'default')"
+            "INSERT INTO experiments VALUES (10, 'nlp_demo', 'x', 'active', 1, 1, 'default')"
         )  # not committed
         before = digest(db)
         got = tracking.experiments(ReadModels(paths), TrackingQuery())
         assert got.store == "present" and got.items is not None
         names = [i.experiment_name for i in got.items]
-        assert "fraud" in names and "nlp" not in names  # the committed row, not the open transaction
+        assert (
+            "fraud_demo" in names and "nlp_demo" not in names
+        )  # the committed row, not the open transaction
         assert digest(db) == before
         writer.rollback()
     finally:
@@ -508,9 +510,9 @@ def test_s1_the_lists_say_what_the_store_holds(client: TestClient) -> None:
     items = by(experiments["items"], "experiment_id")
     assert list(items) == ["3", "2", "1"]  # newest id first
     assert (items["1"]["experiment_name"], items["1"]["kind"], items["1"]["case"]) == (
-        "anomaly",
+        "anomaly_demo",
         "case",
-        "anomaly",
+        "anomaly_demo",
     )
     assert (items["1"]["run_count"]["value"], items["1"]["deleted_run_count"]["value"]) == (1, 1)
     assert (items["2"]["kind"], items["2"]["quick_run"]) == ("quick", e2e.QUICK_RUN_ID)
@@ -523,13 +525,13 @@ def test_s1_the_lists_say_what_the_store_holds(client: TestClient) -> None:
     assert (deleted["lifecycle"], deleted["run_state"], deleted["ended_at"]) == ("deleted", "failed", None)
     assert deleted["run_name"].startswith("text-sha256:")
     assert (
-        rows[RUN]["run_name"] == "anomaly-iforest-0123456789abcdef0123"
+        rows[RUN]["run_name"] == "anomaly_demo-iforest-0123456789abcdef0123"
         and rows[RUN]["run_state"] == "finished"
     )
     assert rows[RUN]["started_at"].startswith("2026-11-")
     models = by(get(client, "/api/tracking/models")["items"], "model_name")
-    assert "anomaly-robust-distance" in models and len(models) == 2
-    version = models["anomaly-robust-distance"]["versions"][0]
+    assert "anomaly_demo-robust-distance" in models and len(models) == 2
+    version = models["anomaly_demo-robust-distance"]["versions"][0]
     assert (version["version"], version["stage"], version["version_state"], version["run_id"]) == (
         1,
         "none",
@@ -543,7 +545,7 @@ def test_s1_the_lists_say_what_the_store_holds(client: TestClient) -> None:
     assert len(version["aliases"]) == 2 and version["aliases_more"] is False
     assert {t["tag_name"]: t["setting"] for t in version["tags"]} == {
         "model_dir": "baseline",
-        "factory.candidate_key": "anomaly-iforest-0123456789abcdef0123",
+        "factory.candidate_key": "anomaly_demo-iforest-0123456789abcdef0123",
     }
     assert version["hidden_tag_count"] == 1
 
@@ -583,7 +585,7 @@ def test_s1_a_run_shows_listed_names_withholds_values_and_counts_the_rest(client
         (2, "finite", 0.2512345),
     ]
     assert loss["points"][1]["reading"]["state"] == "not_measured"
-    assert [v["model_name"] for v in body["versions"]] == ["anomaly-robust-distance"]
+    assert [v["model_name"] for v in body["versions"]] == ["anomaly_demo-robust-distance"]
     text = json.dumps(body)
     for secret in (*e2e.CANARIES.values(), "/Users/", "file:", "<img", "<svg", "<script", e2e.FLOAT_CANARY):
         assert secret not in text, secret
@@ -658,7 +660,7 @@ def test_s1_an_extreme_or_malformed_time_is_not_recorded_and_the_lists_answer(
     )
     run = by(get(client, "/api/tracking/runs")["items"], "run_id")[RUN]
     assert run["started_at"] is None and run["ended_at"] is None
-    model = by(get(client, "/api/tracking/models")["items"], "model_name")["anomaly-robust-distance"]
+    model = by(get(client, "/api/tracking/models")["items"], "model_name")["anomaly_demo-robust-distance"]
     assert model["created_at"] is None and model["versions"][0]["updated_at"] is None
     detail = get(client, f"/api/tracking/runs/{RUN}")
     assert detail["item"]["started_at"] is None
@@ -705,16 +707,18 @@ def test_s1_invalid_utf8_and_a_wrong_run_id_refuse_only_their_rows(
     sql(paths, "UPDATE runs SET run_uuid = '../../etc' WHERE run_uuid = ?", (QUICK,))
     sql(
         paths,
-        "UPDATE registered_models SET name = CAST(X'C328' AS TEXT) WHERE name <> 'anomaly-robust-distance'",
+        "UPDATE registered_models SET name = CAST(X'C328' AS TEXT) WHERE name <> 'anomaly_demo-robust-distance'",
     )
     experiments = get(client, "/api/tracking")
     assert by(experiments["items"], "experiment_id")["2"]["integrity"] == "unreadable"
-    assert by(experiments["items"], "experiment_id")["1"]["experiment_name"] == "anomaly"
+    assert by(experiments["items"], "experiment_id")["1"]["experiment_name"] == "anomaly_demo"
     runs = get(client, "/api/tracking/runs")
     marks = [r for r in runs["items"] if r["run_id"].startswith("text-sha256:")]
     assert len(marks) == 1 and marks[0]["integrity"] == "unreadable" and runs["refused"]["value"] == 1
     models = get(client, "/api/tracking/models")
-    assert models["refused"]["value"] == 1 and "anomaly-robust-distance" in by(models["items"], "model_name")
+    assert models["refused"]["value"] == 1 and "anomaly_demo-robust-distance" in by(
+        models["items"], "model_name"
+    )
     assert "etc" not in json.dumps(runs)
 
 
@@ -808,12 +812,12 @@ def test_s1_ids_at_the_edges_are_not_found_or_refused(client: TestClient) -> Non
     ):
         assert client.get(route).status_code == 422, route
     for route in DETAILS:
-        assert client.get(route, params={"project": "anomaly"}).status_code == 422, route
+        assert client.get(route, params={"project": "anomaly_demo"}).status_code == 422, route
         assert client.post(route).status_code in (403, 405), route
     for route in LISTS:
         body = get(client, f"{route}?project=anomaly")
         assert body["scope"] == {
-            "project": "anomaly",
+            "project": "anomaly_demo",
             "model": None,
             "applied": "global",
             "unfiltered_sections": [],
@@ -840,7 +844,7 @@ def owner_words() -> dict[str, Any]:
     script = """
 import importlib, json
 out = {"dirs": [], "families": []}
-for case in ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"):
+for case in ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo"):
     pkg = importlib.import_module(f"mlops_factory.cases.{case}")
     out["dirs"] += list(getattr(pkg, "STAGE_MODELS", getattr(pkg, "MODELS", {})))
     out["families"] += list(importlib.import_module(f"mlops_factory.cases.{case}.models").FAMILIES.values())
@@ -957,7 +961,7 @@ def test_s1_other_names_are_not_listed(name: str) -> None:
         "spam",
         "2026-02-05T23:59:29+00:00",
         "sk-live-0a1b2c3d4e5f",
-        "anomaly-iforest-zz",
+        "anomaly_demo-iforest-zz",
     ],
 )
 def test_s1_other_values_are_withheld(value: str) -> None:
@@ -1105,7 +1109,7 @@ def test_s1_a_version_that_cannot_be_built_is_refused_alone_in_both_views(
     version = run_page(client)["versions"][0]
     assert version["integrity"] == "unreadable" and version["aliases"] is None and version["tags"] is None
     models = by(get(client, "/api/tracking/models")["items"], "model_name")
-    assert models["anomaly-robust-distance"]["versions"][0]["integrity"] == "unreadable"
+    assert models["anomaly_demo-robust-distance"]["versions"][0]["integrity"] == "unreadable"
     assert len(models) == 2
 
 
@@ -1129,14 +1133,14 @@ def add_aliases(paths: FactoryPaths, count: int) -> None:
         sql(
             paths,
             "INSERT INTO registered_model_aliases (alias, version, name, workspace)"
-            " VALUES (?, 1, 'anomaly-robust-distance', 'default')",
+            " VALUES (?, 1, 'anomaly_demo-robust-distance', 'default')",
             (f"a{i:02d}",),
         )
 
 
 def first_version(client: TestClient) -> dict[str, Any]:
     models = by(get(client, "/api/tracking/models")["items"], "model_name")
-    version: dict[str, Any] = models["anomaly-robust-distance"]["versions"][0]
+    version: dict[str, Any] = models["anomaly_demo-robust-distance"]["versions"][0]
     return version
 
 
@@ -1147,7 +1151,7 @@ def test_s1_other_version_tags_never_push_a_listed_one_out_and_are_counted(
         sql(
             paths,
             "INSERT INTO model_version_tags (key, value, name, version, workspace)"
-            " VALUES (?, 'x', 'anomaly-robust-distance', 1, 'default')",
+            " VALUES (?, 'x', 'anomaly_demo-robust-distance', 1, 'default')",
             (f"a_{i:04d}",),
         )
     version = first_version(client)
@@ -1171,7 +1175,7 @@ def test_s1_an_alias_that_is_not_text_is_shown_as_a_marker_not_dropped(
     sql(
         paths,
         "INSERT INTO registered_model_aliases (alias, version, name, workspace)"
-        " VALUES (X'00FF', 1, 'anomaly-robust-distance', 'default')",
+        " VALUES (X'00FF', 1, 'anomaly_demo-robust-distance', 'default')",
     )
     version = first_version(client)
     assert len(version["aliases"]) == 3

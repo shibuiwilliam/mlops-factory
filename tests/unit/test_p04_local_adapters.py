@@ -237,7 +237,7 @@ class DataSourceH(_Hooks):
         self._max[asset_id] = max_bytes
         datasets = {
             a: {
-                "case": "anomaly",
+                "case": "anomaly_demo",
                 "publisher": "conformance",
                 "license": "CC0-1.0",
                 "page": f"https://{SOURCE_HOST}/",

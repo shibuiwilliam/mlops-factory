@@ -130,7 +130,7 @@ def _deploy_and_predict(toy: ToyProject, candidate: str, object_digest: str) -> 
         expires_at=T + timedelta(hours=1),
     )
     pd = attach_evidence(toy.paths, permit)
-    model = ModelRef(name="anomaly-iforest", version=2, artifact_digest=object_digest)
+    model = ModelRef(name="anomaly_demo-iforest", version=2, artifact_digest=object_digest)
     release = ReleaseManifest(
         schema_version="factory.release/v1",
         release_id="rel-1",
@@ -206,7 +206,7 @@ def test_freeze_creates_immutable_candidate_bundle(toy: ToyProject) -> None:
     assert [t.name for t in m.transforms] == ["standardize"]
     assert (m.input_schema, m.output_schema) == (digest_json(INPUT_SCHEMA), digest_json(OUTPUT_SCHEMA))
     assert (m.run.job_id, m.run.trial_key, m.run.mlflow_run_id) == ("job-toy-1", "trial-toy-1", "mlrun-toy-1")
-    assert (m.run.mlflow_model_name, m.run.mlflow_model_version) == ("anomaly-iforest", 2)
+    assert (m.run.mlflow_model_name, m.run.mlflow_model_version) == ("anomaly_demo-iforest", 2)
     assert m.environment.device == "cpu" and m.environment.python == platform.python_version()
     assert m.seed == inp.trial.seed and m.inference_config == {"threshold": 0.6125, "alert_rate": 0.05}
     assert m.created_at == inp.run.ended_at
@@ -255,7 +255,7 @@ def test_freeze_creates_immutable_candidate_bundle(toy: ToyProject) -> None:
     work_model = toy.file(inp.artifacts[0].output)
     work_model.write_bytes(b"overwritten by a later pipeline run")
     toy.tracking.add_version(
-        ModelVersionInfo(name="anomaly-iforest", version=9, run_id="mlrun-other", source="x"),
+        ModelVersionInfo(name="anomaly_demo-iforest", version=9, run_id="mlrun-other", source="x"),
         alias="challenger",
     )
     assert verify_candidate(toy.paths, fc.digest).ok
@@ -325,7 +325,7 @@ def test_freeze_refuses_digest_mismatch(toy: ToyProject) -> None:
 
     # the registry version was produced by another run
     toy.tracking.add_version(
-        ModelVersionInfo(name="anomaly-iforest", version=7, run_id="mlrun-other", source="x")
+        ModelVersionInfo(name="anomaly_demo-iforest", version=7, run_id="mlrun-other", source="x")
     )
     _refused("model_version", toy, replace(inp, model_version=7))
     _refused("model_version", toy, replace(inp, model_version=99))  # no such numeric version
@@ -507,7 +507,7 @@ def test_openlineage_events_follow_the_spec(toy: ToyProject) -> None:
         schema_version="factory.release/v1",
         release_id="rel-1",
         case=CASE,
-        model=ModelRef(name="anomaly-iforest", version=2, artifact_digest=fc.object_digest),
+        model=ModelRef(name="anomaly_demo-iforest", version=2, artifact_digest=fc.object_digest),
         candidate=fc.digest,
         permit=digest_json({"toy": "permit"}),
         preprocess=digest_json({"toy": "standardize"}),
@@ -694,8 +694,8 @@ def test_lineage_query_functions(toy: ToyProject) -> None:
     assert {p[-1].id for p in down if p[-1].kind == "candidate"} == {c1.digest, c2.digest}
     text = gr.describe(next(p for p in gr.trace_candidate_to_raw(g, c1.digest).paths if len(p) == 5))
     assert text == (
-        "candidate anomaly/iforest -> run job-toy-1 (attempt 1, succeeded) -> trial trial-toy-1 -> "
-        "anomaly-split (split) -> toy-readings (synthetic)"
+        "candidate anomaly_demo/iforest -> run job-toy-1 (attempt 1, succeeded) -> trial trial-toy-1 -> "
+        "anomaly_demo-split (split) -> toy-readings (synthetic)"
     )
     as_json = json.loads(json.dumps(gr.trace_candidate_to_raw(g, c2.digest).as_dict()))
     assert as_json["complete"] is True and [r["label"] for r in as_json["raw"]] == [

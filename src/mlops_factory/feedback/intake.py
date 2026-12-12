@@ -31,7 +31,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from mlops_factory.contracts.base import CASES, Operation
+from mlops_factory.caseids import ACTIVE_CASES as CASES
+from mlops_factory.contracts.base import Operation
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.policy.model import OperationPolicy
 

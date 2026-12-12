@@ -35,29 +35,29 @@ class Risk:
 
 
 METRICS: dict[str, tuple[str, str]] = {
-    "anomaly": ("decision_accuracy", "share of predictions whose failure flag matches the human label"),
-    "fraud": (
+    "anomaly_demo": ("decision_accuracy", "share of predictions whose failure flag matches the human label"),
+    "fraud_demo": (
         "decision_accuracy",
         "share of predictions whose review recommendation matches the human label",
     ),
-    "nlp": ("decision_accuracy", "share of messages whose spam/ham label matches the human label"),
-    "vision": ("accuracy", "share of images whose predicted class matches the human label"),
-    "forecast": (
+    "nlp_demo": ("decision_accuracy", "share of messages whose spam/ham label matches the human label"),
+    "vision_demo": ("accuracy", "share of images whose predicted class matches the human label"),
+    "forecast_demo": (
         "absolute_error",
         "mean absolute error of the predicted hourly demand against the human count",
     ),
-    "recommendation": (
+    "recommendation_demo": (
         "recall_at_k",
         "mean share of the human basket's items that are in the recommended list",
     ),
 }
 UNCERTAINTY_RULES: dict[str, str] = {
-    "anomaly": "margin |anomaly_score - threshold|",
-    "fraud": "margin |fraud_score - threshold|",
-    "nlp": "margin |spam_score - threshold|",
-    "vision": "margin between the top two class probabilities",
-    "forecast": "the seasonal-naive fallback was used (lags missing)",
-    "recommendation": "fallback list, else the relative spread of the item scores",
+    "anomaly_demo": "margin |anomaly_score - threshold|",
+    "fraud_demo": "margin |fraud_score - threshold|",
+    "nlp_demo": "margin |spam_score - threshold|",
+    "vision_demo": "margin between the top two class probabilities",
+    "forecast_demo": "the seasonal-naive fallback was used (lags missing)",
+    "recommendation_demo": "fallback list, else the relative spread of the item scores",
 }
 
 
@@ -70,16 +70,18 @@ def _num(out: dict[str, Any], key: str) -> float | None:
 
 def uncertainty(case: str, out: dict[str, Any]) -> float | None:
     """The case's margin (>= 0, smaller = less certain), or None when the output has no signal."""
-    if case in ("anomaly", "fraud", "nlp"):
-        score_key = {"anomaly": "anomaly_score", "fraud": "fraud_score", "nlp": "spam_score"}[case]
+    if case in ("anomaly_demo", "fraud_demo", "nlp_demo"):
+        score_key = {"anomaly_demo": "anomaly_score", "fraud_demo": "fraud_score", "nlp_demo": "spam_score"}[
+            case
+        ]
         s, t = _num(out, score_key), _num(out, "threshold")
         return None if s is None or t is None else abs(s - t)
-    if case == "vision":
+    if case == "vision_demo":
         probs = sorted((p for k in range(10) if (p := _num(out, f"score_{k}")) is not None), reverse=True)
         return probs[0] - probs[1] if len(probs) == 10 else None
-    if case == "forecast":
+    if case == "forecast_demo":
         return 0.0 if out.get("fallback") is True else None
-    if case == "recommendation":
+    if case == "recommendation_demo":
         if out.get("fallback") not in (None, "none"):
             return 0.0
         scores = out.get("scores")
@@ -94,30 +96,30 @@ def uncertainty(case: str, out: dict[str, Any]) -> float | None:
 
 def risk(case: str, out: dict[str, Any], *, vision_confidence: float) -> Risk | None:
     """The case's risk rule on one output (None: the output does not have the fields)."""
-    if case in ("anomaly", "fraud"):
+    if case in ("anomaly_demo", "fraud_demo"):
         flag = out.get("review_recommended")
-        score = _num(out, "anomaly_score" if case == "anomaly" else "fraud_score")
+        score = _num(out, "anomaly_score" if case == "anomaly_demo" else "fraud_score")
         if not isinstance(flag, bool) or score is None:
             return None
-        what = "a machine failure" if case == "anomaly" else "a fraud review"
+        what = "a machine failure" if case == "anomaly_demo" else "a fraud review"
         return Risk(flag, score, f"the model recommends {what} (score >= its frozen threshold)")
-    if case == "nlp":
+    if case == "nlp_demo":
         score = _num(out, "spam_score")
         if out.get("label") not in ("spam", "ham") or score is None:
             return None
         return Risk(out["label"] == "spam", score, "the model labels the message spam (it would be filtered)")
-    if case == "vision":
+    if case == "vision_demo":
         probs = [p for k in range(10) if (p := _num(out, f"score_{k}")) is not None]
         if len(probs) != 10:
             return None
         top = max(probs)
         return Risk(top < vision_confidence, 1.0 - top, f"top class probability below {vision_confidence:g}")
-    if case == "forecast":
+    if case == "forecast_demo":
         pred = _num(out, "prediction")
         if pred is None:
             return None
         return Risk(None, pred, "peak demand: among the highest predicted hourly demand of the request")
-    if case == "recommendation":
+    if case == "recommendation_demo":
         fb = out.get("fallback")
         if not isinstance(fb, str):
             return None
@@ -127,12 +129,12 @@ def risk(case: str, out: dict[str, Any], *, vision_confidence: float) -> Risk | 
 
 def model_label(case: str, out: dict[str, Any]) -> Any:
     """The model's own decision in the label's stored form (None when it is not a label)."""
-    if case in ("anomaly", "fraud"):
+    if case in ("anomaly_demo", "fraud_demo"):
         flag = out.get("review_recommended")
         return int(flag) if isinstance(flag, bool) else None
-    if case == "nlp":
+    if case == "nlp_demo":
         return out.get("label") if out.get("label") in ("spam", "ham") else None
-    if case == "vision":
+    if case == "vision_demo":
         value = out.get("label")
         return value if isinstance(value, int) and not isinstance(value, bool) else None
     return None
@@ -142,13 +144,13 @@ def item_value(case: str, out: dict[str, Any], label: Any, rule: LabelRule) -> f
     """The per-item metric of the estimates (`METRICS`) from the output and a stored label."""
     if label is None:
         return None
-    if case in ("anomaly", "fraud", "nlp", "vision"):
+    if case in ("anomaly_demo", "fraud_demo", "nlp_demo", "vision_demo"):
         mine = model_label(case, out)
         return None if mine is None else float(mine == label)
-    if case == "forecast":
+    if case == "forecast_demo":
         pred = _num(out, "prediction")
         return None if pred is None or not isinstance(label, int) else abs(pred - float(label))
-    if case == "recommendation":
+    if case == "recommendation_demo":
         basket = rule.decode(label)
         items = out.get("items")
         if not isinstance(basket, list) or not basket or not isinstance(items, list):

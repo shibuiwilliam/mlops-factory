@@ -607,13 +607,13 @@ OUTPUT_BYTES = {"model.bin": b"weights", "metrics.json": b'{"auc": 0.8}'}
 
 def _request(job_id: str = "job-1", **update: Any) -> ComputeRequest:
     request = ComputeRequest(
-        job_id=job_id, operation="train", args=JOB_ARGS, positional=("fraud",), limits=LIMITS_C
+        job_id=job_id, operation="train", args=JOB_ARGS, positional=("fraud_demo",), limits=LIMITS_C
     )
     return request.model_copy(update=update)
 
 
 def _job(h: ComputeRunnerHarness, job_id: str = "job-1", *, reserved: bool = True) -> ComputeRequest:
-    h.add_job(job_id, "train", args=JOB_ARGS, positional=("fraud",), reserved=reserved)
+    h.add_job(job_id, "train", args=JOB_ARGS, positional=("fraud_demo",), reserved=reserved)
     return _request(job_id)
 
 
@@ -784,7 +784,7 @@ def _ensure(
     h: ModelRegistryHarness, run: tuple[str, str], key: str = "cand-1", timeout_s: float = LONG_S
 ) -> Any:
     return h.port.ensure_version(
-        "fraud", candidate_key=key, run_id=run[0], source=run[1], timeout_s=timeout_s
+        "fraud_demo", candidate_key=key, run_id=run[0], source=run[1], timeout_s=timeout_s
     )
 
 
@@ -805,9 +805,11 @@ def model_registry_duplicate(h: ModelRegistryHarness, tmp: Path) -> None:
     assert a == b and h.effects("version") == 1, "ensure_version created a second version"
     raises(Conflict, lambda: _ensure(h, h.make_finished_run()), "same candidate key, other run")
     assert _ensure(h, h.make_finished_run(), key="cand-2").version == 2, "a new candidate is version 2"
-    h.port.set_alias("fraud", "live", 1, timeout_s=LONG_S)
-    h.port.set_alias("fraud", "live", 1, timeout_s=LONG_S)
-    assert h.port.resolve_alias("fraud", "live", timeout_s=LONG_S) == a, "a re-sent set_alias moved the alias"
+    h.port.set_alias("fraud_demo", "live", 1, timeout_s=LONG_S)
+    h.port.set_alias("fraud_demo", "live", 1, timeout_s=LONG_S)
+    assert h.port.resolve_alias("fraud_demo", "live", timeout_s=LONG_S) == a, (
+        "a re-sent set_alias moved the alias"
+    )
 
 
 def model_registry_lost_response(h: ModelRegistryHarness, tmp: Path) -> None:
@@ -817,8 +819,10 @@ def model_registry_lost_response(h: ModelRegistryHarness, tmp: Path) -> None:
     version = _ensure(h, run)
     assert version.version == 1 and h.effects("version") == 1, "a second version was created"
     h.lose_next("set_alias")
-    raises(OutcomeUnknown, lambda: h.port.set_alias("fraud", "live", 1, timeout_s=LONG_S), "set_alias lost")
-    assert h.port.resolve_alias("fraud", "live", timeout_s=LONG_S) == version, (
+    raises(
+        OutcomeUnknown, lambda: h.port.set_alias("fraud_demo", "live", 1, timeout_s=LONG_S), "set_alias lost"
+    )
+    assert h.port.resolve_alias("fraud_demo", "live", timeout_s=LONG_S) == version, (
         "resolve_alias does not confirm"
     )
 
@@ -826,7 +830,7 @@ def model_registry_lost_response(h: ModelRegistryHarness, tmp: Path) -> None:
 def model_registry_basics(h: ModelRegistryHarness, tmp: Path) -> None:
     run = h.make_finished_run()
     version = _ensure(h, run)
-    assert h.port.get("fraud", 1, timeout_s=LONG_S) == version, "get of the version"
+    assert h.port.get("fraud_demo", 1, timeout_s=LONG_S) == version, "get of the version"
     raises(Conflict, lambda: _ensure(h, h.make_running_run(), key="cand-r"), "a run that is not FINISHED")
     raises(
         Conflict, lambda: _ensure(h, (run[0], "file:///elsewhere/model"), key="cand-s"), "a foreign source"
@@ -836,7 +840,7 @@ def model_registry_basics(h: ModelRegistryHarness, tmp: Path) -> None:
     raises(
         Refused,
         lambda: h.port.ensure_version(
-            "fraud",
+            "fraud_demo",
             candidate_key="cand-t",
             run_id=run[0],
             source=run[1],
@@ -845,15 +849,17 @@ def model_registry_basics(h: ModelRegistryHarness, tmp: Path) -> None:
         ),
         "a reserved version tag",
     )
-    raises(NotFound, lambda: h.port.get("fraud", 9, timeout_s=LONG_S), "get of an unknown version")
-    raises(NotFound, lambda: h.port.resolve_alias("fraud", "live", timeout_s=LONG_S), "an unknown alias")
-    raises(NotFound, lambda: h.port.set_alias("fraud", "live", 9, timeout_s=LONG_S), "alias to no version")
+    raises(NotFound, lambda: h.port.get("fraud_demo", 9, timeout_s=LONG_S), "get of an unknown version")
+    raises(NotFound, lambda: h.port.resolve_alias("fraud_demo", "live", timeout_s=LONG_S), "an unknown alias")
+    raises(
+        NotFound, lambda: h.port.set_alias("fraud_demo", "live", 9, timeout_s=LONG_S), "alias to no version"
+    )
 
 
 # ============================================================================== ServingTarget
 
 CANDIDATE = digest_bytes(b"candidate 1")
-SLOT = SlotSpec(case="fraud", slot="blue", candidate=CANDIDATE)
+SLOT = SlotSpec(case="fraud_demo", slot="blue", candidate=CANDIDATE)
 
 
 def _switch(
@@ -864,7 +870,7 @@ def _switch(
     release_id: str = "rel-1",
 ) -> Any:
     return h.port.switch_route(
-        "fraud",
+        "fraud_demo",
         slot="blue",
         release_id=release_id,
         candidate=CANDIDATE,
@@ -888,10 +894,10 @@ def serving_target_timeout(h: ServingTargetHarness, tmp: Path) -> None:
     times_out(lambda: h.port.start(SLOT, timeout_s=SHORT_S), "stalled start")
     h.late_next("start")
     times_out(lambda: h.port.start(SLOT, timeout_s=SHORT_S), "start that answers late")
-    found = h.port.find("fraud", "blue", timeout_s=LONG_S)
+    found = h.port.find("fraud_demo", "blue", timeout_s=LONG_S)
     assert found is not None and found.candidate == CANDIDATE, "the late start was not applied"
     assert _same_slot(h.port.start(SLOT, timeout_s=LONG_S), found), "a re-sent start returned another slot"
-    assert h.port.ready("fraud", "blue", timeout_s=LONG_S) and h.effects("launch") == 1, (
+    assert h.port.ready("fraud_demo", "blue", timeout_s=LONG_S) and h.effects("launch") == 1, (
         "one ready launch expected"
     )
 
@@ -907,40 +913,42 @@ def serving_target_duplicate(h: ServingTargetHarness, tmp: Path) -> None:
     )
     route = _switch(h, 1, None)
     raises(StaleVersion, lambda: _switch(h, 1, None), "re-sent switch_route")
-    assert h.effects("route") == 1 and h.port.route("fraud", timeout_s=LONG_S) == route, "one route expected"
+    assert h.effects("route") == 1 and h.port.route("fraud_demo", timeout_s=LONG_S) == route, (
+        "one route expected"
+    )
 
 
 def serving_target_lost_response(h: ServingTargetHarness, tmp: Path) -> None:
     h.lose_next("start")
     raises(OutcomeUnknown, lambda: h.port.start(SLOT, timeout_s=LONG_S), "start, response lost")
-    found = h.port.find("fraud", "blue", timeout_s=LONG_S)
+    found = h.port.find("fraud_demo", "blue", timeout_s=LONG_S)
     assert found is not None and found.candidate == CANDIDATE, "find does not confirm the start"
     assert _same_slot(h.port.start(SLOT, timeout_s=LONG_S), found), "a re-sent start returned another slot"
     assert h.effects("launch") == 1, "re-sending a start whose response was lost launched twice"
     h.lose_next("switch_route")
     raises(OutcomeUnknown, lambda: _switch(h, 1, None), "switch_route, response lost")
-    route = h.port.route("fraud", timeout_s=LONG_S)
+    route = h.port.route("fraud_demo", timeout_s=LONG_S)
     assert route is not None and route.generation == 1, "route does not confirm the switch"
     raises(StaleVersion, lambda: _switch(h, 1, None), "re-sent switch_route")
 
 
 def serving_target_cancel(h: ServingTargetHarness, tmp: Path) -> None:
     h.port.start(SLOT, timeout_s=LONG_S)
-    assert h.port.stop("fraud", "blue", grace_s=0.1, timeout_s=LONG_S) == "stopped", "stop did not stop"
-    assert not h.port.ready("fraud", "blue", timeout_s=LONG_S), "a stopped slot is still ready"
-    assert h.port.find("fraud", "blue", timeout_s=LONG_S) is None, "a stopped slot is still recorded"
-    assert h.port.stop("fraud", "blue", grace_s=0.1, timeout_s=LONG_S) == "stopped", "a repeated stop"
+    assert h.port.stop("fraud_demo", "blue", grace_s=0.1, timeout_s=LONG_S) == "stopped", "stop did not stop"
+    assert not h.port.ready("fraud_demo", "blue", timeout_s=LONG_S), "a stopped slot is still ready"
+    assert h.port.find("fraud_demo", "blue", timeout_s=LONG_S) is None, "a stopped slot is still recorded"
+    assert h.port.stop("fraud_demo", "blue", grace_s=0.1, timeout_s=LONG_S) == "stopped", "a repeated stop"
     raises(Refused, lambda: _switch(h, 1, None), "route to a stopped slot")
     assert h.port.start(SLOT, timeout_s=LONG_S).state == "ready" and h.effects("launch") == 2, (
         "restart after stop"
     )
     green = SLOT.model_copy(update={"slot": "green"})
     h.port.start(green, timeout_s=LONG_S)
-    h.disown("fraud", "green")
-    assert h.port.stop("fraud", "green", grace_s=0.1, timeout_s=LONG_S) == "not_owned", (
+    h.disown("fraud_demo", "green")
+    assert h.port.stop("fraud_demo", "green", grace_s=0.1, timeout_s=LONG_S) == "not_owned", (
         "stopped a foreign worker"
     )
-    assert h.port.find("fraud", "green", timeout_s=LONG_S) is not None, (
+    assert h.port.find("fraud_demo", "green", timeout_s=LONG_S) is not None, (
         "a foreign worker's record was removed"
     )
 
@@ -952,13 +960,13 @@ def serving_target_corrupt(h: ServingTargetHarness, tmp: Path) -> None:
     except CorruptData:
         status = None
     assert status is None or status.state == "failed", f"a corrupt candidate started {status}"
-    assert not h.port.ready("fraud", "blue", timeout_s=SHORT_S), "a corrupt candidate became ready"
+    assert not h.port.ready("fraud_demo", "blue", timeout_s=SHORT_S), "a corrupt candidate became ready"
     raises(Refused, lambda: _switch(h, 1, None), "route to a corrupt candidate")
 
 
 def serving_target_basics(h: ServingTargetHarness, tmp: Path) -> None:
-    assert not h.port.ready("fraud", "green", timeout_s=SHORT_S), "a slot without a record is ready"
-    assert h.port.route("fraud", timeout_s=LONG_S) is None, "a route before any switch"
+    assert not h.port.ready("fraud_demo", "green", timeout_s=SHORT_S), "a slot without a record is ready"
+    assert h.port.route("fraud_demo", timeout_s=LONG_S) is None, "a route before any switch"
     status = h.port.start(SLOT, timeout_s=LONG_S)
     first = _switch(h, 1, None)
     assert first.generation == 1 and first.upstream == status.upstream, f"route {first} for {status}"

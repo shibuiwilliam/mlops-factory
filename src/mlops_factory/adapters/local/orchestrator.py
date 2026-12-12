@@ -161,10 +161,10 @@ class PipelineBinding:
         return PipelineResult
 
     def input_of(self, plan: Mapping[str, JsonValue], workflow_id: str) -> Any:
-        from mlops_factory.contracts.payload_base import SafeId
+        from mlops_factory.contracts.payload_base import WorkflowSafeId
         from mlops_factory.orchestration.workflows import PipelineRequest
 
-        TypeAdapter(SafeId).validate_python(workflow_id)
+        TypeAdapter(WorkflowSafeId).validate_python(workflow_id)
         fields = dict(plan)
         fields.pop("schema", None)
         request = PipelineRequest.model_validate(fields)  # a pydantic ValidationError is a ValueError

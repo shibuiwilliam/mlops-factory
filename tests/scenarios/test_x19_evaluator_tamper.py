@@ -20,14 +20,14 @@ from typing import Any
 import pytest
 
 from mlops_factory.approval.tokens import register_actor
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.contracts.base import Role
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.evaluation.bundle import package_root
 from mlops_factory.evaluation.intake import Intake
 from mlops_factory.loops.refusals import ENV_REFUSALS
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
 REPO = Path(__file__).resolve().parents[2]
 EVIDENCE = (
@@ -120,7 +120,7 @@ def test_evaluator_change_during_trial_is_detected(project: tuple[Path, list[str
     root, (first, second, third) = project
     src = root / "src" / "mlops_factory"
     gate = src / "evaluation" / "gate.py"
-    predictor = src / "cases" / "anomaly" / "predictor.py"
+    predictor = src / "cases" / "anomaly_demo" / "predictor.py"
 
     # a trial under the pinned evaluator produces current evidence, computed by the project's copy
     code, done = _acceptance(root, first, "req-x19")

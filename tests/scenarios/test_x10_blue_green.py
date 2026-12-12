@@ -60,7 +60,9 @@ from mlops_factory.release.slots import ProcessLauncher
 a = json.loads(sys.argv[1])
 paths = FactoryPaths(Path(a["root"]))
 now = datetime.fromisoformat(a["now"])
-cfg = ControllerConfig(case="anomaly", ports=tuple(a["ports"]), router_url=a["router"], ready_timeout_s=300)
+cfg = ControllerConfig(
+    case="anomaly_demo", ports=tuple(a["ports"]), router_url=a["router"], ready_timeout_s=300
+)
 ctl = ReleaseController(paths, cfg, launcher=ProcessLauncher(paths), clock=lambda: now)
 res = ctl.deploy(a["candidate"], a["permit"], shadow_records=a["records"])
 print(json.dumps(res.as_dict(), default=str))

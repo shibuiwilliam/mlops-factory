@@ -46,12 +46,12 @@ LOOP_ID_PATTERN = r"exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}"
 # the model directory keys of each case (`cases.<case>.MODELS` and `BOOSTER_MODELS`); with the contract model
 # ids (`vocab.CASE_MODELS`) these are the model names a loop may show. A test compares them with the cases.
 CASE_MODEL_KEYS: dict[str, tuple[str, ...]] = {
-    "anomaly": ("baseline", "iforest"),
-    "fraud": ("baseline", "logreg", "hgb", "xgboost", "lightgbm"),
-    "forecast": ("baseline", "hgb", "xgboost", "lightgbm"),
-    "recommendation": ("baseline", "item-cosine", "svd-32"),
-    "vision": ("baseline", "cnn", "mobilenet"),
-    "nlp": ("tfidf", "minilm"),
+    "anomaly_demo": ("baseline", "iforest"),
+    "fraud_demo": ("baseline", "logreg", "hgb", "xgboost", "lightgbm"),
+    "forecast_demo": ("baseline", "hgb", "xgboost", "lightgbm"),
+    "recommendation_demo": ("baseline", "item-cosine", "svd-32"),
+    "vision_demo": ("baseline", "cnn", "mobilenet"),
+    "nlp_demo": ("tfidf", "minilm"),
 }
 MODEL_NAMES: tuple[str, ...] = tuple(
     sorted({*(k for keys in CASE_MODEL_KEYS.values() for k in keys), *vocab.ALL_MODELS})

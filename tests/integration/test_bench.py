@@ -41,7 +41,7 @@ from mlops_factory.profiles import get_profile
 from mlops_factory.testing.kits import bench as testkit
 
 ROOT = Path(__file__).resolve().parents[2]
-CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+CASES = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 LITE = get_profile("lite")
 
 
@@ -59,7 +59,7 @@ def bare_project(base: Path, *cases: str) -> FactoryPaths:
     root = base / "bare"
     root.mkdir(parents=True)
     (root / "pyproject.toml").write_text("[tool.mlops-factory]\nroot = true\n", encoding="utf-8")
-    for case in cases or ("anomaly",):
+    for case in cases or ("anomaly_demo",):
         shutil.copytree(ROOT / "contracts" / "cases" / case, root / "contracts" / "cases" / case)
     return FactoryPaths(root).ensure()
 
@@ -167,8 +167,8 @@ def spawn_holder(mib: int, seconds: float = 40.0) -> subprocess.Popen[str]:
 
 def trained_anomaly(base: Path) -> tuple[Path, str]:
     """A small trained anomaly project (synthetic fixture rows) and its frozen iforest candidate."""
-    from mlops_factory.cases.anomaly.candidate import freeze_candidate
-    from mlops_factory.testing import anomaly as ap
+    from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
+    from mlops_factory.testing import anomaly_demo as ap
 
     root = ap.make_project(base)
     ap.stage_inputs(root)
@@ -206,13 +206,13 @@ def add_rollback(
 
 
 def test_load_run_records_latency_errors_and_conditions(tmp_path: Path) -> None:
-    paths = bare_project(tmp_path, "anomaly")
+    paths = bare_project(tmp_path, "anomaly_demo")
     with stub_server(tmp_path, paths) as (base_url, _cold):
         # 1. a fixed rate with scripted failures: every 10th body makes the worker answer 500
         bodies = stub_bodies(10, delay_ms=20, fail_every=10)
         digest, rep = measure.measure_load(
             paths,
-            "anomaly",
+            "anomaly_demo",
             base_url=base_url,
             mode="worker",
             profile=LITE,
@@ -328,7 +328,7 @@ def test_load_run_records_latency_errors_and_conditions(tmp_path: Path) -> None:
 
 
 def test_phases_and_resources_are_measured_separately(tmp_path: Path) -> None:
-    paths = bare_project(tmp_path, "anomaly")
+    paths = bare_project(tmp_path, "anomaly_demo")
 
     # cold load: the worker's start to /readyz (the scripted warm-up 1.5 s), reported apart from /livez
     with stub_server(tmp_path, paths, "--warmup-ms", "1500", "--cold-calls", "3", "--cold-ms", "1000") as (
@@ -388,7 +388,7 @@ def test_phases_and_resources_are_measured_separately(tmp_path: Path) -> None:
         small.wait()
 
     # storage: apparent bytes below .factory per top-level directory (symlinks are not followed)
-    st_paths = bare_project(tmp_path / "st", "anomaly")
+    st_paths = bare_project(tmp_path / "st", "anomaly_demo")
     (st_paths.factory / "alpha").mkdir()
     (st_paths.factory / "alpha" / "f.bin").write_bytes(b"x" * 1000)
     (st_paths.factory / "alpha" / "g.bin").write_bytes(b"y" * 24)
@@ -403,24 +403,24 @@ def test_phases_and_resources_are_measured_separately(tmp_path: Path) -> None:
     assert stor["cap_bytes"] == int(LITE.storage_cap_gib * 1024**3) and stor["within_cap"] is True
 
     # rollback: the release controller's own record, never estimated from anything else
-    rb_paths = bare_project(tmp_path / "rb", "anomaly")
-    op_ok = add_rollback(rb_paths, "anomaly", recovery_s=4.25, confirmed=True)
-    op_unconfirmed = add_rollback(rb_paths, "anomaly", recovery_s=1.0, confirmed=False)
-    recs = {r["op_id"]: r for r in phases.rollback_records(rb_paths, "anomaly")}
+    rb_paths = bare_project(tmp_path / "rb", "anomaly_demo")
+    op_ok = add_rollback(rb_paths, "anomaly_demo", recovery_s=4.25, confirmed=True)
+    op_unconfirmed = add_rollback(rb_paths, "anomaly_demo", recovery_s=1.0, confirmed=False)
+    recs = {r["op_id"]: r for r in phases.rollback_records(rb_paths, "anomaly_demo")}
     assert recs[op_ok]["recovery_s"] == 4.25 and recs[op_ok]["router_confirmed"] is True
     assert recs[op_unconfirmed]["recovery_s"] is None and recs[op_unconfirmed]["router_confirmed"] is False
     assert recs[op_unconfirmed]["unconfirmed"]
     with pytest.raises(BenchRefused):
-        phases.rollback_records(rb_paths, "anomaly", op_ids=["op-nope"])
-    assert phases.rollback_records(bare_project(tmp_path / "none", "anomaly"), "anomaly") == []
+        phases.rollback_records(rb_paths, "anomaly_demo", op_ids=["op-nope"])
+    assert phases.rollback_records(bare_project(tmp_path / "none", "anomaly_demo"), "anomaly_demo") == []
 
     # all phases on a real (small, synthetic) project: a real worker, the S03 batch job, storage
     root, candidate = trained_anomaly(tmp_path / "real")
     paths_real = FactoryPaths(root)
-    op = add_rollback(paths_real, "anomaly", recovery_s=3.5, confirmed=True)
+    op = add_rollback(paths_real, "anomaly_demo", recovery_s=3.5, confirmed=True)
     digest, rep = measure.measure_phases(
         paths_real,
-        "anomaly",
+        "anomaly_demo",
         candidate=candidate,
         port=free_port(),
         profile=LITE,
@@ -456,7 +456,7 @@ def test_phases_and_resources_are_measured_separately(tmp_path: Path) -> None:
         with pytest.raises(BenchRefused):
             measure.measure_phases(
                 paths_real,
-                "anomaly",
+                "anomaly_demo",
                 candidate=candidate,
                 port=busy.getsockname()[1],
                 profile=LITE,
@@ -477,7 +477,7 @@ def test_phases_and_resources_are_measured_separately(tmp_path: Path) -> None:
         assert cl["state"] == "ready"
         _d, lrep = measure.measure_load(
             paths_real,
-            "anomaly",
+            "anomaly_demo",
             base_url=f"http://127.0.0.1:{port}",
             mode="worker",
             profile=LITE,
@@ -507,10 +507,10 @@ def test_slo_verdicts_come_from_the_contract_and_misses_are_recorded(tmp_path: P
         ref = slo.contract_ref(ROOT, case)
         want = slo.INITIAL_SLO[case]
         assert {k: float(v) for k, v in ref.slo.items()} == want
-        assert want["p95_latency_ms"] == (2000.0 if case in ("vision", "nlp") else 300.0)
+        assert want["p95_latency_ms"] == (2000.0 if case in ("vision_demo", "nlp_demo") else 300.0)
         assert (want["max_error_rate"], want["rollback_seconds"]) == (0.01, 30.0)
         assert ref.digest.startswith("sha256:") and ref.path == f"contracts/cases/{case}/deployment.yaml"
-    tab, vis = slo.contract_ref(ROOT, "anomaly"), slo.contract_ref(ROOT, "vision")
+    tab, vis = slo.contract_ref(ROOT, "anomaly_demo"), slo.contract_ref(ROOT, "vision_demo")
 
     # p95: a value above the limit is missed, equal to it is not; the limit is the contract's
     n = 600  # 5 req/s x 120 s
@@ -573,11 +573,11 @@ def test_slo_verdicts_come_from_the_contract_and_misses_are_recorded(tmp_path: P
     assert slo.judge(tab, load=None, rollback=None)["verdicts"]["rollback"]["verdict"] == "not_measured"
 
     # a measured miss is recorded as a miss in the stored report, with the contract it was judged under
-    paths = bare_project(tmp_path, "anomaly")
+    paths = bare_project(tmp_path, "anomaly_demo")
     with stub_server(tmp_path, paths) as (url, _):
         digest, rep = measure.measure_load(
             paths,
-            "anomaly",
+            "anomaly_demo",
             base_url=url,
             mode="worker",
             profile=LITE,
@@ -599,7 +599,7 @@ def test_slo_verdicts_come_from_the_contract_and_misses_are_recorded(tmp_path: P
 
     # the verdicts re-derive from the contract the report names, and only from that one
     assert slo.rejudge(rep, paths.root)["missed"] == ["p95_latency"]
-    cpath = paths.root / "contracts" / "cases" / "anomaly" / "deployment.yaml"
+    cpath = paths.root / "contracts" / "cases" / "anomaly_demo" / "deployment.yaml"
     original = cpath.read_text(encoding="utf-8")
 
     def edit(**slo_values: Any) -> None:
@@ -609,7 +609,7 @@ def test_slo_verdicts_come_from_the_contract_and_misses_are_recorded(tmp_path: P
 
     edit(p95_latency_ms=500)  # relaxed after the miss: the contract itself is refused
     with pytest.raises(slo.SloLoosened):
-        slo.contract_ref(paths.root, "anomaly")
+        slo.contract_ref(paths.root, "anomaly_demo")
     with pytest.raises(slo.SloLoosened):
         slo.rejudge(rep, paths.root)
     for loosened in (
@@ -620,9 +620,9 @@ def test_slo_verdicts_come_from_the_contract_and_misses_are_recorded(tmp_path: P
     ):
         edit(**loosened)
         with pytest.raises(slo.SloLoosened):
-            slo.contract_ref(paths.root, "anomaly")
+            slo.contract_ref(paths.root, "anomaly_demo")
     edit(p95_latency_ms=250)  # stricter is allowed, but it is another contract version: not this report's
-    assert slo.contract_ref(paths.root, "anomaly").digest != tab.digest
+    assert slo.contract_ref(paths.root, "anomaly_demo").digest != tab.digest
     with pytest.raises(slo.SloContractMismatch):
         slo.rejudge(rep, paths.root)
     cpath.write_text(original, encoding="utf-8")
@@ -673,7 +673,7 @@ def test_slo_verdicts_come_from_the_contract_and_misses_are_recorded(tmp_path: P
 
 def synthetic_reference(root: Path, metrics: dict[str, float], *, seed: int = 0) -> None:
     """A train record as the pipeline writes it, for a model `m` of a synthetic project."""
-    d = FactoryPaths(root).work / "anomaly" / "model" / "m"
+    d = FactoryPaths(root).work / "anomaly_demo" / "model" / "m"
     d.mkdir(parents=True)
     (d / "train.json").write_text(json.dumps(record_doc(metrics, seed=seed)), encoding="utf-8")
 
@@ -731,7 +731,7 @@ def test_reproduction_separates_provenance_execution_and_conclusions(
     monkeypatch.setattr(repro, "project_copy", lambda src, dest, case: dest)
     monkeypatch.setattr(repro, "run_pipeline", lambda copy_root, case, **kw: next(scripted))
     cal = repro.calibrate(
-        syn, "anomaly", work_dir=tmp_path / "w", repeats=2, seeds=[1, 2], executor="inprocess"
+        syn, "anomaly_demo", work_dir=tmp_path / "w", repeats=2, seeds=[1, 2], executor="inprocess"
     )
     assert cal["spread"]["m"]["auc"] == pytest.approx(0.01)  # max - min of the reference and same-seed runs
     assert cal["tolerance"]["m"]["auc"] == pytest.approx(0.02)  # TOL_FACTOR x spread, fixed beforehand
@@ -741,7 +741,7 @@ def test_reproduction_separates_provenance_execution_and_conclusions(
     lo, hi = var["prediction95"]
     assert lo < 0.5 and hi > 1.1  # t(0.975, 2) = 4.30: wide with three seeds, honestly so
     with pytest.raises(BenchRefused):
-        repro.calibrate(syn, "anomaly", work_dir=tmp_path / "w2", repeats=0)
+        repro.calibrate(syn, "anomaly_demo", work_dir=tmp_path / "w2", repeats=0)
 
     # ---- the comparison: four separate parts of a pure function over recorded documents
     this_machine = machine_info()
@@ -754,7 +754,7 @@ def test_reproduction_separates_provenance_execution_and_conclusions(
         calib = copy.deepcopy(calibration or cal)
         calib["calibrated_on"] = {k: this_machine.get(k) for k in repro.MACHINE_KEYS}
         return repro.compare(
-            case="anomaly",
+            case="anomaly_demo",
             model="m",
             reference=reference,
             original_files=files,
@@ -792,7 +792,7 @@ def test_reproduction_separates_provenance_execution_and_conclusions(
     # a tolerance calibrated on another machine cannot confirm a reproduction
     other_machine = copy.deepcopy(cal)
     out = repro.compare(
-        case="anomaly",
+        case="anomaly_demo",
         model="m",
         reference=reference,
         original_files=files,
@@ -837,7 +837,7 @@ def test_reproduction_separates_provenance_execution_and_conclusions(
     monkeypatch.undo()
     paths = FactoryPaths(root)
     cal_digest, cal_rep = measure.run_calibration(
-        paths, "anomaly", profile=LITE, repeats=2, seeds=[1, 2], executor="inprocess"
+        paths, "anomaly_demo", profile=LITE, repeats=2, seeds=[1, 2], executor="inprocess"
     )
     cr = cal_rep["results"]
     assert cr["rule"].startswith("tolerance = max(") and cr["reference_seed"] == 0
@@ -848,7 +848,7 @@ def test_reproduction_separates_provenance_execution_and_conclusions(
     assert load_report(paths, cal_digest) == cal_rep
     rep_digest, rep = measure.run_reproduction(
         paths,
-        "anomaly",
+        "anomaly_demo",
         "iforest",
         calibration=cal_digest,
         profile=LITE,
@@ -886,32 +886,42 @@ def test_reproduction_separates_provenance_execution_and_conclusions(
     # a reproduction is refused unless its calibration was made for this reference run, beforehand
     with pytest.raises(repro.ReproductionRefused):
         measure.run_reproduction(
-            paths, "anomaly", "nope", calibration=cal_digest, profile=LITE, executor="inprocess"
+            paths, "anomaly_demo", "nope", calibration=cal_digest, profile=LITE, executor="inprocess"
         )
     forged = copy.deepcopy(cal_rep)
     forged["results"]["reference"]["iforest"]["digest"] = "sha256:" + "00" * 32
     with pytest.raises(repro.ReproductionRefused):
         repro.reproduce(
-            root, "anomaly", "iforest", calibration=("sha256:" + "01" * 32, forged), work_dir=tmp_path / "x"
+            root,
+            "anomaly_demo",
+            "iforest",
+            calibration=("sha256:" + "01" * 32, forged),
+            work_dir=tmp_path / "x",
         )
     late = copy.deepcopy(cal_rep)
     late["created_at"] = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
     with pytest.raises(repro.ReproductionRefused):
         repro.reproduce(
-            root, "anomaly", "iforest", calibration=("sha256:" + "02" * 32, late), work_dir=tmp_path / "y"
+            root,
+            "anomaly_demo",
+            "iforest",
+            calibration=("sha256:" + "02" * 32, late),
+            work_dir=tmp_path / "y",
         )
     # a copy may not be the project, contain it, or sit inside it outside .factory/bench
     with pytest.raises(repro.ReproductionRefused):
-        repro.project_copy(root, root, "anomaly")
+        repro.project_copy(root, root, "anomaly_demo")
     with pytest.raises(repro.ReproductionRefused):
-        repro.project_copy(root, root / "inside", "anomaly")
+        repro.project_copy(root, root / "inside", "anomaly_demo")
     # the Markdown rendering says the same as the reports (parts, verdicts, calibration digest)
     md = render_markdown([(rep_digest, rep)])
     assert "**reproduced**" in md and cal_digest in md and "provenance" in md and "conclusions" in md
     with_bodies = make_bodies([{"a": 1}, {"a": 2}], records_per_request=2)
     assert with_bodies[1] == {"records_per_request": 2, "distinct_bodies": 1}
     assert (
-        build_report("load", case="anomaly", candidate=None, machine={}, conditions={}, results={})["kind"]
+        build_report("load", case="anomaly_demo", candidate=None, machine={}, conditions={}, results={})[
+            "kind"
+        ]
         == "load"
     )
     assert datetime.fromisoformat(rep["created_at"]) > datetime.fromisoformat(cal_rep["created_at"])

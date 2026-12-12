@@ -37,7 +37,8 @@ from __future__ import annotations
 import importlib
 from types import ModuleType
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory import caseids
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 
 __all__ = ["CASES", "CaseNotImplemented", "case_module", "implemented"]
 
@@ -57,7 +58,8 @@ def case_module(case: str, name: str = "", *, package: str = "mlops_factory.case
             raise CaseNotImplemented(
                 f"case {case!r} is a plugin case: it runs in the plugin host, not in-process"
             )
-        raise CaseNotImplemented(f"unknown case {case!r}")
+        hint = caseids.rejection_hint(case) if isinstance(case, str) else None
+        raise CaseNotImplemented(f"unknown case {case!r}" + (f": {hint}" if hint else ""))
     target = f"{package}.{case}" + (f".{name}" if name else "")
     try:
         return importlib.import_module(target)

@@ -85,7 +85,7 @@ def _job(led: Ledger, trial_key: str) -> Job:
         f"idem-{trial_key}",
         {"trial_key": trial_key},
         actor="test",
-        case_id="anomaly",
+        case_id="anomaly_demo",
         trial_key=trial_key,
     )
     assert created
@@ -119,7 +119,9 @@ def test_tracking_down_keeps_control_ledger_and_reconciles(
     jobs = {k: _job(led, key) for k, key in keys.items()}
 
     def rec(k: str, **kw: Any) -> TrialRecord:
-        return TrialRecord(trial_key=keys[k], experiment=exp, job_id=jobs[k].job_id, case_id="anomaly", **kw)
+        return TrialRecord(
+            trial_key=keys[k], experiment=exp, job_id=jobs[k].job_id, case_id="anomaly_demo", **kw
+        )
 
     final = {
         "down": rec("down", status="FINISHED", params={"model": "iforest"}, metrics={"dev.ap": 0.47}),

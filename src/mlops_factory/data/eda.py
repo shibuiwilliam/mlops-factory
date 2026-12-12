@@ -254,7 +254,7 @@ def check_png(data: bytes, max_pixels: int = 4096 * 4096) -> str:
 
 def _load(paths: FactoryPaths, case: str, splits: Sequence[str]) -> Any:
     base = paths.data / "splits" / case
-    if case == "vision":
+    if case == "vision_demo":
         return {s: dict(np.load(base / f"{s}.npz", allow_pickle=False)) for s in splits}
     return {s: pd.read_parquet(base / f"{s}.parquet") for s in splits}
 
@@ -270,13 +270,13 @@ def run_eda(
     assert isinstance(contract, DataContract)
     data = frames if frames is not None else _load(paths, case, splits)
     fn = {
-        "anomaly": _anomaly,
-        "fraud": _fraud,
-        "forecast": _forecast,
-        "recommendation": _recommendation,
-        "nlp": _nlp,
+        "anomaly_demo": _anomaly,
+        "fraud_demo": _fraud,
+        "forecast_demo": _forecast,
+        "recommendation_demo": _recommendation,
+        "nlp_demo": _nlp,
     }.get(case)
-    body = _vision(data) if case == "vision" else fn(data, contract)  # type: ignore[misc]  # ty: ignore[not-callable]
+    body = _vision(data) if case == "vision_demo" else fn(data, contract)  # type: ignore[misc]  # ty: ignore[not-callable]
     report = {"schema_version": "factory.eda/v1", "case": case, "splits": list(splits), "sections": body}
     out_dir = paths.reports / "eda" / case
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -301,7 +301,7 @@ def _plots(case: str, data: Mapping[str, Any], out_dir: Path) -> list[str]:
         plt.close(fig)
         names.append(name)
 
-    if case == "vision":
+    if case == "vision_demo":
         a = data["train"] if "train" in data else next(iter(data.values()))
         fig, axes = plt.subplots(1, 10, figsize=(10, 1.4))
         for k, ax in enumerate(axes):
@@ -314,11 +314,11 @@ def _plots(case: str, data: Mapping[str, Any], out_dir: Path) -> list[str]:
         return names
     frame = data["train"] if "train" in data else next(iter(data.values()))
     numeric = {
-        "anomaly": ["Air temperature [K]", "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]"],
-        "fraud": ["amount"],
-        "forecast": ["cnt", "temp", "hum"],
-        "recommendation": ["Quantity", "UnitPrice"],
-        "nlp": [],
+        "anomaly_demo": ["Air temperature [K]", "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]"],
+        "fraud_demo": ["amount"],
+        "forecast_demo": ["cnt", "temp", "hum"],
+        "recommendation_demo": ["Quantity", "UnitPrice"],
+        "nlp_demo": [],
     }[case]
     for col in numeric:
         fig, ax = plt.subplots(figsize=(4, 2.5))
@@ -326,14 +326,14 @@ def _plots(case: str, data: Mapping[str, Any], out_dir: Path) -> list[str]:
         ax.hist(x.clip(upper=x.quantile(0.99)), bins=40, color="#4c72b0")
         ax.set_title(f"{col} (train, clipped at p99)", fontsize=8)
         save(fig, f"hist_{re.sub(r'[^a-z0-9]+', '_', col.lower()).strip('_')}.png")
-    if case == "nlp":
+    if case == "nlp_demo":
         fig, ax = plt.subplots(figsize=(4, 2.5))
         for label, grp in frame.groupby("label"):
             ax.hist(grp["text"].str.len(), bins=40, alpha=0.6, label=str(label))
         ax.legend(fontsize=7)
         ax.set_title("text length by label (train)", fontsize=8)
         save(fig, "text_length.png")
-    if case == "forecast":
+    if case == "forecast_demo":
         fig, ax = plt.subplots(figsize=(4, 2.5))
         frame.groupby("hr")["cnt"].mean().plot(ax=ax)
         ax.set_title("mean cnt by hour (train)", fontsize=8)

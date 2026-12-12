@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from mlops_factory.canonical import digest_bytes
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.paths import FactoryPaths
 
 from .files import CARD_LIMIT, directory_state, read_file

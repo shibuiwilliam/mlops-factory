@@ -118,7 +118,7 @@ CACHE_RECORD_FAILED = "cache_record_failed"
 INPUTS_CHANGED = "inputs_changed"
 INTERNAL_ERROR = "internal_error"
 
-_SAFE_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+){0,7}$")
+_SAFE_ID = re.compile(r"^[a-z0-9]+([-_][a-z0-9]+){0,7}$")
 
 
 def worst_case_cleanup_seconds(limits: Limits) -> float:

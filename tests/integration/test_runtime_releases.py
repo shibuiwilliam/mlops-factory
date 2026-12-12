@@ -109,7 +109,7 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        self._send({"status": "ready", "case": "anomaly", "candidate": candidate})
+        self._send({"status": "ready", "case": "anomaly_demo", "candidate": candidate})
 
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
@@ -133,7 +133,7 @@ a = json.loads(sys.argv[1])
 paths = FactoryPaths(Path(a["root"]))
 now = datetime.fromisoformat(a["now"])
 cfg = ControllerConfig(
-    case="anomaly", ports=tuple(a["ports"]), router_url=a["router"], ready_timeout_s=300, grace_s=5
+    case="anomaly_demo", ports=tuple(a["ports"]), router_url=a["router"], ready_timeout_s=300, grace_s=5
 )
 ctl = ReleaseController(paths, cfg, launcher=ProcessLauncher(paths), clock=lambda: now)
 res = ctl.deploy(a["candidate"], a["permit"], shadow_records=a["records"])

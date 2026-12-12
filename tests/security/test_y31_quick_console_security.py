@@ -162,7 +162,7 @@ def plant(paths: FactoryPaths) -> None:
             for i, name in enumerate(HOSTILE_NAMES[:6])
         ]
         + [
-            {"index": 7, "label": "fraud", "support": c["number"], "predicted": 1, "true_positive": 1},
+            {"index": 7, "label": "fraud_demo", "support": c["number"], "predicted": 1, "true_positive": 1},
             {"index": 8, "label": "legit", "support": 4, "predicted": 5, "true_positive": 3},
         ],
         differences=[

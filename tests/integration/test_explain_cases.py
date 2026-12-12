@@ -238,12 +238,12 @@ def forecast_semantics(season: int, req: Mapping[str, Any], got: Mapping[str, An
     return sorted(set(out))
 
 
-@pytest.mark.parametrize("case", ["fraud", "forecast"])
+@pytest.mark.parametrize("case", ["fraud_demo", "forecast_demo"])
 def test_fraud_and_forecast_units_respect_the_request_rules(
     project: Callable[[str], m3.Trained], tmp_path: Path, case: str
 ) -> None:
     """One case per test (H07: both cases ran one after another in one test)."""
-    if case == "fraud":
+    if case == "fraud_demo":
         _fraud_and_forecast_units_respect_the_request_rules_fraud(project, tmp_path)
     else:
         _fraud_and_forecast_units_respect_the_request_rules_forecast(project, tmp_path)
@@ -253,10 +253,10 @@ def _fraud_and_forecast_units_respect_the_request_rules_fraud(
     project: Callable[[str], m3.Trained], tmp_path: Path
 ) -> None:
     # ---------------------------------------------------------------- fraud
-    s = setup(project, "fraud", "comparison")
+    s = setup(project, "fraud_demo", "comparison")
     units = s.ctx.units
     assert isinstance(units, fr.FraudUnits) and units.name == "fraud-request/1"
-    dev = pd.read_parquet(m3.split_file(s.paths, "fraud", "dev.parquet"))
+    dev = pd.read_parquet(m3.split_file(s.paths, "fraud_demo", "dev.parquet"))
     seconds = (
         dev["tx_time"].dt.hour * 3600 + dev["tx_time"].dt.minute * 60 + dev["tx_time"].dt.second
     ).to_numpy()
@@ -297,7 +297,7 @@ def _fraud_and_forecast_units_respect_the_request_rules_fraud(
     assert accepted(s.predictor, composed + moved) == len(chosen) * 37
 
     # global report: fixed units, attached to (a copy of) the frozen candidate; local explanations
-    copy = m3.copy_project(s.trained, tmp_path / "fraud")
+    copy = m3.copy_project(s.trained, tmp_path / "fraud_demo")
     report, att = explain_candidate(copy.paths, copy.comparison)
     assert att.lineage_doc and att.candidate == copy.comparison == report.candidate
     assert report.unit_set == "fraud-request/1" and [u.unit for u in report.importance] == list(refs)
@@ -327,10 +327,10 @@ def _fraud_and_forecast_units_respect_the_request_rules_forecast(
     project: Callable[[str], m3.Trained], tmp_path: Path
 ) -> None:
     # ---------------------------------------------------------------- forecast
-    s = setup(project, "forecast", "baseline")
+    s = setup(project, "forecast_demo", "baseline")
     units = s.ctx.units
     assert isinstance(units, fc.ForecastUnits) and units.name == "forecast-request/1"
-    dev = pd.read_parquet(m3.split_file(s.paths, "forecast", "dev.parquet"))
+    dev = pd.read_parquet(m3.split_file(s.paths, "forecast_demo", "dev.parquet"))
     observed = dev.loc[~dev["target_missing"].astype(bool)]
     seasons = observed["season"].astype(int).value_counts()
     assert units.season == int(min(v for v, c in seasons.items() if c == seasons.max()))
@@ -367,7 +367,7 @@ def _fraud_and_forecast_units_respect_the_request_rules_forecast(
     assert not problems, sorted(set(problems))
     assert accepted(s.predictor, composed + moved) == len(chosen) * 37
 
-    copy = m3.copy_project(s.trained, tmp_path / "forecast")
+    copy = m3.copy_project(s.trained, tmp_path / "forecast_demo")
     report, _att = explain_candidate(copy.paths, copy.baseline)
     checks = {c.name: c for c in report.checks}
     rows = sample_indices(len(requests), 200, 0)
@@ -386,7 +386,10 @@ def _fraud_and_forecast_units_respect_the_request_rules_forecast(
 
 def invoice_country(paths: FactoryPaths) -> dict[str, str]:
     lines = pd.concat(
-        [pd.read_parquet(m3.split_file(paths, "recommendation", f"{s}.parquet")) for s in ("train", "dev")],
+        [
+            pd.read_parquet(m3.split_file(paths, "recommendation_demo", f"{s}.parquet"))
+            for s in ("train", "dev")
+        ],
         ignore_index=True,
     )
     lines["row"] = lines["row_id"].astype(int)
@@ -410,10 +413,10 @@ def without(req: Mapping[str, Any], invoices: set[str], country: Mapping[str, st
 
 
 def test_recommendation_explains_items_by_history_baskets(project: Callable[[str], m3.Trained]) -> None:
-    s = setup(project, "recommendation", "comparison")
+    s = setup(project, "recommendation_demo", "comparison")
     country = invoice_country(s.paths)
     requests = [s.ctx.requests[i] for i in range(len(s.ctx.requests))]
-    dev = pd.read_parquet(m3.split_file(s.paths, "recommendation", "dev.parquet"))
+    dev = pd.read_parquet(m3.split_file(s.paths, "recommendation_demo", "dev.parquet"))
     assert len(requests) == dev["CustomerID"].nunique()
     units = s.ctx.units
     assert isinstance(units, rc.RecencyUnits) and [r.unit for r in units.references()] == list(rc.BUCKETS)
@@ -486,7 +489,7 @@ def test_recommendation_explains_items_by_history_baskets(project: Callable[[str
         assert all(c.contribution == 0.0 for c in loc.contributions)
     assert [c.unit for c in fb[0].contributions] == ["history"]
     assert [c.unit for c in fb[1].contributions] == ["basket_1"]
-    base = setup(project, "recommendation", "baseline")
+    base = setup(project, "recommendation_demo", "baseline")
     flat = explain_local(base.paths, base.digest, chosen)
     assert all(c.contribution == 0.0 and c.ablation == 0.0 for loc in flat for c in loc.contributions)
 
@@ -543,10 +546,10 @@ def zeroed(pixels: np.ndarray, unit: int) -> np.ndarray:
     return out
 
 
-@pytest.mark.parametrize("case", ["vision", "nlp"])
+@pytest.mark.parametrize("case", ["vision_demo", "nlp_demo"])
 def test_vision_patches_and_nlp_words_are_faithful(project: Callable[[str], m3.Trained], case: str) -> None:
     """One case per test (H07: both cases ran one after another in one test)."""
-    if case == "vision":
+    if case == "vision_demo":
         _vision_patches_and_nlp_words_are_faithful_vision(project)
     else:
         _vision_patches_and_nlp_words_are_faithful_nlp(project)
@@ -554,7 +557,7 @@ def test_vision_patches_and_nlp_words_are_faithful(project: Callable[[str], m3.T
 
 def _vision_patches_and_nlp_words_are_faithful_vision(project: Callable[[str], m3.Trained]) -> None:
     # vision: the change of the predicted class's probability per 4x4 patch (local, the CNN)
-    s = setup(project, "vision", "comparison")
+    s = setup(project, "vision_demo", "comparison")
     ids, images = m3.split_images(s.paths, "dev")
     record = bd.vision_request(images[0])
     loc = explain_local(s.paths, s.digest, [record])[0]
@@ -572,7 +575,7 @@ def _vision_patches_and_nlp_words_are_faithful_vision(project: Callable[[str], m
     assert vi.decode_png(vi.PatchUnits().compose(record, 0)["image_png"]).max() == 0
 
     # vision: faithful patch explanations of the frozen linear candidate (30 dev images, 64 permutations)
-    lin = setup(project, "vision", "baseline")
+    lin = setup(project, "vision_demo", "baseline")
     rows = np.arange(len(ids))
     assert len(rows) >= 30
     got = faithfulness(lin, lin.ctx.units, rows, ShapleyExplainer(seed=0, permutations=64))
@@ -582,8 +585,8 @@ def _vision_patches_and_nlp_words_are_faithful_vision(project: Callable[[str], m
 
 def _vision_patches_and_nlp_words_are_faithful_nlp(project: Callable[[str], m3.Trained]) -> None:
     # nlp: word removal, positional units, the change of spam_score (local, the MiniLM candidate)
-    s = setup(project, "nlp", "comparison")
-    texts = pd.read_parquet(m3.split_file(s.paths, "nlp", "dev.parquet"))["text"].tolist()
+    s = setup(project, "nlp_demo", "comparison")
+    texts = pd.read_parquet(m3.split_file(s.paths, "nlp_demo", "dev.parquet"))["text"].tolist()
     records = [{"text": t} for t in texts[:2]]
     locs = explain_local(s.paths, s.digest, records)
     outs = predict(s.predictor, records)
@@ -611,7 +614,7 @@ def _vision_patches_and_nlp_words_are_faithful_nlp(project: Callable[[str], m3.T
     assert nl.WordUnits().compose({"text": "a b"}, 0) == {"text": nl.EMPTY_TEXT}
 
     # nlp: faithful word explanations of the frozen TF-IDF candidate (40 dev texts)
-    tf = setup(project, "nlp", "baseline")
+    tf = setup(project, "nlp_demo", "baseline")
     word_units = tf.ctx.local_units
     assert isinstance(word_units, nl.WordUnits)
     # TF-IDF normalisation makes words interact: 32 permutations drift by up to 0.46 between seeds on
@@ -644,18 +647,18 @@ class RandomExplainer:
 
 # (case, candidate, rows, permutations): the true candidate whose explanation is checked
 FAITHFUL = (
-    ("fraud", "comparison", 60, 32),
-    ("forecast", "baseline", 40, 32),
-    ("recommendation", "comparison", 43, 32),
-    ("vision", "baseline", 30, 64),
-    ("nlp", "baseline", 60, 32),
+    ("fraud_demo", "comparison", 60, 32),
+    ("forecast_demo", "baseline", 40, 32),
+    ("recommendation_demo", "comparison", 43, 32),
+    ("vision_demo", "baseline", 30, 64),
+    ("nlp_demo", "baseline", 60, 32),
 )
 
 
 @pytest.mark.parametrize("case", [c for c, *_ in FAITHFUL])
 def test_faithfulness_holds_for_every_case(project: Callable[[str], m3.Trained], case: str) -> None:
     """One case per test (H07: the five cases ran one after another in one test)."""
-    assert sorted(CASE_SPECS) == sorted(["anomaly", *m3.CASES])
+    assert sorted(CASE_SPECS) == sorted(["anomaly_demo", *m3.CASES])
     # on the fixture only forecast's sample meets its contract (time blocks); the others say why not
     assert {c for c, *_ in FAITHFUL} == set(m3.CASES)
     for case, which, n, permutations in [f for f in FAITHFUL if f[0] == case]:
@@ -717,7 +720,7 @@ def test_every_case_spec_builds_its_dev_requests_with_the_trusted_builders(
         s = setup(project, case, "comparison")
         _agent, trusted = m3.VIEWS["dev"][case](s.paths)
         built = {r: s.ctx.requests[i] for i, r in enumerate(s.ctx.row_ids)}
-        if case == "recommendation":  # keyed by customer there
+        if case == "recommendation_demo":  # keyed by customer there
             built = {str(req["customer_id"]): req for req in built.values()}
         assert len(built) == len(trusted), case
         assert sum(built[k] == v for k, v in trusted.items()) == len(trusted), case
@@ -741,7 +744,7 @@ def test_deletion_without_evidence_is_inconclusive_and_forecast_fallback_is_expl
     )
 
     # the report validator applies the rule of the version a report records
-    nlp = setup(project, "nlp", "baseline")
+    nlp = setup(project, "nlp_demo", "baseline")
     base = build_report(nlp.paths, nlp.digest).model_dump(mode="python")
 
     def forged(status: str, version: str) -> dict[str, Any]:
@@ -763,7 +766,7 @@ def test_deletion_without_evidence_is_inconclusive_and_forecast_fallback_is_expl
         ExplanationReport.model_validate(forged("inconclusive", "explanation-checks/3"))
 
     # forecast hgb-lag: an exact explanation whose deletion test cannot tell its order from a random one
-    s = setup(project, "forecast", "comparison")
+    s = setup(project, "forecast_demo", "comparison")
     report = build_report(s.paths, s.digest)
     checks = {c.name: c for c in report.checks}
     d = checks["deletion"]
@@ -817,7 +820,7 @@ def test_recommendation_country_is_never_taken_from_a_removed_basket(
 ) -> None:
     """Finding 4: when the latest remaining invoice is not in the split, R4 cannot be looked up: the
     country is null (and the local explanation says so), never the removed basket's; a transplant refuses."""
-    s = setup(project, "recommendation", "comparison")
+    s = setup(project, "recommendation_demo", "comparison")
     country = invoice_country(s.paths)
     requests = [s.ctx.requests[i] for i in range(len(s.ctx.requests))]
     req = next(r for r in requests if len(baskets_latest_first(r["history"])) >= 3)
@@ -867,7 +870,7 @@ class _Echo:
         from mlops_factory.interfaces.predictor import PredictorInfo
 
         return PredictorInfo(
-            case="nlp",
+            case="nlp_demo",
             candidate="sha256:" + "a" * 64,
             model_id="echo",
             model_version=1,

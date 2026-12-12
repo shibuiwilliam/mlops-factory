@@ -42,13 +42,13 @@ from mlops_factory.loops.experiment.hypothesis import SCHEMA, ExperimentHypothes
 from mlops_factory.loops.experiment.proposers import ClaudeProposer, DeterministicProposer
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines.runner import case_params, render
-from mlops_factory.testing import anomaly as ta
+from mlops_factory.testing import anomaly_demo as ta
 from mlops_factory.testing import m3
 from mlops_factory.testing.kits import loops as testkit
 from mlops_factory.tracking.mlflow_adapter import TAG_TRIAL, MlflowTracking
 
 REPO = Path(__file__).resolve().parents[2]
-ALL_CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+ALL_CASES = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 ANOMALY_ROWS = 4000
 WEAK_FOREST = {"n_estimators": 10, "max_samples": 16, "max_features": 0.1}
 STOP = {"action": "stop", "reason": "nothing more worth a trial"}
@@ -78,21 +78,21 @@ def anomaly_project(base: Path, iforest: dict[str, Any] | None = None, *, seed_o
     root = ta.make_project(base, n=ANOMALY_ROWS)
     _policy(root)
     if iforest is not None:
-        p = case_params("anomaly")
+        p = case_params("anomaly_demo")
         p["train"]["iforest"] = dict(iforest)
-        render(root, "anomaly", p)
+        render(root, "anomaly_demo", p)
     if seed_outputs:  # the project's own pipeline outputs exist, so "never written" is checkable
         ta.stage_inputs(root)
     return root
 
 
 def forecast_project(tmp_path_factory: Any, base: Path, max_iter: int) -> Path:
-    t = m3.copy_project(m3.shared_trained(tmp_path_factory, "forecast"), base)
+    t = m3.copy_project(m3.shared_trained(tmp_path_factory, "forecast_demo"), base)
     _policy(t.root)
-    p = yaml.safe_load((t.root / "pipelines" / "forecast" / "params.yaml").read_text())
+    p = yaml.safe_load((t.root / "pipelines" / "forecast_demo" / "params.yaml").read_text())
     p["train"]["hgb"]["max_iter"] = max_iter
-    render(t.root, "forecast", p)
-    assert any((FactoryPaths(t.root).work / "forecast").rglob("*.parquet"))  # trained in-process
+    render(t.root, "forecast_demo", p)
+    assert any((FactoryPaths(t.root).work / "forecast_demo").rglob("*.parquet"))  # trained in-process
     return t.root
 
 
@@ -100,8 +100,8 @@ def hyp(
     case: str, params: dict[str, Any], *, change: str = "tune", paths: tuple[str, ...] = (), **kw: Any
 ) -> dict[str, Any]:
     metric, direction, model, effect = {
-        "anomaly": ("average_precision", "increase", "iforest", 0.02),
-        "forecast": ("mae", "decrease", "hgb", 1.0),
+        "anomaly_demo": ("average_precision", "increase", "iforest", 0.02),
+        "forecast_demo": ("mae", "decrease", "hgb", 1.0),
     }[case]
     return {
         "schema_version": SCHEMA,
@@ -185,7 +185,7 @@ def independent_arrays(
     paths = FactoryPaths(root)
     dev = pd.read_parquet(paths.data / "splits" / case / "dev.parquet")
     dev["row_id"] = dev["row_id"].astype(str)
-    if case == "anomaly":
+    if case == "anomaly_demo":
         dev = dev.sort_values("row_id")
         y, blocks, col = dev["Machine failure"].to_numpy(dtype=float), None, "score"
     else:
@@ -208,7 +208,7 @@ def independent_arrays(
 
 
 def metric_of(case: str, y: np.ndarray, pred: np.ndarray) -> float:
-    if case == "anomaly":
+    if case == "anomaly_demo":
         return float(average_precision_score(y, pred))
     return float(np.mean(np.abs(pred - y)))
 
@@ -220,7 +220,7 @@ def oracle(
     bootstrap of my own (rows for anomaly, whole days for forecast; own seed). `kept` when even the
     point estimate is not above the threshold or the 97.5% bound is not; `adopted` when the 2.5% bound
     is above it; None (ambiguous) otherwise. The loop's CI method differs, so only clear cases count."""
-    sign = 1.0 if case == "anomaly" else -1.0
+    sign = 1.0 if case == "anomaly_demo" else -1.0
     point = sign * (metric_of(case, y, cand) - metric_of(case, y, inc))
     if point <= threshold:
         return "kept"
@@ -258,7 +258,7 @@ def set_stop(root: Path, value: str) -> None:
 
 def test_hypotheses_are_falsifiable_and_bounded_by_the_contract(tmp_path: Path) -> None:
     # the schema: a hypothesis states a metric, a direction, a minimum effect and a refutation
-    good = hyp("anomaly", {"train.iforest.n_estimators": 200})
+    good = hyp("anomaly_demo", {"train.iforest.n_estimators": 200})
     h = ExperimentHypothesis.model_validate(good)
     claim = h.manifest_hypothesis()
     assert "average_precision" in claim.falsify_if and "0.02" in claim.falsify_if
@@ -285,52 +285,62 @@ def test_hypotheses_are_falsifiable_and_bounded_by_the_contract(tmp_path: Path) 
         for t in scope.TUNABLES[case]:
             assert t.allowed_change in exp.allowed_changes, (case, t.path)
     human_owned = {
-        "anomaly": "train.alert_rate_cap",
-        "fraud": "train.review_share",
-        "nlp": "train.ham_fpr_cap",
+        "anomaly_demo": "train.alert_rate_cap",
+        "fraud_demo": "train.review_share",
+        "nlp_demo": "train.ham_fpr_cap",
     }
     for case, path in human_owned.items():
         assert path not in scope.tunables(case)
 
     # out of scope: refused with its reason, before any trial
-    ctx = scope_ctx("anomaly")
+    ctx = scope_ctx("anomaly_demo")
     assert codes(good, ctx) == []
     refused = {
-        "not_tunable": hyp("anomaly", {"train.alert_rate_cap": 0.1}),
-        "forbidden_change": hyp("anomaly", {"features": ["Torque [Nm]", "TWF"]}),
+        "not_tunable": hyp("anomaly_demo", {"train.alert_rate_cap": 0.1}),
+        "forbidden_change": hyp("anomaly_demo", {"features": ["Torque [Nm]", "TWF"]}),
         "evaluation_contract": hyp(
-            "anomaly", {"train.iforest.n_estimators": 200}, paths=("contracts/cases/anomaly/evaluation.yaml",)
+            "anomaly_demo",
+            {"train.iforest.n_estimators": 200},
+            paths=("contracts/cases/anomaly_demo/evaluation.yaml",),
         ),
         "acceptance_data": hyp(
-            "anomaly",
+            "anomaly_demo",
             {"train.iforest.n_estimators": 200},
-            paths=(".factory/operator/acceptance/anomaly/acceptance.parquet",),
+            paths=(".factory/operator/acceptance/anomaly_demo/acceptance.parquet",),
         ),
         "protected_path": hyp(
-            "anomaly", {"train.iforest.n_estimators": 200}, paths=("contracts/policy/budgets.yaml",)
+            "anomaly_demo", {"train.iforest.n_estimators": 200}, paths=("contracts/policy/budgets.yaml",)
         ),
         "code_change": hyp(
-            "anomaly",
+            "anomaly_demo",
             {"train.iforest.n_estimators": 200},
-            paths=("src/mlops_factory/cases/anomaly/iforest.py",),
+            paths=("src/mlops_factory/cases/anomaly_demo/iforest.py",),
         ),
-        "out_of_range": hyp("anomaly", {"train.iforest.n_estimators": 100_000}),
-        "wrong_type": hyp("anomaly", {"train.iforest.max_features": "all"}),
-        "wrong_metric": hyp("anomaly", {"train.iforest.n_estimators": 200}, metric="recall_at_alert_rate"),
-        "not_an_improvement": hyp("anomaly", {"train.iforest.n_estimators": 200}, direction="decrease"),
-        "seed_not_in_contract": hyp("anomaly", {"train.seed": 7}),
-        "no_change": hyp("anomaly", {"train.iforest.n_estimators": 100}),
+        "out_of_range": hyp("anomaly_demo", {"train.iforest.n_estimators": 100_000}),
+        "wrong_type": hyp("anomaly_demo", {"train.iforest.max_features": "all"}),
+        "wrong_metric": hyp(
+            "anomaly_demo", {"train.iforest.n_estimators": 200}, metric="recall_at_alert_rate"
+        ),
+        "not_an_improvement": hyp("anomaly_demo", {"train.iforest.n_estimators": 200}, direction="decrease"),
+        "seed_not_in_contract": hyp("anomaly_demo", {"train.seed": 7}),
+        "no_change": hyp("anomaly_demo", {"train.iforest.n_estimators": 100}),
     }
     for code, bad in refused.items():
         assert code in codes(bad, ctx), code
-    assert codes(hyp("anomaly", {"assets": ["ai4i2020", "anomaly-acceptance"]}), ctx) == ["acceptance_data"]
+    assert codes(hyp("anomaly_demo", {"assets": ["ai4i2020", "anomaly-acceptance"]}), ctx) == [
+        "acceptance_data"
+    ]
     assert codes(
-        hyp("anomaly", {"train.iforest.n_estimators": 200}, paths=("src/mlops_factory/evaluation/gate.py",)),
+        hyp(
+            "anomaly_demo",
+            {"train.iforest.n_estimators": 200},
+            paths=("src/mlops_factory/evaluation/gate.py",),
+        ),
         ctx,
     ) == ["evaluation_contract"]
     # a contract version without the allowed change also removes the params implementing it
     narrowed = scope.ScopeContext(
-        "anomaly",
+        "anomaly_demo",
         ctx.experiment.model_copy(
             update={"allowed_changes": [a for a in ctx.experiment.allowed_changes if a != scope.A_IFOREST]}
         ),
@@ -340,21 +350,23 @@ def test_hypotheses_are_falsifiable_and_bounded_by_the_contract(tmp_path: Path) 
         ctx.params,
     )
     assert codes(good, narrowed) == ["not_in_contract"]
-    fctx = scope_ctx("forecast")
-    assert codes(hyp("forecast", {"train.hgb.max_iter": 50}), fctx) == []
-    assert codes(hyp("forecast", {"lagged_inputs": ["weathersit", "casual"]}), fctx) == ["forbidden_change"]
-    assert "wrong_model" in codes(hyp("forecast", {"train.hgb.max_iter": 50}, model="baseline"), fctx)
+    fctx = scope_ctx("forecast_demo")
+    assert codes(hyp("forecast_demo", {"train.hgb.max_iter": 50}), fctx) == []
+    assert codes(hyp("forecast_demo", {"lagged_inputs": ["weathersit", "casual"]}), fctx) == [
+        "forbidden_change"
+    ]
+    assert "wrong_model" in codes(hyp("forecast_demo", {"train.hgb.max_iter": 50}, model="baseline"), fctx)
 
     # the controller refuses out-of-scope proposals before any trial budget or pipeline trial
     root = anomaly_project(tmp_path, seed_outputs=True)
-    before = project_state(root, "anomaly")
+    before = project_state(root, "anomaly_demo")
     proposals = [
         refused["forbidden_change"],
         refused["evaluation_contract"],
         refused["acceptance_data"],
         good,
     ]
-    out = run_loop(root, "anomaly", "req-scope", DeterministicProposer(proposals))
+    out = run_loop(root, "anomaly_demo", "req-scope", DeterministicProposer(proposals))
     assert out["state"] == "kept" and out["final"]["reason"] == "proposals_refused"
     assert out["proposals"] == 3 and out["refused_proposals"] == 3  # the in-scope 4th was never asked for
     assert [t["trial"] for t in out["trials"]] == [0]
@@ -372,18 +384,18 @@ def test_hypotheses_are_falsifiable_and_bounded_by_the_contract(tmp_path: Path) 
     assert keys == [f"{out['loop']}:t0:a1"]  # only the incumbent's measurement ran
     logs = workspace.loop_dir(FactoryPaths(root), out["loop"]) / "logs"
     assert sorted(p.name for p in logs.iterdir()) == ["trial-0-a1.log"]
-    assert project_state(root, "anomaly") == before
+    assert project_state(root, "anomaly_demo") == before
 
 
 # ----------------------------------------------------------------------------- L01-S2
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("case", ["anomaly", "forecast"])
+@pytest.mark.parametrize("case", ["anomaly_demo", "forecast_demo"])
 def test_trials_run_and_decisions_follow_stored_metrics(
     case: str, tmp_path: Path, tmp_path_factory: Any
 ) -> None:
-    if case == "anomaly":
+    if case == "anomaly_demo":
         root = anomaly_project(tmp_path, iforest=WEAK_FOREST, seed_outputs=True)
         h1 = hyp(
             case,
@@ -480,7 +492,7 @@ def test_trials_run_and_decisions_follow_stored_metrics(
     assert created["code_root"] == "installed_package"
     assert {r["code_digest"] for r in of(evs, "trial_result")} == {pin}
     assert workspace.workspace_code(workspace.loop_dir(paths, loop) / "workspace") == pin
-    if case == "forecast":
+    if case == "forecast_demo":
         assert values[1] < values[0]  # independent check of the direction
         assert decisions[1]["outcome"] == "adopted" and decisions[1]["verdict"] == "supported"
         assert decisions[2]["verdict"] == "refuted"
@@ -507,7 +519,7 @@ def test_trials_run_and_decisions_follow_stored_metrics(
     # only aggregates leave the trusted side: no per-row lists in the ledger, no row ids in prompts
     assert max(longest_list(e["detail"]) for e in evs) < 50
     prompts = "\n".join(c["prompt"] for c in testkit.calls(shim))
-    if case == "forecast":
+    if case == "forecast_demo":
         dev_ids = pd.read_parquet(paths.data / "splits" / case / "dev.parquet")["row_id"].astype(str)
         with Ledger(paths.control_db) as led:
             ledger_text = "\n".join(r[0] for r in led.conn.execute("SELECT detail_json FROM events"))
@@ -523,14 +535,14 @@ def test_no_improvement_keeps_the_incumbent_and_limits_stop_the_loop(part: str, 
     root = anomaly_project(tmp_path, seed_outputs=part == "stagnation")
     paths = FactoryPaths(root)
     if part == "stagnation":
-        before = project_state(root, "anomaly")
+        before = project_state(root, "anomaly_demo")
         hs = [
-            hyp("anomaly", {"train.iforest.n_estimators": 20}),
-            hyp("anomaly", {"train.iforest.max_samples": 32}),
-            hyp("anomaly", {"train.iforest.max_features": 0.5}),
-            hyp("anomaly", {"train.iforest.n_estimators": 300}),
+            hyp("anomaly_demo", {"train.iforest.n_estimators": 20}),
+            hyp("anomaly_demo", {"train.iforest.max_samples": 32}),
+            hyp("anomaly_demo", {"train.iforest.max_features": 0.5}),
+            hyp("anomaly_demo", {"train.iforest.n_estimators": 300}),
         ]
-        out = run_loop(root, "anomaly", "req-stag", DeterministicProposer(hs))
+        out = run_loop(root, "anomaly_demo", "req-stag", DeterministicProposer(hs))
         # keeping the incumbent is a normal, recorded outcome (exit 0), decided by the controller:
         # after 3 trials without adoption it stops before asking for the 4th hypothesis
         assert out["state"] == "kept" and out["exit_code"] == 0
@@ -545,15 +557,15 @@ def test_no_improvement_keeps_the_incumbent_and_limits_stop_the_loop(part: str, 
         report = json.loads((paths.reports / "experiment" / f"{out['loop']}.json").read_text())
         assert report["state"] == "kept" and report["incumbent_trial"] == 0
         assert not (workspace.loop_dir(paths, out["loop"]) / "frozen.json").exists()
-        assert project_state(root, "anomaly") == before
+        assert project_state(root, "anomaly_demo") == before
         return
 
     # (a) the trial cap: the operator lowered the request's cap to one trial
     hs = [
-        hyp("anomaly", {"train.iforest.n_estimators": 20}),
-        hyp("anomaly", {"train.iforest.n_estimators": 50}),
+        hyp("anomaly_demo", {"train.iforest.n_estimators": 20}),
+        hyp("anomaly_demo", {"train.iforest.n_estimators": 50}),
     ]
-    out = run_loop(root, "anomaly", "req-cap", DeterministicProposer(hs), max_trials=1)
+    out = run_loop(root, "anomaly_demo", "req-cap", DeterministicProposer(hs), max_trials=1)
     assert out["state"] == "kept" and out["final"]["reason"] == "trial_cap"
     assert out["proposals"] == 1 and len(out["trials"]) == 2 and out["budget"]["limits"]["trials"] == 1.0
 
@@ -572,9 +584,9 @@ def test_no_improvement_keeps_the_incumbent_and_limits_stop_the_loop(part: str, 
 
         return workspace.repro(ws, case, **{**kw, "on_start": on_start})
 
-    hs_k = [hyp("anomaly", {"train.iforest.max_samples": 64}), STOP]
+    hs_k = [hyp("anomaly_demo", {"train.iforest.max_samples": 64}), STOP]
     proposer = DeterministicProposer(hs_k)
-    out = run_loop(root, "anomaly", "req-kill", proposer, runner=operator_stops_during_trial)
+    out = run_loop(root, "anomaly_demo", "req-kill", proposer, runner=operator_stops_during_trial)
     assert out["state"] == "stopped" and out["reason"] == "kill_switch" and out["exit_code"] == 75
     evs = events(root, out["loop"])
     first = [r for r in of(evs, "trial_result") if r["trial"] == 1]
@@ -583,11 +595,11 @@ def test_no_improvement_keeps_the_incumbent_and_limits_stop_the_loop(part: str, 
         not psutil.pid_exists(fired["pid"]) or psutil.Process(fired["pid"]).status() == psutil.STATUS_ZOMBIE
     )
     n_events = len(evs)
-    again = run_loop(root, "anomaly", "req-kill", proposer)
+    again = run_loop(root, "anomaly_demo", "req-kill", proposer)
     assert again["state"] == "stopped"
     assert [e["kind"] for e in events(root, out["loop"])[n_events:]] == ["resumed"]
     set_stop(root, "0")
-    done = run_loop(root, "anomaly", "req-kill", proposer)
+    done = run_loop(root, "anomaly_demo", "req-kill", proposer)
     assert done["state"] in ("kept", "frozen")
     trial1 = next(t for t in done["trials"] if t["trial"] == 1)
     assert trial1["attempts"] == 2 and [t["trial"] for t in done["trials"]] == [0, 1]
@@ -617,7 +629,7 @@ def test_no_improvement_keeps_the_incumbent_and_limits_stop_the_loop(part: str, 
 
     th = threading.Thread(target=operator, daemon=True)
     th.start()
-    out = run_loop(root, "anomaly", "req-claude-kill", ClaudeProposer(shim))
+    out = run_loop(root, "anomaly_demo", "req-claude-kill", ClaudeProposer(shim))
     returned = time.monotonic()
     th.join(5)
     assert out["state"] == "stopped" and returned - t_set["at"] < 20  # the scripted call sleeps 60 s
@@ -625,7 +637,7 @@ def test_no_improvement_keeps_the_incumbent_and_limits_stop_the_loop(part: str, 
     assert [r.get("interrupted") for r in of(evs, "claude_result")] == [True]
     assert of(evs, "proposal") == []
     set_stop(root, "0")
-    done = run_loop(root, "anomaly", "req-claude-kill", ClaudeProposer(shim))
+    done = run_loop(root, "anomaly_demo", "req-claude-kill", ClaudeProposer(shim))
     assert done["state"] == "kept" and done["final"]["reason"] == "proposer_done"
     assert len(testkit.calls(shim)) == 2
 
@@ -636,13 +648,13 @@ def test_no_improvement_keeps_the_incumbent_and_limits_stop_the_loop(part: str, 
             {"trials": 8, "wall_seconds": 7200, "cpu_seconds": 7200, "llm_usd_estimated": 0.05},
             source="operator (test)",
         )
-    out_of_scope = hyp("anomaly", {"train.alert_rate_cap": 0.2})
+    out_of_scope = hyp("anomaly_demo", {"train.alert_rate_cap": 0.2})
     shim = testkit.fake_claude(
         tmp_path,
         [{"report": {"action": "propose", "hypothesis": out_of_scope}, "cost": "cap"}],
         name="claude-usd",
     )
-    out = run_loop(root, "anomaly", "req-usd", ClaudeProposer(shim))
+    out = run_loop(root, "anomaly_demo", "req-usd", ClaudeProposer(shim))
     assert out["state"] == "kept" and out["final"]["reason"] == "budget"
     assert out["final"]["stop_rule"]["dimension"] == "llm_usd_estimated"
     assert len(testkit.calls(shim)) == 1 and out["budget"]["used"]["llm_usd_estimated"] == pytest.approx(0.05)
@@ -653,7 +665,7 @@ def test_no_improvement_keeps_the_incumbent_and_limits_stop_the_loop(part: str, 
         [{"report": {"action": "propose", "hypothesis": out_of_scope}, "cost": None}],
         name="claude-unknown",
     )
-    out = run_loop(root, "anomaly", "req-unknown", ClaudeProposer(shim))
+    out = run_loop(root, "anomaly_demo", "req-unknown", ClaudeProposer(shim))
     assert out["state"] == "kept" and out["final"]["stop_rule"]["dimension"] == "cost_unknown"
     assert len(testkit.calls(shim)) == 1 and out["budget"]["unknown"] == ["llm_usd_estimated"]
 
@@ -680,8 +692,10 @@ def _cli(root: Path, *args: str, crash: str | None = None) -> subprocess.Complet
 def test_resume_replays_stored_proposals_and_separates_retry_from_rerun(tmp_path: Path) -> None:
     root = anomaly_project(tmp_path)
     paths = FactoryPaths(root)
-    h = hyp("anomaly", {"train.iforest.n_estimators": 50})
-    rerun = hyp("anomaly", {"train.iforest.n_estimators": 50, "train.seed": 1}, change="same change, seed 1")
+    h = hyp("anomaly_demo", {"train.iforest.n_estimators": 50})
+    rerun = hyp(
+        "anomaly_demo", {"train.iforest.n_estimators": 50, "train.seed": 1}, change="same change, seed 1"
+    )
     steps = [
         {"report": {"action": "propose", "hypothesis": h}, "cost": 0.02},
         {"report": {"action": "propose", "hypothesis": rerun}, "cost": 0.02},
@@ -691,7 +705,7 @@ def test_resume_replays_stored_proposals_and_separates_retry_from_rerun(tmp_path
     shim = testkit.fake_claude(tmp_path, steps)
     args = (
         "run",
-        "anomaly",
+        "anomaly_demo",
         "--request",
         "req-resume",
         "--profile",
@@ -737,7 +751,7 @@ def test_resume_replays_stored_proposals_and_separates_retry_from_rerun(tmp_path
     # a new process resumes from the ledger: the lost attempt is a transient failure of trial 2,
     # retried as attempt 2 after the orphaned trial processes are stopped; trial 2 itself is a re-run of
     # trial 1's hypothesis with another seed (a new trial), and the exact repeat is refused
-    out = run_loop(root, "anomaly", "req-resume", ClaudeProposer(shim))
+    out = run_loop(root, "anomaly_demo", "req-resume", ClaudeProposer(shim))
     assert out["loop"] == loop and out["state"] in ("kept", "frozen") and out["resumes"] == 3
     assert (
         not psutil.pid_exists(started[0]["pid"])
@@ -796,11 +810,11 @@ def test_resume_replays_stored_proposals_and_separates_retry_from_rerun(tmp_path
         return workspace.repro(ws, case, **kw)
 
     hs = [
-        hyp("anomaly", {"train.iforest.max_samples": 64}),
-        hyp("anomaly", {"train.iforest.max_samples": 128}),
+        hyp("anomaly_demo", {"train.iforest.max_samples": 64}),
+        hyp("anomaly_demo", {"train.iforest.max_samples": 128}),
         STOP,
     ]
-    out = run_loop(root, "anomaly", "req-faulty", DeterministicProposer(hs), runner=faulty)
+    out = run_loop(root, "anomaly_demo", "req-faulty", DeterministicProposer(hs), runner=faulty)
     evs = events(root, out["loop"])
     failed = {f["trial"]: f for f in of(evs, "trial_failed")}
     assert (failed[1]["attempts"], failed[1]["retries_exhausted"]) == (3, True)
@@ -819,7 +833,7 @@ def test_memory_index_finds_decisions_and_their_evidence(tmp_path: Path) -> None
     root = anomaly_project(tmp_path, iforest=WEAK_FOREST)
     paths = FactoryPaths(root)
     tuned = hyp(
-        "anomaly",
+        "anomaly_demo",
         {
             "train.iforest.n_estimators": 200,
             "train.iforest.max_samples": 256,
@@ -828,17 +842,19 @@ def test_memory_index_finds_decisions_and_their_evidence(tmp_path: Path) -> None
         change="a full-size isolation forest",
     )
     leaky = hyp(
-        "anomaly", {"train.iforest.n_estimators": 300}, paths=("contracts/cases/anomaly/evaluation.yaml",)
+        "anomaly_demo",
+        {"train.iforest.n_estimators": 300},
+        paths=("contracts/cases/anomaly_demo/evaluation.yaml",),
     )
-    out = run_loop(root, "anomaly", "req-memory", DeterministicProposer([tuned, leaky, STOP]))
+    out = run_loop(root, "anomaly_demo", "req-memory", DeterministicProposer([tuned, leaky, STOP]))
     assert out["state"] in ("kept", "frozen")
     with Ledger(paths.control_db) as led:
-        everything = memory.search(led, case="anomaly")
+        everything = memory.search(led, case="anomaly_demo")
         by_text = memory.search(led, hypothesis="FULL-SIZE isolation")
         by_param = memory.search(led, hypothesis="max_samples", kind="trial")
         refused = memory.search(led, outcome="refused")
         ending = memory.search(led, kind="loop", outcome=out["state"])
-        none = memory.search(led, case="forecast")
+        none = memory.search(led, case="forecast_demo")
         decision = next(d for d in of(store.events(led, out["loop"]), "decision") if d["trial"] == 1)
     assert {e["kind"] for e in everything} == {"observation", "trial", "proposal", "loop"}
     assert none == []
@@ -871,7 +887,7 @@ def test_memory_index_finds_decisions_and_their_evidence(tmp_path: Path) -> None
         and ending[0]["best_trial"] == out["incumbent_trial"]
     )
     # the index is the ledger's: a new process finds the same entries (no conversation, no cache)
-    proc = _cli(root, "search", "--case", "anomaly", "--hypothesis", "full-size")
+    proc = _cli(root, "search", "--case", "anomaly_demo", "--hypothesis", "full-size")
     assert proc.returncode == 0, proc.stderr[-2000:]
     found = [json.loads(line) for line in proc.stdout.splitlines()]
     assert found == json.loads(json.dumps(by_text))
@@ -922,13 +938,13 @@ def test_review_crashes_between_effects_and_events_resume_cleanly(tmp_path: Path
     with Ledger(FactoryPaths(root).control_db) as led:
         # the hold of a trial is min(per-trial 1800 s, what is left): recomputing it after the
         # dangling hold was subtracted would give another amount (an idempotency conflict)
-        led.create_request(request, "anomaly", actor="operator")
+        led.create_request(request, "anomaly_demo", actor="operator")
         Budget(led).set_limits(
             f"request:{request}",
             {"trials": 8, "wall_seconds": 3000, "cpu_seconds": 3000, "llm_usd_estimated": 5},
             source="operator (test)",
         )
-    proposer = DeterministicProposer([hyp("anomaly", {"train.iforest.n_estimators": 50}), STOP])
+    proposer = DeterministicProposer([hyp("anomaly_demo", {"train.iforest.n_estimators": 50}), STOP])
     crashes = [
         lambda k, to, d: k == "trial_admitted" and d.get("trial") == 0,
         lambda k, to, d: k == "trial_admitted" and d.get("trial") == 1,
@@ -940,11 +956,11 @@ def test_review_crashes_between_effects_and_events_resume_cleanly(tmp_path: Path
         with monkeypatch.context() as m:
             fired = _crash_before(m, pred)
             with pytest.raises(SimulatedCrash):
-                run_loop(root, "anomaly", request, proposer)
+                run_loop(root, "anomaly_demo", request, proposer)
             assert fired
         held = _reservations(root, loop)
         assert all(r["state"] in ("reserved", "committed") for r in held.values())
-    out = run_loop(root, "anomaly", request, proposer)
+    out = run_loop(root, "anomaly_demo", request, proposer)
     assert out["state"] in ("kept", "frozen") and out["final"]["reason"] == "proposer_done"
     assert out["resumes"] == 4
     evs = events(root, loop)
@@ -973,14 +989,14 @@ def test_review_step_errors_end_in_a_recorded_halt(tmp_path: Path) -> None:
     paths = FactoryPaths(root)
     # 1a: an integer beyond the float range is out of range, never an OverflowError on every resume
     huge = int("1" + "0" * 400)
-    t = scope.tunables("anomaly")["train.iforest.max_features"]
+    t = scope.tunables("anomaly_demo")["train.iforest.max_features"]
     assert t.problem(huge) is not None and t.problem(huge)[0] == "out_of_range"
-    assert scope.tunables("anomaly")["train.iforest.n_estimators"].problem(huge)[0] == "out_of_range"
+    assert scope.tunables("anomaly_demo")["train.iforest.n_estimators"].problem(huge)[0] == "out_of_range"
     out = run_loop(
         root,
-        "anomaly",
+        "anomaly_demo",
         "req-huge",
-        DeterministicProposer([hyp("anomaly", {"train.iforest.max_features": huge}), STOP]),
+        DeterministicProposer([hyp("anomaly_demo", {"train.iforest.max_features": huge}), STOP]),
     )
     assert out["state"] == "kept" and out["final"]["reason"] == "proposer_done"
     refused = of(events(root, out["loop"]), "proposal_refused")
@@ -995,9 +1011,9 @@ def test_review_step_errors_end_in_a_recorded_halt(tmp_path: Path) -> None:
 
     out = run_loop(
         root,
-        "anomaly",
+        "anomaly_demo",
         "req-error",
-        DeterministicProposer([hyp("anomaly", {"train.iforest.n_estimators": 50})]),
+        DeterministicProposer([hyp("anomaly_demo", {"train.iforest.n_estimators": 50})]),
         runner=broken,
     )
     assert out["state"] == "halted" and out["exit_code"] == 1
@@ -1012,13 +1028,13 @@ def test_review_step_errors_end_in_a_recorded_halt(tmp_path: Path) -> None:
     with Ledger(paths.control_db) as led:
         assert Budget(led).usage("request:req-error")[0].get("trials", 0.0) == 0.0
         assert led.request_state("req-error")[0] == "Stopped"
-    again = run_loop(root, "anomaly", "req-error", DeterministicProposer([STOP]))
+    again = run_loop(root, "anomaly_demo", "req-error", DeterministicProposer([STOP]))
     assert again["state"] == "refused" and again["reason"] == "request_state"  # final, not stuck
-    assert run_loop(root, "anomaly", "req-after", DeterministicProposer([STOP]))["state"] == "kept"
+    assert run_loop(root, "anomaly_demo", "req-after", DeterministicProposer([STOP]))["state"] == "kept"
 
     # #4: a run that used more CPU than its hold is recorded as such and stops the loop at once
     with Ledger(paths.control_db) as led:
-        led.create_request("req-cpu", "anomaly", actor="operator")
+        led.create_request("req-cpu", "anomaly_demo", actor="operator")
         Budget(led).set_limits(
             "request:req-cpu",
             {"trials": 8, "wall_seconds": 7200, "cpu_seconds": 60, "llm_usd_estimated": 5},
@@ -1035,10 +1051,10 @@ def test_review_step_errors_end_in_a_recorded_halt(tmp_path: Path) -> None:
         )
 
     hs = [
-        hyp("anomaly", {"train.iforest.n_estimators": 50}),
-        hyp("anomaly", {"train.iforest.n_estimators": 60}),
+        hyp("anomaly_demo", {"train.iforest.n_estimators": 50}),
+        hyp("anomaly_demo", {"train.iforest.n_estimators": 60}),
     ]
-    out = run_loop(root, "anomaly", "req-cpu", DeterministicProposer(hs), runner=greedy)
+    out = run_loop(root, "anomaly_demo", "req-cpu", DeterministicProposer(hs), runner=greedy)
     evs = events(root, out["loop"])
     t1 = next(r for r in of(evs, "trial_result") if r["trial"] == 1)
     assert t1["over_hold"]["cpu_seconds"] == pytest.approx(100.0)
@@ -1051,7 +1067,7 @@ def test_review_step_errors_end_in_a_recorded_halt(tmp_path: Path) -> None:
     # a hold is what is left rounded down: rounded to nearest (58.9996 -> 59.0) it would exceed
     # the limit by 0.4 ms and the reservation would be denied (found as a flaky stop on `budget`)
     with Ledger(paths.control_db) as led:
-        led.create_request("req-round", "anomaly", actor="operator")
+        led.create_request("req-round", "anomaly_demo", actor="operator")
         b = Budget(led)
         b.set_limits(
             "request:req-round",
@@ -1062,7 +1078,7 @@ def test_review_step_errors_end_in_a_recorded_halt(tmp_path: Path) -> None:
             ["request:req-round"], {"cpu_seconds": 1.0004}, key="earlier-work", actor="operator"
         )
         b.settle(earlier.reservation_id, {"cpu_seconds": 1.0004}, actor="operator")
-    out = run_loop(root, "anomaly", "req-round", DeterministicProposer([STOP]))
+    out = run_loop(root, "anomaly_demo", "req-round", DeterministicProposer([STOP]))
     assert out["state"] == "kept" and out["final"]["reason"] == "proposer_done"
     assert _reservations(root, out["loop"])[f"{out['loop']}:t0:a1"]["amounts"]["cpu_seconds"] == 58.999
 
@@ -1074,7 +1090,7 @@ def test_review_step_errors_end_in_a_recorded_halt(tmp_path: Path) -> None:
         assert not workspace.stop_group(sleeper.pid, None) and not workspace.stop_group(sleeper.pid, 0.0)
         assert not workspace.stop_group(sleeper.pid, started_at + 5.0)
         set_stop(root, "1")
-        paused = run_loop(root, "anomaly", "req-orphan", DeterministicProposer([STOP]))
+        paused = run_loop(root, "anomaly_demo", "req-orphan", DeterministicProposer([STOP]))
         assert paused["state"] == "stopped"
         set_stop(root, "0")  # the loop stays paused until its next run
         lid = paused["loop"]
@@ -1098,7 +1114,7 @@ def test_review_step_errors_end_in_a_recorded_halt(tmp_path: Path) -> None:
                 },
             )
             store.append(led, view, "claude_child", "test", detail={"call": 0, "pid": sleeper.pid})
-        out = run_loop(root, "anomaly", "req-orphan", DeterministicProposer([STOP]))
+        out = run_loop(root, "anomaly_demo", "req-orphan", DeterministicProposer([STOP]))
         assert out["state"] == "kept"
         lost = of(events(root, lid), "claude_result")
         assert len(lost) == 1 and lost[0]["lost"] and lost[0]["identity_unverified"]
@@ -1115,7 +1131,7 @@ def test_review_step_errors_end_in_a_recorded_halt(tmp_path: Path) -> None:
         seq = led.conn.execute("SELECT MAX(seq) FROM events").fetchone()[0]
         led.conn.execute("UPDATE events SET detail_json=? WHERE seq=?", ('{"forged": true}', seq))
         n_before = led.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
-    out = run_loop(root, "anomaly", "req-chain", DeterministicProposer([STOP]))
+    out = run_loop(root, "anomaly_demo", "req-chain", DeterministicProposer([STOP]))
     assert out["state"] == "refused" and out["reason"] == "ledger_chain_broken"
     with Ledger(paths.control_db) as led:
         assert led.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == n_before
@@ -1146,9 +1162,14 @@ def test_review_executed_code_is_the_pinned_code(tmp_path: Path, monkeypatch: An
                 fh.write("# changed while the loop ran (test)\n")
         return run
 
-    hs = [hyp("anomaly", {"train.iforest.n_estimators": n}) for n in (50, 60, 70)]
+    hs = [hyp("anomaly_demo", {"train.iforest.n_estimators": n}) for n in (50, 60, 70)]
     out = run_loop(
-        root, "anomaly", "req-code", DeterministicProposer(hs), runner=edits_between_trials, code_root=code
+        root,
+        "anomaly_demo",
+        "req-code",
+        DeterministicProposer(hs),
+        runner=edits_between_trials,
+        code_root=code,
     )
     ws = workspace.loop_dir(paths, out["loop"]) / "workspace"
     assert workspace.executed_package(ws) == (ws / "src" / "mlops_factory").resolve()
@@ -1164,7 +1185,7 @@ def test_review_executed_code_is_the_pinned_code(tmp_path: Path, monkeypatch: An
     # same params, other code (only modules outside the stages' dependencies differ): the
     # observation is computed again, never restored from the stage cache of the other code
     pin_b = workspace.code_digest(code)
-    out = run_loop(root, "anomaly", "req-code-b", DeterministicProposer([STOP]), code_root=code)
+    out = run_loop(root, "anomaly_demo", "req-code-b", DeterministicProposer([STOP]), code_root=code)
     observed = next(r for r in of(events(root, out["loop"]), "trial_result") if r["trial"] == 0)
     assert observed["code_digest"] == pin_b != pin_a
     assert "train" in observed["ran"] and observed["cache_hits"] == []
@@ -1172,12 +1193,12 @@ def test_review_executed_code_is_the_pinned_code(tmp_path: Path, monkeypatch: An
     # the workspace copy changed during a trial: its outputs are not used, the loop halts
     def tamper(ws: Path, case: str, **kw: Any) -> workspace.TrialRun:
         if kw["log"].name.startswith("trial-1-"):
-            with (ws / "src" / "mlops_factory" / "cases" / "anomaly" / "iforest.py").open("a") as fh:
+            with (ws / "src" / "mlops_factory" / "cases" / "anomaly_demo" / "iforest.py").open("a") as fh:
                 fh.write("# tampered (test)\n")
         return workspace.repro(ws, case, **kw)
 
     out = run_loop(
-        root, "anomaly", "req-tamper", DeterministicProposer(hs[:1]), runner=tamper, code_root=code
+        root, "anomaly_demo", "req-tamper", DeterministicProposer(hs[:1]), runner=tamper, code_root=code
     )
     assert out["state"] == "halted" and out["final"]["reason"] == "checkpoint_tampered"
     t1 = next(r for r in of(events(root, out["loop"]), "trial_result") if r["trial"] == 1)
@@ -1185,7 +1206,7 @@ def test_review_executed_code_is_the_pinned_code(tmp_path: Path, monkeypatch: An
 
     # clean: finished loops' workspaces go, and so does every cache no open loop needs
     set_stop(root, "1")
-    open_loop = run_loop(root, "anomaly", "req-open", DeterministicProposer([STOP]), code_root=code)
+    open_loop = run_loop(root, "anomaly_demo", "req-open", DeterministicProposer([STOP]), code_root=code)
     assert open_loop["state"] == "stopped"  # open, it needs the cache of pin_b
     set_stop(root, "0")
     # per-code caches of the loops of an earlier version (before J04) are still pruned: seed two
@@ -1204,7 +1225,7 @@ def test_review_executed_code_is_the_pinned_code(tmp_path: Path, monkeypatch: An
     assert (workspace.loop_dir(paths, store.loop_id("req-code", 1)) / "outputs").is_dir()  # evidence stays
 
     # the storage cap (workspaces, outputs and caches count): the loop stops before building anything
-    out = run_loop(root, "anomaly", "req-storage", DeterministicProposer([STOP]), storage_cap_bytes=1)
+    out = run_loop(root, "anomaly_demo", "req-storage", DeterministicProposer([STOP]), storage_cap_bytes=1)
     assert out["state"] == "halted" and out["final"]["reason"] == "storage_cap"
     assert out["final"]["storage"]["used_bytes"] > 1
     assert not (workspace.loop_dir(paths, out["loop"]) / "workspace").exists()
@@ -1220,18 +1241,18 @@ def test_review_test_hook_is_gated_and_never_frozen(
     monkeypatch.delenv(TEST_HOOKS_ENV, raising=False)
     root = forecast_project(tmp_path_factory, tmp_path, max_iter=5)
     code = _code_copy(root)
-    out = run_loop(root, "forecast", "req-hook", DeterministicProposer([STOP]), code_root=code)
+    out = run_loop(root, "forecast_demo", "req-hook", DeterministicProposer([STOP]), code_root=code)
     assert out["state"] == "refused" and out["reason"] == "test_hook_refused"
     assert [e for e in events(root) if "req-hook" in e["entity_id"]] == []
-    proc = _cli(root, "run", "forecast", "--request", "req-hook", "--code-root", str(code))
+    proc = _cli(root, "run", "forecast_demo", "--request", "req-hook", "--code-root", str(code))
     assert proc.returncode == 2 and "No such option" in proc.stderr
     assert [e for e in events(root) if "req-hook" in e["entity_id"]] == []
 
     monkeypatch.setenv(TEST_HOOKS_ENV, "1")
-    proc = _cli(root, "run", "forecast", "--request", "NOT AN ID", "--code-root", str(code))
+    proc = _cli(root, "run", "forecast_demo", "--request", "NOT AN ID", "--code-root", str(code))
     assert proc.returncode == 64 and json.loads(proc.stdout)["reason"] == "request_id"  # option parsed
-    hs = [hyp("forecast", {"train.hgb.max_iter": 300}), STOP]
-    out = run_loop(root, "forecast", "req-hook", DeterministicProposer(hs), code_root=code)
+    hs = [hyp("forecast_demo", {"train.hgb.max_iter": 300}), STOP]
+    out = run_loop(root, "forecast_demo", "req-hook", DeterministicProposer(hs), code_root=code)
     decision = of(events(root, out["loop"]), "decision")
     assert [d["outcome"] for d in decision] == ["adopted"]  # a real improvement on dev ...
     assert out["state"] == "halted" and out["final"]["outcome"] == "test_hook_not_frozen"  # ... never frozen
@@ -1241,11 +1262,11 @@ def test_review_test_hook_is_gated_and_never_frozen(
         assert led.request_state("req-hook")[0] == "Stopped"
     # an open loop that runs the hook is not resumed without it
     set_stop(root, "1")
-    paused = run_loop(root, "forecast", "req-hook-2", DeterministicProposer([STOP]), code_root=code)
+    paused = run_loop(root, "forecast_demo", "req-hook-2", DeterministicProposer([STOP]), code_root=code)
     assert paused["state"] == "stopped"
     set_stop(root, "0")
     monkeypatch.delenv(TEST_HOOKS_ENV)
-    again = run_loop(root, "forecast", "req-hook-2", DeterministicProposer([STOP]))
+    again = run_loop(root, "forecast_demo", "req-hook-2", DeterministicProposer([STOP]))
     assert again["state"] == "refused" and again["reason"] == "test_hook_refused"
 
 

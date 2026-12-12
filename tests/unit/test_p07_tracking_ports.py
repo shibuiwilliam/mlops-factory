@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import importlib.util
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -440,7 +441,7 @@ RECORDS = (
         experiment="golden/exp",
         status="RUNNING",
         job_id="job-1",
-        case_id="fraud",
+        case_id="fraud_demo",
         request_id="req-1",
         params={"lr": 0.1, "depth": 3, "early": True, "model": "hgb"},
         metrics={"auc": 0.81},
@@ -451,7 +452,7 @@ RECORDS = (
         experiment="golden/exp",
         status="FINISHED",
         job_id="job-1",
-        case_id="fraud",
+        case_id="fraud_demo",
         request_id="req-1",
         params={"lr": 0.1, "depth": 3, "early": True, "model": "hgb"},
         metrics={"auc": 0.83, "loss": 0.4},
@@ -585,30 +586,39 @@ def test_p07_s1_versions_and_aliases_through_the_port_equal_the_direct_path(
 
     def finished(store: Store, key: str) -> tuple[str, str]:
         run_id = (
-            store.direct().record(TrialRecord(trial_key=key, experiment="fraud", status="FINISHED")).run_id
+            store.direct()
+            .record(TrialRecord(trial_key=key, experiment="fraud_demo", status="FINISHED"))
+            .run_id
         )
         return run_id, f"{store.direct().client.get_run(run_id).info.artifact_uri}/model"
 
     for key, alias in (("cand-a", "live"), ("cand-b", "live"), ("cand-c", "previous")):
         run_t, source_t = finished(today, f"run-{key}")
         run_p, source_p = finished(ported, f"run-{key}")
-        want = today.direct().ensure_model_version("fraud", run_t, source_t, key, tags={"case": "fraud"})
+        want = today.direct().ensure_model_version(
+            "fraud_demo", run_t, source_t, key, tags={"case": "fraud_demo"}
+        )
         got = registry.ensure_version(
-            "fraud", candidate_key=key, run_id=run_p, source=source_p, tags={"case": "fraud"}, timeout_s=LONG
+            "fraud_demo",
+            candidate_key=key,
+            run_id=run_p,
+            source=source_p,
+            tags={"case": "fraud_demo"},
+            timeout_s=LONG,
         )
         assert (got.version, got.tags, got.candidate_key) == (want.version, want.tags, key)
         # the same source: the run's artifact location under each store's own root
         assert got.source.replace(run_p, "<run>").removeprefix(ported.mlflow.resolve().as_uri()) == (
             want.source.replace(run_t, "<run>").removeprefix(today.mlflow.resolve().as_uri())
         )
-        today.direct().set_alias("fraud", alias, want.version)
-        moved = registry.set_alias("fraud", alias, got.version, timeout_s=LONG)
+        today.direct().set_alias("fraud_demo", alias, want.version)
+        moved = registry.set_alias("fraud_demo", alias, got.version, timeout_s=LONG)
         assert moved == got
     for alias in ("live", "previous"):
-        want_v = today.direct().resolve_alias("fraud", alias)
-        got_v = registry.resolve_alias("fraud", alias, timeout_s=LONG)
+        want_v = today.direct().resolve_alias("fraud_demo", alias)
+        got_v = registry.resolve_alias("fraud_demo", alias, timeout_s=LONG)
         assert (got_v.version, got_v.tags) == (want_v.version, want_v.tags)
-        assert registry.get("fraud", got_v.version, timeout_s=LONG) == got_v
+        assert registry.get("fraud_demo", got_v.version, timeout_s=LONG) == got_v
 
     def registry_rows(store: Store) -> tuple[Any, ...]:
         return (
@@ -618,7 +628,7 @@ def test_p07_s1_versions_and_aliases_through_the_port_equal_the_direct_path(
         )
 
     assert registry_rows(ported) == registry_rows(today)
-    assert registry_rows(ported)[0] == (("fraud", "live", 2), ("fraud", "previous", 3))
+    assert registry_rows(ported)[0] == (("fraud_demo", "live", 2), ("fraud_demo", "previous", 3))
 
 
 def test_p07_s1_quick_records_through_the_port_as_the_port_reference_does(
@@ -744,7 +754,7 @@ def test_p07_s1_the_adapters_raise_port_errors_with_todays_error_as_the_cause(
 
     offline = LocalModelRegistry(store.spec, opener=down)
     with pytest.raises(PortUnavailable) as unavailable:
-        offline.resolve_alias("fraud", "live", timeout_s=LONG)
+        offline.resolve_alias("fraud_demo", "live", timeout_s=LONG)
     assert isinstance(unavailable.value.__cause__, TrackingUnavailable)
     # a run written outside the factory (no trial key) is not a run of the port
     foreign = store.direct().client.create_run(store.direct().ensure_experiment("foreign"))
@@ -796,6 +806,22 @@ def test_p07_s1_building_the_ports_imports_no_mlflow(tmp_path: Path) -> None:
 # ======================================================================= P07-S1: pinned files untouched
 
 
+# V16 (ADR-0086): the case packages and pipeline directories were renamed `<case>` -> `<case>_demo`. A renamed
+# file is compared with the bytes of its predecessor at the baseline commit (a moved file with the same bytes
+# is no change); the changed files are recorded in contracts/pins/accepted-changes.yaml under the new path.
+_CASE_DIR = r"(src/mlops_factory/cases|pipelines)/(anomaly|fraud|forecast|recommendation|vision|nlp)"
+
+
+def _predecessor(path: str) -> str:
+    """The path a file had before the V16 rename (the path itself when it was not renamed)."""
+    return re.sub(rf"^{_CASE_DIR}_demo/", r"\1/\2/", path)
+
+
+def _successor(path: str) -> str:
+    """The path a file of the baseline commit has since the V16 rename."""
+    return re.sub(rf"^{_CASE_DIR}/", r"\1/\2_demo/", path)
+
+
 def _blob(data: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
 
@@ -832,7 +858,7 @@ def test_p07_s1_the_case_packages_and_the_pinned_tracking_module_are_not_edited(
     git = shutil.which("git")
     assert git is not None, "git is needed to compare the pinned files (no skip)"
     listed = subprocess.run(
-        [git, "ls-tree", "-r", "-z", START_COMMIT, "--", *sorted(pinned)],
+        [git, "ls-tree", "-r", "-z", START_COMMIT, "--", *sorted(_predecessor(p) for p in pinned)],
         cwd=ROOT,
         capture_output=True,
         check=False,
@@ -842,7 +868,7 @@ def test_p07_s1_the_case_packages_and_the_pinned_tracking_module_are_not_edited(
     for entry in listed.stdout.split(b"\0"):
         if entry:
             meta, _, name = entry.partition(b"\t")
-            blobs[name.decode()] = meta.split()[2].decode()
+            blobs[_successor(name.decode())] = meta.split()[2].decode()
     added = sorted(pinned - set(blobs))
     assert not added, f"pinned files that did not exist at {START_COMMIT}: {added}"
     changed = sorted(p for p in pinned if _blob((ROOT / p).read_bytes()) != blobs[p])

@@ -70,7 +70,7 @@ def anomaly(paths: FactoryPaths, contract: DataContract, **_: Any) -> CaseSplit:
         "train_positives_not_used_for_fit": train_pos,
         "types": {k: int(v) for k, v in df["Type"].value_counts().items()},
     }
-    return CaseSplit("anomaly", df, split, {"train_positive_not_fitted": train_pos}, facts)
+    return CaseSplit("anomaly_demo", df, split, {"train_positive_not_fitted": train_pos}, facts)
 
 
 # --------------------------------------------------------------------------- fraud
@@ -101,7 +101,7 @@ def fraud(paths: FactoryPaths, contract: DataContract, profile: str = "lite", **
         "never_arriving_labels": int(tx["label_never_arrives"].sum()),
         "label_corrections": int((labels["version"] > 1).sum()),
     }
-    out = CaseSplit("fraud", tx, split, {}, facts)
+    out = CaseSplit("fraud_demo", tx, split, {}, facts)
     out.extra["label_events"] = labels
     return out
 
@@ -136,7 +136,7 @@ def forecast(paths: FactoryPaths, contract: DataContract, **_: Any) -> CaseSplit
         "timezone": "unprovided; nominal local clock labelled UTC",
     }
     return CaseSplit(
-        "forecast",
+        "forecast_demo",
         df,
         split,
         {"missing_target_hours": int(missing.sum()), "purged_horizon_crossing": int(purge.sum())},
@@ -213,7 +213,9 @@ def recommendation(
         facts[f"{s}_cold_start_customers"] = len(cust - train_customers)
         future_only = set(df.loc[split == s, "StockCode"]) - set(df.loc[split == "train", "StockCode"])
         facts[f"{s}_future_only_items"] = len(future_only)
-    return CaseSplit("recommendation", df.reset_index(drop=True), split.reset_index(drop=True), excl, facts)
+    return CaseSplit(
+        "recommendation_demo", df.reset_index(drop=True), split.reset_index(drop=True), excl, facts
+    )
 
 
 # --------------------------------------------------------------------------- vision
@@ -266,7 +268,9 @@ def vision(paths: FactoryPaths, contract: DataContract, **_: Any) -> CaseSplit:
             int(k): int(v) for k, v in table.loc[split == "train", "label"].value_counts().items()
         },
     }
-    out = CaseSplit("vision", table, split, {"cross_split_exact_duplicates_kept": int(cross.sum())}, facts)
+    out = CaseSplit(
+        "vision_demo", table, split, {"cross_split_exact_duplicates_kept": int(cross.sum())}, facts
+    )
     out.arrays["images"] = images
     return out
 
@@ -311,14 +315,14 @@ def nlp(paths: FactoryPaths, contract: DataContract, **_: Any) -> CaseSplit:
         "groups_with_mixed_labels": int((mixed > 1).sum()),
         "length_quantiles": {str(q): float(df["text"].str.len().quantile(q)) for q in (0.5, 0.9, 0.99)},
     }
-    return CaseSplit("nlp", df, split, {"mixed_label_groups": int((mixed > 1).sum())}, facts)
+    return CaseSplit("nlp_demo", df, split, {"mixed_label_groups": int((mixed > 1).sum())}, facts)
 
 
 BUILDERS: dict[str, Callable[..., CaseSplit]] = {
-    "anomaly": anomaly,
-    "fraud": fraud,
-    "forecast": forecast,
-    "recommendation": recommendation,
-    "vision": vision,
-    "nlp": nlp,
+    "anomaly_demo": anomaly,
+    "fraud_demo": fraud,
+    "forecast_demo": forecast,
+    "recommendation_demo": recommendation,
+    "vision_demo": vision,
+    "nlp_demo": nlp,
 }

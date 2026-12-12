@@ -248,7 +248,7 @@ def project(tmp_path: Path) -> Iterator[Path]:
         root,
         "fixture",
         {"assets": ["fixture-split"], "features": FEATS, "train": {"scale": scale}, "device": "cpu"},
-        contract_case="anomaly",
+        contract_case="anomaly_demo",
     )
     with Ledger(FactoryPaths(root).control_db) as led:
         Budget(led).set_limits("profile:lite", {"wall_seconds": 1800}, source="test")

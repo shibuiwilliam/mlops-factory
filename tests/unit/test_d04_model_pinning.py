@@ -370,12 +370,12 @@ def test_d04_s1_manifest_paths_are_validated(root: Path, bad: str) -> None:
 
 def test_d04_s1_case_is_explicit(root: Path) -> None:
     man, _ = fetch_model(root, MODEL, downloader=FakeDownloader(FILES))
-    assert man.case == "nlp"  # from the nlp case descriptor, not guessed from the model name
-    assert model_case("mobilenetv3_small_100", {}) == "vision"
+    assert man.case == "nlp_demo"  # from the nlp case descriptor, not guessed from the model name
+    assert model_case("mobilenetv3_small_100", {}) == "vision_demo"
     # a name that looks like another case does not decide it
-    assert model_case(MODEL, {"case": "nlp"}) == "nlp"
+    assert model_case(MODEL, {"case": "nlp_demo"}) == "nlp_demo"
     with pytest.raises(FetchError, match="not a case that uses this model"):
-        model_case(MODEL, {"case": "vision"})
+        model_case(MODEL, {"case": "vision_demo"})
     with pytest.raises(FetchError, match="cannot tell which case"):
         model_case("mobilenet-lookalike", {})
     with pytest.raises(FetchError, match="not a case"):

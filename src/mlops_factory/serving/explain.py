@@ -68,7 +68,6 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
 from pydantic import Field, StringConstraints, model_validator
 
 from mlops_factory.contracts.base import (
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
@@ -76,6 +75,7 @@ from mlops_factory.contracts.base import (
     NonNegFloat,
     NonNegInt,
     PosInt,
+    RecordCaseId,
     UtcDateTime,
 )
 from mlops_factory.contracts.explanation_base import FiniteFloat, MethodRef
@@ -206,7 +206,7 @@ class OnlineExplanationRecord(FactoryModel):
     explanation_id: Identifier
     recorded_at: UtcDateTime
     candidate: Digest
-    case: CaseId
+    case: RecordCaseId
     model_id: Identifier
     model_version: int | None
     explainer: Digest

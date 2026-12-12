@@ -257,7 +257,7 @@ def raw_event(
 
 def event_doc(digest: str, release: str, **over: Any) -> str:
     doc: dict[str, Any] = {
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "release_id": release,
         "candidate": digest,
         "latency_ms": 4.0,
@@ -430,22 +430,22 @@ LATENCIES_C = [50.0]  # candidate C (xgboost too) on release 4
 @pytest.fixture(scope="module")
 def traffic(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     paths = make_project(tmp_path_factory.mktemp("y36").resolve() / "proj")
-    a = candidate(paths, "anomaly", "iforest")
-    b = candidate(paths, "anomaly", "robust-distance", backend="xgboost")
-    c = candidate(paths, "fraud", "xgboost", backend="xgboost")
-    c2 = candidate(paths, "anomaly", "iforest", backend="xgboost", salt=2)
+    a = candidate(paths, "anomaly_demo", "iforest")
+    b = candidate(paths, "anomaly_demo", "robust-distance", backend="xgboost")
+    c = candidate(paths, "fraud_demo", "xgboost", backend="xgboost")
+    c2 = candidate(paths, "anomaly_demo", "iforest", backend="xgboost", salt=2)
     plan = [
         (
             a,
-            "anomaly",
+            "anomaly_demo",
             "1",
             [("ok", x) for x in LATENCIES_A]
             + [("timeout", 900.0), ("timeout", 901.0), ("error", 3.0), ("rejected", 0.5)],
         ),
-        (a, "anomaly", "2", [("ok", x) for x in LATENCIES_A2]),
-        (b, "anomaly", "3", [("ok", x) for x in LATENCIES_B] + [("error", 1.0)]),
-        (c2, "anomaly", "5", [("ok", x) for x in LATENCIES_C]),
-        (c, "fraud", "4", [("ok", 5.0), ("rejected", 1.0)]),
+        (a, "anomaly_demo", "2", [("ok", x) for x in LATENCIES_A2]),
+        (b, "anomaly_demo", "3", [("ok", x) for x in LATENCIES_B] + [("error", 1.0)]),
+        (c2, "anomaly_demo", "5", [("ok", x) for x in LATENCIES_C]),
+        (c, "fraud_demo", "4", [("ok", 5.0), ("rejected", 1.0)]),
     ]
     n = 0
     for digest, case, release, attempts in plan:
@@ -457,7 +457,7 @@ def traffic(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     # release 1 has a release record (it has a detail screen), the others none
     with Ledger(paths.control_db) as led, write_tx(led.conn):
         led._append_event(
-            "release", "anomaly", "release_recorded", "t", to_state=release_name("1"), detail={}
+            "release", "anomaly_demo", "release_recorded", "t", to_state=release_name("1"), detail={}
         )
     return {"paths": paths, "a": a, "b": b, "c": c, "c2": c2}
 
@@ -480,7 +480,7 @@ def test_s1_by_candidate_counts_the_attempts_errors_and_successful_responses_of_
         and v(answer["grouped_attempts"]) == 36
     )
     items = by_key(answer, "case", "candidate")
-    a = items["anomaly", traffic["a"]]
+    a = items["anomaly_demo", traffic["a"]]
     # 23 + 2 successful responses, 2 timeouts, 1 predictor error, 1 refused input: a request of 3 records is 1 attempt
     assert [v(a[k]) for k in ("attempts", "ok_responses", "inference_errors", "timeouts", "rejected")] == [
         29,
@@ -492,7 +492,7 @@ def test_s1_by_candidate_counts_the_attempts_errors_and_successful_responses_of_
     assert v(a["error_rate"]) == pytest.approx(3 / 29) and a["error_rate"]["n"] == 29
     assert v(a["served_releases"]) == 2 and v(a["served_candidates"]) == 1
     assert a["provenance"] == "live" and a["candidate_document"] == "verified" and a["complete"] is True
-    b = items["anomaly", traffic["b"]]
+    b = items["anomaly_demo", traffic["b"]]
     assert [v(b[k]) for k in ("attempts", "ok_responses", "inference_errors", "timeouts", "rejected")] == [
         4,
         3,
@@ -502,7 +502,7 @@ def test_s1_by_candidate_counts_the_attempts_errors_and_successful_responses_of_
     ]
     # a measured 0 of a group that was read completely is a 0
     assert b["timeouts"]["state"] == "measured"
-    assert v(items["fraud", traffic["c"]]["rejected"]) == 1
+    assert v(items["fraud_demo", traffic["c"]]["rejected"]) == 1
 
 
 def test_s1_latency_is_the_nearest_rank_of_successful_responses_only(traffic: dict[str, Any]) -> None:
@@ -545,9 +545,9 @@ def test_s1_by_release_names_the_release_its_candidate_and_whether_it_has_a_scre
 def test_s1_by_backend_groups_candidates_by_what_their_documents_record(traffic: dict[str, Any]) -> None:
     answer = groups(traffic["paths"], "backend")
     items = {(i["case"], i["backend"]["value"]): i for i in answer["items"]}
-    assert set(items) == {("anomaly", "legacy"), ("anomaly", "xgboost"), ("fraud", "xgboost")}
+    assert set(items) == {("anomaly_demo", "legacy"), ("anomaly_demo", "xgboost"), ("fraud_demo", "xgboost")}
     assert all(i["candidate"] is None and i["release_id"] is None for i in answer["items"])
-    xgb = items["anomaly", "xgboost"]
+    xgb = items["anomaly_demo", "xgboost"]
     assert (
         v(xgb["served_candidates"]),
         v(xgb["served_releases"]),
@@ -556,7 +556,7 @@ def test_s1_by_backend_groups_candidates_by_what_their_documents_record(traffic:
     ) == (2, 2, 5, 4)
     # percentiles of the union of both candidates' successful responses (not a mean of two percentiles)
     assert (v(xgb["latency_p50"]), v(xgb["latency_p95"])) == (rank(LATENCIES_B + LATENCIES_C, 0.5), 50.0)
-    legacy = items["anomaly", "legacy"]
+    legacy = items["anomaly_demo", "legacy"]
     assert v(legacy["attempts"]) == 29 and legacy["backend"]["note"].startswith(
         "candidate.v1 records no backend"
     )
@@ -588,21 +588,21 @@ def test_s1_the_groups_agree_with_the_dashboards_rows(traffic: dict[str, Any]) -
 
 
 def test_s1_live_and_simulated_traffic_are_never_in_one_group(paths: FactoryPaths) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
+    digest = candidate(paths, "anomaly_demo", "iforest")
     rel = release_name("1")
-    with serving(paths, "anomaly", digest, rel) as writer:
+    with serving(paths, "anomaly_demo", digest, rel) as writer:
         writer.attempt("plain", "ok", 1.0)
         writer.attempt("rp-anomaly-" + "0" * 20, "ok", 2.0)  # a replay key off the router: simulated
         writer.attempt("rp-anomaly-" + "1" * 20, "ok", 3.0)  # a replay key the router recorded: live
         bound = writer.attempt("bound-input", "ok", 4.0, records=2)
         writer.attempt("planned-sim", "ok", 5.0)
         writer.attempt("planned-online", "ok", 6.0)
-    route_record(paths, "anomaly", "rp-anomaly-" + "1" * 20)
+    route_record(paths, "anomaly_demo", "rp-anomaly-" + "1" * 20)
     sql(
         paths.control_db,
         "INSERT INTO feedback_inputs VALUES (?,?,?,?,?,?,?,?)",
         f"{bound}.1",
-        "anomaly",
+        "anomaly_demo",
         "dev",
         "r",
         D,
@@ -617,7 +617,7 @@ def test_s1_live_and_simulated_traffic_are_never_in_one_group(paths: FactoryPath
             plan,
             f"x{n}",
             1,
-            "anomaly",
+            "anomaly_demo",
             json.dumps({"evidence": evidence}),
             "2026-11-20T00:00:00Z",
         )
@@ -658,8 +658,8 @@ def test_s1_live_and_simulated_traffic_are_never_in_one_group(paths: FactoryPath
 def test_s1_an_attempt_whose_plan_cannot_be_read_is_neither_live_nor_simulated(
     paths: FactoryPaths, plan: str | None
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok")
         writer.attempt("planned", "timeout")
     if plan is not None:
@@ -669,7 +669,7 @@ def test_s1_an_attempt_whose_plan_cannot_be_read_is_neither_live_nor_simulated(
             "p",
             "x",
             1,
-            "anomaly",
+            "anomaly_demo",
             plan,
             "2026-11-20T00:00:00Z",
         )
@@ -695,10 +695,10 @@ DEEP = "[" * 100_000 + "]" * 100_000
 BAD_EVENTS: list[tuple[str, object]] = [
     ("not_json", "{nope"),
     ("not_an_object", "[1]"),
-    ("nan", '{"case":"fraud","release_id":"r","candidate":"x","latency_ms":NaN}'),
-    ("infinity", '{"case":"fraud","latency_ms":Infinity}'),
+    ("nan", '{"case":"fraud_demo","release_id":"r","candidate":"x","latency_ms":NaN}'),
+    ("infinity", '{"case":"fraud_demo","latency_ms":Infinity}'),
     ("deep", DEEP),
-    ("too_long", json.dumps({"case": "fraud", "pad": "x" * (reads.EVENT_BYTES + 1)})),
+    ("too_long", json.dumps({"case": "fraud_demo", "pad": "x" * (reads.EVENT_BYTES + 1)})),
     ("not_utf8", b"\xff\xfe{}"),
     ("a_number", 12),
 ]
@@ -708,8 +708,8 @@ BAD_EVENTS: list[tuple[str, object]] = [
 def test_s1_one_event_that_cannot_be_read_refuses_only_what_may_rest_on_it(
     paths: FactoryPaths, name: str, document: object
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok", 2.0)
     raw_event(paths, "bad", document)
     for by in ("candidate", "release", "backend"):
@@ -721,8 +721,8 @@ def test_s1_one_event_that_cannot_be_read_refuses_only_what_may_rest_on_it(
         assert v(item["latency_p95"]) == ("not_measured", "unavailable"), by
         assert v(item["rejected"]) == ("not_measured", "unavailable"), by
     # the request is not known to be of a case: it may belong to every project's selection
-    assert v(groups(paths, project="fraud")["unassigned_attempts"]) == 1
-    assert v(groups(paths, project="fraud")["total"]) == ("not_measured", "unavailable")
+    assert v(groups(paths, project="fraud_demo")["unassigned_attempts"]) == 1
+    assert v(groups(paths, project="fraud_demo")["total"]) == ("not_measured", "unavailable")
 
 
 @pytest.mark.parametrize(
@@ -741,12 +741,12 @@ def test_s1_one_event_that_cannot_be_read_refuses_only_what_may_rest_on_it(
 def test_s1_a_latency_that_cannot_be_used_withholds_the_latency_and_nothing_else(
     paths: FactoryPaths, over: dict[str, Any]
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    other = candidate(paths, "anomaly", "iforest", salt=1)
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    other = candidate(paths, "anomaly_demo", "iforest", salt=1)
     rel = release_name("1")
-    with serving(paths, "anomaly", digest, rel) as writer:
+    with serving(paths, "anomaly_demo", digest, rel) as writer:
         writer.attempt("plain", "ok", 2.0)
-    with serving(paths, "anomaly", other, release_name("2")) as writer:
+    with serving(paths, "anomaly_demo", other, release_name("2")) as writer:
         writer.attempt("other", "ok", 8.0)
     raw_event(paths, "bad", event_doc(digest, rel, **over))
     items = by_key(groups(paths), "candidate")
@@ -770,16 +770,16 @@ def test_s1_a_latency_that_cannot_be_used_withholds_the_latency_and_nothing_else
         ("release_id", "R " * 100),
         ("release_id", None),
         ("case", "bank"),
-        ("case", ["anomaly"]),
+        ("case", ["anomaly_demo"]),
         ("case", None),
     ],
 )
 def test_s1_a_name_that_cannot_be_used_leaves_the_attempt_out_of_only_the_groups_that_need_it(
     paths: FactoryPaths, field: str, value: object
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
+    digest = candidate(paths, "anomaly_demo", "iforest")
     rel = release_name("1")
-    with serving(paths, "anomaly", digest, rel) as writer:
+    with serving(paths, "anomaly_demo", digest, rel) as writer:
         writer.attempt("plain", "ok", 2.0)
     raw_event(paths, "bad", event_doc(digest, rel, **{field: value}))
     needs = {
@@ -804,9 +804,9 @@ def test_s1_a_name_that_cannot_be_used_leaves_the_attempt_out_of_only_the_groups
 
 
 def test_s1_a_status_or_an_error_code_that_cannot_be_read_hides_no_worse_count(paths: FactoryPaths) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
+    digest = candidate(paths, "anomaly_demo", "iforest")
     rel = release_name("1")
-    with serving(paths, "anomaly", digest, rel) as writer:
+    with serving(paths, "anomaly_demo", digest, rel) as writer:
         writer.attempt("plain", "ok", 2.0)
         writer.attempt("slow", "timeout")
     raw_event(paths, "no-code", event_doc(digest, rel, output={}), status="error")
@@ -825,8 +825,8 @@ def test_s1_a_status_or_an_error_code_that_cannot_be_read_hides_no_worse_count(p
 
 
 def test_s1_a_record_index_that_is_no_number_is_counted_as_unassigned(paths: FactoryPaths) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok", 2.0)
     raw_event(paths, "bad", event_doc(digest, release_name("1")), index="zero")
     answer = groups(paths)
@@ -849,25 +849,25 @@ def test_s1_a_backend_that_is_recorded_missing_invalid_or_unreadable_are_differe
     paths: FactoryPaths, setup: str, expected: tuple[str, str]
 ) -> None:
     if setup == "missing":
-        digest = candidate(paths, "anomaly", "iforest")
+        digest = candidate(paths, "anomaly_demo", "iforest")
     elif setup == "v2_xgboost":
-        digest = candidate(paths, "anomaly", "iforest", backend="xgboost")
+        digest = candidate(paths, "anomaly_demo", "iforest", backend="xgboost")
     elif setup == "v2_none":
-        digest = candidate(paths, "anomaly", "iforest", v2=True)
+        digest = candidate(paths, "anomaly_demo", "iforest", v2=True)
     elif setup == "v2_invalid":
-        digest = candidate(paths, "anomaly", "iforest", v2=True, inference_backend="xgboost")
+        digest = candidate(paths, "anomaly_demo", "iforest", v2=True, inference_backend="xgboost")
     elif setup == "no_document":
         digest = "sha256:" + "5" * 64
-        candidate(paths, "anomaly", "iforest")  # the store exists
+        candidate(paths, "anomaly_demo", "iforest")  # the store exists
     else:
-        digest = candidate(paths, "anomaly", "iforest")
+        digest = candidate(paths, "anomaly_demo", "iforest")
         document = paths.lineage / "docs" / "candidate-v1" / f"{digest[7:]}.json"
         if setup == "unreadable":
             document.unlink()
             document.symlink_to(paths.root / "pyproject.toml")
         else:
             document.write_text("{}", encoding="utf-8")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok", 2.0)
     for by in ("candidate", "release", "backend"):
         (item,) = groups(paths, by)["items"]
@@ -885,8 +885,8 @@ def test_s1_a_backend_that_is_recorded_missing_invalid_or_unreadable_are_differe
 def test_s1_an_attempt_whose_request_key_cannot_be_read_is_neither_live_nor_simulated(
     paths: FactoryPaths,
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok", 2.0)
     sql(
         paths.control_db,
@@ -909,11 +909,11 @@ def test_s1_an_attempt_whose_request_key_cannot_be_read_is_neither_live_nor_simu
 def test_s1_too_many_kinds_of_unassigned_attempts_make_every_group_a_lower_bound(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok", 2.0)
     # an attempt of another case with no release: it cannot belong to the anomaly group
-    raw_event(paths, "other", event_doc(digest, "R R", case="fraud"))
+    raw_event(paths, "other", event_doc(digest, "R R", case="fraud_demo"))
     (item,) = groups(paths, "release")["items"]
     assert item["complete"] is True and v(item["attempts"]) == 1
     monkeypatch.setattr(inf, "UNASSIGNED_KINDS", 0)
@@ -924,10 +924,10 @@ def test_s1_too_many_kinds_of_unassigned_attempts_make_every_group_a_lower_bound
 def test_s1_a_candidate_that_cannot_be_shown_refuses_only_itself(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest", backend="xgboost")
-    b = candidate(paths, "anomaly", "robust-distance", backend="onnxruntime")
+    a = candidate(paths, "anomaly_demo", "iforest", backend="xgboost")
+    b = candidate(paths, "anomaly_demo", "robust-distance", backend="onnxruntime")
     for n, digest in enumerate((a, b)):
-        with serving(paths, "anomaly", digest, release_name(str(n + 1))) as writer:
+        with serving(paths, "anomaly_demo", digest, release_name(str(n + 1))) as writer:
             writer.attempt(f"k{n}", "ok", 2.0)
     real = inf.candidate_item
 
@@ -950,19 +950,19 @@ def test_s1_a_candidate_that_cannot_be_shown_refuses_only_itself(
 
 def test_s1_a_project_and_a_model_leave_only_their_attempts(traffic: dict[str, Any]) -> None:
     paths = traffic["paths"]
-    fraud = groups(paths, project="fraud")
+    fraud = groups(paths, project="fraud_demo")
     assert (
-        {i["case"] for i in fraud["items"]} == {"fraud"}
+        {i["case"] for i in fraud["items"]} == {"fraud_demo"}
         and v(fraud["total"]) == 1
         and fraud["scope"]["applied"] == "filtered"
     )
-    iforest = groups(paths, "backend", project="anomaly", model="iforest")
+    iforest = groups(paths, "backend", project="anomaly_demo", model="iforest")
     # the two iforest candidates only: A (legacy) and C2 (xgboost); B (robust-distance) is not counted
     assert {(i["backend"]["value"], v(i["attempts"])) for i in iforest["items"]} == {
         ("legacy", 29),
         ("xgboost", 1),
     }
-    none = groups(paths, project="vision")
+    none = groups(paths, project="vision_demo")
     assert none["items"] == [] and v(none["total"]) == 0 and v(none["grouped_attempts"]) == 0
 
 
@@ -979,7 +979,7 @@ def test_s1_a_selection_that_may_be_incomplete_measures_no_count_and_claims_no_e
             inf.explanations,
         ):
             for model in ("iforest", "robust-distance"):
-                answer = ask(paths, build_answer, rm, project="anomaly", model=model)
+                answer = ask(paths, build_answer, rm, project="anomaly_demo", model=model)
                 assert answer["total"]["state"] == "not_measured" and answer["total"]["value"] is None, (
                     build_answer.__name__
                 )
@@ -1114,10 +1114,10 @@ BROKEN: dict[str, tuple[str, str]] = {
 def test_s1_a_ledger_that_cannot_be_used_is_never_none_not_recorded_or_zero(
     paths: FactoryPaths, how: str
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok", 2.0)
-    put_batch(paths, "a", "anomaly", digest, "completed", failed=0)
+    put_batch(paths, "a", "anomaly_demo", digest, "completed", failed=0)
     outside = paths.root / "outside.sqlite"
     shutil.copy(paths.control_db, outside)
     break_ledger(paths, how, outside)
@@ -1166,13 +1166,13 @@ sys.stdin.readline()
 
 @pytest.mark.parametrize("writer_open", [True, False], ids=["a_writer_has_it_open", "at_rest"])
 def test_s1_reading_creates_and_changes_no_file(paths: FactoryPaths, writer_open: bool) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
+    digest = candidate(paths, "anomaly_demo", "iforest")
     explanation_report(paths, digest, "faithful")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok", 2.0)
     store = job_store(paths)
-    async_job(store, "anomaly", 1, "succeeded", digest)
-    log_explanation(paths, explanation_record(digest, "anomaly", 1))
+    async_job(store, "anomaly_demo", 1, "succeeded", digest)
+    log_explanation(paths, explanation_record(digest, "anomaly_demo", 1))
     holder = None
     if writer_open:
         holder = subprocess.Popen(
@@ -1211,8 +1211,8 @@ def test_s1_reading_creates_and_changes_no_file(paths: FactoryPaths, writer_open
 def test_s1_a_database_that_changes_while_it_is_read_as_a_still_file_gives_no_answer(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok", 2.0)
     real = reads._predictions
 
@@ -1253,11 +1253,11 @@ def test_s1_only_the_listed_columns_can_be_read(paths: FactoryPaths) -> None:
 def test_s1_a_ledger_beyond_a_bound_is_not_aggregated_in_part_and_says_how_many(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch, bound: str
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         for n in range(3):
             writer.attempt(f"k{n}", "ok", 2.0)
-            route_record(paths, "anomaly", f"k{n}")
+            route_record(paths, "anomaly_demo", f"k{n}")
     monkeypatch.setattr(reads, bound, 2)
     answer = groups(paths)
     assert answer["store"] == "over_bound" and answer["items"] is None
@@ -1269,8 +1269,8 @@ def test_s1_a_ledger_beyond_a_bound_is_not_aggregated_in_part_and_says_how_many(
 def test_s1_a_bound_is_not_reached_at_exactly_the_bound(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    digest = candidate(paths, "anomaly_demo", "iforest")
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         for n in range(3):
             writer.attempt(f"k{n}", "ok", 2.0)
     monkeypatch.setattr(reads, "ATTEMPT_BOUND", 3)
@@ -1284,17 +1284,17 @@ def test_s1_a_bound_is_not_reached_at_exactly_the_bound(
 
 @pytest.fixture
 def jobs_project(paths: FactoryPaths) -> dict[str, Any]:
-    a = candidate(paths, "anomaly", "iforest")
-    b = candidate(paths, "anomaly", "robust-distance")
-    put_batch(paths, "a", "anomaly", a, "completed", rows=100, failed=0)
-    put_batch(paths, "b", "anomaly", a, "completed", rows=40, failed=3)
-    put_batch(paths, "c", "anomaly", b, "running", rows=10)
-    put_batch(paths, "d", "fraud", D, "cancelled", rows=7)
+    a = candidate(paths, "anomaly_demo", "iforest")
+    b = candidate(paths, "anomaly_demo", "robust-distance")
+    put_batch(paths, "a", "anomaly_demo", a, "completed", rows=100, failed=0)
+    put_batch(paths, "b", "anomaly_demo", a, "completed", rows=40, failed=3)
+    put_batch(paths, "c", "anomaly_demo", b, "running", rows=10)
+    put_batch(paths, "d", "fraud_demo", D, "cancelled", rows=7)
     store = job_store(paths)
-    async_job(store, "anomaly", 1, "succeeded", a, records=3)
-    async_job(store, "anomaly", 2, "succeeded", b, records=2)
-    async_job(store, "anomaly", 3, "queued", None)
-    async_job(store, "fraud", 4, "failed", None, records=4)
+    async_job(store, "anomaly_demo", 1, "succeeded", a, records=3)
+    async_job(store, "anomaly_demo", 2, "succeeded", b, records=2)
+    async_job(store, "anomaly_demo", 3, "queued", None)
+    async_job(store, "fraud_demo", 4, "failed", None, records=4)
     return {"paths": paths, "a": a, "b": b}
 
 
@@ -1306,38 +1306,38 @@ def test_s1_the_job_results_are_counts_by_store_case_and_state(jobs_project: dic
     answer = jobs(jobs_project["paths"])
     rows = job_rows(answer)
     assert (answer["batch_store"], answer["async_store"], v(answer["total"])) == ("present", "present", 6)
-    done = rows["batch", "anomaly", "completed", "not_applied"]
+    done = rows["batch", "anomaly_demo", "completed", "not_applied"]
     assert (v(done["jobs"]), v(done["item_count"]), v(done["failed_count"]), done["complete"]) == (
         2,
         140,
         3,
         True,
     )
-    running = rows["batch", "anomaly", "running", "not_applied"]
+    running = rows["batch", "anomaly_demo", "running", "not_applied"]
     # no number of failed rows is recorded before the job ends: not recorded, never 0
     assert (v(running["jobs"]), v(running["failed_count"])) == (1, ("not_measured", "not_recorded"))
-    succeeded = rows["async", "anomaly", "succeeded", "not_applied"]
+    succeeded = rows["async", "anomaly_demo", "succeeded", "not_applied"]
     assert (v(succeeded["jobs"]), v(succeeded["item_count"]), v(succeeded["failed_count"])) == (
         2,
         5,
         ("not_measured", "not_applicable"),
     )
-    assert v(rows["async", "fraud", "failed", "not_applied"]["item_count"]) == 4
-    assert v(rows["async", "anomaly", "queued", "not_applied"]["jobs"]) == 1
+    assert v(rows["async", "fraud_demo", "failed", "not_applied"]["item_count"]) == 4
+    assert v(rows["async", "anomaly_demo", "queued", "not_applied"]["jobs"]) == 1
 
 
 def test_s1_a_model_keeps_the_jobs_without_a_candidate_apart(jobs_project: dict[str, Any]) -> None:
-    answer = jobs(jobs_project["paths"], project="anomaly", model="iforest")
+    answer = jobs(jobs_project["paths"], project="anomaly_demo", model="iforest")
     rows = job_rows(answer)
     assert set(rows) == {
-        ("batch", "anomaly", "completed", "of_model"),
-        ("async", "anomaly", "succeeded", "of_model"),
-        ("async", "anomaly", "queued", "no_candidate_yet"),
+        ("batch", "anomaly_demo", "completed", "of_model"),
+        ("async", "anomaly_demo", "succeeded", "of_model"),
+        ("async", "anomaly_demo", "queued", "no_candidate_yet"),
     }
-    assert v(rows["async", "anomaly", "succeeded", "of_model"]["jobs"]) == 1
+    assert v(rows["async", "anomaly_demo", "succeeded", "of_model"]["jobs"]) == 1
     assert answer["scope"]["applied"] == "partial" and answer["scope"]["unfiltered_sections"] == ["model"]
-    assert jobs(jobs_project["paths"], project="vision")["items"] == []
-    assert v(jobs(jobs_project["paths"], project="vision")["total"]) == 0
+    assert jobs(jobs_project["paths"], project="vision_demo")["items"] == []
+    assert v(jobs(jobs_project["paths"], project="vision_demo")["total"]) == 0
 
 
 @pytest.mark.parametrize(
@@ -1355,10 +1355,10 @@ def test_s1_a_model_keeps_the_jobs_without_a_candidate_apart(jobs_project: dict[
 def test_s1_one_bad_job_value_refuses_only_what_rests_on_it(
     paths: FactoryPaths, column: str, value: object, affected: tuple[str, ...]
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    put_batch(paths, "a", "anomaly", a, "completed", rows=100, failed=0)
-    put_batch(paths, "b", "anomaly", a, "completed", rows=40, failed=3)
-    put_batch(paths, "c", "fraud", a, "running", rows=10)
+    a = candidate(paths, "anomaly_demo", "iforest")
+    put_batch(paths, "a", "anomaly_demo", a, "completed", rows=100, failed=0)
+    put_batch(paths, "b", "anomaly_demo", a, "completed", rows=40, failed=3)
+    put_batch(paths, "c", "fraud_demo", a, "running", rows=10)
     sql(
         paths.control_db,
         f"UPDATE batch_jobs SET {column}=? WHERE job_key=?",
@@ -1368,20 +1368,20 @@ def test_s1_one_bad_job_value_refuses_only_what_rests_on_it(
     )
     answer = jobs(paths)
     rows = job_rows(answer)
-    good = rows["batch", "anomaly", "completed", "not_applied"]
+    good = rows["batch", "anomaly_demo", "completed", "not_applied"]
     if column == "case_id":
         # the job may be of any case: every count of this store is a lower bound, and the total is not established
         assert good["jobs"]["note"].startswith("at least") and v(answer["batch_unassigned"]) == 1
         assert answer["total"]["state"] == "not_measured"
         assert v(good["failed_count"]) == ("not_measured", "unavailable")  # a 0 that may not be 0
     elif column == "state":
-        unknown = rows["batch", "anomaly", None, "not_applied"]
+        unknown = rows["batch", "anomaly_demo", None, "not_applied"]
         assert v(unknown["jobs"]) == 1 and unknown["complete"] is False
         assert good["jobs"]["note"].startswith("at least") and v(good["failed_count"]) == (
             "not_measured",
             "unavailable",
         )
-        assert v(rows["batch", "fraud", "running", "not_applied"]["jobs"]) == 1
+        assert v(rows["batch", "fraud_demo", "running", "not_applied"]["jobs"]) == 1
     else:
         assert v(good["jobs"]) == 2
         for field in ("item_count", "failed_count"):
@@ -1389,7 +1389,7 @@ def test_s1_one_bad_job_value_refuses_only_what_rests_on_it(
                 assert (good[field]["state"], good[field]["reason"]) == ("refused", "unreadable"), field
             else:
                 assert good[field]["state"] == "measured", field
-    assert v(rows["batch", "fraud", "running", "not_applied"]["item_count"]) in (
+    assert v(rows["batch", "fraud_demo", "running", "not_applied"]["item_count"]) in (
         10,
         ("not_measured", "unavailable"),
     )
@@ -1398,10 +1398,10 @@ def test_s1_one_bad_job_value_refuses_only_what_rests_on_it(
 def test_s1_an_async_store_that_cannot_be_used_leaves_the_batch_jobs_and_is_never_empty(
     paths: FactoryPaths,
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    put_batch(paths, "a", "anomaly", a, "completed", failed=0)
+    a = candidate(paths, "anomaly_demo", "iforest")
+    put_batch(paths, "a", "anomaly_demo", a, "completed", failed=0)
     store = job_store(paths)
-    async_job(store, "anomaly", 1, "queued", None)
+    async_job(store, "anomaly_demo", 1, "queued", None)
     store.db_path.write_bytes(b"garbage" * 200)
     for extra in ("-wal", "-shm"):
         store.db_path.with_name(store.db_path.name + extra).unlink(missing_ok=True)
@@ -1492,7 +1492,7 @@ def test_s1_a_source_of_what_does_not_exist_reads_as_not_found(tmp_path: Path) -
 def test_s1_a_source_of_a_ledger_that_is_not_read_never_reads_as_not_found(
     paths: FactoryPaths, how: str
 ) -> None:
-    candidate(paths, "anomaly", "iforest")
+    candidate(paths, "anomaly_demo", "iforest")
     outside = paths.root / "outside.sqlite"
     shutil.copy(paths.control_db, outside)
     break_ledger(paths, how, outside)
@@ -1504,7 +1504,7 @@ def test_s1_a_source_beyond_a_bound_reads_as_not_computed(
     jobs_project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paths = jobs_project["paths"]
-    with serving(paths, "anomaly", jobs_project["a"], release_name("1")) as writer:
+    with serving(paths, "anomaly_demo", jobs_project["a"], release_name("1")) as writer:
         for n in range(3):
             writer.attempt(f"k{n}", "ok", 2.0)
     monkeypatch.setattr(reads, "ATTEMPT_BOUND", 2)
@@ -1533,8 +1533,8 @@ def test_s1_a_source_of_a_job_store_that_is_not_read_never_reads_as_not_found(
 
 
 def test_s1_a_job_database_without_the_job_table_is_unreadable_never_missing(paths: FactoryPaths) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    put_batch(paths, "a", "anomaly", a, "completed", failed=0)
+    a = candidate(paths, "anomaly_demo", "iforest")
+    put_batch(paths, "a", "anomaly_demo", a, "completed", failed=0)
     db = paths.factory.joinpath(*reads.JOBS_DB)
     db.parent.mkdir(parents=True)
     sql(db, "CREATE TABLE other (a)")
@@ -1574,7 +1574,7 @@ def test_s1_the_job_store_and_the_explanation_log_are_named_and_nothing_else_bes
 def test_s2_a_source_of_candidate_files_that_are_not_read_never_reads_as_not_found(
     paths: FactoryPaths, how: str
 ) -> None:
-    digest = candidate(paths, "anomaly", "iforest")
+    digest = candidate(paths, "anomaly_demo", "iforest")
     docs = paths.lineage / "docs"
     if how == "documents":
         (docs / "candidate-v2").symlink_to(paths.root, target_is_directory=True)
@@ -1586,9 +1586,9 @@ def test_s2_a_source_of_candidate_files_that_are_not_read_never_reads_as_not_fou
     else:
         (docs / "explanation.report-v1").write_text("x", encoding="utf-8")
         expected = ".factory/lineage/docs/explanation.report-v1"
-    with serving(paths, "anomaly", digest, release_name("1")) as writer:
+    with serving(paths, "anomaly_demo", digest, release_name("1")) as writer:
         writer.attempt("plain", "ok", 2.0)
-    log_explanation(paths, explanation_record(digest, "anomaly", 1))
+    log_explanation(paths, explanation_record(digest, "anomaly_demo", 1))
     said = said_of_sources(paths)
     assert said[expected] == {"present_not_read"}, said
 
@@ -1685,9 +1685,9 @@ def test_s1_no_value_of_a_request_leaves_through_any_answer(traffic: dict[str, A
     shutil.copytree(traffic["paths"].root, root)
     paths = FactoryPaths(root)
     store = job_store(paths)
-    job = async_job(store, "anomaly", 1, "succeeded", traffic["a"])
-    put_batch(paths, "f", "anomaly", traffic["a"], "completed", failed=1)
-    log_explanation(paths, explanation_record(traffic["a"], "anomaly", 2))
+    job = async_job(store, "anomaly_demo", 1, "succeeded", traffic["a"])
+    put_batch(paths, "f", "anomaly_demo", traffic["a"], "completed", failed=1)
+    log_explanation(paths, explanation_record(traffic["a"], "anomaly_demo", 2))
     conn = sqlite3.connect(paths.control_db)
     events = [r[0] for r in conn.execute("SELECT event_json FROM prediction_events")]
     ids = [r[0] for r in conn.execute("SELECT prediction_id FROM prediction_events")]
@@ -1728,8 +1728,8 @@ def test_s1_the_five_routes_are_scoped_get_only_and_refuse_unknown_parameters(pa
         with TestClient(app, base_url=BASE) as client:
             for route in ROUTES:
                 assert ROUTE_CLASSES[route] == "scoped"
-                body = client.get(route, params={"project": "fraud"}).json()
-                assert body["scope"]["project"] == "fraud" and body["limit"] == 50
+                body = client.get(route, params={"project": "fraud_demo"}).json()
+                assert body["scope"]["project"] == "fraud_demo" and body["limit"] == 50
                 for query in (
                     {"limit": 101},
                     {"by": "candidate"},
@@ -1801,9 +1801,9 @@ def explanation_items(answer: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def test_s2_the_explanation_state_is_the_worst_report_and_none_attached_is_said(paths: FactoryPaths) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    b = candidate(paths, "anomaly", "robust-distance")
-    c = candidate(paths, "fraud", "xgboost")
+    a = candidate(paths, "anomaly_demo", "iforest")
+    b = candidate(paths, "anomaly_demo", "robust-distance")
+    c = candidate(paths, "fraud_demo", "xgboost")
     explanation_report(paths, a, "faithful", 1)
     explanation_report(paths, a, "unfaithful", 2)
     explanation_report(paths, b, "inconclusive", 3)
@@ -1819,15 +1819,15 @@ def test_s2_the_explanation_state_is_the_worst_report_and_none_attached_is_said(
     # no online log: nothing was logged, which is not a measured 0
     assert answer["online_store"] == "missing"
     assert all(v(i["online_requests"]) == ("not_measured", "not_recorded") for i in answer["items"])
-    assert {i["candidate"] for i in explained(paths, project="anomaly")["items"]} == {a, b}
-    assert [i["candidate"] for i in explained(paths, project="anomaly", model="iforest")["items"]] == [a]
+    assert {i["candidate"] for i in explained(paths, project="anomaly_demo")["items"]} == {a, b}
+    assert [i["candidate"] for i in explained(paths, project="anomaly_demo", model="iforest")["items"]] == [a]
 
 
 def test_s2_a_report_that_cannot_be_read_hides_no_unfaithful_and_claims_no_better_state(
     paths: FactoryPaths,
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    b = candidate(paths, "anomaly", "robust-distance")
+    a = candidate(paths, "anomaly_demo", "iforest")
+    b = candidate(paths, "anomaly_demo", "robust-distance")
     explanation_report(paths, a, "unfaithful", 1)
     explanation_report(paths, b, "faithful", 2)
     link = paths.lineage / "docs" / "explanation.report-v1" / ("f" * 64 + ".json")
@@ -1841,25 +1841,25 @@ def test_s2_a_report_that_cannot_be_read_hides_no_unfaithful_and_claims_no_bette
 def test_s2_an_unreadable_candidate_the_log_names_another_case_for_is_not_shown_under_a_project(
     paths: FactoryPaths,
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest")
+    a = candidate(paths, "anomaly_demo", "iforest")
     document = paths.lineage / "docs" / "candidate-v1" / f"{a[7:]}.json"
-    log_explanation(paths, explanation_record(a, "anomaly", 1))
+    log_explanation(paths, explanation_record(a, "anomaly_demo", 1))
     document.unlink()
     document.symlink_to(paths.root / "pyproject.toml")
-    assert [(i["candidate"], i["case"]) for i in explained(paths, project="anomaly")["items"]] == [
-        (a, "anomaly")
+    assert [(i["candidate"], i["case"]) for i in explained(paths, project="anomaly_demo")["items"]] == [
+        (a, "anomaly_demo")
     ]
-    assert explained(paths, project="fraud")["items"] == []
-    assert explained(paths, project="fraud")["total"]["state"] == "not_measured"  # it is not read
+    assert explained(paths, project="fraud_demo")["items"] == []
+    assert explained(paths, project="fraud_demo")["total"]["state"] == "not_measured"  # it is not read
 
 
 def test_s2_the_online_counts_are_those_the_real_writer_logged(paths: FactoryPaths) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    b = candidate(paths, "anomaly", "robust-distance")
-    log_explanation(paths, explanation_record(a, "anomaly", 3))
-    log_explanation(paths, explanation_record(a, "anomaly", 1, truncated=True, minute=1))
+    a = candidate(paths, "anomaly_demo", "iforest")
+    b = candidate(paths, "anomaly_demo", "robust-distance")
+    log_explanation(paths, explanation_record(a, "anomaly_demo", 3))
+    log_explanation(paths, explanation_record(a, "anomaly_demo", 1, truncated=True, minute=1))
     stranger = "sha256:" + "7" * 64  # named by the log, with no document
-    path = log_explanation(paths, explanation_record(stranger, "anomaly", 2, minute=2))
+    path = log_explanation(paths, explanation_record(stranger, "anomaly_demo", 2, minute=2))
     answer = explained(paths)
     items = explanation_items(answer)
     assert (
@@ -1883,9 +1883,9 @@ def test_s2_the_online_counts_are_those_the_real_writer_logged(paths: FactoryPat
     )
     assert v(items[stranger]["explanation"]) == ("not_measured", "unavailable")
     assert v(answer["total"]) == 3
-    assert stranger in explanation_items(explained(paths, project="anomaly"))
-    assert stranger not in explanation_items(explained(paths, project="fraud"))
-    assert stranger not in explanation_items(explained(paths, project="anomaly", model="iforest"))
+    assert stranger in explanation_items(explained(paths, project="anomaly_demo"))
+    assert stranger not in explanation_items(explained(paths, project="fraud_demo"))
+    assert stranger not in explanation_items(explained(paths, project="anomaly_demo", model="iforest"))
     # an unfinished last line: the counts are lower bounds, and a 0 is not established
     with path.open("ab") as fh:
         fh.write(b'{"schema_version": "factory.explanation.online/v1", "cand')
@@ -1913,8 +1913,8 @@ def test_s2_the_online_counts_are_those_the_real_writer_logged(paths: FactoryPat
 def test_s2_a_bad_log_line_makes_counts_lower_bounds_and_never_fails_the_answer(
     paths: FactoryPaths, line: bytes
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    path = log_explanation(paths, explanation_record(a, "anomaly", 3))
+    a = candidate(paths, "anomaly_demo", "iforest")
+    path = log_explanation(paths, explanation_record(a, "anomaly_demo", 3))
     with path.open("ab") as fh:
         fh.write(line + b"\n")
     answer = explained(paths)
@@ -1925,11 +1925,11 @@ def test_s2_a_bad_log_line_makes_counts_lower_bounds_and_never_fails_the_answer(
 
 
 def test_s2_a_line_with_a_bad_part_affects_only_its_candidate(paths: FactoryPaths) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    b = candidate(paths, "anomaly", "robust-distance")
-    path = log_explanation(paths, explanation_record(a, "anomaly", 3))
-    log_explanation(paths, explanation_record(b, "anomaly", 1, minute=1))
-    doc = json.loads(explanation_record(b, "anomaly", 1).model_dump_json())
+    a = candidate(paths, "anomaly_demo", "iforest")
+    b = candidate(paths, "anomaly_demo", "robust-distance")
+    path = log_explanation(paths, explanation_record(a, "anomaly_demo", 3))
+    log_explanation(paths, explanation_record(b, "anomaly_demo", 1, minute=1))
+    doc = json.loads(explanation_record(b, "anomaly_demo", 1).model_dump_json())
     doc["inputs"] = "many"
     with path.open("ab") as fh:
         fh.write(json.dumps(doc).encode() + b"\n")
@@ -1949,8 +1949,8 @@ def test_s2_a_line_with_a_bad_part_affects_only_its_candidate(paths: FactoryPath
 def test_s2_a_log_file_that_cannot_be_used_is_said_to_be_unread_never_empty(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch, how: str
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    path = log_explanation(paths, explanation_record(a, "anomaly", 3))
+    a = candidate(paths, "anomaly_demo", "iforest")
+    path = log_explanation(paths, explanation_record(a, "anomaly_demo", 3))
     other = path.with_name("2026-11-19.jsonl")
     if how == "symlink":
         other.symlink_to(path)
@@ -1981,8 +1981,8 @@ def test_s2_a_log_file_that_cannot_be_used_is_said_to_be_unread_never_empty(
 def test_s2_a_log_directory_that_cannot_be_used_refuses_every_online_count(
     paths: FactoryPaths, how: str
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    log_explanation(paths, explanation_record(a, "anomaly", 3))
+    a = candidate(paths, "anomaly_demo", "iforest")
+    log_explanation(paths, explanation_record(a, "anomaly_demo", 3))
     directory = serving_explain.explanations_dir(paths)
     target = paths.events if how == "events_link" else directory
     moved = paths.root / "moved"
@@ -2007,8 +2007,8 @@ def test_s2_a_log_directory_that_cannot_be_used_refuses_every_online_count(
 def test_s2_more_log_files_than_are_read_are_counted_and_make_the_counts_lower_bounds(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    path = log_explanation(paths, explanation_record(a, "anomaly", 1))
+    a = candidate(paths, "anomaly_demo", "iforest")
+    path = log_explanation(paths, explanation_record(a, "anomaly_demo", 1))
     for day in ("17", "18", "19"):
         shutil.copy(path, path.with_name(f"2026-11-{day}.jsonl"))
     monkeypatch.setattr(reads, "EXPLANATION_FILES", 2)
@@ -2022,8 +2022,8 @@ def test_s2_more_log_files_than_are_read_are_counted_and_make_the_counts_lower_b
 def test_s2_a_log_beyond_its_line_or_byte_bound_says_which_files_were_not_read(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch, bound: str
 ) -> None:
-    a = candidate(paths, "anomaly", "iforest")
-    path = log_explanation(paths, explanation_record(a, "anomaly", 1))
+    a = candidate(paths, "anomaly_demo", "iforest")
+    path = log_explanation(paths, explanation_record(a, "anomaly_demo", 1))
     shutil.copy(path, path.with_name("2026-11-19.jsonl"))
     monkeypatch.setattr(reads, bound, 1 if bound == "EXPLANATION_LINES" else len(path.read_bytes()))
     answer = explained(paths)

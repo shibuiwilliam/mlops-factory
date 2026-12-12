@@ -780,11 +780,7 @@ class ExperimentLoop:
         per_request = min(REQUEST_CAP, int(ev.max_candidates_per_request))
         per_holdout = min(HOLDOUT_CAP, int(ev.max_candidates_per_holdout))
         used_request = Intake(self.led).request_count(self.cfg.request)
-        rows = self.led.conn.execute(
-            "SELECT holdout, COUNT(*) AS n FROM evaluation_intake WHERE case_id=? GROUP BY holdout",
-            (self.cfg.case,),
-        ).fetchall()
-        used_holdout = max((int(r["n"]) for r in rows), default=0)
+        used_holdout = max(store.holdout_uses(self.led, self.cfg.case).values(), default=0)
         return {
             "ok": used_request < per_request and used_holdout < per_holdout,
             "request_used": used_request,

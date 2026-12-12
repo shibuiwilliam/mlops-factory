@@ -53,7 +53,7 @@ from typer.testing import CliRunner
 from mlops_factory.obs.dashboard.cli import dashboard_app
 from mlops_factory.paths import FactoryPaths
 
-CASE = "anomaly"
+CASE = "anomaly_demo"
 WORLD_FILE = "o01-world.json"
 N_REPLAY = 24
 N_LIVE = 12
@@ -763,7 +763,7 @@ def test_records_correlate_from_a_prediction_to_its_lineage(
 
     incidents = links["incidents"]["incidents"]  # the L02 loop's labels incident of this release and window
     assert [(i["loop"], i["incident"], i["link"]) for i in incidents] == [
-        ("opsloop-anomaly-o01-live", labels_incident(CASE, p["release"]), "window_holds_prediction_time")
+        ("opsloop-anomaly_demo-o01-live", labels_incident(CASE, p["release"]), "window_holds_prediction_time")
     ]
     assert incidents[0]["signal"] == "labels" and incidents[0]["simulated"] is False
     assert links["export"]["state"] == "linked" and links["export"]["file"].startswith(
@@ -954,26 +954,26 @@ def test_unknown_and_missing_are_never_zero_or_healthy(tmp_path: Path) -> None:
     # (b) a current ledger whose sources hold nothing to measure yet
     paths = fkit.bare_project(tmp_path / "cur")
     clock = VirtualClock(T_BARE)
-    due = fkit.Recorder(paths, "fraud", CAND_A, clock, release_id="rel-due")
+    due = fkit.Recorder(paths, "fraud_demo", CAND_A, clock, release_id="rel-due")
     due.predict([{"fraud_score": 0.2}, {"fraud_score": 0.7}, {"fraud_score": 0.9}])
     due.close()
     clock.set(datetime.now(UTC) - timedelta(hours=1))
-    fresh = fkit.Recorder(paths, "fraud", CAND_B, clock, release_id="rel-fresh")
+    fresh = fkit.Recorder(paths, "fraud_demo", CAND_B, clock, release_id="rel-fresh")
     fresh.predict([{"fraud_score": 0.4}, {"fraud_score": 0.5}])
     fresh.close()
-    broken = fkit.Recorder(paths, "fraud", CAND_C, clock, release_id="rel-broken")
+    broken = fkit.Recorder(paths, "fraud_demo", CAND_C, clock, release_id="rel-broken")
     broken.fail(1)
     broken.close()
     token = register_actor(paths, "owner", Role.data_owner)
     with FeedbackIntake(paths, tokens=load_token_hashes(paths)) as intake:
         intake.decide_coverage(
-            token, "fraud", CoveragePolicy(0.5, 1), reason="o01 test (synthetic)", channel="library"
+            token, "fraud_demo", CoveragePolicy(0.5, 1), reason="o01 test (synthetic)", channel="library"
         )
     three_hours_ago = datetime.now(UTC) - timedelta(hours=3)
     with Ledger(paths.control_db, clock=lambda: three_hours_ago) as led:  # a queue nobody serves
-        stuck, _ = led.submit_job("train", "o01-stuck-0", {"i": 0}, actor="t", case_id="fraud")
+        stuck, _ = led.submit_job("train", "o01-stuck-0", {"i": 0}, actor="t", case_id="fraud_demo")
         led.transition(stuck.job_id, "reserved", expected_version=stuck.version, actor="t")
-        led.submit_job("train", "o01-stuck-1", {"i": 1}, actor="t", case_id="fraud")
+        led.submit_job("train", "o01-stuck-1", {"i": 1}, actor="t", case_id="fraud_demo")
     with Ledger(paths.control_db) as led:
         budget = Budget(led)
         budget.set_limits("session:claude", {"llm_usd_estimated": 5.0}, source="o01-test")
@@ -982,7 +982,7 @@ def test_unknown_and_missing_are_never_zero_or_healthy(tmp_path: Path) -> None:
     now = datetime.now(UTC)
     plan = make_plan(
         experiment_id="o01-idle",
-        case="fraud",
+        case="fraud_demo",
         salt="o01-idle",
         starts_at=now + timedelta(days=1),
         ends_at=now + timedelta(days=4),
@@ -1002,7 +1002,7 @@ def test_unknown_and_missing_are_never_zero_or_healthy(tmp_path: Path) -> None:
         ("quality", "average_precision", {"candidate": CAND_B}, "immature"),
         ("latency", "inference_latency_p50", {"release_id": "rel-broken"}, "not_measured"),
         ("latency", "inference_latency_p95", {"release_id": "rel-broken"}, "not_measured"),
-        ("drift", "verdict", {"case": "fraud"}, "not_measured"),
+        ("drift", "verdict", {"case": "fraud_demo"}, "not_measured"),
         ("budget", "claude_cost_usd", {"scope": "claude"}, "unknown"),
         ("budget", "committed", {"scope": "session:claude"}, "unknown"),
         ("budget", "remaining", {"scope": "session:claude"}, "unknown"),
@@ -1062,7 +1062,7 @@ def test_review_unreadable_records_and_failed_sections_show_as_unavailable(
     from mlops_factory.testing.kits import feedback as fkit
 
     paths = fkit.bare_project(tmp_path)
-    rec = fkit.Recorder(paths, "fraud", CAND_A, VirtualClock(T_BARE))
+    rec = fkit.Recorder(paths, "fraud_demo", CAND_A, VirtualClock(T_BARE))
     rec.predict([{"fraud_score": 0.5}])
     rec.close()
     broken_pid = "pa-" + "e" * 32 + ".0"
@@ -1070,11 +1070,12 @@ def test_review_unreadable_records_and_failed_sections_show_as_unavailable(
         conn.execute(
             "INSERT INTO ab_plans VALUES ('sha256:"
             + "f" * 64
-            + "', 'o01-broken', 1, 'fraud', '[1]', '2026-11-01T00:00:00Z')"
+            + "', 'o01-broken', 1, 'fraud_demo', '[1]', '2026-11-01T00:00:00Z')"
         )
         conn.execute(
             "INSERT INTO events(ts, entity, entity_id, kind, actor, detail_json, prev_hash, hash)"
-            " VALUES ('2026-11-01T00:00:00Z', 'release', 'fraud', 'release_recorded', 't', ?, '0', 'h-o01')",
+            " VALUES ('2026-11-01T00:00:00Z', 'release', 'fraud_demo', 'release_recorded', 't', ?, '0', "
+            "'h-o01')",
             (json.dumps({"release_id": "rel-damaged", "candidate": CAND_A}),),
         )
         key = rows_of(paths.control_db, "SELECT idempotency_key FROM prediction_requests")[0][0]
@@ -1240,9 +1241,9 @@ def test_every_value_links_to_its_source(
         assert (wait["value"], wait["n"]) == (nearest_rank(world.waits, q), len(world.waits))
     timeouts = one(d, "queues", "timeouts", operation="train")
     assert (timeouts["value"], timeouts["n"]) == (1, len(world.waits))
-    loop = one(d, "operations", "observations", loop="opsloop-anomaly-o01-live")
+    loop = one(d, "operations", "observations", loop="opsloop-anomaly_demo-o01-live")
     lsrc = by_id[loop["sources"][0]]
-    assert (lsrc["table"], lsrc["where"]["entity_id"]) == ("events", "opsloop-anomaly-o01-live")
+    assert (lsrc["table"], lsrc["where"]["entity_id"]) == ("events", "opsloop-anomaly_demo-o01-live")
     s5xx = [v for v in values(d, "errors", "http_5xx") if v["state"] == "measured" and v["value"]]
     assert s5xx and all(by_id[s]["table"] == "route_requests" for v in s5xx for s in v["sources"])
 
@@ -1437,7 +1438,7 @@ def test_exports_hold_no_raw_inputs_and_html_is_self_contained(tmp_path: Path) -
     key = "smsCANARYkey-free-prize-0906"
     release = ReleaseRef(
         release_id="rel-canary",
-        case="forecast",
+        case="forecast_demo",
         candidate=CAND_A,
         model=ModelRef(name="synthetic-forecast", version=1, artifact_digest=CAND_A),
         summary_fields=("demand_lag_1",),
@@ -1465,7 +1466,7 @@ def test_exports_hold_no_raw_inputs_and_html_is_self_contained(tmp_path: Path) -
     summary = [str(v) for v in event["feature_summary"].values()]
     assert summary and str(event["output"]["prediction"]) == "4321.9876543"  # really in the ledger
 
-    rec = fkit.Recorder(paths, "recommendation", CAND_B, clock, release_id="rel-reco")
+    rec = fkit.Recorder(paths, "recommendation_demo", CAND_B, clock, release_id="rel-reco")
     reco_pid = rec.predict([{"items": ["CANARYOUTITEM1", "CANARYOUTITEM2"]}])[0]
     rec.close()
     basket = ["CANARYBASKETAA", "CANARYBASKETBB"]
@@ -1486,7 +1487,7 @@ def test_exports_hold_no_raw_inputs_and_html_is_self_contained(tmp_path: Path) -
     human = PlannedValue(value=0.1, source="human")
     plan = make_plan(
         experiment_id="o01-canary",
-        case="recommendation",
+        case="recommendation_demo",
         salt="o01-canary",
         starts_at=now - timedelta(hours=1),
         ends_at=now + timedelta(days=2),
@@ -1586,12 +1587,12 @@ def test_snapshot_is_consistent_without_writing_or_blocking_the_ledger(tmp_path:
 
     paths = fkit.bare_project(tmp_path)
     clock = VirtualClock(datetime.now(UTC) - timedelta(hours=2))
-    rec = fkit.Recorder(paths, "fraud", CAND_A, clock)
+    rec = fkit.Recorder(paths, "fraud_demo", CAND_A, clock)
     rec.predict([{"fraud_score": 0.1}, {"fraud_score": 0.2}])
 
     # a project the dashboard has never read: nothing in it changes when it is read the first time
     quiet = fkit.bare_project(tmp_path / "quiet")
-    q = fkit.Recorder(quiet, "fraud", CAND_A, clock)
+    q = fkit.Recorder(quiet, "fraud_demo", CAND_A, clock)
     q.predict([{"fraud_score": 0.1}])
     q.close()
     before = tree_digest(quiet.root)
@@ -1619,9 +1620,11 @@ def test_snapshot_is_consistent_without_writing_or_blocking_the_ledger(tmp_path:
         for i in range(8):
             d = build(paths.root, tmp_path / f"out-{i}")
             events = one(d, "records", "events_recorded")["value"]
-            reservations = one(d, "records", "reservations", case="fraud")["value"]
-            in_flight = one(d, "records", "in_flight", case="fraud")["value"]  # reserved, not answered yet
-            attempts = one(d, "errors", "attempts", case="fraud")["value"]
+            reservations = one(d, "records", "reservations", case="fraud_demo")["value"]
+            in_flight = one(d, "records", "in_flight", case="fraud_demo")[
+                "value"
+            ]  # reserved, not answered yet
+            attempts = one(d, "errors", "attempts", case="fraud_demo")["value"]
             answered = reservations - in_flight
             assert events == 2 * attempts == 2 * answered, (i, events, reservations, in_flight, attempts)
             assert d["snapshot"]["journal_mode"] == "wal" and d["snapshot"]["read_ms"] < 1000
@@ -1744,7 +1747,7 @@ def test_review_live_without_router_records_and_the_release_switch_in_force(tmp_
     paths = fkit.bare_project(tmp_path)
     ten_days_ago = datetime.now(UTC) - timedelta(days=10)
     clock = VirtualClock(ten_days_ago)
-    rec = fkit.Recorder(paths, "fraud", CAND_A, clock, release_id="rel-live")
+    rec = fkit.Recorder(paths, "fraud_demo", CAND_A, clock, release_id="rel-live")
     scores = [0.1, 0.9, 0.35, 0.8, 0.2, 0.6]
     truth = [0, 1, 0, 0, 1, 1]
     keys = [f"live-key-{i:04d}" for i in range(len(scores))]
@@ -1756,7 +1759,7 @@ def test_review_live_without_router_records_and_the_release_switch_in_force(tmp_
             conn.execute(
                 "INSERT INTO route_requests(case_id, epoch, at, generation, release_id, upstream,"
                 " idempotency_key, client_key, reserved, replayed, status, error, prediction_id, latency_ms)"
-                " VALUES ('fraud', ?, ?, 1, 'rel-live', 'u', ?, 1, 1, 0, 200, NULL, ?, 2.0)",
+                " VALUES ('fraud_demo', ?, ?, 1, 'rel-live', 'u', ?, 1, 1, 0, 200, NULL, ?, 2.0)",
                 (ten_days_ago.timestamp(), ten_days_ago.isoformat(), k, pid.split(".")[0]),
             )
         conn.commit()
@@ -1778,7 +1781,7 @@ def test_review_live_without_router_records_and_the_release_switch_in_force(tmp_
     token = register_actor(paths, "owner", Role.data_owner)
     with FeedbackIntake(paths, tokens=load_token_hashes(paths)) as intake:
         intake.decide_coverage(
-            token, "fraud", CoveragePolicy(0.5, 1), reason="o01 test (synthetic)", channel="library"
+            token, "fraud_demo", CoveragePolicy(0.5, 1), reason="o01 test (synthetic)", channel="library"
         )
 
     # (C) rel-b was released before (record 1); later a deploy switches the route to it again (generation 7)
@@ -1788,7 +1791,7 @@ def test_review_live_without_router_records_and_the_release_switch_in_force(tmp_
     t_record = t_switch + timedelta(seconds=20)
     rel_b = "rel-" + "b" * 64
     bclock = VirtualClock(t_first + timedelta(minutes=5))
-    brec = fkit.Recorder(paths, "fraud", CAND_B, bclock, release_id=rel_b)
+    brec = fkit.Recorder(paths, "fraud_demo", CAND_B, bclock, release_id=rel_b)
     early = brec.predict([{"fraud_score": 0.5}])[0]
     bclock.set(t_switch + timedelta(seconds=10))
     in_window = brec.predict([{"fraud_score": 0.5}])[0]
@@ -1804,19 +1807,20 @@ def test_review_live_without_router_records_and_the_release_switch_in_force(tmp_
                       "recorded_at": when.isoformat().replace("+00:00", "Z")}  # fmt: skip
             conn.execute(
                 "INSERT INTO events(ts, entity, entity_id, kind, actor, detail_json, prev_hash, hash)"
-                " VALUES (?, 'release', 'fraud', 'release_recorded', 't', ?, '0', ?)",
+                " VALUES (?, 'release', 'fraud_demo', 'release_recorded', 't', ?, '0', ?)",
                 (when.isoformat(), json.dumps(detail), seq_hash),
             )
         conn.execute(
             "INSERT INTO release_operations(op_id, case_id, kind, state, to_release, candidate,"
             " to_generation, owner_pid, owner_create_time, owner_token, lease_s, lease_expires_epoch,"
             " created_at, updated_at, started_epoch, ended_epoch)"
-            " VALUES ('op-again', 'fraud', 'deploy', 'completed', ?, ?, 7, 1, 1, 't', 10, 1, 'x', 'x', ?, ?)",
+            " VALUES ('op-again', 'fraud_demo', 'deploy', 'completed', ?, ?, 7, 1, 1, 't', 10, 1, 'x', 'x', "
+            "?, ?)",
             (rel_b, CAND_B, t_switch.timestamp() - 60, t_record.timestamp()),
         )
         conn.execute(
             "INSERT INTO release_op_events(op_id, case_id, state, detail_json, at, epoch)"
-            " VALUES ('op-again', 'fraud', 'routed', '{}', ?, ?)",
+            " VALUES ('op-again', 'fraud_demo', 'routed', '{}', ?, ?)",
             (t_switch.isoformat(), t_switch.timestamp()),
         )
         conn.commit()

@@ -38,7 +38,7 @@ from mlops_factory.backends.registry import (
     backend_factory,
     guard_process,
 )
-from mlops_factory.cases.recommendation.models import ModelError, Ranker, load_ranker
+from mlops_factory.cases.recommendation_demo.models import ModelError, Ranker, load_ranker
 from mlops_factory.interfaces.predictor import PredictorLoadError
 
 LIBRARY = "numpy"

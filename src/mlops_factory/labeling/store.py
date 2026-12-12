@@ -42,7 +42,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from mlops_factory.canonical import canonical_bytes, digest_json, format_utc, loads_strict, sha256_hex
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.control.db import connect
 from mlops_factory.feedback.ledger import FeedbackLedger
 from mlops_factory.feedback.predictions import BATCH_ID, ONLINE_ID, PredictionRef, PredictionUnverifiable
@@ -416,7 +416,7 @@ class ReviewStore:
             return
         # high_risk
         risks = [(c, c.risk) for c in frame if c.risk is not None]
-        if case == "forecast":
+        if case == "forecast_demo":
             by_demand = sorted(risks, key=lambda cr: (-cr[1].score, cr[0].prediction_id))
             k = max(1, math.ceil(d.high_risk_fraction * n))
             for r, (c, risk) in enumerate(by_demand, start=1):

@@ -125,9 +125,25 @@ def reasons_of(rel: str, pinned: set[str]) -> list[str]:
     return reasons
 
 
+# V16 (ADR-0086): the case packages and pipeline directories were renamed `<case>` -> `<case>_demo`. A renamed
+# file is compared with the bytes of its predecessor at the baseline commit (a moved file with the same bytes
+# is no change); the changed files are recorded in contracts/pins/accepted-changes.yaml under the new path.
+_CASE_DIR = r"(src/mlops_factory/cases|pipelines)/(anomaly|fraud|forecast|recommendation|vision|nlp)"
+
+
+def _predecessor(path: str) -> str:
+    """The path a file had before the V16 rename (the path itself when it was not renamed)."""
+    return re.sub(rf"^{_CASE_DIR}_demo/", r"\1/\2/", path)
+
+
+def _successor(path: str) -> str:
+    """The path a file of the baseline commit has since the V16 rename."""
+    return re.sub(rf"^{_CASE_DIR}/", r"\1/\2_demo/", path)
+
+
 def blobs_at(commit: str, paths: list[str]) -> dict[str, bytes | None]:
     """{path: bytes at `commit`} read from git in one process (None: the path is not in that commit)."""
-    request = "".join(f"{commit}:{p}\n" for p in paths).encode()
+    request = "".join(f"{commit}:{_predecessor(p)}\n" for p in paths).encode()
     proc = subprocess.run(
         ["git", "-C", str(ROOT), "cat-file", "--batch"],
         input=request,
@@ -271,9 +287,9 @@ def test_the_baseline_check_refuses_an_editable_file_and_a_wrong_reason() -> Non
         "its path says ['protected']" in p
         for p in baseline_problems(wrong, {"src/mlops_factory/control/db.py": ["pinned"]}, pinned)
     )
-    unlisted = {"files": {"src/mlops_factory/cases/nlp/encoder.py": entry}}
+    unlisted = {"files": {"src/mlops_factory/cases/nlp_demo/encoder.py": entry}}
     assert baseline_problems(unlisted, {}, pinned) == [
-        "src/mlops_factory/cases/nlp/encoder.py: in the baseline but not in the reasons"
+        "src/mlops_factory/cases/nlp_demo/encoder.py: in the baseline but not in the reasons"
     ]
 
 
@@ -484,7 +500,7 @@ def test_the_pinned_set_is_derived_from_the_pipelines_the_evaluator_and_the_case
         "src/mlops_factory/pipelines/stage.py",  # a code_dep of every stage
         "src/mlops_factory/evaluation/metrics.py",  # an evaluator member and a train code_dep
         "src/mlops_factory/interfaces/evaluation.py",  # an evaluator member
-        "src/mlops_factory/cases/vision/runtime.py",  # cases/**
+        "src/mlops_factory/cases/vision_demo/runtime.py",  # cases/**
     ):
         assert member in pinned
     assert all((ROOT / p).is_file() for p in pinned)

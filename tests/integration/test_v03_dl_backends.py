@@ -39,36 +39,36 @@ from mlops_factory.backends import registry
 from mlops_factory.backends import torch_backend as tb
 from mlops_factory.backends.registry import BackendMismatch, BackendUnavailable
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_json
-from mlops_factory.cases.nlp import LABEL_RULE as NLP_LABEL_RULE
-from mlops_factory.cases.nlp import SCORE_DIRECTION, tfidf
-from mlops_factory.cases.nlp import minilm as nlp_minilm
-from mlops_factory.cases.nlp import predictor as nlp_p
-from mlops_factory.cases.nlp import text as tx
-from mlops_factory.cases.nlp.encoder import (
+from mlops_factory.cases.nlp_demo import LABEL_RULE as NLP_LABEL_RULE
+from mlops_factory.cases.nlp_demo import SCORE_DIRECTION, tfidf
+from mlops_factory.cases.nlp_demo import minilm as nlp_minilm
+from mlops_factory.cases.nlp_demo import predictor as nlp_p
+from mlops_factory.cases.nlp_demo import text as tx
+from mlops_factory.cases.nlp_demo.encoder import (
     ENCODER_FILES,
     ENCODER_VERSION,
     WEIGHTS,
     Encoder,
 )
-from mlops_factory.cases.vision import LABEL_RULE as VISION_LABEL_RULE
-from mlops_factory.cases.vision import N_CLASSES, cnn, transfer
-from mlops_factory.cases.vision import predictor as vision_p
-from mlops_factory.cases.vision.artifacts import json_bytes
-from mlops_factory.cases.vision.builder import request_records
-from mlops_factory.cases.vision.models import model_doc
-from mlops_factory.cases.vision.preprocess import (
+from mlops_factory.cases.vision_demo import LABEL_RULE as VISION_LABEL_RULE
+from mlops_factory.cases.vision_demo import N_CLASSES, cnn, transfer
+from mlops_factory.cases.vision_demo import predictor as vision_p
+from mlops_factory.cases.vision_demo.artifacts import json_bytes
+from mlops_factory.cases.vision_demo.builder import request_records
+from mlops_factory.cases.vision_demo.models import model_doc
+from mlops_factory.cases.vision_demo.preprocess import (
     mobilenet_spec,
     pixels_spec,
     pixels_tensor,
     spec_digest,
 )
-from mlops_factory.cases.vision.runtime import CHUNK, chunked_logits, seeded_init, softmax_rows
+from mlops_factory.cases.vision_demo.runtime import CHUNK, chunked_logits, seeded_init, softmax_rows
 from mlops_factory.contracts.manifests import CandidateManifest, CandidateManifestV2
 from mlops_factory.interfaces.predictor import InvalidInput, PredictorLoadError, resolve_loader
 from mlops_factory.lineage.docs import doc_bytes
 from mlops_factory.testing.examples import D2, T0, D
-from mlops_factory.testing.nlp import write_stand_in_encoder
-from mlops_factory.testing.vision import STANDIN_CONFIG
+from mlops_factory.testing.nlp_demo import write_stand_in_encoder
+from mlops_factory.testing.vision_demo import STANDIN_CONFIG
 
 ON_ARM64 = platform.machine().lower() == "arm64"
 needs_arm64 = pytest.mark.skipif(not ON_ARM64, reason="onnxruntime is arm64-only (registry host check)")
@@ -208,7 +208,7 @@ def synthetic_images(n: int = 11) -> np.ndarray:
 def vision_toy(model_id: str = "small-cnn", channels: Sequence[int] = (3, 4), seed: int = 0) -> Toy:
     import torch
 
-    from mlops_factory.cases.vision.preprocess import check_spec
+    from mlops_factory.cases.vision_demo.preprocess import check_spec
 
     images = synthetic_images()
     common = {
@@ -239,7 +239,7 @@ def vision_toy(model_id: str = "small-cnn", channels: Sequence[int] = (3, 4), se
         import timm
         from safetensors.torch import save as save_tensors
 
-        from mlops_factory.cases.vision.preprocess import mobilenet_tensor
+        from mlops_factory.cases.vision_demo.preprocess import mobilenet_tensor
 
         spec = mobilenet_spec(STANDIN_CONFIG, "mobilenetv3_small_100")
         torch.manual_seed(seed)
@@ -294,7 +294,7 @@ def vision_toy(model_id: str = "small-cnn", channels: Sequence[int] = (3, 4), se
         {"label": int(np.argmax(p)), **{f"score_{k}": float(p[k]) for k in range(N_CLASSES)}} for p in probs
     ]
     return Toy(
-        case="vision",
+        case="vision_demo",
         model_id=model_id,
         files=files,
         inference_config={
@@ -312,7 +312,7 @@ def vision_toy(model_id: str = "small-cnn", channels: Sequence[int] = (3, 4), se
 
 def onnx_vision_toy(base: Toy, net_bytes: bytes | None = None) -> tuple[Toy, bytes]:
     """The small-CNN toy plus the ONNX file converted from its safetensors, recorded by digest."""
-    from mlops_factory.cases.vision.cnn import load as cnn_load
+    from mlops_factory.cases.vision_demo.cnn import load as cnn_load
 
     weights = base.files["model/model.safetensors"]
     shapes = tb._safetensors_shapes(weights)
@@ -422,7 +422,7 @@ def nlp_toy(model_id: str, tmp: Path) -> tuple[Toy, Path]:
         for s in scores
     ]
     toy = Toy(
-        case="nlp",
+        case="nlp_demo",
         model_id=model_id,
         files=files,
         inference_config=config,
@@ -565,7 +565,7 @@ def test_s1_the_real_frozen_m5_candidates_predict_what_they_predicted_before() -
     seen: dict[str, str] = {}
     for p in sorted(docdir.glob("*.json")):
         doc = json.loads(p.read_text())
-        if doc["case"] not in ("vision", "nlp"):
+        if doc["case"] not in ("vision_demo", "nlp_demo"):
             continue
         man = CandidateManifest.model_validate(doc)
         bundle = object_dir(paths.objects, bundle_object_digest(man))
@@ -573,7 +573,7 @@ def test_s1_the_real_frozen_m5_candidates_predict_what_they_predicted_before() -
             pytest.skip("a real M5 bundle is missing from .factory/")
         assert getattr(man, "inference_backend", None) is None  # the M5 candidates record no backend
         pred = load_pred(man.case, bundle, man)
-        records = real_vision_records() if man.case == "vision" else real_nlp_records()
+        records = real_vision_records() if man.case == "vision_demo" else real_nlp_records()
         pred.warmup()
         out = pred.predict(records)
         assert [pred.predict([r])[0] for r in records] == out
@@ -653,7 +653,7 @@ def test_s2_a_record_that_differs_from_the_loaded_backend_is_refused(cnn_toy: To
     for change in ({"version": "0.0.0"}, {"library": "pytorch"}):
         man = manifest_v2(cnn_toy, {**torch_record(), **change})
         with pytest.raises(BackendMismatch):
-            load_pred("vision", write_bundle(tmp_path, cnn_toy, man), man)
+            load_pred("vision_demo", write_bundle(tmp_path, cnn_toy, man), man)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -845,7 +845,7 @@ def test_s2_vision_onnx_predictor_agrees_with_legacy_within_tolerance_and_never_
     toy, _data = onnx_vision_toy(cnn_toy)
     man = manifest_v2(toy, onnx_record())
     bundle = write_bundle(tmp_path, toy, man)
-    pred = load_pred("vision", bundle, man)
+    pred = load_pred("vision_demo", bundle, man)
     assert type(backend_of(pred)._inner).__name__ == "OnnxBackend"
     out = pred.predict(toy.records)
     assert [o["label"] for o in out] == [e["label"] for e in cnn_toy.expected]
@@ -861,7 +861,7 @@ def test_s2_vision_onnx_predictor_agrees_with_legacy_within_tolerance_and_never_
     assert pred.predict(toy.records[3:9]) == out[3:9]
     assert backend_of(pred).info.threads == 2 and backend_of(pred).info.kind == "onnxruntime"
     # the whole Predictor path in a fresh process: torch is never imported, and the digest is the same
-    child = run_python(PREDICTOR_CHILD, str(bundle), "vision", json.dumps(toy.records))
+    child = run_python(PREDICTOR_CHILD, str(bundle), "vision_demo", json.dumps(toy.records))
     assert child["heavy"] == [] and child["n"] == len(toy.records)
     assert child["digest"] == digest_of(out)
 
@@ -926,7 +926,7 @@ def test_s2_nlp_onnx_predictor_runs_the_token_model_and_never_imports_torch(
     )
     man = manifest_v2(toy, onnx_record())
     bundle = write_bundle(tmp_path, toy, man)
-    pred = load_pred("nlp", bundle, man)
+    pred = load_pred("nlp_demo", bundle, man)
     out = pred.predict(toy.records)
 
     # the reference: the real tokenizer, the model's arithmetic in NumPy, the real head and threshold
@@ -946,7 +946,7 @@ def test_s2_nlp_onnx_predictor_runs_the_token_model_and_never_imports_torch(
     assert [o["label"] for o in out] == ["spam" if s >= 0.5 else "ham" for s in scores]
     assert [pred.predict([r])[0] for r in toy.records] == out
     assert pred.truncated(toy.records)[3] is True
-    child = run_python(PREDICTOR_CHILD, str(bundle), "nlp", json.dumps(toy.records))
+    child = run_python(PREDICTOR_CHILD, str(bundle), "nlp_demo", json.dumps(toy.records))
     assert child["heavy"] == [] and child["digest"] == digest_of(out)
 
 
@@ -1010,7 +1010,7 @@ def test_s3_a_refused_onnx_file_makes_the_vision_candidate_fail_to_load(
     )  # recorded with its true digest: only the content is wrong
     man = manifest_v2(toy, onnx_record())
     with pytest.raises(PredictorLoadError) as err:
-        load_pred("vision", write_bundle(tmp_path, toy, man), man)
+        load_pred("vision_demo", write_bundle(tmp_path, toy, man), man)
     assert isinstance(err.value, ob.OnnxRefused) and err.value.reason == reason
 
 
@@ -1086,11 +1086,11 @@ def test_s3_there_is_no_silent_fallback_to_another_backend_or_the_legacy_path(
         m.setattr(registry.platform, "machine", lambda: "x86_64")
         m.setattr(tb.TorchBackend, "load", lambda *a, **k: started.append("torch"))
         with pytest.raises(BackendUnavailable, match="arm64-only"):
-            load_pred("vision", bundle, man)
+            load_pred("vision_demo", bundle, man)
     assert started == []
     # a candidate whose record is `torch` is never served by ONNX Runtime even though an ONNX file exists
     man_t = manifest_v2(onnx_toy, torch_record())
-    pred = load_pred("vision", write_bundle(tmp_path, onnx_toy, man_t), man_t)
+    pred = load_pred("vision_demo", write_bundle(tmp_path, onnx_toy, man_t), man_t)
     assert type(backend_of(pred)._inner).__name__ == "TorchBackend"
 
 

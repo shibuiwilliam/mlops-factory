@@ -72,8 +72,8 @@ def contracts(case: str) -> tuple[ExperimentContractV2, EvaluationContract, Data
 
 
 def forecast_space(**kw: Any) -> tuple[ExperimentContractV2, EvaluationContract, SearchSpace]:
-    exp, ev, data = contracts("forecast")
-    return exp, ev, build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features, **kw)
+    exp, ev, data = contracts("forecast_demo")
+    return exp, ev, build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features, **kw)
 
 
 DIGEST = "sha256:" + "e" * 64
@@ -98,7 +98,7 @@ def open_study(root: Path, profile: str = "extended", **kw: Any) -> TuningStudy:
     kw.setdefault("experiment", exp)
     kw.setdefault("evaluation", ev)
     kw.setdefault("space", space)
-    kw.setdefault("data", contracts("forecast")[2])
+    kw.setdefault("data", contracts("forecast_demo")[2])
     kw.setdefault("request_id", "req-1")
     return TuningStudy.open(FactoryPaths(root), profile=profile, **kw)
 
@@ -136,10 +136,10 @@ CHILD = textwrap.dedent(
     a = sys.argv
     root, seed, profile, n = Path(a[1]), int(a[2]), a[3], int(a[4])
     leave, flip, repo = a[5] == "1", a[6] == "1", Path(a[7])
-    d = repo / "contracts" / "cases" / "forecast"
+    d = repo / "contracts" / "cases" / "forecast_demo"
     exp, ev, data = (load_document(d / "experiment.v2.yaml"), load_document(d / "evaluation.yaml"),
                      load_document(d / "data.yaml"))
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
 
     def told(p):
         v = abs(math.log(p["train.hgb.learning_rate"]) + 3.0) + p["train.hgb.max_iter"] / 2000.0
@@ -268,10 +268,10 @@ def test_the_parallelism_is_recorded_and_fixed_to_one(tmp_path: Path) -> None:
         recs = st.trial_records()
     assert [r.tuning.parallelism for r in recs] == [1, 1, 1, 1]
     assert all(r.tuning.sampler == "tpe" for r in recs)
-    exp, _, _ = contracts("forecast")
+    exp, _, _ = contracts("forecast_demo")
     assert exp.tuning.parallelism == 1 and {r.tuning.seed for r in recs} == {0}
     # the DB itself records it too, so a reader of the working store sees how it was run
-    con = sqlite3.connect(study_db_path(FactoryPaths(tmp_path), "forecast"))
+    con = sqlite3.connect(study_db_path(FactoryPaths(tmp_path), "forecast_demo"))
     attrs = {k: json.loads(v) for k, v in con.execute("SELECT key, value_json FROM study_user_attributes")}
     con.close()
     assert attrs["factory.parallelism"] == 1 and attrs["factory.sampler"] == "tpe"
@@ -282,8 +282,8 @@ def test_sampled_points_are_typed_inside_the_space_and_admitted_by_the_loops_own
     tmp_path: Path,
 ) -> None:
     for case, model, metric, direction, effect in (
-        ("anomaly", "iforest", "average_precision", "increase", 0.02),
-        ("forecast", "hgb", "mae", "decrease", 1.0),
+        ("anomaly_demo", "iforest", "average_precision", "increase", 0.02),
+        ("forecast_demo", "hgb", "mae", "decrease", 1.0),
     ):
         exp2, ev, data = contracts(case)
         exp1 = load_document(REPO / "contracts" / "cases" / case / "experiment.yaml")
@@ -356,7 +356,7 @@ def run_mixed(root: Path) -> Path:
         st.cancel(st.ask().number, "stop_requested")
         t = st.ask()
         st.tell(t.number, sealed(st, 0.75))
-    return Path(study_db_path(FactoryPaths(root), "forecast"))
+    return Path(study_db_path(FactoryPaths(root), "forecast_demo"))
 
 
 def all_values(db: Path) -> list[tuple[str, str, Any]]:
@@ -446,7 +446,7 @@ def test_a_corrupt_db_is_refused_and_left_alone(tmp_path: Path) -> None:
     }
     for name, content in cases.items():
         root = tmp_path / name
-        db = study_db_path(FactoryPaths(root), "forecast")
+        db = study_db_path(FactoryPaths(root), "forecast_demo")
         db.parent.mkdir(parents=True)
         db.write_bytes(content)
         with pytest.raises(StudyRefusal) as ei:
@@ -456,7 +456,7 @@ def test_a_corrupt_db_is_refused_and_left_alone(tmp_path: Path) -> None:
 
 
 def test_a_sqlite_file_that_is_not_a_study_db_is_refused_untouched(tmp_path: Path) -> None:
-    db = study_db_path(FactoryPaths(tmp_path), "forecast")
+    db = study_db_path(FactoryPaths(tmp_path), "forecast_demo")
     db.parent.mkdir(parents=True)
     con = sqlite3.connect(db)
     con.execute("CREATE TABLE ledger (id INTEGER PRIMARY KEY, note TEXT)")
@@ -471,7 +471,7 @@ def test_a_sqlite_file_that_is_not_a_study_db_is_refused_untouched(tmp_path: Pat
 
 
 def test_an_empty_db_file_is_a_new_study_not_a_corruption(tmp_path: Path) -> None:
-    db = study_db_path(FactoryPaths(tmp_path), "forecast")
+    db = study_db_path(FactoryPaths(tmp_path), "forecast_demo")
     db.parent.mkdir(parents=True)
     db.write_bytes(b"")
     with open_study(tmp_path) as st:
@@ -479,8 +479,8 @@ def test_an_empty_db_file_is_a_new_study_not_a_corruption(tmp_path: Path) -> Non
 
 
 def test_another_cases_db_is_refused(tmp_path: Path) -> None:
-    aexp, aev, adata = contracts("anomaly")
-    aspace = build_space("anomaly", "iforest", aexp, forbidden_columns=adata.forbidden_features)
+    aexp, aev, adata = contracts("anomaly_demo")
+    aspace = build_space("anomaly_demo", "iforest", aexp, forbidden_columns=adata.forbidden_features)
     with TuningStudy.open(
         FactoryPaths(tmp_path),
         experiment=aexp,
@@ -491,9 +491,9 @@ def test_another_cases_db_is_refused(tmp_path: Path) -> None:
         request_id="req-1",
     ) as st:
         st.tell(st.ask().number, sealed(st, 0.5))
-    anomaly_db = study_db_path(FactoryPaths(tmp_path), "anomaly")
+    anomaly_db = study_db_path(FactoryPaths(tmp_path), "anomaly_demo")
     # the anomaly study DB is put where the forecast one belongs (a copy, a restore into the wrong file)
-    forecast_db = study_db_path(FactoryPaths(tmp_path), "forecast")
+    forecast_db = study_db_path(FactoryPaths(tmp_path), "forecast_demo")
     shutil.copy(anomaly_db, forecast_db)
     before = forecast_db.read_bytes()
     with pytest.raises(StudyRefusal) as ei:
@@ -502,7 +502,7 @@ def test_another_cases_db_is_refused(tmp_path: Path) -> None:
     assert forecast_db.read_bytes() == before
     # a study that is not a factory study at all is refused as well
     other = tmp_path / "other"
-    db = study_db_path(FactoryPaths(other), "forecast")
+    db = study_db_path(FactoryPaths(other), "forecast_demo")
     db.parent.mkdir(parents=True)
     optuna.create_study(study_name="someone-elses", storage=f"sqlite:///{db}")
     with pytest.raises(StudyRefusal) as ei:
@@ -515,7 +515,7 @@ def test_a_study_of_another_space_seed_profile_or_contract_is_refused(tmp_path: 
     with open_study(tmp_path, "standard") as st:
         st.tell(st.ask().number, sealed(st, 1.0))
         name = st.study_id
-    db = study_db_path(FactoryPaths(tmp_path), "forecast")
+    db = study_db_path(FactoryPaths(tmp_path), "forecast_demo")
 
     def stored_attr(path: Path, key: str) -> Any:
         con = sqlite3.connect(path)
@@ -654,24 +654,27 @@ def test_a_closed_study_is_refused(tmp_path: Path) -> None:
 )
 def test_a_storage_url_that_is_not_the_projects_own_path_is_refused(tmp_path: Path, url: str) -> None:
     paths = FactoryPaths(tmp_path)
-    url = url.format(own=study_db_path(paths, "forecast"), anomaly=study_db_path(paths, "anomaly"))
+    url = url.format(own=study_db_path(paths, "forecast_demo"), anomaly=study_db_path(paths, "anomaly_demo"))
     with pytest.raises(StudyRefusal) as ei:
-        check_storage_url(url, paths, "forecast")
+        check_storage_url(url, paths, "forecast_demo")
     assert ei.value.code == "storage_url"
     with pytest.raises(StudyRefusal) as ei:
         open_study(tmp_path, storage_url=url)
     assert ei.value.code == "storage_url"
-    assert not (tmp_path / ".factory" / "tuning" / "forecast.db").exists()  # nothing was created
+    assert not (tmp_path / ".factory" / "tuning" / "forecast_demo.db").exists()  # nothing was created
     assert not Path("/tmp/elsewhere/forecast.db").exists()
 
 
 def test_the_projects_own_storage_url_is_accepted_and_lives_under_factory_tuning(tmp_path: Path) -> None:
     paths = FactoryPaths(tmp_path)
-    url = storage_url_for(study_db_path(paths, "forecast"))
-    assert check_storage_url(url, paths, "forecast") == tmp_path / ".factory" / "tuning" / "forecast.db"
+    url = storage_url_for(study_db_path(paths, "forecast_demo"))
+    assert (
+        check_storage_url(url, paths, "forecast_demo")
+        == tmp_path / ".factory" / "tuning" / "forecast_demo.db"
+    )
     with open_study(tmp_path, storage_url=url) as st:
-        assert st.db_path == tmp_path / ".factory" / "tuning" / "forecast.db"
-    assert (tmp_path / ".factory" / "tuning" / "forecast.db").is_file()
+        assert st.db_path == tmp_path / ".factory" / "tuning" / "forecast_demo.db"
+    assert (tmp_path / ".factory" / "tuning" / "forecast_demo.db").is_file()
 
 
 def test_a_tuning_directory_that_is_a_symlink_out_of_the_project_is_refused(tmp_path: Path) -> None:
@@ -769,10 +772,10 @@ CONC = textwrap.dedent(
     from mlops_factory.tuning.study import StudyRefusal, TuningStudy
 
     root, repo, go, mode = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
-    d = repo / "contracts" / "cases" / "forecast"
+    d = repo / "contracts" / "cases" / "forecast_demo"
     exp, ev, data = (load_document(d / "experiment.v2.yaml"), load_document(d / "evaluation.yaml"),
                      load_document(d / "data.yaml"))
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     D = "sha256:" + "e" * 64
     while not go.exists():  # barrier: every child starts asking at the same moment
         time.sleep(0.001)
@@ -848,10 +851,10 @@ HOLD = textwrap.dedent(
     from mlops_factory.tuning.study import TuningStudy
 
     root, repo, asked, release = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
-    d = repo / "contracts" / "cases" / "forecast"
+    d = repo / "contracts" / "cases" / "forecast_demo"
     exp, ev, data = (load_document(d / "experiment.v2.yaml"), load_document(d / "evaluation.yaml"),
                      load_document(d / "data.yaml"))
-    space = build_space("forecast", "hgb", exp, forbidden_columns=data.forbidden_features)
+    space = build_space("forecast_demo", "hgb", exp, forbidden_columns=data.forbidden_features)
     with TuningStudy.open(FactoryPaths(root), experiment=exp, evaluation=ev, data=data, space=space,
                           profile="standard", request_id="req-1") as st:
         t = st.ask()
@@ -914,7 +917,7 @@ def test_ask_tell_and_reads_take_the_exclusive_study_lock(tmp_path: Path) -> Non
     # opening takes the lock as well
     probe = open_study(tmp_path / "other", "standard")
     probe.close()
-    lock2 = FileLock(str(study_db_path(FactoryPaths(tmp_path / "other"), "forecast")) + ".lock")
+    lock2 = FileLock(str(study_db_path(FactoryPaths(tmp_path / "other"), "forecast_demo")) + ".lock")
     with lock2:
         t0 = time.monotonic()
         with pytest.raises(StudyRefusal) as ei, patch_lock_timeout(0.2):
@@ -971,25 +974,31 @@ def test_a_symlink_anywhere_on_the_db_path_is_refused_and_nothing_is_written_thr
     run_mixed(good)
     root3 = tmp_path / "p3"
     (root3 / ".factory" / "tuning").mkdir(parents=True)
-    (root3 / ".factory" / "tuning" / "forecast.db").symlink_to(study_db_path(FactoryPaths(good), "forecast"))
-    digest = hashlib.sha256(study_db_path(FactoryPaths(good), "forecast").read_bytes()).hexdigest()
+    (root3 / ".factory" / "tuning" / "forecast_demo.db").symlink_to(
+        study_db_path(FactoryPaths(good), "forecast_demo")
+    )
+    digest = hashlib.sha256(study_db_path(FactoryPaths(good), "forecast_demo").read_bytes()).hexdigest()
     with pytest.raises(StudyRefusal) as ei:
         open_study(root3)
     assert ei.value.code == "symlink_in_path"
-    assert hashlib.sha256(study_db_path(FactoryPaths(good), "forecast").read_bytes()).hexdigest() == digest
+    assert (
+        hashlib.sha256(study_db_path(FactoryPaths(good), "forecast_demo").read_bytes()).hexdigest() == digest
+    )
     # 4. the lock file is a link
     root4 = tmp_path / "p4"
     (root4 / ".factory" / "tuning").mkdir(parents=True)
     target = tmp_path / "lock-target"
     target.write_text("x")
-    (root4 / ".factory" / "tuning" / "forecast.db.lock").symlink_to(target)
+    (root4 / ".factory" / "tuning" / "forecast_demo.db.lock").symlink_to(target)
     with pytest.raises(StudyRefusal) as ei:
         open_study(root4)
     assert ei.value.code == "symlink_in_path" and target.read_text() == "x"
     # the storage URL of a link is refused the same way
     with pytest.raises(StudyRefusal) as ei:
         check_storage_url(
-            storage_url_for(study_db_path(FactoryPaths(root3), "forecast")), FactoryPaths(root3), "forecast"
+            storage_url_for(study_db_path(FactoryPaths(root3), "forecast_demo")),
+            FactoryPaths(root3),
+            "forecast_demo",
         )
     assert ei.value.code == "symlink_in_path"
 
@@ -1008,7 +1017,7 @@ def test_a_project_path_that_cannot_be_a_storage_url_is_refused_and_no_db_appear
     assert not (tmp_path / stem / ".factory").exists()  # ... and nothing at the truncated path
     assert [p.name for p in tmp_path.iterdir()] == [name]
     with pytest.raises(StudyRefusal) as ei:
-        storage_url_for(root / ".factory" / "tuning" / "forecast.db")
+        storage_url_for(root / ".factory" / "tuning" / "forecast_demo.db")
     assert ei.value.code == "unsafe_path"
 
 
@@ -1017,6 +1026,6 @@ def test_a_project_path_with_spaces_and_unicode_works(tmp_path: Path) -> None:
     root.mkdir()
     with open_study(root) as st:
         st.tell(st.ask().number, sealed(st, 1.0))
-        assert st.db_path == root / ".factory" / "tuning" / "forecast.db"
+        assert st.db_path == root / ".factory" / "tuning" / "forecast_demo.db"
         assert st.trial_records()[0].value == 1.0
-    assert (root / ".factory" / "tuning" / "forecast.db").is_file()
+    assert (root / ".factory" / "tuning" / "forecast_demo.db").is_file()

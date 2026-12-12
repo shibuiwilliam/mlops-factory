@@ -62,10 +62,12 @@ from mlops_factory.contracts.base import Digest
 from mlops_factory.contracts.payload_base import (
     MAX_NOTE,
     MAX_VALUE_TOKENS,
+    CaseSafeId,
     Note,
     PayloadModel,
     ProfileName,
     SafeId,
+    WorkflowSafeId,
     not_wordlike,
     word_tokens,
 )
@@ -388,19 +390,19 @@ QuarantinePath = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.\-/]{1,
 class StageRequest(PayloadModel):
     """Input of the `run_stage` activity: which stage of which case, and who may be charged."""
 
-    case: SafeId
+    case: CaseSafeId
     stage: StageId
     attempt: Annotated[int, Field(ge=1, le=1000)] = 1
     profile: ProfileName = "lite"
     budget_scopes: Annotated[list[ScopeId], Field(max_length=8)] = []
     request_id: SafeId | None = None
-    workflow_id: SafeId | None = None
+    workflow_id: WorkflowSafeId | None = None
 
 
 class StageResult(PayloadModel):
     """Output of the `run_stage` activity. A cache hit is never a new training run."""
 
-    case: SafeId
+    case: CaseSafeId
     stage: StageId
     status: StatusLiteral
     reason: Reason

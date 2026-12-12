@@ -39,8 +39,8 @@ import pandas as pd
 import pytest
 from sklearn.metrics import average_precision_score
 
-from mlops_factory.cases.fraud import MODELS, STAGE_MODELS
-from mlops_factory.cases.fraud import features as ft
+from mlops_factory.cases.fraud_demo import MODELS, STAGE_MODELS
+from mlops_factory.cases.fraud_demo import features as ft
 from mlops_factory.contracts.manifests import CandidateManifestV2
 from mlops_factory.contracts.registry import parse_candidate
 from mlops_factory.evaluation import metrics as lib
@@ -65,8 +65,8 @@ def real_provenance(root, workflow_id="synthetic-m02-test"):
     from mlops_factory.contracts.pipeline_spec import digest_path, pipeline_code_digest, stage_cache_key_from_files
     from mlops_factory.orchestration.spec import load_params_doc, load_spec, normalise_params
 
-    spec = load_spec(root, "fraud")
-    doc = load_params_doc(root, "fraud")
+    spec = load_spec(root, "fraud_demo")
+    doc = load_params_doc(root, "fraud_demo")
     paths = sorted({p for st in spec.stages for p in spec.code_paths(st.name)})
     return PipelineProvenance(
         engine="temporal",
@@ -88,7 +88,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from mlops_factory.testing import fraud as fx
+from mlops_factory.testing import fraud_demo as fx
 from mlops_factory.pipelines import stage
 from mlops_factory.paths import FactoryPaths
 
@@ -115,7 +115,7 @@ def hook(event, args):
 sys.addaudithook(hook)
 for name in ("validate", "split", "features"):  # the stages before training (pre-existing, generic)
     phase[0] = name
-    getattr(stage, f"stage_{name}")(root, "fraud", work, params)
+    getattr(stage, f"stage_{name}")(root, "fraud_demo", work, params)
 
 # only the acceptance rows: the serving record store keeps its digest key elsewhere under `.factory/operator`
 operator = paths.operator / "acceptance"
@@ -129,9 +129,9 @@ out["operator_readable"] = os.access(operator, os.R_OK) if operator.exists() els
 
 try:
     phase[0] = "train"
-    out["train_rc"] = stage.main(["train", "--case", "fraud"])
+    out["train_rc"] = stage.main(["train", "--case", "fraud_demo"])
     phase[0] = "predict_dev"
-    out["predict_rc"] = stage.main(["predict_dev", "--case", "fraud"])
+    out["predict_rc"] = stage.main(["predict_dev", "--case", "fraud_demo"])
     from mlops_factory.tabular.process import TORCH_LOADED_BEFORE_BOOSTERS
 
     out["stage_process"] = {
@@ -144,7 +144,7 @@ try:
         out["models"][d] = {"train": doc}
     out["comparison"] = json.loads((work / "model" / "comparison.json").read_text())
 
-    from mlops_factory.cases.fraud.candidate import freeze_candidate
+    from mlops_factory.cases.fraud_demo.candidate import freeze_candidate
     from mlops_factory.contracts.manifests import PipelineProvenance
     from mlops_factory.lineage.freeze import verify_candidate, verify_candidate_any
     from mlops_factory.serving.loader import load_predictor
@@ -205,7 +205,7 @@ try:
         table = pa.Table.from_pylist([{"row_id": i, **r} for i, r in zip(ids, records)], schema=schema)
         inp = base / f"input-{m}.parquet"
         pq.write_table(table, inp)
-        res = run_batch(paths, BatchRequest("fraud", fc.digest, inp, chunk_rows=7))
+        res = run_batch(paths, BatchRequest("fraud_demo", fc.digest, inp, chunk_rows=7))
         man_json = json.loads(res.output_manifest.read_text())
         rows = pq.read_table(res.output_manifest.parent / man_json["output_file"]).to_pylist()
         info["batch"] = {
@@ -423,9 +423,9 @@ def test_the_train_stage_trains_the_boosters_torch_free_with_the_same_prepared_r
         assert doc["seed"] == 0
         # the model file is the native format, written by the stage (not pickle)
         name = f"model{SUFFIX[m]}"
-        raw = (flow.paths.work / "fraud" / "model" / m / name).read_bytes()
+        raw = (flow.paths.work / "fraud_demo" / "model" / m / name).read_bytes()
         assert not raw.startswith(b"\x80") and read_verified(
-            Path(flow.paths.work / "fraud" / "model" / m / name)
+            Path(flow.paths.work / "fraud_demo" / "model" / m / name)
         )
         assert doc["artifacts"][name].startswith("sha256:")
 
@@ -434,7 +434,7 @@ def test_dev_metrics_come_from_the_existing_evaluator_path_and_the_human_values_
     flow: Flow,
 ) -> None:
     root = flow.root
-    split = FactoryPaths(root).data / "splits" / "fraud"
+    split = FactoryPaths(root).data / "splits" / "fraud_demo"
     dev = pd.read_parquet(split / "dev.parquet")
     events = pd.read_parquet(split / "dev_label_events.parquet")
     latest = (
@@ -448,7 +448,7 @@ def test_dev_metrics_come_from_the_existing_evaluator_path_and_the_human_values_
     assert 0 < int((y == 1).sum()) < len(y)
     for m in (*BOOSTERS, "hgb"):
         doc = flow.train(m)
-        pred = pd.read_parquet(flow.paths.work / "fraud" / "predictions" / m / "dev.parquet")
+        pred = pd.read_parquet(flow.paths.work / "fraud_demo" / "predictions" / m / "dev.parquet")
         assert pred["row_id"].tolist() == dev["row_id"].tolist()
         s = pred["score"].to_numpy(dtype=float)
         assert ((s >= 0.0) & (s <= 1.0)).all() and np.unique(s).size > 5  # probabilities, not a constant
@@ -502,7 +502,7 @@ def test_the_frozen_booster_candidates_record_the_backend_and_its_version(flow: 
             )
         )
         assert isinstance(man, CandidateManifestV2) and man.content_digest() == digest
-        assert man.schema_version == "factory.candidate/v2" and man.case == "fraud" and man.model_id == m
+        assert man.schema_version == "factory.candidate/v2" and man.case == "fraud_demo" and man.model_id == m
         rec = man.inference_backend
         assert (rec.kind, rec.library, rec.format) == (m, m, FORMAT[m])
         assert rec.version == importlib.metadata.version(m)  # the installed version, from metadata
@@ -531,13 +531,15 @@ def test_the_frozen_booster_candidates_record_the_backend_and_its_version(flow: 
         assert man.inference_config["threshold"] == train["threshold"]["threshold"]
         assert man.inference_config["daily_review_cap"] == train["threshold"]["daily_review_cap"]
         assert man.inference_config["review_cap_status"] == "proposal_pending_business_owner"
-        assert man.run.mlflow_model_name == f"fraud-{m}" and man.run.mlflow_model_version == 1
+        assert man.run.mlflow_model_name == f"fraud_demo-{m}" and man.run.mlflow_model_version == 1
     # the M5 model is still candidate.v1 with its dvc_lock and no backend record, v1 packages only
     v1 = flow.doc["v1"]
     assert v1["schema_version"] == "factory.candidate/v1" and v1["verify_ok"] is True
     assert v1["has_dvc_lock"] is True and v1["has_backend"] is False
     assert "xgboost" not in v1["packages"] and "lightgbm" not in v1["packages"]
-    assert flow.doc["registered_models"] == sorted({"fraud-xgboost", "fraud-lightgbm", "fraud-hgb-weighted"})
+    assert flow.doc["registered_models"] == sorted(
+        {"fraud_demo-xgboost", "fraud_demo-lightgbm", "fraud_demo-hgb-weighted"}
+    )
 
 
 def test_online_and_batch_predictions_are_identical_and_validation_is_shared(flow: Flow) -> None:
@@ -583,7 +585,7 @@ def test_no_acceptance_data_is_read_and_the_candidates_are_unevaluated(flow: Flo
     # frozen and unevaluated: nothing refers to the candidates (no report, permit, release, prediction)
     for m in BOOSTERS:
         g = d["graph"][m]
-        assert g["kind"] == "candidate" and g["label"].startswith("candidate.v2 fraud/")
+        assert g["kind"] == "candidate" and g["label"].startswith("candidate.v2 fraud_demo/")
         assert g["children"] == []  # no evaluation, permit, release or prediction names this candidate
         assert "run" in g["parents"] or "missing" in g["parents"]
     stored = set(d["doc_types"])
@@ -665,9 +667,9 @@ def test_a_damaged_swapped_or_pickled_model_file_is_refused_by_verify_and_by_the
     flow: Flow, project_copy: Path, model: str
 ) -> None:
     other = "lightgbm" if model == "xgboost" else "xgboost"
-    donor = project_copy / ".factory" / "work" / "fraud" / "model" / other / f"model{SUFFIX[other]}"
+    donor = project_copy / ".factory" / "work" / "fraud_demo" / "model" / other / f"model{SUFFIX[other]}"
     digest = flow.digest(model)
-    out = _result(_run(TAMPER, str(project_copy), "fraud", digest, model, str(donor)))
+    out = _result(_run(TAMPER, str(project_copy), "fraud_demo", digest, model, str(donor)))
     assert out["intact"]["verify_ok"] is True and out["intact"]["load"] == "loaded"
     assert out["restored"]["verify_ok"] is True and out["restored"]["load"] == "loaded"
     for name in ("pickle", "flipped", "truncated", "empty", "other_library"):
@@ -684,9 +686,9 @@ import json, os, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 os.environ.update({"FACTORY_PROJECT_ROOT": str(root), "FACTORY_PROFILE": "lite", "OMP_NUM_THREADS": "1"})
-from mlops_factory.testing import fraud as fx
+from mlops_factory.testing import fraud_demo as fx
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.cases.fraud import candidate as cand
+from mlops_factory.cases.fraud_demo import candidate as cand
 from mlops_factory.backends.registry import BackendInfo
 from mlops_factory.contracts.manifests import PipelineProvenance
 from mlops_factory.lineage.freeze import FreezeRefused, verify_candidate_any
@@ -713,8 +715,8 @@ def freeze(model, lie):
         cand.booster_backend_info = real
 
 
-truth = real("xgboost", root / ".factory" / "work" / "fraud" / "model" / "xgboost" / "model.ubj",
-             json.loads((root / ".factory" / "work" / "fraud" / "model" / "xgboost" / "train.json").read_text())["artifacts"]["model.ubj"])
+truth = real("xgboost", root / ".factory" / "work" / "fraud_demo" / "model" / "xgboost" / "model.ubj",
+             json.loads((root / ".factory" / "work" / "fraud_demo" / "model" / "xgboost" / "train.json").read_text())["artifacts"]["model.ubj"])
 out["truth"] = [truth.kind, truth.library, truth.version, truth.format]
 before = versions("xgboost")
 
@@ -851,7 +853,7 @@ import json, sys, tempfile
 from pathlib import Path
 import numpy as np
 import mlops_factory.tabular as t
-from mlops_factory.cases.fraud import features as ft, models as fm
+from mlops_factory.cases.fraud_demo import features as ft, models as fm
 
 k = len(ft.FEATURE_NAMES)
 rng = np.random.default_rng(11)
@@ -922,9 +924,9 @@ def test_the_fraud_booster_is_fitted_on_every_row_and_feature_with_the_class_wei
 
 NO_BOOSTER_IMPORT = r"""
 import json, sys
-import mlops_factory.cases.fraud
-import mlops_factory.cases.fraud.models, mlops_factory.cases.fraud.pipeline, mlops_factory.cases.fraud.predictor
-import mlops_factory.cases.fraud.candidate, mlops_factory.cases.fraud.evaldata, mlops_factory.cases.fraud.devmetrics
+import mlops_factory.cases.fraud_demo
+import mlops_factory.cases.fraud_demo.models, mlops_factory.cases.fraud_demo.pipeline, mlops_factory.cases.fraud_demo.predictor
+import mlops_factory.cases.fraud_demo.candidate, mlops_factory.cases.fraud_demo.evaldata, mlops_factory.cases.fraud_demo.devmetrics
 import mlops_factory.serving.loader, mlops_factory.lineage.freeze, mlops_factory.lineage.graph
 import mlops_factory.pipelines.stage
 before = sorted(m for m in ("xgboost", "lightgbm", "torch", "mlops_factory.tabular") if m in sys.modules)
@@ -947,9 +949,9 @@ V1_FLOW = r"""
 import json, os, sys, tempfile
 from pathlib import Path
 import numpy as np
-from mlops_factory.testing import fraud as fx
-from mlops_factory.cases.fraud import pipeline as fp, MODELS
-from mlops_factory.cases.fraud.candidate import freeze_candidate
+from mlops_factory.testing import fraud_demo as fx
+from mlops_factory.cases.fraud_demo import pipeline as fp, MODELS
+from mlops_factory.cases.fraud_demo.candidate import freeze_candidate
 from mlops_factory.serving.loader import load_predictor
 from mlops_factory.paths import FactoryPaths
 
@@ -1052,7 +1054,7 @@ def test_torch_first_keeps_the_booster_refusal_and_installs_no_blocker() -> None
 
 NO_BOOSTER_TORCH_OK = r"""
 import json, sys
-import mlops_factory.cases.fraud, mlops_factory.serving.loader  # the fraud package and the loader, no booster
+import mlops_factory.cases.fraud_demo, mlops_factory.serving.loader  # the fraud package and the loader, no booster
 import torch  # works: no booster library was imported
 x = torch.ones(8, 8, requires_grad=True)
 torch.set_num_threads(2)
@@ -1129,8 +1131,8 @@ import json, os, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 os.environ.update({"FACTORY_PROJECT_ROOT": str(root), "FACTORY_PROFILE": "lite", "OMP_NUM_THREADS": "1"})
-from mlops_factory.testing import fraud as fx
-from mlops_factory.cases.fraud import candidate as cand
+from mlops_factory.testing import fraud_demo as fx
+from mlops_factory.cases.fraud_demo import candidate as cand
 from mlops_factory.contracts.manifests import CandidateTuningRef, PipelineProvenance
 from mlops_factory.lineage.freeze import FreezeRefused
 
@@ -1146,13 +1148,13 @@ def forged(**kw):
 
 
 def attempt(label, prov, **extra):
-    n = len(store.client.search_model_versions("name='fraud-xgboost'"))
+    n = len(store.client.search_model_versions("name='fraud_demo-xgboost'"))
     try:
         fc = cand.freeze_candidate(root, "xgboost", store, request_id="r", budget_reservation_id="b", pipeline=prov, **extra)
         out[label] = {"frozen": fc.digest}
     except FreezeRefused as exc:
         out[label] = {"reason": exc.reason, "detail": exc.detail[:300]}
-    out[label]["registered_after"] = len(store.client.search_model_versions("name='fraud-xgboost'")) - n
+    out[label]["registered_after"] = len(store.client.search_model_versions("name='fraud_demo-xgboost'")) - n
 
 
 out = {}
@@ -1165,7 +1167,7 @@ attempt("no_train_key", forged(stage_cache_keys={"predict_dev": keys["predict_de
 attempt("tuning_reference", real, tuning=CandidateTuningRef(study_digest=D("5"), trial_number=0))
 attempt("genuine_other_workflow", forged(workflow_id="synthetic-other-workflow"))
 # the project's code moves on after the provenance was recorded: the same object is now stale
-models_py = root / "src" / "mlops_factory" / "cases" / "fraud" / "models.py"
+models_py = root / "src" / "mlops_factory" / "cases" / "fraud_demo" / "models.py"
 models_py.write_text(models_py.read_text() + "\n# the code changed\n")
 attempt("stale_after_code_change", real)
 print("RESULT " + json.dumps(out))
@@ -1230,7 +1232,7 @@ try:
     out["command"] = "explained"
 except ExplainCommandError as exc:
     out["command"] = [exc.code, exc.message]
-loaded = SimpleNamespace(predictor=SimpleNamespace(info=SimpleNamespace(case="fraud")), manifest=load_candidate_any(paths, digest))
+loaded = SimpleNamespace(predictor=SimpleNamespace(info=SimpleNamespace(case="fraud_demo")), manifest=load_candidate_any(paths, digest))
 ex = explainer_for(paths, loaded)
 out["online"] = [type(ex).__name__, getattr(ex, "reason", "")]
 out["modules"] = sorted(m for m in ("xgboost", "lightgbm", "mlops_factory.tabular") if m in sys.modules)
@@ -1291,7 +1293,7 @@ import json, sys
 sys.path.insert(0, sys.argv[1])
 import sklearn.ensemble
 from threadpoolctl import threadpool_info
-from mlops_factory.cases.fraud import models
+from mlops_factory.cases.fraud_demo import models
 
 def openmp():
     return sorted(i["num_threads"] for i in threadpool_info() if i["user_api"] == "openmp")

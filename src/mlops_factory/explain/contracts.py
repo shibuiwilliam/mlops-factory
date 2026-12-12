@@ -50,7 +50,6 @@ from typing import Annotated, Literal
 from pydantic import Field, JsonValue, model_validator
 
 from mlops_factory.contracts.base import (
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
@@ -59,6 +58,7 @@ from mlops_factory.contracts.base import (
     NonNegInt,
     PosInt,
     Probability,
+    RecordCaseId,
 )
 from mlops_factory.contracts.explanation_base import FiniteFloat as FiniteFloat  # re-exported
 from mlops_factory.contracts.explanation_base import MethodRef as MethodRef  # re-exported
@@ -412,7 +412,7 @@ def check_problems(
 class ExplanationReport(FactoryModel):
     schema_version: Literal["factory.explanation.report/v1"]
     candidate: Digest
-    case: CaseId
+    case: RecordCaseId
     model_id: Identifier
     explainer: Digest
     """Digest of the explainer source (every file of `mlops_factory/explain/`)."""
@@ -534,7 +534,7 @@ class ItemEffect(FactoryModel):
 class LocalExplanation(FactoryModel):
     schema_version: Literal["factory.explanation.local/v1"]
     candidate: Digest
-    case: CaseId
+    case: RecordCaseId
     model_id: Identifier
     explainer: Digest
     method: MethodRef

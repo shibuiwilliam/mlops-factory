@@ -18,7 +18,7 @@ reads (pyarrow) the hook cannot see. Frozen candidates are unevaluated: nothing 
 evaluates, permits, releases or predicts with them.
 
 `TEMPORAL_FLOW` runs the real pipeline workflow (Temporal) on the same kind of project and freezes the boosters
-with `lineage.freeze.pipeline_provenance(root, "forecast")`: the workflow id and stage cache keys of the run.
+with `lineage.freeze.pipeline_provenance(root, "forecast_demo")`: the workflow id and stage cache keys of the run.
 """
 
 # ruff: noqa: E501  (the child-process scripts below are code in strings)
@@ -44,8 +44,8 @@ import pytest
 from sklearn.metrics import mean_absolute_error
 
 from mlops_factory.canonical import digest_file
-from mlops_factory.cases.forecast import STAGE_MODELS
-from mlops_factory.cases.forecast import features as ft
+from mlops_factory.cases.forecast_demo import STAGE_MODELS
+from mlops_factory.cases.forecast_demo import features as ft
 from mlops_factory.contracts.manifests import CandidateManifestV2
 from mlops_factory.contracts.registry import parse_candidate
 from mlops_factory.paths import FactoryPaths
@@ -71,8 +71,8 @@ def real_provenance(root, workflow_id="synthetic-m03-test"):
     from mlops_factory.contracts.pipeline_spec import digest_path, pipeline_code_digest, stage_cache_key_from_files
     from mlops_factory.orchestration.spec import load_params_doc, load_spec, normalise_params
 
-    spec = load_spec(root, "forecast")
-    doc = load_params_doc(root, "forecast")
+    spec = load_spec(root, "forecast_demo")
+    doc = load_params_doc(root, "forecast_demo")
     paths = sorted({p for st in spec.stages for p in spec.code_paths(st.name)})
     return PipelineProvenance(
         engine="temporal",
@@ -93,14 +93,14 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from mlops_factory.testing import forecast as tf
+from mlops_factory.testing import forecast_demo as tf
 from mlops_factory.pipelines import stage
 from mlops_factory.pipelines.runner import case_params, render
 from mlops_factory.paths import FactoryPaths
 
 out = {"variant": variant, "mode": mode, "models": {}}
 root = tf.make_project(base)  # data and the D02 split, acceptance rows included
-render(root, "forecast", case_params("forecast"))  # the shipped params: both booster sections
+render(root, "forecast_demo", case_params("forecast_demo"))  # the shipped params: both booster sections
 paths = FactoryPaths(root)
 os.environ.update({"FACTORY_PROJECT_ROOT": str(root), "FACTORY_PROFILE": "lite", "OMP_NUM_THREADS": "1"})
 work, params = tf.work(root), tf.params(root)
@@ -123,7 +123,7 @@ def hook(event, args):
 sys.addaudithook(hook)
 for name in ("validate", "split", "features"):  # the stages before training (pre-existing, generic)
     phase[0] = name
-    getattr(stage, f"stage_{name}")(root, "forecast", work, params)
+    getattr(stage, f"stage_{name}")(root, "forecast_demo", work, params)
 
 # only the acceptance rows: the serving record store keeps its digest key elsewhere under `.factory/operator`
 operator = paths.operator / "acceptance"
@@ -137,9 +137,9 @@ out["operator_readable"] = os.access(operator, os.R_OK) if operator.exists() els
 
 try:
     phase[0] = "train"
-    out["train_rc"] = stage.main(["train", "--case", "forecast"])
+    out["train_rc"] = stage.main(["train", "--case", "forecast_demo"])
     phase[0] = "predict_dev"
-    out["predict_rc"] = stage.main(["predict_dev", "--case", "forecast"])
+    out["predict_rc"] = stage.main(["predict_dev", "--case", "forecast_demo"])
     from mlops_factory.tabular.process import TORCH_LOADED_BEFORE_BOOSTERS
 
     out["stage_process"] = {
@@ -178,7 +178,7 @@ try:
         },
     }
 
-    from mlops_factory.cases.forecast.candidate import freeze_candidate
+    from mlops_factory.cases.forecast_demo.candidate import freeze_candidate
     from mlops_factory.interfaces.predictor import InvalidInput
     from mlops_factory.lineage.freeze import verify_candidate, verify_candidate_any
     from mlops_factory.serving.loader import load_predictor
@@ -252,12 +252,12 @@ try:
             continue
         phase[0] = "batch"
         from mlops_factory.batch.run import run_batch
-        from mlops_factory.cases.forecast import builder
+        from mlops_factory.cases.forecast_demo import builder
         from mlops_factory.interfaces.batch import BatchRequest
 
         inp = base / f"input-{m}.parquet"
         pq.write_table(builder.batch_table(sub_records, sub_ids), inp)
-        res = run_batch(paths, BatchRequest(case="forecast", candidate=fc.digest, input_path=inp, chunk_rows=4))
+        res = run_batch(paths, BatchRequest(case="forecast_demo", candidate=fc.digest, input_path=inp, chunk_rows=4))
         man_json = json.loads(res.output_manifest.read_text())
         rows = pq.read_table(res.output_manifest.parent / man_json["output_file"]).to_pylist()
         info["batch"] = {
@@ -355,21 +355,21 @@ import json, os, sys
 from pathlib import Path
 
 base = Path(sys.argv[1])
-from mlops_factory.testing import forecast as tf
+from mlops_factory.testing import forecast_demo as tf
 from mlops_factory.pipelines import stage
 from mlops_factory.pipelines.runner import case_params, render
 
 root = tf.make_project(base)
-p = case_params("forecast")
+p = case_params("forecast_demo")
 for name in ("xgboost", "lightgbm"):
     p["train"].pop(name)
-render(root, "forecast", p)
+render(root, "forecast_demo", p)
 os.environ.update({"FACTORY_PROJECT_ROOT": str(root), "FACTORY_PROFILE": "lite", "OMP_NUM_THREADS": "1"})
 work, params = tf.work(root), tf.params(root)
 work.mkdir(parents=True, exist_ok=True)
 for name in ("validate", "split", "features"):
-    getattr(stage, f"stage_{name}")(root, "forecast", work, params)
-out = {"train_rc": stage.main(["train", "--case", "forecast"]), "predict_rc": stage.main(["predict_dev", "--case", "forecast"])}
+    getattr(stage, f"stage_{name}")(root, "forecast_demo", work, params)
+out = {"train_rc": stage.main(["train", "--case", "forecast_demo"]), "predict_rc": stage.main(["predict_dev", "--case", "forecast_demo"])}
 out["boosters_imported"] = [m for m in ("xgboost", "lightgbm", "mlops_factory.tabular") if m in sys.modules]
 out["model_dirs"] = sorted(x.name for x in (work / "model").iterdir() if x.is_dir())
 out["prediction_dirs"] = sorted(x.name for x in (work / "predictions").iterdir() if x.is_dir())
@@ -385,26 +385,26 @@ from pathlib import Path
 base = Path(sys.argv[1])
 os.environ.update({"FACTORY_NO_NETWORK": "1"})
 os.environ.pop("FACTORY_PROFILE", None)
-from mlops_factory.testing import forecast as tf
+from mlops_factory.testing import forecast_demo as tf
 from mlops_factory.pipelines import runner
 from mlops_factory.pipelines.runner import case_params, render
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.cases.forecast.candidate import freeze_candidate
+from mlops_factory.cases.forecast_demo.candidate import freeze_candidate
 from mlops_factory.lineage import freeze as fr
 from mlops_factory.lineage.freeze import FreezeRefused, verify_candidate, verify_candidate_any
 from mlops_factory.orchestration.ledger import open_readonly, workflow_events
 
 out = {}
 root = tf.make_project(base)
-render(root, "forecast", case_params("forecast"))
+render(root, "forecast_demo", case_params("forecast_demo"))
 paths = FactoryPaths(root)
-rec = runner.run(root, "forecast")
+rec = runner.run(root, "forecast_demo")
 out["run"] = {k: rec[k] for k in ("exit_code", "state", "ran", "workflow_id", "stage_cache_keys")}
 out["run"]["stderr_tail"] = rec["stderr_tail"]
 assert rec["exit_code"] == 0, rec["stderr_tail"]
-out["train_dirs"] = sorted(x.name for x in (paths.work / "forecast" / "model").iterdir() if x.is_dir())
+out["train_dirs"] = sorted(x.name for x in (paths.work / "forecast_demo" / "model").iterdir() if x.is_dir())
 
-prov = fr.pipeline_provenance(root, "forecast")
+prov = fr.pipeline_provenance(root, "forecast_demo")
 out["prov"] = prov.model_dump(mode="json")
 store = tf.local_store(root)
 os.environ.update({"FACTORY_PROJECT_ROOT": str(root), "FACTORY_PROFILE": "lite", "OMP_NUM_THREADS": "1"})
@@ -417,7 +417,7 @@ for m in ("xgboost", "lightgbm"):
     fc = freeze_candidate(root, m, store, request_id="req-m03t", budget_reservation_id="res-m03t", pipeline=prov)
     check = verify_candidate_any(paths, fc.digest, data=True)
     pred = load_predictor(paths, fc.digest).predictor.predict(records)
-    dev = pd.read_parquet(paths.work / "forecast" / "predictions" / m / "dev.parquet").set_index("row_id")
+    dev = pd.read_parquet(paths.work / "forecast_demo" / "predictions" / m / "dev.parquet").set_index("row_id")
     out["v2"][m] = {
         "digest": fc.digest,
         "schema_version": fc.manifest.schema_version,
@@ -438,7 +438,7 @@ out["events"] = [
 lock = root / "uv.lock"
 lock.write_text(lock.read_text() + "\n# moved on\n")
 try:
-    fr.pipeline_provenance(root, "forecast")
+    fr.pipeline_provenance(root, "forecast_demo")
     out["moved_on"] = "no refusal"
 except FreezeRefused as exc:
     out["moved_on"] = exc.reason
@@ -518,7 +518,7 @@ class Flow:
 
     @property
     def work(self) -> Path:
-        return self.paths.work / "forecast"
+        return self.paths.work / "forecast_demo"
 
     def digest(self, model: str) -> str:
         return str(self.doc["models"][model]["frozen"]["digest"])
@@ -533,7 +533,7 @@ class Flow:
         return pd.read_parquet(self.work / "predictions" / model / "dev.parquet")
 
     def split(self, name: str) -> pd.DataFrame:
-        return pd.read_parquet(self.paths.data / "splits" / "forecast" / f"{name}.parquet")
+        return pd.read_parquet(self.paths.data / "splits" / "forecast_demo" / f"{name}.parquet")
 
 
 @pytest.fixture(scope="module")
@@ -588,7 +588,7 @@ def test_the_train_stage_trains_the_boosters_torch_free_on_the_same_rows_as_the_
     for m in BOOSTERS:
         doc = flow.train(m)
         assert doc["model_id"] == STAGE_MODELS[m] == m
-        assert doc["loader"] == LOADER[m] and doc["experiment"] == "forecast"
+        assert doc["loader"] == LOADER[m] and doc["experiment"] == "forecast_demo"
         # the booster is fitted on exactly the hours the comparison model is: observed target, required lags observed
         assert doc["fit"]["rows"] == hgb["fit"]["rows"] == with_lags
         for key in (
@@ -760,7 +760,9 @@ def test_the_frozen_booster_candidates_record_the_backend_and_its_version(flow: 
             )
         )
         assert isinstance(man, CandidateManifestV2) and man.content_digest() == digest
-        assert man.schema_version == "factory.candidate/v2" and man.case == "forecast" and man.model_id == m
+        assert (
+            man.schema_version == "factory.candidate/v2" and man.case == "forecast_demo" and man.model_id == m
+        )
         rec = man.inference_backend
         assert (rec.kind, rec.library, rec.format) == (m, m, FORMAT[m])
         assert rec.version == importlib.metadata.version(m)  # the installed version, from metadata
@@ -786,7 +788,7 @@ def test_the_frozen_booster_candidates_record_the_backend_and_its_version(flow: 
         assert cfg["horizon_hours"] == 1 and cfg["history_hours"] == 336 and cfg["prediction_floor"] == 0.0
         assert cfg["required_lags_hours"] == ",".join(str(h) for h in ft.REQUIRED_LAGS)
         assert cfg["dev_mae"] == train["dev_metrics"]["mae"]["value"] and cfg["dev_mae_status"] == "ok"
-        assert man.run.mlflow_model_name == f"forecast-{m}" and man.run.mlflow_model_version == 1
+        assert man.run.mlflow_model_name == f"forecast_demo-{m}" and man.run.mlflow_model_version == 1
         assert man.seed == 0 and set(man.contracts) == {"business", "data", "experiment"}
     # the M5 model is still candidate.v1, with no backend record and no pipeline provenance
     v1 = flow.doc["v1"]
@@ -794,7 +796,7 @@ def test_the_frozen_booster_candidates_record_the_backend_and_its_version(flow: 
     assert v1["has_backend"] is False and v1["has_pipeline"] is False
     assert "xgboost" not in v1["packages"] and "lightgbm" not in v1["packages"]
     assert flow.doc["registered_models"] == sorted(
-        {"forecast-xgboost", "forecast-lightgbm", "forecast-hgb-lag"}
+        {"forecast_demo-xgboost", "forecast_demo-lightgbm", "forecast_demo-hgb-lag"}
     )
 
 
@@ -860,7 +862,7 @@ def test_no_acceptance_data_is_read_and_the_candidates_are_unevaluated(flow: Flo
     # frozen and unevaluated: nothing refers to the candidates (no report, permit, release, prediction)
     for m in BOOSTERS:
         g = d["graph"][m]
-        assert g["kind"] == "candidate" and g["label"].startswith("candidate.v2 forecast/")
+        assert g["kind"] == "candidate" and g["label"].startswith("candidate.v2 forecast_demo/")
         assert g["children"] == []  # no evaluation, permit, release or prediction names this candidate
     stored = set(d["doc_types"])
     assert not stored & {
@@ -898,7 +900,7 @@ def test_the_dev_flow_also_runs_when_the_acceptance_directory_does_not_exist(tmp
 def test_the_booster_code_never_touches_the_acceptance_split_or_an_evaluator() -> None:
     """Static facts about the M03 sources: they do not name the acceptance split, the operator area, a
     protected evaluator or a pickle API (the dynamic evidence is the unreadable directory above)."""
-    pkg = ROOT / "src" / "mlops_factory" / "cases" / "forecast"
+    pkg = ROOT / "src" / "mlops_factory" / "cases" / "forecast_demo"
     for name in ("boosters.py", "models.py", "pipeline.py", "candidate.py", "predictor.py", "evaldata.py"):
         text = (pkg / name).read_text()
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
@@ -963,7 +965,7 @@ def test_a_damaged_swapped_or_pickled_model_file_is_refused_by_verify_and_by_the
     flow: Flow, project_copy: Path, model: str
 ) -> None:
     other = "lightgbm" if model == "xgboost" else "xgboost"
-    donor = project_copy / ".factory" / "work" / "forecast" / "model" / other / f"model{SUFFIX[other]}"
+    donor = project_copy / ".factory" / "work" / "forecast_demo" / "model" / other / f"model{SUFFIX[other]}"
     out = _result(_run(TAMPER, str(project_copy), flow.digest(model), model, str(donor)))
     assert out["intact"]["verify_ok"] is True and out["intact"]["load"] == "loaded"
     assert out["restored"]["verify_ok"] is True and out["restored"]["load"] == "loaded"
@@ -1000,10 +1002,10 @@ def test_a_process_that_imported_torch_first_refuses_a_booster_candidate_explici
 
 IMPORTS = r"""
 import json, sys
-import mlops_factory.cases.forecast as pkg
-import mlops_factory.cases.forecast.models, mlops_factory.cases.forecast.boosters
-import mlops_factory.cases.forecast.pipeline, mlops_factory.cases.forecast.candidate
-import mlops_factory.cases.forecast.predictor, mlops_factory.cases.forecast.evaldata
+import mlops_factory.cases.forecast_demo as pkg
+import mlops_factory.cases.forecast_demo.models, mlops_factory.cases.forecast_demo.boosters
+import mlops_factory.cases.forecast_demo.pipeline, mlops_factory.cases.forecast_demo.candidate
+import mlops_factory.cases.forecast_demo.predictor, mlops_factory.cases.forecast_demo.evaldata
 before = [m for m in ("xgboost", "lightgbm", "torch", "mlops_factory.tabular") if m in sys.modules]
 import torch  # still usable: nothing in the forecast package imported a booster
 x = torch.nn.Conv2d(1, 2, 3)(torch.zeros(1, 1, 8, 8))
@@ -1027,12 +1029,12 @@ from pathlib import Path
 import yaml
 root = Path(sys.argv[1])
 os.environ.update({"FACTORY_PROJECT_ROOT": str(root), "FACTORY_PROFILE": "lite", "OMP_NUM_THREADS": "1"})
-from mlops_factory.testing import forecast as tf
+from mlops_factory.testing import forecast_demo as tf
 from mlops_factory.lineage.freeze import FreezeRefused
-from mlops_factory.cases.forecast.candidate import freeze_candidate
+from mlops_factory.cases.forecast_demo.candidate import freeze_candidate
 
 store = tf.local_store(root)
-params_file = root / "pipelines" / "forecast" / "params.yaml"
+params_file = root / "pipelines" / "forecast_demo" / "params.yaml"
 original = params_file.read_text()
 
 
@@ -1109,7 +1111,7 @@ root = Path(sys.argv[1])
 os.environ.update({"FACTORY_PROJECT_ROOT": str(root), "FACTORY_PROFILE": "lite", "OMP_NUM_THREADS": "1"})
 os.chdir(root)
 from mlops_factory.pipelines import stage
-rc = stage.main([sys.argv[2], "--case", "forecast"])
+rc = stage.main([sys.argv[2], "--case", "forecast_demo"])
 mods = [getattr(m, "__file__", None) for n, m in list(sys.modules.items()) if n.startswith("mlops_factory")]
 print("RESULT " + json.dumps({"rc": rc, "files": sorted(f for f in mods if f), "torch": "torch" in sys.modules,
                               "boosters": all(m in sys.modules for m in ("xgboost", "lightgbm"))}))
@@ -1118,7 +1120,7 @@ print("RESULT " + json.dumps({"rc": rc, "files": sorted(f for f in mods if f), "
 PREPARE = r"""
 import os, sys
 from pathlib import Path
-from mlops_factory.testing import forecast as tf
+from mlops_factory.testing import forecast_demo as tf
 root = tf.make_project(Path(sys.argv[1]), boosters=True)
 tf.stage_inputs(root)
 print("RESULT {}")
@@ -1130,12 +1132,12 @@ def test_every_module_a_booster_stage_process_loads_is_a_declared_dependency(tmp
     dependency, generic stage code, or declared as computing no stored value) run WITH the boosters enabled:
     the train and predict_dev stage processes train, save, load and predict with xgboost and lightgbm, so the
     `tabular` package and what it imports are loaded too. Fresh `python -I` processes, one after the other."""
-    from mlops_factory.cases.forecast import NOT_VALUE_CODE, STAGE_DEPS
-    from mlops_factory.cases.forecast import pipeline as fp
+    from mlops_factory.cases.forecast_demo import NOT_VALUE_CODE, STAGE_DEPS
+    from mlops_factory.cases.forecast_demo import pipeline as fp
 
     _result(_run(PREPARE, str(tmp_path)))
     root = tmp_path / "proj"
-    params = (root / "pipelines" / "forecast" / "params.yaml").read_text()
+    params = (root / "pipelines" / "forecast_demo" / "params.yaml").read_text()
     assert "xgboost:" in params and "lightgbm:" in params  # boosters=True: both sections are in the project
     for name in ("train", "predict_dev"):
         out = _result(_run(AUDIT, str(root), name))
@@ -1145,7 +1147,7 @@ def test_every_module_a_booster_stage_process_loads_is_a_declared_dependency(tmp
         assert loaded - allowed == set(), (name, sorted(loaded - allowed))
         # the booster code really ran in this process: its modules are among the loaded ones
         assert {
-            "src/mlops_factory/cases/forecast/boosters.py",
+            "src/mlops_factory/cases/forecast_demo/boosters.py",
             "src/mlops_factory/tabular/train.py",
             "src/mlops_factory/tabular/io.py",
         } <= loaded
@@ -1177,7 +1179,7 @@ def test_a_booster_candidate_from_a_temporal_run_carries_the_workflow_provenance
     assert run["ran"] == ["validate", "split", "features", "train", "predict_dev"]
     assert temporal_flow["train_dirs"] == sorted(STAGE_MODELS)  # the stage trained all four models
     assert prov["engine"] == "temporal" and prov["workflow_id"] == run["workflow_id"]
-    assert run["workflow_id"].startswith("pipeline-forecast-")
+    assert run["workflow_id"].startswith("pipeline-forecast_demo-")
     assert sorted(prov["stage_cache_keys"]) == ["features", "predict_dev", "split", "train", "validate"]
     assert all(k.startswith("sha256:") for k in prov["stage_cache_keys"].values())
     assert prov["code_digest"].startswith("sha256:")
@@ -1208,7 +1210,7 @@ import json, sys
 sys.path.insert(0, sys.argv[1])
 import sklearn.ensemble
 from threadpoolctl import threadpool_info
-from mlops_factory.cases.forecast import hgb
+from mlops_factory.cases.forecast_demo import hgb
 
 def openmp():
     return sorted(i["num_threads"] for i in threadpool_info() if i["user_api"] == "openmp")
@@ -1245,7 +1247,7 @@ def test_the_hgb_limit_covers_an_openmp_runtime_loaded_after_its_first_use() -> 
         env=env,
         check=False,
     )
-    from mlops_factory.cases.forecast.hgb import N_THREADS
+    from mlops_factory.cases.forecast_demo.hgb import N_THREADS
 
     out = _result(proc)
     if "missing" in out:  # the pytest process may not even look for them (tests/conftest.py tripwire)

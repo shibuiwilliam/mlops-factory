@@ -102,10 +102,10 @@ def plant(root: Path) -> FactoryPaths:
 
     # data bodies, the operator area and a run log
     write(".factory/data/raw/ai4i2020/ai4i2020.csv", f"id,text\n1,{BODY_SECRET}\n")
-    write(".factory/data/splits/anomaly/train.csv", BODY_SECRET)
-    secret_file = write(".factory/operator/acceptance/anomaly/acceptance.csv", OPERATOR_SECRET)
+    write(".factory/data/splits/anomaly_demo/train.csv", BODY_SECRET)
+    secret_file = write(".factory/operator/acceptance/anomaly_demo/acceptance.csv", OPERATOR_SECRET)
     operator_manifest = write(
-        ".factory/operator/acceptance/anomaly/pending.manifest.json",
+        ".factory/operator/acceptance/anomaly_demo/pending.manifest.json",
         json.dumps(
             {
                 "schema_version": "factory.manifest.data/v1",
@@ -351,7 +351,7 @@ def test_s1_the_answers_really_read_the_planted_records(client: TestClient) -> N
     present = [c for c in cards["slots"] if c["card_state"] == "present"]
     assert len(present) == 4 and len(cards["local_cards"]) == 2
     refused = {(c["case"], c["problem"]) for c in cards["slots"] if c["card_state"] == "refused"}
-    assert refused == {("vision", "symlink_in_path"), ("nlp", "linked_file")}
+    assert refused == {("vision_demo", "symlink_in_path"), ("nlp_demo", "linked_file")}
     assert any(c["candidate"] is None and c["candidate_line"] in ("none", "one", "several") for c in present)
     assert sum(c["other_heading_count"] or 0 for c in present) > 0
     assert cards["local_stores"][0]["unrecognised_count"] == 1
@@ -362,7 +362,7 @@ def test_s1_the_answers_really_read_the_planted_records(client: TestClient) -> N
     step = next(
         r
         for r in runs["items"]
-        if (r["run_kind"], r["case"], r["profile"]) == ("case_run", "anomaly", "lite")
+        if (r["run_kind"], r["case"], r["profile"]) == ("case_run", "anomaly_demo", "lite")
     )["steps"][0]
     assert step["step_state"] == "done"
     assert set(step["invalid_fields"]) == {
@@ -393,13 +393,13 @@ def test_s1_a_linked_directory_down_to_the_operator_area_shows_nothing_of_it(tmp
     paths = plant(tmp_path.resolve() / "p")
     manifests = paths.data / "manifests"
     manifests.rename(tmp_path / "old")
-    manifests.symlink_to(paths.operator / "acceptance" / "anomaly")
+    manifests.symlink_to(paths.operator / "acceptance" / "anomaly_demo")
     cards = paths.root / "docs" / "user" / "cards" / "data"
     cards.rename(tmp_path / "cards")
-    cards.symlink_to(paths.operator / "acceptance" / "anomaly")
-    local = paths.reports / "model-cards" / "anomaly"
+    cards.symlink_to(paths.operator / "acceptance" / "anomaly_demo")
+    local = paths.reports / "model-cards" / "anomaly_demo"
     local.rename(tmp_path / "local")
-    local.symlink_to(paths.operator / "acceptance" / "anomaly")
+    local.symlink_to(paths.operator / "acceptance" / "anomaly_demo")
     app = create_app(paths.root, port=PORT, default_static=False)
     try:
         with TestClient(app, base_url=BASE, raise_server_exceptions=False) as c:

@@ -13,7 +13,7 @@ case's own (agent-editable) pipeline code:
 - labels: the data contract's label column (`== positive_value`), decoded only after all predictions
   have been collected, and aligned to the prediction rows by row id on the trusted side;
 - slices: the evaluation contract's `<feature> == '<value>'` definitions, parsed strictly (the same
-  rule as `cases/anomaly/evaldata.py`; never evaluated as code), computed from the input columns;
+  rule as `cases/anomaly_demo/evaldata.py`; never evaluated as code), computed from the input columns;
 - outputs: every batch is copied into plain builtin values as soon as `predict` returns
   (`plain_outputs`: exactly `dict` records, base-class copies of numbers, strings and lists), so a
   candidate cannot change an output after returning it; every record must then match the
@@ -313,7 +313,7 @@ def _frozen_number(manifest: CandidateManifest, key: str) -> float:
 
 
 class AnomalyAdapter:
-    case = "anomaly"
+    case = "anomaly_demo"
     kind: TaskKind = "binary"
     prediction_column = "score"
     shared_params: tuple[tuple[str, str], ...] = ()  # each model's own frozen cut (ADR-0022)

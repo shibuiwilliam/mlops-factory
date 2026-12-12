@@ -30,7 +30,7 @@ from .frames import ROW_ID, Frame
 from .summaries import nlp_frame, vocabulary
 from .world import CaseWorld, Scorer, label_rule, timeless_scenario
 
-CASE = "nlp"
+CASE = "nlp_demo"
 VOCAB_SHARE = 0.6
 LANGUAGE_SHARE = 0.5
 SPACING = timedelta(minutes=1)
@@ -48,7 +48,7 @@ def _split(paths: FactoryPaths, name: str) -> pd.DataFrame:
 def _frame(
     texts: Sequence[str], labels: np.ndarray, scorer: Scorer, vocab: frozenset[str], ids: list[str] | None
 ) -> Frame:
-    from mlops_factory.cases.nlp.builder import build_requests
+    from mlops_factory.cases.nlp_demo.builder import build_requests
 
     records = build_requests(pd.DataFrame({"text": list(texts)}))
     outputs = scorer(records)

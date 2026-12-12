@@ -1,7 +1,7 @@
 """U05: vision adapter — strict PNG input, the lite subset, three models, dev report, determinism,
 pipeline/MLflow evidence, frozen candidates, online/batch agreement and the smoke check.
 
-Every project is a temporary copy built by `mlops_factory.testing.vision`: synthetic look-alike
+Every project is a temporary copy built by `mlops_factory.testing.vision_demo`: synthetic look-alike
 images (`testing.fixtures.vision`) and a seeded random *stand-in* of the timm MobileNetV3 backbone
 (same architecture and file format, never downloaded). These are structure and behaviour checks,
 never performance evidence. One trained-and-frozen template is built per test session (shared by
@@ -36,7 +36,7 @@ import yaml
 
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_file, digest_json
 from mlops_factory.cases import case_module
-from mlops_factory.cases.vision import (
+from mlops_factory.cases.vision_demo import (
     BACKBONE_ARCH,
     BACKBONE_ASSET,
     MODELS,
@@ -46,14 +46,14 @@ from mlops_factory.cases.vision import (
     linear,
     transfer,
 )
-from mlops_factory.cases.vision import data as vd
-from mlops_factory.cases.vision import pipeline as vp
-from mlops_factory.cases.vision import png as vpng
-from mlops_factory.cases.vision import preprocess as pp
-from mlops_factory.cases.vision.artifacts import array_digest, read_safetensors
-from mlops_factory.cases.vision.builder import FIELD, batch_table, request_records
-from mlops_factory.cases.vision.candidate import freeze_candidate, load_frozen
-from mlops_factory.cases.vision.predictor import VisionPredictor, load
+from mlops_factory.cases.vision_demo import data as vd
+from mlops_factory.cases.vision_demo import pipeline as vp
+from mlops_factory.cases.vision_demo import png as vpng
+from mlops_factory.cases.vision_demo import preprocess as pp
+from mlops_factory.cases.vision_demo.artifacts import array_digest, read_safetensors
+from mlops_factory.cases.vision_demo.builder import FIELD, batch_table, request_records
+from mlops_factory.cases.vision_demo.candidate import freeze_candidate, load_frozen
+from mlops_factory.cases.vision_demo.predictor import VisionPredictor, load
 from mlops_factory.contracts.manifests import CandidateManifest, DataManifest
 from mlops_factory.interfaces.cases import (
     MAX_BATCH,
@@ -69,13 +69,13 @@ from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines.runner import run
 from mlops_factory.testing import fixtures
-from mlops_factory.testing import vision as vt
+from mlops_factory.testing import vision_demo as vt
 from mlops_factory.testing.pipeline_spec import stage_deps
 from mlops_factory.tracking.mlflow_adapter import TAG_BASELINE, TAG_TRIAL, MlflowTracking
 
 ROOT = Path(__file__).resolve().parents[2]
-CASE = "vision"
-PKG = "src/mlops_factory/cases/vision"
+CASE = "vision_demo"
+PKG = "src/mlops_factory/cases/vision_demo"
 SCORES = [f"score_{k}" for k in range(10)]
 MARKER = "ZZMARKER7"  # an invalid request value that must never appear in logs or records
 
@@ -569,7 +569,7 @@ def test_lite_subset_is_class_stratified_and_imbalance_is_reported(
     tr = trained.train
     keep = np.ones(len(tr), dtype=bool)
     keep[np.flatnonzero(tr.labels == 3)[7:]] = False  # class 3 keeps 7 of 27 images
-    from mlops_factory.cases.vision.artifacts import npz_bytes
+    from mlops_factory.cases.vision_demo.artifacts import npz_bytes
 
     f = work / "features" / "train.npz"
     f.write_bytes(
@@ -815,7 +815,7 @@ def test_dev_report_has_per_class_metrics_and_confusion_matrix(trained: Trained,
     tr = trained.train
     ids = tr.row_ids.copy()
     ids[0] = "test-17"
-    from mlops_factory.cases.vision.artifacts import npz_bytes
+    from mlops_factory.cases.vision_demo.artifacts import npz_bytes
 
     (work / "features" / "train.npz").write_bytes(
         npz_bytes({"images": tr.images, "labels": tr.labels, "row_ids": ids})
@@ -830,7 +830,7 @@ def test_dev_report_has_per_class_metrics_and_confusion_matrix(trained: Trained,
 _SUBPROCESS = """
 import json, sys
 from pathlib import Path
-from mlops_factory.cases.vision.candidate import load_frozen
+from mlops_factory.cases.vision_demo.candidate import load_frozen
 from mlops_factory.paths import FactoryPaths
 paths = FactoryPaths(Path(sys.argv[1]))
 req = json.loads(Path(sys.argv[2]).read_text())
@@ -930,7 +930,7 @@ def test_pipeline_trains_baseline_and_comparisons_with_mlflow_evidence(tmp_path:
         found = store.find_runs(TAG_TRIAL, doc["trial_key"])
         assert [r.run_id for r in found] == [doc["mlflow_run_id"]]
         r = runs[model] = found[0]
-        assert r.status == "FINISHED" and r.experiment == "vision"
+        assert r.status == "FINISHED" and r.experiment == "vision_demo"
         assert r.tags[TAG_BASELINE] == ("true" if model == "baseline" else "false")
         assert r.params["model_id"] == model_id and r.params["device"] == "cpu"
         assert r.params["subset.rows_digest"] == runs["baseline"].params["subset.rows_digest"]
@@ -976,7 +976,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(trained: Trained, tmp
         assert man.input_schema == digest_json(input_schema(CASE))
         assert man.output_schema == digest_json(output_schema(CASE))
         mv = trained.store.get_model_version(
-            f"vision-{MODELS[model]}", int(man.run.mlflow_model_version or 0)
+            f"vision_demo-{MODELS[model]}", int(man.run.mlflow_model_version or 0)
         )
         assert mv.run_id == man.run.mlflow_run_id == trained.docs[model]["mlflow_run_id"]
 
@@ -1010,7 +1010,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(trained: Trained, tmp
             resolve_loader(CASE)(broken, man)
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(
-                bundle, CandidateManifest.model_validate({**man.model_dump(), "case": "nlp"})
+                bundle, CandidateManifest.model_validate({**man.model_dump(), "case": "nlp_demo"})
             )
         other = "small-cnn" if model == "baseline" else "linear-pixels"
         with pytest.raises(PredictorLoadError):
@@ -1367,8 +1367,8 @@ def test_scoring_leaves_process_state_unchanged(trained: Trained) -> None:
 
 _IMPORTS = """
 import json, sys
-import mlops_factory.cases.vision.pipeline, mlops_factory.cases.vision.transfer
-import mlops_factory.cases.vision.builder, mlops_factory.lineage.docs, mlops_factory.contracts.manifests
+import mlops_factory.cases.vision_demo.pipeline, mlops_factory.cases.vision_demo.transfer
+import mlops_factory.cases.vision_demo.builder, mlops_factory.lineage.docs, mlops_factory.contracts.manifests
 import mlops_factory.contracts.contracts, mlops_factory.contracts.registry
 print(json.dumps(sorted(m.__file__ for k, m in sys.modules.items() if k.startswith("mlops_factory"))))
 """
@@ -1377,6 +1377,7 @@ _NOT_SHAPING = {
     "src/mlops_factory/__init__.py",
     "src/mlops_factory/_psutil_compat.py",  # psutil SystemError as AccessDenied (H02-R2)
     "src/mlops_factory/cases/__init__.py",
+    "src/mlops_factory/caseids.py",
     "src/mlops_factory/contracts/__init__.py",
     "src/mlops_factory/evaluation/__init__.py",
     "src/mlops_factory/interfaces/__init__.py",

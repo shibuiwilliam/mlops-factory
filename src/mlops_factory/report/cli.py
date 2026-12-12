@@ -134,7 +134,7 @@ def case_cmd(
 
 @report_app.command("replay")
 def replay_cmd(
-    case: Annotated[str, typer.Option("--case")] = "anomaly",
+    case: Annotated[str, typer.Option("--case")] = "anomaly_demo",
     profile: Annotated[str, typer.Option("--profile")] = "lite",
     demo: Annotated[bool, typer.Option("--demo", help="also re-run the demo path")] = False,
 ) -> None:
@@ -165,7 +165,7 @@ def render_cmd(
     isolation: Annotated[Path | None, typer.Option("--isolation", help="Q02 JSON evidence")] = None,
 ) -> None:
     """Write the final verification report. Refuses without every mandatory limit; no evidence = 未実施."""
-    from mlops_factory.contracts.base import CASES
+    from mlops_factory.caseids import ACTIVE_CASES as CASES
     from mlops_factory.control.budget import Budget
     from mlops_factory.control.ledger import Ledger
     from mlops_factory.report import claude_spend

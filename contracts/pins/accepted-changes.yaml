@@ -9,59 +9,410 @@ decisions:
   m17: "the user's decision of 2026-12-05: M17 protected-path changes approved as new versions; invalidation of every stage cache accepted"
   m20: "the user's decision of 2026-12-11/12 (ADR-0086): the evaluator identifies a renamed built-in case's holdout by its old name, so the count of used candidates and the cap of 10 carry over; a holdout is re-pinned to the new evaluator by a person (`factory evaluation refreeze`) after an independent recomputation matched; criteria values, caps and thresholds unchanged"
   m20_contracts: "the user's decision of 2026-12-12 (ADR-0086, V15): the contract versions that take the <case>_demo ids are added as new files, schemas and models next to v1 (contracts/cases/<case>_demo, contracts/schemas/v1/contract.*.v2|v3|v4.schema.json); the v1 files, criteria values, caps, thresholds, budgets and the M5 evidence are unchanged; contracts/registry.py is value code of the forecast and nlp stages and of the anomaly acceptance sandbox, so their stage cache keys, pipeline code digests and the sandbox code snapshot change with it (the same kind of invalidation as m17); the autonomy files of the _demo ids copy the old decisions and grants and are not a new decision and must be re-confirmed by a person (same scope as before, not widened)"
+  m20_switch: "the requester's decision of 2026-12-12 (ADR-0086, V16): the six built-in cases are renamed to <case>_demo inside the code (the packages cases/<case>_demo, the pipelines pipelines/<case>_demo, the case tables, the record case type (the v1 record models CandidateManifest/V2, ReleaseManifest, TrialSpec and PredictionEvent now accept the _demo ids while their pinned v1 JSON schemas still list only the six old ids), the workflow id grammar); a renamed file whose bytes did not change needs no entry here (the guards compare it with its predecessor); the entries below are the files whose bytes changed (imports and ids of the cases), so the stage cache keys, the pipeline code digests, the evaluator digest and the sandbox code snapshot change with them (the same kind of invalidation as m17 and m20_contracts); the criteria values, caps, thresholds, budgets, the v1 contract and schema files and the M5 evidence are unchanged; candidates frozen and holdouts pinned under the old ids are not usable and are re-frozen and re-pinned by a person"
 changes:
-  - path: src/mlops_factory/contracts/base.py
-    sha256: "96e1dde2a0d65495ce389d64a5ee8367411520d203fe84242a0946e399687a89"
-    task: V08
-    decision: m17
-    what: "the open case id of candidate.v3 and its reserved names"
-  - path: src/mlops_factory/contracts/manifests.py
-    sha256: "134aa8952ec2c83a2d90d54787ff868f58490db8bca45ecc8b3ed478623ea596"
-    task: V08
-    decision: m17
-    what: "candidate.v3 (device, execution target, plugin refs)"
-  - path: src/mlops_factory/contracts/registry.py
-    sha256: "fe3dba47829738ff70512f9eb369b094a7c0f63d2ba5381a6d775abecbe4d1d9"
-    task: V15
-    decision: m20_contracts
-    what: "reading candidate v1, v2 and v3 (V08); LAZY_MODELS names the seven contract versions that take the <case>_demo ids (business, data, evaluation, deployment, autonomy v2; experiment v3 and v4), whose models live in contracts/demo_contracts.py and are imported on first use; nothing else changed"
   - path: src/mlops_factory/cases/__init__.py
-    sha256: "0f835f68f2e69a7a2e6c7cd2524b0682946c22f4828064a2bf0d5a826f20ef22"
-    task: V10
-    decision: m17
-    what: "the case adapter lookup reads the case registry (descriptors); a plugin case is refused in-process"
-  - path: src/mlops_factory/cases/nlp/evaldata.py
-    sha256: "0273c39c9790ac5251a792dd8870f8afadf6d75168d2d288098c28befb73e14c"
-    task: V11
-    decision: m17
-    what: "comments in English (K15's pinned file, as part of the new evaluator version); code unchanged"
+    sha256: "79f28f6398ebdb90a3a65088a112d305698e323060e80ee16e7776aba5ce9642"
+    task: V16
+    decision: m20_switch
+    what: "the case adapter lookup reads the case registry (descriptors); a plugin case is refused in-process | V16: the case package/ids renamed to <case>_demo (ADR-0086); no other change"
+  - path: src/mlops_factory/cases/anomaly_demo/__init__.py
+    sha256: "869ba1887391f354d7601f7080acb4c8ed67cca12722cbcdcc592c2f4257cffc"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/anomaly_demo/baseline.py
+    sha256: "a634641252e425b62b2a06a6ab4761973ff13fd0c338c7875f8e36d7ebe08ab1"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/anomaly_demo/candidate.py
+    sha256: "dc20848da1baab31d61ea1433fd4620835fe2ce1eb9aba6a307dffd4a5257c91"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/anomaly_demo/evaldata.py
+    sha256: "81a7e8b336a0e937ed2e31d46a36bceedc4743274b397d5a39fe47688c7ee38b"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/anomaly_demo/features.py
+    sha256: "8cd05cb37e14dcc491c4e3fc4ef5c23948c70ad53979b406544dcd21949153ba"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/anomaly_demo/iforest.py
+    sha256: "919776991e65f45fbd271d6c6806ce9e1a87229e924b6310d0813bdd002d6900"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/anomaly_demo/models.py
+    sha256: "248b3d22cf0b43f97dadf11e8849d278321d5dbd12abf9cf5a61744e9a696bc0"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/anomaly_demo/pipeline.py
+    sha256: "04e42573f0ba5de48976c43a54f02c48852b969a9c85a304d664eeba7ec9b04c"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/anomaly_demo/predictor.py
+    sha256: "14dbc4589815a272ae4f8343cc8ada5dbd0bdf66592cac3fd76c7cfb49b5f072"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/anomaly_demo/threshold.py
+    sha256: "bec73e5d1df430a88363d3016f839e11ad97d716557c8d69bda4f7e878a35eb8"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/__init__.py
+    sha256: "876dc5555323490d54ddb27d90f2d4cb7e977d4d4b890a403f69a589fae49ebf"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): case ids renamed to <case>_demo; the stage code classification NOT_VALUE_CODE also lists `caseids.py` and `contracts/demo_contracts.py` (they are not value code of the stage; listing them as value code broke the documented-extras equivalence); nothing else changed"
+  - path: src/mlops_factory/cases/forecast_demo/boosters.py
+    sha256: "b4a16a9d49b4409924657442512797c284333da390aef14c46b9a8b2cbf78a5a"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/builder.py
+    sha256: "b6b1f9753726923237d17b3cb558f28f1e49fc7c556f03cba85f011927d60ee9"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/candidate.py
+    sha256: "bc7d9ebc4da29a618ce94a14284dc328a68f114719ab53ca4eebb4a73aeb05ca"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/evaldata.py
+    sha256: "da8a905e3ba439c154ce8fa7c5f73fb79511b80d5ff3eb13d18c3458cb7495fc"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/features.py
+    sha256: "81a925e76c321d70cb101dcffb6e058c40622a0bbf4dfe3aa49bf3d9ce5612cb"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/hgb.py
+    sha256: "aae9045e096c6c19c402c0f2fd588daccbaf309921b467365ab50608a92df563"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/models.py
+    sha256: "d6db6014490c540c60a791315f5bf83c21ea86aa599b924db3b1ceeb26122c59"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/naive.py
+    sha256: "dbb5e6bb4a64ff4bd50111b6fc3906f8760bb6aadb89520aefcb375002c79b1b"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/pipeline.py
+    sha256: "a1cdac661a6fb2b6d677d595bc2fcec4fe2a479c159dd9dda860f4b05d36a91a"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/predictor.py
+    sha256: "f9f30716ba3f72fb69a0fea819cfae25c56869fc5805514e45ac48b27237c126"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/forecast_demo/report.py
+    sha256: "fcf3378e6d0a039640a7d7798412bb3e5344cd502452f2384e6143e8bf708aee"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/__init__.py
+    sha256: "6a2bb53f1c28503fe12171fead7a069c38b2ccdad9cdc5d8511c70be8d5357a3"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/artifacts.py
+    sha256: "fa40ca1ebf2cb902bbad0e4531826a39c616928de5ec747b8f9b5c7fa8e07bbf"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/candidate.py
+    sha256: "72c57c2005841aee4695464b88b5f2ae370aef61410a6aec11690ee34383dc69"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/evaldata.py
+    sha256: "295fea5a1b23ba342330ab5487f4a39afe0ebe19eb9bb07828fa09d6f2ec3532"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/features.py
+    sha256: "393855d938f480ddb7a91100e087d04d2af457c989387e7c478599966ce946df"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/models.py
+    sha256: "ee45754c2232966d56615434b9b9ad70b45ff4256d2fe33fef7174936d18c2c5"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/pipeline.py
+    sha256: "fc5f9a28c9f401a3ac28402af676b7437964d32feaee7fcae355787296501404"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/predictor.py
+    sha256: "dfbb23b19a1f118d7940ac14ae022db7c20e4233dd48696e6060630bfccaa9c4"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/requests.py
+    sha256: "42b560dcadc97d16170d1341918352102f4008be2cd225a84d23b165cd14480f"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/fraud_demo/threshold.py
+    sha256: "a748568f4ab0df5cb6986ca8e2edae82dfcb95d12d43a697d9441d2c87630ee7"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/__init__.py
+    sha256: "1dc6b91a4bd3ca7581ec2b606581d6c66cb1692ec23b519fcef088493cd8b257"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): case ids renamed to <case>_demo; the stage code classification NOT_VALUE_CODE also lists `caseids.py` and `contracts/demo_contracts.py` (they are not value code of the stage; listing them as value code broke the documented-extras equivalence); nothing else changed"
+  - path: src/mlops_factory/cases/nlp_demo/builder.py
+    sha256: "807803773d0f0fd1c43064357089c91b6ee4713f4d0f2f980e4c6761f842ae17"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/candidate.py
+    sha256: "cc88d0d3d6eb8a194fb81276f8bf576e1bde05109d4a4ad1bbceb239727a50e7"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/encoder.py
+    sha256: "49cd6b584be4e5220656c95811cc2dafd6b882d194f8378bfa7370f140593141"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/evaldata.py
+    sha256: "b2936fd6251123790415f4858f43bc2d3790194d3a3f4c4c8f0b4e222c555500"
+    task: V16
+    decision: m20_switch
+    what: "comments in English (K15's pinned file, as part of the new evaluator version); code unchanged | V16: the case package/ids renamed to <case>_demo (ADR-0086); no other change"
+  - path: src/mlops_factory/cases/nlp_demo/minilm.py
+    sha256: "0f6adcda2630677b24bd073691fa10292a7356f1f144eb5609a1ce1e7ea1657a"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/models.py
+    sha256: "8556a72ea54364b23ce879dd199e91dd18bdcad38bdbf2c644118e08e3a44451"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/pipeline.py
+    sha256: "fe6b8fd93231132ed5c2369b43ce98af13e49078d3921dd03b8a66212658aa1d"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/predictor.py
+    sha256: "f3d5b78809f8222614f702ac0dfa6891ddd6473f49ab1665b2f4d8aeafee0ca9"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/text.py
+    sha256: "fe238b32157f89bbe8d8d56ef97e43c1a227e4bd29e47cea0c10d47e8692afe9"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/tfidf.py
+    sha256: "29add74e9a43da3d1a32cdd701e5fa367958d88e40c4cebed4b770b6353d91b0"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/nlp_demo/threshold.py
+    sha256: "445a60dcf475e4e099279182a12292671671b4eb5f309fdc8a32435b9e759951"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): case ids renamed to <case>_demo; the regex that reads the cap from the autonomy decision text accepts both `pipelines/nlp/` and `pipelines/nlp_demo/` (the _demo autonomy copy still says the old path); the cap value and the rule are unchanged"
+  - path: src/mlops_factory/cases/recommendation_demo/__init__.py
+    sha256: "08010efb7724d066b3db58df549feac16a79b044447226ef1414a31b1536d5ad"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/recommendation_demo/candidate.py
+    sha256: "d7dfddc282a687d403a25f6fd2b20878e28d14967e0b2ea6036f5473ba5b23db"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/recommendation_demo/data.py
+    sha256: "42629420d109853b9e79ebdc93247b5c4324eb58845709246f3518181dd02f9f"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/recommendation_demo/evaldata.py
+    sha256: "2bb42042bc8908de8b554b4dd1afa1aa3712debfd142718041235ae5d371ab53"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/recommendation_demo/models.py
+    sha256: "26cdb8acc35926dfda0f718da8789061eef9e69f3e133d3e8fe234b622319e19"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/recommendation_demo/pipeline.py
+    sha256: "9f6d4c5c5193e84e1ffee845a1d018e948755a37ac3facd40cf61c741fb9fc25"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/recommendation_demo/predictor.py
+    sha256: "fbfb606f7ca8acfb1dba51732c5d4f4d8a74abc1962478642b5cd0765d1fa1c1"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/__init__.py
+    sha256: "a3960fffb40d81618252912fd690bf07ab493fa077f8a8ce44df60da64af11a2"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/builder.py
+    sha256: "b01a7870b522ecd85f3e12afaeca3d602a2f6e3839572de23da56d1cf470efe9"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/candidate.py
+    sha256: "f70994e5246e4099aa50c322af54594dbf1db175f71e017d099cf543ef9decd1"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/cnn.py
+    sha256: "711a061af741dbc99a6a62d2dc193b6d664262c832e97b98fcfa3a870f18b7cc"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/data.py
+    sha256: "73531a4aa5db3276e34ad9222ac774f023045c81ebd7f7fe2c7c15968628f798"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/devmetrics.py
+    sha256: "7c09716f8bb1f9a3e0d17d9b0542090083c5cdd27243e55b90f3d4eb25113f6a"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/evaldata.py
+    sha256: "3a8a015351ef50fa8fb7ed7163f67df8d469c4c76295c3fdf1fcc566d2b23413"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/linear.py
+    sha256: "e5084f2f2561dd659e1191c023798b43dbb19c2a37de8deea6893372deff04ee"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/models.py
+    sha256: "5d6420ffa155a353c902440732de0c5687e0d5ad7bec17087a332d474d638b24"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/pipeline.py
+    sha256: "a37cd788bf5c81cb7f4755768efebd2050151f62bb4498407dcf6d6d3815fe3e"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/predictor.py
+    sha256: "c296f9dcb83a4b58768f3dceba37e375f9cfaac6bdfbaffe9cc03dab08b6ae16"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/preprocess.py
+    sha256: "ad99f2d261eee56b7759d19734be91a0ce5620791aee6b289a8d175ace6234c7"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/runtime.py
+    sha256: "22ac85b5d1f607e9ce188c284ab579a96783a05aa5dc1ecdf3e98a1d01694218"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/cases/vision_demo/transfer.py
+    sha256: "39b6517c69fcb969f450c53eacd17275a11f4ac980b99d2aa516b3f04aa21ece"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): case ids renamed to <case>_demo; the backbone manifest check accepts a manifest written with the old case id `vision` as well as `vision_demo`; nothing else changed"
+  - path: src/mlops_factory/contracts/base.py
+    sha256: "95ac4b9c35fba210e97a0aec2354a54a121731bbb48b864c33b2da4fa21c7394"
+    task: V16
+    decision: m20_switch
+    what: "the open case id of candidate.v3 and its reserved names | V16: the case package/ids renamed to <case>_demo (ADR-0086); no other change"
+  - path: src/mlops_factory/contracts/manifests.py
+    sha256: "bb4eada12293e469948e0d09f009435ae1455abb099504162483c95e680cfc9d"
+    task: V16
+    decision: m20_switch
+    what: "candidate.v3 (device, execution target, plugin refs) | V16: the case package/ids renamed to <case>_demo (ADR-0086); no other change"
+  - path: src/mlops_factory/contracts/registry.py
+    sha256: "576009991e86ea83a4ba93146757212bf051e614a5e6a343cced5141a112786f"
+    task: V16
+    decision: m20_switch
+    what: "reading candidate v1, v2 and v3 (V08); LAZY_MODELS names the seven contract versions that take the <case>_demo ids (business, data, evaluation, deployment, autonomy v2; experiment v3 and v4), whose models live in contracts/demo_contracts.py and are imported on first use; nothing else changed | V16: the case package/ids renamed to <case>_demo (ADR-0086); no other change"
+  - path: src/mlops_factory/data/cases.py
+    sha256: "ea1bd706ae0623d99fd18835a1f2d02067c2c062d1ac9ccb329e0d839aaac466"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
   - path: src/mlops_factory/evaluation/acceptance.py
-    sha256: "8595424cc53383147a8124545340f8858c9f7fe243218646bb20071d54d0a160"
-    task: V11
-    decision: m17
-    what: "evaluator v2: metrics from read-back saved predictions; a v1 pin is refused (re-pin required)"
+    sha256: "c935f6de90a4f3e41f67f87bbdac888d763e48a055c1bb342d6d96c012e79b22"
+    task: V16
+    decision: m20_switch
+    what: "evaluator v2 of V11 (metrics from read-back saved predictions; a v1 pin is refused) | V16 (ADR-0086): a record written under an old case id is refused with EvaluationRefused(case_not_supported) instead of a bare CaseNotSupported, and evidence_problems reports case_not_supported for it instead of silently skipping the holdout and history checks; no criterion, cap or threshold changed"
   - path: src/mlops_factory/evaluation/bundle.py
     sha256: "07cf6040f86eaa4e8c960d99251e160d4d2df5027b659556a2921964ad372709"
     task: V11
     decision: m17
     what: "evaluator bundle v2 without the serving loading path; v1 bundles still verify"
   - path: src/mlops_factory/evaluation/case_adapters.py
-    sha256: "c55ea5b144169984bdd3df2de22e1486922945aa996913ffa518d572555072af"
-    task: V11
-    decision: m17
-    what: "comments in English (K15's pinned file); code unchanged"
-  - path: src/mlops_factory/evaluation/saved.py
-    sha256: "23740097be2d577b0c9fb39d3ee440dd1b2fbb0169683f94253a5fdee86865ee"
-    task: V11
-    decision: m17
-    what: "evaluator v2: storing and reading back saved predictions (new file)"
-  - path: src/mlops_factory/evaluation/recheck.py
-    sha256: "3b8a4cb7bfa0ca7ce78625e76af33923768ecf56ba918e9908f0f3b0c333abee"
-    task: V11
-    decision: m17
-    what: "evaluator v2: independent recomputation of a report from its saved predictions (new file)"
+    sha256: "da900931341d5f6ee7f2fb2f7c675ec7bb9ecf59e10bc59d27a9fdd1558a9a4d"
+    task: V16
+    decision: m20_switch
+    what: "comments in English (K15's pinned file); code unchanged | V16: the case package/ids renamed to <case>_demo (ADR-0086); no other change"
+  - path: src/mlops_factory/evaluation/cases.py
+    sha256: "7b15e829ad0b6f3b28f0a6ec321c6aa50c68ceadb00729c27a70bd24cd9f8970"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/evaluation/gate.py
+    sha256: "6016aad5c66ea080bbf5937e53ee62e26ff369223d4b5033879b81b0a5e5a641"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
   - path: src/mlops_factory/evaluation/intake.py
     sha256: "ef517b2ef715fd02c485867812d554d14a05849b5032eafc337e92efd8f12d4a"
     task: V14
     decision: m20
     what: "evaluator change: holdout_identity computes from caseids.holdout_case(case) (old name for either name; another name is refused as HoldoutCaseRefused, reason case_not_supported); records(cases=...), Intake.refreeze (re-reads the pin and records inside its transaction), HOLDOUT_CASE_RULE; identities of today's names unchanged"
+  - path: src/mlops_factory/evaluation/recheck.py
+    sha256: "3b8a4cb7bfa0ca7ce78625e76af33923768ecf56ba918e9908f0f3b0c333abee"
+    task: V11
+    decision: m17
+    what: "evaluator v2: independent recomputation of a report from its saved predictions (new file)"
+  - path: src/mlops_factory/evaluation/saved.py
+    sha256: "23740097be2d577b0c9fb39d3ee440dd1b2fbb0169683f94253a5fdee86865ee"
+    task: V11
+    decision: m17
+    what: "evaluator v2: storing and reading back saved predictions (new file)"
+  - path: src/mlops_factory/interfaces/cases.py
+    sha256: "9a6daa49ea83f7f46ee53c4543067aec2390c403b2dcd2dc41d1aea31a186173"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"
+  - path: src/mlops_factory/interfaces/evaluation.py
+    sha256: "8bc6b69b8bbab519c1817ce56e7c1d25e66c874f7a368cafebb18d418dbd5154"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): the case-kind table is keyed by the <case>_demo ids and answers to the old name too (caseids.CaseTable); the kinds are unchanged"
+  - path: src/mlops_factory/interfaces/predictor.py
+    sha256: "7c644a56130870ed97601f1c6264ecac10762ed5f9e1a9053cb2693390ac1308"
+    task: V16
+    decision: m20_switch
+    what: "V16 (ADR-0086): imports and case ids of the built-in cases renamed to <case>_demo, `caseids` and the record case type; behaviour unchanged"

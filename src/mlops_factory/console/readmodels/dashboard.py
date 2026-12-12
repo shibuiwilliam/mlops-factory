@@ -29,7 +29,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.obs.dashboard.collect import build
 from mlops_factory.obs.dashboard.model import Dashboard
 from mlops_factory.obs.dashboard.snapshot import PROFILE_FILE

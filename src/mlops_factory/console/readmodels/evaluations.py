@@ -43,7 +43,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from mlops_factory.canonical import loads_strict
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.contracts.contracts import EvaluationContract
 from mlops_factory.contracts.manifests import EvaluationReport, MetricResult
 from mlops_factory.contracts.registry import load_yaml, parse_document

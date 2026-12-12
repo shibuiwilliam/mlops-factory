@@ -19,7 +19,16 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_smoke_anomaly_runs_end_to_end(tmp_path: Path) -> None:
     env = {**os.environ, "FACTORY_PROJECT_ROOT": str(ROOT), "TMPDIR": str(tmp_path)}
     out = subprocess.run(
-        [sys.executable, "-m", "mlops_factory.cli.main", "smoke", "--case", "anomaly", "--profile", "lite"],
+        [
+            sys.executable,
+            "-m",
+            "mlops_factory.cli.main",
+            "smoke",
+            "--case",
+            "anomaly_demo",
+            "--profile",
+            "lite",
+        ],
         cwd=ROOT,
         env=env,
         capture_output=True,
@@ -28,7 +37,7 @@ def test_smoke_anomaly_runs_end_to_end(tmp_path: Path) -> None:
     )
     assert out.returncode == 0, out.stderr[-3000:]
     report = json.loads(out.stdout[out.stdout.index("{") :])
-    assert report["case"] == "anomaly" and "not performance evidence" in report["data"]
+    assert report["case"] == "anomaly_demo" and "not performance evidence" in report["data"]
     assert set(report["models"]) == {"baseline", "iforest"}
     for model in report["models"].values():
         assert model["candidate"].startswith("sha256:") and isinstance(model["model_version"], int)

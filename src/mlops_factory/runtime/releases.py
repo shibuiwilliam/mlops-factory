@@ -32,7 +32,14 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Literal
 
 from mlops_factory.canonical import is_digest, loads_strict
-from mlops_factory.contracts.base import CaseId, Digest, FactoryModel, Identifier, NonNegInt, UtcDateTime
+from mlops_factory.contracts.base import (
+    Digest,
+    FactoryModel,
+    Identifier,
+    NonNegInt,
+    RecordCaseId,
+    UtcDateTime,
+)
 from mlops_factory.control.db import write_tx
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.paths import FactoryPaths
@@ -55,7 +62,7 @@ class ReleaseRefused(ValueError):
 
 class ReleaseRecord(FactoryModel):
     schema_version: Literal["factory.runtime.release/v1"] = "factory.runtime.release/v1"
-    case: CaseId
+    case: RecordCaseId
     release_id: Identifier
     candidate: Digest
     route_generation: NonNegInt = 0

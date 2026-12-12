@@ -274,7 +274,7 @@ def detail_ids(stack: Stack) -> dict[str, tuple[str, str, str]]:
     finally:
         conn.close()
     return {
-        "/api/cases/{case}": ("anomaly", "nowhere", "Nowhere"),
+        "/api/cases/{case}": ("anomaly_demo", "nowhere", "Nowhere"),
         "/api/releases/{release}": (stack.project.release_id, "rel-" + "0" * 64, "rel-1"),
         "/api/permits/{permit}": (stack.project.permits["fresh"], "permit-" + "0" * 16, "permit-xyz"),
         "/api/pipelines/{workflow}": (
@@ -332,7 +332,7 @@ QUERIES: tuple[dict[str, Any], ...] = (
     {"limit": 101},
     {"offset": -1},
     {"zzz": "1"},
-    {"case": "anomaly"},
+    {"case": "anomaly_demo"},
     {"state": "failed"},
     {"case": REQUEST_MARKUP},
 )
@@ -603,7 +603,7 @@ def test_every_detail_route_answers_by_shape_and_by_existence_and_echoes_nothing
         for query in (
             "project=anomaly",
             "model=iforest",
-            "case=anomaly",
+            "case=anomaly_demo",
             "zzz=1",
         ):  # nothing but the id is accepted
             stray = raw(stack.port, "GET", f"{real}?{query}")

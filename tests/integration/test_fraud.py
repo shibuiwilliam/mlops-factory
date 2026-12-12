@@ -2,7 +2,7 @@
 Predictor, online/batch agreement and smoke.
 
 Every project is a temporary copy built from this project's own generator with fixture parameters
-(`mlops_factory.testing.fraud.FIXTURE`; structure checks only, never performance evidence). One
+(`mlops_factory.testing.fraud_demo.FIXTURE`; structure checks only, never performance evidence). One
 trained-and-frozen project is built once per test session and shared read-only by the xdist workers;
 tests that change anything copy it or build their own (replays). The pipeline scenario runs the real
 pipeline workflow (Temporal); the others call the same stage functions in-process and record to a local
@@ -36,15 +36,15 @@ import pytest
 import yaml
 
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_file, digest_json
-from mlops_factory.cases.fraud import MODELS, STAGE_DEPS, models
-from mlops_factory.cases.fraud import features as ft
-from mlops_factory.cases.fraud import pipeline as fp
-from mlops_factory.cases.fraud import threshold as th
-from mlops_factory.cases.fraud.candidate import freeze_candidate, load_frozen
-from mlops_factory.cases.fraud.devmetrics import dev_metrics
-from mlops_factory.cases.fraud.evaldata import dev_inputs
-from mlops_factory.cases.fraud.predictor import FraudPredictor, features_of_records
-from mlops_factory.cases.fraud.requests import Builder
+from mlops_factory.cases.fraud_demo import MODELS, STAGE_DEPS, models
+from mlops_factory.cases.fraud_demo import features as ft
+from mlops_factory.cases.fraud_demo import pipeline as fp
+from mlops_factory.cases.fraud_demo import threshold as th
+from mlops_factory.cases.fraud_demo.candidate import freeze_candidate, load_frozen
+from mlops_factory.cases.fraud_demo.devmetrics import dev_metrics
+from mlops_factory.cases.fraud_demo.evaldata import dev_inputs
+from mlops_factory.cases.fraud_demo.predictor import FraudPredictor, features_of_records
+from mlops_factory.cases.fraud_demo.requests import Builder
 from mlops_factory.contracts.base import Unknown
 from mlops_factory.contracts.contracts import BusinessContract, EvaluationContract
 from mlops_factory.contracts.manifests import CandidateManifest
@@ -66,13 +66,13 @@ from mlops_factory.lineage.freeze import bundle_object_digest, load_candidate, v
 from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines.runner import run
-from mlops_factory.testing import fraud as fraud_project
+from mlops_factory.testing import fraud_demo as fraud_project
 from mlops_factory.testing.pipeline_spec import stage_deps
 from mlops_factory.tracking.mlflow_adapter import TAG_BASELINE, TAG_TRIAL, MlflowTracking
 
 ROOT = Path(__file__).resolve().parents[2]
-CASE = "fraud"
-PKG = "src/mlops_factory/cases/fraud"
+CASE = "fraud_demo"
+PKG = "src/mlops_factory/cases/fraud_demo"
 DAY = pd.Timedelta(days=1)
 WINDOW = pd.Timedelta(days=30)
 REQUEST, RESERVATION = "req-u02-test", "res-u02-test"
@@ -464,7 +464,7 @@ def test_unarrived_labels_are_never_negatives(trained: Trained, tmp_path: Path) 
     assert fit["excluded_no_label_event"] == int(never.sum()) > 0
     after = (~never) & (train["label_available_at"] > cutoff).to_numpy()
     assert fit["excluded_label_after_cutoff"] == int(after.sum()) > 0
-    man = json.loads((trained.paths.data / "manifests" / "fraud-split.manifest.json").read_text())
+    man = json.loads((trained.paths.data / "manifests" / "fraud_demo-split.manifest.json").read_text())
     facts = json.loads(next(n for n in man["notes"] if n.startswith("facts "))[6:])
     assert (
         fit["excluded_no_label_event"] + fit["excluded_label_after_cutoff"]
@@ -900,7 +900,7 @@ def test_pipeline_trains_baseline_and_comparisons_with_mlflow_evidence(tmp_path:
     assert package - set(spec_deps["train"]["deps"]) == {
         f"{PKG}/{m}.py" for m in ("candidate", "predictor", "evaldata")
     }
-    assert ".factory/work/fraud/split.json" in spec_deps["train"]["deps"]  # the label events
+    assert ".factory/work/fraud_demo/split.json" in spec_deps["train"]["deps"]  # the label events
 
     rec = run(root, CASE)
     assert rec["exit_code"] == 0, rec["stderr_tail"]
@@ -915,7 +915,7 @@ def test_pipeline_trains_baseline_and_comparisons_with_mlflow_evidence(tmp_path:
         found = store.find_runs(TAG_TRIAL, doc["trial_key"])
         assert [r.run_id for r in found] == [doc["mlflow_run_id"]]
         r = runs[model_dir] = found[0]
-        assert r.status == "FINISHED" and r.experiment == "fraud"
+        assert r.status == "FINISHED" and r.experiment == "fraud_demo"
         assert r.tags[TAG_BASELINE] == ("true" if model_dir == "baseline" else "false")
         assert r.params["model_id"] == model_id and r.params["family"] == models.FAMILIES[model_id]
         assert r.params["fit_rows"] == str(doc["fit"]["rows"]) and r.params["review_share"] == "0.02"
@@ -970,7 +970,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(trained: Trained, tmp
         file, loader = models.MODEL_FILES[model_id]
         assert art[f"model/{file}"].loader == loader
         assert art[f"model/{file}"].trusted_types == list(models.TRUSTED_TYPES[model_id])
-        mv = trained.store.get_model_version(f"fraud-{model_id}", int(man.run.mlflow_model_version or 0))
+        mv = trained.store.get_model_version(f"fraud_demo-{model_id}", int(man.run.mlflow_model_version or 0))
         assert mv.run_id == man.run.mlflow_run_id == trained.doc(model_dir)["mlflow_run_id"]
 
         pred = resolve_loader(CASE)(bundle, man)  # the loader serving and batch use
@@ -1007,7 +1007,7 @@ def test_frozen_candidate_loads_with_the_interface_schemas(trained: Trained, tmp
         target.write_bytes(bytes(data))
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(broken, man)
-        other = CandidateManifest.model_validate({**man.model_dump(), "case": "anomaly"})
+        other = CandidateManifest.model_validate({**man.model_dump(), "case": "anomaly_demo"})
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(bundle, other)
         moved = CandidateManifest.model_validate(
@@ -1348,7 +1348,16 @@ def test_online_records_and_batch_agree(trained: Trained, tmp_path: Path) -> Non
 def test_smoke_fraud_runs_end_to_end(tmp_path: Path) -> None:
     env = {**os.environ, "FACTORY_PROJECT_ROOT": str(ROOT), "TMPDIR": str(tmp_path)}
     out = subprocess.run(
-        [sys.executable, "-m", "mlops_factory.cli.main", "smoke", "--case", "fraud", "--profile", "lite"],
+        [
+            sys.executable,
+            "-m",
+            "mlops_factory.cli.main",
+            "smoke",
+            "--case",
+            "fraud_demo",
+            "--profile",
+            "lite",
+        ],
         cwd=ROOT,
         env=env,
         capture_output=True,
@@ -1371,7 +1380,7 @@ def test_smoke_fraud_runs_end_to_end(tmp_path: Path) -> None:
 
 def test_params_cannot_record_a_human_decision(trained: Trained, tmp_path: Path) -> None:
     """Review finding 1: statuses are derived from the protected contracts, never copied from params."""
-    from mlops_factory.cases.fraud.candidate import check_decisions
+    from mlops_factory.cases.fraud_demo.candidate import check_decisions
     from mlops_factory.lineage.freeze import FreezeRefused
 
     root = trained.copy(tmp_path)
@@ -1404,7 +1413,7 @@ def test_params_cannot_record_a_human_decision(trained: Trained, tmp_path: Path)
             "status": "decided",
             "decided_by": "local-operator",
             "decided_at": "2026-11-16T00:00:00Z",
-            "value_ref": "pipelines/fraud/params.yaml train.review_share=0.02",
+            "value_ref": "pipelines/fraud_demo/params.yaml train.review_share=0.02",
         }
     )
     (contracts / "autonomy.yaml").write_text(yaml.safe_dump(autonomy, sort_keys=False, allow_unicode=True))
@@ -1598,6 +1607,7 @@ def test_stage_deps_cover_every_imported_module_that_changes_values(tmp_path: Pa
         "src/mlops_factory/__init__.py": "package marker",
         "src/mlops_factory/_psutil_compat.py": "psutil SystemError as AccessDenied (H02-R2)",
         "src/mlops_factory/cases/__init__.py": "entry-point dispatch (case_module)",
+        "src/mlops_factory/caseids.py": "the table of case ids (membership check of case_module)",
         "src/mlops_factory/contracts/__init__.py": "package marker",
         "src/mlops_factory/contracts/base.py": "contract field types (the contract files are dependencies)",
         "src/mlops_factory/contracts/contracts.py": "contract models and validation",
@@ -1618,8 +1628,8 @@ def test_stage_deps_cover_every_imported_module_that_changes_values(tmp_path: Pa
     script = (
         "import sys, json\n"
         "from pathlib import Path\n"
-        "import mlops_factory.pipelines.stage, mlops_factory.cases.fraud.pipeline\n"
-        "import mlops_factory.cases.fraud.requests\n"
+        "import mlops_factory.pipelines.stage, mlops_factory.cases.fraud_demo.pipeline\n"
+        "import mlops_factory.cases.fraud_demo.requests\n"
         "root = Path.cwd().resolve()\n"
         "mods = [m for n, m in list(sys.modules.items()) if n.startswith('mlops_factory')]\n"
         "files = [Path(m.__file__).resolve() for m in mods if getattr(m, '__file__', None)]\n"
@@ -1643,7 +1653,7 @@ def test_stage_deps_cover_every_imported_module_that_changes_values(tmp_path: Pa
     # the code digest (and the trial key) change when shared code the stages use changes
     root = fraud_project.make_project(tmp_path)
     spec_deps = stage_deps(root, CASE)
-    assert {"src/mlops_factory/interfaces/cases.py", "contracts/cases/fraud/autonomy.yaml"} <= set(
+    assert {"src/mlops_factory/interfaces/cases.py", "contracts/cases/fraud_demo/autonomy.yaml"} <= set(
         spec_deps["train"]["deps"]
     )
     tp = {**fraud_project.params(root)["train"], "review_cap_status": "x", "missed_fraud_cost_status": "y"}
@@ -1653,7 +1663,7 @@ def test_stage_deps_cover_every_imported_module_that_changes_values(tmp_path: Pa
     for rel in (
         "src/mlops_factory/interfaces/cases.py",
         "src/mlops_factory/evaluation/metrics.py",
-        "contracts/cases/fraud/autonomy.yaml",
+        "contracts/cases/fraud_demo/autonomy.yaml",
     ):
         target = root / rel
         original = target.read_bytes()

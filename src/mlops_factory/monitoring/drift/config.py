@@ -45,7 +45,6 @@ from pydantic import Field, model_validator
 
 from mlops_factory.canonical import digest_bytes, digest_json, loads_strict
 from mlops_factory.contracts.base import (
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
@@ -56,6 +55,7 @@ from mlops_factory.contracts.base import (
     PosFloat,
     PosInt,
     Probability,
+    RecordCaseId,
     Role,
     Unknown,
     UtcDateTime,
@@ -230,7 +230,7 @@ class ReplayMarker(FactoryModel):
 
 class MonitoringConfig(FactoryModel):
     schema_version: Literal["factory.monitoring.drift/v1"]
-    case: CaseId
+    case: RecordCaseId
     version: PosInt
     parent: Digest | None = None
     status: Literal["default", "calibrated", "decided"]

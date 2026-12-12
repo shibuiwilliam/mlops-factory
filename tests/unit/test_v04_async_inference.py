@@ -57,7 +57,7 @@ from mlops_factory.serving.jobs import (
     public_view,
 )
 
-CASE = "anomaly"
+CASE = "anomaly_demo"
 CAND = "sha256:" + "a" * 64
 OTHER = "sha256:" + "b" * 64
 REL = "rel-" + "a" * 64

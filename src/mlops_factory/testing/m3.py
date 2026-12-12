@@ -51,17 +51,18 @@ import pandas as pd
 from filelock import FileLock
 
 from mlops_factory import caseids
+from mlops_factory.caseids import CaseTable
 from mlops_factory.paths import FactoryPaths
 
 ALL_CASES: tuple[str, ...] = caseids.active_case_ids()
-CASES: tuple[str, ...] = tuple(c for c in ALL_CASES if c != caseids.active("anomaly"))  # all but anomaly
+CASES: tuple[str, ...] = tuple(c for c in ALL_CASES if c != caseids.active("anomaly_demo"))  # all but anomaly
 # (baseline model, comparison model) per case: keys of the case's `MODELS`
 MODELS: dict[str, tuple[str, str]] = {
-    "fraud": ("baseline", "hgb"),
-    "forecast": ("baseline", "hgb"),
-    "recommendation": ("baseline", "item-cosine"),
-    "vision": ("baseline", "cnn"),
-    "nlp": ("tfidf", "minilm"),
+    "fraud_demo": ("baseline", "hgb"),
+    "forecast_demo": ("baseline", "hgb"),
+    "recommendation_demo": ("baseline", "item-cosine"),
+    "vision_demo": ("baseline", "cnn"),
+    "nlp_demo": ("tfidf", "minilm"),
 }
 TEMPLATE_FILE = "u07-trained.json"
 FORECAST_ACCEPTANCE_DAYS = 35  # >= the contract's 30 day blocks: inconclusive only for the thresholds
@@ -103,8 +104,8 @@ def forecast_hours() -> int:
     from mlops_factory.contracts.contracts import DataContract, SplitSpec
     from mlops_factory.contracts.registry import load_document
 
-    mod = project_module("forecast")
-    doc = load_document(mod.ROOT / "contracts" / "cases" / "forecast" / "data.yaml", expect=DataContract)
+    mod = project_module("forecast_demo")
+    doc = load_document(mod.ROOT / "contracts" / "cases" / "forecast_demo" / "data.yaml", expect=DataContract)
     assert isinstance(doc, DataContract)
     split = doc.split
     assert isinstance(split, SplitSpec) and split.cutoffs is not None
@@ -125,7 +126,7 @@ def single_country_invoices(lines: pd.DataFrame) -> pd.DataFrame:
 def _forecast_project(base: Path) -> Path:
     """`testing.forecast.make_project` over `forecast_hours()`, with `FORECAST_ACCEPTANCE_GAPS` removed
     as well (its `make_project` has no `drop` parameter; its own `fixture_hours` takes one)."""
-    mod = project_module("forecast")
+    mod = project_module("forecast_demo")
     drop = (*mod.TRAIN_GAPS, *mod.WEEK_BOUNDARY_GAP, *FORECAST_ACCEPTANCE_GAPS)
     with mock.patch.object(mod, "fixture_hours", functools.partial(mod.fixture_hours, drop=drop)):
         root: Path = mod.make_project(base, hours=forecast_hours())
@@ -321,14 +322,14 @@ def make_project(case: str, base: Path) -> Path:
     """The case's temporary project (its testing builder) with the fixture choices above."""
     mod = project_module(case)
     root: Path
-    if case == "forecast":
+    if case == "forecast_demo":
         root = _forecast_project(base)
-    elif case == "recommendation":
+    elif case == "recommendation_demo":
         lines = pd.concat([mod.fixture_lines(), recommendation_crafted()], ignore_index=True)
         root = mod.make_project(base, lines=single_country_invoices(lines))
-    elif case == "fraud":
+    elif case == "fraud_demo":
         root = mod.make_project(base, transform=with_fraud_boundaries)
-    elif case == "nlp":
+    elif case == "nlp_demo":
         root = mod.make_project(base, extra=nlp_edge_texts())
     else:
         root = mod.make_project(base)
@@ -337,7 +338,7 @@ def make_project(case: str, base: Path) -> Path:
 
 def _train(case: str, root: Path, store: Any) -> None:
     mod = project_module(case)
-    if case == "vision":  # the transfer model is not compared here; the two compared models suffice
+    if case == "vision_demo":  # the transfer model is not compared here; the two compared models suffice
         mod.train(root, store, only=MODELS[case])
     else:
         mod.train(root, store)
@@ -439,19 +440,19 @@ def trusted_inputs(paths: FactoryPaths, case: str) -> Any:
 
 def _lines(path: Path, what: str) -> pd.DataFrame:
     """Recommendation lines through the agent's reader (the free-text Description is not read)."""
-    from mlops_factory.cases.recommendation import data as dt
+    from mlops_factory.cases.recommendation_demo import data as dt
 
     return dt.check_lines(pd.read_parquet(path, columns=list(dt.LINE_COLUMNS)), what)
 
 
 def acceptance_images(paths: FactoryPaths) -> tuple[list[str], np.ndarray]:
     """(row ids, uint8 images) of the vision acceptance file (the labels are not read)."""
-    with np.load(acceptance_file(paths, "vision"), allow_pickle=False) as z:
+    with np.load(acceptance_file(paths, "vision_demo"), allow_pickle=False) as z:
         return [str(r) for r in z["row_ids"]], np.asarray(z["images"])
 
 
 def split_images(paths: FactoryPaths, split: str) -> tuple[list[str], np.ndarray]:
-    with np.load(split_file(paths, "vision", f"{split}.npz"), allow_pickle=False) as z:
+    with np.load(split_file(paths, "vision_demo", f"{split}.npz"), allow_pickle=False) as z:
         return [str(r) for r in z["row_ids"]], np.asarray(z["images"])
 
 
@@ -459,16 +460,16 @@ def split_images(paths: FactoryPaths, split: str) -> tuple[list[str], np.ndarray
 
 
 def _fraud_acceptance(paths: FactoryPaths) -> tuple[Requests, Requests]:
-    from mlops_factory.cases.fraud import features as ft
-    from mlops_factory.cases.fraud.requests import Builder
+    from mlops_factory.cases.fraud_demo import features as ft
+    from mlops_factory.cases.fraud_demo.requests import Builder
 
-    trusted = _trusted_acceptance(paths, "fraud")
-    acc_dir = acceptance_file(paths, "fraud").parent
-    frames = [pd.read_parquet(split_file(paths, "fraud", f"{s}.parquet")) for s in ("train", "dev")]
+    trusted = _trusted_acceptance(paths, "fraud_demo")
+    acc_dir = acceptance_file(paths, "fraud_demo").parent
+    frames = [pd.read_parquet(split_file(paths, "fraud_demo", f"{s}.parquet")) for s in ("train", "dev")]
     frames.append(pd.read_parquet(acc_dir / "acceptance.parquet"))
     cols = list(ft.EVENT_COLUMNS)
     events = [
-        pd.read_parquet(split_file(paths, "fraud", f"{s}_label_events.parquet"), columns=cols)
+        pd.read_parquet(split_file(paths, "fraud_demo", f"{s}_label_events.parquet"), columns=cols)
         for s in ("train", "dev")
     ]
     events.append(pd.read_parquet(acc_dir / "acceptance_label_events.parquet", columns=cols))
@@ -480,12 +481,12 @@ def _fraud_acceptance(paths: FactoryPaths) -> tuple[Requests, Requests]:
 
 
 def _forecast_acceptance(paths: FactoryPaths) -> tuple[Requests, Requests]:
-    from mlops_factory.cases.forecast import builder
-    from mlops_factory.cases.forecast import features as ft
+    from mlops_factory.cases.forecast_demo import builder
+    from mlops_factory.cases.forecast_demo import features as ft
 
-    trusted = _trusted_acceptance(paths, "forecast")
-    frames = [pd.read_parquet(split_file(paths, "forecast", f"{s}.parquet")) for s in ("train", "dev")]
-    acc = pd.read_parquet(acceptance_file(paths, "forecast"))
+    trusted = _trusted_acceptance(paths, "forecast_demo")
+    frames = [pd.read_parquet(split_file(paths, "forecast_demo", f"{s}.parquet")) for s in ("train", "dev")]
+    acc = pd.read_parquet(acceptance_file(paths, "forecast_demo"))
     grid = builder.series([*frames, acc])
     hours = ft.origins(acc)  # the hours whose target was observed (the agent's own selection)
     built = builder.build_requests(grid, hours[ft.TS])
@@ -493,12 +494,14 @@ def _forecast_acceptance(paths: FactoryPaths) -> tuple[Requests, Requests]:
 
 
 def _recommendation_acceptance(paths: FactoryPaths) -> tuple[Requests, Requests]:
-    from mlops_factory.cases.recommendation import data as dt
-    from mlops_factory.cases.recommendation.requests import RequestBuilder
+    from mlops_factory.cases.recommendation_demo import data as dt
+    from mlops_factory.cases.recommendation_demo.requests import RequestBuilder
 
-    trusted = _trusted_acceptance(paths, "recommendation")
-    train, dev = (_lines(split_file(paths, "recommendation", f"{s}.parquet"), s) for s in ("train", "dev"))
-    acc = _lines(acceptance_file(paths, "recommendation"), "acceptance")
+    trusted = _trusted_acceptance(paths, "recommendation_demo")
+    train, dev = (
+        _lines(split_file(paths, "recommendation_demo", f"{s}.parquet"), s) for s in ("train", "dev")
+    )
+    acc = _lines(acceptance_file(paths, "recommendation_demo"), "acceptance")
     subjects = dt.dev_subjects(acc, set(train["CustomerID"].dropna().astype(str))).frame
     b = RequestBuilder(pd.concat([train, dev], ignore_index=True))
     agent = {
@@ -509,18 +512,18 @@ def _recommendation_acceptance(paths: FactoryPaths) -> tuple[Requests, Requests]
 
 
 def _vision_acceptance(paths: FactoryPaths) -> tuple[Requests, Requests]:
-    from mlops_factory.cases.vision.builder import request_records
+    from mlops_factory.cases.vision_demo.builder import request_records
 
     ids, images = acceptance_images(paths)
-    return dict(zip(ids, request_records(images), strict=True)), _trusted_acceptance(paths, "vision")
+    return dict(zip(ids, request_records(images), strict=True)), _trusted_acceptance(paths, "vision_demo")
 
 
 def _nlp_acceptance(paths: FactoryPaths) -> tuple[Requests, Requests]:
-    from mlops_factory.cases.nlp.builder import build_requests
+    from mlops_factory.cases.nlp_demo.builder import build_requests
 
-    frame = pd.read_parquet(acceptance_file(paths, "nlp"), columns=["row_id", "text"])
+    frame = pd.read_parquet(acceptance_file(paths, "nlp_demo"), columns=["row_id", "text"])
     agent = dict(zip(frame["row_id"].astype(str), build_requests(frame), strict=True))
-    return agent, _trusted_acceptance(paths, "nlp")
+    return agent, _trusted_acceptance(paths, "nlp_demo")
 
 
 def _trusted_acceptance(paths: FactoryPaths, case: str) -> Requests:
@@ -534,15 +537,17 @@ def _trusted_acceptance(paths: FactoryPaths, case: str) -> Requests:
 def _fraud_dev(paths: FactoryPaths) -> tuple[Requests, Requests]:
     from mlops_factory.evaluation import builders as bd
     from mlops_factory.evaluation.case_adapters import FRAUD_EVENTS, FRAUD_TX
-    from mlops_factory.testing import fraud
+    from mlops_factory.testing import fraud_demo as fraud
 
     ids, built = fraud.dev_requests(paths.root)
     tx = [
-        pd.read_parquet(split_file(paths, "fraud", f"{s}.parquet"), columns=["row_id", *FRAUD_TX])
+        pd.read_parquet(split_file(paths, "fraud_demo", f"{s}.parquet"), columns=["row_id", *FRAUD_TX])
         for s in ("train", "dev")
     ]
     events = [
-        pd.read_parquet(split_file(paths, "fraud", f"{s}_label_events.parquet"), columns=list(FRAUD_EVENTS))
+        pd.read_parquet(
+            split_file(paths, "fraud_demo", f"{s}_label_events.parquet"), columns=list(FRAUD_EVENTS)
+        )
         for s in ("train", "dev")
     ]
     req = bd.fraud_requests(
@@ -557,10 +562,12 @@ def _forecast_dev(paths: FactoryPaths) -> tuple[Requests, Requests]:
     from mlops_factory.evaluation import builders as bd
     from mlops_factory.evaluation.case_adapters import FORECAST_OBS
     from mlops_factory.interfaces.cases import FORECAST_CALENDAR
-    from mlops_factory.testing import forecast
+    from mlops_factory.testing import forecast_demo as forecast
 
     ids, built = forecast.dev_requests(paths.root)
-    train, dev = (pd.read_parquet(split_file(paths, "forecast", f"{s}.parquet")) for s in ("train", "dev"))
+    train, dev = (
+        pd.read_parquet(split_file(paths, "forecast_demo", f"{s}.parquet")) for s in ("train", "dev")
+    )
     observed = pd.concat([train, dev], ignore_index=True).loc[:, list(FORECAST_OBS)]
     targets = dev.loc[~dev["target_missing"].astype(bool), ["row_id", "ts", *FORECAST_CALENDAR]]
     req = bd.forecast_requests(observed, targets)
@@ -571,11 +578,13 @@ def _recommendation_dev(paths: FactoryPaths) -> tuple[Requests, Requests]:
     """Keyed by customer id (one subject per customer on both sides)."""
     from mlops_factory.evaluation import builders as bd
     from mlops_factory.interfaces.cases import RECO_DEFAULT_K
-    from mlops_factory.testing import recommendation
+    from mlops_factory.testing import recommendation_demo as recommendation
 
     _ids, built = recommendation.dev_requests(paths.root)
     frames = {
-        s: pd.read_parquet(split_file(paths, "recommendation", f"{s}.parquet"), columns=list(bd.LINE_COLUMNS))
+        s: pd.read_parquet(
+            split_file(paths, "recommendation_demo", f"{s}.parquet"), columns=list(bd.LINE_COLUMNS)
+        )
         for s in ("train", "dev")
     }
     req = bd.recommendation_requests(
@@ -586,7 +595,7 @@ def _recommendation_dev(paths: FactoryPaths) -> tuple[Requests, Requests]:
 
 
 def _vision_dev(paths: FactoryPaths) -> tuple[Requests, Requests]:
-    from mlops_factory.cases.vision.builder import request_records
+    from mlops_factory.cases.vision_demo.builder import request_records
     from mlops_factory.evaluation import builders as bd
 
     ids, images = split_images(paths, "dev")
@@ -595,10 +604,10 @@ def _vision_dev(paths: FactoryPaths) -> tuple[Requests, Requests]:
 
 
 def _nlp_dev(paths: FactoryPaths) -> tuple[Requests, Requests]:
-    from mlops_factory.cases.nlp.builder import build_requests
+    from mlops_factory.cases.nlp_demo.builder import build_requests
     from mlops_factory.evaluation import builders as bd
 
-    frame = pd.read_parquet(split_file(paths, "nlp", "dev.parquet"), columns=["row_id", "text"])
+    frame = pd.read_parquet(split_file(paths, "nlp_demo", "dev.parquet"), columns=["row_id", "text"])
     ids = frame["row_id"].astype(str).tolist()
     agent = dict(zip(ids, build_requests(frame), strict=True))
     return agent, {r: bd.nlp_request(t) for r, t in zip(ids, frame["text"], strict=True)}
@@ -606,18 +615,18 @@ def _nlp_dev(paths: FactoryPaths) -> tuple[Requests, Requests]:
 
 VIEWS: dict[str, dict[str, Callable[[FactoryPaths], tuple[Requests, Requests]]]] = {
     "acceptance": {
-        "fraud": _fraud_acceptance,
-        "forecast": _forecast_acceptance,
-        "recommendation": _recommendation_acceptance,
-        "vision": _vision_acceptance,
-        "nlp": _nlp_acceptance,
+        "fraud_demo": _fraud_acceptance,
+        "forecast_demo": _forecast_acceptance,
+        "recommendation_demo": _recommendation_acceptance,
+        "vision_demo": _vision_acceptance,
+        "nlp_demo": _nlp_acceptance,
     },
     "dev": {
-        "fraud": _fraud_dev,
-        "forecast": _forecast_dev,
-        "recommendation": _recommendation_dev,
-        "vision": _vision_dev,
-        "nlp": _nlp_dev,
+        "fraud_demo": _fraud_dev,
+        "forecast_demo": _forecast_dev,
+        "recommendation_demo": _recommendation_dev,
+        "vision_demo": _vision_dev,
+        "nlp_demo": _nlp_dev,
     },
 }
 
@@ -670,13 +679,15 @@ def decode_png(value: str) -> tuple[tuple[int, int, int, int], np.ndarray]:
 
 
 # the output field the evaluator stores per case (`<adapter>.prediction_column` holds it)
-OUTPUT_FIELD: dict[str, str] = {
-    "fraud": "fraud_score",
-    "forecast": "prediction",
-    "recommendation": "items",
-    "vision": "label",
-    "nlp": "spam_score",
+_OUTPUT_FIELD_ROWS: dict[str, str] = {
+    "fraud_demo": "fraud_score",
+    "forecast_demo": "prediction",
+    "recommendation_demo": "items",
+    "vision_demo": "label",
+    "nlp_demo": "spam_score",
 }
+# the other name of a built-in case answers too (V16, `caseids.CaseTable`)
+OUTPUT_FIELD: dict[str, str] = CaseTable(_OUTPUT_FIELD_ROWS)
 RESCORE_SAMPLE = 64
 
 

@@ -83,6 +83,7 @@ with workflow.unsafe.imports_passed_through():
     from mlops_factory.canonical import is_digest
     from mlops_factory.orchestration.ledger import read_kill_switch
     from mlops_factory.orchestration.payloads import (
+        CaseSafeId,
         PayloadModel,
         SafeId,
         guarded_data_converter,
@@ -125,7 +126,7 @@ class InferenceJobRequest(PayloadModel):
     """What the workflow needs: which job, in which case, and the time limits. Nothing of the input."""
 
     job: SafeId
-    case: SafeId
+    case: CaseSafeId
     attempts: Annotated[int, Field(ge=1, le=10)] = 4  # attempts of `run` (a lost worker uses one)
     deadline_s: Annotated[int, Field(ge=10, le=86_400)] = 900  # all attempts together
     attempt_s: Annotated[int, Field(ge=5, le=3_600)] = 180  # one attempt, with the training wait

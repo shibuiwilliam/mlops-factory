@@ -1,6 +1,6 @@
 """The operations loop (L02): replay observations on a virtual clock, diagnose, act, stop for people.
 
-    loop = OperationsLoop(root, OpsConfig(case="forecast", stream="replay-1", simulated=True))
+    loop = OperationsLoop(root, OpsConfig(case="forecast_demo", stream="replay-1", simulated=True))
     summary = loop.run(observations)        # idempotent: an observation is processed once
     loop.status()                           # incidents, actions, improvement cases
     resolve(root, case, stream, incident, by=..., role=..., reason=...)   # a person closes an incident
@@ -113,7 +113,7 @@ class OperationsLoop:
         review_queue: effects.ReviewOpener | None = None,
         controller: ControllerFactory | None = None,
     ) -> None:
-        from mlops_factory.contracts.base import CASES
+        from mlops_factory.caseids import ACTIVE_CASES as CASES
 
         if cfg.case not in CASES:
             raise OpsError(f"unknown case {cfg.case!r}")

@@ -45,9 +45,10 @@ def test_real_claude_completes_one_small_task(tmp_path: Path) -> None:
     # the project's hooks run `.venv/bin/python -m mlops_factory.harness.hooks` and, in loop mode,
     # decide writes with the case autonomy contract
     (root / ".venv").symlink_to(ROOT / ".venv")
-    (root / "contracts/cases/anomaly").mkdir(parents=True)
+    (root / "contracts/cases/anomaly_demo").mkdir(parents=True)
     shutil.copy2(
-        ROOT / "contracts/cases/anomaly/autonomy.yaml", root / "contracts/cases/anomaly/autonomy.yaml"
+        ROOT / "contracts/cases/anomaly_demo/autonomy.yaml",
+        root / "contracts/cases/anomaly_demo/autonomy.yaml",
     )
 
     res = run_loop(root, "T01", LoopConfig(claude="claude"))

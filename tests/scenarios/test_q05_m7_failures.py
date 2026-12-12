@@ -333,7 +333,7 @@ def make_project(base: Path) -> Path:
         root,
         "fixture",
         {"assets": ["fixture-split"], "features": FEATS, "train": {"scale": 1.0}, "device": "cpu"},
-        contract_case="anomaly",
+        contract_case="anomaly_demo",
     )
     with Ledger(FactoryPaths(root).control_db) as led:
         Budget(led).set_limits("profile:lite", {"wall_seconds": 1800}, source="test")
@@ -1245,7 +1245,7 @@ def test_x28_optuna_study_database_corrupt_or_missing_halts_or_is_reported_and_t
     root, first = stopped("corrupt")
     used = n02.usage(root, "req-q05")["trials"]
     trials_before = len(n02.of(n02.events(root, first["loop"]), "tuning_trial"))
-    db = FactoryPaths(root).factory / "tuning" / "anomaly.db"
+    db = FactoryPaths(root).factory / "tuning" / "anomaly_demo.db"
     garbage = b"\x80\x04 this is a pickle stream, not an SQLite database"
     db.write_bytes(garbage)
     out = n02.search(
@@ -1270,7 +1270,7 @@ def test_x28_optuna_study_database_corrupt_or_missing_halts_or_is_reported_and_t
 
     # ---- CORRUPT before any trial of a request: the typed refusal code reaches the result
     fresh = n02.project(base, tmp_path / "fresh", iforest=n02.WEAK)
-    fdb = FactoryPaths(fresh).factory / "tuning" / "anomaly.db"
+    fdb = FactoryPaths(fresh).factory / "tuning" / "anomaly_demo.db"
     fdb.parent.mkdir(parents=True, exist_ok=True)
     fdb.write_bytes(garbage)
     refused = n02.search(fresh, "req-q05-new", n02.DeterministicProposer(), n02.Trainer(fresh))
@@ -1281,7 +1281,7 @@ def test_x28_optuna_study_database_corrupt_or_missing_halts_or_is_reported_and_t
     # ---- MISSING
     root, first = stopped("missing")
     used = n02.usage(root, "req-q05")["trials"]
-    (FactoryPaths(root).factory / "tuning" / "anomaly.db").unlink()
+    (FactoryPaths(root).factory / "tuning" / "anomaly_demo.db").unlink()
     done = n02.search(
         root, "req-q05", n02.DeterministicProposer(), n02.Trainer(root), profile="standard", max_trials=3
     )

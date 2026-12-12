@@ -15,10 +15,10 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from mlops_factory.cases.anomaly.evaldata import EvalDataError, slice_masks
+from mlops_factory.cases.anomaly_demo.evaldata import EvalDataError, slice_masks
 from mlops_factory.contracts.contracts import EvaluationContract
 from mlops_factory.contracts.registry import load_document
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -40,11 +40,13 @@ def test_propose_thresholds_from_dev_predictions(tmp_path: Path) -> None:
     anomaly_project.train(root, anomaly_project.local_store(root))
     contracts_before = {p: p.read_bytes() for p in (root / "contracts").rglob("*") if p.is_file()}
 
-    out = _cli(root, "eval", "propose-thresholds", "--case", "anomaly", "--model", "baseline")
+    out = _cli(root, "eval", "propose-thresholds", "--case", "anomaly_demo", "--model", "baseline")
     assert out.returncode == 0, out.stderr[-3000:]
     doc = json.loads(out.stdout)
     draft = root / doc["draft"]
-    assert draft.is_file() and draft.is_relative_to(root / ".factory" / "reports" / "evaluation" / "anomaly")
+    assert draft.is_file() and draft.is_relative_to(
+        root / ".factory" / "reports" / "evaluation" / "anomaly_demo"
+    )
     assert doc["status"] == "draft" and doc["requires_confirmation_by"] == "evaluation_owner"
     assert doc["source_split"] == "dev" and doc["dev_rows_checked"] is True
     assert doc["metric"]["name"] == "average_precision"
@@ -52,7 +54,7 @@ def test_propose_thresholds_from_dev_predictions(tmp_path: Path) -> None:
     assert set(doc["proposed"]["slices"]) == {"type_l", "type_m", "type_h"}
     # aggregates only: no row ids, labels or scores in the draft
     text = draft.read_text()
-    dev = pd.read_parquet(root / ".factory/data/splits/anomaly/dev.parquet", columns=["row_id"])
+    dev = pd.read_parquet(root / ".factory/data/splits/anomaly_demo/dev.parquet", columns=["row_id"])
     assert not any(str(r) in text for r in dev["row_id"].head(50) if len(str(r)) > 6)
     assert "row_id" not in text
     # the contracts are untouched
@@ -60,7 +62,7 @@ def test_propose_thresholds_from_dev_predictions(tmp_path: Path) -> None:
 
 
 def test_slice_definitions_are_parsed_not_evaluated() -> None:
-    contract = load_document(ROOT / "contracts/cases/anomaly/evaluation.yaml", expect=EvaluationContract)
+    contract = load_document(ROOT / "contracts/cases/anomaly_demo/evaluation.yaml", expect=EvaluationContract)
     assert isinstance(contract, EvaluationContract)
     frame = pd.DataFrame({"Type": ["L", "M", "H", "L"]})
     masks = slice_masks(contract, frame)

@@ -66,7 +66,7 @@ from mlops_factory.interfaces.cases import (
 )
 from mlops_factory.paths import FactoryPaths
 
-CASE = caseids.active("forecast")
+CASE = caseids.active("forecast_demo")
 UNIT_SET = "forecast-request/1"
 SCORE_FIELD = "prediction"
 UNITS: tuple[str, ...] = (
@@ -81,7 +81,7 @@ WEEK_BEFORE = 168
 FIELDS: tuple[str, ...] = ("origin", "horizon_hours", "calendar", "history")
 ENTRY_FIELDS: tuple[str, ...] = ("ts", "cnt", *FORECAST_WEATHER)
 OBSERVED: tuple[str, ...] = ("ts", "cnt", *FORECAST_WEATHER)
-SPLIT = "data/splits/forecast"
+SPLIT = "data/splits/forecast_demo"
 
 
 def _demand_unit(offset: int) -> int:

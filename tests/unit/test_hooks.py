@@ -112,14 +112,14 @@ def _loop(root: Path, **extra: object) -> None:
     data = {
         "task_id": "U01",
         "mode": "loop",
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "allowed_paths": ["src/**", "tests/**"],
         "require_evidence_on_stop": True,
         **extra,
     }
     (root / ".factory/runtime/active_task.json").write_text(json.dumps(data))
     # loop decisions read the real policy and autonomy contract
-    for rel in ("contracts/policy/operations.yaml", "contracts/cases/anomaly/autonomy.yaml"):
+    for rel in ("contracts/policy/operations.yaml", "contracts/cases/anomaly_demo/autonomy.yaml"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text((PROJECT / rel).read_text())
 
@@ -129,7 +129,7 @@ def test_loop_mode_enforces_task_paths_and_protected_paths(root: Path) -> None:
     assert _pre(root, "Edit", file_path="src/mlops_factory/x.py") is None
     assert _denied(_pre(root, "Edit", file_path="docs/notes.md"))  # outside task allowed_paths
     _loop(root, allowed_paths=["src/**", "contracts/**"])
-    out = _pre(root, "Edit", file_path="contracts/cases/anomaly/evaluation.yaml")
+    out = _pre(root, "Edit", file_path="contracts/cases/anomaly_demo/evaluation.yaml")
     assert _denied(out) and "protected" in json.dumps(out)
     assert _denied(_pre(root, "Bash", command="claude -p 'do it'"))  # no recursive Claude
     assert _denied(_pre(root, "Write", file_path=str(Path.home() / ".claude/projects/x/memory/m.md")))

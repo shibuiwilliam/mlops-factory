@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.contracts.registry import DocumentError, load_document
 from mlops_factory.obs.dashboard.model import Dashboard
 from mlops_factory.paths import FactoryPaths

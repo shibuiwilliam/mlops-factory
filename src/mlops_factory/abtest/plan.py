@@ -45,8 +45,8 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 
 from mlops_factory.abtest import stats
+from mlops_factory.caseids import CaseTable
 from mlops_factory.contracts.base import (
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
@@ -55,6 +55,7 @@ from mlops_factory.contracts.base import (
     PosFloat,
     PosInt,
     Probability,
+    RecordCaseId,
     Role,
     Unknown,
     UtcDateTime,
@@ -166,9 +167,9 @@ def _loss_metric(name: str, what: str, window: float) -> PrimaryMetric:
     )
 
 
-CASE_DESIGNS: dict[str, CaseDesign] = {
-    "recommendation": CaseDesign(
-        case="recommendation",
+_CASE_DESIGNS_ROWS: dict[str, CaseDesign] = {
+    "recommendation_demo": CaseDesign(
+        case="recommendation_demo",
         unit="customer",
         subject="the request's customer_id (a null customer_id is unknown: served by control, excluded)",
         analysis_kind="subject_itt",
@@ -187,8 +188,8 @@ CASE_DESIGNS: dict[str, CaseDesign] = {
         label_maturity_hours=72.0,
         notes=(HISTORICAL_NOTE,),
     ),
-    "fraud": CaseDesign(
-        case="fraud",
+    "fraud_demo": CaseDesign(
+        case="fraud_demo",
         unit="customer",
         subject="the request's customer_id (every transaction of a customer is in one arm)",
         analysis_kind="predictive_loss",
@@ -198,8 +199,8 @@ CASE_DESIGNS: dict[str, CaseDesign] = {
         label_maturity_hours=1440.0,
         notes=(_LOSS_NOTE,),
     ),
-    "anomaly": CaseDesign(
-        case="anomaly",
+    "anomaly_demo": CaseDesign(
+        case="anomaly_demo",
         unit="input_digest",
         subject="the keyed record digest of the request record (ADR-0047); identical records share an arm",
         analysis_kind="predictive_loss",
@@ -209,8 +210,8 @@ CASE_DESIGNS: dict[str, CaseDesign] = {
         label_maturity_hours=168.0,
         notes=(_LOSS_NOTE,),
     ),
-    "vision": CaseDesign(
-        case="vision",
+    "vision_demo": CaseDesign(
+        case="vision_demo",
         unit="input_digest",
         subject="the keyed record digest of the image record (ADR-0047); identical images share an arm",
         analysis_kind="predictive_loss",
@@ -220,8 +221,8 @@ CASE_DESIGNS: dict[str, CaseDesign] = {
         label_maturity_hours=168.0,
         notes=(_LOSS_NOTE,),
     ),
-    "nlp": CaseDesign(
-        case="nlp",
+    "nlp_demo": CaseDesign(
+        case="nlp_demo",
         unit="input_digest",
         subject="the keyed record digest of the message (ADR-0047); duplicate messages share an arm",
         analysis_kind="predictive_loss",
@@ -231,8 +232,8 @@ CASE_DESIGNS: dict[str, CaseDesign] = {
         label_maturity_hours=168.0,
         notes=(_LOSS_NOTE,),
     ),
-    "forecast": CaseDesign(
-        case="forecast",
+    "forecast_demo": CaseDesign(
+        case="forecast_demo",
         unit="origin_day",
         subject="the UTC day of the request's origin (a switchback by day; requests are hours, not users)",
         analysis_kind="mechanism_and_backtest",
@@ -247,6 +248,8 @@ CASE_DESIGNS: dict[str, CaseDesign] = {
         ),
     ),
 }
+# the other name of a built-in case answers too (V16, `caseids.CaseTable`)
+CASE_DESIGNS: dict[str, CaseDesign] = CaseTable(_CASE_DESIGNS_ROWS)
 
 
 def required_for(
@@ -280,7 +283,7 @@ class ABPlan(FactoryModel):
     schema_version: Literal["factory.abtest.plan/v1"]
     experiment_id: Identifier
     version: PosInt
-    case: CaseId
+    case: RecordCaseId
     evidence: Evidence
     unit: Identifier
     unknown_subject: UnknownSubjectPolicy

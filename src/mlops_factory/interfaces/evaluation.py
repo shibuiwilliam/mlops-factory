@@ -27,6 +27,7 @@ from typing import Literal, Protocol
 import numpy as np
 
 from mlops_factory.canonical import canonical_bytes, is_digest, loads_strict
+from mlops_factory.caseids import CaseTable
 from mlops_factory.contracts.manifests import EvaluationReport
 from mlops_factory.paths import FactoryPaths
 
@@ -39,14 +40,16 @@ PREDICTION_COLUMNS: dict[TaskKind, tuple[str, ...]] = {
     "multiclass": ("row_id", "label"),
     "ranking": ("row_id", "items"),
 }
-CASE_KIND: dict[str, TaskKind] = {
-    "anomaly": "binary",
-    "fraud": "binary",
-    "nlp": "binary",
-    "forecast": "regression",
-    "vision": "multiclass",
-    "recommendation": "ranking",
+_CASE_KIND_ROWS: dict[str, TaskKind] = {
+    "anomaly_demo": "binary",
+    "fraud_demo": "binary",
+    "nlp_demo": "binary",
+    "forecast_demo": "regression",
+    "vision_demo": "multiclass",
+    "recommendation_demo": "ranking",
 }
+# the other name of a built-in case answers too (V16, `caseids.CaseTable`)
+CASE_KIND: dict[str, TaskKind] = CaseTable(_CASE_KIND_ROWS)
 
 
 class MetricFn(Protocol):

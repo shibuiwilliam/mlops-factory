@@ -96,7 +96,7 @@ def simulated_plan(
 
     return make_plan(
         experiment_id=experiment_id,
-        case="recommendation",
+        case="recommendation_demo",
         salt=salt,
         version=version,
         starts_at=starts_at,

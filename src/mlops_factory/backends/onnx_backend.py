@@ -57,7 +57,7 @@ LIBRARY: Final = "onnxruntime"
 FORMAT: Final = "onnx"
 CPU_PROVIDER: Final = "CPUExecutionProvider"
 STANDARD_DOMAINS: Final = frozenset({"", "ai.onnx"})
-CHUNK: Final = 8  # = cases.vision.runtime.CHUNK (kept equal by a test; that module is not imported here)
+CHUNK: Final = 8  # = cases.vision_demo.runtime.CHUNK (kept equal by a test; that module is not imported here)
 MAX_DEPTH: Final = 12
 FLOAT, INT64 = 1, 7  # TensorProto.DataType
 _ELEM = {FLOAT: np.dtype("float32"), INT64: np.dtype("int64")}

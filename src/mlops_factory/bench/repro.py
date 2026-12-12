@@ -1,7 +1,7 @@
 """Reproduction of a training run in project copies, compared in separate parts (Q03).
 
-    cal = calibrate(root, "anomaly", work_dir=..., repeats=2, seeds=[1, 2])   # beforehand
-    rep = reproduce(root, "anomaly", "iforest", calibration=(cal_digest, cal_doc), work_dir=...)
+    cal = calibrate(root, "anomaly_demo", work_dir=..., repeats=2, seeds=[1, 2])   # beforehand
+    rep = reproduce(root, "anomaly_demo", "iforest", calibration=(cal_digest, cal_doc), work_dir=...)
 
 **Reference.** The training records the case's train stage wrote in the original project
 (`.factory/work/<case>/model/<model>/train.json`, one per model of the case), read by digest. With a

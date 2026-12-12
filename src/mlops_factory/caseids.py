@@ -1,14 +1,14 @@
 """The built-in cases and the one table of their names (M20, V13; ADR-0086).
 
-Today the six built-in cases are called `anomaly`, `fraud`, `forecast`, `recommendation`, `vision` and
-`nlp`. ADR-0086 renames them to `<case>_demo` in steps. This module is the single place that knows both
-names and the mapping between them, so that the later steps (the evaluator's holdout identity, the new
-contracts, the switch of the packages and pipelines, the user surfaces) change one switch instead of
-hunting literals.
+The six built-in cases were called `anomaly`, `fraud`, `forecast`, `recommendation`, `vision` and `nlp`.
+ADR-0086 renames them to `<case>_demo` in steps. This module is the single place that knows both names and
+the mapping between them.
 
-**Nothing changes yet.** `ACTIVE_NAMING` is `"legacy"`, so every id this module hands out is still the old
-name and every lookup built on it returns exactly the value the old literal gave. V16 flips `ACTIVE_NAMING`
-to `"demo"`.
+**V16 flipped `ACTIVE_NAMING` to `"demo"`:** every id this module hands out is now the `<case>_demo` name, the
+packages, pipelines, contracts and per-case tables use it, and an old name passed as new input is refused
+with a hint naming the new id (`parse_input`). The old names stay valid for reading records written before
+the switch (candidates, ledger rows, lineage, manifests: never rewritten; `legacy_name`/`canonical` map them)
+and for the holdout identity (`holdout_case`).
 
 Three kinds of name, kept apart:
 
@@ -28,10 +28,13 @@ tuple built from `active_case_ids()` at import time are frozen then). So only a 
 flip, and tests must not monkeypatch it: pass `naming=` to the functions to examine the other naming. A
 `naming` argument that is not exactly `"legacy"` or `"demo"` (None means the active one) raises `CaseIdError`.
 
-V16 flip checklist. Changing `ACTIVE_NAMING` alone breaks things on purpose (`tests/unit/test_v13_case_ids.py`
-compares the pieces below with this table and fails until they agree). These change together:
+V16 flip checklist (done in V16; `tests/unit/test_v13_case_ids.py` compares the pieces below with this table
+and fails when one disagrees, so a flip of `ACTIVE_NAMING` alone cannot pass). These change together:
 
-- `contracts.base.CASES` and the `CaseId` literal (through the new v2 contracts of V15; v1 stays as written);
+- `ACTIVE_CASES` (below) replaces `contracts.base.CASES` wherever "the cases in use" is meant; `CASES` and
+  the `CaseId` literal of `contracts.base` stay the v1 enumeration (the old ids, for the v1 contracts), the
+  records of any time use `RecordCaseId` (old and new ids), and the contracts of the cases are the
+  v2/v3/v4 versions of `contracts.demo_contracts`;
 - `testing/m3.py`: `MODELS`, `_fraud_acceptance`, `_fraud_dev`, the score-field dicts and `"fraud"` literals;
 - the console `CaseName` literal (`console/readmodels/models.py`) and the TypeScript lists of `console/src`;
 - the explain data file names (`dd.dev_file(CASE)`) and `require_case`;
@@ -45,12 +48,14 @@ compares the pieces below with this table and fails until they agree). These cha
 
 from __future__ import annotations
 
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 __all__ = [
+    "ACTIVE_CASES",
     "ACTIVE_NAMING",
     "DEMO_SUFFIX",
     "CaseIdError",
+    "CaseTable",
     "Naming",
     "active",
     "active_case_ids",
@@ -64,6 +69,7 @@ __all__ = [
     "legacy_names",
     "neural_cases",
     "parse_input",
+    "record_names",
     "rejection_hint",
     "tabular_cases",
 ]
@@ -72,8 +78,8 @@ Naming = Literal["legacy", "demo"]
 
 DEMO_SUFFIX: Final = "_demo"
 
-# Every consumer reads this one constant (through `active`). V16 flips it to "demo".
-ACTIVE_NAMING: Final[Naming] = "legacy"
+# Every consumer reads this one constant (through `active`). V16 flipped it to "demo".
+ACTIVE_NAMING: Final[Naming] = "demo"
 
 # The six built-in cases in the order of the contract v1 enumeration (`contracts.base.CASES`). These are the
 # legacy names; the demo name of each is derived (`<case>_demo`), so the table cannot disagree with itself.
@@ -151,6 +157,16 @@ def is_legacy_name(name: object) -> bool:
     return isinstance(name, str) and name in _LEGACY
 
 
+def record_names(case_id: str) -> tuple[str, ...]:
+    """Every name records of this case may carry: `(old, demo)` for a built-in case, given either name; any
+    other id is returned as it is (a plugin or test case has one name). For counting or selecting the records
+    of one case across the rename (a ledger row written before the switch holds the old name)."""
+    if isinstance(case_id, str) and case_id in _TO_LEGACY:
+        legacy = _TO_LEGACY[case_id]
+        return (legacy, f"{legacy}{DEMO_SUFFIX}")
+    return (case_id,)
+
+
 def holdout_case(case_id: str) -> str:
     """The case name the holdout identity is computed from: the OLD name, for either name (ADR-0086 D2).
 
@@ -194,6 +210,32 @@ def parse_input(name: object, *, naming: Naming | None = None) -> str:
     return active(name, naming=mode)
 
 
+class CaseTable[V](dict[str, V]):
+    """A table keyed by case id that also answers for the other name of a built-in case.
+
+    The tables of the system are keyed by the ids in use (`<case>_demo`). A record written before the switch
+    names the old id (`fraud`); looking it up gives the row of its case instead of a bare `KeyError`. Any
+    other key is a `KeyError` as for a dict, and a built-in case's row is never invented. `get` and `in`
+    follow the same rule."""
+
+    def _key(self, key: object) -> object:
+        if isinstance(key, str) and key in _TO_LEGACY and not dict.__contains__(self, key):
+            return f"{_TO_LEGACY[key]}{DEMO_SUFFIX}"
+        return key
+
+    def __missing__(self, key: str) -> V:
+        mapped = self._key(key)
+        if mapped == key:
+            raise KeyError(key)
+        return self[mapped]  # ty: ignore[invalid-argument-type]
+
+    def __contains__(self, key: object) -> bool:
+        return dict.__contains__(self, self._key(key))
+
+    def get(self, key: object, default: Any = None) -> Any:
+        return dict.get(self, self._key(key), default)
+
+
 def default_case() -> str:
     """The case the CLI uses when none is given (`anomaly` under today's naming)."""
     return active("anomaly")
@@ -207,3 +249,7 @@ def tabular_cases(*, naming: Naming | None = None) -> tuple[str, ...]:
 def neural_cases(*, naming: Naming | None = None) -> tuple[str, ...]:
     """The cases that need the torch stack and the heavier latency budget (`vision`, `nlp`), in v1 order."""
     return tuple(active(c, naming=naming) for c in _NEURAL)
+
+
+# The ids in use, computed once when the module is imported (a fresh interpreter honours `ACTIVE_NAMING`).
+ACTIVE_CASES: Final[tuple[str, ...]] = active_case_ids()

@@ -1,7 +1,7 @@
 """fraud scenarios (O03): transaction volume growth, a new fraud pattern (`fraud-gen/1.1.0`) under label
 delay (X22).
 
-Requests are built by the case's own builder (`cases/fraud/requests.Builder`, rules H1-H3) from a
+Requests are built by the case's own builder (`cases/fraud_demo/requests.Builder`, rules H1-H3) from a
 history of transactions and label events: the project's staged train/dev history for the reference
 and the dev windows, a generated world for the scenarios. A window holds the amount and the history
 counts of each request (`summaries.fraud_frame`), never a history entry or an identifier.
@@ -48,7 +48,7 @@ from .replay import Scenario, Step, require_replay_project, window_state
 from .summaries import fraud_frame
 from .world import CaseWorld, Scorer, label_rule
 
-CASE = "fraud"
+CASE = "fraud_demo"
 VOLUME_FACTOR = 3
 WORLD = replace(
     fg.PROFILES["lite"],
@@ -99,8 +99,8 @@ def generated(
     tx: pd.DataFrame, events: pd.DataFrame, world: fg.FraudParams, days: Sequence[int]
 ) -> Generated:
     """Requests of the transactions of `days` with the whole generated history (rules H1-H3)."""
-    from mlops_factory.cases.fraud import features as ft
-    from mlops_factory.cases.fraud.requests import Builder
+    from mlops_factory.cases.fraud_demo import features as ft
+    from mlops_factory.cases.fraud_demo.requests import Builder
 
     frame = tx.rename(columns={"transaction_id": ROW_ID}).assign(transaction_id=tx["transaction_id"])
     history = ft.prepare(frame, events)
@@ -142,7 +142,7 @@ def _labels_at(gen: Generated, as_of: datetime) -> tuple[np.ndarray, np.ndarray]
 
 class _Rows:
     def __init__(self, paths: FactoryPaths, scorer: Scorer, rule: LabelRule) -> None:
-        from mlops_factory.cases.fraud import pipeline as fp
+        from mlops_factory.cases.fraud_demo import pipeline as fp
 
         self.inputs = fp.load_inputs(paths.work / CASE)
         self.scorer = scorer
@@ -152,7 +152,7 @@ class _Rows:
         """Each transaction's label as observed `CORRECTIONS_DUE + SETTLE` after it (`LABEL_STATE`), -1
         when none was observed by then (never arrives). The judged windows are checked when their
         corrections are due too, so both sides carry labels in the same state."""
-        from mlops_factory.cases.fraud import features as ft
+        from mlops_factory.cases.fraud_demo import features as ft
 
         h = self.inputs.history
         at = h.t_us + int(self.maturity / timedelta(microseconds=1))
@@ -175,7 +175,7 @@ class _Rows:
     def split_frame(self, idx: np.ndarray) -> Frame:
         """Train/dev transactions with a label at maturity (`labels_at_maturity`); the few whose label
         never arrives have no mature label and are left out, as in the windows."""
-        from mlops_factory.cases.fraud.requests import Builder
+        from mlops_factory.cases.fraud_demo.requests import Builder
 
         idx = np.asarray(idx, dtype=np.int64)
         labels = self.labels_at_maturity(idx)

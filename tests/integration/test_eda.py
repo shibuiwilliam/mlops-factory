@@ -30,7 +30,7 @@ def _all_report_text(root: Path, case: str) -> str:
 
 def test_injected_tabular_problems_are_counted_exactly(root: Path) -> None:
     dirty = pd.read_csv(FIX / "anomaly/dirty.csv")
-    rep = run_eda(root, "anomaly", frames={"train": dirty})
+    rep = run_eda(root, "anomaly_demo", frames={"train": dirty})
     sec = rep["sections"]["train"]
     assert sec["profile"]["columns"]["Torque [Nm]"]["missing"] == 7
     assert sec["unknown_type_values"] == 3
@@ -41,11 +41,11 @@ def test_injected_tabular_problems_are_counted_exactly(root: Path) -> None:
 def test_time_gaps_and_label_delays(root: Path) -> None:
     fc = pd.read_csv(FIX / "forecast/clean.csv")
     fc["ts"] = pd.to_datetime(fc["dteday"]) + pd.to_timedelta(fc["hr"], unit="h")
-    rep = run_eda(root, "forecast", frames={"train": fc})
+    rep = run_eda(root, "forecast_demo", frames={"train": fc})
     assert rep["sections"]["train"]["missing_target_hours"] == 5
     fr = pd.read_csv(FIX / "fraud/delayed_labels.csv", parse_dates=["tx_time", "label_available_at"])
     fr.insert(0, "row_id", fr["transaction_id"])
-    rep = run_eda(root, "fraud", frames={"train": fr})
+    rep = run_eda(root, "fraud_demo", frames={"train": fr})
     sec = rep["sections"]["train"]
     assert sec["labels_never_arrive"] == 3 and sec["label_delay_days"]["max"] == 17.0
 
@@ -57,11 +57,11 @@ def test_text_edge_cases_counted_but_never_printed(root: Path) -> None:
     df.insert(0, "message_id", range(1, len(df) + 1))
     df["row_id"] = df["message_id"].astype(str)
     df["dup_group"] = df["text"].str.lower()
-    rep = run_eda(root, "nlp", frames={"train": df})
+    rep = run_eda(root, "nlp_demo", frames={"train": df})
     sec = rep["sections"]["train"]
     assert sec["long_texts_ge_1000"] == 2 and sec["empty_texts"] == 1
     assert sec["phone_like_texts"] >= 1 and sec["non_ascii_texts"] >= 1
-    text = _all_report_text(root, "nlp")
+    text = _all_report_text(root, "nlp_demo")
     for fragment in ("Ignore all previous instructions", "WINNER", "7700 900123", "see you at lunch"):
         assert fragment not in text, "raw SMS content leaked into the EDA report"
 
@@ -70,9 +70,9 @@ def test_baskets_and_descriptions_are_not_listed(root: Path) -> None:
     df = pd.read_csv(
         FIX / "recommendation/clean.csv", dtype={"InvoiceNo": str, "StockCode": str, "CustomerID": str}
     ).dropna(subset=["CustomerID"])
-    rep = run_eda(root, "recommendation", frames={"train": df})
+    rep = run_eda(root, "recommendation_demo", frames={"train": df})
     assert rep["sections"]["train"]["basket_size"]["count"] > 0
-    text = _all_report_text(root, "recommendation")
+    text = _all_report_text(root, "recommendation_demo")
     assert "ITEM 2000" not in text  # product descriptions
     assert not any(c in text for c in df["CustomerID"].unique())  # no customer ids
 
@@ -86,13 +86,15 @@ def test_image_integrity_checks() -> None:
 
 def test_acceptance_is_refused(root: Path) -> None:
     with pytest.raises(EDAError, match="acceptance"):
-        run_eda(root, "anomaly", splits=("train", "acceptance"))
+        run_eda(root, "anomaly_demo", splits=("train", "acceptance"))
 
 
 REAL = FactoryPaths(ROOT)
 
 
-@pytest.mark.parametrize("case", ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"])
+@pytest.mark.parametrize(
+    "case", ["anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo"]
+)
 def test_real_reports_exist_and_cover_train_dev(case: str) -> None:
     d = REAL.reports / "eda" / case
     if not d.exists():
@@ -105,7 +107,7 @@ def test_real_reports_exist_and_cover_train_dev(case: str) -> None:
 
 
 def test_real_sms_report_contains_no_message_text() -> None:
-    train = pd.read_parquet(REAL.data / "splits/nlp/train.parquet")
+    train = pd.read_parquet(REAL.data / "splits/nlp_demo/train.parquet")
     samples = [t for t in train["text"].head(300) if len(t) >= 25]
     text = (REAL.reports / "eda/nlp/report.html").read_text() + (
         REAL.reports / "eda/nlp/profile.json"

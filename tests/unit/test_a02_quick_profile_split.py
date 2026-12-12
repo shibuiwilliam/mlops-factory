@@ -298,8 +298,8 @@ def test_positive_label_rule_for_a_binary_target() -> None:
     flags = _frame(300).assign(y=lambda d: np.arange(len(d)) % 10 != 0)
     assert _profile(flags)[1].positive_label == "True"
     # otherwise the minority class
-    rare = _frame(300).assign(y=lambda d: np.where(np.arange(len(d)) % 10 == 0, "fraud", "legit"))
-    assert _profile(rare)[1].positive_label == "fraud"
+    rare = _frame(300).assign(y=lambda d: np.where(np.arange(len(d)) % 10 == 0, "fraud_demo", "legit"))
+    assert _profile(rare)[1].positive_label == "fraud_demo"
     # an equal count: the class that sorts later
     tie = _frame(300).assign(y=lambda d: np.where(np.arange(len(d)) % 2 == 0, "alpha", "beta"))
     assert _profile(tie)[1].positive_label == "beta"

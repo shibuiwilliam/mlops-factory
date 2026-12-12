@@ -34,7 +34,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from mlops_factory.canonical import canonical_bytes
-from mlops_factory.contracts.base import CASES, Unknown
+from mlops_factory.caseids import ACTIVE_CASES as CASES
+from mlops_factory.caseids import CaseTable
+from mlops_factory.contracts.base import Unknown
 
 LabelKind = Literal["binary", "count", "class", "text_class", "basket"]
 Basis = Literal["contract", "replay_assumption"]
@@ -132,21 +134,21 @@ class _Reading:
 
 
 # the contract text each rule reads (exact text of contracts/cases/<case>/data.yaml label.delay)
-READINGS: dict[str, _Reading] = {
-    "fraud": _Reading(
+_READINGS_ROWS: dict[str, _Reading] = {
+    "fraud_demo": _Reading(
         "既定7日後に開示。一部は未到着、訂正も注入", timedelta(days=7), "contract", "binary", (0, 1), 1
     ),
-    "forecast": _Reading(
+    "forecast_demo": _Reading(
         "[t,t+1h)の需要はt+1hに確定する（再生上の仮定）", timedelta(hours=1), "contract", "count"
     ),
-    "recommendation": _Reading("購入時点で確定（履歴再生）", timedelta(0), "contract", "basket"),
-    "anomaly": _Reading(
+    "recommendation_demo": _Reading("購入時点で確定（履歴再生）", timedelta(0), "contract", "basket"),
+    "anomaly_demo": _Reading(
         "再生時に仮想時計で遅延開示（F01）", timedelta(days=1), "replay_assumption", "binary", (0, 1), 1
     ),
-    "vision": _Reading(
+    "vision_demo": _Reading(
         "再生時に遅延開示（F01）", timedelta(hours=2), "replay_assumption", "class", tuple(range(10))
     ),
-    "nlp": _Reading(
+    "nlp_demo": _Reading(
         "再生時に遅延開示（F01）",
         timedelta(hours=6),
         "replay_assumption",
@@ -155,6 +157,8 @@ READINGS: dict[str, _Reading] = {
         "spam",
     ),
 }
+# the other name of a built-in case answers too (V16, `caseids.CaseTable`)
+READINGS: dict[str, _Reading] = CaseTable(_READINGS_ROWS)
 
 
 def rule_from_contract(contract: Any) -> LabelRule:

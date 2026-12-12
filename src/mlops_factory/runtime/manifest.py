@@ -58,14 +58,14 @@ import psutil
 from filelock import FileLock
 from pydantic import Field, StringConstraints, model_validator
 
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.contracts.base import (
-    CASES,
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
     NonNegInt,
     PosInt,
+    RecordCaseId,
     UtcDateTime,
 )
 from mlops_factory.paths import FactoryPaths
@@ -144,7 +144,7 @@ class RuntimeManifest(FactoryModel):
     schema_version: Literal["factory.runtime.manifest/v1"] = "factory.runtime.manifest/v1"
     run_id: Identifier
     token: Token
-    case: CaseId
+    case: RecordCaseId
     profile: Identifier
     state: RunState
     mlflow: bool
@@ -605,7 +605,7 @@ class SlotRecord(FactoryModel):
     a job's, MLflow's or any other environment marker."""
 
     schema_version: Literal["factory.runtime.slot/v1"] = "factory.runtime.slot/v1"
-    case: CaseId
+    case: RecordCaseId
     port: Port
     candidate: Digest
     token_env: Literal["FACTORY_RUNTIME_TOKEN"]

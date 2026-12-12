@@ -51,7 +51,7 @@ def test_inputs_reach_only_authenticated_reviewers(
     tmp_path_factory: pytest.TempPathFactory, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level("DEBUG")
-    w = kit.world(tmp_path_factory, "nlp", tmp_path)
+    w = kit.world(tmp_path_factory, "nlp_demo", tmp_path)
     source, picked = kit.rows(w, 8)
     chosen = picked[:4]
     pids = kit.seed(w, source, chosen)
@@ -61,11 +61,11 @@ def test_inputs_reach_only_authenticated_reviewers(
 
         assert (
             q.request(
-                ReviewRequest("nlp", "random_audit", tuple(pids), "label_shortage", "ops-loop")
+                ReviewRequest("nlp_demo", "random_audit", tuple(pids), "label_shortage", "ops-loop")
             ).enqueued
             == 4
         )
-        item_ids = [it.item_id for it in q.items("nlp")]
+        item_ids = [it.item_id for it in q.items("nlp_demo")]
     target = item_ids[0]
 
     def leaks(text: str) -> bool:
@@ -107,7 +107,7 @@ def test_inputs_reach_only_authenticated_reviewers(
             r = c.get(f"/labeling/items/{target}", headers={"Authorization": f"Bearer {w.tokens[actor]}"})
             assert r.status_code == 403 and not leaks(r.text)
             r = post(
-                "/labeling/next", data={"case": "nlp", "token": w.tokens[actor]}, headers=kit.SAME_ORIGIN
+                "/labeling/next", data={"case": "nlp_demo", "token": w.tokens[actor]}, headers=kit.SAME_ORIGIN
             )
             assert r.status_code == 403 and not leaks(r.text)
         # cross-origin, cross-site and a forged Host are refused (CSRF / DNS rebinding)
@@ -183,13 +183,13 @@ def test_inputs_reach_only_authenticated_reviewers(
     # the label dataset: positions and digests, never the text; no export while the kill switch is on
     with w.review_desk() as desk:
         with pytest.raises(ReviewRefused) as stopped:
-            desk.export(w.tokens["dataown"], "nlp", channel="library")
+            desk.export(w.tokens["dataown"], "nlp_demo", channel="library")
         assert stopped.value.status == 403
         conn = sqlite3.connect(w.paths.control_db)
         with conn:
             conn.execute("UPDATE flags SET value='0' WHERE name='stop'")
         conn.close()
-        out = desk.export(w.tokens["dataown"], "nlp", channel="library")
+        out = desk.export(w.tokens["dataown"], "nlp_demo", channel="library")
         assert out["rows"] == 1
         # an unauthenticated decision through the library is refused like the page's
         with pytest.raises(ReviewRefused) as info:
@@ -214,7 +214,7 @@ def test_vision_images_only_inline_for_reviewers(
     tmp_path_factory: pytest.TempPathFactory, tmp_path: Path
 ) -> None:
     """An image is shown inline (`data:`) to a reviewer only; records keep its digest, not its pixels."""
-    w = kit.world(tmp_path_factory, "vision", tmp_path)
+    w = kit.world(tmp_path_factory, "vision_demo", tmp_path)
     source, picked = kit.rows(w, 4)
     pids = kit.seed(w, source, picked[:2])
     images = [r.record["image_png"] for r in picked[:2]]
@@ -223,11 +223,11 @@ def test_vision_images_only_inline_for_reviewers(
     with w.queue() as q:
         assert (
             q.request(
-                ReviewRequest("vision", "random_audit", tuple(pids), "label_shortage", "ops-loop")
+                ReviewRequest("vision_demo", "random_audit", tuple(pids), "label_shortage", "ops-loop")
             ).enqueued
             == 2
         )
-        target = q.items("vision")[0].item_id
+        target = q.items("vision_demo")[0].item_id
     with w.client() as c:
         denied = c.get(f"/labeling/items/{target}", headers={"Authorization": f"Bearer {w.tokens['claude']}"})
         assert denied.status_code == 403 and not any(i in denied.text for i in images)

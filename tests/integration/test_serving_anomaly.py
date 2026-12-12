@@ -18,10 +18,10 @@ from typing import Any
 import httpx
 import pandas as pd
 
-from mlops_factory.cases.anomaly import features as ft
-from mlops_factory.cases.anomaly.candidate import freeze_candidate, load_frozen
+from mlops_factory.cases.anomaly_demo import features as ft
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate, load_frozen
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
 
 def _free_port() -> int:
@@ -77,7 +77,7 @@ def test_anomaly_candidate_served_over_http(tmp_path: Path) -> None:
     try:
         with httpx.Client(base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=60.0) as client:
             ready = _wait_ready(client, proc)
-            assert ready["candidate"] == fc.digest and ready["case"] == "anomaly"
+            assert ready["candidate"] == fc.digest and ready["case"] == "anomaly_demo"
             assert ready["model_version"] == fc.manifest.run.mlflow_model_version
             assert isinstance(ready["model_version"], int)
 

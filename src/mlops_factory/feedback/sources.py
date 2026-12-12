@@ -70,10 +70,11 @@ def _timeless(
 
 
 def _anomaly(paths: FactoryPaths, rule: LabelRule, split: Split = SPLIT) -> list[ReplayRow]:
-    from mlops_factory.cases.anomaly import features as ft
+    from mlops_factory.cases.anomaly_demo import features as ft
 
     rows = pd.read_parquet(
-        split_file(paths, "anomaly", f"{split}.parquet"), columns=["row_id", *ft.INPUT_COLUMNS, ft.TARGET]
+        split_file(paths, "anomaly_demo", f"{split}.parquet"),
+        columns=["row_id", *ft.INPUT_COLUMNS, ft.TARGET],
     )
     records = [
         {c: (str(v) if c == ft.TYPE_COLUMN else float(v)) for c, v in row.items()}
@@ -84,9 +85,9 @@ def _anomaly(paths: FactoryPaths, rule: LabelRule, split: Split = SPLIT) -> list
 
 
 def _vision(paths: FactoryPaths, rule: LabelRule, split: Split = SPLIT) -> list[ReplayRow]:
-    from mlops_factory.cases.vision.builder import request_records
+    from mlops_factory.cases.vision_demo.builder import request_records
 
-    with np.load(split_file(paths, "vision", f"{split}.npz"), allow_pickle=False) as z:
+    with np.load(split_file(paths, "vision_demo", f"{split}.npz"), allow_pickle=False) as z:
         ids, images, labels = (
             [str(r) for r in z["row_ids"]],
             np.asarray(z["images"]),
@@ -96,19 +97,21 @@ def _vision(paths: FactoryPaths, rule: LabelRule, split: Split = SPLIT) -> list[
 
 
 def _nlp(paths: FactoryPaths, rule: LabelRule, split: Split = SPLIT) -> list[ReplayRow]:
-    from mlops_factory.cases.nlp.builder import build_requests
+    from mlops_factory.cases.nlp_demo.builder import build_requests
 
-    frame = pd.read_parquet(split_file(paths, "nlp", f"{split}.parquet"), columns=["row_id", "text", "label"])
+    frame = pd.read_parquet(
+        split_file(paths, "nlp_demo", f"{split}.parquet"), columns=["row_id", "text", "label"]
+    )
     labels = [str(v) for v in frame["label"]]
     return _timeless(rule, split, frame["row_id"].astype(str).tolist(), build_requests(frame), labels)
 
 
 def _forecast(paths: FactoryPaths, rule: LabelRule) -> list[ReplayRow]:
-    from mlops_factory.cases.forecast import builder
-    from mlops_factory.cases.forecast import features as ft
+    from mlops_factory.cases.forecast_demo import builder
+    from mlops_factory.cases.forecast_demo import features as ft
 
     train_df, dev_df = (
-        pd.read_parquet(split_file(paths, "forecast", f"{s}.parquet")) for s in ("train", SPLIT)
+        pd.read_parquet(split_file(paths, "forecast_demo", f"{s}.parquet")) for s in ("train", SPLIT)
     )
     grid = builder.series([train_df, dev_df])
     rows = ft.origins(dev_df)
@@ -123,14 +126,14 @@ def _forecast(paths: FactoryPaths, rule: LabelRule) -> list[ReplayRow]:
 
 
 def _recommendation(paths: FactoryPaths, rule: LabelRule) -> list[ReplayRow]:
-    from mlops_factory.cases.recommendation import data as dt
-    from mlops_factory.cases.recommendation.requests import RequestBuilder
+    from mlops_factory.cases.recommendation_demo import data as dt
+    from mlops_factory.cases.recommendation_demo.requests import RequestBuilder
     from mlops_factory.interfaces.cases import RECO_DEFAULT_K
 
     lines = {
         s: dt.check_lines(
             pd.read_parquet(
-                split_file(paths, "recommendation", f"{s}.parquet"), columns=list(dt.LINE_COLUMNS)
+                split_file(paths, "recommendation_demo", f"{s}.parquet"), columns=list(dt.LINE_COLUMNS)
             ),
             s,
         )
@@ -151,17 +154,17 @@ def _recommendation(paths: FactoryPaths, rule: LabelRule) -> list[ReplayRow]:
 
 
 def _fraud(paths: FactoryPaths, rule: LabelRule) -> list[ReplayRow]:
-    from mlops_factory.cases.fraud import pipeline as fp
-    from mlops_factory.cases.fraud.requests import Builder
+    from mlops_factory.cases.fraud_demo import pipeline as fp
+    from mlops_factory.cases.fraud_demo.requests import Builder
 
-    inputs = fp.load_inputs(paths.work / "fraud")
+    inputs = fp.load_inputs(paths.work / "fraud_demo")
     idx = inputs.dev_idx
     ids = [str(inputs.history.row_id[i]) for i in idx]
     records = Builder(inputs.history).requests(idx)
     tx = pd.read_parquet(
-        split_file(paths, "fraud", f"{SPLIT}.parquet"), columns=["row_id", "transaction_id", "tx_time"]
+        split_file(paths, "fraud_demo", f"{SPLIT}.parquet"), columns=["row_id", "transaction_id", "tx_time"]
     )
-    events = pd.read_parquet(split_file(paths, "fraud", f"{SPLIT}_label_events.parquet"))
+    events = pd.read_parquet(split_file(paths, "fraud_demo", f"{SPLIT}_label_events.parquet"))
     by_tx: dict[str, list[tuple[datetime, int, int]]] = {}
     for t, lab, obs, ver in zip(
         events["transaction_id"], events["label"], events["observed_at"], events["version"], strict=True
@@ -182,12 +185,12 @@ def _fraud(paths: FactoryPaths, rule: LabelRule) -> list[ReplayRow]:
 
 
 BUILDERS: dict[str, Callable[[FactoryPaths, LabelRule], list[ReplayRow]]] = {
-    "anomaly": _anomaly,
-    "fraud": _fraud,
-    "forecast": _forecast,
-    "recommendation": _recommendation,
-    "vision": _vision,
-    "nlp": _nlp,
+    "anomaly_demo": _anomaly,
+    "fraud_demo": _fraud,
+    "forecast_demo": _forecast,
+    "recommendation_demo": _recommendation,
+    "vision_demo": _vision,
+    "nlp_demo": _nlp,
 }
 
 
@@ -206,9 +209,9 @@ def sample(rows: Sequence[ReplayRow], n: int | None) -> list[ReplayRow]:
 
 
 TIMELESS: dict[str, Callable[[FactoryPaths, LabelRule, Split], list[ReplayRow]]] = {
-    "anomaly": _anomaly,
-    "vision": _vision,
-    "nlp": _nlp,
+    "anomaly_demo": _anomaly,
+    "vision_demo": _vision,
+    "nlp_demo": _nlp,
 }
 
 

@@ -45,6 +45,7 @@ import yaml
 from fastapi.testclient import TestClient
 from filelock import FileLock
 
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.cases import case_module
 from mlops_factory.console.app import create_app
 from mlops_factory.console.readmodels import details, loop_detail, search, vocab
@@ -53,7 +54,6 @@ from mlops_factory.console.readmodels import wf_models as wm
 from mlops_factory.console.readmodels.dashboard import ReadModels, StoreUnreadable
 from mlops_factory.console.readmodels.evaluations_models import METRIC_NAMES
 from mlops_factory.console.webcheck import offline_env
-from mlops_factory.contracts.base import CASES
 from mlops_factory.control.budget import STOP_FLAG, Budget
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.loops.experiment import scope, store, workspace
@@ -61,7 +61,7 @@ from mlops_factory.loops.experiment.controller import ExperimentConfig, Experime
 from mlops_factory.loops.experiment.hypothesis import SCHEMA, Verdict
 from mlops_factory.loops.experiment.proposers import ClaudeProposer, DeterministicProposer
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.testing import anomaly as ta
+from mlops_factory.testing import anomaly_demo as ta
 
 ROOT = Path(__file__).resolve().parents[2]
 CONSOLE = ROOT / "console"
@@ -98,7 +98,7 @@ def hypothesis(
 ) -> dict[str, Any]:
     h: dict[str, Any] = {
         "schema_version": SCHEMA,
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "model": "iforest",
         "observation": CANARIES[0],
         "change": CANARIES[1],
@@ -114,7 +114,7 @@ def hypothesis(
 def stand_in_runner(root: Path) -> Any:
     """Writes dev predictions of the quality the proposed parameter decides; fails or is interrupted on the two
     special values (the interruption sets the kill switch, once)."""
-    dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly" / "dev.parquet")
+    dev = pd.read_parquet(FactoryPaths(root).data / "splits" / "anomaly_demo" / "dev.parquet")
     y = dev["Machine failure"].to_numpy(float)
     interrupted: list[bool] = []
 
@@ -174,7 +174,7 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> World:
     runner = stand_in_runner(root)
 
     def run(request: str, items: list[dict[str, Any]], **kw: Any) -> dict[str, Any]:
-        cfg = ExperimentConfig(case="anomaly", request=request, profile="standard", **kw)
+        cfg = ExperimentConfig(case="anomaly_demo", request=request, profile="standard", **kw)
         return ExperimentLoop(root, cfg, DeterministicProposer(items), runner=runner).run()
 
     bad_scope = hypothesis(
@@ -194,7 +194,7 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> World:
         hypothesis({PARAM: 600}, assessment={"trial": 99, "verdict": "improved", "note": CANARIES[0]}),
         hypothesis({PARAM: 20}),
         hypothesis({PARAM: 20}),
-        {"schema_version": SCHEMA, "case": "anomaly", "observation": CANARIES[1], "change": 7},
+        {"schema_version": SCHEMA, "case": "anomaly_demo", "observation": CANARIES[1], "change": 7},
         {"action": "stop", "reason": CANARIES[0]},
     ]
     out = run("req-plain", items)
@@ -326,7 +326,7 @@ def test_s1_each_proposal_says_what_became_of_it_and_why_the_loop_stopped(world:
         1,
     )
     assert (doc["case"], doc["model_name"], doc["primary_metric"], doc["metric_direction"]) == (
-        "anomaly",
+        "anomaly_demo",
         "iforest",
         "average_precision",
         "maximize",
@@ -707,7 +707,7 @@ def test_s1_hypothesis_parts_of_the_wrong_type_are_said_and_the_rest_shown(copy:
     ],
 )
 def test_s1_a_range_is_shown_only_whole_and_inside_the_owners_bounds(spec: Any, withheld: str | None) -> None:
-    item = loop_detail._range(scope.tunables("anomaly"), PARAM, spec, True)
+    item = loop_detail._range(scope.tunables("anomaly_demo"), PARAM, spec, True)
     assert item.withheld == withheld
     if withheld is not None:
         assert (item.low, item.high, item.choices) == (None, None, [])
@@ -1182,7 +1182,7 @@ def test_s2_one_trial_that_cannot_be_shown_refuses_it_and_the_best(
 def test_s2_the_study_database_is_opened_only_with_regular_files(
     copy: World, breaking: str, state: str
 ) -> None:
-    db = copy.paths.factory / "tuning" / "anomaly.db"
+    db = copy.paths.factory / "tuning" / "anomaly_demo.db"
     assert db.is_file()
     if breaking.startswith("pipe_"):
         os.mkfifo(db.with_name(db.name + "-" + breaking.removeprefix("pipe_")))
@@ -1508,7 +1508,7 @@ def test_s2_a_point_whose_range_cannot_be_told_leaves_the_search_unsummarised(co
 
 
 def test_s1_a_long_choice_list_is_withheld_with_its_number_and_the_answer_stays_small(copy: World) -> None:
-    put(copy, PLAIN, "created", 0, "case", "fraud")  # a case with a tunable choice
+    put(copy, PLAIN, "created", 0, "case", "fraud_demo")  # a case with a tunable choice
     detail = of(copy, PLAIN, "proposal")[0]
     detail["hypothesis"]["scope"]["ranges"] = {"train.hgb.class_weight": {"choices": ["balanced"] * 18_000}}
     stored = len(json.dumps(detail))
@@ -1522,7 +1522,7 @@ def test_s1_a_long_choice_list_is_withheld_with_its_number_and_the_answer_stays_
 
 @pytest.mark.parametrize(("count", "withheld"), [(16, None), (17, "too_long")])
 def test_s1_the_bound_of_a_listed_choice_list_counts_duplicates(count: int, withheld: str | None) -> None:
-    table = scope.tunables("fraud")
+    table = scope.tunables("fraud_demo")
     item = loop_detail._range(table, "train.hgb.class_weight", {"choices": ["balanced"] * count}, True)
     assert item.withheld == withheld
     assert len(item.choices) == (count if withheld is None else 0)
@@ -1623,9 +1623,9 @@ def test_s2_under_a_case_filter_a_count_is_unknown_only_when_a_loop_may_belong_t
         put(copy, SEARCH, "created", 0, "tuning", "x")
     else:  # its case cannot be told: it may be one of fraud
         set_detail(copy, seq_of(copy, SEARCH, "created"), "{")
-    fraud = screens(copy, case="fraud")[0]
+    fraud = screens(copy, case="fraud_demo")[0]
     assert fraud["items"] == [] and fraud["search_count"]["state"] == state
-    anomaly = screens(copy, case="anomaly")[0]
+    anomaly = screens(copy, case="anomaly_demo")[0]
     assert anomaly["search_count"]["state"] == "refused"
     assert len(anomaly["items"]) == (1 if damaged == "setting" else 0)
 
@@ -1662,7 +1662,7 @@ def test_s2_under_a_case_filter_a_count_is_unknown_only_when_a_loop_may_belong_t
     ],
 )
 def test_s2_the_list_and_the_screens_judge_the_search_setting_alike(tuning: Any) -> None:
-    doc: dict[str, Any] = {"case": "anomaly"}
+    doc: dict[str, Any] = {"case": "anomaly_demo"}
     if tuning is not MISSING:
         doc["tuning"] = tuning
     conn = sqlite3.connect(":memory:")
@@ -1709,7 +1709,7 @@ def test_s1_a_value_the_controller_refused_is_invalid_not_unreadable(copy: World
     zero, up = hypothesis({PARAM: 500}), hypothesis({PARAM: 500})
     zero["expected"]["min_effect"] = 0
     up["expected"]["direction"] = "up"
-    config = ExperimentConfig(case="anomaly", request="req-invalid", profile="standard")
+    config = ExperimentConfig(case="anomaly_demo", request="req-invalid", profile="standard")
     proposer = DeterministicProposer([zero, up, {"action": "stop", "reason": "done"}])
     ExperimentLoop(copy.root, config, proposer, runner=stand_in_runner(copy.root)).run()
     doc = answer(copy, "exploop-req-invalid-1")

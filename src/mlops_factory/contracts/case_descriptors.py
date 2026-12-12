@@ -58,6 +58,7 @@ from typing import Annotated, Literal, Protocol
 
 from pydantic import StringConstraints, model_validator
 
+from mlops_factory import caseids
 from mlops_factory.contracts.base import FactoryModel, Identifier, OpenCaseId
 from mlops_factory.contracts.manifests import PluginRef
 
@@ -160,24 +161,24 @@ def _builtin(
 # metric, assets, split parent) are only here; the lists that stay are named in the module text and are bound
 # to this table by tests.
 BUILTIN_CASES: tuple[CaseDescriptor, ...] = (
-    _builtin("anomaly", "binary", "average_precision", ("ai4i2020",), "ai4i2020"),
+    _builtin("anomaly_demo", "binary", "average_precision", ("ai4i2020",), "ai4i2020"),
     _builtin(
-        "fraud",
+        "fraud_demo",
         "binary",
         "average_precision",
         ("fraud-transactions-v1",),
         "fraud-transactions-v1-{profile}",
     ),
-    _builtin("forecast", "regression", "mae", ("bike-sharing",), "bike-sharing"),
-    _builtin("recommendation", "ranking", "recall_at_10", ("online-retail",), "online-retail"),
+    _builtin("forecast_demo", "regression", "mae", ("bike-sharing",), "bike-sharing"),
+    _builtin("recommendation_demo", "ranking", "recall_at_10", ("online-retail",), "online-retail"),
     _builtin(
-        "vision",
+        "vision_demo",
         "multiclass",
         "macro_f1",
         ("fashion-mnist", "model:mobilenetv3_small_100"),
         "fashion-mnist",
     ),
-    _builtin("nlp", "binary", "average_precision", ("sms-spam", "model:all-MiniLM-L6-v2"), "sms-spam"),
+    _builtin("nlp_demo", "binary", "average_precision", ("sms-spam", "model:all-MiniLM-L6-v2"), "sms-spam"),
 )
 
 
@@ -246,7 +247,10 @@ class CaseRegistry:
     def get(self, case: object) -> CaseDescriptor:
         desc = self.find(case)
         if desc is None:
-            raise UnknownCase("unknown case")
+            # an old id of a built-in case is a name this module knows: the hint names its new id (V16);
+            # any other input is not echoed (it can come from a file or a request)
+            hint = caseids.rejection_hint(case) if isinstance(case, str) else None
+            raise UnknownCase("unknown case" + (f": {hint}" if hint else ""))
         return desc
 
     def __contains__(self, case: object) -> bool:

@@ -22,13 +22,13 @@ import pytest
 import yaml
 
 from mlops_factory.canonical import digest_file, digest_json
-from mlops_factory.cases.anomaly import MODELS, STAGE_DEPS, baseline, devmetrics, iforest
-from mlops_factory.cases.anomaly import features as ft
-from mlops_factory.cases.anomaly import pipeline as ap
-from mlops_factory.cases.anomaly.candidate import freeze_candidate, load_frozen
-from mlops_factory.cases.anomaly.models import MODEL_FILES, load_scorer
-from mlops_factory.cases.anomaly.predictor import AnomalyPredictor
-from mlops_factory.cases.anomaly.threshold import select_threshold
+from mlops_factory.cases.anomaly_demo import MODELS, STAGE_DEPS, baseline, devmetrics, iforest
+from mlops_factory.cases.anomaly_demo import features as ft
+from mlops_factory.cases.anomaly_demo import pipeline as ap
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate, load_frozen
+from mlops_factory.cases.anomaly_demo.models import MODEL_FILES, load_scorer
+from mlops_factory.cases.anomaly_demo.predictor import AnomalyPredictor
+from mlops_factory.cases.anomaly_demo.threshold import select_threshold
 from mlops_factory.contracts.manifests import CandidateManifest
 from mlops_factory.data import validate as va
 from mlops_factory.interfaces.predictor import InvalidInput, Predictor, PredictorLoadError, resolve_loader
@@ -42,16 +42,16 @@ from mlops_factory.lineage.freeze import (
 from mlops_factory.objects import object_dir
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.pipelines.runner import run
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 from mlops_factory.testing.pipeline_spec import stage_deps
 from mlops_factory.tracking.mlflow_adapter import TAG_BASELINE, TAG_TRIAL, MlflowTracking
 
 ROOT = Path(__file__).resolve().parents[2]
-CASE = "anomaly"
+CASE = "anomaly_demo"
 N_ROWS = 600
 CAP = 0.05
 CAP_STATUS = "approved_by_business_owner_2026-11-15"
-PKG = "src/mlops_factory/cases/anomaly"
+PKG = "src/mlops_factory/cases/anomaly_demo"
 GENERIC = (
     "pyproject.toml",
     "uv.lock",
@@ -541,7 +541,7 @@ def test_pipeline_trains_baseline_and_comparison_with_mlflow_evidence(tmp_path: 
         assert [r.run_id for r in found] == [doc["mlflow_run_id"]]
         r = found[0]
         runs[model_dir] = r
-        assert r.status == "FINISHED" and r.experiment == "anomaly"
+        assert r.status == "FINISHED" and r.experiment == "anomaly_demo"
         assert r.tags[TAG_BASELINE] == ("true" if model_dir == "baseline" else "false")
         assert r.params["model_id"] == model_id and r.params["fit_rows"] == str(n_normal)
         assert r.params["alert_rate_cap"] == repr(CAP)
@@ -587,7 +587,9 @@ def test_frozen_candidate_loads_as_predictor(trained: Trained, tmp_path: Path) -
         check = verify_candidate(trained.paths, fc.digest, data=True)
         assert check.ok, check.problems
         man = fc.manifest
-        mv = trained.store.get_model_version(f"anomaly-{model_id}", int(man.run.mlflow_model_version or 0))
+        mv = trained.store.get_model_version(
+            f"anomaly_demo-{model_id}", int(man.run.mlflow_model_version or 0)
+        )
         assert mv.run_id == man.run.mlflow_run_id == trained.docs[model_dir]["mlflow_run_id"]
         art = {a.path: a for a in man.artifacts}
         if model_id == "iforest":
@@ -635,6 +637,6 @@ def test_frozen_candidate_loads_as_predictor(trained: Trained, tmp_path: Path) -
         target.write_bytes(bytes(data))
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(broken, man)
-        other = CandidateManifest.model_validate({**man.model_dump(), "case": "fraud"})
+        other = CandidateManifest.model_validate({**man.model_dump(), "case": "fraud_demo"})
         with pytest.raises(PredictorLoadError):
             resolve_loader(CASE)(bundle, other)

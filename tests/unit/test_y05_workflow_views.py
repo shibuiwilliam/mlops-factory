@@ -29,12 +29,13 @@ import pytest
 from pydantic import ValidationError
 
 from mlops_factory.approval.tokens import register_actor
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.console import schemas
 from mlops_factory.console.readmodels import search as search_rm
 from mlops_factory.console.readmodels import wf_models as wm
 from mlops_factory.console.readmodels.dashboard import ReadModels
 from mlops_factory.console.webcheck import offline_env
-from mlops_factory.contracts.base import CASES, Role
+from mlops_factory.contracts.base import Role
 from mlops_factory.control.db import connect, migrate
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.paths import FactoryPaths
@@ -75,7 +76,7 @@ def seed_search(paths: FactoryPaths, *, holdout: bool = False) -> str:
             actor="t",
             generation=1,
             detail={
-                "case": "forecast",
+                "case": "forecast_demo",
                 "tuning": {"enabled": True, "sampler": "tpe", "seed": 0, "trials_per_range": 2, **extra},
                 **extra,
             },
@@ -83,7 +84,7 @@ def seed_search(paths: FactoryPaths, *, holdout: bool = False) -> str:
         view = store.append(led, view, "transition", "t", to_state="proposing", detail={})
         for i, value in enumerate((0.5, 0.7)):
             record = {
-                "case": "forecast",
+                "case": "forecast_demo",
                 "state": "complete",
                 "params": {"train.hgb.max_iter": 100 + i},
                 "value": value,
@@ -446,7 +447,7 @@ def test_the_study_database_is_judged_by_the_searches_own_rules(paths: FactoryPa
     """The console's read-only check agrees with `tuning.study.inspect_db` on every kind of database."""
     from mlops_factory.tuning.study import StudyRefusal, inspect_db
 
-    db = paths.factory / "tuning" / "forecast.db"
+    db = paths.factory / "tuning" / "forecast_demo.db"
 
     def search_says() -> str | None:
         try:
@@ -457,13 +458,13 @@ def test_the_study_database_is_judged_by_the_searches_own_rules(paths: FactoryPa
 
     def console_says() -> tuple[str, str | None]:
         search_rm._STUDY_CACHE.clear()
-        state, refusal, _s, _t = search_rm.inspect_study_db(paths, "forecast")
+        state, refusal, _s, _t = search_rm.inspect_study_db(paths, "forecast_demo")
         return state, refusal
 
     assert console_says()[0] == "missing" and search_says() is None  # (no file: new for the search)
     make_study_db(db)
     assert console_says() == ("present", None) and search_says() is None
-    state, _r, studies, trials = search_rm.inspect_study_db(paths, "forecast")
+    state, _r, studies, trials = search_rm.inspect_study_db(paths, "forecast_demo")
     assert (state, studies, trials) == ("present", 1, 2)
 
     def damaged(statement: str, args: tuple[Any, ...] = ()) -> None:
@@ -505,12 +506,12 @@ def test_the_study_database_is_judged_by_the_searches_own_rules(paths: FactoryPa
 
 
 def test_the_study_database_is_not_opened_with_optuna_and_not_changed(paths: FactoryPaths) -> None:
-    db = paths.factory / "tuning" / "forecast.db"
+    db = paths.factory / "tuning" / "forecast_demo.db"
     make_study_db(db)
     before = hashlib.sha256(db.read_bytes()).hexdigest()
     listing = sorted(p.name for p in db.parent.iterdir())
     search_rm._STUDY_CACHE.clear()
-    assert search_rm.inspect_study_db(paths, "forecast")[0] == "present"
+    assert search_rm.inspect_study_db(paths, "forecast_demo")[0] == "present"
     assert hashlib.sha256(db.read_bytes()).hexdigest() == before
     assert sorted(p.name for p in db.parent.iterdir()) == listing  # no lock file, no journal
     source = (SRC_PY / "console" / "readmodels" / "search.py").read_text(encoding="utf-8")
@@ -685,19 +686,19 @@ def test_a_project_path_with_query_or_fragment_characters_is_read_safely(tmp_pat
     odd = make_project(tmp_path / "pro?j#%25x")
     plain = tmp_path / "plain" / "forecast.db"
     make_study_db(plain)  # (Optuna itself cannot build its URL for such a path: copy a finished study there)
-    db = odd.factory / "tuning" / "forecast.db"
+    db = odd.factory / "tuning" / "forecast_demo.db"
     db.parent.mkdir(parents=True)
     shutil.copy(plain, db)
     search_rm._STUDY_CACHE.clear()
-    state, refusal, studies, trials = search_rm.inspect_study_db(odd, "forecast")
+    state, refusal, studies, trials = search_rm.inspect_study_db(odd, "forecast_demo")
     assert (state, refusal, studies, trials) == ("present", None, 1, 2)
 
 
 def test_a_study_database_over_the_scan_cap_is_reported_not_scanned(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    db = paths.factory / "tuning" / "forecast.db"
+    db = paths.factory / "tuning" / "forecast_demo.db"
     make_study_db(db)
     monkeypatch.setattr(search_rm, "MAX_STUDY_BYTES", 1024)
     search_rm._STUDY_CACHE.clear()
-    assert search_rm.inspect_study_db(paths, "forecast") == ("too_large", None, None, None)
+    assert search_rm.inspect_study_db(paths, "forecast_demo") == ("too_large", None, None, None)

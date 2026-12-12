@@ -69,7 +69,7 @@ def project(tmp_path: Path) -> Path:
         root,
         "fixture",
         {"assets": ["fixture-split"], "features": FEATS, "train": {"scale": 1.0}, "device": "cpu"},
-        contract_case="anomaly",
+        contract_case="anomaly_demo",
     )
     return root
 
@@ -170,7 +170,7 @@ def test_unimplemented_training_is_not_success(project: Path) -> None:
             "train": {"scale": 1.0},
             "device": "cpu",
         },
-        contract_case="anomaly",
+        contract_case="anomaly_demo",
     )
     paths = FactoryPaths(project)
     for asset in ("future-split", "future-assets"):
@@ -185,7 +185,14 @@ def test_unimplemented_training_is_not_success(project: Path) -> None:
 
 
 def test_acceptance_never_enters_the_dag() -> None:
-    for case in ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"):
+    for case in (
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo",
+    ):
         text = (ROOT / "pipelines" / case / "pipeline.yaml").read_text()
         assert "operator" not in text and "acceptance" not in text
 

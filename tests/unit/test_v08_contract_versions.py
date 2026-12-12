@@ -140,8 +140,9 @@ def test_v1_artifacts_still_match_their_digest_list() -> None:
 
 def test_v1_and_v2_models_keep_the_closed_case_and_device() -> None:
     assert get_args(CaseId) == CASES and len(CASES) == 6
+    # (V16) a record of v1 and v2 names the case in either naming (the contracts of v1 keep `CaseId`)
     for model in (CandidateManifest, CandidateManifestV2):
-        assert model.model_fields["case"].annotation == CaseId
+        assert get_args(model.model_fields["case"].annotation) == (*CASES, *(f"{c}_demo" for c in CASES))
     # a seventh case is refused by v1 and v2, a cuda device too
     assert "case" in _error({**ex.candidate(), "case": SEVENTH})
     assert "case" in _error({**candidate_v2(), "case": SEVENTH})

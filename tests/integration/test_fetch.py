@@ -108,7 +108,7 @@ def _spec(
     allowed: list[str] | None = None,
 ) -> tuple[list[str], dict[str, AssetSpec]]:
     spec = AssetSpec(
-        "toy", "anomaly", "test", "CC0", "http://test", (FileSpec(url, "toy.zip", max_bytes, extract),)
+        "toy", "anomaly_demo", "test", "CC0", "http://test", (FileSpec(url, "toy.zip", max_bytes, extract),)
     )
     return (allowed if allowed is not None else ["127.0.0.1"]), {"toy": spec}
 

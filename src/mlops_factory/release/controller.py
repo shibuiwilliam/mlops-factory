@@ -1,6 +1,6 @@
 """Release controller: Blue-Green deploy, rollback and recovery to a known route (S05, ADR-0030).
 
-    ctl = ReleaseController(paths, ControllerConfig(case="anomaly", router_url="http://127.0.0.1:8000"))
+    ctl = ReleaseController(paths, ControllerConfig(case="anomaly_demo", router_url="http://127.0.0.1:8000"))
     ctl.deploy(candidate, permit_id, shadow_records=records)   # Green: start, check, switch, drain
     ctl.rollback(reason="...")                                  # back to the release it replaced
     ctl.reconcile()                                             # after a crash: a known route again

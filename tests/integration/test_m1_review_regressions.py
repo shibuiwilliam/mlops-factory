@@ -80,7 +80,7 @@ def test_failed_pipeline_publishes_no_result_manifest(
     monkeypatch.setattr(
         repro_job, "run", lambda root, case: {"exit_code": 255, "ran": [], "stderr_tail": "x"}
     )
-    code = repro_job.main(["--case", "anomaly", "--workdir", str(tmp_path)])
+    code = repro_job.main(["--case", "anomaly_demo", "--workdir", str(tmp_path)])
     assert code == 3 and not (tmp_path / "out/result.json").exists()
     assert verify_result(tmp_path / "out")[0] is False
 
@@ -249,7 +249,7 @@ def test_exit_zero_after_cancel_request_is_cancelled(
 
 def test_same_interval_weather_is_a_leak() -> None:
     """#11: weather of the target hour passed both the feature gate and the point-in-time check."""
-    contract = load_case_contracts(ROOT, "forecast")["data"]
+    contract = load_case_contracts(ROOT, "forecast_demo")["data"]
     with pytest.raises(va.LeakageError, match="lag"):
         va.check_feature_columns(["hr", "temp"], contract)  # type: ignore[arg-type]
     df = pd.read_csv(ROOT / "fixtures/forecast/clean.csv")

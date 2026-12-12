@@ -236,7 +236,7 @@ def context_of(copy: m3.Trained, case: str, which: str) -> Any:
 
 
 def nlp_texts(paths: FactoryPaths) -> tuple[list[str], list[str]]:
-    frames = [pd.read_parquet(m3.split_file(paths, "nlp", f"{s}.parquet")) for s in ("train", "dev")]
+    frames = [pd.read_parquet(m3.split_file(paths, "nlp_demo", f"{s}.parquet")) for s in ("train", "dev")]
     frame = pd.concat(frames, ignore_index=True)
     return frame["text"].tolist(), frame["dup_group"].astype(str).tolist()
 
@@ -278,10 +278,10 @@ def test_reports_and_records_hold_no_raw_text_images_or_histories(
     project: Callable[[str], m3.Trained], tmp_path: Path
 ) -> None:
     # nlp: the stored report and lineage document hold nothing but the explainer's own strings
-    t = project("nlp")
+    t = project("nlp_demo")
     texts, _groups = nlp_texts(t.paths)
-    copy, report, docs = attach(t, "baseline", tmp_path / "nlp")
-    spec, ctx, manifest = context_of(copy, "nlp", "baseline")
+    copy, report, docs = attach(t, "baseline", tmp_path / "nlp_demo")
+    spec, ctx, manifest = context_of(copy, "nlp_demo", "baseline")
     allow = report_allow(report, ctx.units.references(), {manifest.model_id})
     assert [violations(d, allow) for d in docs] == [[], []]
     # positive controls: every data word the templates do not also use is found, wherever it is planted
@@ -290,7 +290,7 @@ def test_reports_and_records_hold_no_raw_text_images_or_histories(
     assert len(foreign) > 100 and {"free", "call", "entry"} <= set(foreign), "positive controls"
     long_text = next(x for x in texts if len(x) >= 12)
     customer = "c0035"
-    png = bd.vision_request(m3.split_images(project("vision").paths, "dev")[1][0])["image_png"]
+    png = bd.vision_request(m3.split_images(project("vision_demo").paths, "dev")[1][0])["image_png"]
     cases = [
         ("detail", "free"),
         ("detail", "Call"),
@@ -318,9 +318,9 @@ def test_reports_and_records_hold_no_raw_text_images_or_histories(
     )
 
     # vision: no PNG, pixel or image id in the stored documents nor in a local explanation
-    t = project("vision")
-    copy, report, docs = attach(t, "baseline", tmp_path / "vision")
-    spec, ctx, manifest = context_of(copy, "vision", "baseline")
+    t = project("vision_demo")
+    copy, report, docs = attach(t, "baseline", tmp_path / "vision_demo")
+    spec, ctx, manifest = context_of(copy, "vision_demo", "baseline")
     allow = report_allow(report, ctx.units.references(), {manifest.model_id})
     assert [violations(d, allow) for d in docs] == [[], []]
     assert PNG_B64 not in json.dumps(docs)
@@ -330,9 +330,9 @@ def test_reports_and_records_hold_no_raw_text_images_or_histories(
 
     # recommendation: no customer, invoice or item code in the stored documents; the local explanation
     # names baskets by position and lists the candidate's recommended items (its output) only
-    t = project("recommendation")
-    copy, report, docs = attach(t, "comparison", tmp_path / "recommendation")
-    spec, ctx, manifest = context_of(copy, "recommendation", "comparison")
+    t = project("recommendation_demo")
+    copy, report, docs = attach(t, "comparison", tmp_path / "recommendation_demo")
+    spec, ctx, manifest = context_of(copy, "recommendation_demo", "comparison")
     allow = report_allow(report, ctx.units.references(), {manifest.model_id})
     assert [violations(d, allow) for d in docs] == [[], []]
     reco = ctx.requests[0]
@@ -345,9 +345,9 @@ def test_reports_and_records_hold_no_raw_text_images_or_histories(
     assert not history & set(strings(json.loads(loc.model_dump_json())))
 
     # fraud: no customer, terminal or transaction id
-    t = project("fraud")
-    copy, report, docs = attach(t, "comparison", tmp_path / "fraud")
-    fspec, fctx, manifest = context_of(copy, "fraud", "comparison")
+    t = project("fraud_demo")
+    copy, report, docs = attach(t, "comparison", tmp_path / "fraud_demo")
+    fspec, fctx, manifest = context_of(copy, "fraud_demo", "comparison")
     allow = report_allow(report, fctx.units.references(), {manifest.model_id})
     assert [violations(d, allow) for d in docs] == [[], []]
     loc = explain_local(copy.paths, copy.comparison, [fctx.requests[0]])[0]
@@ -355,8 +355,8 @@ def test_reports_and_records_hold_no_raw_text_images_or_histories(
 
     # error texts: field names, counts and the explainer's own message words only, never the value
     secret = "zqxsecretword"
-    nlp_copy = m3.copy_project(project("nlp"), tmp_path / "errors")
-    nlp_spec, nlp_ctx, _ = context_of(nlp_copy, "nlp", "baseline")
+    nlp_copy = m3.copy_project(project("nlp_demo"), tmp_path / "errors")
+    nlp_spec, nlp_ctx, _ = context_of(nlp_copy, "nlp_demo", "baseline")
     ours: list[BaseException] = []
     for bad in ({"text": f"{secret}\x00"}, {"text": 7}, {"text": secret, secret: 1}):
         with pytest.raises(ExplanationError) as exc:
@@ -397,11 +397,11 @@ def test_reports_and_records_hold_no_raw_text_images_or_histories(
 
 def test_global_words_are_k_anonymous(project: Callable[[str], m3.Trained], tmp_path: Path) -> None:
     # the global nlp units are token classes: the report holds no word of the data at all
-    t = project("nlp")
+    t = project("nlp_demo")
     texts, _groups = nlp_texts(t.paths)
-    train = pd.read_parquet(m3.split_file(t.paths, "nlp", "train.parquet"))
-    copy, report, docs = attach(t, "comparison", tmp_path / "nlp")
-    _spec, ctx, manifest = context_of(copy, "nlp", "comparison")
+    train = pd.read_parquet(m3.split_file(t.paths, "nlp_demo", "train.parquet"))
+    copy, report, docs = attach(t, "comparison", tmp_path / "nlp_demo")
+    _spec, ctx, manifest = context_of(copy, "nlp_demo", "comparison")
     assert [u.unit for u in report.importance] == list(nl.CLASSES) == [r.unit for r in report.unit_references]
     assert [
         violations(d, report_allow(report, ctx.units.references(), {manifest.model_id})) for d in docs

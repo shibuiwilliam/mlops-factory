@@ -239,7 +239,7 @@ def test_s1_a_detail_takes_no_query_parameter_and_the_list_refuses_unknown_ones(
         {"limit": 0},
         {"offset": -1},
         {"limit": "many"},
-        {"case": "anomaly"},
+        {"case": "anomaly_demo"},
     ):
         r = client.get("/api/quick", params=params)
         assert r.status_code == 422 and r.json()["error"] == "invalid_request", params
@@ -252,8 +252,8 @@ def test_s1_the_list_is_global_it_echoes_a_project_and_filters_nothing(
     write_quick_run(paths, RUN_A)
     plain = client.get("/api/quick").json()
     assert plain["scope"] == {"project": None, "model": None, "applied": "global", "unfiltered_sections": []}
-    asked = client.get("/api/quick", params={"project": "fraud", "model": "xgboost"}).json()
-    assert asked["scope"]["applied"] == "global" and asked["scope"]["project"] == "fraud"
+    asked = client.get("/api/quick", params={"project": "fraud_demo", "model": "xgboost"}).json()
+    assert asked["scope"]["applied"] == "global" and asked["scope"]["project"] == "fraud_demo"
     assert [i["run_id"] for i in asked["items"]] == [i["run_id"] for i in plain["items"]] == [RUN_A]
     assert client.get("/api/quick", params={"project": "nowhere"}).status_code == 422
     assert (

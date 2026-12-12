@@ -95,7 +95,7 @@ HUMAN = {  # human-owned values, decided before the calibration
 
 
 def make_config(*, season: bool = False) -> MonitoringConfig:
-    data = default_config("anomaly").model_dump(mode="python")
+    data = default_config("anomaly_demo").model_dump(mode="python")
     unknown = data["concept"]["max_degradation"]
     data.update(
         inputs=[
@@ -251,7 +251,7 @@ def project(tmp_path_factory: pytest.TempPathFactory) -> FactoryPaths:
     ]
     write_assignment(
         paths,
-        "anomaly",
+        "anomaly_demo",
         {
             "train": rid("ref", 1, 6000) + rid("sref-day", 2, 3000) + rid("sref-night", 2, 3000),
             "dev": dev,
@@ -349,7 +349,7 @@ def make_events(
                 prediction_id=pid,
                 request_id=f"r-{prefix}-{i:06d}",
                 idempotency_key=f"{secret or 'ik'}-{prefix}-{i}",
-                case="anomaly",
+                case="anomaly_demo",
                 release_id=release,
                 candidate=CAND,
                 model=ModelRef(name="toy", version=1, artifact_digest="sha256:" + "b" * 64),
@@ -557,7 +557,7 @@ def test_false_alarm_rate_on_no_drift_windows(
     tampered = calibrated.model_copy(update={"input": calibrated.input.model_copy(update={"psi": 9.0})})
     with pytest.raises(ConfigError):
         store_config(paths, tampered)
-    assert load_config(paths, "anomaly").content_digest() == d3
+    assert load_config(paths, "anomaly_demo").content_digest() == d3
     orphan = human(calibrated).model_copy(update={"parent": "sha256:" + "f" * 64})
     with pytest.raises(ConfigError, match="parent"):
         store_config(paths, orphan)
@@ -851,7 +851,7 @@ class StandInPredictor:
 
     def __init__(self) -> None:
         self.info = PredictorInfo(
-            case="anomaly",
+            case="anomaly_demo",
             candidate=CAND,
             model_id="drift-stand-in",
             model_version=1,
@@ -888,9 +888,9 @@ def batch_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FactoryPat
     from mlops_factory.serving.loader import LoadedCandidate
 
     root = tmp_path / "proj"
-    contract = root / "contracts" / "cases" / "anomaly" / "deployment.yaml"
+    contract = root / "contracts" / "cases" / "anomaly_demo" / "deployment.yaml"
     contract.parent.mkdir(parents=True)
-    text = (REPO / "contracts" / "cases" / "anomaly" / "deployment.yaml").read_text(encoding="utf-8")
+    text = (REPO / "contracts" / "cases" / "anomaly_demo" / "deployment.yaml").read_text(encoding="utf-8")
     assert "batch_max_failed_row_rate: 0.0" in text
     contract.write_text(text.replace("batch_max_failed_row_rate: 0.0", "batch_max_failed_row_rate: 0.05"))
     bundle = root / "bundle"
@@ -916,7 +916,7 @@ def batch_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FactoryPat
     from mlops_factory.runtime.releases import ReleaseRecord
 
     recorded = ReleaseRecord(
-        case="anomaly",
+        case="anomaly_demo",
         release_id=RELEASE,
         candidate=CAND,
         permit_id="permit-drift-test",
@@ -926,7 +926,7 @@ def batch_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FactoryPat
     )
     monkeypatch.setattr(
         "mlops_factory.runtime.releases.history",
-        lambda paths, case: [recorded] if case == "anomaly" else [],
+        lambda paths, case: [recorded] if case == "anomaly_demo" else [],
     )
     return FactoryPaths(root)
 
@@ -939,7 +939,9 @@ def run_job(
     inp = paths.root / "inputs" / f"{name}.parquet"
     inp.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(inp, index=False)
-    request = BatchRequest(case="anomaly", candidate=CAND, input_path=inp, release_id=release, chunk_rows=250)
+    request = BatchRequest(
+        case="anomaly_demo", candidate=CAND, input_path=inp, release_id=release, chunk_rows=250
+    )
     return request, run_batch(paths, request)
 
 
@@ -1085,7 +1087,7 @@ def test_batch_windows_are_read_only_from_the_verified_ledger(
         "not in the batch ledger": (request, dataclasses.replace(result, job_key="bj-" + "0" * 64)),
         "another release": (dataclasses.replace(request, release_id="rel-other"), result),
         "another candidate": (dataclasses.replace(request, candidate="sha256:" + "c" * 64), result),
-        "different cases": (dataclasses.replace(request, case="fraud"), result),
+        "different cases": (dataclasses.replace(request, case="fraud_demo"), result),
     }
     for message, (req, res) in refused.items():
         with pytest.raises(WindowError, match=message):
@@ -1173,7 +1175,7 @@ def test_acceptance_data_never_becomes_a_reference(
 ) -> None:
     """R4: location, symlink and hard-link guards, row-level split checks, explicit window splits."""
     paths = FactoryPaths(tmp_path)
-    acc = paths.operator / "acceptance" / "anomaly" / "acceptance.parquet"
+    acc = paths.operator / "acceptance" / "anomaly_demo" / "acceptance.parquet"
     acc.parent.mkdir(parents=True)
     make_inputs(np.random.default_rng(9), 300, ids=rid("acc", 9, 300)).to_parquet(acc, index=False)
     link = tmp_path / "ref.parquet"
@@ -1194,7 +1196,7 @@ def test_acceptance_data_never_becomes_a_reference(
         build_baseline(CONFIG0, rows, split="train", paths=project, created_at=T0)
     mixed = pd.concat([make_inputs(np.random.default_rng(1), 20, ids=rid("ref", 1, 20)), rows.iloc[:5]])
     with pytest.raises(AcceptanceRefused, match="5 acceptance"):
-        check_split_rows(project, "anomaly", mixed["row_id"].tolist(), {"train"})
+        check_split_rows(project, "anomaly_demo", mixed["row_id"].tolist(), {"train"})
     with pytest.raises(BaselineError, match="need ids"):
         build_baseline(CONFIG0, rows.drop(columns=["row_id"]), split="train", paths=project, created_at=T0)
     # windows: the split is explicit, acceptance is refused, dev rows are checked
@@ -1220,20 +1222,21 @@ def test_cli_init_refuses_acceptance_files(tmp_path: Path, monkeypatch: pytest.M
     (tmp_path / "pyproject.toml").write_text("[tool.mlops-factory]\nroot = true\n")
     monkeypatch.setenv("FACTORY_PROJECT_ROOT", str(tmp_path))
     paths = FactoryPaths(tmp_path)
-    acc = paths.operator / "acceptance" / "anomaly" / "acceptance.parquet"
+    acc = paths.operator / "acceptance" / "anomaly_demo" / "acceptance.parquet"
     acc.parent.mkdir(parents=True)
     _cli_reference(np.random.default_rng(0), "acc", 300).to_parquet(acc, index=False)
-    write_assignment(paths, "anomaly", {"acceptance": rid("acc", 0, 300)})
+    write_assignment(paths, "anomaly_demo", {"acceptance": rid("acc", 0, 300)})
     (tmp_path / "ref.parquet").symlink_to(acc)
     os.link(acc, tmp_path / "train_copy.parquet")
     shutil.copy(acc, tmp_path / "plain_copy.parquet")
     runner = CliRunner()
     for name in (str(acc), "ref.parquet", "train_copy.parquet", "plain_copy.parquet"):
         res = runner.invoke(
-            drift_app, ["init", "--case", "anomaly", "--reference", str(tmp_path / name), "--split", "train"]
+            drift_app,
+            ["init", "--case", "anomaly_demo", "--reference", str(tmp_path / name), "--split", "train"],
         )
         assert res.exit_code == 1, (name, res.output)
-    assert not (paths.factory / "monitoring" / "drift" / "anomaly" / "baselines").exists()
+    assert not (paths.factory / "monitoring" / "drift" / "anomaly_demo" / "baselines").exists()
 
 
 def test_decisions_void_calibrations_they_invalidate(
@@ -1418,15 +1421,16 @@ def test_label_cohorts_belong_to_their_window(baseline: Baseline, calibrated: Mo
 
 
 def test_default_configs_start_unknown_and_stub_unimplemented_signals(tmp_path: Path) -> None:
-    from mlops_factory.contracts.base import CASES, blocked_operations
+    from mlops_factory.caseids import ACTIVE_CASES as CASES
+    from mlops_factory.contracts.base import blocked_operations
 
     for case in CASES:
         cfg = default_config(case)
         assert cfg.version == 1 and cfg.status == "default" and cfg.parent is None
         assert blocked_operations(cfg), case  # thresholds are explicit unknowns with an owner
-    nlp = default_config("nlp")
+    nlp = default_config("nlp_demo")
     paths = FactoryPaths(tmp_path)
-    write_assignment(paths, "nlp", {"train": ["m1", "m2", "m3"]})
+    write_assignment(paths, "nlp_demo", {"train": ["m1", "m2", "m3"]})
     frame = pd.DataFrame({"row_id": ["m1", "m2", "m3"], "text": ["some message"] * 3})
     w = window_from_frame(nlp, frame, split="serving")
     nlp_base = build_baseline(nlp, frame, split="train", paths=paths, created_at=T0)
@@ -1482,16 +1486,16 @@ def test_cli_init_and_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     (tmp_path / "pyproject.toml").write_text("[tool.mlops-factory]\nroot = true\n")
     monkeypatch.setenv("FACTORY_PROJECT_ROOT", str(tmp_path))
     paths = FactoryPaths(tmp_path)
-    cfg = default_config("anomaly")
+    cfg = default_config("anomaly_demo")
     ref = _cli_reference(np.random.default_rng(900), "tr", 800)
-    write_assignment(paths, "anomaly", {"train": rid("tr", 0, 800)})
+    write_assignment(paths, "anomaly_demo", {"train": rid("tr", 0, 800)})
     ref.to_parquet(tmp_path / "train.parquet", index=False)
     runner = CliRunner()
     res = runner.invoke(
-        drift_app, ["init", "--case", "anomaly", "--reference", str(tmp_path / "train.parquet")]
+        drift_app, ["init", "--case", "anomaly_demo", "--reference", str(tmp_path / "train.parquet")]
     )
     assert res.exit_code == 0, res.output
-    assert load_config(paths, "anomaly").content_digest() == cfg.content_digest()
+    assert load_config(paths, "anomaly_demo").content_digest() == cfg.content_digest()
     events = []
     for i in range(50):
         row = ref.iloc[i]
@@ -1501,7 +1505,7 @@ def test_cli_init_and_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
                 prediction_id=f"cli-{i}.0",
                 request_id=f"r-{i}",
                 idempotency_key=f"k-{i}",
-                case="anomaly",
+                case="anomaly_demo",
                 release_id=RELEASE,
                 candidate=CAND,
                 model=ModelRef(name="m", version=1, artifact_digest="sha256:" + "b" * 64),
@@ -1522,12 +1526,12 @@ def test_cli_init_and_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
             )
         )
     _write_events(paths, events)
-    res = runner.invoke(drift_app, ["check", "--case", "anomaly", "--release", RELEASE])
+    res = runner.invoke(drift_app, ["check", "--case", "anomaly_demo", "--release", RELEASE])
     assert res.exit_code == 0, res.output
     summary = json.loads(res.stdout.strip().splitlines()[-1])
     assert summary["effect"] == "diagnostic_only"
     assert summary["signals"]["input"] == "inconclusive"  # version 1: thresholds unknown
     assert "calibrate_thresholds" in summary["diagnoses"]
     assert load_report(paths, summary["report"]).release_id == RELEASE
-    res = runner.invoke(drift_app, ["check", "--case", "fraud"])
+    res = runner.invoke(drift_app, ["check", "--case", "fraud_demo"])
     assert res.exit_code == 1 and "no stored monitoring config" in res.output

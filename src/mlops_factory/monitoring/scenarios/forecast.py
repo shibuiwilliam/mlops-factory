@@ -38,7 +38,7 @@ from .replay import Scenario, Step, rule_maturity
 from .summaries import WEATHER, forecast_frame
 from .world import CaseWorld, Scorer, label_rule
 
-CASE = "forecast"
+CASE = "forecast_demo"
 LEVEL_FACTOR = 1.8
 DAYTIME = range(8, 20)
 SEASON_START = pd.Timestamp("2012-06-04 00:00", tz="UTC")  # a Monday in the dev period
@@ -69,8 +69,8 @@ class _Rows:
     def frame(
         self, frames: Sequence[pd.DataFrame], targets: pd.DataFrame, *, ids: bool
     ) -> tuple[Frame, list[datetime]]:
-        from mlops_factory.cases.forecast import builder
-        from mlops_factory.cases.forecast import features as ft
+        from mlops_factory.cases.forecast_demo import builder
+        from mlops_factory.cases.forecast_demo import features as ft
 
         grid = builder.series(list(frames))
         times = pd.DatetimeIndex(targets[ft.TS])
@@ -89,7 +89,7 @@ class _Rows:
         return Frame(inputs, out, labels, out["prediction"].to_numpy(dtype=float)), [_utc(t) for t in times]
 
     def origins(self, frame: pd.DataFrame) -> pd.DataFrame:
-        from mlops_factory.cases.forecast import features as ft
+        from mlops_factory.cases.forecast_demo import features as ft
 
         return ft.origins(frame)
 

@@ -978,21 +978,21 @@ def test_the_case_driver_gives_the_token_to_the_acceptance_step_only(
     seen = tmp_path / "seen.jsonl"
     path = {"PATH": os.environ["PATH"]}
     with_token = _step_runner(paths, seen, {**path, TOKEN_ENV: token})
-    assert with_token("nlp", "check").exit_code == 0
-    assert with_token("nlp", "acceptance").exit_code == 0
+    assert with_token("nlp_demo", "check").exit_code == 0
+    assert with_token("nlp_demo", "acceptance").exit_code == 0
     assert [json.loads(x) for x in seen.read_text().splitlines()] == [
         ["check", None],
         ["acceptance", token],
     ]
     # called on its own, the runner does not start a human step it cannot start either
-    waiting = _step_runner(paths, seen, path)("nlp", "acceptance")
+    waiting = _step_runner(paths, seen, path)("nlp_demo", "acceptance")
     assert waiting.waiting_human and TOKEN_ENV in waiting.waiting_human and waiting.exit_code == 64
     # inside an agent session it is not started, even with a token, wherever the marker comes from
     for var, value in ENV_REFUSALS:
         for env, own in (({**path, TOKEN_ENV: token, var: value}, False), ({**path, TOKEN_ENV: token}, True)):
             if own:
                 monkeypatch.setenv(var, value)
-            refused = _step_runner(paths, seen, env)("nlp", "acceptance")
+            refused = _step_runner(paths, seen, env)("nlp_demo", "acceptance")
             assert refused.waiting_human and var in refused.waiting_human and refused.exit_code == 1
             assert token not in refused.waiting_human
             monkeypatch.delenv(var, raising=False)
@@ -1019,7 +1019,7 @@ def test_what_starts_nothing_uses_no_attempt_and_never_blocks_the_step(
         for _ in range(2):  # far more calls than the cap of attempts
             for env, why in cannot:
                 run = CaseDriver(led, _step_runner(paths, seen, env), steps=steps).run(
-                    "nlp", retry_failed=True
+                    "nlp_demo", retry_failed=True
                 )
                 assert run.state == "waiting_human" and why in run.reason, (why, run.reason)
                 assert "no attempt was used" in run.next_action
@@ -1031,7 +1031,7 @@ def test_what_starts_nothing_uses_no_attempt_and_never_blocks_the_step(
         kinds = [(e["kind"], e["detail"]["step"]) for e in led.events() if e["entity"] == "case_step"]
         assert kinds == [("not_started", "acceptance")] * (2 * len(cannot))
         # the person runs it straight away: no approval, the first attempt
-        done = CaseDriver(led, _step_runner(paths, seen, person), steps=steps).run("nlp")
+        done = CaseDriver(led, _step_runner(paths, seen, person), steps=steps).run("nlp_demo")
         assert done.state == "completed" and done.steps[-1].attempts == 1, done
         _assert_no_token(json.dumps(led.events()) + json.dumps(run.as_dict()), tokens)
     assert [json.loads(x)[0] for x in seen.read_text().splitlines()] == ["check", "acceptance"]
@@ -1050,7 +1050,7 @@ def test_a_child_of_the_case_driver_keeps_the_agent_marker(
         tmp_path / "logs",
         env={"PATH": os.environ["PATH"]},  # filtered: no marker
     )
-    assert run("nlp", "check").exit_code == 0
+    assert run("nlp_demo", "check").exit_code == 0
 
 
 # ------------------------------------------------------------------------------- what the documents say

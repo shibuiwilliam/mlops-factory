@@ -610,14 +610,16 @@ def pipeline_world(paths: FactoryPaths) -> dict[str, Any]:
     id (it must not be linked with it), and a later run of the first that supersedes it (the link names the latest run)."""
     led = Ledger(paths.control_db)
     try:
-        with_run = pipeline_workflow_id("fraud", D1, D2, D1)
-        odd_run = pipeline_workflow_id("anomaly", D1, D2, D2)
-        resumed = pipeline_workflow_id("forecast", D2, D1, D1)
+        with_run = pipeline_workflow_id("fraud_demo", D1, D2, D1)
+        odd_run = pipeline_workflow_id("anomaly_demo", D1, D2, D2)
+        resumed = pipeline_workflow_id("forecast_demo", D2, D1, D1)
         first, second, latest = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
-        pipeline_events(led, with_run, "fraud", first)
-        pipeline_events(led, odd_run, "anomaly", "run-1")
-        pipeline_events(led, resumed, "forecast", second)
-        pipeline_events(led, resumed, "forecast", latest)  # a resumed workflow is a new run of the same id
+        pipeline_events(led, with_run, "fraud_demo", first)
+        pipeline_events(led, odd_run, "anomaly_demo", "run-1")
+        pipeline_events(led, resumed, "forecast_demo", second)
+        pipeline_events(
+            led, resumed, "forecast_demo", latest
+        )  # a resumed workflow is a new run of the same id
     finally:
         led.close()
     return {"with_run": (with_run, first), "odd_run": odd_run, "resumed": (resumed, latest)}
@@ -648,10 +650,16 @@ def test_s1_an_asynchronous_job_carries_the_workflow_id_the_job_store_recorded_a
 
     store = JobStore.open(paths, limits=JobLimits(max_active_jobs=20, max_active_per_owner=20))
     records = [{"n": 1}]
-    started = store.create(owner="alice", case="fraud", records=records, client_key="k-started").record.job_id
-    never = store.create(owner="alice", case="fraud", records=records, client_key="k-never").record.job_id
-    other = store.create(owner="alice", case="nlp", records=records, client_key="k-other").record.job_id
-    forged = store.create(owner="alice", case="nlp", records=records, client_key="k-forged").record.job_id
+    started = store.create(
+        owner="alice", case="fraud_demo", records=records, client_key="k-started"
+    ).record.job_id
+    never = store.create(
+        owner="alice", case="fraud_demo", records=records, client_key="k-never"
+    ).record.job_id
+    other = store.create(owner="alice", case="nlp_demo", records=records, client_key="k-other").record.job_id
+    forged = store.create(
+        owner="alice", case="nlp_demo", records=records, client_key="k-forged"
+    ).record.job_id
     store.set_workflow(
         started, inference_workflow_id(started)
     )  # what the job API records once the workflow started
@@ -683,7 +691,7 @@ def test_s1_a_batch_job_a_quick_run_and_a_case_run_hold_no_workflow_id(
             " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 "bj-" + "a" * 64,
-                "fraud",
+                "fraud_demo",
                 D1,
                 "rel-" + "b" * 64,
                 "bundle",
@@ -773,13 +781,13 @@ def test_s1_the_trials_of_a_tuning_loop_carry_the_workflow_and_the_run_their_lin
     from mlops_factory.loops.experiment import store
 
     request = "y42-request"
-    wf = pipeline_workflow_id("forecast", D1, D1, D1)
-    wf_other = pipeline_workflow_id("forecast", D2, D2, D2)
-    wf_none = pipeline_workflow_id("forecast", D1, D2, D2)
+    wf = pipeline_workflow_id("forecast_demo", D1, D1, D1)
+    wf_other = pipeline_workflow_id("forecast_demo", D2, D2, D2)
+    wf_none = pipeline_workflow_id("forecast_demo", D1, D2, D2)
     run = str(uuid.uuid4())
     led = Ledger(paths.control_db)
     try:
-        for workflow, case in ((wf, "forecast"), (wf_other, "forecast")):
+        for workflow, case in ((wf, "forecast_demo"), (wf_other, "forecast_demo")):
             pipeline_events(led, workflow, case, str(uuid.uuid4()))
         view = store.create(
             led,
@@ -787,7 +795,7 @@ def test_s1_the_trials_of_a_tuning_loop_carry_the_workflow_and_the_run_their_lin
             actor="t",
             generation=1,
             detail={
-                "case": "forecast",
+                "case": "forecast_demo",
                 "model": "hgb",
                 "proposer": "deterministic",
                 "primary_metric": "mae",
@@ -875,7 +883,7 @@ def test_s1_the_real_dev_server_is_running_for_the_console_and_its_ui_has_the_ro
     paths = make_project(tmp_path.resolve() / "proj")
     grpc_port, ui_port = free_port(), 0
     ui_port = free_port(grpc_port)
-    workflow = pipeline_workflow_id("fraud", D1, D2, D1)
+    workflow = pipeline_workflow_id("fraud_demo", D1, D2, D1)
     app = create_app(paths.root, port=PORT, default_static=False)
     try:
         with TestClient(app, base_url=BASE, raise_server_exceptions=False) as c:

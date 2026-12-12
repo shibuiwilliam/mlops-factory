@@ -299,7 +299,7 @@ def concrete_path(path: str, client: TestClient, project: e2e.FixtureProject) ->
     job = client.get("/api/ledger/jobs", params={"limit": 1}).json()["items"][0]["dimensions"]["job_id"]
     ids = {
         "{digest}": project.candidates[0],
-        "{case}": "anomaly",
+        "{case}": "anomaly_demo",
         "{release}": project.release_id,
         "{permit}": project.permits["fresh"],
         "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",

@@ -105,7 +105,14 @@ def test_missing_evidence_is_rendered_as_not_run(tmp_path: Path) -> None:
     for title in ("負荷・資源・再現性の実測", "故障試験", "隔離・セキュリティ検査", "実Claudeの費用"):
         section = measured[measured.index(title) :].split("###")[0]
         assert NOT_RUN in section, title
-    for case in ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"):
+    for case in (
+        "anomaly_demo",
+        "fraud_demo",
+        "forecast_demo",
+        "recommendation_demo",
+        "vision_demo",
+        "nlp_demo",
+    ):
         assert f"| {case} | {NOT_RUN} |" in text  # no card
         assert f"#### {case}\n\n{NOT_RUN}" in text  # no case run
     assert "この報告は全要求の完了を示さない" in text
@@ -177,11 +184,11 @@ def _plant_canary(toy: ToyProject) -> None:
     for p in [*toy.paths.raw.rglob("*.csv"), *toy.paths.factory.rglob("*.csv")]:
         with p.open("a", encoding="utf-8") as fh:
             fh.write(f"{CANARY}-row,9.9,9.9,9.9,1\n")
-    eda = toy.paths.reports / "eda" / "anomaly"
+    eda = toy.paths.reports / "eda" / "anomaly_demo"
     eda.mkdir(parents=True, exist_ok=True)
     profile = {
         "schema_version": "factory.eda/v1",
-        "case": "anomaly",
+        "case": "anomaly_demo",
         "splits": ["train", "dev"],
         "sections": {
             "train": {
@@ -263,7 +270,8 @@ def test_cards_are_generated_from_evidence_and_leak_no_raw_data(
         tmp_path / "again",
     )
     assert (
-        again.model_card.read_bytes() == (tmp_path / "cards-fail" / "anomaly" / "model-card.md").read_bytes()
+        again.model_card.read_bytes()
+        == (tmp_path / "cards-fail" / "anomaly_demo" / "model-card.md").read_bytes()
     )
 
     # evidence that changes changes the card
@@ -345,7 +353,7 @@ def ledger(tmp_path: Path):  # type: ignore[no-untyped-def]
 def test_case_driver_stops_at_waiting_human_and_resumes(ledger: Ledger, tmp_path: Path) -> None:
     fake = Fake({("demo", 1): "wait"})
     driver = CaseDriver(ledger, fake)
-    first = driver.run("nlp")
+    first = driver.run("nlp_demo")
     assert first.state == "waiting_human" and first.exit_code == 75
     assert fake.calls == ["setup", "doctor", "fetch", "check", "demo"]  # acceptance did not start
     assert "demo" in first.reason and "approve" in first.next_action
@@ -356,26 +364,26 @@ def test_case_driver_stops_at_waiting_human_and_resumes(ledger: Ledger, tmp_path
     }  # fmt: skip
 
     # still waiting: nothing runs until a person has recorded an approval
-    again = driver.run("nlp")
+    again = driver.run("nlp_demo")
     assert again.state == "waiting_human" and fake.calls == ["setup", "doctor", "fetch", "check", "demo"]
 
     # an agent, a service or an unknown role cannot approve; nor can an empty id; nor a step not waiting
     for who, role in (("claude", "agent"), ("svc", "service"), ("x", "root")):
         with pytest.raises(DriverError):
-            driver.approve("nlp", "demo", actor_id=who, role=role)
+            driver.approve("nlp_demo", "demo", actor_id=who, role=role)
     with pytest.raises(DriverError, match="id of the person"):
-        driver.approve("nlp", "demo", actor_id=" ", role="business_owner")
+        driver.approve("nlp_demo", "demo", actor_id=" ", role="business_owner")
     with pytest.raises(DriverError, match="not waiting"):
-        driver.approve("nlp", "fetch", actor_id="yusuke", role="business_owner")
-    assert driver.run("nlp").state == "waiting_human" and fake.calls.count("demo") == 1
+        driver.approve("nlp_demo", "fetch", actor_id="yusuke", role="business_owner")
+    assert driver.run("nlp_demo").state == "waiting_human" and fake.calls.count("demo") == 1
 
     # the driver is another object over the same ledger (a restart): the state is not in this process
     ledger2 = Ledger(tmp_path / "control.sqlite")
     try:
         CaseDriver(ledger2, fake).approve(
-            "nlp", "demo", actor_id="yusuke", role="business_owner", note="reviewed"
+            "nlp_demo", "demo", actor_id="yusuke", role="business_owner", note="reviewed"
         )
-        done = CaseDriver(ledger2, fake).run("nlp")
+        done = CaseDriver(ledger2, fake).run("nlp_demo")
     finally:
         ledger2.close()
     assert done.state == "completed" and done.exit_code == 0
@@ -385,9 +393,9 @@ def test_case_driver_stops_at_waiting_human_and_resumes(ledger: Ledger, tmp_path
     # every attempt is in the ledger with its exit code, time, RSS and output digest
     jobs = {j.idempotency_key: j for j in ledger.jobs() if j.operation == "report.case_step"}
     assert len(jobs) == 7
-    demo1 = jobs["final:nlp:lite:demo#1"]
+    demo1 = jobs["final:nlp_demo:lite:demo#1"]
     assert (demo1.state, demo1.failure_class, demo1.exit_code) == ("cancelled", "waiting_human", 75)
-    demo2 = jobs["final:nlp:lite:demo#2"]
+    demo2 = jobs["final:nlp_demo:lite:demo#2"]
     assert demo2.state == "succeeded" and demo2.exit_code == 0
     assert demo2.result == {
         "exit_code": 0, "duration_seconds": 1.25, "peak_rss_mib": 64.5,
@@ -395,7 +403,9 @@ def test_case_driver_stops_at_waiting_human_and_resumes(ledger: Ledger, tmp_path
     }  # fmt: skip
     assert all(j.pid == os.getpid() for j in jobs.values())
     kinds = [
-        (e["kind"], e["actor"]) for e in ledger.events("final:nlp:lite:demo") if e["entity"] == "case_step"
+        (e["kind"], e["actor"])
+        for e in ledger.events("final:nlp_demo:lite:demo")
+        if e["entity"] == "case_step"
     ]
     assert kinds == [
         ("waiting_human", "case-driver"),
@@ -404,63 +414,72 @@ def test_case_driver_stops_at_waiting_human_and_resumes(ledger: Ledger, tmp_path
     assert ledger.verify_chain() == []
 
     # a completed case stays completed: running again does nothing
-    assert driver.run("nlp").state == "completed" and fake.calls.count("setup") == 1
+    assert driver.run("nlp_demo").state == "completed" and fake.calls.count("setup") == 1
     # another case is independent
-    assert CaseDriver(ledger, fake).run("vision").state == "waiting_human" or fake.calls.count("setup") == 2
+    assert (
+        CaseDriver(ledger, fake).run("vision_demo").state == "waiting_human" or fake.calls.count("setup") == 2
+    )
 
 
 def test_case_driver_gate_failure_cap_and_kill_switch(ledger: Ledger) -> None:
     # a gate before a step: nothing runs for it until a human approves
     fake = Fake()
     gated = CaseDriver(ledger, fake, approval_before=("acceptance",))
-    r = gated.run("fraud")
+    r = gated.run("fraud_demo")
     assert r.state == "waiting_human" and fake.calls == list(STEPS[:-1])
     assert "approval required before this step" in r.reason
-    assert gated.run("fraud").state == "waiting_human" and len(fake.calls) == 5
-    gated.approve("fraud", "acceptance", actor_id="yusuke", role="model_operator")
-    assert gated.run("fraud").state == "completed" and fake.calls[-1] == "acceptance" and len(fake.calls) == 6
+    assert gated.run("fraud_demo").state == "waiting_human" and len(fake.calls) == 5
+    gated.approve("fraud_demo", "acceptance", actor_id="yusuke", role="model_operator")
+    assert (
+        gated.run("fraud_demo").state == "completed"
+        and fake.calls[-1] == "acceptance"
+        and len(fake.calls) == 6
+    )
     with pytest.raises(DriverError):
         CaseDriver(ledger, fake, approval_before=("nonsense",))
 
     # a failed step stops the run and is not retried without being asked; the cap bounds the retries
     fail = Fake({("fetch", 1): "fail", ("fetch", 2): "fail", ("fetch", 3): "fail"})
     d = CaseDriver(ledger, fail)
-    r = d.run("vision")
+    r = d.run("vision_demo")
     assert r.state == "failed" and r.exit_code == 1 and fail.calls == ["setup", "doctor", "fetch"]
-    assert d.run("vision").state == "failed" and fail.calls == ["setup", "doctor", "fetch"]
-    assert "not retried without --retry" in d.run("vision").reason
-    assert d.run("vision", retry_failed=True).state == "failed" and fail.calls.count("fetch") == 2
-    assert d.run("vision", retry_failed=True).state == "failed" and fail.calls.count("fetch") == MAX_ATTEMPTS
-    capped = d.run("vision", retry_failed=True)
+    assert d.run("vision_demo").state == "failed" and fail.calls == ["setup", "doctor", "fetch"]
+    assert "not retried without --retry" in d.run("vision_demo").reason
+    assert d.run("vision_demo", retry_failed=True).state == "failed" and fail.calls.count("fetch") == 2
+    assert (
+        d.run("vision_demo", retry_failed=True).state == "failed"
+        and fail.calls.count("fetch") == MAX_ATTEMPTS
+    )
+    capped = d.run("vision_demo", retry_failed=True)
     assert capped.state == "failed" and "attempts used" in capped.reason
     assert fail.calls.count("fetch") == MAX_ATTEMPTS  # the cap held
 
     # a runner that raises is a failed attempt with no payload in the ledger
     boom = CaseDriver(ledger, Fake({("setup", 1): RuntimeError("secret-looking " + "x" * 400)}))
-    assert boom.run("forecast").state == "failed"
-    job = next(j for j in ledger.jobs() if j.idempotency_key == "final:forecast:lite:setup#1")
+    assert boom.run("forecast_demo").state == "failed"
+    job = next(j for j in ledger.jobs() if j.idempotency_key == "final:forecast_demo:lite:setup#1")
     assert job.failure_class == "runner_error" and len(job.result["error"]) < 200  # type: ignore[index]
 
     # the kill switch stops a run before any step starts, and clearing it lets the run continue
     budget = Budget(ledger)
     budget.set_flag(STOP_FLAG, "1", actor="operator", reason="test")
     fresh = Fake()
-    stopped = CaseDriver(ledger, fresh).run("recommendation")
+    stopped = CaseDriver(ledger, fresh).run("recommendation_demo")
     assert stopped.state == "stopped" and stopped.exit_code == 77 and fresh.calls == []
     budget.set_flag(STOP_FLAG, "0", actor="operator", reason="clear")
-    assert CaseDriver(ledger, fresh).run("recommendation").state == "completed"
+    assert CaseDriver(ledger, fresh).run("recommendation_demo").state == "completed"
 
 
 def test_case_driver_resumes_after_interruption_and_after_a_hard_kill(ledger: Ledger, tmp_path: Path) -> None:
     # Ctrl-C inside a step: the attempt is recorded lost, the next run continues from that step
     fake = Fake({("fetch", 1): KeyboardInterrupt()})
     with pytest.raises(KeyboardInterrupt):
-        CaseDriver(ledger, fake).run("anomaly")
-    lost = next(j for j in ledger.jobs() if j.idempotency_key == "final:anomaly:lite:fetch#1")
+        CaseDriver(ledger, fake).run("anomaly_demo")
+    lost = next(j for j in ledger.jobs() if j.idempotency_key == "final:anomaly_demo:lite:fetch#1")
     assert (lost.state, lost.failure_class) == ("lost", "interrupted")
-    status = CaseDriver(ledger, fake).status("anomaly")
+    status = CaseDriver(ledger, fake).status("anomaly_demo")
     assert status.state == "incomplete" and "fetch" in status.reason
-    resumed = CaseDriver(ledger, fake).run("anomaly")
+    resumed = CaseDriver(ledger, fake).run("anomaly_demo")
     assert resumed.state == "completed"
     assert fake.calls == ["setup", "doctor", "fetch", "fetch", "check", "demo", "acceptance"]
 
@@ -482,7 +501,7 @@ def test_case_driver_resumes_after_interruption_and_after_a_hard_kill(ledger: Le
                     os._exit(9)  # killed mid-step: no handler, no ledger update
                 return StepResult(0, 0.1, 10.0, "sha256:" + "0" * 64)
 
-            CaseDriver(Ledger(Path({str(db)!r})), runner).run("fraud")
+            CaseDriver(Ledger(Path({str(db)!r})), runner).run("fraud_demo")
             """
         ),
         encoding="utf-8",
@@ -490,15 +509,15 @@ def test_case_driver_resumes_after_interruption_and_after_a_hard_kill(ledger: Le
     proc = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=120)
     assert proc.returncode == 9, proc.stderr
     with Ledger(db) as led:
-        stuck = next(j for j in led.jobs() if j.idempotency_key == "final:fraud:lite:check#1")
+        stuck = next(j for j in led.jobs() if j.idempotency_key == "final:fraud_demo:lite:check#1")
         assert stuck.state == "running" and stuck.pid is not None and stuck.pid != os.getpid()
-        assert CaseDriver(led, Fake()).status("fraud").state == "incomplete"  # reading repairs nothing
+        assert CaseDriver(led, Fake()).status("fraud_demo").state == "incomplete"  # reading repairs nothing
 
         def runner2(case: str, step: str) -> StepResult:
             calls.open("a").write(step + "+\n")
             return StepResult(0, 0.1, 10.0, "sha256:" + "1" * 64)
 
-        result = CaseDriver(led, runner2).run("fraud")
+        result = CaseDriver(led, runner2).run("fraud_demo")
         assert result.state == "completed"
         assert calls.read_text().split() == [
             "setup",
@@ -580,7 +599,7 @@ def test_offline_replay_needs_no_claude(ledger: Ledger, tmp_path: Path) -> None:
 
     # replaying with an environment that still sees Claude is refused before anything starts
     with pytest.raises(DriverError, match="Claude CLI is visible"):
-        offline_replay(ledger, REPO, "anomaly", env=base, log_dir=tmp_path / "logs")
+        offline_replay(ledger, REPO, "anomaly_demo", env=base, log_dir=tmp_path / "logs")
 
     # the child process really cannot see it...
     probe = CommandRunner(
@@ -595,20 +614,22 @@ def test_offline_replay_needs_no_claude(ledger: Ledger, tmp_path: Path) -> None:
         tmp_path / "logs",
         env=env,
     )
-    assert probe("anomaly", "probe").exit_code == 0
+    assert probe("anomaly_demo", "probe").exit_code == 0
 
     # ...and the real smoke path (train, freeze, predict on the fixture) completes without it
-    result = offline_replay(ledger, REPO, "anomaly", env=env, log_dir=tmp_path / "logs")
+    result = offline_replay(ledger, REPO, "anomaly_demo", env=env, log_dir=tmp_path / "logs")
     assert result.state == "completed", result.reason
     (step,) = result.steps
     assert step.step == "smoke" and step.state == "done" and step.exit_code == 0
     assert step.output_digest and (step.peak_rss_mib or 0) > 10
-    log = next((tmp_path / "logs").glob("anomaly-smoke-*.log")).read_text()
+    log = next((tmp_path / "logs").glob("anomaly_demo-smoke-*.log")).read_text()
     assert '"candidate"' in log and "sha256:" in log
     assert not sentinel.exists()  # Claude was never invoked
     # replayed once, recorded once: the replay is a ledger job like any other step
-    assert offline_replay(ledger, REPO, "anomaly", env=env, log_dir=tmp_path / "logs").state == "completed"
-    assert len(list((tmp_path / "logs").glob("anomaly-smoke-*.log"))) == 1
+    assert (
+        offline_replay(ledger, REPO, "anomaly_demo", env=env, log_dir=tmp_path / "logs").state == "completed"
+    )
+    assert len(list((tmp_path / "logs").glob("anomaly_demo-smoke-*.log"))) == 1
 
 
 # ------------------------------------------------------------------------------------------- spend
@@ -729,10 +750,10 @@ def test_report_cli_commands_work_on_a_project_and_refuse_what_they_must(
         assert lim.text in text
 
     # a recorded state is shown without running anything; an agent's approval is refused
-    status = runner.invoke(report_app, ["case", "--case", "nlp", "--status"])
+    status = runner.invoke(report_app, ["case", "--case", "nlp_demo", "--status"])
     assert json.loads(status.output)["state"] == "incomplete" and status.exit_code == 1
     refused = runner.invoke(
-        report_app, ["case", "--case", "nlp", "--approve", "demo", "--by", "claude", "--role", "agent"]
+        report_app, ["case", "--case", "nlp_demo", "--approve", "demo", "--by", "claude", "--role", "agent"]
     )
     assert refused.exit_code == 1 and "cannot approve" in refused.output
-    assert runner.invoke(report_app, ["case", "--case", "nlp", "--approve", "demo"]).exit_code == 64
+    assert runner.invoke(report_app, ["case", "--case", "nlp_demo", "--approve", "demo"]).exit_code == 64

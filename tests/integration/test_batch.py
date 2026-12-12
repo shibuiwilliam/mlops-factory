@@ -55,18 +55,18 @@ from mlops_factory.batch.run import (
     verify_published,
 )
 from mlops_factory.canonical import digest_file, digest_json
-from mlops_factory.cases.anomaly import features as ft
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.cases.anomaly_demo import features as ft
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.contracts.registry import load_document
 from mlops_factory.interfaces.batch import BatchRequest, BatchResult, resolve_runner
 from mlops_factory.interfaces.predictor import PredictorLoadError
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.serving.loader import LoadedCandidate
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 
 REPO = Path(__file__).resolve().parents[2]
 
-CASE = "anomaly"
+CASE = "anomaly_demo"
 ROW_ID = "row_id"
 MARKER = "ZZMARKER9"  # a raw input value that must never appear in any batch output
 CRASHED = 137
@@ -262,7 +262,8 @@ if cancel_x != "-":
             print("cancel:", R.cancel_batch(paths, key), flush=True)
         return base(records)
     batch_toy.HOOKS["predict"] = hook
-print(R.run_batch(paths, BatchRequest(case="anomaly", candidate="@CAND@", input_path=inp, chunk_rows=rows)))
+request = BatchRequest(case="anomaly_demo", candidate="@CAND@", input_path=inp, chunk_rows=rows)
+print(R.run_batch(paths, request))
 """.replace("@CAND@", TOY_CAND).replace("@BUNDLE@", TOY_BUNDLE)
 
 

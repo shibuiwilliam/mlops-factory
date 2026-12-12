@@ -46,7 +46,7 @@ from mlops_factory.pipelines import runner
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src" / "mlops_factory"
-SIX = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+SIX = ("anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
 STAGES = ["validate", "split", "features", "train", "predict_dev"]
 
 
@@ -205,17 +205,17 @@ def test_acceptance_data_is_not_an_input_of_any_stage(case: str) -> None:
 
 
 def test_render_writes_no_dvc_yaml_and_a_test_case_gets_no_pipeline_yaml(tmp_path: Path) -> None:
-    out = runner.render(tmp_path, "nlp")
-    assert out == tmp_path / "pipelines/nlp/pipeline.yaml"
+    out = runner.render(tmp_path, "nlp_demo")
+    assert out == tmp_path / "pipelines/nlp_demo/pipeline.yaml"
     assert sorted(p.name for p in out.parent.iterdir()) == ["params.yaml", "pipeline.yaml"]
     # `fixture` names no contract case of its own: derived on every load (as the J02/J03 tests rely on)
     params = {"assets": ["a"], "features": ["x"], "train": {"scale": 1.0}, "device": "cpu"}
-    out = runner.render(tmp_path, "fixture", params, contract_case="anomaly")
+    out = runner.render(tmp_path, "fixture", params, contract_case="anomaly_demo")
     assert out.name == "params.yaml" and not (out.parent / "pipeline.yaml").exists()
     assert [s.name for s in load_spec(tmp_path, "fixture").stages] == STAGES
     # a stale file of an earlier render is removed rather than trusted
     (out.parent / "pipeline.yaml").write_text("stale")
-    runner.render(tmp_path, "fixture", params, contract_case="anomaly")
+    runner.render(tmp_path, "fixture", params, contract_case="anomaly_demo")
     assert not (out.parent / "pipeline.yaml").exists()
 
 
@@ -282,7 +282,7 @@ def _fixture_project(tmp_path: Path, name: str = "proj") -> Path:
         root,
         "fixture",
         {"assets": ["fixture-split"], "features": feats, "train": {"scale": 1.0}, "device": "cpu"},
-        contract_case="anomaly",
+        contract_case="anomaly_demo",
     )
     return root
 
@@ -315,7 +315,7 @@ def test_stale_stages_is_the_stage_cache_judgement(tmp_path: Path) -> None:
 
 
 def test_stale_stages_treats_an_unreadable_project_as_everything_stale(tmp_path: Path) -> None:
-    assert runner.stale_stages(tmp_path, "anomaly") == STAGES  # no params.yaml, no inputs
+    assert runner.stale_stages(tmp_path, "anomaly_demo") == STAGES  # no params.yaml, no inputs
 
 
 @pytest.mark.slow
@@ -397,19 +397,19 @@ def _dead_marker(cache: sc.StageCache, stage: str) -> None:
 def test_release_dead_markers_clears_only_dead_owners_and_audits(tmp_path: Path) -> None:
     root = tmp_path / "proj"
     FactoryPaths(root).ensure()
-    cache = sc.StageCache(root, "anomaly")
+    cache = sc.StageCache(root, "anomaly_demo")
     _dead_marker(cache, "train")
     assert cache.begin("split", "sha256:" + "1" * 64, 1)  # this process owns it: alive
     assert cache.marker_status("train").state == sc.OWNER_DEAD
     assert cache.marker_status("split").state == sc.LIVE
-    assert runner.release_dead_markers(root, "anomaly") == ["train"]
+    assert runner.release_dead_markers(root, "anomaly_demo") == ["train"]
     assert cache.marker_status("train").state == "none"
     assert cache.marker_status("split").state == sc.LIVE  # a live owner is never released
     audit = [json.loads(line) for line in cache.audit_path.read_text().splitlines()]
     assert [(a["action"], a["stage"], a["reason"]) for a in audit] == [
         ("clear_marker", "train", runner.STALE_MARKER_REASON)
     ]
-    assert runner.release_dead_markers(root, "anomaly") == []  # nothing left to release
+    assert runner.release_dead_markers(root, "anomaly_demo") == []  # nothing left to release
 
 
 def test_a_plain_run_does_not_release_markers(tmp_path: Path) -> None:
@@ -428,32 +428,32 @@ def test_run_refuses_early_when_the_case_workspace_is_in_use(tmp_path: Path) -> 
 
     root = tmp_path / "proj"
     paths = FactoryPaths(root).ensure()
-    with FileLock(str(paths.locks / "pipeline-anomaly.lock")), pytest.raises(runner.PipelineBusy):
-        runner.run(root, "anomaly")
+    with FileLock(str(paths.locks / "pipeline-anomaly_demo.lock")), pytest.raises(runner.PipelineBusy):
+        runner.run(root, "anomaly_demo")
 
 
 def test_run_reports_an_unreadable_request_as_a_failure_without_starting_anything(tmp_path: Path) -> None:
     root = tmp_path / "proj"
     FactoryPaths(root).ensure()
-    rec = runner.run(root, "anomaly")  # no params.yaml, no inputs
+    rec = runner.run(root, "anomaly_demo")  # no params.yaml, no inputs
     assert rec["exit_code"] == 1 and rec["workflow_id"] is None and rec["ran"] == []
     assert "pipeline request invalid" in rec["stderr_tail"]
     assert not (root / ".factory" / "temporal" / "server.json").exists()  # no server was started for it
-    assert json.loads((root / ".factory/work/anomaly/pipeline-run.json").read_text())["exit_code"] == 1
+    assert json.loads((root / ".factory/work/anomaly_demo/pipeline-run.json").read_text())["exit_code"] == 1
 
 
 # ----------------------------------------------------------------------------- the experiment loop's trial
 
 
 def _anomaly_workspace(tmp_path: Path) -> tuple[Path, Path, dict[str, object]]:
-    from mlops_factory.testing import anomaly as ta
+    from mlops_factory.testing import anomaly_demo as ta
 
     project = ta.make_project(tmp_path)
     code_root = workspace.package_root()
-    params = runner.case_params("anomaly")
+    params = runner.case_params("anomaly_demo")
     ws = tmp_path / "ws"
     workspace.build(
-        project, ws, "anomaly", params, code_root=code_root, code=workspace.code_digest(code_root)
+        project, ws, "anomaly_demo", params, code_root=code_root, code=workspace.code_digest(code_root)
     )
     return project, ws, params
 
@@ -494,38 +494,38 @@ def test_a_loop_trial_runs_the_pipeline_workflow_in_its_own_workspace(tmp_path: 
     _need_temporal()
     project, ws, params = _anomaly_workspace(tmp_path)
     # the workspace is a copy with the definition, no DVC repository and no git repository
-    assert (ws / "pipelines/anomaly/pipeline.yaml").is_file() and (
-        ws / "pipelines/anomaly/params.yaml"
+    assert (ws / "pipelines/anomaly_demo/pipeline.yaml").is_file() and (
+        ws / "pipelines/anomaly_demo/params.yaml"
     ).is_file()
     assert not (ws / ".dvc").exists() and not (ws / ".dvcignore").exists() and not (ws / ".git").exists()
     assert workspace.executed_package(ws) == (ws / "src" / "mlops_factory").resolve()
 
-    first = _trial(ws, "anomaly")
+    first = _trial(ws, "anomaly_demo")
     assert first.ok and first.ran == STAGES and first.cache_hits == [] and first.strays == 0, first.record()
-    again = _trial(ws, "anomaly")  # nothing changed: every stage is a cache hit, nothing is trained
+    again = _trial(ws, "anomaly_demo")  # nothing changed: every stage is a cache hit, nothing is trained
     assert again.ok and again.ran == [] and again.cache_hits == STAGES, again.record()
 
     # a params-only change re-runs the stages that read it, and only those
     changed = json.loads(json.dumps(params))
     changed["train"]["iforest"]["n_estimators"] = 50
-    workspace.render_params(ws, "anomaly", changed)
-    third = _trial(ws, "anomaly")
+    workspace.render_params(ws, "anomaly_demo", changed)
+    third = _trial(ws, "anomaly_demo")
     assert third.ok and third.ran == ["train", "predict_dev"] and third.cache_hits == STAGES[:3], (
         third.record()
     )
 
     out_dir = FactoryPaths(project).factory / "experiments" / "j04-outputs"
-    out = workspace.store_outputs(project, ws, out_dir, "anomaly", "iforest")
+    out = workspace.store_outputs(project, ws, out_dir, "anomaly_demo", "iforest")
     pipe = out["pipeline"]
     assert "dvc_lock_digest" not in out and pipe["engine"] == "temporal"
-    assert re.fullmatch(r"pipeline-anomaly(-\d+){3}", pipe["workflow_id"]), pipe["workflow_id"]
+    assert re.fullmatch(r"pipeline-anomaly_demo(-\d+){3}", pipe["workflow_id"]), pipe["workflow_id"]
     assert sorted(pipe["stage_cache_keys"]) == sorted(STAGES)
     assert all(re.fullmatch(r"sha256:[0-9a-f]{64}", k) for k in pipe["stage_cache_keys"].values())
     # the trial's server, ledger and stage cache are the workspace's; the project's own are untouched
     assert (ws / ".factory" / "temporal").is_dir() and (ws / ".factory" / "control.sqlite").is_file()
     assert not (project / ".factory" / "temporal").exists()
-    assert not (project / ".factory/work/anomaly/.stage-cache").exists()
-    assert (ws / ".factory/work/anomaly/.stage-cache/train.json").is_file()
+    assert not (project / ".factory/work/anomaly_demo/.stage-cache").exists()
+    assert (ws / ".factory/work/anomaly_demo/.stage-cache/train.json").is_file()
     assert _processes_in(ws) == [], "a server, worker or stage outlived the trial"
 
 
@@ -535,14 +535,14 @@ def test_the_stage_processes_of_a_trial_import_the_workspace_code(tmp_path: Path
     """The code a loop pins and the stage cache hashes is the code its stages run: the stage processes get
     the workspace's `src` first on their path (the executor's environment allowlist has no PYTHONPATH)."""
     _need_temporal()
-    from mlops_factory.testing import anomaly as ta
+    from mlops_factory.testing import anomaly_demo as ta
 
     project = ta.make_project(tmp_path)
     code_root = workspace.package_root()
-    params = runner.case_params("anomaly")
+    params = runner.case_params("anomaly_demo")
     ws = tmp_path / "ws"
     workspace.build(
-        project, ws, "anomaly", params, code_root=code_root, code=workspace.code_digest(code_root)
+        project, ws, "anomaly_demo", params, code_root=code_root, code=workspace.code_digest(code_root)
     )
     marker = "J04_STAGE_CODE_MARKER"
     stage_py = ws / "src/mlops_factory/pipelines/stage.py"
@@ -554,7 +554,7 @@ def test_the_stage_processes_of_a_trial_import_the_workspace_code(tmp_path: Path
     text = stage_py.read_text()
     assert text.count('if __name__ == "__main__":') == 1
     stage_py.write_text(text.replace('if __name__ == "__main__":', probe + 'if __name__ == "__main__":'))
-    run = _trial(ws, "anomaly")
+    run = _trial(ws, "anomaly_demo")
     # (the workspace code was edited after the pin on purpose: the trial itself does not check the pin,
     # the controller does) the validate stage ran the workspace's stage.py, not the repository's
     jobs = sorted((ws / ".factory" / "jobs").glob(f"*/{marker}"))
@@ -576,7 +576,7 @@ def test_the_kill_switch_stops_the_whole_trial_and_leaves_nothing_running(tmp_pa
             asked["n"] += 1
         return asked["n"] >= 2
 
-    run = _trial(ws, "anomaly", should_stop=stop_when_a_stage_runs)
+    run = _trial(ws, "anomaly_demo", should_stop=stop_when_a_stage_runs)
     assert run.interrupted and not run.ok and run.failure_class == "cancelled", run.record()
     assert _processes_in(ws) == [], "the stop left a server, worker or stage process running"
     assert run.ran != STAGES  # it did not get to the end
@@ -598,14 +598,20 @@ def test_a_trial_is_the_runner_child_with_the_workspace_code_and_the_controllers
     ws.mkdir()
     log = tmp_path / "trial.log"
     run = workspace.repro(
-        ws, "anomaly", log=log, timeout=5, cpu_limit=3.0, should_stop=lambda: False, on_start=lambda *_: None
+        ws,
+        "anomaly_demo",
+        log=log,
+        timeout=5,
+        cpu_limit=3.0,
+        should_stop=lambda: False,
+        on_start=lambda *_: None,
     )
     argv = seen["argv"]
     assert isinstance(argv, list)
-    assert argv[:5] == [sys.executable, "-m", "mlops_factory.pipelines.runner", "run", "anomaly"]
+    assert argv[:5] == [sys.executable, "-m", "mlops_factory.pipelines.runner", "run", "anomaly_demo"]
     assert "--retry-failed" in argv and "--release-stale-markers" in argv  # the controller has decided
     assert argv[argv.index("--code-root") + 1] == str((ws / "src").resolve())
-    assert argv[argv.index("--result-file") + 1] == str(ws / ".factory/work/anomaly/trial-run.json")
+    assert argv[argv.index("--result-file") + 1] == str(ws / ".factory/work/anomaly_demo/trial-run.json")
     assert seen["cwd"] == ws and seen["timeout"] == 5 and seen["cpu_limit"] == 3.0
     env = seen["env"]
     assert isinstance(env, dict) and env["PYTHONPATH"] == str((ws / "src").resolve())
@@ -756,10 +762,10 @@ def test_a_busy_workspace_is_a_transient_failure_not_a_run(tmp_path: Path) -> No
 
     ws = tmp_path / "ws"
     paths = FactoryPaths(ws).ensure()
-    with FileLock(str(paths.locks / "pipeline-anomaly.lock")):
+    with FileLock(str(paths.locks / "pipeline-anomaly_demo.lock")):
         run = workspace.repro(
             ws,
-            "anomaly",
+            "anomaly_demo",
             log=tmp_path / "t.log",
             timeout=5,
             cpu_limit=None,
@@ -815,10 +821,10 @@ def test_the_runner_is_pinned_with_the_code_the_controller_runs_in_process() -> 
 
 @pytest.fixture
 def anomaly_copy(tmp_path: Path) -> Iterator[tuple[Path, Path]]:
-    from mlops_factory.testing import anomaly as ta
+    from mlops_factory.testing import anomaly_demo as ta
 
     project = ta.make_project(tmp_path / "orig")
-    copy = bench_repro.project_copy(project, tmp_path / "copy", "anomaly")
+    copy = bench_repro.project_copy(project, tmp_path / "copy", "anomaly_demo")
     try:
         yield project, copy
     finally:
@@ -829,12 +835,12 @@ def anomaly_copy(tmp_path: Path) -> Iterator[tuple[Path, Path]]:
 def test_the_bench_executors_are_temporal_and_inprocess_and_dvc_is_retired(tmp_path: Path, name: str) -> None:
     assert bench_repro.EXECUTORS == ("temporal", "inprocess")
     with pytest.raises(BenchRefused, match="executor must be one of"):
-        bench_repro.run_pipeline(tmp_path, "anomaly", executor=name)
+        bench_repro.run_pipeline(tmp_path, "anomaly_demo", executor=name)
 
 
 def test_a_bench_copy_carries_the_definition_not_dvc_files(anomaly_copy: tuple[Path, Path]) -> None:
     _project, copy = anomaly_copy
-    names = sorted(p.name for p in (copy / "pipelines" / "anomaly").iterdir())
+    names = sorted(p.name for p in (copy / "pipelines" / "anomaly_demo").iterdir())
     assert names == ["params.yaml", "pipeline.yaml"]
 
 
@@ -843,11 +849,11 @@ def test_a_bench_copy_carries_the_definition_not_dvc_files(anomaly_copy: tuple[P
 def test_the_bench_runs_the_workflow_in_a_fresh_copy(anomaly_copy: tuple[Path, Path]) -> None:
     _need_temporal()
     _project, copy = anomaly_copy
-    run = bench_repro.run_pipeline(copy, "anomaly", executor="temporal")
+    run = bench_repro.run_pipeline(copy, "anomaly_demo", executor="temporal")
     assert run["executor"] == "temporal"
     assert run["all_ran"], run["stages"]  # a fresh copy: every stage ran, none was a cache hit
     assert [s["stage"] for s in run["stages"]] == STAGES
     wf = run["workflow"]
-    assert wf["state"] == "succeeded" and wf["workflow_id"].startswith("pipeline-anomaly-")
+    assert wf["state"] == "succeeded" and wf["workflow_id"].startswith("pipeline-anomaly_demo-")
     assert run["records"], "the training records of the models"
     assert _processes_in(copy) == []

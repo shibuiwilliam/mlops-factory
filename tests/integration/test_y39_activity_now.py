@@ -129,7 +129,14 @@ def loop(
     paths: FactoryPaths, request: str, ts: str, *, state: str | None = None, at: str | None = None
 ) -> str:
     lid = f"exploop-{request}-1"
-    event(paths, "experiment_loop", lid, "created", ts, {"request": request, "case": "forecast", "n": CANARY})
+    event(
+        paths,
+        "experiment_loop",
+        lid,
+        "created",
+        ts,
+        {"request": request, "case": "forecast_demo", "n": CANARY},
+    )
     if state is not None:
         event(paths, "experiment_loop", lid, "transition", at or ts, {"reason": CANARY}, to=state)
     return lid
@@ -142,7 +149,7 @@ def batch(paths: FactoryPaths, digit: str, created: str, state: str, updated: st
         " n_rows, chunk_rows, n_chunks, row_ids_digest, state, manifest_digest, last_error, created_at,"
         " updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         "bj-" + digit * 64,
-        "fraud",
+        "fraud_demo",
         D,
         None,
         CANARY,
@@ -169,7 +176,7 @@ def ledger_job(
     *,
     ended: str | None = None,
     operation: str = "report.case_step",
-    case: str = "nlp",
+    case: str = "nlp_demo",
 ) -> None:
     sql(
         paths.control_db,
@@ -201,7 +208,7 @@ def intake(
         ident,
         D,
         f"{D}{n}",
-        "anomaly",
+        "anomaly_demo",
         f"req-{CANARY}-{n}",
         D,
         n,
@@ -259,7 +266,9 @@ def async_job(paths: FactoryPaths, state: str, *, finished: str | None = None, k
     store = serving_jobs.JobStore.open(
         paths, limits=serving_jobs.JobLimits(max_active_jobs=50, max_active_per_owner=50)
     )
-    job = store.create(owner=CANARY, case="vision", records=[{"text": CANARY}], client_key=key).record.job_id
+    job = store.create(
+        owner=CANARY, case="vision_demo", records=[{"text": CANARY}], client_key=key
+    ).record.job_id
     sql(
         paths.factory / "inference-jobs" / "jobs.sqlite",
         "UPDATE inference_jobs SET state = ?, finished_epoch = ?, reason = ? WHERE job_id = ?",
@@ -300,14 +309,14 @@ def make_running(paths: FactoryPaths) -> dict[str, tuple[str, str, str | None, s
         "2027-01-01T07:00:01+00:00",
         "running",
         operation=PIPELINE_OPERATION,
-        case="forecast",
+        case="forecast_demo",
     )
     lid = loop(paths, "req-tune", "2027-01-01T06:00:00+00:00", state="checking")
     bj = batch(paths, "a", "2027-01-01T05:00:00+00:00", "running")
     aj = async_job(paths, "running")
     ledger_job(paths, JOB, "2027-01-01T03:00:00+00:00", "running")
     intake(paths, INTAKE, "2027-01-01T02:00:00+00:00", "running", report=None)
-    release_op(paths, "op-1", "fraud", "switching", RELEASE, "2027-01-01T01:00:00+00:00")
+    release_op(paths, "op-1", "fraud_demo", "switching", RELEASE, "2027-01-01T01:00:00+00:00")
     return {
         "quick": ("quick", "running", "quick", QUICK_RUN),
         "pipeline": ("pipeline", "running", "workflow", WORKFLOW),
@@ -358,12 +367,18 @@ def test_s1_with_nothing_running_the_latest_failure_and_completion_come_with_end
     bad = batch(paths, "b", "2027-01-01T01:00:00+00:00", "failed", "2027-01-01T04:00:00+00:00")
     batch(paths, "c", "2027-01-01T01:00:00+00:00", "failed", "2027-01-01T03:30:00+00:00")
     release_op(
-        paths, "op-1", "fraud", "completed", RELEASE, "2027-01-01T00:00:00+00:00", "2027-01-01T05:00:00+00:00"
+        paths,
+        "op-1",
+        "fraud_demo",
+        "completed",
+        RELEASE,
+        "2027-01-01T00:00:00+00:00",
+        "2027-01-01T05:00:00+00:00",
     )
     release_op(
         paths,
         "op-2",
-        "anomaly",
+        "anomaly_demo",
         "aborted",
         RELEASE_2,
         "2027-01-01T00:00:00+00:00",
@@ -417,11 +432,11 @@ def test_s1_a_loop_is_running_until_it_is_frozen_kept_or_halted_and_waiting_is_n
 
 
 def test_s1_release_operations_are_included_by_their_own_records(paths: FactoryPaths) -> None:
-    release_op(paths, "op-1", "fraud", "started", RELEASE, "2027-02-01T00:00:00+00:00")
+    release_op(paths, "op-1", "fraud_demo", "started", RELEASE, "2027-02-01T00:00:00+00:00")
     release_op(
         paths,
         "op-2",
-        "anomaly",
+        "anomaly_demo",
         "rolled_back",
         RELEASE_2,
         "2027-01-01T00:00:00+00:00",
@@ -429,7 +444,7 @@ def test_s1_release_operations_are_included_by_their_own_records(paths: FactoryP
     )
     answer = ask(paths)
     assert [key(i) for i in answer["running"]] == [("release_operation", "started", "release", RELEASE)]
-    assert answer["running"][0]["case"] == "fraud"
+    assert answer["running"][0]["case"] == "fraud_demo"
     sql(
         paths.control_db,
         "UPDATE release_operations SET state = 'completed', ended_epoch = ? WHERE op_id = 'op-1'",
@@ -440,7 +455,7 @@ def test_s1_release_operations_are_included_by_their_own_records(paths: FactoryP
     assert key(later["latest_failure"]) == ("release_operation", "rolled_back", "release", RELEASE_2)
     assert key(later["latest_completion"]) == ("release_operation", "completed", "release", RELEASE)
     # an id that is not a release id is a marker with no link
-    release_op(paths, "op-3", "nlp", "started", "not-a-release", "2027-03-01T00:00:00+00:00")
+    release_op(paths, "op-3", "nlp_demo", "started", "not-a-release", "2027-03-01T00:00:00+00:00")
     (odd,) = ask(paths)["running"]
     assert odd["resource_kind"] is None and re.fullmatch(r"text-sha256:[0-9a-f]{16}", odd["resource_id"])
     assert "not-a-release" not in json.dumps(odd)
@@ -538,7 +553,7 @@ def test_s1_a_stale_or_unfinished_workflow_is_not_called_running(paths: FactoryP
         "2027-01-01T00:00:01+00:00",
         "running",
         operation=PIPELINE_OPERATION,
-        case="forecast",
+        case="forecast_demo",
     )
     assert [key(i) for i in ask(paths)["running"]] == [("pipeline", "running", "workflow", WORKFLOW)]
 
@@ -570,7 +585,7 @@ def test_s1_a_running_workflow_is_found_however_many_events_follow_it(paths: Fac
         "2027-01-01T00:00:01+00:00",
         "running",
         operation=PIPELINE_OPERATION,
-        case="forecast",
+        case="forecast_demo",
     )
     for i in range(130):  # another case's events: they do not hide the case's own newest workflow
         finished_workflow(paths, i, "succeeded", "2027-01-02T00:00:00+00:00")
@@ -730,7 +745,9 @@ LONG_AGO = "2020-01-01T00:00:00+00:00"
 def test_s1_a_running_row_whose_own_lease_or_deadline_has_lapsed_is_stale_not_running(
     paths: FactoryPaths,
 ) -> None:
-    release_op(paths, "op-1", "fraud", "switching", RELEASE, LONG_AGO)  # lease: started + 30 s, long gone
+    release_op(
+        paths, "op-1", "fraud_demo", "switching", RELEASE, LONG_AGO
+    )  # lease: started + 30 s, long gone
     bj = batch(paths, "a", "2027-01-01T00:00:00+00:00", "running")
     sql(paths.control_db, "UPDATE batch_jobs SET lease_expires_at = ?", epoch(LONG_AGO))
     aj = async_job(paths, "running")
@@ -820,11 +837,11 @@ def test_s1_a_live_stage_job_with_no_workflow_event_is_listed_not_lost(paths: Fa
         "2027-01-01T00:00:00+00:00",
         "running",
         operation=PIPELINE_OPERATION,
-        case="forecast",
+        case="forecast_demo",
     )
     answer = ask(paths)
     assert [key(i) for i in answer["running"]] == [("job", "running", "job", STAGE_JOB)]
-    assert answer["activity"] == "running" and answer["running"][0]["case"] == "forecast"
+    assert answer["activity"] == "running" and answer["running"][0]["case"] == "forecast_demo"
 
 
 def test_s1_a_live_stage_job_of_a_case_whose_newest_workflow_has_finished_is_listed(
@@ -839,7 +856,7 @@ def test_s1_a_live_stage_job_of_a_case_whose_newest_workflow_has_finished_is_lis
         "2027-01-01T02:00:00+00:00",
         "running",
         operation=PIPELINE_OPERATION,
-        case="forecast",
+        case="forecast_demo",
     )
     answer = ask(paths)
     assert [key(i) for i in answer["running"]] == [("job", "running", "job", STAGE_JOB)]
@@ -853,7 +870,7 @@ def test_s1_a_stage_job_that_is_only_planned_leaves_the_source_not_established(p
         "2027-01-01T02:00:00+00:00",
         "planned",
         operation=PIPELINE_OPERATION,
-        case="forecast",
+        case="forecast_demo",
     )
     answer = ask(paths)
     assert answer["running"] == [] and stores(answer)["pipeline"]["cut"] is True
@@ -900,7 +917,7 @@ def test_s2_the_answer_holds_no_reason_argument_or_value_when_it_gives_the_lates
     release_op(
         paths,
         "op-2",
-        "anomaly",
+        "anomaly_demo",
         "aborted",
         RELEASE_2,
         "2027-01-01T00:00:00+00:00",
@@ -930,8 +947,8 @@ def test_s2_it_is_a_get_in_the_route_table_and_writes_nothing(
     for method in ("post", "put", "patch", "delete"):
         assert getattr(client, method)("/api/activity/now").status_code in (401, 403, 405)
     # the query is the scope echo only: a project is echoed and never filters (what runs anywhere is shown)
-    anomaly = client.get("/api/activity/now", params={"project": "anomaly"}).json()
-    assert anomaly["scope"]["applied"] == "global" and anomaly["scope"]["project"] == "anomaly"
+    anomaly = client.get("/api/activity/now", params={"project": "anomaly_demo"}).json()
+    assert anomaly["scope"]["applied"] == "global" and anomaly["scope"]["project"] == "anomaly_demo"
     assert {i["kind"] for i in anomaly["running"]} == set(now.ORIGINS)
 
 

@@ -13,7 +13,6 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from mlops_factory.contracts.base import (
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
@@ -22,6 +21,7 @@ from mlops_factory.contracts.base import (
     NonNegInt,
     OpenCaseId,
     PosInt,
+    RecordCaseId,
     RelPath,
     Role,
     UtcDateTime,
@@ -62,7 +62,7 @@ class DataManifest(FactoryModel):
     schema_version: Literal["factory.manifest.data/v1"]
     asset_id: Identifier
     kind: Literal["raw", "derived", "split", "labels_original", "labels_review", "fixture", "synthetic"]
-    case: CaseId | None = None
+    case: RecordCaseId | None = None
     source: SourceRef
     files: Annotated[list[FileEntry], Field(min_length=1)]
     columns: list[ColumnSpec] | None = None
@@ -95,7 +95,7 @@ class TrialSpec(FactoryModel):
     schema_version: Literal["factory.trial/v1"]
     trial_key: Identifier
     request_id: Identifier
-    case: CaseId
+    case: RecordCaseId
     hypothesis: Hypothesis
     baseline_ref: NonEmptyStr
     change: NonEmptyStr
@@ -129,7 +129,7 @@ class TrialSpecV2(FactoryModel):
     schema_version: Literal["factory.trial/v2"]
     trial_key: Identifier
     request_id: Identifier
-    case: CaseId
+    case: RecordCaseId
     hypothesis: Hypothesis
     baseline_ref: NonEmptyStr
     change: NonEmptyStr
@@ -231,7 +231,7 @@ class EnvironmentRef(FactoryModel):
 
 class CandidateManifest(FactoryModel):
     schema_version: Literal["factory.candidate/v1"]
-    case: CaseId
+    case: RecordCaseId
     model_id: Identifier
     source_snapshot: Digest
     git_head: NonEmptyStr | None
@@ -303,7 +303,7 @@ class CandidateTuningRef(FactoryModel):
 
 class CandidateManifestV2(FactoryModel):
     schema_version: Literal["factory.candidate/v2"]
-    case: CaseId
+    case: RecordCaseId
     model_id: Identifier
     source_snapshot: Digest
     git_head: NonEmptyStr | None
@@ -545,7 +545,7 @@ class Approver(FactoryModel):
 
 
 class ReleaseTarget(FactoryModel):
-    case: CaseId
+    case: RecordCaseId
     environment: Literal["local"] = "local"
 
 
@@ -576,7 +576,7 @@ class ModelRef(FactoryModel):
 class ReleaseManifest(FactoryModel):
     schema_version: Literal["factory.release/v1"]
     release_id: Identifier
-    case: CaseId
+    case: RecordCaseId
     model: ModelRef
     candidate: Digest
     permit: Digest
@@ -605,7 +605,7 @@ class PredictionEvent(FactoryModel):
     prediction_id: Identifier
     request_id: Identifier
     idempotency_key: NonEmptyStr
-    case: CaseId
+    case: RecordCaseId
     release_id: Identifier
     candidate: Digest
     model: ModelRef

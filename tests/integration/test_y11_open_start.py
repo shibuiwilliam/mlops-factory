@@ -180,7 +180,7 @@ def read_paths(c: httpx.Client, world: e2e.FixtureProject) -> list[str]:
             finally:
                 conn.close()
             ids = {
-                "{case}": "anomaly",
+                "{case}": "anomaly_demo",
                 "{release}": world.release_id,
                 "{permit}": world.permits["fresh"],
                 "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",

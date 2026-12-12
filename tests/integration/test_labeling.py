@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 
 from mlops_factory.canonical import digest_json, loads_strict, sha256_hex
-from mlops_factory.contracts.base import CASES
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.contracts.manifests import PredictionEvent
 from mlops_factory.feedback.ledger import FeedbackLedger
 from mlops_factory.feedback.rules import rule_for
@@ -70,15 +70,15 @@ def typed(label: Any) -> str:
 
 def input_shown(case: str, record: dict[str, Any], page: str) -> bool:
     """Whether the page carries the input (escaped) - checked without printing it."""
-    if case == "nlp":
+    if case == "nlp_demo":
         return html.escape(record["text"], quote=True) in page
-    if case == "vision":
+    if case == "vision_demo":
         return f"data:image/png;base64,{record['image_png']}" in page
-    if case == "anomaly":
+    if case == "anomaly_demo":
         return all(html.escape(str(v), quote=True) in page for v in record.values())
-    if case == "fraud":
+    if case == "fraud_demo":
         return html.escape(record["customer_id"]) in page and html.escape(record["tx_time"]) in page
-    if case == "forecast":
+    if case == "forecast_demo":
         return html.escape(record["origin"]) in page
     return html.escape(record["as_of"]) in page and html.escape(str(record["customer_id"])) in page
 
@@ -130,7 +130,7 @@ def test_queues_are_separate_and_items_carry_their_selection(
     """uncertainty / high_risk / random_audit are separate kinds over the same candidates; every item
     carries, per kind, its selection probability, design and reason; the uncertainty items are the
     smallest margins, the high-risk items the flagged ones, the audit a reproducible Poisson sample."""
-    w = kit.world(tmp_path_factory, "anomaly", tmp_path)
+    w = kit.world(tmp_path_factory, "anomaly_demo", tmp_path)
     source, picked = kit.rows(w, 40)
     pids = kit.seed(w, source, picked[:40])
     unbound = kit.seed(w, source, picked[:2], bind=False, tag="unbound")
@@ -141,16 +141,16 @@ def test_queues_are_separate_and_items_carry_their_selection(
     with w.queue() as q:
         res = {
             kind: q.request(
-                ReviewRequest("anomaly", kind, (*pids, *unbound, unknown), "concept_check", "ops-loop")
+                ReviewRequest("anomaly_demo", kind, (*pids, *unbound, unknown), "concept_check", "ops-loop")
             )
             for kind in ("uncertainty", "high_risk", "random_audit")
         }
         for kind, r in res.items():
             assert r.enqueued + sum(r.skipped.values()) == n + 3 and not r.replayed
             assert r.skipped["input_not_referenceable"] == 2 and r.skipped["unknown_prediction"] == 1
-            assert q.open_items("anomaly", kind) == r.enqueued  # type: ignore[arg-type]
-        items = q.items("anomaly")
-        assert q.open_items("anomaly") == len(items)
+            assert q.open_items("anomaly_demo", kind) == r.enqueued  # type: ignore[arg-type]
+        items = q.items("anomaly_demo")
+        assert q.open_items("anomaly_demo") == len(items)
 
     by_kind: dict[str, dict[str, Any]] = {k: {} for k in res}
     for it in items:
@@ -202,7 +202,7 @@ def test_queues_are_separate_and_items_carry_their_selection(
     k2 = math.ceil(QueueDesign().uncertainty_fraction * (n - k))
     assert again.skipped["already_queued"] == k and again.enqueued == k2
     with w.queue() as q:
-        unc = {it.prediction_id for it in q.items("anomaly", "uncertainty")}
+        unc = {it.prediction_id for it in q.items("anomaly_demo", "uncertainty")}
     assert unc == set(margins[: k + k2])
     audit2 = audit_request(w, pids, reason="second_audit")
     # each prediction belongs to one audit frame: sampled ones are queued, the others were in a frame
@@ -211,13 +211,13 @@ def test_queues_are_separate_and_items_carry_their_selection(
 
     # the overview page shows the kinds apart (counts only, no token needed)
     with w.queue() as q:
-        now_open = {kind: q.open_items("anomaly", kind) for kind in res}
+        now_open = {kind: q.open_items("anomaly_demo", kind) for kind in res}
     assert now_open == {"uncertainty": k + k2, "high_risk": len(flagged), "random_audit": ra}
     with w.client() as c:
         page = c.get("/labeling")
     assert page.status_code == 200
     for kind, waiting in now_open.items():
-        assert f"<td>anomaly</td><td>{kind}</td><td>{waiting}</td>" in page.text
+        assert f"<td>anomaly_demo</td><td>{kind}</td><td>{waiting}</td>" in page.text
 
 
 # ----------------------------------------------------------------------------- F02-S2
@@ -239,7 +239,11 @@ def test_operator_processes_one_item_per_case_through_the_page(
     by_pid = dict(zip(pids, chosen, strict=True))
     r = audit_request(w, pids)
     assert (r.enqueued, dict(r.skipped)) == (3, {})  # every input rebuilt to its recorded digest
-    if case in ("anomaly", "vision", "nlp"):  # the cases without a time axis replay train rows too
+    if case in (
+        "anomaly_demo",
+        "vision_demo",
+        "nlp_demo",
+    ):  # the cases without a time axis replay train rows too
         tsource, trows = kit.rows(w, 2, split="train")
         tpids = kit.seed(w, tsource, trows[:1], tag="train")
         rt = audit_request(w, tpids, reason="train_rows")
@@ -316,14 +320,14 @@ def test_double_review_conflicts_holds_and_corrections(
     """Conflicting edits (compare-and-set on the revision), idempotent resends, holds, rejections,
     blind second reviews (agreement, disagreement, adjudication) and mislabel corrections, each a new
     F01 version that keeps the earlier ones; the label dataset export reflects the current labels."""
-    w = kit.world(tmp_path_factory, "anomaly", tmp_path)
+    w = kit.world(tmp_path_factory, "anomaly_demo", tmp_path)
     source, picked = kit.rows(w, 6)
     pids = kit.seed(w, source, picked[:6])
     truth = {p: int(human_label(r)) for p, r in zip(pids, picked, strict=True)}
     assert audit_request(w, pids).enqueued == 6
 
     with w.review_desk() as desk:
-        items = {it.prediction_id: it.item_id for it in desk.store.items("anomaly")}
+        items = {it.prediction_id: it.item_id for it in desk.store.items("anomaly_demo")}
         a, b, c_, d, e, f = (items[p] for p in pids)
         ya, yb, yc, yd = (truth[p] for p in pids[:4])
         for actor in ("rev1", "rev2", "rev3"):
@@ -349,17 +353,17 @@ def test_double_review_conflicts_holds_and_corrections(
         assert reused.code == "decision_key_reused"
 
         # hold: still waiting (counted), then labelled from the held state
-        waiting0 = desk.store.open_items("anomaly")
+        waiting0 = desk.store.open_items("anomaly_demo")
         rc = decide(desk, w, "rev1", c_, "hold", reason="unsure")
         assert rc.decision.state_after == "held" and rc.decision.feedback_id is None
-        assert desk.store.open_items("anomaly") == waiting0
+        assert desk.store.open_items("anomaly_demo") == waiting0
         assert (
             refused(lambda: decide(desk, w, "rev1", c_, "hold", reason="free text")).code == "invalid_request"
         )
         desk.present(w.tokens["rev1"], c_, channel="library")
         rc2 = decide(desk, w, "rev1", c_, "label", label=yc)
         assert rc2.decision.revision == 2 and rc2.decision.state_after == "labelled"
-        assert desk.store.open_items("anomaly") == waiting0 - 1
+        assert desk.store.open_items("anomaly_demo") == waiting0 - 1
 
         # double review that agrees: confirmed, no new F01 version; the first reviewer cannot confirm
         ra = decide(desk, w, "rev1", a, "label", label=ya)
@@ -388,7 +392,7 @@ def test_double_review_conflicts_holds_and_corrections(
         assert len(desk.ledger.thread(pids[3]).versions) == 1  # the disagreement writes no label
         assert (
             desk.store.item(d).state in ("disputed",)
-            and desk.store.open_items("anomaly", "random_audit") >= 1
+            and desk.store.open_items("anomaly_demo", "random_audit") >= 1
         )
         adj = decide(desk, w, "rev3", d, "correct", label=1 - yd, reason="adjudication")
         assert adj.decision.feedback_version == 2 and desk.store.item(d).state == "labelled"
@@ -401,9 +405,9 @@ def test_double_review_conflicts_holds_and_corrections(
         assert refused(lambda: decide(desk, w, "rev1", f, "label", label=0)).code == "not_presented"
 
         # the label dataset: resolved items with the current label, no input columns, read-only
-        out = desk.export(w.tokens["dataown"], "anomaly", channel="library")
-        assert refused(lambda: desk.export(w.tokens["claude"], "anomaly")).status == 403
-        out2 = desk.export(w.tokens["rev1"], "anomaly", channel="library")
+        out = desk.export(w.tokens["dataown"], "anomaly_demo", channel="library")
+        assert refused(lambda: desk.export(w.tokens["claude"], "anomaly_demo")).status == 403
+        out2 = desk.export(w.tokens["rev1"], "anomaly_demo", channel="library")
         assert out2["digest"] == out["digest"] and not out2["created"]
         assert desk.store.verify_audit() == []
 
@@ -448,7 +452,7 @@ def test_review_requests_from_the_operations_loop(
     are queued in the requested kind; the answer is the request id and counts by reason; the same
     request again gives the same result, other content under the same key is refused, and an invalid
     request records nothing."""
-    w = kit.world(tmp_path_factory, "anomaly", tmp_path)
+    w = kit.world(tmp_path_factory, "anomaly_demo", tmp_path)
     source, picked = kit.rows(w, 12)
     fresh = kit.seed(w, source, picked[:6])
     unbound = kit.seed(w, source, picked[6:8], bind=False, tag="unbound")
@@ -459,7 +463,7 @@ def test_review_requests_from_the_operations_loop(
 
     def req(**kw: Any) -> ReviewRequest:
         base: dict[str, Any] = {
-            "case": "anomaly",
+            "case": "anomaly_demo",
             "kind": "random_audit",
             "prediction_ids": ids,
             "reason": "label_shortage",
@@ -478,7 +482,10 @@ def test_review_requests_from_the_operations_loop(
             False,
         )
         assert set(vars(first)) == {"request_id", "enqueued", "skipped", "replayed"}  # counts only
-        assert q.open_items("anomaly", "random_audit") == 6 and q.open_items("anomaly", "high_risk") == 0
+        assert (
+            q.open_items("anomaly_demo", "random_audit") == 6
+            and q.open_items("anomaly_demo", "high_risk") == 0
+        )
         again = q.request(req())
         assert (again.request_id, again.enqueued, dict(again.skipped), again.replayed) == (
             first.request_id,
@@ -522,7 +529,7 @@ def test_review_requests_from_the_operations_loop(
         hr = q2.request(req(kind="high_risk", prediction_ids=tuple(fresh), request_key="ops-hr"))
     assert hr.enqueued + hr.skipped.get("not_selected", 0) == 6
     with w.review_desk() as desk:
-        it = next(i for i in desk.store.items("anomaly", "random_audit") if i.prediction_id in fresh)
+        it = next(i for i in desk.store.items("anomaly_demo", "random_audit") if i.prediction_id in fresh)
         desk.present(w.tokens["rev1"], it.item_id)
         decide(desk, w, "rev1", it.item_id, "label", label=0)
     with w.queue() as q3:
@@ -544,7 +551,7 @@ def test_review_requests_from_the_operations_loop(
     cmd = [
         "request",
         "--case",
-        "anomaly",
+        "anomaly_demo",
         "--kind",
         "uncertainty",
         "--ids",
@@ -559,20 +566,30 @@ def test_review_requests_from_the_operations_loop(
     assert loads_strict(runner.invoke(review_app, [*cmd, "--key", "cli-1"], env=env).stdout)["replayed"]
     st = runner.invoke(review_app, ["status"], env=env)
     with w.queue() as q4:
-        assert st.exit_code == 0 and loads_strict(st.stdout)["waiting"]["anomaly"] == q4.open_items("anomaly")
-    assert runner.invoke(review_app, ["estimate", "--case", "anomaly"], env=env).exit_code != 0  # no token
+        assert st.exit_code == 0 and loads_strict(st.stdout)["waiting"]["anomaly_demo"] == q4.open_items(
+            "anomaly_demo"
+        )
+    assert (
+        runner.invoke(review_app, ["estimate", "--case", "anomaly_demo"], env=env).exit_code != 0
+    )  # no token
     est = runner.invoke(
-        review_app, ["estimate", "--case", "anomaly"], env=env | {"FACTORY_OPERATOR_TOKEN": w.tokens["rev1"]}
+        review_app,
+        ["estimate", "--case", "anomaly_demo"],
+        env=env | {"FACTORY_OPERATOR_TOKEN": w.tokens["rev1"]},
     )
     assert est.exit_code == 0 and loads_strict(est.stdout)["population_estimate"]["status"] == "inconclusive"
     ver = runner.invoke(review_app, ["verify"], env=env)
     assert ver.exit_code == 0 and loads_strict(ver.stdout)["intact"]
     denied = runner.invoke(
-        review_app, ["export", "--case", "anomaly"], env=env | {"FACTORY_OPERATOR_TOKEN": w.tokens["claude"]}
+        review_app,
+        ["export", "--case", "anomaly_demo"],
+        env=env | {"FACTORY_OPERATOR_TOKEN": w.tokens["claude"]},
     )
     assert denied.exit_code == 1
     exported = runner.invoke(
-        review_app, ["export", "--case", "anomaly"], env=env | {"FACTORY_OPERATOR_TOKEN": w.tokens["dataown"]}
+        review_app,
+        ["export", "--case", "anomaly_demo"],
+        env=env | {"FACTORY_OPERATOR_TOKEN": w.tokens["dataown"]},
     )
     assert exported.exit_code == 0 and loads_strict(exported.stdout)["rows"] == 1
     texts = r.output + st.output + est.output + ver.output + denied.output + exported.output
@@ -594,7 +611,7 @@ def kit_skip_reasons() -> tuple[str, ...]:
 def seeded(
     tmp_path_factory: pytest.TempPathFactory, tmp_path: Path, n: int
 ) -> tuple[Any, list[str], dict[str, int]]:
-    w = kit.world(tmp_path_factory, "anomaly", tmp_path)
+    w = kit.world(tmp_path_factory, "anomaly_demo", tmp_path)
     source, picked = kit.rows(w, n)
     pids = kit.seed(w, source, picked[:n])
     truth = {p: int(human_label(r)) for p, r in zip(pids, picked, strict=True)}
@@ -617,7 +634,7 @@ def test_review_audit_frame_ignores_review_outcomes(
     unc = audit_request(w, pids, kind="uncertainty")
     assert unc.enqueued == 4
     with w.review_desk() as desk:
-        items = desk.store.items("anomaly", "uncertainty")
+        items = desk.store.items("anomaly_demo", "uncertainty")
         for it in items[:3]:
             show_all(desk, w, it.item_id, ("rev1",))
             decide(desk, w, "rev1", it.item_id, "label", label=truth[it.prediction_id])
@@ -628,8 +645,8 @@ def test_review_audit_frame_ignores_review_outcomes(
     req = rows_of(w, "SELECT n_frame FROM review_requests WHERE request_id=?", (audit.request_id,))[0]
     assert req["n_frame"] == 20
     with w.review_desk() as desk:
-        states = Counter(it.state for it in desk.store.items("anomaly", "random_audit"))
-        est = desk.estimate(w.tokens["rev1"], "anomaly")["population_estimate"]
+        states = Counter(it.state for it in desk.store.items("anomaly_demo", "random_audit"))
+        est = desk.estimate(w.tokens["rev1"], "anomaly_demo")["population_estimate"]
     assert states == Counter({"open": 16, "labelled": 3, "rejected": 1})  # reviewed ones reused
     assert (est["sampled"], est["resolved"], est["frame_size"]) == (20, 3, 20)
 
@@ -642,7 +659,7 @@ def test_review_only_a_third_reviewer_adjudicates(
     w, pids, truth = seeded(tmp_path_factory, tmp_path, 3)
     assert audit_request(w, pids).enqueued == 3
     with w.review_desk() as desk:
-        it = desk.store.items("anomaly")[0]
+        it = desk.store.items("anomaly_demo")[0]
         y = truth[it.prediction_id]
         show_all(desk, w, it.item_id)
         decide(desk, w, "rev1", it.item_id, "label", label=y)
@@ -662,7 +679,7 @@ def test_review_only_a_third_reviewer_adjudicates(
         ).code == ("invalid_request")
         adj = decide(desk, w, "rev3", it.item_id, "correct", label=y, reason="adjudication")
         assert (adj.decision.state_after, adj.decision.reviewer_id) == ("confirmed", "rev3")
-        out = desk.export(w.tokens["dataown"], "anomaly")
+        out = desk.export(w.tokens["dataown"], "anomaly_demo")
     entry = rows_of(
         w,
         "SELECT detail_json FROM review_audit WHERE kind='decision' AND item_id=? ORDER BY seq DESC",
@@ -688,7 +705,7 @@ def test_review_decisions_resume_after_a_crash(
     w, pids, truth = seeded(tmp_path_factory, tmp_path, 5)
     assert audit_request(w, pids).enqueued == 5
     with w.review_desk() as desk:
-        items = [desk.store.item(iid) for iid in sorted(i.item_id for i in desk.store.items("anomaly"))]
+        items = [desk.store.item(iid) for iid in sorted(i.item_id for i in desk.store.items("anomaly_demo"))]
         for it in items:
             show_all(desk, w, it.item_id)
         real_submit = desk.intake.submit
@@ -816,7 +833,7 @@ def test_review_label_never_overrides_another_source(
     w, pids, truth = seeded(tmp_path_factory, tmp_path, 2)
     assert audit_request(w, pids).enqueued == 2
     with w.review_desk() as desk:
-        a, b = desk.store.items("anomaly")
+        a, b = desk.store.items("anomaly_demo")
         for it in (a, b):
             sub = {
                 "feedback_id": "orig-" + it.prediction_id[3:15],
@@ -885,9 +902,9 @@ def test_review_inputs_are_revalidated_on_every_view(
     w, pids, truth = seeded(tmp_path_factory, tmp_path, 2)
     assert audit_request(w, pids).enqueued == 2
     with w.review_desk() as desk:
-        it = desk.store.items("anomaly")[0]
+        it = desk.store.items("anomaly_demo")[0]
         assert desk.present(w.tokens["rev1"], it.item_id).input.shown
-        split = w.paths.data / "splits" / "anomaly" / f"{it.position.split}.parquet"
+        split = w.paths.data / "splits" / "anomaly_demo" / f"{it.position.split}.parquet"
         gone = split.with_suffix(".gone")
         split.rename(gone)
         try:
@@ -923,31 +940,31 @@ def test_review_small_surfaces(tmp_path_factory: pytest.TempPathFactory, tmp_pat
     w, pids, truth = seeded(tmp_path_factory, tmp_path, 10)
     assert audit_request(w, pids, kind="uncertainty").enqueued == 2
     with w.review_desk() as desk:
-        first, second = desk.store.items("anomaly")
+        first, second = desk.store.items("anomaly_demo")
         show_all(desk, w, first.item_id, ("rev1",))
         decide(desk, w, "rev1", first.item_id, "hold", reason="needs_context")
-        assert desk.present_next(w.tokens["rev1"], "anomaly", None).item.item_id == second.item_id
+        assert desk.present_next(w.tokens["rev1"], "anomaly_demo", None).item.item_id == second.item_id
         decide(desk, w, "rev1", second.item_id, "label", label=truth[second.prediction_id])
-        empty = refused(lambda: desk.present_next(w.tokens["rev1"], "anomaly", None))
+        empty = refused(lambda: desk.present_next(w.tokens["rev1"], "anomaly_demo", None))
         assert empty.code == "queue_empty"  # only a held item is left
-        desk.export(w.tokens["dataown"], "anomaly")
-        desk.export(w.tokens["rev1"], "anomaly")
+        desk.export(w.tokens["dataown"], "anomaly_demo")
+        desk.export(w.tokens["rev1"], "anomaly_demo")
     assert len(rows_of(w, "SELECT 1 FROM review_audit WHERE kind='export'")) == 2
     with w.client() as c:
-        assert c.get("/labeling/estimates/anomaly").status_code == 401
+        assert c.get("/labeling/estimates/anomaly_demo").status_code == 401
         bearer = {"Authorization": f"Bearer {w.tokens['claude']}"}
-        assert c.get("/labeling/estimates/anomaly", headers=bearer).status_code == 403
-        r = c.get("/labeling/estimates/anomaly", headers={"Authorization": f"Bearer {w.tokens['rev1']}"})
+        assert c.get("/labeling/estimates/anomaly_demo", headers=bearer).status_code == 403
+        r = c.get("/labeling/estimates/anomaly_demo", headers={"Authorization": f"Bearer {w.tokens['rev1']}"})
         assert r.status_code == 200
         sel = r.json()["selected_samples"]["uncertainty"]
         assert (sel["resolved"], sel["unweighted_mean"], sel["withheld"]) == (1, None, True)
-    data = w.paths.root / "contracts" / "cases" / "anomaly" / "data.yaml"
+    data = w.paths.root / "contracts" / "cases" / "anomaly_demo" / "data.yaml"
     data.write_text(
         data.read_text(encoding="utf-8").replace("再生時に仮想時計で遅延開示（F01）", "未定"),
         encoding="utf-8",
     )
     with w.client() as c:
-        r = c.get("/labeling/estimates/anomaly", headers={"Authorization": f"Bearer {w.tokens['rev1']}"})
+        r = c.get("/labeling/estimates/anomaly_demo", headers={"Authorization": f"Bearer {w.tokens['rev1']}"})
         assert (r.status_code, r.json()["error"]) == (409, "rule_unavailable")
 
 
@@ -960,7 +977,7 @@ def test_review_an_unresolved_frame_never_blocks_the_estimate(
     """Re-review 1: a one-prediction audit request whose only item was rejected (terminal) used to
     make the case's estimate inconclusive for good. Now the estimate covers the frames that have
     respondents and reports the excluded frame (frames, predictions, share) explicitly."""
-    w = kit.world(tmp_path_factory, "anomaly", tmp_path)
+    w = kit.world(tmp_path_factory, "anomaly_demo", tmp_path)
     source, picked = kit.rows(w, 41)
     pids = kit.seed(w, source, picked[:40])
     solo = kit.seed(w, source, picked[40:41], tag="solo")
@@ -982,14 +999,14 @@ def test_review_an_unresolved_frame_never_blocks_the_estimate(
         )
     assert big.enqueued >= 12
     with w.review_desk() as desk:
-        for it in desk.store.items("anomaly", "random_audit"):
+        for it in desk.store.items("anomaly_demo", "random_audit"):
             show_all(desk, w, it.item_id, ("rev1",))
             if it.prediction_id in solo:
                 decide(desk, w, "rev1", it.item_id, "reject", reason="duplicate")
             else:
                 decide(desk, w, "rev1", it.item_id, "label", label=truth[it.prediction_id])
-        sampled = [it for it in desk.store.items("anomaly", "random_audit") if it.prediction_id in pids]
-        est = desk.estimate(w.tokens["rev1"], "anomaly")["population_estimate"]
+        sampled = [it for it in desk.store.items("anomaly_demo", "random_audit") if it.prediction_id in pids]
+        est = desk.estimate(w.tokens["rev1"], "anomaly_demo")["population_estimate"]
     out = {p: output_of(w, p) for p in pids}
     correct = [
         float(int(out[it.prediction_id]["review_recommended"]) == truth[it.prediction_id]) for it in sampled
@@ -1007,10 +1024,10 @@ def test_review_unauthenticated_requests_do_not_grow_the_audit(
 ) -> None:
     """Re-review 3: token-free requests are counted, not audited one entry each: a local process
     cannot grow the audit chain without limit."""
-    w = kit.world(tmp_path_factory, "anomaly", tmp_path)
+    w = kit.world(tmp_path_factory, "anomaly_demo", tmp_path)
     with w.client() as c:
         for _ in range(50):
-            assert c.get("/labeling/estimates/anomaly").status_code == 401
+            assert c.get("/labeling/estimates/anomaly_demo").status_code == 401
         for _ in range(10):
             assert (
                 c.post("/labeling/item", data={"item_id": "ri-x"}, headers=kit.SAME_ORIGIN).status_code == 401

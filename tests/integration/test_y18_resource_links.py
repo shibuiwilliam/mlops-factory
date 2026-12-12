@@ -43,6 +43,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.console import e2echeck as e2e
 from mlops_factory.console.app import create_app
 from mlops_factory.console.readmodels import detail_models
@@ -51,7 +52,6 @@ from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
 from mlops_factory.console.readmodels.vocab import CASE_MODELS
 from mlops_factory.console.schemas import app_model_problems, forbidden_field_reason, model_problems
 from mlops_factory.console.webcheck import offline_env
-from mlops_factory.contracts.base import CASES
 
 ROOT = Path(__file__).resolve().parents[2]
 CONSOLE = ROOT / "console"
@@ -157,7 +157,9 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
     made: dict[str, str] = {}
     store = JobStore.open(paths, limits=JobLimits(max_active_jobs=20, max_active_per_owner=20))
     records = [{"sms_text": e2e.CANARIES["sms"], "history": e2e.CANARIES["history"], "n": 1}]
-    done = store.create(owner="alice", case="anomaly", records=records, client_key=e2e.CANARIES["secret"])
+    done = store.create(
+        owner="alice", case="anomaly_demo", records=records, client_key=e2e.CANARIES["secret"]
+    )
     store.claim_run(done.record.job_id)
     store.finish_success(
         done.record.job_id,
@@ -166,7 +168,7 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
         candidate=project.release_candidate,
         model_version=1,
     )
-    failed = store.create(owner="alice", case="anomaly", records=records, client_key="y18-failed")
+    failed = store.create(owner="alice", case="anomaly_demo", records=records, client_key="y18-failed")
     store.claim_run(failed.record.job_id)
     store.finish_failure(failed.record.job_id, "upstream_unavailable", 503)
     made["async_done"], made["async_failed"] = done.record.job_id, failed.record.job_id
@@ -181,7 +183,7 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
             " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 "bj-" + "a" * 64,
-                "anomaly",
+                "anomaly_demo",
                 project.release_candidate,
                 project.release_id,
                 "bundle",
@@ -207,7 +209,7 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
     made["batch"] = "bj-" + "a" * 16
 
     with Ledger(paths.control_db) as led:
-        led.create_request(REQUEST, "forecast", actor="y18")
+        led.create_request(REQUEST, "forecast_demo", actor="y18")
         budget = Budget(led)
         scope = f"request:{REQUEST}"
         budget.set_limits(scope, {"trials": 10.0}, source="y18")
@@ -383,7 +385,7 @@ def test_the_recording_names_every_kind_of_id_and_the_backend_answered_each(
     assert len(details) > 15
     ok = {k for k, v in details.items() if v["status"] == 200}
     # one of each kind of resource really answers 200
-    for prefix in ("cases/anomaly", "releases/" + project.release_id, "experiments/" + REQUEST):
+    for prefix in ("cases/anomaly_demo", "releases/" + project.release_id, "experiments/" + REQUEST):
         assert any(f"/api/{prefix}|" in k for k in ok), prefix
     for kind in (
         "permits/permit-",
@@ -490,7 +492,7 @@ def test_an_unknown_id_is_a_404_and_a_wrong_shape_a_422_through_the_real_routes(
         ("/api/jobs/{}", "ij-1", "ij-0000000099-0000000099-000000099"),
         ("/api/jobs/{}", "bj-1", "bj-" + "0" * 16),
         ("/api/quick/{}", "20261120-xyz", "20261120-00000000-0000-4000-8000-000000000000"),
-        ("/api/tracking/experiments/{}", "anomaly", "999999"),
+        ("/api/tracking/experiments/{}", "anomaly_demo", "999999"),
         ("/api/tracking/runs/{}", "abc", "0" * 32),
         ("/api/candidates/{}", "sha256:abc", "sha256:" + "0" * 64),
         ("/api/evaluations/{}", "sha256:abc", "sha256:" + "0" * 64),
@@ -649,7 +651,7 @@ def test_a_detail_adds_no_way_to_reach_what_the_lists_did_not_already_name(recor
 def test_reading_needs_no_credential_and_writing_a_detail_route_is_refused(
     client: TestClient, made: dict[str, str]
 ) -> None:
-    for path in ("/api/cases/anomaly", f"/api/jobs/{made['batch']}", "/api/experiments/" + REQUEST):
+    for path in ("/api/cases/anomaly_demo", f"/api/jobs/{made['batch']}", "/api/experiments/" + REQUEST):
         answer = client.get(path)  # no cookie, no header: reading is open
         assert answer.status_code == 200
         assert "set-cookie" not in answer.headers
@@ -745,8 +747,8 @@ def test_the_case_page_lists_the_newest_release_records_newest_first_and_the_cur
     bare: tuple[Any, TestClient],
 ) -> None:
     paths, client = bare
-    ids = write_releases(paths, "fraud", 12)
-    page = client.get("/api/cases/fraud").json()
+    ids = write_releases(paths, "fraud_demo", 12)
+    page = client.get("/api/cases/fraud_demo").json()
     listed = [r["dimensions"]["release_id"] for r in page["releases"]]
     assert listed == list(reversed(ids))[:10], "the newest ten, newest first (not the oldest ten)"
     assert page["releases"][0]["dimensions"]["current"] == "yes"
@@ -755,15 +757,15 @@ def test_the_case_page_lists_the_newest_release_records_newest_first_and_the_cur
     # the list screen says the same record is current
     current = [
         r["dimensions"]["release_id"]
-        for r in client.get("/api/releases", params={"project": "fraud", "limit": 100}).json()["items"]
+        for r in client.get("/api/releases", params={"project": "fraud_demo", "limit": 100}).json()["items"]
         if r["dimensions"].get("current") == "yes"
     ]
     assert current == [ids[-1]] == [listed[0]]
     # exactly the cap is not "more"
     paths2 = bare_project(paths.root.parent / "proj2")
-    write_releases(paths2, "fraud", 10)
+    write_releases(paths2, "fraud_demo", 10)
     for other in reopen(paths2):
-        exact = other.get("/api/cases/fraud").json()
+        exact = other.get("/api/cases/fraud_demo").json()
         assert len(exact["releases"]) == 10 and exact["releases_more"] is False
 
 
@@ -780,10 +782,10 @@ def test_every_other_capped_list_of_the_case_page_keeps_the_newest(bare: tuple[A
     for day in range(1, 13):  # twelve candidates, one a day: the newest are the last days
         doc = {
             "schema_version": "factory.candidate/v1",
-            "case": "fraud",
+            "case": "fraud_demo",
             "model_id": "xgboost",
             "created_at": f"2026-11-{day:02d}T09:00:00Z",
-            "run": {"mlflow_model_name": "fraud-xgboost", "mlflow_model_version": day},
+            "run": {"mlflow_model_name": "fraud_demo-xgboost", "mlflow_model_version": day},
         }
         data = canonical_bytes(doc)
         digest = "sha256:" + hashlib.sha256(data).hexdigest()
@@ -802,14 +804,16 @@ def test_every_other_capped_list_of_the_case_page_keeps_the_newest(bare: tuple[A
                     "y18",
                     detail={
                         "run_id": "r",
-                        "case": "fraud",
+                        "case": "fraud_demo",
                         "request_digest": "sha256:" + "1" * 64,
                         "attempt": 1,
                     },
                 )
         for n in range(1, 13):
-            store.create(led, f"req-{n}", actor="y18", generation=1, detail={"case": "fraud", "tuning": {}})
-    page = client.get("/api/cases/fraud").json()
+            store.create(
+                led, f"req-{n}", actor="y18", generation=1, detail={"case": "fraud_demo", "tuning": {}}
+            )
+    page = client.get("/api/cases/fraud_demo").json()
     assert [c["candidate"] for c in page["candidates"]] == list(reversed(digests))[:10]
     assert page["candidates_more"] is True
     assert [w["workflow_id"] for w in page["workflows"]] == list(reversed(workflows))[:10]
@@ -822,7 +826,7 @@ def test_the_operations_of_a_release_keep_the_newest_fifty_newest_first(bare: tu
     import sqlite3
 
     paths, client = bare
-    (rid,) = write_releases(paths, "fraud", 1)
+    (rid,) = write_releases(paths, "fraud_demo", 1)
     conn = sqlite3.connect(paths.control_db)
     try:
         for n in range(1, 56):  # 55 operations on one release; all finished (one active operation per case)
@@ -834,7 +838,7 @@ def test_the_operations_of_a_release_keep_the_newest_fifty_newest_first(bare: tu
                 " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     f"op-{n:032x}",
-                    "fraud",
+                    "fraud_demo",
                     kind,
                     "completed",
                     None,
@@ -869,7 +873,7 @@ def test_the_candidate_page_keeps_the_newest_twenty_releases_newest_first(
 ) -> None:
     paths, client = bare
     digest = "sha256:" + "7" * 64
-    ids = write_releases(paths, "fraud", 22, candidate=digest)
+    ids = write_releases(paths, "fraud_demo", 22, candidate=digest)
     body = client.get(
         f"/api/candidates/{digest}"
     ).json()  # named by the releases, its document is not in the store
@@ -887,22 +891,22 @@ def test_the_slot_is_unknown_when_the_route_document_is_missing_or_unreadable_no
     from mlops_factory.runtime.router import RetainedRelease, publish_route, route_path
 
     paths, client = bare
-    ids = write_releases(paths, "fraud", 3)
+    ids = write_releases(paths, "fraud_demo", 3)
     old, mid, new = ids[0], ids[1], ids[2]
     # no route document at all: the newest record is current, and the route cannot say so
     page = client.get(f"/api/releases/{new}").json()
     assert page["entry"]["dimensions"]["current"] == "yes"
     assert page["slot"] == "unknown"
     # a route document that does not parse
-    route_path(paths, "fraud").parent.mkdir(parents=True, exist_ok=True)
-    route_path(paths, "fraud").write_text("{ not json", encoding="utf-8")
+    route_path(paths, "fraud_demo").parent.mkdir(parents=True, exist_ok=True)
+    route_path(paths, "fraud_demo").write_text("{ not json", encoding="utf-8")
     for other in reopen(paths):
         assert other.get(f"/api/releases/{new}").json()["slot"] == "unknown"
-    route_path(paths, "fraud").unlink()
+    route_path(paths, "fraud_demo").unlink()
     # a route that was read: current, retained, and one it does not name
     publish_route(
         paths,
-        case="fraud",
+        case="fraud_demo",
         generation=1,
         release_id=new,
         candidate="sha256:" + "3" * 64,
@@ -922,7 +926,7 @@ def test_the_slot_is_unknown_when_the_route_document_is_missing_or_unreadable_no
 
 def test_a_corrupt_job_store_is_unreadable_not_unknown_and_not_none(bare: tuple[Any, TestClient]) -> None:
     paths, _client = bare
-    (rid,) = write_releases(paths, "fraud", 1)
+    (rid,) = write_releases(paths, "fraud_demo", 1)
     store = paths.factory / "inference-jobs" / "jobs.sqlite"
     store.parent.mkdir(parents=True, exist_ok=True)
     store.write_bytes(b"this is not a database " * 40)
@@ -966,7 +970,7 @@ def test_a_ledger_without_its_batch_table_is_unreadable_for_a_batch_job_and_a_re
     import sqlite3
 
     paths, _client = bare
-    (rid,) = write_releases(paths, "fraud", 1)
+    (rid,) = write_releases(paths, "fraud_demo", 1)
     conn = sqlite3.connect(paths.control_db)
     conn.execute("DROP TABLE batch_chunks")
     conn.commit()
@@ -1008,7 +1012,7 @@ def test_an_unreadable_ledger_is_a_503_for_every_detail_that_would_have_said_unk
         assert answer.status_code == 503, (route, answer.status_code, answer.text[:200])
         assert answer.json()["error"].endswith("_unavailable")
     # a case is a closed vocabulary: its page exists, and what it could not read says so
-    case = other.get("/api/cases/fraud")
+    case = other.get("/api/cases/fraud_demo")
     assert case.status_code == 200
     body = case.json()
     assert body["workflows"] is None and body["loops"] is None
@@ -1037,7 +1041,7 @@ def test_an_unreadable_source_of_a_page_that_exists_is_null_never_empty(bare: tu
     import sqlite3
 
     paths, _client = bare
-    (rid,) = write_releases(paths, "fraud", 1)
+    (rid,) = write_releases(paths, "fraud_demo", 1)
     conn = sqlite3.connect(paths.control_db)
     conn.execute("DROP TABLE release_operations")
     conn.commit()
@@ -1055,7 +1059,7 @@ def test_a_route_addressed_by_an_id_refuses_every_query_parameter(
     client: TestClient, made: dict[str, str], project: e2e.FixtureProject
 ) -> None:
     ids = {
-        "/api/cases/{case}": "anomaly",
+        "/api/cases/{case}": "anomaly_demo",
         "/api/releases/{release}": project.release_id,
         "/api/permits/{permit}": next(iter(project.permits.values())),
         "/api/pipelines/{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
@@ -1076,7 +1080,7 @@ def test_a_route_addressed_by_an_id_refuses_every_query_parameter(
         for query in (
             "project=anomaly",
             "model=iforest",
-            "case=anomaly",
+            "case=anomaly_demo",
             "project=bogus",
             "limit=10",
             "offset=0",
@@ -1100,4 +1104,4 @@ def test_an_unknown_case_name_is_a_404_like_every_other_id_and_a_wrong_shape_a_4
         assert client.get(f"/api/cases/{bad}").status_code in (404, 422)
     assert client.get("/api/cases/Nowhere").status_code == 422
     assert client.get("/api/cases/case-1").status_code == 422
-    assert client.get("/api/cases/anomaly").status_code == 200
+    assert client.get("/api/cases/anomaly_demo").status_code == 200

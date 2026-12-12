@@ -61,8 +61,8 @@ from mlops_factory.batch.workflow import (
     workflow_id_of,
 )
 from mlops_factory.canonical import digest_file
-from mlops_factory.cases.anomaly import features as ft
-from mlops_factory.cases.anomaly.candidate import freeze_candidate
+from mlops_factory.cases.anomaly_demo import features as ft
+from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.contracts.registry import load_document
 from mlops_factory.interfaces.batch import BatchRequest
 from mlops_factory.orchestration import runtime as rt
@@ -78,13 +78,13 @@ from mlops_factory.orchestration.batch import (
 from mlops_factory.orchestration.payloads import guarded_data_converter
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.runtime import exclusive
-from mlops_factory.testing import anomaly as anomaly_project
+from mlops_factory.testing import anomaly_demo as anomaly_project
 from mlops_factory.tracking.env import merge_no_proxy
 
 pytestmark = [pytest.mark.timeout(600)]
 
 ROOT = Path(__file__).resolve().parents[2]
-CASE = "anomaly"
+CASE = "anomaly_demo"
 ROW_ID = "row_id"
 MARKER = "ZZMARKER9"  # a raw input value that must never appear in a history, a ledger row or an output
 CHUNK_ROWS = 25
@@ -678,7 +678,7 @@ def test_same_request_is_the_same_workflow_and_a_finished_job_is_not_run_again(
             )
             assert meta.disposition == "existing_finished" and meta.run_id == first.run_id
             # a forged start: another identity under THIS id is refused with 409 semantics, nothing starts
-            forged = request.model_copy(update={"case": "fraud"})
+            forged = request.model_copy(update={"case": "fraud_demo"})
             with pytest.raises(BatchConflict) as err:
                 await start_batch_workflow(client, forged, workflow_id=wid, task_queue=queue)
             assert err.value.http_status == 409 and err.value.code == "request_conflict"
@@ -696,7 +696,7 @@ def test_same_request_is_the_same_workflow_and_a_finished_job_is_not_run_again(
     assert output_ids(project.paths, key) == ids
     # the workflow id is the job key's: a request whose job key was changed is another workflow, and its
     # prepare refuses it (the plan is not the job it names) without touching the ledger
-    assert wid.startswith("batch-anomaly-") and len(wid) <= 64
+    assert wid.startswith("batch-anomaly_demo-") and len(wid) <= 64
 
 
 def test_a_request_whose_job_is_not_the_plan_is_refused_and_claims_nothing(

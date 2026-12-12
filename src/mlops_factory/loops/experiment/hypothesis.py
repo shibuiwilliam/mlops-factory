@@ -29,7 +29,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, StrictFloat, StrictInt, StringConstraints
 
 from mlops_factory.canonical import digest_json
-from mlops_factory.contracts.base import CaseId, FactoryModel, PosFloat
+from mlops_factory.contracts.base import FactoryModel, PosFloat, RecordCaseId
 from mlops_factory.contracts.manifests import Hypothesis, Scalar
 
 SCHEMA = "factory.experiment.hypothesis/v1"
@@ -70,7 +70,7 @@ class ExpectedEffect(FactoryModel):
 
 class ExperimentHypothesis(FactoryModel):
     schema_version: Literal["factory.experiment.hypothesis/v1"]
-    case: CaseId
+    case: RecordCaseId
     model: ModelKey
     """The model whose dev metric is predicted (the case's model directory key or contract model id)."""
     observation: Text
@@ -134,7 +134,16 @@ HYPOTHESIS_JSON_SCHEMA: dict[str, Any] = {
     ],
     "properties": {
         "schema_version": {"const": SCHEMA},
-        "case": {"enum": ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"]},
+        "case": {
+            "enum": [
+                "anomaly_demo",
+                "fraud_demo",
+                "forecast_demo",
+                "recommendation_demo",
+                "vision_demo",
+                "nlp_demo",
+            ]
+        },
         "model": {"type": "string", "pattern": r"^[a-z0-9][a-z0-9_.\-]{0,63}$"},
         "observation": _TEXT,
         "change": _TEXT,

@@ -107,7 +107,7 @@ def build_case(root: Path, case: str, *, profile: str = "lite") -> dict[str, Any
     for name in ("train", "dev", "acceptance"):
         mask = (split == name).fillna(False).to_numpy()
         target_dir = acc_dir if name == "acceptance" else split_dir
-        if case == "vision":
+        if case == "vision_demo":
             data = _npz(
                 images=result.arrays["images"][mask],
                 labels=table.loc[mask, "label"].to_numpy(),
@@ -120,7 +120,7 @@ def build_case(root: Path, case: str, *, profile: str = "lite") -> dict[str, Any
                     target_dir / f"{name}.parquet", _parquet(table.loc[mask].reset_index(drop=True)), base
                 )
             )
-        if case == "fraud":
+        if case == "fraud_demo":
             ev = result.extra["label_events"]
             ids = set(table.loc[mask, "transaction_id"])
             files.append(
@@ -202,19 +202,19 @@ def run_gates(case: str, result: cs.CaseSplit, contract: DataContract) -> dict[s
     """Leakage gates that apply before any feature engineering."""
     table, split = result.table, result.split
     gates: dict[str, Any] = {"forbidden_declared": sorted(contract.forbidden_features)}
-    if case == "forecast":
+    if case == "forecast_demo":
         observed = table[~table["target_missing"]]
         repro = va.detect_target_reproduction(observed, ["casual", "registered", "temp", "hum"], "cnt")
         gates["target_reproducing_columns"] = repro
         if not {"casual", "registered"} <= set(contract.forbidden_features):
             raise va.LeakageError("casual/registered reproduce cnt but are not forbidden")
-    if case == "nlp":
+    if case == "nlp_demo":
         va.check_group_crossing(table["dup_group"], split, "near-duplicate text")
         gates["group_crossing"] = 0
-    if case == "recommendation":
+    if case == "recommendation_demo":
         va.check_group_crossing(table["InvoiceNo"], split, "invoice")
         gates["invoice_crossing"] = 0
-    if case == "fraud":
+    if case == "fraud_demo":
         events = result.extra["label_events"]
         joined = events.merge(table[["transaction_id", "label_available_at"]], on="transaction_id")
         first = joined[joined["version"] == 1]
@@ -262,7 +262,7 @@ def write_data_card(
             "- The acceptance set of a public benchmark is already public: "
             "it is not an unknown future distribution."
         )
-        if case != "fraud"
+        if case != "fraud_demo"
         else "- Synthetic data from `fraud-gen/1.0.0`: it does not measure real financial fraud.",
         "- Native profile: the whole raw snapshot (including acceptance rows) is readable by the same "
         "OS user; the operator directory is a logical separation only.",

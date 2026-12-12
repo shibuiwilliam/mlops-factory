@@ -41,13 +41,13 @@ from pydantic import Field, StringConstraints, ValidationError, model_validator
 
 from mlops_factory.canonical import canonical_bytes, digest_json, format_utc, loads_strict
 from mlops_factory.contracts.base import (
-    CaseId,
     Digest,
     FactoryModel,
     Identifier,
     NonEmptyStr,
     Operation,
     PosFloat,
+    RecordCaseId,
     UtcDateTime,
 )
 from mlops_factory.contracts.contracts import AutonomyContract, EvaluationContract
@@ -143,7 +143,7 @@ class StandingSettings(FactoryModel):
     """The human's standing release settings for one case (set once, versioned, audited)."""
 
     schema_version: Literal["factory.approval.settings/v1"] = "factory.approval.settings/v1"
-    case: CaseId
+    case: RecordCaseId
     default_expiry_hours: PosFloat
     max_expiry_hours: PosFloat
     allowed_environments: Annotated[list[Literal["local"]], Field(min_length=1)] = ["local"]

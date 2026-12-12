@@ -190,7 +190,7 @@ def test_unregistered_names_and_module_paths_are_refused(bad: str) -> None:
 
 def test_unknown_family_and_family_backend_pairs_are_refused() -> None:
     rec = SimpleNamespace(kind="xgboost", library="xgboost", version="3.4.1", format="ubjson")
-    for family in ("nope", "", "xgboost ", "mlops_factory.cases.fraud:load", "XGBOOST"):
+    for family in ("nope", "", "xgboost ", "mlops_factory.cases.fraud_demo:load", "XGBOOST"):
         with pytest.raises(UnknownFamily):
             resolve_kind(family, rec)
         assert isinstance(UnknownFamily(), UnknownBackend)
@@ -652,7 +652,7 @@ class BackendPredictor:
     def __init__(self, backend: InferenceBackend) -> None:
         self.backend = backend
         self._info = PredictorInfo(
-            case="anomaly",
+            case="anomaly_demo",
             candidate="sha256:" + "0" * 64,
             model_id="toy",
             model_version=1,

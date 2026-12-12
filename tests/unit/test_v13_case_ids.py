@@ -1,7 +1,8 @@
-"""V13-S1: the six case names live in one table; replacing literals with it changed nothing (ADR-0086).
+"""V13-S1: the six case names live in one table (ADR-0086); V16 flipped the table to the `<case>_demo` ids.
 
-The old literal values are pinned here on purpose (they are not read back from the module under test). The
-switch to the `<case>_demo` ids is V16; until then every active id is the old name.
+The old and the new literal values are pinned here on purpose (they are not read back from the module under
+test). V13 replaced the literals with the table and nothing changed; V16 flipped `ACTIVE_NAMING` and every
+piece that lists the cases followed (the flip guard at the end compares them with the table).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import pytest
 from mlops_factory import caseids
 from mlops_factory.caseids import CaseIdError
 from mlops_factory.contracts.base import CASES as CONTRACT_CASES
+from mlops_factory.contracts.demo_contracts import DEMO_CASES
 
 ROOT = Path(__file__).resolve().parents[2]
 OLD = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
@@ -48,16 +50,18 @@ def test_old_and_new_names_do_not_collide_and_are_valid_ids() -> None:
     assert [caseids.is_legacy_name(n) for n in NEW] == [False] * 6
 
 
-def test_the_active_ids_are_still_the_old_names_so_nothing_changes() -> None:
-    assert caseids.ACTIVE_NAMING == "legacy"  # V16 flips this one constant
-    assert caseids.active_case_ids() == OLD
-    assert caseids.known_case_ids() == OLD
-    assert caseids.default_case() == "anomaly"
-    assert caseids.active_case_ids() == tuple(CONTRACT_CASES)  # same order as the contract v1 enumeration
-    assert [caseids.active(c) for c in OLD] == list(OLD)
-    assert [caseids.active(c) for c in NEW] == list(OLD)  # a demo name resolves to the id in use now
-    assert caseids.active_case_ids(naming="demo") == NEW  # what the flip will give
-    assert [caseids.active(c, naming="demo") for c in OLD] == list(NEW)
+def test_the_active_ids_are_the_demo_names_since_v16() -> None:
+    assert caseids.ACTIVE_NAMING == "demo"  # V16 flipped this one constant
+    assert caseids.active_case_ids() == NEW
+    assert caseids.known_case_ids() == NEW
+    assert caseids.ACTIVE_CASES == NEW
+    assert caseids.default_case() == "anomaly_demo"
+    assert caseids.active_case_ids() == tuple(DEMO_CASES)  # same order as the demo contract versions
+    assert tuple(CONTRACT_CASES) == OLD  # the v1 enumeration keeps the old ids (V15 decision)
+    assert [caseids.active(c) for c in OLD] == list(NEW)  # an old name resolves to the id in use now
+    assert [caseids.active(c) for c in NEW] == list(NEW)
+    assert caseids.active_case_ids(naming="legacy") == OLD  # what reading an old record maps from
+    assert [caseids.active(c, naming="legacy") for c in NEW] == list(OLD)
 
 
 def test_the_contract_enum_and_directories_on_disk_are_all_known() -> None:
@@ -74,8 +78,9 @@ def test_the_contract_enum_and_directories_on_disk_are_all_known() -> None:
     for label, d in dirs.items():
         found = {p.name for p in d.iterdir() if p.is_dir() and not p.name.startswith(("_", "."))}
         assert found, label
-        # (V15) contracts/cases also holds the contracts of the _demo ids, as new files next to the old ones
-        expected = set(OLD) | set(NEW) if label == "contracts/cases" else set(OLD)
+        # (V15) contracts/cases also holds the old ids' contracts next to the new ones (v1 files stay);
+        # (V16) the packages and the pipelines are named by the demo ids only
+        expected = set(OLD) | set(NEW) if label == "contracts/cases" else set(NEW)
         assert found == expected, (label, found ^ expected)  # nothing unknown, nothing missing
         assert found <= caseids.all_known_names()
 
@@ -103,12 +108,19 @@ def test_legacy_name_as_new_input_is_rejected_with_a_hint_naming_the_new_id_afte
         assert caseids.rejection_hint(new, naming="demo") is None
 
 
-def test_today_old_names_are_accepted_and_demo_names_are_not_yet_in_use() -> None:
-    assert [caseids.parse_input(c) for c in OLD] == list(OLD)
-    assert all(caseids.rejection_hint(c) is None for c in OLD)  # nothing is rejected before the switch
+def test_after_the_switch_demo_names_are_accepted_and_old_names_are_refused_with_a_hint() -> None:
+    assert [caseids.parse_input(c) for c in NEW] == list(NEW)
+    for old, new in zip(OLD, NEW, strict=True):
+        hint = caseids.rejection_hint(old)  # the active naming is `demo`
+        assert hint is not None and new in hint
+        with pytest.raises(CaseIdError, match=re.escape(new)):
+            caseids.parse_input(old)
+    # the old naming, asked for explicitly (reading old records), still behaves as it did before the switch
+    assert [caseids.parse_input(c, naming="legacy") for c in OLD] == list(OLD)
+    assert all(caseids.rejection_hint(c, naming="legacy") is None for c in OLD)
     for new in NEW:
-        with pytest.raises(CaseIdError, match="not in use yet"):
-            caseids.parse_input(new)
+        with pytest.raises(CaseIdError, match="not in use"):
+            caseids.parse_input(new, naming="legacy")
 
 
 HOSTILE = [
@@ -172,20 +184,20 @@ def test_case_id_error_is_a_value_error() -> None:
 
 
 def test_groups_equal_the_old_literal_tuples() -> None:
-    assert caseids.tabular_cases() == ("anomaly", "fraud", "forecast", "recommendation")
-    assert caseids.neural_cases() == ("vision", "nlp")
-    assert caseids.tabular_cases(naming="demo") == (
+    assert caseids.tabular_cases(naming="legacy") == ("anomaly", "fraud", "forecast", "recommendation")
+    assert caseids.neural_cases(naming="legacy") == ("vision", "nlp")
+    assert caseids.tabular_cases() == (
         "anomaly_demo",
         "fraud_demo",
         "forecast_demo",
         "recommendation_demo",
     )
-    assert caseids.neural_cases(naming="demo") == ("vision_demo", "nlp_demo")
-    assert set(caseids.tabular_cases()) | set(caseids.neural_cases()) == set(OLD)
+    assert caseids.neural_cases() == ("vision_demo", "nlp_demo")
+    assert set(caseids.tabular_cases()) | set(caseids.neural_cases()) == set(NEW)
     assert not set(caseids.tabular_cases()) & set(caseids.neural_cases())
 
 
-def test_bench_slo_table_is_unchanged() -> None:
+def test_bench_slo_table_values_are_unchanged_and_keyed_by_the_demo_ids() -> None:
     from mlops_factory.bench.slo import INITIAL_SLO
 
     tabular = {
@@ -202,22 +214,22 @@ def test_bench_slo_table_is_unchanged() -> None:
         "load_rps": 1.0,
         "load_seconds": 120.0,
     }
-    old = {
-        "anomaly": tabular,
-        "fraud": tabular,
-        "forecast": tabular,
-        "recommendation": tabular,
-        "vision": neural,
-        "nlp": neural,
+    expected = {
+        "anomaly_demo": tabular,
+        "fraud_demo": tabular,
+        "forecast_demo": tabular,
+        "recommendation_demo": tabular,
+        "vision_demo": neural,
+        "nlp_demo": neural,
     }
-    assert old == INITIAL_SLO
-    assert list(INITIAL_SLO) == list(OLD[:4]) + list(OLD[4:])  # same key order as before
+    assert expected == INITIAL_SLO
+    assert list(INITIAL_SLO) == list(NEW)  # same key order as before
 
 
-def test_testing_m3_case_tuples_are_unchanged() -> None:
+def test_testing_m3_case_tuples_are_the_demo_ids_in_the_same_order() -> None:
     m3 = importlib.import_module("mlops_factory.testing.m3")
-    assert m3.CASES == ("fraud", "forecast", "recommendation", "vision", "nlp")
-    assert m3.ALL_CASES == ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+    assert m3.CASES == ("fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo")
+    assert m3.ALL_CASES == NEW
     assert isinstance(m3.CASES, tuple) and isinstance(m3.ALL_CASES, tuple)
 
 
@@ -232,9 +244,9 @@ def test_testing_m3_case_tuples_are_unchanged() -> None:
         ("mlops_factory.explain.cases.nlp", "nlp"),
     ],
 )
-def test_explain_case_constants_are_unchanged(module: str, old: str) -> None:
+def test_explain_case_constants_are_the_demo_ids(module: str, old: str) -> None:
     mod = importlib.import_module(module)
-    assert old == mod.CASE
+    assert f"{old}_demo" == mod.CASE
     assert type(mod.CASE) is str
 
 
@@ -332,19 +344,30 @@ def test_flip_guard_every_piece_that_lists_the_cases_agrees_with_the_active_nami
     """Flipping `ACTIVE_NAMING` alone must fail here until V16 changes the pieces listed in caseids.py."""
     from typing import get_args
 
+    from mlops_factory.cases import CASES as CASE_PACKAGES
     from mlops_factory.console.readmodels.models import CaseName
-    from mlops_factory.contracts.base import CaseId
+    from mlops_factory.contracts.base import RECORD_CASES, CaseId, RecordCaseId
+    from mlops_factory.contracts.case_descriptors import BUILTIN_CASES
 
     active = caseids.active_case_ids()
-    assert tuple(CONTRACT_CASES) == active, "contracts.base.CASES disagrees with caseids (V16 checklist)"
-    assert tuple(get_args(CaseId)) == active, "contracts.base.CaseId disagrees with caseids (V16 checklist)"
+    assert tuple(DEMO_CASES) == active, "demo_contracts.DEMO_CASES disagrees with caseids (V16 checklist)"
+    assert tuple(CASE_PACKAGES) == active, "cases.CASES disagrees with caseids (V16 checklist)"
+    assert tuple(d.id for d in BUILTIN_CASES) == active, "the built-in case table disagrees with caseids"
+    # the v1 enumeration is the old naming, on purpose: the v1 contract files and schemas name the old ids
+    assert tuple(CONTRACT_CASES) == tuple(get_args(CaseId)) == caseids.active_case_ids(naming="legacy")
+    # the records of any time carry either name
+    assert (
+        tuple(get_args(get_args(RecordCaseId)[0]))
+        == RECORD_CASES
+        == (*caseids.active_case_ids(naming="legacy"), *active)
+    )
     assert tuple(get_args(CaseName)) == active, "console CaseName disagrees with caseids (V16 checklist)"
     m3 = importlib.import_module("mlops_factory.testing.m3")
     assert active == m3.ALL_CASES
     from mlops_factory.bench.slo import INITIAL_SLO
 
     assert tuple(INITIAL_SLO) == active
-    for case in OLD:
+    for case in OLD:  # the explain modules keep the old file names; their CASE is the id in use
         mod = importlib.import_module(
             "mlops_factory.explain." + ("anomaly" if case == "anomaly" else f"cases.{case}")
         )
