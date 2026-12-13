@@ -1,0 +1,94 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A09",
+  "kind": "verify",
+  "task_spec_digest": "sha256:7c472748b8e44016dfff8773df714d8a4ffbc2e062f04bc956e2fadb22cff495",
+  "source_digest": "sha256:2a6d1695f4b89951ab1b54d7884ebbca3f3e9b17fda8dba3140f6d67ac9dd3a5",
+  "verified_digest": "sha256:991c09d93d1c22915b6625a85efec0adcf8c41246b5378bd9da648934414f7b9",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:2c98b18be2f08b46ab8c780d9e86c7d66d3e992547156cf668b7b8daeea9ff0d",
+  "git_head": "49bf225e7936b1c86dbc51f5f9e9fbc8487336b7",
+  "git_dirty": false,
+  "started_at": "2026-12-13T06:51:09.965332Z",
+  "ended_at": "2026-12-13T06:51:36.723334Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_a09_discovery_gate.py",
+        "tests/security/test_a09_discovery_gate.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp2xx39bid/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp2xx39bid/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 18.825,
+      "log_ref": ".factory/evidence/A09/logs/20261213T065109965332-b0ae9334-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A09-S1",
+      "status": "pass",
+      "tests_matched": 247,
+      "tests_passed": 247,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A09-S2",
+      "status": "pass",
+      "tests_matched": 69,
+      "tests_passed": 69,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A08": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 26.212,
+    "cpu_seconds": 30.499,
+    "tests": 316.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_a09_discovery_gate.py",
+        "tests/security/test_a09_discovery_gate.py"
+      ],
+      "run": [
+        "tests/unit/test_a09_discovery_gate.py",
+        "tests/security/test_a09_discovery_gate.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A09/verify-20261213T065136723334Z-9bf97fa5.json",
+  "verified_at_rev": "49bf225e7936b1c86dbc51f5f9e9fbc8487336b7",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/plan/status.md"
+  ]
+}

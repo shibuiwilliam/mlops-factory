@@ -5,7 +5,7 @@ title: 施策の案の検査と、人が選ぶ関門（discover propose・decide
 milestone: M22
 depends_on:
 - A08
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -44,4 +44,5 @@ budget:
 protected_digests: {}
 notes:
 - 2026-12-11に定義（ADR-0088）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/A09.json
