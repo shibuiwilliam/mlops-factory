@@ -25,6 +25,11 @@ a copy kept in this file. The new one is the working tree, in this process.
   report's own evaluator digest, the same report digest, without loading a candidate or writing a file;
   and (b) after the evaluation_owner's re-pin, evaluates the same model frozen under another snapshot: its
   metric and slice estimates equal the old report's.
+* Since V16 (ADR-0086) the old evaluator's evidence is of the old case id (`anomaly`): the base commit's own
+  project builder and evaluator write it, and it is added to a project of the current code (`anomaly_demo`),
+  as in a project evaluated before the switch. The working tree's evaluator refuses to recheck such a record
+  (`case_not_supported`), so the recomputation of the old report is the body of `recheck_report` applied to
+  it (`_recompute_old_report`), and the evaluation after the re-pin is of the `anomaly_demo` candidate.
 * Old evidence: the version 1 bundle still verifies with its own members (the loading path included), the
   old report is returned unchanged on a resend, is never current evidence again (the problem names the
   version and the re-pin), and every file the old run wrote keeps its bytes through everything the new
@@ -65,15 +70,16 @@ from mlops_factory import caseids
 from mlops_factory.canonical import digest_file, digest_json
 from mlops_factory.cases.anomaly_demo.candidate import freeze_candidate
 from mlops_factory.contracts.base import Role
-from mlops_factory.contracts.contracts import EvaluationContract
+from mlops_factory.contracts.contracts import DataContract, EvaluationContract
 from mlops_factory.contracts.registry import load_document
 from mlops_factory.control.ledger import Ledger
-from mlops_factory.evaluation import acceptance, recheck
+from mlops_factory.evaluation import acceptance, case_adapters, recheck
 from mlops_factory.evaluation import bundle as eb
 from mlops_factory.evaluation import saved as sv
-from mlops_factory.evaluation.cases import AcceptanceInputs
-from mlops_factory.evaluation.intake import EvaluationRefused, Intake
+from mlops_factory.evaluation.cases import AcceptanceInputs, AnomalyAdapter
+from mlops_factory.evaluation.intake import EvaluationRefused, Intake, holdout_identity
 from mlops_factory.evaluation.metrics import as_ranking_array
+from mlops_factory.evaluation.report import HoldoutUse, build_report
 from mlops_factory.interfaces.evaluation import load_report, report_path
 from mlops_factory.paths import FactoryPaths
 from mlops_factory.policy.decide import ActorClaim, OperationRequest, PolicyContext, hash_token, load_policy
@@ -94,11 +100,25 @@ JAPANESE = re.compile("[　-〿぀-ゟ゠-ヿㇰ-ㇿ㐀-䶿一-鿿豈-﫿＀-￯
 
 
 def _base_sources(into: Path) -> Path:
-    """The `src` tree of the base commit, extracted from git (never the working tree)."""
+    """The `src` tree of the base commit, extracted from git (never the working tree).
+
+    `contracts`, `pyproject.toml` and `uv.lock` of the base commit come with it: the base commit's own
+    project builder (`testing.anomaly`) takes them from the repository root next to `src`."""
     archive = into / "base.tar"
     with archive.open("wb") as out:
         run = subprocess.run(
-            ["git", "-C", str(ROOT), "archive", "--format=tar", BASE_COMMIT, "src"],
+            [
+                "git",
+                "-C",
+                str(ROOT),
+                "archive",
+                "--format=tar",
+                BASE_COMMIT,
+                "src",
+                "contracts",
+                "pyproject.toml",
+                "uv.lock",
+            ],
             stdout=out,
             stderr=subprocess.PIPE,
             timeout=120,
@@ -143,6 +163,8 @@ def base_src(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def template(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """A project of the current code (case `anomaly_demo`) with a baseline, the forest and the forest again
+    under another source snapshot, all frozen."""
     root = anomaly_project.make_project(tmp_path_factory.mktemp("v11-template"))
     anomaly_project.stage_inputs(root)
     store = anomaly_project.local_store(root)
@@ -176,6 +198,35 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     return {"root": root, "baseline": baseline, "iforest": iforest, "variant": variant}
 
 
+# V16 (ADR-0086): the old evaluator reads only the old case ids (`anomaly`), so the evidence of version 1 is
+# written by the base commit's own code, in a child process, on a project of the old id built by the base
+# commit's own project builder (`testing.anomaly`). The template above (the current code, `anomaly_demo`) is
+# the project the current evaluator works on; `_graft_old_evidence` puts the old evidence into it, which is
+# what a project that was evaluated before the switch looks like afterwards: old-id records and files next
+# to the files of the `<case>_demo` case.
+OLD_PROJECT = textwrap.dedent(
+    """
+    import json, sys
+    src, base, out = sys.argv[1:4]
+    sys.path.insert(0, src)
+    from pathlib import Path
+    import mlops_factory
+    from mlops_factory.cases.anomaly.candidate import freeze_candidate
+    from mlops_factory.testing import anomaly as project
+
+    assert mlops_factory.__file__.startswith(src), mlops_factory.__file__
+    root = project.make_project(Path(base))
+    project.stage_inputs(root)
+    store = project.local_store(root)
+    project.train(root, store)
+    ids = {"request_id": "req-freeze", "budget_reservation_id": "res-freeze"}
+    baseline = freeze_candidate(root, "baseline", store, **ids).digest
+    iforest = freeze_candidate(root, "iforest", store, **ids).digest
+    Path(out).write_text(json.dumps({"root": str(root), "baseline": baseline, "iforest": iforest}))
+    """
+)
+
+
 OLD_ACCEPTANCE = textwrap.dedent(
     """
     import json, sys
@@ -206,21 +257,41 @@ OLD_ACCEPTANCE = textwrap.dedent(
 )
 
 
+def _graft_old_evidence(old_root: Path, into: Path) -> None:
+    """Add what the old code wrote below `.factory` (ledger, objects, lineage, reports, predictions, the
+    old id's data and work files) and the old id's contracts to `into`. A file `into` has stays as it is."""
+    old, new = FactoryPaths(old_root), FactoryPaths(into)
+    assert not new.control_db.exists()  # the old ledger comes whole
+    skipped = {old.mlflow}
+    for src in sorted(old.factory.rglob("*")):
+        if any(parent in skipped for parent in (src, *src.parents)):
+            continue
+        dest = new.factory / src.relative_to(old.factory)
+        if src.is_dir():
+            dest.mkdir(parents=True, exist_ok=True)
+        elif not dest.exists():
+            shutil.copy2(src, dest)
+    shutil.copytree(old_root / "contracts" / "cases" / OLD_CASE, into / "contracts" / "cases" / OLD_CASE)
+
+
 @pytest.fixture(scope="module")
 def old_world(
     template: dict[str, Any], base_src: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> dict[str, Any]:
-    """The template project after the old evaluator (version 1) accepted the forest against the baseline."""
+    """The template project after the old evaluator (version 1) accepted the forest against the baseline,
+    under the old id, in the base commit's own project (grafted into a copy of the template)."""
     base = tmp_path_factory.mktemp("v11-old")
-    root = base / "proj"
-    shutil.copytree(template["root"], root, symlinks=True)
+    built = _child(OLD_PROJECT, [str(base_src), str(base), str(base / "project.json")], base)
     doc = _child(
         OLD_ACCEPTANCE,
-        [str(base_src), str(root), template["iforest"], template["baseline"], str(base / "old.json")],
+        [str(base_src), built["root"], built["iforest"], built["baseline"], str(base / "old.json")],
         base,
     )
     assert doc["source"].startswith(str(base_src.resolve())) or doc["source"].startswith(str(base_src))
     assert doc["layout"] == eb.LAYOUT_V1 and doc["evaluator"] == doc["live"]
+    root = base / "world"
+    shutil.copytree(template["root"], root, symlinks=True)
+    _graft_old_evidence(Path(built["root"]), root)
     return {**template, "root": root, "old": doc}
 
 
@@ -252,11 +323,75 @@ def _codes(problems: list[str]) -> set[str]:
     return {p.split(":", 1)[0] for p in problems}
 
 
-_V16_REASON = (
-    "V16 (ADR-0086): the old evaluator is the code of the base commit and reads only the old case ids; it "
-    "cannot accept a candidate of the current project, whose case is `<case>_demo`. The metric equality for "
-    "every case (test_s1_old_and_new_evaluator_compute_the_same_metrics_for_every_case) is still checked."
-)
+# The evidence of the old evaluator is written under the old case id (`anomaly`, see OLD_PROJECT). Since V16
+# (ADR-0086, decision 3) the evaluator has adapters only for the `<case>_demo` ids and refuses a record of
+# an old id (`case_not_supported`: tests/integration/test_v16_record_readers.py), and it refuses a run whose
+# adapter table was extended (`evaluator_changed`: the loaded code must be the hashed code). So the two tests
+# of the anomaly project below show (1) what the current evaluator does with the old-id evidence as it is
+# (the stores read it, an old pin refuses a new admission, a recheck of the old-id record is refused, no
+# byte of it changes), and (2) that its arithmetic reproduces the old report: `_recompute_old_report` is the
+# body of `recheck.recheck_report` applied to the old-id record with the working tree's own adapter and
+# `judge` (all but the lookup of the adapter by the old id), and the evaluation of the `anomaly_demo`
+# candidate of the same model after the re-pin is the real path.
+OLD_CASE = "anomaly"
+
+
+class _OldIdAnomalyAdapter(AnomalyAdapter):
+    """The working tree's anomaly adapter for the id the old evidence was written under (not registered)."""
+
+    case = OLD_CASE
+
+
+def _recompute_old_report(paths: FactoryPaths, report_digest: str) -> Any:
+    """The report the working tree's evaluator rebuilds from the old report's own stored predictions."""
+    report = load_report(paths, report_digest)
+    with Ledger(paths.control_db) as led:
+        rec = Intake(led).find(report.candidate, report.evaluation_contract)
+    assert rec is not None and rec.state == "completed" and rec.report == report_digest
+    assert rec.case == OLD_CASE  # the record the working tree's `recheck_report` refuses
+    adapter = _OldIdAnomalyAdapter()
+    evaluation = acceptance.evaluation_contract(paths, OLD_CASE)
+    data = acceptance._contract(paths, OLD_CASE, "data", DataContract)
+    man = acceptance._intact(paths, rec.candidate, reason="candidate_changed")
+    assert rec.baseline is not None
+    base_man = acceptance._intact(paths, rec.baseline, reason="baseline_changed")
+    rows = acceptance._read_rows(paths, adapter, str(rec.inputs["acceptance_file"]))
+    inputs = adapter.inputs(rows, data, evaluation, None)
+    assert rec.holdout == holdout_identity(OLD_CASE, inputs.row_ids)
+    column = adapter.prediction_column
+    base_digest = sv.baseline_predictions(report.reasons)
+    assert base_digest is not None
+    cand = sv.saved_values(paths, OLD_CASE, report.predictions, inputs.row_ids, column)
+    base = sv.saved_values(paths, OLD_CASE, base_digest, inputs.row_ids, column)
+    y_true = adapter.labels(rows, data, inputs.row_ids)
+    gate, slices = acceptance.judge(
+        evaluation,
+        y_true=y_true,
+        candidate=cand,
+        baseline=base,
+        masks={**inputs.slices, **adapter.label_slices(evaluation, y_true, inputs)},
+        inputs=inputs,
+        candidate_params=adapter.metric_params(man, inputs),
+        baseline_params=adapter.metric_params(base_man, inputs),
+    )
+    return build_report(
+        contract=evaluation,
+        contract_digest=rec.evaluation_contract,
+        gate=gate,
+        candidate=rec.candidate,
+        baseline=rec.baseline,
+        evaluator=report.evaluator,
+        data_manifest=man.split_manifest,
+        predictions=report.predictions,
+        rows=len(inputs.row_ids),
+        slices=slices,
+        isolation=acceptance.ISOLATION,
+        holdout=HoldoutUse(
+            holdout=rec.holdout, seq=rec.holdout_seq, limit=int(rec.inputs["max_per_holdout"])
+        ),
+        created_at=datetime.fromisoformat(rec.admitted_at.replace("Z", "+00:00")),
+    )
+
 
 # ============================================================================ V11-S1: the file set
 
@@ -556,7 +691,6 @@ def test_s1_old_and_new_evaluator_compute_the_same_metrics_for_every_case(
 # ============================================================================ V11-S1: the anomaly project
 
 
-@pytest.mark.skip(reason=_V16_REASON)
 def test_s1_old_evidence_is_kept_and_an_old_pin_is_refused_with_a_repin(
     old_world: dict[str, Any], tmp_path: Path
 ) -> None:
@@ -627,7 +761,6 @@ def test_s1_old_evidence_is_kept_and_an_old_pin_is_refused_with_a_repin(
     )
 
 
-@pytest.mark.skip(reason=_V16_REASON)
 def test_s1_the_new_evaluator_recomputes_the_same_metrics_from_saved_predictions(
     old_world: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -636,15 +769,26 @@ def test_s1_the_new_evaluator_recomputes_the_same_metrics_from_saved_predictions
     before = _files(paths)
     live = eb.evaluator_digest()
 
-    # the independent check: version 1's report recomputed by version 2 from its saved predictions
-    checked = recheck.recheck_report(paths, old["report"])
-    assert checked.report_version == eb.LAYOUT_V1 and checked.evaluator == live != checked.report_evaluator
-    assert checked.same_metrics and checked.same_verdict and checked.differences == ()
-    assert checked.same_report  # rebuilt with the report's evaluator digest: the very same document
-    assert [m.model_dump(mode="json") for m in checked.metrics] == old["metrics"]
+    # the independent check: version 1's report recomputed by version 2 from its saved predictions. The report
+    # is of the old id, which `recheck_report` refuses since V16 (nothing is half-recomputed or written)...
     with Ledger(paths.control_db) as led:
         holdout = Intake(led).get(old["intake_id"]).holdout
-    assert [c.report for c in recheck.recheck_holdout(paths, holdout)] == [old["report"]]
+    for refused in (
+        lambda: recheck.recheck_report(paths, old["report"]),
+        lambda: recheck.recheck_holdout(paths, holdout),
+    ):
+        with pytest.raises(EvaluationRefused) as exc:
+            refused()
+        assert exc.value.reason == "case_not_supported" and "anomaly_demo" in exc.value.detail
+    # ...so the same recomputation (the body of `recheck_report`, with the working tree's `judge`) is applied
+    # to the old report's own stored predictions: the same metrics, slices and verdict, rebuilt with the
+    # report's evaluator digest and the same document
+    rebuilt = _recompute_old_report(paths, old["report"])
+    assert rebuilt.evaluator != live and rebuilt.evaluator == old["evaluator"]
+    assert [m.model_dump(mode="json") for m in rebuilt.metrics] == old["metrics"] != []
+    assert [s.model_dump(mode="json") for s in rebuilt.slices] == old["slices"] != []
+    assert rebuilt.verdict == old["verdict"]
+    assert eb.bundle_layout(paths, old["evaluator"]) == eb.LAYOUT_V1
     assert _files(paths) == before  # the check wrote nothing
 
     # the evaluation_owner re-pins the holdout; the same model under another snapshot is evaluated again
@@ -684,16 +828,20 @@ def test_s1_the_new_evaluator_recomputes_the_same_metrics_from_saved_predictions
     monkeypatch.undo()
     assert acceptance.evidence_problems(paths, new.report_digest) == []
 
-    # a stored prediction file that no longer matches its digest is refused, never recomputed
-    pred = sv.predictions_path(paths, "anomaly_demo", load_report(paths, old["report"]).predictions)
-    frame = pd.read_parquet(pred)
-    frame[frame.columns[1]] = frame[frame.columns[1]][::-1].to_numpy()
-    buf = io.BytesIO()
-    frame.to_parquet(buf, index=False)
-    pred.chmod(0o644)  # stored read-only (write once)
-    pred.write_bytes(buf.getvalue())
+    # a stored prediction file that no longer matches its digest is refused, never recomputed: the old
+    # report's file (the recomputation of its rows) and the new report's (the recheck of the working tree)
+    for case, report_digest in ((OLD_CASE, old["report"]), ("anomaly_demo", new.report_digest)):
+        pred = sv.predictions_path(paths, case, load_report(paths, report_digest).predictions)
+        frame = pd.read_parquet(pred)
+        frame[frame.columns[1]] = frame[frame.columns[1]][::-1].to_numpy()
+        buf = io.BytesIO()
+        frame.to_parquet(buf, index=False)
+        pred.chmod(0o644)  # stored read-only (write once)
+        pred.write_bytes(buf.getvalue())
+    with pytest.raises(sv.SavedPredictionsError):
+        _recompute_old_report(paths, old["report"])
     with pytest.raises(EvaluationRefused) as exc:
-        recheck.recheck_report(paths, old["report"])
+        recheck.recheck_report(paths, new.report_digest)
     assert exc.value.reason == "report_unavailable" and "stored predictions" in exc.value.detail
 
 
@@ -763,6 +911,5 @@ def test_s1_the_pinned_comments_k15_left_are_english_and_the_code_is_unchanged()
         assert hashlib.sha256(now.encode()).hexdigest() != hashlib.sha256(shown.stdout.encode()).hexdigest()
     # the contract's own words stay: they are data the code matches, not comments
     from mlops_factory.cases.nlp_demo import evaldata
-    from mlops_factory.evaluation import case_adapters
 
     assert JAPANESE.search(evaldata._LEN) and JAPANESE.search(case_adapters.NLP_LENGTH.pattern)
