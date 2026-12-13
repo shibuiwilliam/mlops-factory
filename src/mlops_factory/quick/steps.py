@@ -37,6 +37,7 @@ from mlops_factory.quick.manifest import (
     now_utc,
 )
 from mlops_factory.quick.results import STEP_NAMES, FinalResult, IntakeResult, StepResult
+from mlops_factory.quick.text_embed import audit_detail as text_audit_detail
 
 R = TypeVar("R", bound=StepResult)
 BeforeStep = Callable[[str], None]
@@ -87,6 +88,8 @@ def _check_identity(store: RunStore, manifest: RunManifest, results: Mapping[str
         raise _corrupt(file="manifest", why="profile_mismatch")
     if (manifest.asset.asset if manifest.asset is not None else None) != request.asset:
         raise _corrupt(file="manifest", why="asset_mismatch")
+    if (manifest.text_embedding.encoder if manifest.text_embedding is not None else None) != request.encoder:
+        raise _corrupt(file="manifest", why="encoder_mismatch")
     intake = results.get("intake")
     if (
         isinstance(intake, IntakeResult)
@@ -388,6 +391,7 @@ def catch_up_events(store: RunStore, emit: Emit | None, *, started: bool = False
             "request_digest": manifest.request_digest,
             "data_sha256": manifest.data_sha256,
             **asset_audit_detail(manifest.asset),
+            **text_audit_detail(manifest.text_embedding),
         }
         emit_once(store, "started", "started", detail, emit)
     for name in manifest.done_steps() if steps else []:

@@ -1,4 +1,4 @@
-<!-- derived-from: DEVELOPMENT.md sha256:b81caa65463a17834f907ba7c204e74e1ad92ba7e138868c46533ee49a095992 -->
+<!-- derived-from: DEVELOPMENT.md sha256:c701a56c833368913942131680db21f0c288cf97e64c4bf0e319b65c3ac5b050 -->
 > Derived from [DEVELOPMENT.md](../../DEVELOPMENT.md) (Japanese, canonical).
 
 # Contributing to MLOps Factory

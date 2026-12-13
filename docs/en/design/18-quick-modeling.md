@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/18-quick-modeling.md sha256:936f5af5984ac98d4cf54d41a2c29bd96b018b1297a2c44a2ee56857917f1ec1 -->
+<!-- translation-of: docs/design/18-quick-modeling.md sha256:7203c5bbc70c44d6d19ef247441a11a5c0788d19fe1bb61ef8f914af36354efb -->
 > English translation of [docs/design/18-quick-modeling.md](../../design/18-quick-modeling.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Quick modeling (quickly checking local tabular data)
@@ -44,6 +44,8 @@ The two arguments `--data` and `--target` are required when `--resume` is not us
 | `--profile lite\|standard\|extended` | Optional | `lite` | Determines the resource limits (§10) |
 | `--resume <run_id>` | Optional | none | Resumes an interrupted run. Uses the saved request. **Cannot be combined with other options** (combining gives exit 64, `resume_with_args`). `--data` and `--target` are not needed. If the run does not exist or the run id has an invalid format, exit 64 (`run_not_found`). The resume rules are in §5.2.1 |
 | `--asset hf:<id>` | Optional | none | Uses a Hugging Face dataset that was already imported as the input (exclusive with `--data`; exactly one of the two is required). Only a fetched asset that still matches its allow-list entry is used, and it is never fetched here. One file only. The run record keeps the origin (repo, commit, file digests, license, approver) and never a value. An asset that is not listed, not fetched, changed, or against a rule exits 1 (`path_refused`). M21 (D06) |
+| `--text-column <col>` | Optional | none | Embeds a text column with a fixed encoder into numeric features (given together with `--encoder`; one column). M21 (D07) |
+| `--encoder hf:<id>` | Optional | none | A fetched `model` entry of the allow-list (`model.safetensors`, `config.json`, `tokenizer.json`). The plugin `text-embed` must be approved in the project's plugin allow-list. Refusals exit 1 (`path_refused`, `encoder_*`, `plugin_*`, `text_*`); usage errors exit 64. M21 (D07) |
 
 ### 3.3 Auxiliary commands
 
@@ -797,6 +799,7 @@ On 2026-11-28, the decisions of the specification's owner (1–20 of decisions.m
 | A01 | `steps.py` | Checkpoint and resume rules (§5.2, §5.2.1) |
 | A01 | `guard.py` | Exclusive lease, kill switch, audit (at-least-once) |
 | D06 | `asset.py` | Resolves and checks the `--asset hf:<id>` input (never fetches; M21) |
+| D07 | `text_embed.py` | `--text-column` and `--encoder`: embeds a text column with a fixed encoder (M21) |
 | A02 | `profile.py` | Label-independent understanding (§5.4) and `screen` (§5.6) |
 | A02 | `split.py` | Split dedicated to quick (§5.5) |
 | A03 | `features.py` | Features (fit on train only. Numbered names and the mapping. §5.7) |

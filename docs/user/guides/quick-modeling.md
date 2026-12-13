@@ -78,6 +78,8 @@ uv run factory quick report <run id>
 | `--profile` | `lite` | `lite`・`standard`・`extended`（資源の上限を決める） |
 | `--resume` | なし | 止まった実行を続ける。ほかのオプションと併用できない |
 | `--asset` | なし | 取り込み済みの Hugging Face の dataset を入力にする（`--data` と排他）。取得はしない |
+| `--text-column` | なし | 文章の列を、固定した encoder で埋め込んで特徴量にする（`--encoder` と一緒に指定する） |
+| `--encoder` | なし | 取得済みで許可一覧にある encoder（`hf:<id>`）。plugin の承認が要る（人が行う） |
 
 課題ごとの指標は次のとおりです。
 

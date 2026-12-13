@@ -226,12 +226,12 @@
 | V18 | 改名の文書と作業ルール（日本語・英語版・CLAUDE.md・AGENTS.md） | [m20.md](m20.md) | done | V17 | [V18](../../../tasks/evidence/V18.json) |
 | T20 | M20の全件回帰検査 | [m20.md](m20.md) | done | V13、V14、V15、V16、V17、V18 | [T20](../../../tasks/evidence/T20.json) |
 | D05 | Hugging Faceの許可一覧・ライセンスの関門・inspect・fetch | [m21.md](m21.md) | done | V18 | [D05](../../../tasks/evidence/D05.json) |
-| D06 | 取り込んだ表形式のdatasetをquickで使う | [m21.md](m21.md) | todo | D05 |  |
+| D06 | 取り込んだ表形式のdatasetをquickで使う | [m21.md](m21.md) | done | D05 | [D06](../../../tasks/evidence/D06.json) |
 | D07 | 固定したencoderで文章の列を埋め込むpluginと、quickからの利用 | [m21.md](m21.md) | todo | D06 |  |
 | D08 | Hugging Face取込みの仕様・手順書と、実接続の確認の記録 | [m21.md](m21.md) | todo | D07 |  |
 | T21 | M21の全件回帰検査 | [m21.md](m21.md) | todo | D05、D06、D07、D08 |  |
-| A08 | 目的の整理と、目的変数なしのデータ調査（factory discover init・profile） | [m22.md](m22.md) | todo | V18 |  |
-| A09 | 施策の案の検査と、人が選ぶ関門（discover propose・decide） | [m22.md](m22.md) | todo | A08 |  |
+| A08 | 目的の整理と、目的変数なしのデータ調査（factory discover init・profile） | [m22.md](m22.md) | done | V18 | [A08](../../../tasks/evidence/A08.json) |
+| A09 | 施策の案の検査と、人が選ぶ関門（discover propose・decide） | [m22.md](m22.md) | done | A08 | [A09](../../../tasks/evidence/A09.json) |
 | A10 | 表形式の雛形：scaffold・evaluate・report（quickへの橋渡し） | [m22.md](m22.md) | todo | A09 |  |
 | A11 | 推薦の雛形（user・item・時刻、人気順・item cosine・SVD、時間分割） | [m22.md](m22.md) | todo | A10 |  |
 | A12 | 目的の形の依頼を受けるskill（discover-measures）と作業ルールの入口 | [m22.md](m22.md) | todo | A11 |  |
@@ -245,4 +245,4 @@
 | H23 | 手順書とagent定義の更新、実測の報告 | [m23.md](m23.md) | done | H20、H21、H22 | [H23](../../../tasks/evidence/H23.json) |
 | T23 | M23の全件回帰検査 | [m23.md](m23.md) | done | H18、H19、H20、H21、H22、H23 | [T23](../../../tasks/evidence/T23.json) |
 
-集計：done 228、todo 12
+集計：done 231、todo 9

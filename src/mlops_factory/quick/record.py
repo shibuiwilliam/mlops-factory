@@ -193,10 +193,35 @@ def _asset_params(inputs: ReportInputs) -> dict[str, Scalar]:
     }
 
 
+def _text_params(inputs: ReportInputs) -> dict[str, Scalar]:
+    """D07: the encoder and the plugin of a `--text-column` run, as tracking params (ids, a repo name, a
+    commit, digests, the license and approver as the entry says, and counts; no text, no embedding value, no
+    path). Empty without an encoder."""
+    t = inputs.text_embedding
+    if t is None:
+        return {}
+    params: dict[str, Scalar] = {
+        "encoder": t.encoder,
+        "encoder_repo": t.repo,
+        "encoder_commit": t.commit,
+        "encoder_license": t.license,
+        "encoder_approver": t.approver,
+        "encoder_entry_digest": t.entry_digest,
+        "encoder_weights_digest": t.files[0].sha256,
+        "text_plugin_id": t.plugin_id,
+        "text_plugin_version": t.plugin_version,
+        "text_plugin_digest": t.plugin_digest,
+    }
+    if t.counts is not None:
+        params.update({"text_rows": t.counts.n_texts, "text_embedding_dim": t.counts.dim})
+    return params
+
+
 def _common_params(inputs: ReportInputs) -> dict[str, Scalar]:
     request, split = inputs.request, inputs.split
     return {
         **_asset_params(inputs),
+        **_text_params(inputs),
         "quick_run_id": inputs.run_id,
         "task": inputs.profile.task,
         "primary_metric": inputs.final.primary_metric,

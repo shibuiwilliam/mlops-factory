@@ -512,7 +512,8 @@ def profile_frame(df: Any, request: QuickRequest, limits: Limits) -> tuple[Profi
 def _profile(df: Any, request: QuickRequest, limits: Limits) -> tuple[ProfileResult, Any]:
     names = list(df.columns)
     for option, column in request.used_option_columns():
-        if option != "exclude" and column not in names:
+        # `text_column` (D07) was replaced by the embedding columns at intake: it is not in the stored frame
+        if option not in ("exclude", "text_column") and column not in names:
             raise QuickError(Reason.column_not_found, option=option)
     n_in = len(df)
     frame, n_dropped = _drop_missing_target(df, request.target)

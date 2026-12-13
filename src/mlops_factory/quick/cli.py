@@ -44,6 +44,8 @@ quick_app = typer.Typer(
 
 EXIT_ROOT = 3
 OUTSIDE_PROJECT = "outside_project"
+# the `why` of a refusal that the one stderr line shows (a code that names a rule, never a value)
+_SHOWN_WHY_PREFIXES = ("asset_", "encoder_", "plugin_", "text_")
 OUTPUT_KEYS: tuple[str, ...] = (
     "run_id",
     "run_created",
@@ -121,9 +123,12 @@ def _refusal(err: QuickError, run_id: str | None = None) -> int:
             exit_code=code,
         )
     )
-    # an asset refusal names the rule in the one stderr line (`why` is `asset_<rule>`, a code, never a value)
+    # an asset, encoder, plugin or text refusal names the rule in the one stderr line (`why` is
+    # `asset_<rule>`, `encoder_<rule>`, `plugin_<rule>` or `text_<rule>`: a code, never a value)
     why = err.detail.get("why")
-    shown = why if isinstance(why, str) and why.startswith("asset_") and why.isidentifier() else None
+    shown = (
+        why if isinstance(why, str) and why.startswith(_SHOWN_WHY_PREFIXES) and why.isidentifier() else None
+    )
     _reason_line(err.reason.value, shown)
     return code
 
@@ -207,6 +212,8 @@ def _build_request(
     minutes: int | None,
     seed: int | None,
     profile: str | None,
+    text_column: str | None = None,
+    encoder: str | None = None,
 ) -> Any:
     from mlops_factory.quick.request import QuickRequest
 
@@ -224,6 +231,8 @@ def _build_request(
         "task": task,
         "time_column": time_column,
         "group_column": group_column,
+        "text_column": text_column,
+        "encoder": encoder,
         "exclude": tuple(exclude) if exclude else None,
         "metric": metric,
         "trials": trials,
@@ -253,18 +262,47 @@ def _do_run(
     profile: str | None,
     resume: str | None,
     new_id: str,
+    text_column: str | None = None,
+    encoder: str | None = None,
 ) -> int:
     from mlops_factory.quick import pipeline
     from mlops_factory.quick.request import ResumeRequest
 
-    others = (data, asset, target, task, time_column, group_column, metric, trials, minutes, seed, profile)
+    others = (
+        data,
+        asset,
+        target,
+        task,
+        time_column,
+        group_column,
+        text_column,
+        encoder,
+        metric,
+        trials,
+        minutes,
+        seed,
+        profile,
+    )
     if resume is not None:
         if any(v is not None for v in others) or exclude:
             raise QuickError(Reason.resume_with_args)
         ResumeRequest(run_id=resume)  # a malformed id is run_not_found (64)
         return _finish(pipeline.resume_quick(_fpaths(), resume))
     request = _build_request(
-        data, asset, target, task, time_column, group_column, exclude, metric, trials, minutes, seed, profile
+        data,
+        asset,
+        target,
+        task,
+        time_column,
+        group_column,
+        exclude,
+        metric,
+        trials,
+        minutes,
+        seed,
+        profile,
+        text_column,
+        encoder,
     )
     return _finish(pipeline.run_quick(_fpaths(new_id), request, run_id=new_id))
 
@@ -296,6 +334,20 @@ def run(
     ] = None,
     group_column: Annotated[
         str | None, typer.Option("--group-column", help="keep each group of this column in one split")
+    ] = None,
+    text_column: Annotated[
+        str | None,
+        typer.Option(
+            "--text-column",
+            help="a text column to embed with --encoder (one column; needs the text-embed plugin approved)",
+        ),
+    ] = None,
+    encoder: Annotated[
+        str | None,
+        typer.Option(
+            "--encoder",
+            help="a fetched, registered Hugging Face encoder hf:<id> for --text-column (never fetches)",
+        ),
     ] = None,
     exclude: Annotated[
         list[str] | None, typer.Option("--exclude", help="a column not to use (repeatable)")
@@ -335,6 +387,8 @@ def run(
             profile,
             resume,
             new_id,
+            text_column,
+            encoder,
         ),
         resume or new_id,
     )

@@ -1,0 +1,31 @@
+# Manifest of the text embedding plugin (D07, design 19 §4, ADR-0087 decision 5). Data only: the host reads it
+# as TOML and never imports the plugin. `distribution_digest` covers every other field (`environment`
+# included) and every file of this directory (see mlops_factory.plugins.manifest); recompute it with
+# `digest_plugin_root` after any change.
+# `environment = "project"`: the host appends the site-packages directory of the factory's locked environment
+# to the plugin's path (numpy, scipy, threadpoolctl). The factory's own package is not on that path by
+# default; this is not enforced (same user, no sandbox): the person's approval of this reviewed code is the
+# control (ADR-0083).
+# `network = false`: the plugin process opens no connection and imports no networking module. The encoder it
+# runs is a fetched, verified model asset that quick passes as input files (it never downloads anything).
+# NOT on the real allow-list (contracts/plugins/allow-list.yaml) until a person reads the code and approves
+# this digest; without an entry quick refuses `--encoder` and says so. Tests use their own list.
+schema_version = "factory.plugin-manifest/v1"
+id = "text-embed"
+version = "0.1.0"
+api_version = 1
+kind = "backend"
+problems = ["text-embedding"]
+formats = ["json", "npz"]
+device = "cpu"
+network = false
+deterministic = true
+entry = "text_embed.py"
+environment = "project"
+distribution_digest = "sha256:c41fdd8ed1bac39a354fc8dd96af771cb89b1aaa9546c36c7f9c5d03391456cd"
+
+[isolation]
+process = "separate"
+max_seconds = 900
+max_output_bytes = 67108864
+env = []

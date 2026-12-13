@@ -38,6 +38,7 @@ from mlops_factory.quick.errors import QuickError, Reason
 from mlops_factory.quick.ids import ARTIFACT_NAMES, QuickPaths, is_run_id
 from mlops_factory.quick.request import QuickRequest
 from mlops_factory.quick.results import STEP_NAMES, STEP_RESULT_TYPES, Part, StepResult
+from mlops_factory.quick.text_embed import TextEmbeddingProvenance
 
 try:  # POSIX only; the full flush of the drive cache is a macOS call
     import fcntl
@@ -201,6 +202,8 @@ class RunManifest(Part):
         default=None, pattern=_DIGEST_PATTERN
     )  # of the original bytes; record only
     asset: AssetProvenance | None = None  # D06: where an `--asset` run's data came from (None for `--data`)
+    # D07: the encoder and the plugin of a `--text-column` run, and (after intake) what was embedded
+    text_embedding: TextEmbeddingProvenance | None = None
     state: RunState = "running"
     steps: dict[str, StepState] = Field(default_factory=lambda: {n: StepState() for n in STEP_NAMES})
     attempt: int = Field(default=1, ge=1)  # 1 for the first execution, +1 for every resume
@@ -242,6 +245,7 @@ class RunManifest(Part):
         *,
         data_sha256: str | None = None,
         asset: AssetProvenance | None = None,
+        text_embedding: TextEmbeddingProvenance | None = None,
         libraries: dict[str, str] | None = None,
         now: str | None = None,
     ) -> RunManifest:
@@ -255,16 +259,18 @@ class RunManifest(Part):
             libraries=libraries if libraries is not None else library_versions(),
             data_sha256=data_sha256,
             asset=asset,
+            text_embedding=text_embedding,
             created_at=stamp,
             updated_at=stamp,
         )
 
     def stored(self) -> dict[str, Any]:
-        """The JSON form written to `manifest.json`: `asset` is left out for a `--data` run, so that its file
-        has the keys it had before `--asset` existed."""
+        """The JSON form written to `manifest.json`: `asset` and `text_embedding` are left out for a run that
+        has none, so that its file has the keys it had before they existed."""
         doc = self.model_dump(mode="json")
-        if doc.get("asset") is None:
-            doc.pop("asset", None)
+        for key in ("asset", "text_embedding"):
+            if doc.get(key) is None:
+                doc.pop(key, None)
         return doc
 
     # pure transitions: each returns a new, validated manifest (an invalid value fails here, not on a read)

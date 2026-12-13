@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.quick import asset, intake
+from mlops_factory.quick import asset, intake, text_embed
 from mlops_factory.quick.errors import QuickError, Reason
 from mlops_factory.quick.ids import QuickPaths, new_run_id
 from mlops_factory.quick.limits import Limits
@@ -60,10 +60,11 @@ _KEY = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
 # ----------------------------------------------------------------------------- the audit events
 
 
-# Why a slash is allowed here at all: `asset_repo` is set only from `asset.AssetProvenance.repo`, which is an
-# `owner/name` of the person's allow-list (the same shape, checked by the model and by the entry). A path
-# would have more segments, a leading slash or `..`, and none of those match; two plain segments cannot be
-# told from a repo id by shape, which is why no other key may use this pattern.
+# Why a slash is allowed here at all: `asset_repo` is set only from `asset.AssetProvenance.repo` and
+# `encoder_repo` (D07) only from `text_embed.TextEmbeddingProvenance.repo`, each an `owner/name` of the
+# person's allow-list (the same shape, checked by the model and by the entry). A path would have more
+# segments, a leading slash or `..`, and none of those match; two plain segments cannot be told from a repo
+# id by shape, which is why no other key may use this pattern.
 _AUDIT_REPO = re.compile(r"^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.\-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.\-]{0,95}$")
 
 
@@ -73,9 +74,9 @@ def _audit_value(value: object, depth: int = 0, key: str = "") -> object:
     if isinstance(value, float):
         return value if math.isfinite(value) else None
     if isinstance(value, str):
-        # `asset_repo` (D06) is `owner/name`, a public registry name the person approved; no other string may
-        # hold a slash (a slash is how a path would get through)
-        if key == "asset_repo" and _AUDIT_REPO.fullmatch(value):
+        # `asset_repo` (D06) and `encoder_repo` (D07) are `owner/name`, a public registry name the person
+        # approved; no other string may hold a slash (a slash is how a path would get through)
+        if key in ("asset_repo", "encoder_repo") and _AUDIT_REPO.fullmatch(value):
             return value
         return value if _AUDIT_STR.fullmatch(value) else "<redacted>"
     if isinstance(value, list | tuple) and depth < 2:
@@ -253,6 +254,8 @@ def start_run(
         intake.check_unique_columns(header)
         intake.validate_columns(request, header)
         check_metric_allowed(request.task, request.metric)
+        # D07: the encoder asset and the text plugin are checked before a run directory exists
+        prepared = text_embed.prepare(request.encoder, fpaths) if request.encoder is not None else None
         check_kill_switch(fpaths, rid)
         with acquire(fpaths, rid):
             paths = QuickPaths(fpaths, rid)
@@ -275,6 +278,7 @@ def start_run(
                         request,
                         data_sha256=data_sha256,
                         asset=resolved.provenance if resolved is not None else None,
+                        text_embedding=prepared.provenance if prepared is not None else None,
                     ),
                 )
             except BaseException:
@@ -289,6 +293,7 @@ def start_run(
                     "request_digest": request.digest(),
                     "data_sha256": data_sha256,
                     **asset.audit_detail(resolved.provenance if resolved is not None else None),
+                    **text_embed.audit_detail(prepared.provenance if prepared is not None else None),
                 },
                 emit,
             )

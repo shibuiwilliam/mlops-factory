@@ -59,6 +59,7 @@ from mlops_factory.quick.results import (
     StepWarning,
     TuneResult,
 )
+from mlops_factory.quick.text_embed import TextEmbeddingProvenance
 
 SCHEMA = "factory.quick.report/v1"
 REPORT_FILES: tuple[str, ...] = ("report.md", "report.html", "summary.json")
@@ -99,6 +100,8 @@ class ReportInputs:
     tune: TuneResult
     final: FinalResult
     asset: AssetProvenance | None = None  # D06: the registered source of an `--asset` run (None for `--data`)
+    # D07: the encoder and the plugin of a `--text-column` run (None without one)
+    text_embedding: TextEmbeddingProvenance | None = None
 
 
 def load_report_inputs(store: RunStore) -> ReportInputs:
@@ -128,6 +131,7 @@ def load_report_inputs(store: RunStore) -> ReportInputs:
         request=store.read_request(),
         libraries=dict(manifest.libraries),
         asset=manifest.asset,
+        text_embedding=manifest.text_embedding,
         **loaded,
     )
 
@@ -958,12 +962,56 @@ def _asset_blocks(asset: AssetProvenance | None) -> list[dict[str, Any]]:
     ]
 
 
+def _text_blocks(text: TextEmbeddingProvenance | None) -> list[dict[str, Any]]:
+    """The encoder and the plugin of a `--text-column` run (nothing without one): what the allow-lists say and
+    what was embedded as counts. The text and the embedding values are not recorded here."""
+    if text is None:
+        return []
+    rows = [
+        ["encoder", text.encoder],
+        ["repo", text.repo],
+        ["commit", text.commit],
+        ["license（登録者の記録）", text.license],
+        ["承認者", text.approver],
+        ["承認日", text.approved_on],
+        ["登録の digest", text.entry_digest],
+        *([f"file {f.name}", f"{f.size} bytes, {f.sha256}"] for f in text.files),
+        ["plugin", f"{text.plugin_id} {text.plugin_version}"],
+        ["plugin の distribution digest（人が承認した値）", text.plugin_digest],
+        ["埋め込み", "平均プーリング後にL2正規化（固定のencoder。学習はしない）"],
+    ]
+    if text.counts is not None:
+        c = text.counts
+        rows += [
+            ["埋め込んだ文章の数", str(c.n_texts)],
+            ["欠損の文章（空の文章として埋め込んだ数）", str(c.n_missing)],
+            ["埋め込みの次元", str(c.dim)],
+            ["最長のtoken数", str(c.max_tokens)],
+            ["pluginの呼出し", str(c.n_calls)],
+        ]
+    return [
+        _table(
+            ["項目", "値"],
+            rows,
+            caption="文章の埋め込み（encoderは人が許可一覧に登録した内容。権利の確認ではない。文章と埋め込みの値は載せない）",
+        )
+    ]
+
+
+def _text_column_arg(request: QuickRequest) -> list[list[str]]:
+    if request.text_column is None or request.encoder is None:
+        return []
+    shown = request.text_column if SAFE_NAME_RE.fullmatch(request.text_column) else "（安全な形でない列名）"
+    return [["--text-column", shown], ["--encoder", request.encoder]]
+
+
 def _reproduction(inputs: ReportInputs) -> dict[str, Any]:
     intake, request, final = inputs.intake, inputs.request, inputs.final
     roles = inputs.profile.roles
     user_excluded = [_name(c.name, c.position) for c in roles.excluded if c.reason.value == "user_excluded"]
     args = [
         *([["--asset", request.asset]] if request.asset is not None else []),
+        *_text_column_arg(request),
         ["--target", _name(roles.target.name, roles.target.position)],
         ["--task", request.task],
         [
@@ -992,6 +1040,7 @@ def _reproduction(inputs: ReportInputs) -> dict[str, Any]:
             ["引数", "値"], args, caption="コマンドの引数（データのパスと、安全な形でない列名は載せない）"
         ),
         *_asset_blocks(inputs.asset),
+        *_text_blocks(inputs.text_embedding),
         _table(["項目", "値"], digests, caption="digest"),
         _table(
             ["ライブラリ", "版"],
@@ -1091,6 +1140,11 @@ def _facts(inputs: ReportInputs) -> dict[str, Any]:
         "model_digests": dict(final.model_digests),
         "predictions_digest": final.predictions_digest,
         **({"asset": inputs.asset.model_dump(mode="json")} if inputs.asset is not None else {}),
+        **(
+            {"text_embedding": inputs.text_embedding.model_dump(mode="json")}
+            if inputs.text_embedding is not None
+            else {}
+        ),
     }
 
 

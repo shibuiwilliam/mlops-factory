@@ -47,6 +47,8 @@ ProfileName = Literal["lite", "standard", "extended"]
 SEED_DEFAULT = 42
 # D06: `--asset hf:<id>`; the same shape as `data.hf.parse_asset_ref` (checked again when it is resolved)
 ASSET_REF_RE = re.compile(r"hf:[a-z0-9][a-z0-9_-]{0,63}")
+# D07: `--encoder hf:<id>` (a fetched model of the same allow-list) with `--text-column`
+ENCODER_REF_RE = ASSET_REF_RE
 
 # design 18 section 6.1: the first metric of each task is its default primary metric
 METRICS_BY_TASK: dict[str, tuple[str, ...]] = {
@@ -104,6 +106,9 @@ class QuickRequest(BaseModel):
     task: TaskArg = "auto"
     time_column: StrictStr | None = Field(default=None, min_length=1, max_length=1000)
     group_column: StrictStr | None = Field(default=None, min_length=1, max_length=1000)
+    # D07: a text column embedded by a fixed, fetched encoder (both or neither)
+    text_column: StrictStr | None = Field(default=None, min_length=1, max_length=1000)
+    encoder: StrictStr | None = Field(default=None, min_length=1, max_length=80)
     exclude: tuple[StrictStr, ...] = ()
     metric: StrictStr | None = Field(default=None, min_length=1, max_length=64)
     trials: StrictInt = Field(default=TRIALS_DEFAULT, ge=TRIALS_MIN, le=TRIALS_MAX)
@@ -141,19 +146,44 @@ class QuickRequest(BaseModel):
             raise QuickError(Reason.invalid_argument, field="asset", why="bad_ref")
         if self.time_column is not None and self.group_column is not None:
             raise QuickError(Reason.time_group_conflict)
-        for option, column in (("time_column", self.time_column), ("group_column", self.group_column)):
+        for option, column in (
+            ("time_column", self.time_column),
+            ("group_column", self.group_column),
+            ("text_column", self.text_column),
+        ):
             if column is not None and column == self.target:
                 raise QuickError(Reason.invalid_argument, field=option, why="same_as_target")
         if self.target in self.exclude:
             raise QuickError(Reason.invalid_argument, field="exclude", why="contains_target")
+        self._check_text_options()
         return self
 
+    def _check_text_options(self) -> None:
+        """`--text-column` and `--encoder` come together; the text column is not a column that splits or is
+        dropped (it is embedded), and the encoder is an `hf:<id>` reference."""
+        if (self.text_column is None) != (self.encoder is None):
+            raise QuickError(
+                Reason.invalid_argument,
+                fields=["encoder", "text_column"],
+                why="together",
+            )
+        if self.text_column is None or self.encoder is None:
+            return
+        if not ENCODER_REF_RE.fullmatch(self.encoder):
+            raise QuickError(Reason.invalid_argument, field="encoder", why="bad_ref")
+        if self.text_column in (self.time_column, self.group_column):
+            raise QuickError(Reason.invalid_argument, field="text_column", why="split_column")
+        if self.text_column in self.exclude:
+            raise QuickError(Reason.invalid_argument, field="text_column", why="excluded")
+
     def stored(self) -> dict[str, Any]:
-        """The JSON form written to `request.json` and digested. `asset` is left out when it is not given, so
-        that the digest of a request made with `--data` is the one it had before `--asset` existed."""
+        """The JSON form written to `request.json` and digested. `asset`, `text_column` and `encoder` are left
+        out when they are not given, so that the digest of a request made without them is the one it had
+        before they existed."""
         doc = self.model_dump(mode="json")
-        if doc.get("asset") is None:
-            doc.pop("asset", None)
+        for key in ("asset", "text_column", "encoder"):
+            if doc.get(key) is None:
+                doc.pop(key, None)
         return doc
 
     def digest(self) -> str:
@@ -166,6 +196,8 @@ class QuickRequest(BaseModel):
             out.append(("time_column", self.time_column))
         if self.group_column is not None:
             out.append(("group_column", self.group_column))
+        if self.text_column is not None:
+            out.append(("text_column", self.text_column))
         out.extend(("exclude", c) for c in self.exclude)
         return tuple(out)
 

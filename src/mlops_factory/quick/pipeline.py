@@ -32,6 +32,7 @@ import contextlib
 import json
 import math
 import os
+import shutil
 import time
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
@@ -363,8 +364,44 @@ def _step_intake(run: _Run, ctx: StepContext) -> StepResult:
         raise QuickError(
             Reason.run_corrupt, step="intake", why="data_changed"
         )  # not the file that was hashed
+    if run.request.encoder is not None and run.request.text_column is not None:
+        frame, result = _embed_text_column(run, ctx, frame, result)
     frame_digest = intake.write_frame(run.paths, frame)
     return result.model_copy(update={"frame_digest": frame_digest})
+
+
+def _embed_text_column(
+    run: _Run, ctx: StepContext, frame: pd.DataFrame, result: IntakeResult
+) -> tuple[pd.DataFrame, IntakeResult]:
+    """D07: the text column becomes the encoder's embedding columns before the frame is stored (no later step
+    sees the text). The encoder asset and the plugin are verified again (a resume reads them again): another
+    registration, a changed byte or another plugin digest is a refusal, never a silent other encoder. The
+    counts of what was embedded go into the manifest (no text and no embedding value)."""
+    from mlops_factory.quick import intake, text_embed
+
+    assert run.request.encoder is not None and run.request.text_column is not None
+    prepared = text_embed.prepare(run.request.encoder, run.fpaths)
+    stored = ctx.manifest.text_embedding
+    if stored is None or prepared.provenance != stored.without_counts():
+        raise QuickError(Reason.path_refused, why="encoder_changed")
+    work = run.paths.run_dir / "work" / "text_embed"
+    deadline = run.started + run.request.minutes * 60.0
+    try:
+        embedded, counts = text_embed.apply(
+            frame,
+            run.request.text_column,
+            prepared,
+            limits=run.limits,
+            work=work,
+            seconds_left=lambda: deadline - time.monotonic(),
+            before_call=run.kill,
+        )
+    finally:
+        shutil.rmtree(run.paths.run_dir / "work", ignore_errors=True)
+    done = prepared.provenance.model_copy(update={"counts": counts})
+    ctx.store.update_manifest(lambda m: m.touch(text_embedding=done))
+    changed = {"n_columns_used": embedded.shape[1], "dtype_counts": intake.dtype_counts(embedded)}
+    return embedded, result.model_copy(update=changed)
 
 
 def _step_profile(run: _Run, ctx: StepContext) -> StepResult:
