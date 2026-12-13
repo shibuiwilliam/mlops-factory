@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from mlops_factory.paths import FactoryPaths
-from mlops_factory.quick import intake
+from mlops_factory.quick import asset, intake
 from mlops_factory.quick.errors import QuickError, Reason
 from mlops_factory.quick.ids import QuickPaths, new_run_id
 from mlops_factory.quick.limits import Limits
@@ -60,12 +60,23 @@ _KEY = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
 # ----------------------------------------------------------------------------- the audit events
 
 
-def _audit_value(value: object, depth: int = 0) -> object:
+# Why a slash is allowed here at all: `asset_repo` is set only from `asset.AssetProvenance.repo`, which is an
+# `owner/name` of the person's allow-list (the same shape, checked by the model and by the entry). A path
+# would have more segments, a leading slash or `..`, and none of those match; two plain segments cannot be
+# told from a repo id by shape, which is why no other key may use this pattern.
+_AUDIT_REPO = re.compile(r"^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.\-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.\-]{0,95}$")
+
+
+def _audit_value(value: object, depth: int = 0, key: str = "") -> object:
     if value is None or isinstance(value, bool | int):
         return value
     if isinstance(value, float):
         return value if math.isfinite(value) else None
     if isinstance(value, str):
+        # `asset_repo` (D06) is `owner/name`, a public registry name the person approved; no other string may
+        # hold a slash (a slash is how a path would get through)
+        if key == "asset_repo" and _AUDIT_REPO.fullmatch(value):
+            return value
         return value if _AUDIT_STR.fullmatch(value) else "<redacted>"
     if isinstance(value, list | tuple) and depth < 2:
         return [_audit_value(v, depth + 1) for v in value[:50]]
@@ -79,7 +90,7 @@ def _audit_value(value: object, depth: int = 0) -> object:
 def audit_detail(detail: Mapping[str, object]) -> dict[str, object]:
     """The detail of an event: digests, counts, metrics and codes. A string outside the safe alphabet (or any
     object that is not a plain value) is replaced, a key outside `[a-z][a-z0-9_]*` is dropped."""
-    out = {k: _audit_value(v) for k, v in detail.items() if _KEY.fullmatch(k)}
+    out = {k: _audit_value(v, 0, k) for k, v in detail.items() if _KEY.fullmatch(k)}
     out.setdefault("attempt", 1)
     return out
 
@@ -207,6 +218,13 @@ def _annotate(err: QuickError, fpaths: FactoryPaths, run_id: str) -> QuickError:
     return err
 
 
+def _data_arg(request: QuickRequest) -> str:
+    """The `--data` path of a request that has no `--asset` (the request model allows exactly one)."""
+    if request.data is None:
+        raise QuickError(Reason.invalid_argument, fields=["asset", "data"], why="required")
+    return request.data
+
+
 @contextmanager
 def start_run(
     fpaths: FactoryPaths,
@@ -224,7 +242,12 @@ def start_run(
     rid = run_id or new_run_id(now, uuid_factory)
     try:
         limits = validate_for_profile(request)
-        real = intake.check_data_path(request.data, fpaths)
+        resolved = asset.resolve_asset(request.asset, fpaths) if request.asset is not None else None
+        real = (
+            intake.check_data_path(resolved.path, fpaths, asset_tree=True)
+            if resolved is not None
+            else intake.check_data_path(_data_arg(request), fpaths)
+        )
         intake.check_file_size(real, limits)  # before anything reads, hashes or parses the file
         header = intake.read_header(real)
         intake.check_unique_columns(header)
@@ -235,13 +258,25 @@ def start_run(
             paths = QuickPaths(fpaths, rid)
             # hashed before the run directory exists: a refusal here leaves no half-made run behind
             data_sha256 = intake.hash_data_file(real, limits)
+            if resolved is not None and data_sha256 != resolved.provenance.data_sha256:
+                raise QuickError(
+                    Reason.path_refused, why="asset_changed"
+                )  # changed between the verification and this read
             try:
                 paths.create_run_dirs()
             except FileExistsError:
                 raise QuickError(Reason.internal_error, why="run_exists") from None
             store = RunStore(paths)
             try:
-                store.create(request, RunManifest.new(rid, request, data_sha256=data_sha256))
+                store.create(
+                    request,
+                    RunManifest.new(
+                        rid,
+                        request,
+                        data_sha256=data_sha256,
+                        asset=resolved.provenance if resolved is not None else None,
+                    ),
+                )
             except BaseException:
                 shutil.rmtree(paths.run_dir, ignore_errors=True)  # no manifest yet: nothing to resume
                 raise
@@ -250,7 +285,11 @@ def start_run(
                 store,
                 "started",
                 "started",
-                {"request_digest": request.digest(), "data_sha256": data_sha256},
+                {
+                    "request_digest": request.digest(),
+                    "data_sha256": data_sha256,
+                    **asset.audit_detail(resolved.provenance if resolved is not None else None),
+                },
                 emit,
             )
             yield RunSession(

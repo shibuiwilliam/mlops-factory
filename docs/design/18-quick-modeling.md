@@ -40,6 +40,7 @@
 | `--seed <N>` | 任意 | 42 | 分割・探索・bootstrap・特徴量の並べ替えの seed |
 | `--profile lite\|standard\|extended` | 任意 | `lite` | 資源の上限を決める（§10） |
 | `--resume <run_id>` | 任意 | なし | 中断した実行を再開する。保存済みの要求を使う。**他のオプションとは併用できない**（併用は終了64、`resume_with_args`）。`--data`・`--target` は不要。run が無い・run id の形式が不正なら終了64（`run_not_found`）。再開の規則は§5.2.1 |
+| `--asset hf:<id>` | 任意 | なし | 取り込み済みの Hugging Face の dataset を入力にする（`--data` と排他で、どちらか一方が必須）。取得済みで許可一覧の記載と一致するものだけを、取得せずに使う。1 file だけ。実行の記録に出所（repo・commit・file の digest・ライセンス・承認者）を残し、値は出さない。許可一覧にない・取得していない・変わっている・規則に反するものは終了1（`path_refused`）。M21（D06） |
 
 ### 3.3 補助の命令
 
@@ -792,6 +793,7 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 | A01 | `results.py` | 手順の結果の型：`ColumnRoles`・`ProfileResult`・`SplitResult`・`FeatureResult`・`TuneResult`・`FinalResult` |
 | A01 | `steps.py` | checkpoint・再開の規則（§5.2・§5.2.1） |
 | A01 | `guard.py` | 排他リース・kill switch・監査（at-least-once） |
+| D06 | `asset.py` | `--asset hf:<id>` の入力の解決と検証（取得しない。M21） |
 | A02 | `profile.py` | label 非依存の理解（§5.4）と `screen`（§5.6） |
 | A02 | `split.py` | quick 専用の分割（§5.5） |
 | A03 | `features.py` | 特徴量（train だけで fit。番号の名前と対応表。§5.7） |

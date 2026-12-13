@@ -77,6 +77,7 @@ uv run factory quick report <run id>
 | `--seed` | 42 | 分割・探索・再標本化・並べ替えの seed |
 | `--profile` | `lite` | `lite`・`standard`・`extended`（資源の上限を決める） |
 | `--resume` | なし | 止まった実行を続ける。ほかのオプションと併用できない |
+| `--asset` | なし | 取り込み済みの Hugging Face の dataset を入力にする（`--data` と排他）。取得はしない |
 
 課題ごとの指標は次のとおりです。
 

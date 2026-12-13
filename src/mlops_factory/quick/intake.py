@@ -69,8 +69,23 @@ def file_format(path: Path) -> FORMATS:
     raise QuickError(Reason.path_refused, why="extension")
 
 
-def check_data_path(path: str | Path, paths: FactoryPaths) -> Path:
+def _require_asset_tree(real: Path, paths: FactoryPaths) -> None:
+    """D06: an `--asset` file is read from the published tree `.factory/data/raw/hf-<id>/` and from nowhere
+    else (`quick.asset.resolve_asset` computed the path; this is the second check that it is that tree)."""
+    raw = Path(os.path.realpath(paths.raw))
+    try:
+        top = real.relative_to(raw).parts[0]
+    except (ValueError, IndexError):
+        raise QuickError(Reason.path_refused, why="not_asset_tree") from None
+    if not top.startswith("hf-"):
+        raise QuickError(Reason.path_refused, why="not_asset_tree")
+
+
+def check_data_path(path: str | Path, paths: FactoryPaths, *, asset_tree: bool = False) -> Path:
     """Accept only a regular, non-symlink file with an allowed extension that is not inside any `.factory`.
+
+    `asset_tree=True` (a file of a verified `--asset`, D06) replaces the `.factory` rule by the opposite one:
+    the file must be inside `.factory/data/raw/hf-<id>/`; every other rule (regular, no link) stays.
 
     Returns the real path (intermediate directory links are resolved; the file itself is never a link).
     Every refusal is `path_refused` (exit 1) with a `why` that names the rule, never the path.
@@ -88,6 +103,9 @@ def check_data_path(path: str | Path, paths: FactoryPaths) -> Path:
     if not stat.S_ISREG(st.st_mode):
         raise QuickError(Reason.path_refused, why="not_a_regular_file")
     real = Path(os.path.realpath(candidate))
+    if asset_tree:
+        _require_asset_tree(real, paths)
+        return real
     _refuse_factory(real, paths)
     if st.st_nlink > 1:
         _refuse_if_linked_into_factory(st, paths)
@@ -438,6 +456,7 @@ def load_frame(
     paths: FactoryPaths,
     *,
     chunk_rows: int = CSV_CHUNK_ROWS,
+    asset_tree: bool = False,
 ) -> tuple[pd.DataFrame, IntakeResult]:
     """Read the used columns after every limit was checked against metadata or a bounded count.
 
@@ -446,7 +465,7 @@ def load_frame(
     written), `encoding_unreadable`, `unreadable_file`. The data frame keeps the file's column order and
     only the used columns; the `IntakeResult` has counts and the digest of the original bytes.
     """
-    real = check_data_path(path, paths)
+    real = check_data_path(path, paths, asset_tree=asset_tree)
     fmt = file_format(real)
     with _open_regular(real) as stream:
         size = os.fstat(stream.fileno()).st_size

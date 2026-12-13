@@ -39,6 +39,7 @@ from typing import Any
 
 from mlops_factory.canonical import digest_bytes
 from mlops_factory.quick import charts
+from mlops_factory.quick.asset import AssetProvenance
 from mlops_factory.quick.errors import SAFE_LABEL_RE, SAFE_NAME_RE, QuickError, Reason
 from mlops_factory.quick.final import SMALL_SAMPLE_CAUTION_N
 from mlops_factory.quick.ids import QuickPaths
@@ -97,6 +98,7 @@ class ReportInputs:
     baseline: BaselineResult
     tune: TuneResult
     final: FinalResult
+    asset: AssetProvenance | None = None  # D06: the registered source of an `--asset` run (None for `--data`)
 
 
 def load_report_inputs(store: RunStore) -> ReportInputs:
@@ -125,6 +127,7 @@ def load_report_inputs(store: RunStore) -> ReportInputs:
         run_id=manifest.run_id,
         request=store.read_request(),
         libraries=dict(manifest.libraries),
+        asset=manifest.asset,
         **loaded,
     )
 
@@ -931,11 +934,36 @@ def _warnings(inputs: ReportInputs) -> dict[str, Any]:
 # 12 --------------------------------------------------------------------------------- reproduction
 
 
+def _asset_blocks(asset: AssetProvenance | None) -> list[dict[str, Any]]:
+    """The registered source of an `--asset` run (nothing for `--data`): what the allow-list entry says, not a
+    check of the rights to the data and not a statement about the data's content."""
+    if asset is None:
+        return []
+    rows = [
+        ["asset", asset.asset],
+        ["repo", asset.repo],
+        ["commit", asset.commit],
+        ["license（登録者の記録）", asset.license],
+        ["承認者", asset.approver],
+        ["承認日", asset.approved_on],
+        ["登録の digest", asset.entry_digest],
+        *([f"file {f.name}", f"{f.size} bytes, {f.sha256}"] for f in asset.files),
+    ]
+    return [
+        _table(
+            ["項目", "値"],
+            rows,
+            caption="データの出所（人が許可一覧に登録した内容。権利の確認ではない）",
+        )
+    ]
+
+
 def _reproduction(inputs: ReportInputs) -> dict[str, Any]:
     intake, request, final = inputs.intake, inputs.request, inputs.final
     roles = inputs.profile.roles
     user_excluded = [_name(c.name, c.position) for c in roles.excluded if c.reason.value == "user_excluded"]
     args = [
+        *([["--asset", request.asset]] if request.asset is not None else []),
         ["--target", _name(roles.target.name, roles.target.position)],
         ["--task", request.task],
         [
@@ -963,6 +991,7 @@ def _reproduction(inputs: ReportInputs) -> dict[str, Any]:
         _table(
             ["引数", "値"], args, caption="コマンドの引数（データのパスと、安全な形でない列名は載せない）"
         ),
+        *_asset_blocks(inputs.asset),
         _table(["項目", "値"], digests, caption="digest"),
         _table(
             ["ライブラリ", "版"],
@@ -1061,6 +1090,7 @@ def _facts(inputs: ReportInputs) -> dict[str, Any]:
         "data_sha256": inputs.intake.data_sha256,
         "model_digests": dict(final.model_digests),
         "predictions_digest": final.predictions_digest,
+        **({"asset": inputs.asset.model_dump(mode="json")} if inputs.asset is not None else {}),
     }
 
 

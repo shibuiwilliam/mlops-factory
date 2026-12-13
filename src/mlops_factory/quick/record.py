@@ -176,9 +176,27 @@ def _dataset_refs(inputs: ReportInputs) -> list[DatasetRef]:
     return refs
 
 
+def _asset_params(inputs: ReportInputs) -> dict[str, Scalar]:
+    """D06: the registered source of an `--asset` run, as tracking params (ids, a repo name, a commit, digests
+    and the license and approver as the entry says; no path and no value). Empty for `--data`."""
+    a = inputs.asset
+    if a is None:
+        return {}
+    return {
+        "asset": a.asset,
+        "asset_repo": a.repo,
+        "asset_commit": a.commit,
+        "asset_license": a.license,
+        "asset_approver": a.approver,
+        "asset_entry_digest": a.entry_digest,
+        "asset_file_digest": a.files[0].sha256,
+    }
+
+
 def _common_params(inputs: ReportInputs) -> dict[str, Scalar]:
     request, split = inputs.request, inputs.split
     return {
+        **_asset_params(inputs),
         "quick_run_id": inputs.run_id,
         "task": inputs.profile.task,
         "primary_metric": inputs.final.primary_metric,

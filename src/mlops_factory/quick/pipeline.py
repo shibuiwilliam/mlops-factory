@@ -344,7 +344,20 @@ class _Run:
 def _step_intake(run: _Run, ctx: StepContext) -> StepResult:
     from mlops_factory.quick import intake
 
-    frame, result = intake.load_frame(run.request.data, run.request, run.limits, run.fpaths)
+    if run.request.asset is not None:
+        # D06: the same verified file as at the start (a resume reads it again): another commit, a changed
+        # entry or a changed byte is `asset_changed`, never a silent different input
+        from mlops_factory.quick import asset
+
+        resolved = asset.resolve_asset(run.request.asset, run.fpaths)
+        # Accepted behaviour: a mismatch here is terminal for the run (`asset_changed`, exit 1, state failed).
+        # A resume never continues on other bytes or another registration; a new run starts from the entry.
+        if resolved.provenance != ctx.manifest.asset:
+            raise QuickError(Reason.path_refused, why="asset_changed")
+        frame, result = intake.load_frame(resolved.path, run.request, run.limits, run.fpaths, asset_tree=True)
+    else:
+        assert run.request.data is not None  # the request model: exactly one of data and asset
+        frame, result = intake.load_frame(run.request.data, run.request, run.limits, run.fpaths)
     stored = ctx.manifest.data_sha256
     if stored is not None and result.data_sha256 != stored:
         raise QuickError(

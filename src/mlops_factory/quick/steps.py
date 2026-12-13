@@ -22,6 +22,7 @@ from enum import StrEnum
 from typing import TypeVar
 
 from mlops_factory.canonical import digest_file, is_digest
+from mlops_factory.quick.asset import audit_detail as asset_audit_detail
 from mlops_factory.quick.errors import EXIT_FAIL, EXIT_OK, EXIT_STOPPED, QuickError, Reason
 from mlops_factory.quick.ids import ARTIFACT_NAMES, QuickPaths
 from mlops_factory.quick.manifest import (
@@ -84,6 +85,8 @@ def _check_identity(store: RunStore, manifest: RunManifest, results: Mapping[str
         raise _corrupt(file="manifest", why="request_digest_mismatch")
     if manifest.profile != request.profile:
         raise _corrupt(file="manifest", why="profile_mismatch")
+    if (manifest.asset.asset if manifest.asset is not None else None) != request.asset:
+        raise _corrupt(file="manifest", why="asset_mismatch")
     intake = results.get("intake")
     if (
         isinstance(intake, IntakeResult)
@@ -381,7 +384,11 @@ def catch_up_events(store: RunStore, emit: Emit | None, *, started: bool = False
         return
     manifest = store.read_manifest()
     if started and "started" not in manifest.ledger_emitted:
-        detail = {"request_digest": manifest.request_digest, "data_sha256": manifest.data_sha256}
+        detail = {
+            "request_digest": manifest.request_digest,
+            "data_sha256": manifest.data_sha256,
+            **asset_audit_detail(manifest.asset),
+        }
         emit_once(store, "started", "started", detail, emit)
     for name in manifest.done_steps() if steps else []:
         digest = manifest.steps[name].result_digest

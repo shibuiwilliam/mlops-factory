@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/quick-modeling.md sha256:3cb65bc9f02d2b8a5678f28b95421d4ca692c98305d44278075f24bcc7164b71 -->
+<!-- translation-of: docs/user/guides/quick-modeling.md sha256:98e8e36b5197ca17740bb5c6818dcb49dc1498db4c51f5ba0dd7191b9880157c -->
 > English translation of [docs/user/guides/quick-modeling.md](../../../user/guides/quick-modeling.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Guide to quick verification of tabular data (quick modeling)
@@ -80,6 +80,7 @@ The options of `run` are as shown by `uv run factory quick run --help`.
 | `--seed` | 42 | The seed for splitting, search, resampling and permutation |
 | `--profile` | `lite` | `lite`, `standard`, `extended` (decides the resource limits) |
 | `--resume` | None | Continues a stopped run. Cannot be combined with other options |
+| `--asset` | None | Uses an already imported Hugging Face dataset as the input (exclusive with `--data`). Never fetches |
 
 The metrics per task are as follows.
 

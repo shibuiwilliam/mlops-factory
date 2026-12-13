@@ -12,6 +12,7 @@ A refusal is a `QuickError` whose detail names an option, never a value: pydanti
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any, Literal
 
@@ -44,6 +45,8 @@ from mlops_factory.quick.results import TaskKind
 TaskArg = Literal["auto", "classification", "regression"]
 ProfileName = Literal["lite", "standard", "extended"]
 SEED_DEFAULT = 42
+# D06: `--asset hf:<id>`; the same shape as `data.hf.parse_asset_ref` (checked again when it is resolved)
+ASSET_REF_RE = re.compile(r"hf:[a-z0-9][a-z0-9_-]{0,63}")
 
 # design 18 section 6.1: the first metric of each task is its default primary metric
 METRICS_BY_TASK: dict[str, tuple[str, ...]] = {
@@ -94,7 +97,9 @@ def check_metric_allowed(task: str, metric: str | None, *, decided: bool = False
 class QuickRequest(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    data: StrictStr = Field(min_length=1, max_length=4096)
+    # exactly one of `data` (a file path) and `asset` (`hf:<id>`, a fetched allow-listed dataset; D06)
+    data: StrictStr | None = Field(default=None, min_length=1, max_length=4096)
+    asset: StrictStr | None = Field(default=None, min_length=1, max_length=80)
     target: StrictStr = Field(min_length=1, max_length=1000)
     task: TaskArg = "auto"
     time_column: StrictStr | None = Field(default=None, min_length=1, max_length=1000)
@@ -115,8 +120,8 @@ class QuickRequest(BaseModel):
 
     @field_validator("data")
     @classmethod
-    def _no_nul(cls, value: str) -> str:
-        if "\0" in value:
+    def _no_nul(cls, value: str | None) -> str | None:
+        if value is not None and "\0" in value:
             raise ValueError("a path cannot contain a NUL byte")
         return value
 
@@ -126,6 +131,14 @@ class QuickRequest(BaseModel):
 
     @model_validator(mode="after")
     def _combination(self) -> QuickRequest:
+        if (self.data is None) == (self.asset is None):
+            raise QuickError(
+                Reason.invalid_argument,
+                fields=["asset", "data"],
+                why="exclusive" if self.data is not None else "required",
+            )
+        if self.asset is not None and not ASSET_REF_RE.fullmatch(self.asset):
+            raise QuickError(Reason.invalid_argument, field="asset", why="bad_ref")
         if self.time_column is not None and self.group_column is not None:
             raise QuickError(Reason.time_group_conflict)
         for option, column in (("time_column", self.time_column), ("group_column", self.group_column)):
@@ -135,8 +148,16 @@ class QuickRequest(BaseModel):
             raise QuickError(Reason.invalid_argument, field="exclude", why="contains_target")
         return self
 
+    def stored(self) -> dict[str, Any]:
+        """The JSON form written to `request.json` and digested. `asset` is left out when it is not given, so
+        that the digest of a request made with `--data` is the one it had before `--asset` existed."""
+        doc = self.model_dump(mode="json")
+        if doc.get("asset") is None:
+            doc.pop("asset", None)
+        return doc
+
     def digest(self) -> str:
-        return digest_json(self.model_dump(mode="json"))
+        return digest_json(self.stored())
 
     def used_option_columns(self) -> tuple[tuple[str, str], ...]:
         """(option, column) for every column the request names, in the order the checks report them."""

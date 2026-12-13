@@ -33,6 +33,7 @@ from mlops_factory.canonical import (
     is_digest,
     loads_strict,
 )
+from mlops_factory.quick.asset import AssetProvenance
 from mlops_factory.quick.errors import QuickError, Reason
 from mlops_factory.quick.ids import ARTIFACT_NAMES, QuickPaths, is_run_id
 from mlops_factory.quick.request import QuickRequest
@@ -199,6 +200,7 @@ class RunManifest(Part):
     data_sha256: str | None = Field(
         default=None, pattern=_DIGEST_PATTERN
     )  # of the original bytes; record only
+    asset: AssetProvenance | None = None  # D06: where an `--asset` run's data came from (None for `--data`)
     state: RunState = "running"
     steps: dict[str, StepState] = Field(default_factory=lambda: {n: StepState() for n in STEP_NAMES})
     attempt: int = Field(default=1, ge=1)  # 1 for the first execution, +1 for every resume
@@ -239,6 +241,7 @@ class RunManifest(Part):
         request: QuickRequest,
         *,
         data_sha256: str | None = None,
+        asset: AssetProvenance | None = None,
         libraries: dict[str, str] | None = None,
         now: str | None = None,
     ) -> RunManifest:
@@ -251,9 +254,18 @@ class RunManifest(Part):
             profile=request.profile,
             libraries=libraries if libraries is not None else library_versions(),
             data_sha256=data_sha256,
+            asset=asset,
             created_at=stamp,
             updated_at=stamp,
         )
+
+    def stored(self) -> dict[str, Any]:
+        """The JSON form written to `manifest.json`: `asset` is left out for a `--data` run, so that its file
+        has the keys it had before `--asset` existed."""
+        doc = self.model_dump(mode="json")
+        if doc.get("asset") is None:
+            doc.pop("asset", None)
+        return doc
 
     # pure transitions: each returns a new, validated manifest (an invalid value fails here, not on a read)
     def touch(self, **changes: Any) -> RunManifest:
@@ -326,7 +338,7 @@ class RunStore:
     # request and manifest
     def create(self, request: QuickRequest, manifest: RunManifest) -> None:
         """Write `request.json` and `manifest.json` (atomically) right after the run directory exists."""
-        self._write_envelope(self.paths.request_path, request.model_dump(mode="json"))
+        self._write_envelope(self.paths.request_path, request.stored())
         self.write_manifest(manifest)
 
     def read_request(self) -> QuickRequest:
@@ -340,7 +352,7 @@ class RunStore:
         """Write `manifest` as it is. Only for a manifest that was just built from the file (`create`): code
         that changes a stored run uses `update_manifest`, so that a stale copy never overwrites a change
         (the test claim, a recorded event) made in between."""
-        self._write_envelope(self.paths.manifest_path, manifest.model_dump(mode="json"))
+        self._write_envelope(self.paths.manifest_path, manifest.stored())
 
     def update_manifest(self, change: Callable[[RunManifest], RunManifest]) -> RunManifest:
         """Read-modify-write: read the manifest from the file, apply `change`, write the result, return it.
@@ -432,5 +444,6 @@ def artifact_digest(paths: QuickPaths, name: str) -> str:
 
 
 def dump_manifest_text(manifest: RunManifest) -> str:
-    """The manifest as the single-line JSON the file holds (for tests and `show`)."""
-    return json.dumps(manifest.model_dump(mode="json"), sort_keys=True)
+    """The manifest as the single-line JSON the file holds (for tests and `show`): the stored form, so a
+    `--data` run has no `asset` key here either."""
+    return json.dumps(manifest.stored(), sort_keys=True)

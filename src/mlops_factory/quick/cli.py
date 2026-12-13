@@ -121,7 +121,10 @@ def _refusal(err: QuickError, run_id: str | None = None) -> int:
             exit_code=code,
         )
     )
-    _reason_line(err.reason.value)
+    # an asset refusal names the rule in the one stderr line (`why` is `asset_<rule>`, a code, never a value)
+    why = err.detail.get("why")
+    shown = why if isinstance(why, str) and why.startswith("asset_") and why.isidentifier() else None
+    _reason_line(err.reason.value, shown)
     return code
 
 
@@ -193,6 +196,7 @@ def _run_payload(qr: Any) -> dict[str, Any]:
 
 def _build_request(
     data: str | None,
+    asset: str | None,
     target: str | None,
     task: str | None,
     time_column: str | None,
@@ -206,9 +210,16 @@ def _build_request(
 ) -> Any:
     from mlops_factory.quick.request import QuickRequest
 
-    missing = [n for n, v in (("data", data), ("target", target)) if v is None]
+    missing = [n for n, v in (("target", target),) if v is None]
     if missing:
         raise QuickError(Reason.invalid_argument, fields=missing, why="required")
+    if (data is None) == (asset is None):
+        # exactly one input: a file (`--data`) or a fetched, registered dataset (`--asset hf:<id>`; D06)
+        raise QuickError(
+            Reason.invalid_argument,
+            fields=["asset", "data"],
+            why="exclusive" if data is not None else "required",
+        )
     given: dict[str, Any] = {
         "task": task,
         "time_column": time_column,
@@ -221,14 +232,15 @@ def _build_request(
         "profile": profile,
     }
     options = {k: v for k, v in given.items() if v is not None}
-    assert data is not None and target is not None
+    assert target is not None
     # an absolute path (NOT the real path: a symlink must still be refused by the intake) so that the stored
     # request does not depend on the working directory of a later resume
-    return QuickRequest(data=os.path.abspath(data) if data else data, target=target, **options)
+    return QuickRequest(data=os.path.abspath(data) if data else data, asset=asset, target=target, **options)
 
 
 def _do_run(
     data: str | None,
+    asset: str | None,
     target: str | None,
     task: str | None,
     time_column: str | None,
@@ -245,14 +257,14 @@ def _do_run(
     from mlops_factory.quick import pipeline
     from mlops_factory.quick.request import ResumeRequest
 
-    others = (data, target, task, time_column, group_column, metric, trials, minutes, seed, profile)
+    others = (data, asset, target, task, time_column, group_column, metric, trials, minutes, seed, profile)
     if resume is not None:
         if any(v is not None for v in others) or exclude:
             raise QuickError(Reason.resume_with_args)
         ResumeRequest(run_id=resume)  # a malformed id is run_not_found (64)
         return _finish(pipeline.resume_quick(_fpaths(), resume))
     request = _build_request(
-        data, target, task, time_column, group_column, exclude, metric, trials, minutes, seed, profile
+        data, asset, target, task, time_column, group_column, exclude, metric, trials, minutes, seed, profile
     )
     return _finish(pipeline.run_quick(_fpaths(new_id), request, run_id=new_id))
 
@@ -269,6 +281,13 @@ def _finish(qr: Any) -> int:
 def run(
     data: Annotated[
         str | None, typer.Option("--data", help="CSV, TSV or Parquet file (not under .factory)")
+    ] = None,
+    asset: Annotated[
+        str | None,
+        typer.Option(
+            "--asset",
+            help="a fetched, registered Hugging Face dataset hf:<id> (instead of --data; never fetches)",
+        ),
     ] = None,
     target: Annotated[str | None, typer.Option("--target", help="the column to predict")] = None,
     task: Annotated[str | None, typer.Option("--task", help="auto | classification | regression")] = None,
@@ -303,6 +322,7 @@ def run(
     _handled(
         lambda: _do_run(
             data,
+            asset,
             target,
             task,
             time_column,
