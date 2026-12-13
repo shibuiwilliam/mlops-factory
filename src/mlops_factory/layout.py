@@ -122,6 +122,7 @@ LAYERS: tuple[tuple[str, str], ...] = (
     ("composition", LAYER_PERIPHERY),  # the composition root: the one periphery module that imports adapters
     ("console", LAYER_PERIPHERY),
     ("quick", LAYER_PERIPHERY),
+    ("discovery", LAYER_PERIPHERY),  # M22 (ADR-0088): goal and target-free profile; dev-only, beside quick
     ("report", LAYER_PERIPHERY),
     ("obs", LAYER_PERIPHERY),
     ("bench", LAYER_PERIPHERY),

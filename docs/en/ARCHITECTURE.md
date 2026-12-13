@@ -1,4 +1,4 @@
-<!-- translation-of: ARCHITECTURE.md sha256:167725e51aaf9edd4e3b3e24de39ea5e991b52dcd7f9d17ccddce95244d5b961 -->
+<!-- translation-of: ARCHITECTURE.md sha256:55a3deb19590a9cc1e9c70f02a3322728daf7f2acf94e1009d85dceb294198fa -->
 > English translation of [ARCHITECTURE.md](../../ARCHITECTURE.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Overview of the MLOps Factory architecture (for developers)
@@ -150,6 +150,7 @@ The following table lists the directories (packages) directly under `src/mlops_f
 | `src/mlops_factory/contracts/` | Typed contracts, manifests, events, task definitions (Pydantic. v1 is immutable; new versions are added. `candidate.v3` is V08). Case descriptors (`case_descriptors.py`; the six built-in cases are `BUILTIN_CASES`, a plugin case is registered only for the duration of a process; V10) | Shared |
 | `src/mlops_factory/control/` | The control ledger (SQLite), budget, executor, reconciliation and recovery from restarts ([ADR-0009](../../docs/dev/adr/0009-control-plane.md)). A protected path | Shared |
 | `src/mlops_factory/data/` | Data acquisition, checks, splits, EDA, generation of the project's own synthetic transactions ([ADR-0010](../../docs/dev/adr/0010-data-assets-and-fraud-generator.md), [ADR-0011](../../docs/dev/adr/0011-splits-and-point-in-time.md)) | Shared |
+| `src/mlops_factory/discovery/` | The sandbox for goal-driven development (dev evaluation only; not connected to acceptance, permits, deployment or the Registry; [ADR-0088](../../docs/dev/adr/0088-goal-driven-discovery.md)). `goal.py` (`goal.json`: each field is `confirmed` or `unknown`, and unknown is never filled in), `profile.py` (aggregates of columns without a target; no data value), `store.py` (files and audit events), `cli.py` (`factory discover init` and `profile`), `errors.py`, `ids.py` | Shared |
 | `src/mlops_factory/evaluation/` | Tools for the dev evaluation and the fixed-version acceptance evaluator ([ADR-0024](../../docs/dev/adr/0024-acceptance-evaluator.md)). Evaluator version 2 (V11) computes the metrics from the saved predictions read back (`saved.py`) and has an independent recomputation (`recheck.py`) ([ADR-0084](../../docs/dev/adr/0084-m17-versioned-changes.md)). A protected path | Shared |
 | `src/mlops_factory/explain/` | Explanations of a frozen candidate (diagnostics, with a faithfulness check. [ADR-0043](../../docs/dev/adr/0043-explanation-library.md)) | Shared |
 | `src/mlops_factory/feedback/` | Intake of delayed labels, the correction ledger, mature cohorts and snapshots ([ADR-0050](../../docs/dev/adr/0050-delayed-labels-and-snapshots.md)) | Shared |

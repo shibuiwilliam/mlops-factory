@@ -1,0 +1,22 @@
+"""Goal-driven discovery: organise the goal of a request and look at a table without a target (ADR-0088, A08).
+
+`factory discover init` records the goal (KPI, direction, decision, population, levers, data) as
+`goal.json`: every field is `confirmed` (the user's own words) or `unknown`, and an unknown field is never
+filled in. `factory discover profile` reads a CSV, TSV or Parquet table WITHOUT a target column and writes
+`profile.json`: per column the type, missing rate, cardinality, role candidates and cautions (leakage-like
+and personal-data-like), aggregates only. No data value is printed or stored: no top value, no example, no
+minimum or maximum of a number; the one value-derived item is the day-precision time range of a time
+column that is neither id-like nor personal-data-like.
+
+It is a dev-only sandbox beside `quick`: no acceptance evaluation, holdout, permit, deployment or Registry
+is involved, and the ledger gets audit events only (entity `discovery`). Nothing here states that a KPI
+improves.
+
+- `errors`, `ids`: reason codes and the locations of one discovery
+- `goal`: the goal document and its validation
+- `profile`: the target-free profile of a table
+- `store`: files and audit events
+- `cli`: `factory discover init|profile`
+
+Decision record: docs/dev/adr/0088-goal-driven-discovery.md.
+"""

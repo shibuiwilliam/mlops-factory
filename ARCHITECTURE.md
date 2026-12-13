@@ -147,6 +147,7 @@ flowchart TB
 | `src/mlops_factory/contracts/` | 型付き契約、manifest、event、task 定義（Pydantic。v1 は不変で、新しい版を追加する。`candidate.v3` は V08）。case の記述子（`case_descriptors.py`。組み込みの 6 ケースは `BUILTIN_CASES`、plugin の case はそのプロセスの間だけ登録する。V10） | 共有 |
 | `src/mlops_factory/control/` | 制御台帳（SQLite）、予算、executor、照合と再起動からの回復（[ADR-0009](docs/dev/adr/0009-control-plane.md)）。保護 path | 共有 |
 | `src/mlops_factory/data/` | データの取得、検査、分割、EDA、独自の合成取引の生成（[ADR-0010](docs/dev/adr/0010-data-assets-and-fraud-generator.md)、[ADR-0011](docs/dev/adr/0011-splits-and-point-in-time.md)） | 共有 |
+| `src/mlops_factory/discovery/` | 目的から始める開発の砂場（dev の評価だけ。受入・permit・配備・Registry に接続しない。[ADR-0088](docs/dev/adr/0088-goal-driven-discovery.md)）。`goal.py`（`goal.json`。各項目は `confirmed` か `unknown`で、unknown は埋めない）、`profile.py`（目的変数なしの列の集計。データの値を出さない）、`store.py`（ファイルと監査イベント）、`cli.py`（`factory discover init`・`profile`）、`errors.py`、`ids.py` | 共有 |
 | `src/mlops_factory/evaluation/` | dev 評価の道具と、固定版の受入評価器（[ADR-0024](docs/dev/adr/0024-acceptance-evaluator.md)）。評価器の版 2（V11）は、保存した予測（`saved.py`）の読み戻しから指標を計算し、独立の再計算（`recheck.py`）を持つ（[ADR-0084](docs/dev/adr/0084-m17-versioned-changes.md)）。保護 path | 共有 |
 | `src/mlops_factory/explain/` | 固定候補の説明（診断。忠実性の検査つき。[ADR-0043](docs/dev/adr/0043-explanation-library.md)） | 共有 |
 | `src/mlops_factory/feedback/` | 遅延ラベルの受付、訂正の ledger、成熟した cohort と snapshot（[ADR-0050](docs/dev/adr/0050-delayed-labels-and-snapshots.md)） | 共有 |
