@@ -5,7 +5,7 @@ title: Hugging Faceの許可一覧・ライセンスの関門・inspect・fetch
 milestone: M21
 depends_on:
 - V18
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -46,4 +46,5 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - 許可一覧の項目の追加は人が行う。networkは使わずに試験する
 - 2026-12-11に定義（ADR-0087）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/D05.json

@@ -1,0 +1,92 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "D05",
+  "kind": "verify",
+  "task_spec_digest": "sha256:c6488d33491ab22a228e7011ead1bf8bae75aa17377dbbf8732062e456a07fd3",
+  "source_digest": "sha256:dddc2e34f367b841274684bdd8083467f40670607167f4d5084824cd15a2c200",
+  "verified_digest": "sha256:0f3c16fd8906aaa785978e712a178b6b40c16cbea392fab0d0ee297e64719f66",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:82b9f9cbf684c02651636dd27f36ea475719c038793cb4d0e5a148ea3648cf62",
+  "git_head": "f29c1d62f47c842dd5aa728a873a2db9b92307fd",
+  "git_dirty": false,
+  "started_at": "2026-12-13T05:43:35.746856Z",
+  "ended_at": "2026-12-13T05:43:44.594064Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_d05_hf_fetch.py",
+        "tests/security/test_d05_hf_fetch.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpllsyxmuo/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpllsyxmuo/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 6.946,
+      "log_ref": ".factory/evidence/D05/logs/20261213T054335746856-f05a2c0e-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "D05-S1",
+      "status": "pass",
+      "tests_matched": 74,
+      "tests_passed": 74,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D05-S2",
+      "status": "pass",
+      "tests_matched": 81,
+      "tests_passed": 81,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V18": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 8.54,
+    "cpu_seconds": 10.465,
+    "tests": 155.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_d05_hf_fetch.py",
+        "tests/security/test_d05_hf_fetch.py"
+      ],
+      "run": [
+        "tests/unit/test_d05_hf_fetch.py",
+        "tests/security/test_d05_hf_fetch.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/D05/verify-20261213T054344594064Z-b8162bb9.json",
+  "verified_at_rev": "f29c1d62f47c842dd5aa728a873a2db9b92307fd",
+  "bookkeeping_changed_after_verify": []
+}
