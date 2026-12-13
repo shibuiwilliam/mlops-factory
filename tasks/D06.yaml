@@ -5,7 +5,7 @@ title: 取り込んだ表形式のdatasetをquickで使う
 milestone: M21
 depends_on:
 - D05
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -35,4 +35,5 @@ budget:
 protected_digests: {}
 notes:
 - 2026-12-11に定義（ADR-0087）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/D06.json

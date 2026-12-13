@@ -1,0 +1,83 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "D06",
+  "kind": "verify",
+  "task_spec_digest": "sha256:78377f2b67344ce5dd9c94cef8ab8a07715e0d93725dede402bb58be4a3b76d0",
+  "source_digest": "sha256:81370ee213518a569e88b32f0136bde2d100436edaa499f2debde6e460d50ab5",
+  "verified_digest": "sha256:06e02e8c636c07d6bbde82194dc0cb6f27ae77c80b1fc9e1cedf8d68e3592554",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:10856f6c60160813d577d9852a21a87bc659740a1c7660f0b6a4378c40cbd812",
+  "git_head": "43816966462a7768a376352bd580f5425c6f4e3f",
+  "git_dirty": false,
+  "started_at": "2026-12-13T06:23:33.311460Z",
+  "ended_at": "2026-12-13T06:24:08.018946Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_d06_quick_asset.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp327c5vzs/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp327c5vzs/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 33.4,
+      "log_ref": ".factory/evidence/D06/logs/20261213T062333311460-704e50f7-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "D06-S1",
+      "status": "pass",
+      "tests_matched": 46,
+      "tests_passed": 46,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "D05": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 34.465,
+    "cpu_seconds": 63.11,
+    "tests": 46.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_d06_quick_asset.py"
+      ],
+      "run": [
+        "tests/integration/test_d06_quick_asset.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/D06/verify-20261213T062408018946Z-40fb6121.json",
+  "verified_at_rev": "43816966462a7768a376352bd580f5425c6f4e3f",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/plan/status.md"
+  ]
+}
