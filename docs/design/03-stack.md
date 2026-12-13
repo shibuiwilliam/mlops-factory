@@ -48,8 +48,8 @@ flowchart LR
 | 責務 | M7で変えた後 | 範囲と限界 | 詳細 |
 |---|---|---|---|
 | パイプラインの定義・実行 | Temporalのworkflow（`CasePipelineWorkflow`）・stage activity。再実行の判定はstage cache。DVCは退役（J04、同値の検査の後） | `factory pipeline run`は1回に1ケース。`pipeline status`・`cancel`は作っていない（`factory temporal workflow status｜cancel`を使う） | [15](15-orchestration-and-tuning.md)、ADR-0068 |
-| パラメータ探索 | Optuna（`TUNABLES`の範囲の内側、devの検証分割だけ） | anomalyとforecastだけ。並列trialとprunerは無い | [15](15-orchestration-and-tuning.md)、ADR-0069 |
-| 表形式ML | ＋dependency group `tabular`（XGBoost・LightGBM。native形式、pickleなし） | fraudとforecastに候補を追加。dev評価だけで、受入評価は実行していない | [16](16-serving-backends.md)、ADR-0070 |
+| パラメータ探索 | Optuna（`TUNABLES`の範囲の内側、devの検証分割だけ） | anomaly_demoとforecast_demoだけ。並列trialとprunerは無い | [15](15-orchestration-and-tuning.md)、ADR-0069 |
+| 表形式ML | ＋dependency group `tabular`（XGBoost・LightGBM。native形式、pickleなし） | fraud_demoとforecast_demoに候補を追加。dev評価だけで、受入評価は実行していない | [16](16-serving-backends.md)、ADR-0070 |
 | 推論 | `InferenceBackend`をモデル族ごとに測定して選び、候補が`candidate.v2`に記録する。非同期job API（`/v1/jobs`）を追加。M5の候補は`legacy` | serving frameworkは採らなかった（設計判断。測定していない）。既定はnative（ONNXが速い族があっても既定は変えていない） | [16](16-serving-backends.md)、ADR-0070 |
 | ブラウザの入口 | ＋管理コンソール（`console/`のTypeScript、`127.0.0.1:8300`のFastAPI backend） | 読取りの画面と、既存policyを通す操作。review操作は保留と却下だけ（訂正・承認は未実装） | [17](17-management-console.md)、ADR-0071 |
 

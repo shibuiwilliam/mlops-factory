@@ -33,5 +33,5 @@ dependency group `tabular`（xgboost・lightgbm）。保存はnative形式（XGB
 
 ## 5 実装状況（2026-11-22）
 
-- 実装済み：`InferenceBackend`の契約、backendの種類（`sklearn`・`xgboost`・`lightgbm`・`numpy`・`torch`・任意の`onnxruntime`・`legacy`）、`candidate.v2`の`inference_backend`の記録と照合（違えば拒否）、dependency group `tabular`（native保存）、fraudとforecastのbooster候補、`/v1/jobs`（`--jobs on`のserving workerだけ）、batchのworkflow。
+- 実装済み：`InferenceBackend`の契約、backendの種類（`sklearn`・`xgboost`・`lightgbm`・`numpy`・`torch`・任意の`onnxruntime`・`legacy`）、`candidate.v2`の`inference_backend`の記録と照合（違えば拒否）、dependency group `tabular`（native保存）、fraud_demoとforecast_demoのbooster候補、`/v1/jobs`（`--jobs on`のserving workerだけ）、batchのworkflow。
 - 未実装・限界：CLIの`factory candidate freeze --model xgboost|lightgbm`は、workflowの由来を渡さないため`provenance_missing`で拒否する（booster候補を`candidate.v2`で固定できるのはPython APIだけ）。serving frameworkは採らない（測定していない。設計上の判断）。TF-IDF＋LogRegは測定していないため`legacy`のまま。ONNXは既定にしていない（任意）。ONNXの変換テストはlock環境で未実行。x86_64（Intel Mac）と機種をまたぐ一致は未確認。boosterはtorchをimportしていないprocessでだけ動かす（import後の学習は落ちる。[m7-spike](../dev/report/m7-spike.md) S2-33）。

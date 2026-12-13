@@ -6,7 +6,7 @@
 
 説明は、**固定候補が何に依存して出力を出したか**を、人とFactoryが確かめるための診断である。主な用途：
 
-- 近道・漏洩の疑いを見つける（例：fraudで端末履歴だけに依存する、forecastで暦だけに依存する）。
+- 近道・漏洩の疑いを見つける（例：fraud_demoで端末履歴だけに依存する、forecast_demoで暦だけに依存する）。
 - レビュー担当者が要確認の判断をするときの手がかりにする（F02）。
 - 配備許可の前に、評価報告と並べて読む（G03）。
 - driftの診断で、依存の変化を見る（O03）。
@@ -15,7 +15,7 @@
 
 - **因果の証明ではない**。説明はモデルの振る舞いの記述であり、世界の原因ではない。ローカル再生の結果を実業務の因果効果へ読み替えない（CLAUDE.md §1）。
 - **合否の根拠ではない**。受入評価の判定（G02）は保存予測の指標だけで決める。説明が良く見えることを昇格の理由にしない。
-- **個人への処分の理由ではない**。fraudの`prohibited_uses`（取引の自動拒否、個人への処分・通報）は説明があっても変わらない。
+- **個人への処分の理由ではない**。fraud_demoの`prohibited_uses`（取引の自動拒否、個人への処分・通報）は説明があっても変わらない。
 
 ## 説明の種類
 
@@ -25,7 +25,7 @@
 | 局所説明 | 1件のrequest | 説明単位のablation寄与。単位が少ないケースは基準点に対する正確なShapley値（全coalition） | 呼出し側に返す。推論記録には方法・digest・上限内の数値だけ |
 | 反実仮想の手がかり（任意） | 1件のrequest | 単位を基準値へ置き換えたときの出力の変化（閾値を跨ぐか） | 局所説明と同じ |
 
-大域説明とpermutation importanceは、全requestで同じ単位の一覧を要る。そのため、単位がrequestごとに変わるケース（recommendation・nlp）は、大域では固定の単位、局所では可変の単位を使う（ADR-0044）。
+大域説明とpermutation importanceは、全requestで同じ単位の一覧を要る。そのため、単位がrequestごとに変わるケース（recommendation_demo・nlp_demo）は、大域では固定の単位、局所では可変の単位を使う（ADR-0044）。
 
 **説明単位**は、ケースのrequest（[interfaces/cases.py](../../src/mlops_factory/interfaces/cases.py)）の上で定義する。内部特徴の名前は使わない。理由：
 
@@ -34,12 +34,12 @@
 
 | case | 説明単位 | 置換（基準値） |
 |---|---|---|
-| anomaly | 6入力（`Type`と数値5列） | devの中央値（`Type`は最頻値） |
-| fraud | `amount`、顧客履歴、端末履歴、履歴のlabel、時刻帯 | 金額はdevの中央値。履歴は空。labelはnull（未観測） |
-| forecast | 直近24時間の需要、1週前の同時刻、その他の時間の需要、天気履歴、対象時間の暦（E02でその他の時間を加えた。lag 336と168時間平均を説明するため） | 需要・天気はnull（モデルの欠測時の振る舞いを基準にする）。暦は同じ曜日の通常日にする（hr・mnth・weekday・yrは変えない。暦の矛盾は入力違反のため） |
-| recommendation | 大域：最新basket、2–3件目、4–10件目、それ以前（固定）。局所：履歴のbasket（最新10件まで） | そのbasketを除く（leave-one-basket-out）。推薦itemの順位・scoreの変化。countryは残った明細でR4を守る |
-| vision | 4×4画素のpatch（49個） | 0（背景）。予測classの確率の低下 |
-| nlp | 大域：語の種類（URL様、通貨、数字様、大文字だけ、短い語、その他、固定で語を含まない）。局所：空白区切りの語（最大64語） | 語を除く。`spam_score`の変化 |
+| anomaly_demo | 6入力（`Type`と数値5列） | devの中央値（`Type`は最頻値） |
+| fraud_demo | `amount`、顧客履歴、端末履歴、履歴のlabel、時刻帯 | 金額はdevの中央値。履歴は空。labelはnull（未観測） |
+| forecast_demo | 直近24時間の需要、1週前の同時刻、その他の時間の需要、天気履歴、対象時間の暦（E02でその他の時間を加えた。lag 336と168時間平均を説明するため） | 需要・天気はnull（モデルの欠測時の振る舞いを基準にする）。暦は同じ曜日の通常日にする（hr・mnth・weekday・yrは変えない。暦の矛盾は入力違反のため） |
+| recommendation_demo | 大域：最新basket、2–3件目、4–10件目、それ以前（固定）。局所：履歴のbasket（最新10件まで） | そのbasketを除く（leave-one-basket-out）。推薦itemの順位・scoreの変化。countryは残った明細でR4を守る |
+| vision_demo | 4×4画素のpatch（49個） | 0（背景）。予測classの確率の低下 |
+| nlp_demo | 大域：語の種類（URL様、通貨、数字様、大文字だけ、短い語、その他、固定で語を含まない）。局所：空白区切りの語（最大64語） | 語を除く。`spam_score`の変化 |
 
 ## 忠実性と健全性の検査（説明を証拠として扱う条件）
 
@@ -65,8 +65,8 @@
   - 開発loopの保護pathに`explain/`を加えるには、autonomy契約の新しい版が要る（factory_adminの決定、未決）。それまでは、hookとcontrollerの検査対象に入っていないことを限界として記録する。
 - **生データを保存物へ出さない**。
   - 説明報告と推論記録には、生のSMS本文・語・画像・顧客履歴を入れない。
-  - nlpの語やvisionのpatchの局所説明は、要求した呼出し側にだけ返す。記録には語の位置とscore、digestだけを残す。
-  - nlpの大域説明で語を出すのは、k-匿名（少なくともk=20の重複群に現れる語、数字は伏せる）を満たす語だけ。
+  - nlp_demoの語やvision_demoのpatchの局所説明は、要求した呼出し側にだけ返す。記録には語の位置とscore、digestだけを残す。
+  - nlp_demoの大域説明で語を出すのは、k-匿名（少なくともk=20の重複群に現れる語、数字は伏せる）を満たす語だけ。
 - **計算量の上限**：
   - 局所説明1件あたりのPredictor呼出し数に上限を置く。正確なShapleyは単位数が6以下のとき（64 coalition）だけで、それを超えるときはpermutation sampling（固定seed）を使う。
   - オンラインの説明は件数・時間の上限を持ち、上限を超えたら明示的に拒否する（黙って省略しない）。
@@ -109,8 +109,8 @@
 
 | task | 内容 |
 |---|---|
-| E01 | 説明の契約と共通library（Shapley・ablation・permutation importance・削除検査・健全性検査・bootstrap CI）、anomalyの説明単位、説明報告の保存 |
-| E02 | 5ケース（fraud・forecast・recommendation・vision・nlp）の説明単位と、プライバシーの規則 |
+| E01 | 説明の契約と共通library（Shapley・ablation・permutation importance・削除検査・健全性検査・bootstrap CI）、anomaly_demoの説明単位、説明報告の保存 |
+| E02 | 5ケース（fraud_demo・forecast_demo・recommendation_demo・vision_demo・nlp_demo）の説明単位と、プライバシーの規則 |
 | E03 | 説明報告の候補への添付、model cardの節、配備許可画面の表示、CLI |
 | E04 | オンラインの説明（`/v1/explain`、上限、記録） |
 

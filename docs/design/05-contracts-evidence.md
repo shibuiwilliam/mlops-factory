@@ -21,7 +21,7 @@
 
 OpenLineageのJob/Run/Datasetに、契約・候補・評価・releaseの参照を拡張facetとして結び付ける。MLflowのモデル由来だけで全リネージが揃うとは扱わない。`prediction → release → candidate → run → split → raw data`と、`feedback → review → 新しいsnapshot → 次のrun`を両方向に辿れることを検査する。[OpenLineage object model](https://openlineage.io/docs/spec/object-model/)
 
-**M7で加えた契約の版（実装済み、C03）**：`CandidateManifest`に新しい版`candidate.v2`を追加した（推論backendの記録`inference_backend`、pipelineの由来＝workflow id・stage cache key・code digest。`dvc_lock`は持たない）。experiment契約v2、`pipeline.spec.v1`、`trial.v2`も版として追加した。v1の文書・schema・digestは変えず、M5で固定した候補はv1のまま検証できる。由来を持つ`candidate.v2`はfraudとforecastのbooster候補だけで、他は`candidate.v1`のまま（[m7-results](../dev/report/m7-results.md) 4章）。
+**M7で加えた契約の版（実装済み、C03）**：`CandidateManifest`に新しい版`candidate.v2`を追加した（推論backendの記録`inference_backend`、pipelineの由来＝workflow id・stage cache key・code digest。`dvc_lock`は持たない）。experiment契約v2、`pipeline.spec.v1`、`trial.v2`も版として追加した。v1の文書・schema・digestは変えず、M5で固定した候補はv1のまま検証できる。由来を持つ`candidate.v2`はfraud_demoとforecast_demoのbooster候補だけで、他は`candidate.v1`のまま（[m7-results](../dev/report/m7-results.md) 4章）。
 
 **M17で加えた版（V08・V09で実装、`tasks/V08.yaml`・`tasks/V09.yaml`）**：
 

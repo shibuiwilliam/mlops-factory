@@ -24,7 +24,7 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 
 - **Mac資源**：CPUで完走する経路が必須。profileは`lite`/`standard`/`extended`（RAM 8/16/32 GiB以上、Factory RSS合計目標2/6/10 GiB、`.factory`保存上限3/10/20 GiB）。学習は同時1件、起動モデルは最大2（Blue/Green）。MPSは検査済みの場合のみ、失敗したMPS試行をCPUで黙って継続しない。→[02-mac-runtime](docs/design/02-mac-runtime.md)
 - **構成**：uv・Typer・Pydantic・Temporal（ローカルdev server）・Optuna・MLflow（専用SQLite）・SQLite制御台帳・FastAPI。TemporalはDAGの定義・実行（DVCはM7のJ04で退役）、MLflowは実験とRegistry、Factory controllerは予算・承認・状態遷移を担当し、retryの責任を重複させない。Kubernetes等は使わない。→[03-stack](docs/design/03-stack.md)（M7で変更予定、§7）
-- **6ケース**：anomaly / fraud / forecast / recommendation / vision / nlp。禁止特徴、分割、主指標はケース別に固定。→[04-cases-data](docs/design/04-cases-data.md)
+- **6ケース**：`anomaly_demo` / `fraud_demo` / `forecast_demo` / `recommendation_demo` / `vision_demo` / `nlp_demo`（M20、[ADR-0086](docs/dev/adr/0086-rename-demo-cases.md)。旧名anomaly等は入力として拒否し、旧記録を読むときだけ使う。旧名で固定した候補とholdoutは使えず、再固定は人の操作）。禁止特徴、分割、主指標はケース別に固定。→[04-cases-data](docs/design/04-cases-data.md)
 - **証拠**：候補を先に固定し、評価報告は候補digestを、配備許可は両方を参照する。循環digestを作らない。canonical JSONとSHA-256で識別し、変更は新しい版として追加する。→[05-contracts-evidence](docs/design/05-contracts-evidence.md)
 - **評価**：devの探索と固定候補の受入を分ける。評価器は保存予測から再計算し、自己申告値を使わない。証拠不足は`inconclusive`。受入は1候補1回・1要求2候補・同一holdout累計10候補。→[06-evaluation](docs/design/06-evaluation.md)
 - **推論・配備**：オンラインとバッチは同じPredictor。Blue-GreenとA/Bは別の状態。推論記録をdurable化してから応答し、不能なら503。→[07-serving](docs/design/07-serving.md)

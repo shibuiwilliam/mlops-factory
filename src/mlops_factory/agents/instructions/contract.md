@@ -29,7 +29,7 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 
 - **Mac資源**：CPUで完走する経路が必須。profileは`lite`/`standard`/`extended`（RAM 8/16/32 GiB以上、Factory RSS合計目標2/6/10 GiB、`.factory`保存上限3/10/20 GiB）。学習は同時1件、起動モデルは最大2（Blue/Green）。MPSは検査済みの場合のみ、失敗したMPS試行をCPUで黙って継続しない。→[02-mac-runtime](docs/design/02-mac-runtime.md)
 - **構成**：uv・Typer・Pydantic・Temporal（ローカルdev server）・Optuna・MLflow（専用SQLite）・SQLite制御台帳・FastAPI。TemporalはDAGの定義・実行（DVCはM7のJ04で退役）、MLflowは実験とRegistry、Factory controllerは予算・承認・状態遷移を担当し、retryの責任を重複させない。Kubernetes等は使わない。→[03-stack](docs/design/03-stack.md)（M7で変更予定、§7）
-- **6ケース**：anomaly / fraud / forecast / recommendation / vision / nlp。禁止特徴、分割、主指標はケース別に固定。→[04-cases-data](docs/design/04-cases-data.md)
+- **6ケース**：`anomaly_demo` / `fraud_demo` / `forecast_demo` / `recommendation_demo` / `vision_demo` / `nlp_demo`（M20、[ADR-0086](docs/dev/adr/0086-rename-demo-cases.md)。旧名anomaly等は入力として拒否し、旧記録を読むときだけ使う。旧名で固定した候補とholdoutは使えず、再固定は人の操作）。禁止特徴、分割、主指標はケース別に固定。→[04-cases-data](docs/design/04-cases-data.md)
 - **証拠**：候補を先に固定し、評価報告は候補digestを、配備許可は両方を参照する。循環digestを作らない。canonical JSONとSHA-256で識別し、変更は新しい版として追加する。→[05-contracts-evidence](docs/design/05-contracts-evidence.md)
 - **評価**：devの探索と固定候補の受入を分ける。評価器は保存予測から再計算し、自己申告値を使わない。証拠不足は`inconclusive`。受入は1候補1回・1要求2候補・同一holdout累計10候補。→[06-evaluation](docs/design/06-evaluation.md)
 - **推論・配備**：オンラインとバッチは同じPredictor。Blue-GreenとA/Bは別の状態。推論記録をdurable化してから応答し、不能なら503。→[07-serving](docs/design/07-serving.md)
@@ -91,8 +91,8 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 ## 7. M7（実装済み）：基盤の刷新（[ADR-0067](docs/dev/adr/0067-m7-plan.md)、[m7.md](docs/dev/plan/m7.md)、[結果](docs/dev/report/m7-results.md)）
 M7のtaskの状態の正本は`tasks/<ID>.yaml`、証拠は`tasks/evidence/<ID>.json`。全件回帰T07の結果も`tasks/T07.yaml`が正本（この文書は結果を主張しない）。実装した範囲・しなかった範囲・限界は[m7-results.md](docs/dev/report/m7-results.md)。
 - **Temporal**（[ADR-0068](docs/dev/adr/0068-temporal-orchestration.md)）：パイプラインの定義・実行。台帳が予算・承認の正本。学習は自動retryしない。同値検査（J04）の後にDVCを退役。
-- **Optuna**（[ADR-0069](docs/dev/adr/0069-optuna-tuning.md)）：範囲内の点の選択。`TUNABLES`の内側・devだけ・試行上限は不変。探索のdev値は楽観的と表示。対象はanomalyとforecastだけ。
-- **dependency group `tabular`**（XGBoost・LightGBM）と**モデル族ごとの推論backend**（[ADR-0070](docs/dev/adr/0070-tabular-models-and-serving-backends.md)）：native形式でpickleなし。M5の候補は`legacy`で不変。候補はfraudとforecastのboosterだけ。非同期推論はjob方式。
+- **Optuna**（[ADR-0069](docs/dev/adr/0069-optuna-tuning.md)）：範囲内の点の選択。`TUNABLES`の内側・devだけ・試行上限は不変。探索のdev値は楽観的と表示。対象は`anomaly_demo`と`forecast_demo`だけ。
+- **dependency group `tabular`**（XGBoost・LightGBM）と**モデル族ごとの推論backend**（[ADR-0070](docs/dev/adr/0070-tabular-models-and-serving-backends.md)）：native形式でpickleなし。M5の候補は`legacy`で不変。候補は`fraud_demo`と`forecast_demo`のboosterだけ。非同期推論はjob方式。
 - **管理コンソール**（[ADR-0071](docs/dev/adr/0071-management-console.md)、閲覧の認証は[ADR-0072](docs/dev/adr/0072-console-open-read.md)、**ログインの廃止は[ADR-0073](docs/dev/adr/0073-console-usability.md)で改めた**。M8・M9）：`console/`のTypeScriptと、FastAPIのbackend。loopback・生データを表示しない。**閲覧はログインなしで全画面が見える**。**ログインは無い**（ログイン画面・session・`--require-login`・actor tokenは廃止。M8時点の「書込みはactor tokenのログインを要する」は成り立たない）。**停止・解除・job/workflowの取消・reviewの保留/却下は、認証なしで、起動時に解決した人の主体（`--as`、または登録済みの人のactorが1人だけならそれ。解決できなければ閲覧のみで起動し、操作は理由つきで拒否）として実行する**。成否はその主体の役割（承認policy）で決まり、Host・Origin・CSRF・loopback・監査（`via=console_open`）は維持する。**限界（ADR-0073 D-3、依頼者が受容）：同じMacの任意のローカルprocess（agentのcurlを含む）が、解決済みの主体として操作できる。コンソールは呼び出し元を認証しないので、エージェントの自己承認を技術的には防げない**（hookは補助）。**permitの発行・失効はコンソールに無い**（CLI `factory permit issue|revoke`、審査画面は`factory permit serve`の:8200。コンソールのpermitは閲覧のみ）。M8・M9のtaskの状態の正本は`tasks/<ID>.yaml`（[m8.md](docs/dev/plan/m8.md)、[m9.md](docs/dev/plan/m9.md)）。
 - M7でも、評価基準・承認policy・予算上限・M5の証拠と契約v1を変えず、M7では受入評価を実行しない。M5の候補はコード固定のため、受入の再実行には再固定か復元が要る（人の決定）。予算の改定などは人の決定（ADR-0067）。
 

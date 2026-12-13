@@ -13,6 +13,7 @@
   - 実データでの有効性や、実業務での効果。
   - 受入評価の合否や、配備の判断。
 - 出力に出る数字（スコア、件数）は、動いたことの確認です。**性能の証拠として読まないでください。**
+- ケースの ID は `anomaly_demo` などです。旧名（`anomaly` など）は入力として拒否されます（[ケース別の手順書](cases/README.md)）。表の印と所要時間は、改名の前の実行の記録を含みます。コマンドは新しい ID に直しましたが、新しい ID で再実行した記録ではありません。
 
 ## 1. 6 ケースの小さな確認（`make smoke`）
 
@@ -28,12 +29,12 @@ make smoke CASE=<case> PROFILE=lite
 
 | ケース | コマンド | 所要（記録） | 出力に出る要点（合成。品質の値ではない） | このサンプルが示すこと | 示さないこと | 確認 |
 |---|---|---|---|---|---|---|
-| `anomaly` | `make smoke CASE=anomaly PROFILE=lite` | 16 秒 | `models` に `baseline` と `iforest`。候補の digest が 2 件。予測 32 件 | 2 つの候補の固定と、読込み、予測までの流れ | 異常の検出の良さ | ○ |
-| `fraud` | `make smoke CASE=fraud PROFILE=lite` | 26 秒 | `models` に `baseline`、`logreg`、`hgb`。`matches_dev_predictions: true` | 固定した候補の予測が、保存した dev の予測と一致すること | XGBoost と LightGBM（smoke には入らない。`pipeline run` で学習される） | ○ |
-| `forecast` | `make smoke CASE=forecast PROFILE=lite` | 46 秒 | `models` に `baseline` と `hgb`。`fallback: 3`、`dev_mae_status: ok` | dev の MAE が計算され、代替の経路を通ること | LightGBM と XGBoost（smoke には入らない） | ○ |
-| `recommendation` | `make smoke CASE=recommendation PROFILE=lite` | 17 秒 | `fallbacks: {none: 30, no_usable_history: 10}` | 履歴が使えない場合の代替の経路を含めて、推薦の流れが動くこと | 推薦の精度（Recall@10 の値） | ○ |
-| `vision` | `make smoke CASE=vision PROFILE=lite` | 22 秒 | `matches_dev_predictions: true`。backbone は fixture で、実モデルではない | 画像の入力から予測までの流れ | 実際の画像分類の精度。実 backbone の性能 | ○ |
-| `nlp` | `make smoke CASE=nlp PROFILE=lite` | 17 秒 | `refused_invalid: 4`。`ham_fpr_cap_status: proposal_pending_business_owner` | 不正な入力を拒否する経路。誤検知の上限が「提案のみ、事業責任者の決定待ち」の状態であること | spam 判定の精度 | ○ |
+| `anomaly_demo` | `make smoke CASE=anomaly_demo PROFILE=lite` | 16 秒 | `models` に `baseline` と `iforest`。候補の digest が 2 件。予測 32 件 | 2 つの候補の固定と、読込み、予測までの流れ | 異常の検出の良さ | ○ |
+| `fraud_demo` | `make smoke CASE=fraud_demo PROFILE=lite` | 26 秒 | `models` に `baseline`、`logreg`、`hgb`。`matches_dev_predictions: true` | 固定した候補の予測が、保存した dev の予測と一致すること | XGBoost と LightGBM（smoke には入らない。`pipeline run` で学習される） | ○ |
+| `forecast_demo` | `make smoke CASE=forecast_demo PROFILE=lite` | 46 秒 | `models` に `baseline` と `hgb`。`fallback: 3`、`dev_mae_status: ok` | dev の MAE が計算され、代替の経路を通ること | LightGBM と XGBoost（smoke には入らない） | ○ |
+| `recommendation_demo` | `make smoke CASE=recommendation_demo PROFILE=lite` | 17 秒 | `fallbacks: {none: 30, no_usable_history: 10}` | 履歴が使えない場合の代替の経路を含めて、推薦の流れが動くこと | 推薦の精度（Recall@10 の値） | ○ |
+| `vision_demo` | `make smoke CASE=vision_demo PROFILE=lite` | 22 秒 | `matches_dev_predictions: true`。backbone は fixture で、実モデルではない | 画像の入力から予測までの流れ | 実際の画像分類の精度。実 backbone の性能 | ○ |
+| `nlp_demo` | `make smoke CASE=nlp_demo PROFILE=lite` | 17 秒 | `refused_invalid: 4`。`ham_fpr_cap_status: proposal_pending_business_owner` | 不正な入力を拒否する経路。誤検知の上限が「提案のみ、事業責任者の決定待ち」の状態であること | spam 判定の精度 | ○ |
 
 - 6 ケース合計で約 2.5 分（この環境）。
 - `make smoke` の `CASE` は、1 ケースずつ指定します。`CASE=all` は使えません（終了コード 69）。
@@ -43,17 +44,17 @@ make smoke CASE=<case> PROFILE=lite
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly のデモの入口は、起動し続ける操作なので別の端末で私が行う。あなたは、配備の許可が無いので待機の状態で止まっていることの確認だけを担当して。私が止めたあとに、解除が要る状態かどうかを確かめて報告して。配備の許可には触れないこと。」
+型：「設備の異常検知のデモの入口は、起動し続ける操作なので別の端末で私が行う。あなたは、配備の許可が無いので待機の状態で止まっていることの確認だけを担当して。私が止めたあとに、解除が要る状態かどうかを確かめて報告して。配備の許可には触れないこと。」
 
 ```bash
-make demo CASE=anomaly PROFILE=lite
+make demo CASE=anomaly_demo PROFILE=lite
 ```
 
 - **所要**：約 20 秒で、待機の状態に入ります。○
 - **期待される出力**：MLflow が ready になり、review の画面が ready になったあと、次の表示で止まります。
 
   ```text
-  waiting_human: no servable release for anomaly; review at http://127.0.0.1:8200/
+  waiting_human: no servable release for anomaly_demo; review at http://127.0.0.1:8200/
   ```
 
 - 待機中は、8200（review の画面）と 5001（MLflow）が応答します。router（8000）と推論の worker（8101）は起動しません。
@@ -86,7 +87,7 @@ uv run factory lineage trace <digest>
 ### 3.3 Model Card と Data Card（`report cards`）
 
 ```bash
-uv run factory report cards --case anomaly --candidate <digest> --out <folder>
+uv run factory report cards --case anomaly_demo --candidate <digest> --out <folder>
 ```
 
 - `outcome: not_evaluated` と出ます。受入評価をまだ行っていないことを示します。Model Card と Data Card のファイルの場所も出ます。○（約 4 秒）
@@ -118,37 +119,37 @@ uv run factory tune report --request <id>
 - 試行の数、停止の理由、dev の値が出ます。dev の値には「探索で選んだ値であり楽観的」と付きます。○
 - 探索の値を、それだけで成果として報告しないでください。
 
-## 4. 通しの例：anomaly を最初から最後まで
+## 4. 通しの例：anomaly_demo を最初から最後まで
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly を、構築から停止まで手順ごとに 1 つずつ実行し、手順ごとに成功したか失敗したかを表で報告して。受入評価は人が行うので、依頼に含めないこと。起動し続ける手順は別の端末で私が起動するので、あなたは起動後の応答の確認だけを担当して。失敗は成功と書かず、原因を示すこと。」
+型：「設備の異常検知を、構築から停止まで手順ごとに 1 つずつ実行し、手順ごとに成功したか失敗したかを表で報告して。受入評価は人が行うので、依頼に含めないこと。起動し続ける手順は別の端末で私が起動するので、あなたは起動後の応答の確認だけを担当して。失敗は成功と書かず、原因を示すこと。」
 
-1 ケース（`anomaly`）を、構築から停止まで順に行います。手順 1 から 5 は[はじめて使う](getting-started.md)と同じです。
+1 ケース（`anomaly_demo`）を、構築から停止まで順に行います。手順 1 から 5 は[はじめて使う](getting-started.md)と同じです。
 
 | # | 手順 | コマンド | 所要（記録） | 確認 |
 |---|---|---|---|---|
 | 1 | 診断 | `make doctor PROFILE=lite` | 約 4 秒 | ○ |
 | 2 | 環境の構築（ネットワーク） | `make setup PROFILE=lite` | 未測定 | △ 要ネットワーク |
-| 3 | データ取得（ネットワーク） | `make fetch CASE=anomaly` | 未測定（約 1 MB） | △ 要ネットワーク |
+| 3 | データ取得（ネットワーク） | `make fetch CASE=anomaly_demo` | 未測定（約 1 MB） | △ 要ネットワーク |
 | 4 | 高速検査（MLOps Factory の開発者が使う。利用者は省略できる） | `make check` | 約 164 秒 | ○ |
-| 5 | 小さな縦断確認 | `make smoke CASE=anomaly PROFILE=lite` | 約 16 秒 | ○ |
-| 6 | 学習（実データ） | `uv run factory pipeline run --case anomaly` | fixture で約 13 秒。実データは未測定 | ○（fixture）、実データは △ |
-| 7 | 基準の候補を固定 | `uv run factory candidate freeze --case anomaly --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base` | 約 4 秒 | ○ |
-| 8 | 比較候補を固定 | `uv run factory candidate freeze --case anomaly --model iforest --request-id req-anomaly-1 --reservation-id res-anomaly-cand` | 約 4 秒 | ○ |
+| 5 | 小さな縦断確認 | `make smoke CASE=anomaly_demo PROFILE=lite` | 約 16 秒 | ○ |
+| 6 | 学習（実データ） | `uv run factory pipeline run --case anomaly_demo` | fixture で約 13 秒。実データは未測定 | ○（fixture）、実データは △ |
+| 7 | 基準の候補を固定 | `uv run factory candidate freeze --case anomaly_demo --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base` | 約 4 秒 | ○ |
+| 8 | 比較候補を固定 | `uv run factory candidate freeze --case anomaly_demo --model iforest --request-id req-anomaly-1 --reservation-id res-anomaly-cand` | 約 4 秒 | ○ |
 | 9 | 候補の検査と由来 | `uv run factory candidate verify <digest> --data`、`uv run factory lineage trace <digest>` | 約 2 秒、1 秒未満 | ○ |
-| 10 | 評価（基準、比較の順。人が実行する） | `make acceptance CASE=anomaly CANDIDATE=<digest> REQUEST=req-anomaly-1`（実行の前に、[受入評価について](../../../README.md#受入評価について先に読む)の条件を満たすこと） | 未実行 | △ 人の判断が要る |
-| 11 | Model Card | `uv run factory report cards --case anomaly --candidate <digest> --out <folder>` | 約 4 秒 | ○ |
+| 10 | 評価（基準、比較の順。人が実行する） | `make acceptance CASE=anomaly_demo CANDIDATE=<digest> REQUEST=req-anomaly-1`（実行の前に、[受入評価について](../../../README.md#受入評価について先に読む)の条件を満たすこと） | 未実行 | △ 人の判断が要る |
+| 11 | Model Card | `uv run factory report cards --case anomaly_demo --candidate <digest> --out <folder>` | 約 4 秒 | ○ |
 | 12 | 1 候補を起動（端末 A） | `uv run factory serve --candidate <digest> --port 8101` | 起動 3 秒以内 | ○ |
 | 13 | 起動の確認（端末 B） | `curl -s http://127.0.0.1:8101/readyz` | — | ○ |
 | 14 | 予測（端末 B） | `curl -s -X POST http://127.0.0.1:8101/v1/predict -H 'content-type: application/json' -d @/tmp/req.json` | 0.02 秒 | ○ |
 | 15 | 説明（端末 B） | `curl -s -X POST http://127.0.0.1:8101/v1/explain -H 'content-type: application/json' -d @/tmp/req.json` | 約 2 秒 | ○ |
-| 16 | 配備の入口（permit が無い） | `make demo CASE=anomaly PROFILE=lite` | 約 20 秒で待機 | ○ |
+| 16 | 配備の入口（permit が無い） | `make demo CASE=anomaly_demo PROFILE=lite` | 約 20 秒で待機 | ○ |
 | 17 | 停止 | 端末 A で Ctrl-C。`make demo` を動かしていたら `make stop` と、人の `uv run factory resume --reason "<理由>"` | 2 秒 | ○ |
 
-- 手順 14 の `/tmp/req.json` は、`uv run --frozen python scripts/user/case_sample_request.py anomaly > /tmp/req.json` で作ります。
+- 手順 14 の `/tmp/req.json` は、`uv run --frozen python scripts/user/case_sample_request.py anomaly_demo > /tmp/req.json` で作ります。
 - 手順 10 は、この記録では実行していません。受入評価は人の判断（閾値）と、候補の code の固定が要るため、結果は `inconclusive` になることがあります（想定どおりの結果です）。
-- 手順 15 は HTTP の `POST /v1/explain` です。実機確認では、fixture の anomaly で HTTP 200 を確認しました。
+- 手順 15 は HTTP の `POST /v1/explain` です。実機確認では、fixture の anomaly_demo で HTTP 200 を確認しました。
 
 ## 5. 次に進む
 

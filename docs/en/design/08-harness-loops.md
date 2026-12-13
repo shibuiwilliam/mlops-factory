@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/08-harness-loops.md sha256:5be7d1fe1737c5eed26f014175352d611e483229b9c44a294979f8a686032b73 -->
+<!-- translation-of: docs/design/08-harness-loops.md sha256:526fccd71a52d456eea21045d9891064e38159598edd221c69fa9bb047951e7a -->
 > English translation of [docs/design/08-harness-loops.md](../../design/08-harness-loops.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Harness engineering and loop engineering
@@ -24,7 +24,7 @@ Claude Code is called from an adapter that specifies print mode, structured outp
 
 `SessionStart` restores the task and remaining budget, `PreToolUse` checks the operation, path and contract, `PostToolUse` records result references, `PostToolUseFailure` records execution failures, and `Stop` reconciles the completion evidence. Results these hooks cannot capture, such as input refusal before execution or interruption, are captured on the adapter/controller side. Hooks are short, and hooks do not recursively start training or Claude. `stop_hook_active` is taken into account to prevent infinite continuation. Hooks are auxiliary, and important constraints are also checked on the execution controller side. [Hooks reference](https://code.claude.com/docs/en/hooks)
 
-**Changes to the experiment loop added in M7 (implemented)**: trials of the experiment loop are run one at a time as a pipeline workflow (Temporal). Parameter search (Optuna) is for anomaly and forecast only, and Optuna chooses the point within the range (N02). Stopping (3 times without improvement, the profile limit, cancellation) and the budget are decided by the existing controller. Details are in [15-orchestration-and-tuning](15-orchestration-and-tuning.md).
+**Changes to the experiment loop added in M7 (implemented)**: trials of the experiment loop are run one at a time as a pipeline workflow (Temporal). Parameter search (Optuna) is for anomaly_demo and forecast_demo only, and Optuna chooses the point within the range (N02). Stopping (3 times without improvement, the profile limit, cancellation) and the budget are decided by the existing controller. Details are in [15-orchestration-and-tuning](15-orchestration-and-tuning.md).
 
 
 **M15: choosing and isolating the agent (G10, G14)**

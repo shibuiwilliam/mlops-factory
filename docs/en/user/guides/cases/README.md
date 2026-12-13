@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/cases/README.md sha256:6caeb038b007e07af992d29ebb730f7de0649e3d7a3c63a1f35f0bdd92897079 -->
+<!-- translation-of: docs/user/guides/cases/README.md sha256:46692e9baf7658315a6cf1ef48bcf6241e2951f736073dc2357f74549b6c7472 -->
 > English translation of [docs/user/guides/cases/README.md](../../../../user/guides/cases/README.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Per-case guides: setup, run, stop, delete (with Claude Code)
@@ -9,15 +9,22 @@ Each stage first shows a template for a request to Claude Code (an example of ho
 
 | Case | Subject | Guide | Experiment loop Claude Code can run |
 |---|---|---|---|
-| `anomaly` | Extracting anomaly candidates from equipment | [anomaly.md](anomaly.md) | Yes |
-| `fraud` | Detecting transactions that need review | [fraud.md](fraud.md) | No |
-| `forecast` | Demand forecast for the next hour | [forecast.md](forecast.md) | Yes |
-| `recommendation` | Next-basket recommendation | [recommendation.md](recommendation.md) | No |
-| `vision` | 10-class classification of clothing images | [vision.md](vision.md) | No |
-| `nlp` | Spam detection for English SMS | [nlp.md](nlp.md) | No |
+| anomaly_demo | Extracting anomaly candidates from equipment | [anomaly.md](anomaly.md) | Yes |
+| `fraud_demo` | Detecting transactions that need review | [fraud.md](fraud.md) | No |
+| `forecast_demo` | Demand forecast for the next hour | [forecast.md](forecast.md) | Yes |
+| `recommendation_demo` | Next-basket recommendation | [recommendation.md](recommendation.md) | No |
+| `vision_demo` | 10-class classification of clothing images | [vision.md](vision.md) | No |
+| `nlp_demo` | Spam detection for English SMS | [nlp.md](nlp.md) | No |
 
 > [!IMPORTANT]
 > These are guides for verification. They are not used for production transactions, equipment, medical decisions, or actions against individuals. "Keeping the status quo" when accuracy does not improve is a normal result. **Deployment permission (permit) and the decision on evaluation thresholds are made by a human.** Acceptance evaluation is also run by a human. Claude Code does not do these on anyone's behalf.
+
+> [!NOTE]
+> **Case names**: the IDs of the 6 cases are the `<case>_demo` names in the table above. Pass this ID to `--case`, to `CASE=` of `make`, and to `scripts/user/case_sample_request.py`. The old names (`anomaly`, `fraud`, `forecast`, `recommendation`, `vision`, `nlp`) are refused as input, with a message that names the new ID. Past records written under an old name (candidates, ledger, lineage and so on) are not rewritten; when they are read, they appear under the new case.
+>
+> **Candidates and holdouts frozen under an old name (such as the M5 candidates) cannot be used with the new ID.** Freeze them again under the new ID. Re-freezing a holdout (`factory evaluation refreeze`) is an operation of a person (the evaluation_owner), and nothing is frozen unless the independent recomputation matches. The cumulative count of acceptances on the same holdout (limit 10 candidates) is not restarted by the rename.
+>
+> The file names of the guides (such as `anomaly.md`) keep the old names. In a request to Claude Code you can call a case by a natural name (for example, equipment anomaly detection); Claude Code turns it into the ID in the table above and runs it.
 
 ## 1. How to read the verification status
 
@@ -26,7 +33,7 @@ At the end of each guide, a table shows the verification status of each step. **
 | Mark | Meaning |
 |---|---|
 | ◎ | A repository test, or the result of a recorded check, actually ran that command or the same path |
-| ○ | A user-facing check on a real machine, or an earlier record (such as the M2–M5 records), states that the command was actually run. It was not re-run by the repository tests. The evidence column of the table shows which record it is (the M7 real-machine check, 2026-11-22, or M5) |
+| ○ | A user-facing check on a real machine, or an earlier record (such as the M2–M5 records), states that the command was actually run. It was not re-run by the repository tests. The evidence column of the table shows which record it is (the M7 real-machine check, 2026-11-22, or M5). **A record from before the rename (`<case>_demo`) is a run under the old name. Even where the command was rewritten with the new ID, it is not a re-run under the new ID** |
 | △ | Described only from the code and `--help`; there is no record of it being run. Cases where only a test of the mechanism exists are included here too (in particular, deletion and deployment have no record of being run) |
 
 The only environment checked is the `lite` profile on an Apple M5 Max (RAM 128 GiB, macOS 27.0.1).
@@ -89,10 +96,10 @@ All work is done in this project's directory. The commands below are relative to
 | Way | What it does | Scope |
 |---|---|---|
 | **A. Interactive session** | Start `claude` in the project and request the steps in natural language. Claude Code runs the commands and reports the exit codes and a summary | All six cases |
-| **B. Experiment loop** | `factory experiment run <case> --proposer claude`. Claude proposes **only hypotheses (which parameters to adjust and what it expects)**, and the Factory does the training, the comparison on dev, and the stop decision | `anomaly`, `forecast` only |
+| **B. Experiment loop** | `factory experiment run <case> --proposer claude`. Claude proposes **only hypotheses (which parameters to adjust and what it expects)**, and the Factory does the training, the comparison on dev, and the stop decision | `anomaly_demo`, `forecast_demo` only |
 | **C. Development loop** | `factory loop <TASK>`. Has Claude work through a repository task (a code change) | **Development of this factory itself**, not the operation of a case. Not covered in these guides |
 
-Running B on `fraud`・`recommendation`・`vision`・`nlp` is refused (`reason: case_not_supported`, exit code 64). The refusal for `fraud` is confirmed by a real-machine record (the `tune run fraud` record; ○). `experiment run` makes the same decision in the code (△). The parameters are in `pipelines/<case>/params.yaml`, but for these cases, changes are considered in an interactive session (A) or by a human.
+Running B on `fraud_demo`・`recommendation_demo`・`vision_demo`・`nlp_demo` is refused (`reason: case_not_supported`, exit code 64). The refusal for `fraud_demo` is confirmed by a real-machine record (the `tune run fraud_demo` record; ○). `experiment run` makes the same decision in the code (△). The parameters are in `pipelines/<case>/params.yaml`, but for these cases, changes are considered in an interactive session (A) or by a human.
 
 ### 4.2 Starting an interactive session (A)
 
@@ -121,7 +128,7 @@ Tips for making requests:
 | Running `acceptance` (acceptance evaluation) | **Cannot (done by a human)** | A human decides the thresholds and loss assumptions first, and then a human runs it with an operator token (see ③). It is refused inside an agent's session |
 | `permit actor-add`, `resume` (clearing the kill switch) | **Cannot (done by a human)** | A human does these on their own terminal, authenticating with the operator token (only the very first registration is confirmed on an interactive terminal instead). They are refused inside an agent's session ([limits](../../runbooks/operations.md#limits-of-this-authentication)) |
 | Starting `serve` / `demo`, checking with sample input | Can | Local only (127.0.0.1) |
-| Proposals in experiment loop B | Can (`anomaly`・`forecast`) | With a prompt that has no tools and only aggregate values, it just returns a hypothesis JSON |
+| Proposals in experiment loop B | Can (`anomaly_demo`・`forecast_demo`) | With a prompt that has no tools and only aggregate values, it just returns a hypothesis JSON |
 | Settling evaluation thresholds, loss assumptions, data rights | **Cannot** | Items for a human to decide. Claude's self-approval is refused |
 | Issuing a permit, recording an approval (`report case --approve`) | **Cannot** | A human issues the permit, using an operator token with a human's authority. Recording an approval (`--approve`) is a human operation; it is merely refused when the role name is `agent`・`service`. It uses no token and does not authenticate the caller (which is why it is not left to Claude Code) |
 | `ops resolve` (resolving an incident) | **Cannot** | Refused from inside a Claude session (an environment with an agent-session marker such as `CLAUDECODE=1`) |
@@ -133,12 +140,12 @@ Run human operations (permit, approval, deletion) **on your own terminal**. Do n
 
 ### 4.4 Using the experiment loop (B) and its cost
 
-Only `anomaly` and `forecast` are covered.
+Only `anomaly_demo` and `forecast_demo` are covered.
 
 ```bash
-uv run factory experiment run anomaly --request req-001 --proposer claude --max-trials 1
+uv run factory experiment run anomaly_demo --request req-001 --proposer claude --max-trials 1
 uv run factory experiment status --request req-001
-uv run factory experiment search --case anomaly --outcome kept
+uv run factory experiment search --case anomaly_demo --outcome kept
 ```
 
 - Before running, check `make doctor` and that `claude` is available.
@@ -304,7 +311,7 @@ uv run factory release rollback --case <case> --reason "<理由>"      # 前の�
 
 Without a permit, `make demo` **does not deploy** and stops at `waiting_human` (exit code 75). This is not a fault. `--shadow-input` is a Parquet file of input records.
 
-- Real-machine record (○): running the first `release deploy` without a permit was refused with exit code 64 and `anomaly has no recorded release: the first release is served by the supervisor`.
+- Real-machine record (○): running the first `release deploy` without a permit was refused with exit code 64 and `anomaly_demo has no recorded release: the first release is served by the supervisor`.
 - Real-machine record (○): `release status` before deployment returns `deployed: null`, `consistent: false`. In the code, `consistent` becomes `true` only when the deployment record and the router's route point to the same release (△: description. The display after deployment is not in the M7 record).
 - `release deploy` starts and checks Green, switches the route under the permit, and drains Blue (△: running the switch is not in the M7 record).
 
@@ -316,7 +323,7 @@ Without a permit, `make demo` **does not deploy** and stops at `waiting_human` (
 
 | Purpose | Command | Mark | Notes |
 |---|---|---|---|
-| Create the drift detection reference | `uv run factory drift init --case <case> --reference <parquet> --split dev` | ○ | M7 record: created the reference from a dev sample for anomaly (exit 0) |
+| Create the drift detection reference | `uv run factory drift init --case <case> --reference <parquet> --split dev` | ○ | M7 record: created the reference from a dev sample for `anomaly_demo` (exit 0) |
 | Check for drift | `uv run factory drift check --case <case>` | △ | Needs online records of a deployed release. Not run |
 | Submit labels that arrived late | `uv run factory feedback submit --file <json>` | △ | Not run. Needs prediction records and authentication |
 | Request a human review | `uv run factory review request --case <case> --kind random_audit --ids <ids.txt> --reason label_shortage` | △ | Not run. `--kind` is one of `uncertainty`・`high_risk`・`random_audit` |
@@ -372,7 +379,7 @@ flowchart TB
 |---|---|---|---|---|
 | 1. Experiment workspace | The workspace of finished experiment loops (may include old DVC cache) | `uv run factory experiment clean [--request <id>]` | Outputs, logs, the control ledger and MLflow records remain | ○ (M7 record C28) |
 | 2. Expired records | Inference and feedback records older than 30 days, input payloads older than 7 days | `uv run --frozen python -m mlops_factory.lifecycle ttl` (shows counts) → `... lifecycle audit` (audit of remaining items; exit 1 if any) | Cannot be restored (a tombstone remains) | ○ (`audit` only. M7 record C38: none remaining, exit 0) |
-| 3. The case's training results | `.factory/work/<case>/` (working directory for training and prediction) | `rm -rf .factory/work/<case>` | Regenerated by `pipeline run`. A frozen candidate is in `.factory/objects` as a self-contained bundle, and `serve` checks and reads it (for `nlp`・`vision` the bundle also contains the embedding model and backbone) | △ |
+| 3. The case's training results | `.factory/work/<case>/` (working directory for training and prediction) | `rm -rf .factory/work/<case>` | Regenerated by `pipeline run`. A frozen candidate is in `.factory/objects` as a self-contained bundle, and `serve` checks and reads it (for `nlp_demo`・`vision_demo` the bundle also contains the embedding model and backbone) | △ |
 | 4. The case's fetched data and models | `.factory/data/raw/<asset>`, `.factory/data/derived/`, `.factory/models/<model>` (per case, see each guide) | `rm -rf` | Re-fetched with `make fetch CASE=<case>` (designed to be checked against the pinned SHA-256). Check the result with `fetch --offline` | △ |
 | 5. All runtime state | All of `.factory/` (including the control ledger, MLflow, candidates, evidence and audit records) | `rm -rf .factory` | **Cannot be restored.** The evidence of permits, evaluations and approvals is also lost. Only when discarding the verification environment | △ |
 | 6. Environment | `.venv` (dependencies) | `rm -rf .venv`; rebuild with `make setup` | Can be rebuilt (network) | △ |
@@ -417,7 +424,7 @@ make doctor PROFILE=lite                         # 環境の診断
 | `acceptance` gives `inconclusive` | The threshold is undecided (`threshold_pending`), the sample is too small (`slice_too_small`), and so on. Read the reason codes. Do not change the threshold to get it through |
 | `acceptance` is refused with `candidate_code_changed` | The code changed after the candidate was frozen. M5 candidates are in this state. A human decides whether to re-freeze (a new candidate) or to restore the frozen code ([acceptance evaluation walkthrough](../../runbooks/acceptance-walkthrough.md)) |
 | `acceptance` refuses (limit) | The limit on the number of attempts (once per candidate, 2 candidates per request, 10 in total on the same holdout) has been reached |
-| `experiment run` is refused with `case_not_supported` (exit 64) | A case other than `anomaly`・`forecast`. Being out of scope is by design |
+| `experiment run` is refused with `case_not_supported` (exit 64) | A case other than `anomaly_demo`・`forecast_demo`. Being out of scope is by design |
 | `fetch` fails | The network and the allow-list. With `--offline`, only the check of already-fetched data is done |
 | State is unclear after a crash | `uv run factory reconcile`. The procedure is in [control-ledger](../../runbooks/control-ledger.md) |
 | A check failed (for developers) | Turn the failure into a reproduction case. [failure-regression](../../../../dev/runbooks/failure-regression.md) |

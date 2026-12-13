@@ -63,7 +63,7 @@ nativeが拒否するのは、**評価器が自分の手順で渡さない**も�
 - host管理者、Docker daemon、Docker Desktopの仮想化の脆弱性（VM逃げ）は信頼主体として残る。
 - isolatedは**候補のコード**の隔離である。agent（開発loopのClaude Code）自体はhost上でnativeに動く。agentから評価領域・管理tokenへの到達は、native profileの論理分離（hook、path規則、controllerの検査）に依存する。
 - 候補の出力は、schemaとsizeを守る限り通る。数値出力を通した低帯域の情報伝達（秘匿通信路）は止めない。受入の問い合わせ回数（1候補1回・1要求2候補・同一holdout累計10候補）で量を制限する。
-- isolatedの評価は`EvaluationReport`ではなく、現行証拠にならない（`evidence=False`）。正式な受入評価を容器で動かすには`evaluation/acceptance.py`の変更が必要で、本タスクの範囲外（ADR-0062）。対象はanomalyのみ。
+- isolatedの評価は`EvaluationReport`ではなく、現行証拠にならない（`evidence=False`）。正式な受入評価を容器で動かすには`evaluation/acceptance.py`の変更が必要で、本タスクの範囲外（ADR-0062）。対象はanomaly_demoのみ。
 - 依存の脆弱性DBは参照しない（networkが要る）。`pip-audit`は開発時のonline用。`uv.lock`はmacOSのみを解決するため、Linux wheelはversion固定とfirst-use時のsha256記録である。
 - ファイル削除は記憶域のblockを上書きしない（APFS・SSD）。Time Machineなど`.factory/`外のcopyには到達しない。DBはsecure_delete・VACUUMで内容を消すが、host OSのswapやsnapshotは別である。
 - idempotency記録（`prediction_requests`）は同じ期間（30日）で削除するため、期間後の同じkeyの再送は再推論になる。`feedback_inputs`の束縛だけが残る行（labelの無い束縛）は、本タスクでは期限削除の対象にしていない。

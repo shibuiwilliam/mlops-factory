@@ -5,7 +5,7 @@
 ## 前提
 
 - Docker Desktopが起動している（`docker version`でServerが返る）。operatorがVMを管理する。candidate/agentにはDocker socketも`DOCKER_HOST`も渡さない。
-- 対象はanomalyのみ。他のcaseは`case_not_supported`で拒否する。
+- 対象はanomaly_demoのみ。他のcaseは`case_not_supported`で拒否する。
 - この検査は`isolated` markerで、`-m isolated`を付けた時だけ実行する（通常の全件には入らない。`make check`にも入らない）。
 
 ## imageの名前・版・作成・削除

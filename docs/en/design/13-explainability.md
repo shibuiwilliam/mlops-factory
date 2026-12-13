@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/13-explainability.md sha256:c628b7b6f168805004cc031c290598a0ab3be5aea247832be8b95b5d54729fa5 -->
+<!-- translation-of: docs/design/13-explainability.md sha256:996f3378797a0afb66f0f65c4693ccfe21760faacd81a5cf551285b8c5606e43 -->
 > English translation of [docs/design/13-explainability.md](../../design/13-explainability.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Explainability
@@ -9,7 +9,7 @@
 
 An explanation is a diagnosis that lets people and the Factory check **what a frozen candidate depended on to produce its output**. Main uses:
 
-- Finding suspected shortcuts and leakage (for example, depending only on the terminal history in fraud, or only on the calendar in forecast).
+- Finding suspected shortcuts and leakage (for example, depending only on the terminal history in fraud_demo, or only on the calendar in forecast_demo).
 - Giving reviewers a clue when they make a needs-review judgement (F02).
 - Reading it next to the evaluation report before a release permit (G03).
 - Seeing changes in dependence when diagnosing drift (O03).
@@ -18,7 +18,7 @@ An explanation is none of the following.
 
 - **It is not proof of causation.** An explanation describes the model's behaviour, not causes in the world. Results of local replay are not read as causal effects in real business (CLAUDE.md §1).
 - **It is not grounds for pass/fail.** The decision of acceptance evaluation (G02) is made only from the metrics on saved predictions. An explanation looking good is not a reason for promotion.
-- **It is not a reason for sanctions against individuals.** The `prohibited_uses` of fraud (automatic refusal of transactions, sanctions against or reporting of individuals) do not change even with an explanation.
+- **It is not a reason for sanctions against individuals.** The `prohibited_uses` of fraud_demo (automatic refusal of transactions, sanctions against or reporting of individuals) do not change even with an explanation.
 
 ## Kinds of explanation
 
@@ -28,7 +28,7 @@ An explanation is none of the following.
 | Local explanation | one request | ablation contribution of explanation units. For cases with few units, exact Shapley values relative to a reference point (all coalitions) | returned to the caller. The inference record holds only the method, digest and numbers within the limit |
 | Counterfactual clue (optional) | one request | the change in output when a unit is replaced with its reference value (whether it crosses the threshold) | same as the local explanation |
 
-Global explanation and permutation importance need the same list of units for every request. Therefore, cases whose units vary per request (recommendation, nlp) use fixed units globally and variable units locally (ADR-0044).
+Global explanation and permutation importance need the same list of units for every request. Therefore, cases whose units vary per request (recommendation_demo, nlp_demo) use fixed units globally and variable units locally (ADR-0044).
 
 **Explanation units** are defined on the case's request ([interfaces/cases.py](../../../src/mlops_factory/interfaces/cases.py)). Names of internal features are not used. Reasons:
 
@@ -37,12 +37,12 @@ Global explanation and permutation importance need the same list of units for ev
 
 | case | Explanation units | Replacement (reference value) |
 |---|---|---|
-| anomaly | 6 inputs (`Type` and 5 numeric columns) | the dev median (the mode for `Type`) |
-| fraud | `amount`, customer history, terminal history, history labels, time-of-day band | the amount is the dev median. Histories are empty. Labels are null (unobserved) |
-| forecast | demand of the last 24 hours, the same time one week before, demand at other hours, weather history, the calendar of the target hour (other hours were added in E02, to explain lag 336 and the 168-hour average) | demand and weather are null (the model's behaviour on missing values is the reference). The calendar is set to a normal day of the same weekday (hr, mnth, weekday and yr are not changed, because a contradictory calendar is an input violation) |
-| recommendation | global: the latest basket, the 2nd–3rd, the 4th–10th, and earlier ones (fixed). Local: the baskets of the history (up to the latest 10) | that basket is removed (leave-one-basket-out). Change in rank and score of the recommended items. country keeps R4 with the remaining lines |
-| vision | patches of 4×4 pixels (49 of them) | 0 (background). Drop in the probability of the predicted class |
-| nlp | global: kinds of words (URL-like, currency, number-like, uppercase only, short words, others, fixed and not containing the words). Local: space-separated words (up to 64 words) | the word is removed. Change in `spam_score` |
+| anomaly_demo | 6 inputs (`Type` and 5 numeric columns) | the dev median (the mode for `Type`) |
+| fraud_demo | `amount`, customer history, terminal history, history labels, time-of-day band | the amount is the dev median. Histories are empty. Labels are null (unobserved) |
+| forecast_demo | demand of the last 24 hours, the same time one week before, demand at other hours, weather history, the calendar of the target hour (other hours were added in E02, to explain lag 336 and the 168-hour average) | demand and weather are null (the model's behaviour on missing values is the reference). The calendar is set to a normal day of the same weekday (hr, mnth, weekday and yr are not changed, because a contradictory calendar is an input violation) |
+| recommendation_demo | global: the latest basket, the 2nd–3rd, the 4th–10th, and earlier ones (fixed). Local: the baskets of the history (up to the latest 10) | that basket is removed (leave-one-basket-out). Change in rank and score of the recommended items. country keeps R4 with the remaining lines |
+| vision_demo | patches of 4×4 pixels (49 of them) | 0 (background). Drop in the probability of the predicted class |
+| nlp_demo | global: kinds of words (URL-like, currency, number-like, uppercase only, short words, others, fixed and not containing the words). Local: space-separated words (up to 64 words) | the word is removed. Change in `spam_score` |
 
 ## Faithfulness and sanity checks (conditions for treating an explanation as evidence)
 
@@ -68,8 +68,8 @@ A suspected shortcut (such as one unit taking most of the global importance) is 
   - Adding `explain/` to the protected paths of the development loop needs a new version of the autonomy contract (a factory_admin decision, undecided). Until then, the fact that it is not covered by the checks of the hook and the controller is recorded as a limit.
 - **Raw data is not put into stored outputs.**
   - Explanation reports and inference records do not contain raw SMS text, words, images or customer histories.
-  - Local explanations of nlp words and vision patches are returned only to the caller who requested them. The record keeps only the word positions, scores and digests.
-  - In the nlp global explanation, only words that satisfy k-anonymity (words that appear in duplicate groups of at least k=20; numbers are masked) are output.
+  - Local explanations of nlp_demo words and vision_demo patches are returned only to the caller who requested them. The record keeps only the word positions, scores and digests.
+  - In the nlp_demo global explanation, only words that satisfy k-anonymity (words that appear in duplicate groups of at least k=20; numbers are masked) are output.
 - **Computation limits**:
   - The number of Predictor calls per local explanation is limited. Exact Shapley is used only when there are 6 units or fewer (64 coalitions); above that, permutation sampling (fixed seed) is used.
   - Online explanations have limits on count and time, and are explicitly refused when the limit is exceeded (not silently omitted).
@@ -112,8 +112,8 @@ Main fields of a local explanation (`factory.explanation.local/v1`):
 
 | task | Content |
 |---|---|
-| E01 | The explanation contract and common library (Shapley, ablation, permutation importance, deletion check, sanity check, bootstrap CI), the explanation units of anomaly, storing explanation reports |
-| E02 | Explanation units of five cases (fraud, forecast, recommendation, vision, nlp) and the privacy rules |
+| E01 | The explanation contract and common library (Shapley, ablation, permutation importance, deletion check, sanity check, bootstrap CI), the explanation units of anomaly_demo, storing explanation reports |
+| E02 | Explanation units of five cases (fraud_demo, forecast_demo, recommendation_demo, vision_demo, nlp_demo) and the privacy rules |
 | E03 | Attaching explanation reports to candidates, the model card section, display on the release permit screen, CLI |
 | E04 | Online explanation (`/v1/explain`, limits, records) |
 

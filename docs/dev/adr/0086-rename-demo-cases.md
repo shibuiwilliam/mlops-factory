@@ -5,7 +5,10 @@
 
 ## 状態
 
-提案（実装前）。依頼（2026-12-11）と、同日の依頼者の決定に基づく。実装の状態の正本は`tasks/<ID>.yaml`で、この文書は結果を主張しない。
+採用・実装済み（V13〜V17。V18で文書を改めた。状態の正本は`tasks/<ID>.yaml`で、全件回帰T20は未実施）。依頼（2026-12-11）と、同日の依頼者の決定に基づく。
+
+- V16：`caseids.ACTIVE_NAMING`を`demo`にし、`cases/<c>`・`pipelines/<c>`を`<c>_demo`へ移した。V17：CLI・Makefile・コンソールが新しいidだけを受け、旧名は新しいidを示して拒否する（`--case`・`scripts/user/case_sample_request.py`）。旧名の記録は読み、新しいcaseの下にまとめて示す。V18：利用者・開発者の文書、設計04・06、`contract.md`と生成物、英語版。
+- 既知の限界：旧名（M5と2026-12-11のrecommendationを含む）で固定した候補・holdoutは使えず、新しいidで固定し直す（`factory evaluation refreeze`は人の操作）。手順書の確認状況の印は改名の前の実行の記録を含み、新しいidでの再実行ではない。v1のJSON schemaは旧6件のまま。`_demo`のautonomy契約は旧の判断の写しで、人の確認が残る。
 
 ## 背景（現状の調査）
 

@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/19-ports-and-plugins.md sha256:7549e673d1bcf8101b6f866812e4e7d6f10aac6cb9997e0f28f23fc54e9f5475 -->
+<!-- translation-of: docs/design/19-ports-and-plugins.md sha256:6713afefcbaafadf6361edf49d13aed53cad2caa703e00683f772118edb686d9 -->
 > English translation of [docs/design/19-ports-and-plugins.md](../../design/19-ports-and-plugins.md). The Japanese original is canonical; if they differ, the original is right.
 
 # 19. Ports, adapters and plugins (abstracting the execution environment and ML libraries)
@@ -74,7 +74,7 @@ Acceptance evaluation and the holdout labels, the operator's keys, issuing and r
 | The evaluator's component files (16) | the evaluator digest pinned to the holdout (re-pin by the evaluation_owner) |
 | (From V11 of M17) the component files of evaluator version 2 (16; not including `serving/loader.py` and `interfaces/predictor.py` for loading candidates) | Same as above. A change to candidate loading invalidates only the acceptance of that candidate, through matching against the per-candidate snapshot |
 | case packages, `serving/loader.py`, `interfaces/predictor.py` | acceptance of frozen candidates (M5 candidates have already been refused since M7) |
-| modules pinned by recommendation | refused even at loading (serving) |
+| modules pinned by recommendation_demo | refused even at loading (serving) |
 | the schema of contract v1 (which embeds the enumeration of cases) | a new version is needed |
 
 ## 8. What was decided in implementing M14 (2026-12-04)

@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/console.md sha256:8364a48a68bb33861705a133dbcfee4961a5168b339b93fa2b83bc9fc0d47dc5 -->
+<!-- translation-of: docs/user/guides/console.md sha256:a8947e84234d9abe9df6516299562fe4329285d25d7a438fcdab67a9d67f2336 -->
 > English translation of [docs/user/guides/console.md](../../../user/guides/console.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Management console guide (starting, viewing, operating, checking)
@@ -22,6 +22,7 @@ The images in this section were taken of the console running on the e2e fixture 
 
 Read this first (details in [Chapter 3](#3-limits-of-operations-must-read)).
 
+- **The images were taken before the case names were changed.** The case names in the images are the old names (such as `anomaly`), and the current screens show the new IDs (such as `anomaly_demo`). Records written under an old name are shown together under the same case.
 - **This console has no login.** Both viewing and operating need no authentication.
 - **Any process that reaches `127.0.0.1:8300` can operate it, whoever it is.** This includes other processes on the same Mac and `curl` run by a Claude Code agent. Whether it is a person is not distinguished.
 - **Issuing and revoking a permit (deployment permit) are not in this console.** Do them with the CLI's `factory permit issue` and `factory permit revoke`, or on the review screen (`factory permit serve`, :8200).
@@ -216,8 +217,8 @@ Examples of each screen are in steps 2, 3, 7, 9 and 10 of the [quick tour](#usin
 
 ### 4.1 Project and Model (filtering by case)
 
-- At the top of the screen there are **Project** and **Model** selections. Project is **All projects** or one of the 6 cases. Model is a comparison model of the chosen case (for example, `robust-distance` and `iforest` for `anomaly`; `amount-rule`, `logreg-weighted`, `hgb-weighted`, `xgboost` and `lightgbm` for `fraud`).
-- The selection is held only in the **URL query** (for example `?project=anomaly&model=iforest`). It is kept when you share, reload or go back. It is not saved on the server. The only thing saved in the browser is the fact that the first-visit band was closed.
+- At the top of the screen there are **Project** and **Model** selections. Project is **All projects** or one of the 6 cases. Model is a comparison model of the chosen case (for example, `robust-distance` and `iforest` for `anomaly_demo`; `amount-rule`, `logreg-weighted`, `hgb-weighted`, `xgboost` and `lightgbm` for `fraud_demo`).
+- The selection is held only in the **URL query** (for example `?project=anomaly_demo&model=iforest`). It is kept when you share, reload or go back. It is not saved on the server. The only thing saved in the browser is the fact that the first-visit band was closed.
 - Information that does not belong to a case (the kill switch, the overall budget and so on) is not filtered. Such screens and items show **"Global: not filtered by Project"**. It never silently leaves something unfiltered when it could filter it, and never makes something look filtered when it cannot be.
 - An unknown case, a model the case does not have, and duplicated values are reset to **All projects**, and this is stated (it is not changed silently).
 - Project is not a new entity in the ledger. It is a filter by case. There is no unit that groups several cases.

@@ -159,13 +159,13 @@ flowchart TB
 | 領域 | 内容 |
 |---|---|
 | データ | 公開データの取得（出典・ライセンス・SHA-256 を記録）、時点整合な分割、EDA |
-| 学習・実験 | パイプラインは **Temporal** のワークフローで実行（`factory pipeline run`）。変わった工程だけ再実行（stage cache）。表形式モデル（XGBoost・LightGBM。fraud と forecast）。MLflow への実験記録とモデル登録、リネージ追跡 |
-| パラメータ探索 | **Optuna** による探索（`factory tune`）。`anomaly` と `forecast` の範囲内だけ。探索で選んだ値は楽観的な値として表示する |
+| 学習・実験 | パイプラインは **Temporal** のワークフローで実行（`factory pipeline run`）。変わった工程だけ再実行（stage cache）。表形式モデル（XGBoost・LightGBM。fraud_demo と forecast_demo）。MLflow への実験記録とモデル登録、リネージ追跡 |
+| パラメータ探索 | **Optuna** による探索（`factory tune`）。`anomaly_demo` と `forecast_demo` の範囲内だけ。探索で選んだ値は楽観的な値として表示する |
 | 評価 | dev での探索と、固定した候補の**受入評価**を分離。保存された予測から評価器が再計算し、証拠不足は `inconclusive`。評価器は版 2 です。以前の版に固定された holdout では、`evaluation_owner` の人が再固定するまで受入が拒否されます（[下記](#受入評価について先に読む)） |
 | 推論・配備 | FastAPI のオンライン推論（推論ライブラリはモデルごとに選ぶ）、非同期の推論 job（`/v1/jobs`）、バッチ推論（ワークフロー）、Blue-Green 切替と rollback、A/B テスト。推論記録を永続化してから応答（できなければ 503） |
 | 管理コンソール | ブラウザで、Getting Started・モデル・候補・配備・推論・監視・台帳・パイプライン・探索を見る（`factory console serve`、`127.0.0.1:8300`）。quick の実行・MLflow の実験・評価の報告・データと記録・実行の時系列も読める（読み取りだけ）。**ログインはありません。閲覧も操作も認証なしです。** 停止・解除・取消・review の保留と却下は、起動時に決まる操作の主体（登録済みの人の actor）の権限で行い、既存の policy が判定する。**このMacの任意のプロセス（agent の `curl` を含む）が操作できます**（受け入れた限界。[手順書](docs/user/guides/console.md)の 3 章）。permit の発行・失効はコンソールではできない（CLI と :8200 の審査画面） |
 | 運用 | ドリフト検知、遅延ラベルの取り込み、人手レビュー、説明（診断用途）、観測ダッシュボード |
-| ループ | 実験ループ（Claude が仮説を提案。`anomaly` と `forecast` のみ）と運用ループ（診断）。予算と停止条件を持ち、プロセス終了後も再開可能 |
+| ループ | 実験ループ（Claude が仮説を提案。`anomaly_demo` と `forecast_demo` のみ）と運用ループ（診断）。予算と停止条件を持ち、プロセス終了後も再開可能 |
 | 人の責任 | 目的・損失仮定・基準変更・配備許可は人が決める。**配備許可（permit）の承認は、エージェントの自己承認を拒否する。** ただしコンソールは呼び出し元を認証しないので、同じMacの任意のprocessは解決済みの主体として停止・解除・取消・review の保留・却下を実行できる（受け入れた限界） |
 | 表形式データの素早い検証（quick） | 手元の CSV・TSV・Parquet で、目的変数がどこまで予測できそうかを、ベースラインと比べて見る（`uv run factory quick run`。Claude Code に頼むこともできる）。**dev の評価だけ**の砂場で、6 ケースの受入評価・permit・配備には接続しません。結果は、この標本での記述です（[手順書](docs/user/guides/quick-modeling.md)）。モデルの族には、plugin として別の process で動く小さな PyTorch の MLP（`torch_mlp`）も入ります。この plugin は、依頼者が許可一覧で承認したものです。plugin のコードが変わると、承認をやり直すまで使われません |
 
@@ -269,12 +269,12 @@ make setup PROFILE=lite      # 環境構築（ネットワーク使用。uv.lock
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
 - **データと小さな確認**
-  > 型：anomaly のデータを取得して、完全性の検査（SHA-256）の結果を報告して。データの行は会話に出さないこと。
-  > 型：anomaly の小さな縦断確認を実行し、成功したか失敗したかと、要約（モデルの数、候補の数）だけを報告して。
+  > 型：設備の異常検知のデータを取得して、完全性の検査（SHA-256）の結果を報告して。データの行は会話に出さないこと。
+  > 型：設備の異常検知の小さな縦断確認を実行し、成功したか失敗したかと、要約（モデルの数、候補の数）だけを報告して。
   > 型：その縦断確認の報告に、合成の小さなデータでの確認であり性能の証拠ではない、と添えて。
 - **学習と候補の固定**
-  > 型：anomaly を学習して、最後まで進んだか、実際に実行した工程と再利用した工程を報告して。失敗は成功と書かず、原因を示して。
-  > 型：anomaly の基準モデルを候補として固定し、その識別子（digest）を控えて。比較モデルも同じ要領で固定して。
+  > 型：設備の異常検知を学習して、最後まで進んだか、実際に実行した工程と再利用した工程を報告して。失敗は成功と書かず、原因を示して。
+  > 型：設備の異常検知の基準モデルを候補として固定し、その識別子（digest）を控えて。比較モデルも同じ要領で固定して。
   > 型：学習をもう一度実行して、実行した工程が無く、すべての工程を再利用したかを報告して。
 - **1 候補を試す（permit は不要）**
   > 型：固定した候補を試しに起動したい。起動し続ける操作は別の端末で私が行うので、あなたは起動の手順を案内し、起動後は予測の窓口が準備できた状態かの確認だけを担当して。
@@ -289,8 +289,8 @@ make setup PROFILE=lite      # 環境構築（ネットワーク使用。uv.lock
 | 段階 | コマンド（補助） |
 |---|---|
 | 準備 | `make doctor PROFILE=lite`、`make setup PROFILE=lite` |
-| データと小さな確認 | `make fetch CASE=anomaly`（ネットワーク）、`uv run factory data split --case anomaly`（生データを検査して分割し、manifest を書く。学習に必要）、`make smoke CASE=anomaly PROFILE=lite` |
-| 学習と候補の固定 | `uv run factory pipeline run --case anomaly`（Temporal。dev server と worker は、この実行のために起動して止めます）、`uv run factory candidate freeze --case anomaly --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base` |
+| データと小さな確認 | `make fetch CASE=anomaly_demo`（ネットワーク）、`uv run factory data split --case anomaly_demo`（生データを検査して分割し、manifest を書く。学習に必要）、`make smoke CASE=anomaly_demo PROFILE=lite` |
+| 学習と候補の固定 | `uv run factory pipeline run --case anomaly_demo`（Temporal。dev server と worker は、この実行のために起動して止めます）、`uv run factory candidate freeze --case anomaly_demo --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base` |
 | 1 候補を試す（permit は不要） | `uv run factory serve --candidate <digest> --port 8101`（別の端末。`<digest>` は freeze の出力の `sha256:…`。Ctrl-C で停止） |
 
 最初の 30 分の詳しい手順と、期待される出力は [はじめて使う](docs/user/guides/getting-started.md) にあります。`make check`（MLOps Factory の開発者が使う高速検査）は、利用者には必須ではありません。
@@ -317,19 +317,20 @@ permit が無く `make demo` が待機している間は、MLflow（5001）と r
 
 | ID | 題材 | データ | 基準 → 比較 | 主指標 |
 |---|---|---|---|---|
-| `anomaly` | 設備の異常候補抽出 | UCI AI4I 2020（人工） | 頑健な距離スコア → IsolationForest | Average Precision |
-| `fraud` | 要確認取引の検出 | 自作の合成取引（再生成可能） | 金額ルール → LogReg / HistGB ・ XGBoost ・ LightGBM | Average Precision |
-| `forecast` | 翌 1 時間の需要 | UCI Bike Sharing | 前週同時刻 → HistGB 回帰 ・ LightGBM ・ XGBoost | MAE |
-| `recommendation` | 次の買物かごの商品 | UCI Online Retail | 人気順 → item-item cosine / SVD | Recall@10 |
-| `vision` | 衣料画像の 10 分類 | Fashion-MNIST | 線形分類 → 小型 CNN | macro-F1 |
-| `nlp` | 英語 SMS の spam 判定 | UCI SMS Spam | TF-IDF + LogReg → MiniLM 埋込み + LogReg | Average Precision |
+| `anomaly_demo` | 設備の異常候補抽出 | UCI AI4I 2020（人工） | 頑健な距離スコア → IsolationForest | Average Precision |
+| `fraud_demo` | 要確認取引の検出 | 自作の合成取引（再生成可能） | 金額ルール → LogReg / HistGB ・ XGBoost ・ LightGBM | Average Precision |
+| `forecast_demo` | 翌 1 時間の需要 | UCI Bike Sharing | 前週同時刻 → HistGB 回帰 ・ LightGBM ・ XGBoost | MAE |
+| `recommendation_demo` | 次の買物かごの商品 | UCI Online Retail | 人気順 → item-item cosine / SVD | Recall@10 |
+| `vision_demo` | 衣料画像の 10 分類 | Fashion-MNIST | 線形分類 → 小型 CNN | macro-F1 |
+| `nlp_demo` | 英語 SMS の spam 判定 | UCI SMS Spam | TF-IDF + LogReg → MiniLM 埋込み + LogReg | Average Precision |
 
 > 不正検知のデータは独自の合成データです。人工的な規則を学習できても、実際の金融不正への性能とは呼びません。
-> XGBoost・LightGBM の候補は `fraud` と `forecast` だけです。受入評価はまだ実行していません。
+> XGBoost・LightGBM の候補は `fraud_demo` と `forecast_demo` だけです。受入評価はまだ実行していません。
 > `make smoke` は合成の小さな fixture で、縦断の形を確かめるだけです。性能の証拠ではありません（[サンプル](docs/user/guides/samples.md)）。
+> 旧名（`anomaly`・`fraud`・`forecast`・`recommendation`・`vision`・`nlp`）は入力として拒否され、新しい ID を示すメッセージが出ます。旧名の過去の記録は、新しいケースの下に表示されます。旧名で固定した候補と holdout は新しい ID では使えず、固定し直します（holdout の再固定は人の操作です。[ケース別の手順書](docs/user/guides/cases/README.md)）。確認状況の印（○）のうち改名の前の記録は旧名での実行で、新しい ID での再実行ではありません。
 
 **ケース別の手順書**（構築 → 学習・評価 → 実行 → 停止 → 削除を、Claude Code と進める手順）：
-[共通](docs/user/guides/cases/README.md)　|　[anomaly](docs/user/guides/cases/anomaly.md)　|　[fraud](docs/user/guides/cases/fraud.md)　|　[forecast](docs/user/guides/cases/forecast.md)　|　[recommendation](docs/user/guides/cases/recommendation.md)　|　[vision](docs/user/guides/cases/vision.md)　|　[nlp](docs/user/guides/cases/nlp.md)
+[共通](docs/user/guides/cases/README.md)　|　[anomaly_demo](docs/user/guides/cases/anomaly.md)　|　[fraud_demo](docs/user/guides/cases/fraud.md)　|　[forecast_demo](docs/user/guides/cases/forecast.md)　|　[recommendation_demo](docs/user/guides/cases/recommendation.md)　|　[vision_demo](docs/user/guides/cases/vision.md)　|　[nlp_demo](docs/user/guides/cases/nlp.md)
 
 **M7 の操作の手順書**：[管理コンソール](docs/user/guides/console.md)　|　[探索（Optuna）](docs/user/guides/tuning.md)　|　[Temporal の運用](docs/user/runbooks/temporal.md)
 
@@ -342,7 +343,7 @@ Claude Code が主な入口です。次の 2 通りで使えます。
 | 使い方 | 何をするか | 対象 |
 |---|---|---|
 | **対話セッション** | このディレクトリで `claude` を起動し、手順を自然文で頼む。Claude Code がコマンドを実行し、終了コードと要約を報告する | 6 ケース全部 |
-| **実験ループ** | `uv run factory experiment run <case> --proposer claude`。Claude が仮説（調整するパラメータと期待）だけを提案し、Factory が学習・devでの比較・停止判定を行う | `anomaly`、`forecast` のみ |
+| **実験ループ** | `uv run factory experiment run <case> --proposer claude`。Claude が仮説（調整するパラメータと期待）だけを提案し、Factory が学習・devでの比較・停止判定を行う | `anomaly_demo`、`forecast_demo` のみ |
 
 **配備の許可（permit）と評価閾値の決定は人が行います。** Claude Code は permit の承認を代行できず、その自己承認は拒否されます。ただし、policy が人の役割を要求しても、コンソールは呼び出し元を認証しないため、同じMacの任意のprocess（agent の `curl` を含む）は、解決済みの主体として停止・解除・取消・review の保留・却下を実行できます（受け入れた限界）。依頼の型や、各ケースの手順は[ケース別の手順書](docs/user/guides/cases/README.md)にあります（開発者向け：ADR-0073 の D-3）。
 
@@ -448,7 +449,7 @@ Temporal の運用（止まった・worker が死んだ・復旧）は[Temporal 
 
 | 目的 | コマンド | 確認 |
 |---|---|---|
-| 探索を実行（`anomaly` または `forecast`） | `uv run factory tune run <case> --request <id>` | ○ fixture で `anomaly` を実行（C23・C24）。`forecast` と実データは未実行。`fraud` は終了 64（C27） |
+| 探索を実行（`anomaly_demo` または `forecast_demo`） | `uv run factory tune run <case> --request <id>` | ○ fixture で `anomaly_demo` を実行（C23・C24）。`forecast_demo` と実データは未実行。`fraud_demo` は終了 64（C27） |
 | 探索の状態・記録 | `uv run factory tune status --request <id>` ・ `… records --request <id>` | ◎ `tests/integration/test_n02_tuning_loop.py`（開発者向け） |
 | 探索の報告（`--reproduce` で再現を検査） | `uv run factory tune report --request <id> [--reproduce]` | ◎ 関数 `report_command` の検査。CLI で終了 0 になる実行の記録は無い。終了 2 は実機で確認（○ C26）（開発者向け：`tests/integration/test_n03_tuning_evidence.py`、[実機確認の記録](docs/dev/report/m7-usage-check.md) C26） |
 
@@ -487,7 +488,7 @@ Temporal の運用（止まった・worker が死んだ・復旧）は[Temporal 
 
 ```bash
 uv run factory bench load --help                 # 負荷・再現性の測定
-uv run factory release status --case anomaly     # Blue-Green の状態
+uv run factory release status --case anomaly_demo     # Blue-Green の状態
 uv run factory batch status <job_key>            # バッチ job の状態（行の値は出ない）
 ```
 
@@ -541,8 +542,8 @@ flowchart TB
 ケースごとに「setup → doctor → fetch → check → demo → acceptance」を、台帳に記録しながら順に進める道具もあります。人の承認が要る所で `waiting_human` として止まり、承認後に続きから再開します。受入評価の step は、環境変数 `FACTORY_OPERATOR_TOKEN` に人の操作者 token があるときだけ走り、agent のセッションの中では `waiting_human` で止まります（[operations](docs/user/runbooks/operations.md#再開)）。Claude Code に `--candidate`・`--request-id` を渡させないでください（受入評価は人が実行します）。
 
 ```bash
-uv run factory report case --case anomaly --profile lite
-uv run factory report case --case anomaly --status
+uv run factory report case --case anomaly_demo --profile lite
+uv run factory report case --case anomaly_demo --status
 ```
 
 人が行う確認の手順は [acceptance-walkthrough](docs/user/runbooks/acceptance-walkthrough.md)、運用手順は [operations](docs/user/runbooks/operations.md) にあります。

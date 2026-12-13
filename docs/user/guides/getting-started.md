@@ -79,7 +79,7 @@ sequenceDiagram
 | 用語 | 意味 |
 |---|---|
 | project root | MLOps Factory のディレクトリ。環境変数 `FACTORY_PROJECT_ROOT`、または `[tool.mlops-factory] root = true` のある `pyproject.toml` で決まる。リポジトリのルートで作業すれば通常は自動で見つかる |
-| case | 6 ケースの ID（`anomaly`、`fraud`、`forecast`、`recommendation`、`vision`、`nlp`） |
+| case | 6 ケースの ID（`anomaly_demo`、`fraud_demo`、`forecast_demo`、`recommendation_demo`、`vision_demo`、`nlp_demo`）。旧名（`anomaly` など）は入力として拒否される（[ケース別の手順書](cases/README.md)） |
 | profile | 資源の区分（`lite`、`standard`、`extended`）。迷ったら `lite`。[README の動作環境](../../../README.md#動作環境) |
 | candidate | 学習して固定したモデル。`sha256:…` の digest で識別し、固定後は変更できない |
 | 受入評価（acceptance） | 固定した候補を、保存された予測から評価器が再計算する評価。合格は配備の許可ではない |
@@ -95,7 +95,7 @@ sequenceDiagram
 | uv | 必須 | 公式の案内（<https://docs.astral.sh/uv/>）で入れる。`uv --version`。Python 3.12 は uv が用意します |
 | git | 推奨 | `git --version` |
 | Temporal（`temporal` コマンド） | 学習（`pipeline run`）に必須 | 人が入れる。例：`brew install temporal`。`temporal --version`（確認した版は 1.6.1）。見つからないと `make doctor` が `[WARN] temporal` を出します。Factory は入れません |
-| libomp | 任意。XGBoost・LightGBM（fraud と forecast の学習）に必要 | Homebrew で入れる（`brew install libomp`）。`make doctor` の `libomp` の行で確認 |
+| libomp | 任意。XGBoost・LightGBM（fraud_demo と forecast_demo の学習）に必要 | Homebrew で入れる（`brew install libomp`）。`make doctor` の `libomp` の行で確認 |
 | Node 22.13 以上・25 未満 | 任意。管理コンソールの build と検査だけに使う | 人が入れる。`node -v`。エラー表示は「^22.13 か ^24」と書きますが、23.x は避けてください |
 | Claude Code（`claude`） | 主な入口 | 利用者が入れる。`claude --version`。対話セッションと実験ループに使う。`make doctor` が Claude CLI の有無を `claude_cli` として表示する |
 
@@ -106,7 +106,7 @@ sequenceDiagram
 | 手順 | ネットワーク | 理由 |
 |---|---|---|
 | `make setup` | 要る | PyPI から `uv.lock` どおりに依存を入れる |
-| `make fetch CASE=<case>` | 要る（fraud は合成データを手元で作るため不要の見込み。未確認） | 公開データや固定モデルを取得し、SHA-256 を検査する |
+| `make fetch CASE=<case>` | 要る（fraud_demo は合成データを手元で作るため不要の見込み。未確認） | 公開データや固定モデルを取得し、SHA-256 を検査する |
 | `make console-setup`・`npx playwright install chromium` | 要る（管理コンソールを使うときだけ） | npm の依存と、ブラウザ検査用の Chromium |
 | 診断・検査・smoke・学習・候補の固定・推論・停止 | 要らない | 記録の実機確認は、ネットワークを使わない設定（`FACTORY_NO_NETWORK=1`）で行いました |
 
@@ -117,7 +117,7 @@ sequenceDiagram
 - **メモリ**：8 GiB 以上。学習は同時に 1 件、起動するモデルは最大 2 つ（Blue と Green）。
 - **Factory のプロセスの RSS（常駐メモリ）の目標**は 2 GiB。測ったのは Temporal server、pipeline worker、console、推論 worker の 4 つで、それぞれのピークの和は **883 MiB**（目標の 43%）でした。これは **fixture 規模**（合成の小さな project）での測定で、実データでの値ではありません。MLflow、router、supervisor は未測定なので、全体が目標内かは分かりません。
 - **`.factory` の保存上限**は 3 GiB。`du -sh .factory` で大きさを確かめられます。
-- **取得データの大きさ**は、ケースによって約 1 MB（anomaly）から約 45 MB（recommendation）。nlp と vision は、埋込みモデルや backbone の約 10〜90 MB が加わります（[ケース別の手順書](cases/README.md)）。
+- **取得データの大きさ**は、ケースによって約 1 MB（anomaly_demo）から約 45 MB（recommendation_demo）。nlp_demo と vision_demo は、埋込みモデルや backbone の約 10〜90 MB が加わります（[ケース別の手順書](cases/README.md)）。
 - 時間の目安は、負荷が高い（load average 約 22、CPU 18）Mac での値です。上限として読んでください。
 
 ## 4. 最初の 30 分
@@ -148,7 +148,7 @@ quick modeling は、CSV と目的変数の列名だけで、データの理解�
 
 3. 結果は、頼んだ内容の報告として返ります。出力の読み方と期待される出力は、下の「quick modeling を CLI で直接行う場合（補助）」にあります。
 
-次に、6 ケースを Claude Code に頼むときの型は、段階ごとに次のとおりです。型は、目的・守ってほしい制約・報告してほしいことを文で書き、コマンドや option は書きません。下の手順の CLI を、Claude Code が裏で実行します。
+次に、6 ケースを Claude Code に頼むときの型は、段階ごとに次のとおりです。型は、目的・守ってほしい制約・報告してほしいことを文で書き、コマンドや option は書きません。下の手順の CLI を、Claude Code が裏で実行します。ケースは自然な名前（例：設備の異常検知）で呼べます。Claude Code が ID（`anomaly_demo` など）に直して実行します。
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
@@ -161,11 +161,11 @@ quick modeling は、CSV と目的変数の列名だけで、データの理解�
   > 型：高速検査が失敗したら、最初に失敗した段階と原因を報告して。成功と書かないこと。
   > 型：小さな縦断確認の要約に、合成データであることと、精度を見ていないことを添えて報告して。
 - **取得と学習（手順 5〜6）**
-  > 型：anomaly のデータを取得して、完全性の検査（SHA-256）の結果を報告して。次に anomaly を学習して、最後まで進んだか、実行した工程と再利用した工程を報告して。
+  > 型：設備の異常検知のデータを取得して、完全性の検査（SHA-256）の結果を報告して。次に設備の異常検知を学習して、最後まで進んだか、実行した工程と再利用した工程を報告して。
   > 型：取得の記録（manifest）が置かれた場所を報告して。
   > 型：学習をもう一度実行して、実行した工程が無く、すべての工程を再利用したかを報告して。
 - **候補と起動（手順 7〜10）**
-  > 型：anomaly の基準モデルを候補として固定して、その識別子（digest）を控えて。その候補の起動は別の端末で私が行うので、あなたは起動後の応答（準備できた状態か、予測の応答の形）の確認だけを担当して。
+  > 型：設備の異常検知の基準モデルを候補として固定して、その識別子（digest）を控えて。その候補の起動は別の端末で私が行うので、あなたは起動後の応答（準備できた状態か、予測の応答の形）の確認だけを担当して。
   > 型：固定した候補の由来が欠けずにたどれるかを確かめて、結果を報告して。
   > 型：起動が 3 秒以内に準備できた状態にならないときは、使おうとした番号の通信口が使用中かを報告して。
 - **停止（手順 11）**
@@ -253,7 +253,7 @@ make check
 ### 手順 4：小さな縦断確認
 
 ```bash
-make smoke CASE=anomaly PROFILE=lite
+make smoke CASE=anomaly_demo PROFILE=lite
 ```
 
 - **所要**：約 16 秒。○
@@ -262,8 +262,8 @@ make smoke CASE=anomaly PROFILE=lite
 ### 手順 5：1 ケースのデータ取得（ネットワーク）
 
 ```bash
-make fetch CASE=anomaly
-uv run factory data split --case anomaly   # offline：生データを検査して分割し、manifest を書く（手順 6 に必要）
+make fetch CASE=anomaly_demo
+uv run factory data split --case anomaly_demo   # offline：生データを検査して分割し、manifest を書く（手順 6 に必要）
 ```
 
 - **所要**：未測定（取得データは約 1 MB）。△ ネットワークが要るため、実機確認では実行していません。
@@ -278,18 +278,18 @@ uv run factory data split --case anomaly   # offline：生データを検査し�
 ### 手順 6：学習
 
 ```bash
-uv run factory pipeline run --case anomaly
+uv run factory pipeline run --case anomaly_demo
 ```
 
 - **所要**：fixture での初回は約 13 秒（○）。2 回目は、変わらない stage が cache hit になり約 3〜4 秒。実データでの所要は未測定（△）。
-- **期待される出力**：JSON。`"state": "succeeded"`、`"ran": ["validate", "split", "features", "train", "predict_dev"]` が見えます。2 回目は `ran` が空になり、`cache_hits` に stage が並びます。同じ内容が `.factory/work/anomaly/pipeline-run.json` にも残ります。
+- **期待される出力**：JSON。`"state": "succeeded"`、`"ran": ["validate", "split", "features", "train", "predict_dev"]` が見えます。2 回目は `ran` が空になり、`cache_hits` に stage が並びます。同じ内容が `.factory/work/anomaly_demo/pipeline-run.json` にも残ります。
 - Temporal の dev server と worker は、この実行のために起動し、終わると止めます。手動で常駐させる必要はありません。
 - `--case all` は使えません（終了コード 1）。1 ケースずつ実行します。
 
 ### 手順 7：候補の固定
 
 ```bash
-uv run factory candidate freeze --case anomaly --model baseline \
+uv run factory candidate freeze --case anomaly_demo --model baseline \
     --request-id req-anomaly-1 --reservation-id res-anomaly-base
 ```
 
@@ -331,7 +331,7 @@ curl -s http://127.0.0.1:8101/readyz
 ### 手順 10：予測を送る（端末 B）
 
 ```bash
-uv run --frozen python scripts/user/case_sample_request.py anomaly > /tmp/req.json
+uv run --frozen python scripts/user/case_sample_request.py anomaly_demo > /tmp/req.json
 curl -s -X POST http://127.0.0.1:8101/v1/predict \
      -H 'content-type: application/json' -d @/tmp/req.json
 ```
@@ -377,13 +377,13 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 | `console refused: reason=ledger_missing` | 4 | 台帳がありません。`make setup` を実行します |
 | `console refused: reason=port_busy: 127.0.0.1:8300 is already in use` | 5 | 管理コンソールの port が使用中。`--port 8310` などで起動します |
 | `console refused: reason=bind_failed` | 6 | port 使用中以外の理由で bind できません。アドレスと port を確認します |
-| `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist`（nlp の例） | 1 | データが未取得です。`make fetch CASE=<case>` を実行します。manifest の名前はケースごとに違います。分割の manifest が無いときは `uv run factory data split --case <case>` を実行します |
+| `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist`（nlp_demo の例） | 1 | データが未取得です。`make fetch CASE=<case>` を実行します。manifest の名前はケースごとに違います。分割の manifest が無いときは `uv run factory data split --case <case>` を実行します |
 | `pipeline request invalid: PipelineSpecError: case 'all' has no default params` | 1 | `pipeline run` は 1 回に 1 ケースだけです。ケース名を指定してください |
 | `factory smoke --case all` が `not implemented yet` と表示 | 69 | `smoke` は 1 ケースずつです。`all` は未実装です |
 | `make smoke CASE=foo`（綴り違い） | 2（make）、69（factory） | 綴りを直します。メッセージは「未実装」と書きますが、実際は未知のケース名です |
 | `serving: refused to start: 'anomaly-latest' is not a candidate digest` | 65 | `serve` に渡せるのは `sha256:` で始まる digest だけです。別名（alias）やパスは使えません。`candidate freeze` の出力の digest を使います |
-| `candidate freeze --model xgboost` が `provenance_missing` で拒否 | 1 | XGBoost と LightGBM の候補は、この CLI では固定できません（仕様）。fraud の `hgb` は固定できます（記録で確認） |
-| `make demo` が `waiting_human: no servable release for anomaly` | 75（止めたとき） | 仕様です。permit（人の承認）が無いので配備せず、review のページを表示して待ちます。Ctrl-C で止めます |
+| `candidate freeze --model xgboost` が `provenance_missing` で拒否 | 1 | XGBoost と LightGBM の候補は、この CLI では固定できません（仕様）。fraud_demo の `hgb` は固定できます（記録で確認） |
+| `make demo` が `waiting_human: no servable release for anomaly_demo` | 75（止めたとき） | 仕様です。permit（人の承認）が無いので配備せず、review のページを表示して待ちます。Ctrl-C で止めます |
 | `make demo` が終了 73 で止まる | 73 | 別の起動が動いているか、`make demo` の port が使用中です。何も変更していません。他方のプロセスを確かめてから、もう一度実行します |
 | `make demo` が終了 77 で止まる | 77 | kill switch が有効です。原因を確かめ、人が `uv run factory resume --reason "<理由>"` で解除します（操作者 token が要ります） |
 | `release deploy` が `the first release is served by the supervisor` | 64 | 最初の release は `make demo` で行います。`release deploy` は 2 回目以降に使います |
@@ -393,7 +393,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/predict \
 | `permit actor-add` が `needs an interactive terminal` | 64 | token は対話端末でだけ作れます。自分の端末で実行します |
 | `permit issue` が `set FACTORY_OPERATOR_TOKEN or run in a terminal` | 64 | 操作者の token を入力できる端末で実行します。token は隠し入力で入ります |
 | `tune report --reproduce` が `not_reproducible` | 2 | 完了した探索の試行が 1 件もありません（すべて失敗した場合を含む）。成功とは扱いません |
-| `tune run fraud` が `case_not_supported` | 64 | 探索は `anomaly` と `forecast` だけです |
+| `tune run fraud_demo` が `case_not_supported` | 64 | 探索は `anomaly_demo` と `forecast_demo` だけです |
 | 終了コード 77（`stopped`） | 77 | kill switch が有効です（`make demo` の起動時）。原因を確かめ、人が `uv run factory resume --reason "<理由>"` で解除します（操作者 token が要ります）。実験・探索のループの kill switch による停止は 75 です |
 
 ## 7. どこに何が残るか

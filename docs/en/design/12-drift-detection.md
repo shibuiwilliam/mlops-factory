@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/12-drift-detection.md sha256:a37e55c5f55115d02113bbecf1e329f37a7b94f6b5f00f90ff92249c02e2f572 -->
+<!-- translation-of: docs/design/12-drift-detection.md sha256:8d1c62e72ce603446cdd6329624a93784591f5ddc320e247dbd0394904c7e2db -->
 > English translation of [docs/design/12-drift-detection.md](../../design/12-drift-detection.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Drift detection
@@ -34,12 +34,12 @@ Quality failures and drift are not raised as the same alert (X13). Cohorts whose
 
 | case | Drift that can occur naturally (replay) | Drift injected for verification | Expected diagnosis |
 |---|---|---|---|
-| anomaly | change in the composition of equipment types (L/M/H) | calibration offset of the process temperature (a fixed offset), wrong torque unit (quality failure) | calibration offset is input drift → review by the maintenance staff; the wrong unit is a quality failure → isolation |
-| fraud | change in transaction volume and amount distribution as customers grow | a new fraud pattern (changing the ratio of terminal compromise with another generator version `fraud-gen/1.1.x`), delayed label arrival | the change of pattern is confirmed as performance degradation on matured labels → improvement item. The delay → wait |
-| forecast | seasonal change from summer to autumn/winter (the acceptance period is autumn/winter) | missing weather data and sensor stoppage, a step in the demand level (an event) | seasonal change is no drift against the seasonal reference (no false alarm); the step is confirmed as performance degradation |
-| recommendation | change in popular items in the year-end busy season (November–December), more new items | the equivalent of a category being out of stock (items excluded), a surge of new customers | catalog drift → monitoring of cold-start and coverage, reporting a rise in the ratio of the popularity fallback |
-| vision | change in shooting conditions | transformations of brightness, contrast and rotation, skew in the class prior | input drift → decide after confirming performance on labelled audit samples |
-| nlp | change in vocabulary over time | vocabulary of a new spam pattern (synthesised messages), change in text length, non-English messages | a rise in the ratio of unknown words → review; out-of-scope input such as Japanese is refused as a quality failure |
+| anomaly_demo | change in the composition of equipment types (L/M/H) | calibration offset of the process temperature (a fixed offset), wrong torque unit (quality failure) | calibration offset is input drift → review by the maintenance staff; the wrong unit is a quality failure → isolation |
+| fraud_demo | change in transaction volume and amount distribution as customers grow | a new fraud pattern (changing the ratio of terminal compromise with another generator version `fraud-gen/1.1.x`), delayed label arrival | the change of pattern is confirmed as performance degradation on matured labels → improvement item. The delay → wait |
+| forecast_demo | seasonal change from summer to autumn/winter (the acceptance period is autumn/winter) | missing weather data and sensor stoppage, a step in the demand level (an event) | seasonal change is no drift against the seasonal reference (no false alarm); the step is confirmed as performance degradation |
+| recommendation_demo | change in popular items in the year-end busy season (November–December), more new items | the equivalent of a category being out of stock (items excluded), a surge of new customers | catalog drift → monitoring of cold-start and coverage, reporting a rise in the ratio of the popularity fallback |
+| vision_demo | change in shooting conditions | transformations of brightness, contrast and rotation, skew in the class prior | input drift → decide after confirming performance on labelled audit samples |
+| nlp_demo | change in vocabulary over time | vocabulary of a new spam pattern (synthesised messages), change in text length, non-English messages | a rise in the ratio of unknown words → review; out-of-scope input such as Japanese is refused as a quality failure |
 
 The injected drift is a synthetic transformation for replay, and does not indicate the frequency or effect in real operation (it is labelled `simulated`).
 

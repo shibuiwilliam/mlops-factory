@@ -902,9 +902,10 @@ def fact_cli_dev_commands() -> list[str]:
 
 
 def fact_cases() -> list[str]:
+    from mlops_factory.caseids import ACTIVE_CASES
     from mlops_factory.cases import CASES
 
-    docs = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+    docs = tuple(ACTIVE_CASES)
     out = [] if tuple(sorted(CASES)) == tuple(sorted(docs)) else [f"CASES is {sorted(CASES)}"]
     for body in (text(MLOPS), text(ARCH)):
         out += [f"case {c} is not named" for c in docs if c not in body]
@@ -931,12 +932,12 @@ def fact_experiment_cases() -> list[str]:
 
 def fact_case_metrics() -> list[str]:
     words = {
-        "anomaly": "Average Precision",
-        "fraud": "Average Precision",
-        "forecast": "MAE",
-        "recommendation": "Recall@10",
-        "vision": "macro-F1",
-        "nlp": "Average Precision",
+        "anomaly_demo": "Average Precision",
+        "fraud_demo": "Average Precision",
+        "forecast_demo": "MAE",
+        "recommendation_demo": "Recall@10",
+        "vision_demo": "macro-F1",
+        "nlp_demo": "Average Precision",
     }
     out = []
     rows = {r[0].strip("`"): r for r in table_rows(text(MLOPS), "5 6つのケース")}

@@ -19,6 +19,7 @@
 
 先に読んでください（詳しくは [3 章](#3-操作の限界必ず読む)）。
 
+- **画像の撮影は、ケースの名前を改める前です。** 画像の中のケース名は旧名（`anomaly` など）で、今の画面は新しい ID（`anomaly_demo` など）を表示します。旧名で書いた記録は、同じケースの下にまとめて表示されます。
 - **このコンソールにはログインがありません。** 閲覧も操作も認証なしです。
 - **`127.0.0.1:8300` に届くプロセスは、誰でも操作できます。** 同じ Mac の別のプロセスや、Claude Code の agent が実行する `curl` も含みます。人かどうかは区別されません。
 - **permit（配備許可）の発行・失効は、このコンソールにはありません。** CLI の `factory permit issue` と `factory permit revoke`、または審査画面（`factory permit serve`、:8200）で行います。
@@ -211,8 +212,8 @@ uv run factory console serve --port 8310          # 別の port（使用中な�
 
 ### 4.1 Project と Model（ケースの絞り込み）
 
-- 画面の上部に **Project** と **Model** の選択があります。Project は **All projects** か、6 ケースのどれかです。Model は、選んだケースの比較モデルです（例：`anomaly` なら `robust-distance`・`iforest`、`fraud` なら `amount-rule`・`logreg-weighted`・`hgb-weighted`・`xgboost`・`lightgbm`）。
-- 選択は、**URL の問い合わせ**（例：`?project=anomaly&model=iforest`）だけに持ちます。共有・再読込・戻るで保たれます。サーバーには保存しません。ブラウザに保存するのは、初回の案内の帯を閉じた、という既読だけです。
+- 画面の上部に **Project** と **Model** の選択があります。Project は **All projects** か、6 ケースのどれかです。Model は、選んだケースの比較モデルです（例：`anomaly_demo` なら `robust-distance`・`iforest`、`fraud_demo` なら `amount-rule`・`logreg-weighted`・`hgb-weighted`・`xgboost`・`lightgbm`）。
+- 選択は、**URL の問い合わせ**（例：`?project=anomaly_demo&model=iforest`）だけに持ちます。共有・再読込・戻るで保たれます。サーバーには保存しません。ブラウザに保存するのは、初回の案内の帯を閉じた、という既読だけです。
 - ケースに属さない情報（kill switch、全体の予算など）は絞りません。その画面や項目には **「全体の情報（Projectで絞られません）」** と出ます。絞れたのに黙って絞らない、絞れないのに絞ったように見せる、は行いません。
 - 未知のケース、そのケースに無いモデル、重複した値は、**All projects** に戻し、その旨を示します（黙って変えません）。
 - Project は、台帳の新しい実体ではありません。ケースの絞り込みです。複数のケースをまとめる単位は、ありません。

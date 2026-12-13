@@ -48,5 +48,5 @@ workflow・activityの入出力・例外は、参照とdigestだけ。生のSMS�
 ## 7 実装状況（2026-11-22）
 
 - 実装済み：Temporal dev server（loopbackのみ、永続DB、`factory temporal start｜stop｜status`）、`CasePipelineWorkflow`とstage activity（`maximum_attempts=1`）、stage cache、`factory pipeline run`のTemporal経路、DVCの退役（`dvc.yaml`・`dvc.lock`・`.dvc/`の削除）、バッチのworkflow（`factory batch submit`）、`/v1/jobs`（`--jobs on`）、Optunaの探索（`factory tune run｜status｜records｜report`）。
-- 未実装・限界：探索の対象はanomalyとforecastだけ（他のケースは`case_not_supported`、終了64）。並列trialは無い。candidate.v2の由来（workflow idとstage cache key）を持つのはfraudとforecastのbooster候補だけで、他の候補は`candidate.v1`（`dvc_lock=None`）。出力を消したstageは、DVCのように復元せず再訓練する。owner_deadの印を解除するCLIは無い（実験loopのcontrollerだけが監査付きで解除する）。Temporal DBの破損を起動前に検査する経路は無い。
+- 未実装・限界：探索の対象はanomaly_demoとforecast_demoだけ（他のケースは`case_not_supported`、終了64）。並列trialは無い。candidate.v2の由来（workflow idとstage cache key）を持つのはfraud_demoとforecast_demoのbooster候補だけで、他の候補は`candidate.v1`（`dvc_lock=None`）。出力を消したstageは、DVCのように復元せず再訓練する。owner_deadの印を解除するCLIは無い（実験loopのcontrollerだけが監査付きで解除する）。Temporal DBの破損を起動前に検査する経路は無い。
 - 所見：[m7-measurements](../dev/report/m7-measurements.md)のF1–F11は、人が判断するものとして未解決（lostの予算保留の解放、孤児を待つreconcile、履歴欠落の検出の範囲など）。

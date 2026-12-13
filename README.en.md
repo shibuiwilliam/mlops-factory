@@ -1,4 +1,4 @@
-<!-- translation-of: README.md sha256:a6b9e3172f712244c3b51b7f23b227c73c14758092dbb7d4aa37950a13a9f785 -->
+<!-- translation-of: README.md sha256:4cf77c033f24a00162003daa265803f8d70915d1ce789d86550d980937fed2a3 -->
 > English translation of [README.md](README.md). The Japanese original is canonical; if they differ, the original is right.
 
 # MLOps Factory
@@ -160,13 +160,13 @@ If you first want to know the overall picture, read [MLOPS_FACTORY.md](docs/en/M
 | Area | Content |
 |---|---|
 | Data | Fetching public data (recording source, licence and SHA-256), point-in-time-consistent splits, EDA |
-| Training and experiments | Pipelines run as **Temporal** workflows (`factory pipeline run`). Only changed stages are re-run (stage cache). Tabular models (XGBoost, LightGBM; fraud and forecast). Experiment records and model registration in MLflow, lineage tracking |
-| Parameter tuning | Tuning with **Optuna** (`factory tune`). Only within the ranges of `anomaly` and `forecast`. Values chosen by tuning are shown as optimistic values |
+| Training and experiments | Pipelines run as **Temporal** workflows (`factory pipeline run`). Only changed stages are re-run (stage cache). Tabular models (XGBoost, LightGBM; fraud_demo and forecast_demo). Experiment records and model registration in MLflow, lineage tracking |
+| Parameter tuning | Tuning with **Optuna** (`factory tune`). Only within the ranges of `anomaly_demo` and `forecast_demo`. Values chosen by tuning are shown as optimistic values |
 | Evaluation | Tuning on dev is separated from **acceptance evaluation** of a frozen candidate. The evaluator recomputes from saved predictions, and insufficient evidence is `inconclusive`. The evaluator is version 2. On a holdout pinned to an earlier version, acceptance is refused until a person with `evaluation_owner` re-pins it ([below](#about-acceptance-evaluation-read-first)) |
 | Inference and deployment | Online inference with FastAPI (the inference library is chosen per model), asynchronous inference jobs (`/v1/jobs`), batch inference (workflow), Blue-Green switching and rollback, A/B tests. Responds after persisting the inference record (503 if it cannot) |
 | Management console | In a browser, view Getting Started, models, candidates, deployments, inference, monitoring, the ledger, pipelines and tuning (`factory console serve`, `127.0.0.1:8300`). It can also read quick runs, MLflow experiments, evaluation reports, data and records, and the timeline of runs (read-only). **There is no login. Both viewing and operating are unauthenticated.** Stop, release, cancel, and holding and rejecting a review are done with the authority of the operating actor decided at startup (a registered human actor), and the existing policy decides. **Any process on this Mac (including an agent's `curl`) can operate it** (an accepted limitation; chapter 3 of the [guide](docs/en/user/guides/console.md)). Permits cannot be issued or revoked in the console (the CLI and the review screen on :8200) |
 | Operations | Drift detection, ingesting delayed labels, human review, explanations (for diagnosis), observation dashboard |
-| Loops | Experiment loop (Claude proposes hypotheses; `anomaly` and `forecast` only) and operations loop (diagnosis). They have budgets and stop conditions and can be resumed after the process ends |
+| Loops | Experiment loop (Claude proposes hypotheses; `anomaly_demo` and `forecast_demo` only) and operations loop (diagnosis). They have budgets and stop conditions and can be resumed after the process ends |
 | Human responsibility | Purpose, loss assumptions, criteria changes and deployment permission are decided by people. **Approval of deployment permission (permit) refuses self-approval by the agent.** However, because the console does not authenticate the caller, any process on the same Mac can, as the resolved actor, stop, release, cancel, and hold or reject a review (an accepted limitation) |
 | Quick validation of tabular data (quick) | With your own CSV, TSV or Parquet, see how far the target variable looks predictable, compared with baselines (`uv run factory quick run`; you can also ask Claude Code). A sandbox for **dev evaluation only**; it does not connect to the 6 cases' acceptance evaluation, permits or deployment. The results are a description of this sample ([guide](docs/en/user/guides/quick-modeling.md)). The model families also include a small PyTorch MLP (`torch_mlp`) that runs as a plugin in a separate process. This plugin is one the requester approved on the allow-list. If the plugin's code changes, it is not used until the approval is redone |
 
@@ -270,12 +270,12 @@ Start `claude` in the project and ask for what you want in natural language. Bel
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
 - **Data and small checks**
-  > Template: Fetch the anomaly data and report the result of the integrity check (SHA-256). Do not put data rows into the conversation.
-  > Template: Run the small end-to-end check for anomaly and report only whether it succeeded or failed and the summary (the number of models and candidates).
+  > Template: Fetch the equipment anomaly detection data and report the result of the integrity check (SHA-256). Do not put data rows into the conversation.
+  > Template: Run the small end-to-end check for the equipment anomaly detection case and report only whether it succeeded or failed and the summary (the number of models and candidates).
   > Template: Add to the report of that end-to-end check that it is a check on small synthetic data and not evidence of performance.
 - **Training and freezing candidates**
-  > Template: Train anomaly and report whether it ran to the end, and which steps actually ran and which were reused. Do not write a failure as a success; show the cause.
-  > Template: Freeze the anomaly baseline model as a candidate and note its identifier (digest). Freeze the comparison model the same way.
+  > Template: Train the equipment anomaly detection case and report whether it ran to the end, and which steps actually ran and which were reused. Do not write a failure as a success; show the cause.
+  > Template: Freeze the equipment anomaly detection baseline model as a candidate and note its identifier (digest). Freeze the comparison model the same way.
   > Template: Run the training again and report whether no step ran and every step was reused.
 - **Trying one candidate (no permit needed)**
   > Template: I want to try the frozen candidate by starting it. Starting it keeps running, so I will do that in a separate terminal; you explain how to start it and only check, after it starts, that the prediction entry point is ready.
@@ -290,8 +290,8 @@ Below are the same commands that Claude Code runs behind the scenes. People who 
 | Stage | Command (auxiliary) |
 |---|---|
 | Preparation | `make doctor PROFILE=lite`, `make setup PROFILE=lite` |
-| Data and small checks | `make fetch CASE=anomaly` (network), `uv run factory data split --case anomaly` (inspects the raw data, splits it and writes the manifest; needed for training), `make smoke CASE=anomaly PROFILE=lite` |
-| Training and freezing candidates | `uv run factory pipeline run --case anomaly` (Temporal. The dev server and worker are started and stopped for this run), `uv run factory candidate freeze --case anomaly --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base` |
+| Data and small checks | `make fetch CASE=anomaly_demo` (network), `uv run factory data split --case anomaly_demo` (inspects the raw data, splits it and writes the manifest; needed for training), `make smoke CASE=anomaly_demo PROFILE=lite` |
+| Training and freezing candidates | `uv run factory pipeline run --case anomaly_demo` (Temporal. The dev server and worker are started and stopped for this run), `uv run factory candidate freeze --case anomaly_demo --model baseline --request-id req-anomaly-1 --reservation-id res-anomaly-base` |
 | Trying one candidate (no permit needed) | `uv run factory serve --candidate <digest> --port 8101` (in another terminal. `<digest>` is the `sha256:…` in the output of freeze. Stop with Ctrl-C) |
 
 Detailed steps for the first 30 minutes and the expected output are in [First use](docs/en/user/guides/getting-started.md). `make check` (the fast check used by MLOps Factory developers) is not required for users.
@@ -318,19 +318,20 @@ Switch with `CASE=<id>`. `factory fetch` fetches all cases by default (`--case a
 
 | ID | Subject | Data | Baseline → comparison | Primary metric |
 |---|---|---|---|---|
-| `anomaly` | Extracting equipment anomaly candidates | UCI AI4I 2020 (artificial) | Robust distance score → IsolationForest | Average Precision |
-| `fraud` | Detecting transactions that need review | Our own synthetic transactions (regenerable) | Amount rule → LogReg / HistGB · XGBoost · LightGBM | Average Precision |
-| `forecast` | Demand for the next hour | UCI Bike Sharing | Same time the previous week → HistGB regression · LightGBM · XGBoost | MAE |
-| `recommendation` | Items in the next shopping basket | UCI Online Retail | Popularity order → item-item cosine / SVD | Recall@10 |
-| `vision` | 10-class classification of clothing images | Fashion-MNIST | Linear classifier → small CNN | macro-F1 |
-| `nlp` | Spam detection for English SMS | UCI SMS Spam | TF-IDF + LogReg → MiniLM embeddings + LogReg | Average Precision |
+| `anomaly_demo` | Extracting equipment anomaly candidates | UCI AI4I 2020 (artificial) | Robust distance score → IsolationForest | Average Precision |
+| `fraud_demo` | Detecting transactions that need review | Our own synthetic transactions (regenerable) | Amount rule → LogReg / HistGB · XGBoost · LightGBM | Average Precision |
+| `forecast_demo` | Demand for the next hour | UCI Bike Sharing | Same time the previous week → HistGB regression · LightGBM · XGBoost | MAE |
+| `recommendation_demo` | Items in the next shopping basket | UCI Online Retail | Popularity order → item-item cosine / SVD | Recall@10 |
+| `vision_demo` | 10-class classification of clothing images | Fashion-MNIST | Linear classifier → small CNN | macro-F1 |
+| `nlp_demo` | Spam detection for English SMS | UCI SMS Spam | TF-IDF + LogReg → MiniLM embeddings + LogReg | Average Precision |
 
 > The fraud detection data is our own synthetic data. Even if it can learn the artificial rules, that is not called performance on real financial fraud.
-> XGBoost and LightGBM candidates exist only for `fraud` and `forecast`. Acceptance evaluation has not been run yet.
+> XGBoost and LightGBM candidates exist only for `fraud_demo` and `forecast_demo`. Acceptance evaluation has not been run yet.
 > `make smoke` only confirms the end-to-end shape on a small synthetic fixture. It is not evidence of performance ([Samples](docs/en/user/guides/samples.md)).
+> The old names (`anomaly`, `fraud`, `forecast`, `recommendation`, `vision`, `nlp`) are refused as input, with a message that names the new ID. Past records under an old name appear under the new case. Candidates and holdouts frozen under an old name cannot be used with the new ID; freeze them again (re-freezing a holdout is an operation of a person; [per-case guides](docs/en/user/guides/cases/README.md)). A verification mark (○) based on a record from before the rename is a run under the old name, not a re-run under the new ID.
 
 **Per-case guides** (steps for going through build → training and evaluation → running → stopping → deleting with Claude Code):
-[Common](docs/en/user/guides/cases/README.md)　|　[anomaly](docs/en/user/guides/cases/anomaly.md)　|　[fraud](docs/en/user/guides/cases/fraud.md)　|　[forecast](docs/en/user/guides/cases/forecast.md)　|　[recommendation](docs/en/user/guides/cases/recommendation.md)　|　[vision](docs/en/user/guides/cases/vision.md)　|　[nlp](docs/en/user/guides/cases/nlp.md)
+[Common](docs/en/user/guides/cases/README.md)　|　[anomaly_demo](docs/en/user/guides/cases/anomaly.md)　|　[fraud_demo](docs/en/user/guides/cases/fraud.md)　|　[forecast_demo](docs/en/user/guides/cases/forecast.md)　|　[recommendation_demo](docs/en/user/guides/cases/recommendation.md)　|　[vision_demo](docs/en/user/guides/cases/vision.md)　|　[nlp_demo](docs/en/user/guides/cases/nlp.md)
 
 **Guides for M7 operations**: [Management console](docs/en/user/guides/console.md)　|　[Tuning (Optuna)](docs/en/user/guides/tuning.md)　|　[Operating Temporal](docs/en/user/runbooks/temporal.md)
 
@@ -343,7 +344,7 @@ Claude Code is the main entry point. It can be used in the following 2 ways.
 | Way of use | What it does | Scope |
 |---|---|---|
 | **Dialogue session** | Start `claude` in this directory and ask for steps in natural language. Claude Code runs commands and reports exit codes and summaries | All 6 cases |
-| **Experiment loop** | `uv run factory experiment run <case> --proposer claude`. Claude proposes only hypotheses (parameters to adjust and expectations), and the Factory does the training, the comparison on dev and the stop decision | `anomaly`, `forecast` only |
+| **Experiment loop** | `uv run factory experiment run <case> --proposer claude`. Claude proposes only hypotheses (parameters to adjust and expectations), and the Factory does the training, the comparison on dev and the stop decision | `anomaly_demo`, `forecast_demo` only |
 
 **Deployment permission (permit) and decisions on evaluation thresholds are made by people.** Claude Code cannot approve a permit on anyone's behalf, and its self-approval is refused. However, even when the policy requires a human role, the console does not authenticate the caller, so any process on the same Mac (including an agent's `curl`) can, as the resolved actor, stop, release, cancel, and hold or reject a review (an accepted limitation). Request templates and the steps for each case are in the [per-case guides](docs/en/user/guides/cases/README.md) (for developers: D-3 of ADR-0073).
 
@@ -449,7 +450,7 @@ Operating Temporal (it stopped, the worker died, recovery) is in the [Temporal o
 
 | Purpose | Command | Verification |
 |---|---|---|
-| Run tuning (`anomaly` or `forecast`) | `uv run factory tune run <case> --request <id>` | ○ `anomaly` run on a fixture (C23, C24). `forecast` and real data not run. `fraud` exits with 64 (C27) |
+| Run tuning (`anomaly_demo` or `forecast_demo`) | `uv run factory tune run <case> --request <id>` | ○ `anomaly_demo` run on a fixture (C23, C24). `forecast_demo` and real data not run. `fraud_demo` exits with 64 (C27) |
 | Tuning status and records | `uv run factory tune status --request <id>` · `… records --request <id>` | ◎ `tests/integration/test_n02_tuning_loop.py` (for developers) |
 | Tuning report (check reproduction with `--reproduce`) | `uv run factory tune report --request <id> [--reproduce]` | ◎ Check of the function `report_command`. There is no record of a run that exits with 0 through the CLI. Exit 2 was confirmed hands-on (○ C26) (for developers: `tests/integration/test_n03_tuning_evidence.py`, [record of the hands-on check](docs/dev/report/m7-usage-check.md) C26) |
 
@@ -488,7 +489,7 @@ Examples of subcommands by purpose.
 
 ```bash
 uv run factory bench load --help                 # 負荷・再現性の測定
-uv run factory release status --case anomaly     # Blue-Green の状態
+uv run factory release status --case anomaly_demo     # Blue-Green の状態
 uv run factory batch status <job_key>            # バッチ job の状態（行の値は出ない）
 ```
 
@@ -542,8 +543,8 @@ The diagram is simplified. `make demo` waits without deploying when there is no 
 There is also a tool that, for each case, goes through "setup → doctor → fetch → check → demo → acceptance" in order while recording in the ledger. It stops as `waiting_human` where human approval is needed and resumes from where it left off after approval. The acceptance evaluation step runs only when the environment variable `FACTORY_OPERATOR_TOKEN` holds a human operator token, and inside an agent's session it stops at `waiting_human` ([operations](docs/en/user/runbooks/operations.md#resume)). Do not let Claude Code pass `--candidate` or `--request-id` (acceptance evaluation is run by a person).
 
 ```bash
-uv run factory report case --case anomaly --profile lite
-uv run factory report case --case anomaly --status
+uv run factory report case --case anomaly_demo --profile lite
+uv run factory report case --case anomaly_demo --status
 ```
 
 The steps for the checks people do are in [acceptance-walkthrough](docs/en/user/runbooks/acceptance-walkthrough.md), and the operations procedures are in [operations](docs/en/user/runbooks/operations.md).

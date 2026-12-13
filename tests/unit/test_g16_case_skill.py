@@ -35,7 +35,15 @@ ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / ".claude/skills/factory-case/SKILL.md"
 GUIDES = ROOT / "docs/user/guides/cases"
 MAKEFILE = ROOT / "Makefile"
-CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+CASES = (
+    "anomaly",
+    "fraud",
+    "forecast",
+    "recommendation",
+    "vision",
+    "nlp",
+)  # the guides' short names (file names)
+DEMO_IDS = tuple(f"{c}_demo" for c in CASES)  # the ids the skill passes to the CLI (V16-V18)
 OPTIONAL_FRONT_MATTER = {"allowed-tools", "argument-hint", "license", "disable-model-invocation"}
 
 # Operations that a person does. A command path (the words after `uv run factory`) that starts with one of these,
@@ -244,8 +252,9 @@ def steps(body: str) -> list[str]:
 
 
 def model_table(body: str) -> dict[str, tuple[str, str]]:
+    """The skill's model table, keyed by the guide's short case name (the skill's rows carry the `<case>_demo` id, V18)."""
     rows = re.findall(r"^\| (\w+) \| ([\w-]+) \| ([\w-]+) \|$", body, flags=re.MULTILINE)
-    return {case: (base, cand) for case, base, cand in rows if case in CASES}
+    return {c.removesuffix("_demo"): (base, cand) for c, base, cand in rows if c in DEMO_IDS}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -394,7 +403,7 @@ def generic_ids(command: str) -> str:
 def expected_steps(body: str, case: str) -> list[str]:
     base, cand = model_table(body)[case]
     return [
-        generic_ids(s.replace("<case>", case).replace("<base>", base).replace("<cand>", cand))
+        generic_ids(s.replace("<case>", f"{case}_demo").replace("<base>", base).replace("<cand>", cand))
         for s in steps(body)
     ]
 
@@ -669,10 +678,11 @@ def test_skill_states_the_prohibitions_the_injection_rule_and_the_reporting_rule
     assert required_statement_problems(body) == []
 
 
-def test_skill_names_no_demo_case_ids(skill_text: str) -> None:
-    assert "_demo" not in skill_text
+def test_skill_names_the_demo_case_ids(skill_text: str) -> None:
     _, body = split_front_matter(skill_text)
-    assert set(model_table(body)) == set(CASES)
+    assert all(case_id in skill_text for case_id in DEMO_IDS)
+    rows = re.findall(r"^\| (\w+) \| [\w-]+ \| [\w-]+ \|$", body, flags=re.MULTILINE)
+    assert {c for c in rows if c in DEMO_IDS} == set(DEMO_IDS)
 
 
 def test_the_real_skill_has_no_problem_at_all(skill_text: str) -> None:
@@ -725,7 +735,7 @@ def test_self_check_a_wrong_model_name_is_caught(skill_text: str) -> None:
     assert any(
         "differ from the guide" in p
         for p in all_problems(
-            _doctor(skill_text, "| fraud | baseline | hgb |", "| fraud | baseline | hgbx |")
+            _doctor(skill_text, "| fraud_demo | baseline | hgb |", "| fraud_demo | baseline | hgbx |")
         )
     )
 

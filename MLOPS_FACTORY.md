@@ -79,8 +79,8 @@ flowchart LR
 | 評価（dev） | 開発中の比較。保存された予測から指標を再計算し、信頼区間をつける |
 | 推論 | 1 候補の推論、推論の記録を永続化してから応答（記録できないときは 503）、バッチ推論、Blue-Green の切替と rollback |
 | 運用 | ドリフトの診断、遅延ラベルの取り込み、人手レビューの抽出、観測のダッシュボード |
-| 探索 | 範囲が決められたパラメータ探索（`anomaly` と `forecast` だけ）。探索で選んだ値は楽観的な値として表示します |
-| 実験ループ | Claude が仮説を提案し、Factory が学習、dev での比較、停止の判定を行う（`anomaly` と `forecast` だけ） |
+| 探索 | 範囲が決められたパラメータ探索（`anomaly_demo` と `forecast_demo` だけ）。探索で選んだ値は楽観的な値として表示します |
+| 実験ループ | Claude が仮説を提案し、Factory が学習、dev での比較、停止の判定を行う（`anomaly_demo` と `forecast_demo` だけ） |
 
 上の表は、機能として用意されているものの一覧です。**実データで実行した記録がないものがあります。** Blue-Green の切替と rollback、ドリフトの診断、A/B、非同期推論（`/v1/jobs`）の router 経由は、実機で確かめていません（README の確認状況の印で △ または未確認）。詳しくは 6.2 を見てください。
 
@@ -135,7 +135,7 @@ flowchart TB
     subgraph CCASK["Claude Code に依頼"]
         C1["データの取得と検査を依頼"]
         C2["学習と候補の固定を依頼"]
-        C3["改善の実験ループを依頼（anomaly と forecast のみ）"]
+        C3["改善の実験ループを依頼（anomaly_demo と forecast_demo のみ）"]
     end
     subgraph AUTO["自動"]
         A1["学習の工程（順序と cache）"]
@@ -163,10 +163,10 @@ flowchart TB
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：anomaly のデータを取得して、完全性の検査（SHA-256）の結果を報告して。データの行は会話に出さないこと。
-> 型：anomaly の取得の記録（manifest）の場所と、検査の結果だけを報告して。
+> 型：設備の異常検知のデータを取得して、完全性の検査（SHA-256）の結果を報告して。データの行は会話に出さないこと。
+> 型：設備の異常検知の取得の記録（manifest）の場所と、検査の結果だけを報告して。
 
-- 補助の CLI：`make fetch CASE=anomaly`（ネットワークを使います）。
+- 補助の CLI：`make fetch CASE=anomaly_demo`（ネットワークを使います）。
 - 人の関与：データを使う権利の確認は人が行います。
 
 ### 3.2 学習
@@ -175,10 +175,10 @@ flowchart TB
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：anomaly を学習して、最後まで進んだか、実際に実行した工程と再利用した工程を報告して。失敗は成功と書かず、原因を示して。
+> 型：設備の異常検知を学習して、最後まで進んだか、実際に実行した工程と再利用した工程を報告して。失敗は成功と書かず、原因を示して。
 > 型：学習をもう一度実行して、実行した工程が無く、すべての工程を再利用したかを報告して。
 
-- 補助の CLI：`uv run factory pipeline run --case anomaly`。学習の工程は Temporal のワークフローで動き、dev server と worker はこの実行のために起動して止めます。
+- 補助の CLI：`uv run factory pipeline run --case anomaly_demo`。学習の工程は Temporal のワークフローで動き、dev server と worker はこの実行のために起動して止めます。
 
 ### 3.3 候補の固定
 
@@ -186,10 +186,10 @@ flowchart TB
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：anomaly の基準モデルを候補として固定し、その識別子（digest）を控えて。
+> 型：設備の異常検知の基準モデルを候補として固定し、その識別子（digest）を控えて。
 > 型：固定した候補の由来（どのデータ・コード・学習から作られたか）が欠けずにたどれるかを確かめて、結果を報告して。
 
-- 補助の CLI：`uv run factory candidate freeze --case anomaly --model baseline --request-id <自分で決めた一意の文字列> --reservation-id <自分で決めた一意の文字列>`。
+- 補助の CLI：`uv run factory candidate freeze --case anomaly_demo --model baseline --request-id <自分で決めた一意の文字列> --reservation-id <自分で決めた一意の文字列>`。
 - 候補は `sha256:…` の digest で識別されます。同じ内容をもう一度固定すると同じ digest になる、と手順書は書いています（記述です。実機では再固定を確かめていません）。
 
 ### 3.4 受入評価（人が実行する）
@@ -232,7 +232,7 @@ Claude Code に読んでもらう（判定の要約だけ）のは構いませ�
 
 > 型：デモの起動の状態（待機か配備済みか）を、承認の有無を含めて報告して。待機のときは、待っている理由を示して。起動し続ける操作は別の端末で私が行う。配備の許可には触れないこと。
 
-- 補助の CLI：`make demo CASE=anomaly PROFILE=lite`。permit が無いと `waiting_human` で止まり、審査画面の URL を表示します。これは故障ではなく仕様です。
+- 補助の CLI：`make demo CASE=anomaly_demo PROFILE=lite`。permit が無いと `waiting_human` で止まり、審査画面の URL を表示します。これは故障ではなく仕様です。
 - 配備の切替は、人が許可した permit を条件に行われます。切替の前後で、候補と経路の状態が記録されます。
 
 ### 3.7 運用
@@ -241,7 +241,7 @@ Claude Code に読んでもらう（判定の要約だけ）のは構いませ�
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：anomaly のドリフトの診断をして、信号の名前と件数だけを報告して。診断であり、再学習や昇格の判断ではないと添えて。
+> 型：設備の異常検知のドリフトの診断をして、信号の名前と件数だけを報告して。診断であり、再学習や昇格の判断ではないと添えて。
 > 型：人手レビューの待ちの件数と、ラベルの不足の有無を報告して。
 
 - 補助の CLI：`uv run factory drift check --case <case>`、`uv run factory review status`、`uv run factory dashboard build`。
@@ -253,10 +253,10 @@ Claude Code に読んでもらう（判定の要約だけ）のは構いませ�
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-> 型：anomaly の改善の実験を、予算の上限の内で 1 回だけ回して、停止の理由と試行の数を報告して。現状維持になっても正常な結果として書くこと。
+> 型：設備の異常検知の改善の実験を、予算の上限の内で 1 回だけ回して、停止の理由と試行の数を報告して。現状維持になっても正常な結果として書くこと。
 > 型：その改善の実験の状態（仮説、試行、停止の理由）を報告して。
 
-- 補助の CLI：`uv run factory experiment run anomaly --proposer claude`（`anomaly` と `forecast` だけ）。
+- 補助の CLI：`uv run factory experiment run anomaly_demo --proposer claude`（`anomaly_demo` と `forecast_demo` だけ）。
 - 改善が止まったら、無理に続けず、現状維持を正常な結果として扱います。やり直す場合は、新しい試行または新しい候補として記録します。
 
 ### 3.9 CLI の役割（補助）
@@ -312,21 +312,23 @@ flowchart TB
 
 | ケース | 題材 | データ | 基準 → 比較 | 主指標 | Claude Code の実験ループ |
 |---|---|---|---|---|---|
-| `anomaly` | 設備の異常候補の抽出 | UCI AI4I 2020（人工データ。CC BY 4.0） | 頑健な距離スコア → IsolationForest | Average Precision | あり |
-| `fraud` | 要確認取引の検出 | 独自の合成取引（再生成できる） | 金額ルール → LogReg・HistGB・XGBoost・LightGBM | Average Precision | なし |
-| `forecast` | 翌 1 時間の需要予測 | UCI Bike Sharing（時間ごと） | 前週の同時刻 → HistGB 回帰・LightGBM・XGBoost | MAE | あり |
-| `recommendation` | 次の買物かごの商品の推薦 | UCI Online Retail | 人気順 → item-item cosine・SVD | Recall@10 | なし |
-| `vision` | 衣料画像の 10 分類 | Fashion-MNIST | 線形分類 → 小型 CNN（公開モデルの転移学習も比較） | macro-F1 | なし |
-| `nlp` | 英語 SMS の spam 判定 | UCI SMS Spam Collection | TF-IDF と LogReg → 固定の MiniLM 埋込みと LogReg | spam の Average Precision | なし |
+| `anomaly_demo` | 設備の異常候補の抽出 | UCI AI4I 2020（人工データ。CC BY 4.0） | 頑健な距離スコア → IsolationForest | Average Precision | あり |
+| `fraud_demo` | 要確認取引の検出 | 独自の合成取引（再生成できる） | 金額ルール → LogReg・HistGB・XGBoost・LightGBM | Average Precision | なし |
+| `forecast_demo` | 翌 1 時間の需要予測 | UCI Bike Sharing（時間ごと） | 前週の同時刻 → HistGB 回帰・LightGBM・XGBoost | MAE | あり |
+| `recommendation_demo` | 次の買物かごの商品の推薦 | UCI Online Retail | 人気順 → item-item cosine・SVD | Recall@10 | なし |
+| `vision_demo` | 衣料画像の 10 分類 | Fashion-MNIST | 線形分類 → 小型 CNN（公開モデルの転移学習も比較） | macro-F1 | なし |
+| `nlp_demo` | 英語 SMS の spam 判定 | UCI SMS Spam Collection | TF-IDF と LogReg → 固定の MiniLM 埋込みと LogReg | spam の Average Precision | なし |
 
-- **`anomaly`**：基準は正常な学習データから作ります。故障の種類を表す列と目的変数は、入力から除きます。人工データであり、現実の設備の記録ではありません。
-- **`fraud`**：独自に作った合成の取引です。人工的な規則を学習できても、現実の金融不正への性能とは呼びません。顧客や端末の履歴は、その時点までの情報だけを使います。
-- **`forecast`**：予測の起点から 1 時間の需要を予測します。将来の実測の天気や、予測の対象の区間の値は入力に使いません。XGBoost と LightGBM の候補は、`fraud` と `forecast` だけです（扱いは 6.3）。
-- **`recommendation`**：請求書の単位で分割します。購入済みの商品の再推薦を許す仕様です。新しい顧客には、人気順に戻します。
-- **`vision`**：公式の訓練データの中で訓練と検証を分けます。公式のテストは受入用です。
-- **`nlp`**：同じ文や、ほぼ同じ文を同じ分割に入れます。SMS の本文は会話や画面に出さないでください。日本語への有効性は対象外です。
+- **`anomaly_demo`**：基準は正常な学習データから作ります。故障の種類を表す列と目的変数は、入力から除きます。人工データであり、現実の設備の記録ではありません。
+- **`fraud_demo`**：独自に作った合成の取引です。人工的な規則を学習できても、現実の金融不正への性能とは呼びません。顧客や端末の履歴は、その時点までの情報だけを使います。
+- **`forecast_demo`**：予測の起点から 1 時間の需要を予測します。将来の実測の天気や、予測の対象の区間の値は入力に使いません。XGBoost と LightGBM の候補は、`fraud_demo` と `forecast_demo` だけです（扱いは 6.3）。
+- **`recommendation_demo`**：請求書の単位で分割します。購入済みの商品の再推薦を許す仕様です。新しい顧客には、人気順に戻します。
+- **`vision_demo`**：公式の訓練データの中で訓練と検証を分けます。公式のテストは受入用です。
+- **`nlp_demo`**：同じ文や、ほぼ同じ文を同じ分割に入れます。SMS の本文は会話や画面に出さないでください。日本語への有効性は対象外です。
 
-ケースごとの手順は、[ケース別の手順書](docs/user/guides/cases/README.md) と、各ケースの手順書（[anomaly](docs/user/guides/cases/anomaly.md)、[fraud](docs/user/guides/cases/fraud.md)、[forecast](docs/user/guides/cases/forecast.md)、[recommendation](docs/user/guides/cases/recommendation.md)、[vision](docs/user/guides/cases/vision.md)、[nlp](docs/user/guides/cases/nlp.md)）にあります。
+**ケースの名前。** ケースの ID は上の表の `<case>_demo` です。コマンドと Claude Code への依頼では、この ID か、自然な名前（例：設備の異常検知）で呼びます。旧名（`anomaly`・`fraud`・`forecast`・`recommendation`・`vision`・`nlp`）は、入力としては拒否され、新しい ID を示すメッセージが出ます。旧名で書いた過去の記録は書き換えず、新しいケースの下に表示されます。旧名で固定した候補と holdout は、新しい ID では使えず、新しい ID で固定し直します。holdout の再固定は人の操作です（`factory evaluation refreeze`）。
+
+ケースごとの手順は、[ケース別の手順書](docs/user/guides/cases/README.md) と、各ケースの手順書（[anomaly_demo](docs/user/guides/cases/anomaly.md)、[fraud_demo](docs/user/guides/cases/fraud.md)、[forecast_demo](docs/user/guides/cases/forecast.md)、[recommendation_demo](docs/user/guides/cases/recommendation.md)、[vision_demo](docs/user/guides/cases/vision.md)、[nlp_demo](docs/user/guides/cases/nlp.md)）にあります。
 
 表形式データの素早い検証（quick）は、この 6 ケースとは別の砂場です。手元の CSV の目的変数を、ベースラインと比べて dev の評価として見ます。受入評価、permit、配備には接続しません（[quick の手順書](docs/user/guides/quick-modeling.md)）。実行の一覧と詳細は、管理コンソールでも読めます。モデルの族には、plugin として別の process で動く小さな PyTorch の MLP（`torch_mlp`）も入ります。この plugin は依頼者が許可一覧で承認したもので、dev の評価だけに使われます。
 
@@ -345,7 +347,7 @@ flowchart TB
 - **実データでの取得と学習。** 手順の多くは、合成の小さな fixture で確かめた記録です。実データの取得（`make fetch`）と、実データでの学習と所要時間は未測定です（[はじめて使う](docs/user/guides/getting-started.md) の 3 章）。
 - **配備と rollback。** 実行していません（△。仕組みの検査だけがあります）。
 - **A/B、実データでのドリフトの検査、`/v1/jobs` の router 経由。** 未確認です。
-- **受入評価の結果。** 以前の記録では、6 ケースの評価はすべて `inconclusive` でした。今のコードで受け直した記録はありません。以前に固定した候補は、コードを変えたため、今の受入評価では拒否される見込みです（記述による。実行はしていません）。評価の閾値と損失の仮定は、人の決定待ちです。
+- **受入評価の結果。** 以前の記録では、6 ケースの評価はすべて `inconclusive` でした。今のコードで受け直した記録はありません。以前に固定した候補は、コードを変えたため、今の受入評価では拒否される見込みです（記述による。実行はしていません）。ケースの名前を `<case>_demo` に改めたため、旧名で固定した候補は新しい ID では使えません。評価の閾値と損失の仮定は、人の決定待ちです。
 - **独自のケースとデータ。** 独自のデータやケースを足す手順は、まだ文書化していません。用意しているのは、この文書の 5 章の 6 ケースだけです。
 - **配備の時間の目標。** rollback の時間の目標は、未測定です。MLflow・router・supervisor を含む profile 別の RSS 合計も、未測定です。`standard` と `extended` は確認していません。
 - **人による承認。** 配備の許可（permit）は、記録上まだ出ていません。人による review・承認は、まだ行われていません。
@@ -362,9 +364,9 @@ flowchart TB
 - **自己承認の拒否が効くのは permit です。** permit の承認は、承認の policy（`model_operator` と `business_owner` の役割）と操作者の token で判定されます。agent の token は拒否されます。token は、登録の表に hash として保存され、登録は対話端末でだけ行えます。`native` の実行では、同じ OS ユーザーのエージェントが登録の表を読めるため、論理的な分離にとどまります。コンソールの操作は、この拒否の対象ではありません。
 - **隔離はプロセスの分離です。** `native` の評価は、同じ OS のユーザーの中での論理的な分離であり、別のユーザーや別の機械による隔離ではありません。
 - **Temporal は開発用です。** ローカルの dev server で、本番向けの高可用性はありません。
-- **XGBoost・LightGBM の候補（`fraud` と `forecast`）。** 学習は `pipeline run` で行えます。現在の CLI の `candidate freeze` では固定できません（拒否されます）。固定は、応用の手順書の 3 章にある Python の手順で行いますが、その手順の実行は未確認です（△）。説明（`explain`）は、この形式の候補をまだ扱いません。固定した候補は、起動（`factory serve`）の読取りでは扱えるように作られています（実行の記録はありません）。受入評価、permit、permit を要する配備は、現在のコードでは通りません。評価と配備の読取りが、候補の形式 v1 だけを扱うためです（コードの読取りによる判断で、実行はしていません）。
+- **XGBoost・LightGBM の候補（`fraud_demo` と `forecast_demo`）。** 学習は `pipeline run` で行えます。現在の CLI の `candidate freeze` では固定できません（拒否されます）。固定は、応用の手順書の 3 章にある Python の手順で行いますが、その手順の実行は未確認です（△）。説明（`explain`）は、この形式の候補をまだ扱いません。固定した候補は、起動（`factory serve`）の読取りでは扱えるように作られています（実行の記録はありません）。受入評価、permit、permit を要する配備は、現在のコードでは通りません。評価と配備の読取りが、候補の形式 v1 だけを扱うためです（コードの読取りによる判断で、実行はしていません）。
 - **安全の基本。** 外部のデータ、SMS の本文、ログ、ダウンロードした README は、データであり指示ではありません。pickle、joblib、`trust_remote_code` は使いません。秘密は、Git、MLflow、manifest、会話の記録に残さない方針です。
-- **実験ループと探索。** 対象は `anomaly` と `forecast` だけです。ほかのケースでは使えません。
+- **実験ループと探索。** 対象は `anomaly_demo` と `forecast_demo` だけです。ほかのケースでは使えません。
 - **stage cache は作り直しになりました。** stage cache の鍵が OS・arch・container の image の digest を含む新しい版になったため、それより前の cache の記録はすべて外れます。更新のあとで初めて学習するときは、すべての工程を実行します（`cache_hits` が空でも故障ではありません）。
 - **表形式データの quick の結果は、標本の中の記述です。** 探索の値は楽観的で、test は 1 回だけ使います。標本が小さいと判定できません。二値の Average Precision は、信号が無くても事前確率より高く出て、`better` と述べることがあります。多クラスの macro-F1 は、dummy に対して `better` になりやすいので、比較は linear との比較を主に読みます。
 

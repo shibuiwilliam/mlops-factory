@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/16-serving-backends.md sha256:7ffb2b3e3bca89db642005b87e2153c1684b3ff10dadebf8178f5d38e24ac26b -->
+<!-- translation-of: docs/design/16-serving-backends.md sha256:0a12be14bbe6d3dffb5688beed58ec07543c999d35a57ad88e37e56df102ad2d -->
 > English translation of [docs/design/16-serving-backends.md](../../design/16-serving-backends.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Inference backends per model family and asynchronous inference
@@ -36,5 +36,5 @@ The results of the three paths agree for the same input (this is checked). No se
 
 ## 5 Implementation status (2026-11-22)
 
-- Implemented: the `InferenceBackend` contract, the backend kinds (`sklearn`, `xgboost`, `lightgbm`, `numpy`, `torch`, optional `onnxruntime`, `legacy`), recording and matching of `inference_backend` in `candidate.v2` (refused if they differ), dependency group `tabular` (native storage), the fraud and forecast booster candidates, `/v1/jobs` (only on a serving worker with `--jobs on`), and the batch workflow.
+- Implemented: the `InferenceBackend` contract, the backend kinds (`sklearn`, `xgboost`, `lightgbm`, `numpy`, `torch`, optional `onnxruntime`, `legacy`), recording and matching of `inference_backend` in `candidate.v2` (refused if they differ), dependency group `tabular` (native storage), the fraud_demo and forecast_demo booster candidates, `/v1/jobs` (only on a serving worker with `--jobs on`), and the batch workflow.
 - Not implemented and limits: the CLI `factory candidate freeze --model xgboost|lightgbm` does not pass the workflow provenance and so is refused with `provenance_missing` (booster candidates can be frozen as `candidate.v2` only through the Python API). Serving frameworks are not adopted (not measured; a design decision). TF-IDF + LogReg was not measured and so remains `legacy`. ONNX is not the default (optional). The ONNX conversion tests have not been run in the lock environment. Agreement on x86_64 (Intel Mac) and across machine models is unverified. Boosters run only in a process that has not imported torch (training after the import crashes; [m7-spike](../../dev/report/m7-spike.md) S2-33).

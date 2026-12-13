@@ -1,4 +1,4 @@
-# パラメータ探索の手順書（Optuna。anomaly と forecast）
+# パラメータ探索の手順書（Optuna。anomaly_demo と forecast_demo）
 
 改善要求に対して、パラメータの値を範囲の中から探す手順です。探索には Optuna を使います。**探索の結果は候補ではありません。** 探索で選んだ値は、dev の評価では楽観的になります。効果の判断は、人が閾値を決めた後の受入評価でだけ行います。
 
@@ -8,7 +8,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 対象のケース | **`anomaly` と `forecast` だけ**。他のケースに実行すると、`case_not_supported`（終了 64）で拒否されます（◎ 試験で確認）（開発者向け：`tests/integration/test_n02_tuning_loop.py`） |
+| 対象のケース | **`anomaly_demo` と `forecast_demo` だけ**。他のケースに実行すると、`case_not_supported`（終了 64）で拒否されます（◎ 試験で確認）（開発者向け：`tests/integration/test_n02_tuning_loop.py`） |
 | 探す範囲 | 各ケースの実験の契約（`contracts/cases/<case>/`）で許された範囲だけ。人が決める値（アラート率の上限、損失の仮定、`ham_fpr_cap` など）、禁止された列、目的変数、ラベル、ID は探せません |
 | 目的の値 | dev の検証分割での主指標（評価器が再計算した値）。**受入データ（holdout）は使いません** |
 | 試行の上限 | 1 つの改善要求あたり、profile ごとの上限：`lite` 3、`standard` 8、`extended` 12。上限は探索のために変えません |
@@ -19,11 +19,11 @@
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly の探索を、決定的な提案者で、試行の上限を小さくして回して。終わったら、成功したかと、現職を維持したか採用があったかを報告して。」
+型：「設備の異常検知の探索を、決定的な提案者で、試行の上限を小さくして回して。終わったら、成功したかと、現職を維持したか採用があったかを報告して。」
 
 ```bash
-uv run factory tune run anomaly --request req-anomaly-tune-1
-uv run factory tune run forecast --request req-forecast-tune-1 --profile lite --trials-per-range 3
+uv run factory tune run anomaly_demo --request req-anomaly-tune-1
+uv run factory tune run forecast_demo --request req-forecast-tune-1 --profile lite --trials-per-range 3
 ```
 
 主なオプション（`--help` で全部確認できます）：
@@ -44,7 +44,7 @@ uv run factory tune run forecast --request req-forecast-tune-1 --profile lite --
 
 動作の確認だけなら `--max-trials 1 --trials-per-range 1` で短く回せます（fixture で exit 0、約 29 秒）。ただし、この設定では記録上、完了した試行が 0 件だったため、**再現の検査（`--reproduce`）は必ず終了 2 になりました**。再現の検査が要るときは、試行を増やしてください（3 章）。
 
-確認：◎ 対象外のケース（`tune run fraud`）が終了 64 で拒否される（`test_n02_tuning_loop.py`）。○ fixture project で `factory tune run anomaly` を実行（exit 0。記録 C23・C24）。△ `factory tune run forecast` を CLI で実行した記録は無い。△ `--proposer claude` の実行（M7 では Claude を呼んでいない）。
+確認：◎ 対象外のケース（`tune run fraud_demo`）が終了 64 で拒否される（`test_n02_tuning_loop.py`）。○ fixture project で `factory tune run anomaly_demo` を実行（exit 0。記録 C23・C24）。△ `factory tune run forecast_demo` を CLI で実行した記録は無い。△ `--proposer claude` の実行（M7 では Claude を呼んでいない）。
 
 ## 3. 状態と記録を見る
 
@@ -100,7 +100,7 @@ uv run factory tune report --request req-anomaly-tune-1 --reproduce
 
 ## 5. 限界
 
-- 対象は `anomaly` と `forecast` だけです。他のケースの探索は実装していません。
+- 対象は `anomaly_demo` と `forecast_demo` だけです。他のケースの探索は実装していません。
 - 並列の試行は実装していません（並列での再現は主張しません）。
 - lite の試行上限（3）では、探索の効果は限られます。上限を上げるかは人が決めます。
 - 探索で選んだ dev の値は楽観的です。受入評価の結果が出るまで、効果は判断できません。
@@ -119,9 +119,9 @@ uv run factory tune report --request req-anomaly-tune-1 --reproduce
 
 | 手順 | 印 | 根拠 |
 |---|---|---|
-| `tune run anomaly`（決定的な提案者） | ○ | fixture project で実行（exit 0。約 29 秒と約 51 秒。記録 C23・C24）。実データでは未確認（△） |
-| `tune run forecast`（決定的な提案者） | △ | CLI で実行した記録は無い。同じ実験 loop を `test_n02_tuning_loop.py` が実行（M7 の evidence N02 pass） |
-| `tune run fraud` などの拒否（終了 64） | ○ | fixture で実行し、`case_not_supported` で終了 64（記録 C27）。`test_n02_tuning_loop.py` も同じ拒否を確認（◎） |
+| `tune run anomaly_demo`（決定的な提案者） | ○ | fixture project で実行（exit 0。約 29 秒と約 51 秒。記録 C23・C24）。実データでは未確認（△） |
+| `tune run forecast_demo`（決定的な提案者） | △ | CLI で実行した記録は無い。同じ実験 loop を `test_n02_tuning_loop.py` が実行（M7 の evidence N02 pass） |
+| `tune run fraud_demo` などの拒否（終了 64） | ○ | fixture で実行し、`case_not_supported` で終了 64（記録 C27）。`test_n02_tuning_loop.py` も同じ拒否を確認（◎） |
 | `tune report --reproduce`（一致・不一致・再現できない） | ◎ | `test_n03_tuning_evidence.py`、Q05 の実測（関数の呼出しで終了 0・1・2 を確認。CLI の終了 0 の実機記録は無い） |
 | `tune report --reproduce`（完了した試行が 0 件。`--max-trials 1`） → 終了 2 | ○ | fixture で実行（記録 C26）。必ず終了 2 になる |
 | `tune report`（JSON の報告） | ○ | fixture で実行（記録 C25）。「探索で選んだ値であり楽観的」と表示されることを確認 |

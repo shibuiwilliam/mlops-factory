@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/03-stack.md sha256:170134e55cb7b25653c3b767a980a27f694b67aeb447bc4eb701dd5463bbb35c -->
+<!-- translation-of: docs/design/03-stack.md sha256:9ea64a0c6a398bec649cde5372d0775dd1a244ea2b405faeefe35b38c5aa2514 -->
 > English translation of [docs/design/03-stack.md](../../design/03-stack.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Adopted stack
@@ -51,8 +51,8 @@ The table and diagram above are the **current** stack after M7. In M7 ([m7.md](.
 | Responsibility | After the M7 change | Scope and limits | Details |
 |---|---|---|---|
 | Pipeline definition and execution | Temporal workflow (`CasePipelineWorkflow`) and stage activities. Re-run decisions use the stage cache. DVC retired (J04, after the equivalence check) | `factory pipeline run` handles one case at a time. `pipeline status` and `cancel` were not built (use `factory temporal workflow status｜cancel`) | [15](15-orchestration-and-tuning.md), ADR-0068 |
-| Parameter search | Optuna (inside the ranges of `TUNABLES`, only on the dev validation split) | anomaly and forecast only. No parallel trials and no pruner | [15](15-orchestration-and-tuning.md), ADR-0069 |
-| Tabular ML | + dependency group `tabular` (XGBoost, LightGBM; native format, no pickle) | Candidates added for fraud and forecast. dev evaluation only; acceptance evaluation has not been run | [16](16-serving-backends.md), ADR-0070 |
+| Parameter search | Optuna (inside the ranges of `TUNABLES`, only on the dev validation split) | anomaly_demo and forecast_demo only. No parallel trials and no pruner | [15](15-orchestration-and-tuning.md), ADR-0069 |
+| Tabular ML | + dependency group `tabular` (XGBoost, LightGBM; native format, no pickle) | Candidates added for fraud_demo and forecast_demo. dev evaluation only; acceptance evaluation has not been run | [16](16-serving-backends.md), ADR-0070 |
 | Inference | `InferenceBackend` is measured and chosen per model family, and the candidate records it in `candidate.v2`. An asynchronous job API (`/v1/jobs`) was added. M5 candidates are `legacy` | No serving framework was adopted (a design decision; not measured). The default is native (the default was not changed even where ONNX is faster for a family) | [16](16-serving-backends.md), ADR-0070 |
 | Browser entry point | + management console (TypeScript in `console/`, FastAPI backend on `127.0.0.1:8300`) | Read-only screens and operations that go through the existing policy. Review operations are hold and reject only (correction and approval not implemented) | [17](17-management-console.md), ADR-0071 |
 

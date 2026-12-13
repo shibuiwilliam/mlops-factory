@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/05-contracts-evidence.md sha256:247f52ed08bff302b4723e643710f328e719df0a9fd8cdfea56d8044b7b5d628 -->
+<!-- translation-of: docs/design/05-contracts-evidence.md sha256:a65729a948450430d2ec257ea68ec5c56af3ed49e18ba30ef8015a8a36bba1f5 -->
 > English translation of [docs/design/05-contracts-evidence.md](../../design/05-contracts-evidence.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Contracts, evidence and lineage
@@ -24,7 +24,7 @@ The candidate is frozen first, the evaluation report references the candidate di
 
 References to contracts, candidates, evaluations and releases are attached to OpenLineage Job/Run/Dataset as extension facets. The model provenance in MLflow alone is not treated as giving the complete lineage. It is checked that both `prediction → release → candidate → run → split → raw data` and `feedback → review → 新しいsnapshot → 次のrun` can be traced in both directions. [OpenLineage object model](https://openlineage.io/docs/spec/object-model/)
 
-**Contract versions added in M7 (implemented, C03)**: a new version `candidate.v2` was added to `CandidateManifest` (the inference backend record `inference_backend`, and the pipeline provenance = workflow id, stage cache key, code digest; it has no `dvc_lock`). Experiment contract v2, `pipeline.spec.v1` and `trial.v2` were also added as versions. The v1 documents, schemas and digests were not changed, and candidates frozen in M5 can still be validated as v1. Only the fraud and forecast booster candidates are `candidate.v2` with provenance; the others remain `candidate.v1` ([m7-results](../../dev/report/m7-results.md) chapter 4).
+**Contract versions added in M7 (implemented, C03)**: a new version `candidate.v2` was added to `CandidateManifest` (the inference backend record `inference_backend`, and the pipeline provenance = workflow id, stage cache key, code digest; it has no `dvc_lock`). Experiment contract v2, `pipeline.spec.v1` and `trial.v2` were also added as versions. The v1 documents, schemas and digests were not changed, and candidates frozen in M5 can still be validated as v1. Only the fraud_demo and forecast_demo booster candidates are `candidate.v2` with provenance; the others remain `candidate.v1` ([m7-results](../../dev/report/m7-results.md) chapter 4).
 
 **Versions added in M17 (implemented in V08 and V09, `tasks/V08.yaml`, `tasks/V09.yaml`)**:
 

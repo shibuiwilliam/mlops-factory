@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/14-threat-model.md sha256:b93501a42db3bfe149baa80cd328f501b6b91080a9e327a5cbb8a6e2e0d73136 -->
+<!-- translation-of: docs/design/14-threat-model.md sha256:2c414402b26d8cacdd4e8c5d2f5f30d70e638d649a982a956ae9024ecc6be39e -->
 > English translation of [docs/design/14-threat-model.md](../../design/14-threat-model.md). The Japanese original is canonical; if they differ, the original is right.
 
 # 14 Threat model (Q02)
@@ -66,7 +66,7 @@ Only configured, not independently demonstrated: the contents of the seccomp pro
 - The host administrator, the Docker daemon, and vulnerabilities in Docker Desktop's virtualization (VM escape) remain trusted principals.
 - isolated isolates **the candidate's code**. The agent (Claude Code in the development loop) itself runs natively on the host. Whether the agent can reach the evaluation area and management tokens depends on the native profile's logical separation (hooks, path rules, controller checks).
 - A candidate's output passes as long as it respects the schema and size. Low-bandwidth information transfer through numeric output (a covert channel) is not stopped. The volume is limited by the number of acceptance queries (one evaluation per candidate, two candidates per request, ten candidates cumulative on the same holdout).
-- The isolated evaluation is not an `EvaluationReport` and does not become current evidence (`evidence=False`). Running the formal acceptance evaluation in a container requires changing `evaluation/acceptance.py`, which is outside the scope of this task (ADR-0062). Only anomaly is covered.
+- The isolated evaluation is not an `EvaluationReport` and does not become current evidence (`evidence=False`). Running the formal acceptance evaluation in a container requires changing `evaluation/acceptance.py`, which is outside the scope of this task (ADR-0062). Only anomaly_demo is covered.
 - No vulnerability database for dependencies is consulted (it requires network). `pip-audit` is for online use during development. Because `uv.lock` resolves only for macOS, Linux wheels rely on version pinning and recording the sha256 on first use.
 - Deleting a file does not overwrite storage blocks (APFS, SSD). Copies outside `.factory/`, such as Time Machine, are not reached. The DB erases content with secure_delete and VACUUM, but the host OS's swap and snapshots are a separate matter.
 - Idempotency records (`prediction_requests`) are deleted after the same period (30 days), so resending the same key after that period results in a new inference. Rows where only the binding of `feedback_inputs` remains (bindings without a label) are not subject to expiry deletion in this task.

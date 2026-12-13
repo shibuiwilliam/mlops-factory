@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/runbooks/human-review.md sha256:b2c4c5e21d19cb5107bc73cdcc66099c534dde86cbcd79cc420403498df9f314 -->
+<!-- translation-of: docs/user/runbooks/human-review.md sha256:da462290e695f3a8566fe8e771f658724a4f45709fa7eccbe4a093688883a331 -->
 > English translation of [docs/user/runbooks/human-review.md](../../../user/runbooks/human-review.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Runbook: processing human review (F02) on the screen
@@ -12,7 +12,7 @@ Scope: the procedure in which a reviewer (`reviewer`) processes at least one ite
 - A token has been issued for each person in charge (`factory permit actor-add`, role `reviewer`. The token is shown only once, when it is created). The token is entered in the form field on the screen every time. No cookies are used.
 - Start the operations API on loopback: `uv run factory permit serve` (127.0.0.1 only). Open `http://127.0.0.1:8200/labeling` in a browser.
 - With `uv run factory review <コマンド>` you can request, check the state of, estimate, export and check the audit of the queue (`uv run factory review --help`).
-- Review requests are issued by the operations loop (L02) or by a human with the CLI (for example `factory review request --case nlp --kind random_audit --ids ids.txt --reason label_shortage --requested-by <自分のid>`. `ids.txt` has one inference ID per line).
+- Review requests are issued by the operations loop (L02) or by a human with the CLI (for example `factory review request --case nlp_demo --kind random_audit --ids ids.txt --reason label_shortage --requested-by <自分のid>`. `ids.txt` has one inference ID per line).
 - The input is shown on the screen only for inferences that F01 tied to a replay row, where re-reading the row gives a matching keyed digest, and that are within the retention period (30 days). Anything else is shown as "not retained / cannot be verified", and no label can be given.
 
 ## Procedure (one item)
@@ -37,12 +37,12 @@ Scope: the procedure in which a reviewer (`reviewer`) processes at least one ite
 
 | case | What the input shows | How to enter the label |
 |---|---|---|
-| anomaly | Machine readings (type, temperature, rotational speed, torque, tool wear) | failure (1) / no failure (0) |
-| fraud | The transaction (time, amount, customer, terminal) and the history of the customer and terminal known at that time | fraud (1) / legitimate (0) |
-| forecast | The target time, the calendar, the recent hourly history | The actual number of rentals in that hour (an integer) |
-| recommendation | Customer, country, point in time, purchase history | The product codes actually bought (separated by commas or line breaks) |
-| vision | A 28x28 image (shown enlarged) | Choose from 10 classes |
-| nlp | SMS body | spam / ham |
+| anomaly_demo | Machine readings (type, temperature, rotational speed, torque, tool wear) | failure (1) / no failure (0) |
+| fraud_demo | The transaction (time, amount, customer, terminal) and the history of the customer and terminal known at that time | fraud (1) / legitimate (0) |
+| forecast_demo | The target time, the calendar, the recent hourly history | The actual number of rentals in that hour (an integer) |
+| recommendation_demo | Customer, country, point in time, purchase history | The product codes actually bought (separated by commas or line breaks) |
+| vision_demo | A 28x28 image (shown enlarged) | Choose from 10 classes |
+| nlp_demo | SMS body | spam / ham |
 
 ## Estimation and export
 

@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/runbooks/isolated-profile.md sha256:bd19101328493fd2aa82e7df611b7e19f7d1d98972edda3e0950f1b2190e817b -->
+<!-- translation-of: docs/user/runbooks/isolated-profile.md sha256:a784cc8146761829064f7be90543b54a38f284b5404d2d6fef51f280b41fc579 -->
 > English translation of [docs/user/runbooks/isolated-profile.md](../../../user/runbooks/isolated-profile.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Operating the isolated profile (isolated) (Q02)
@@ -8,7 +8,7 @@ Runs the candidate's code in a container of Docker Desktop (a Linux VM). The des
 ## Prerequisites
 
 - Docker Desktop is running (`docker version` returns a Server). The operator manages the VM. Neither the Docker socket nor `DOCKER_HOST` is given to the candidate or the agent.
-- Only anomaly is in scope. Other cases are refused with `case_not_supported`.
+- Only anomaly_demo is in scope. Other cases are refused with `case_not_supported`.
 - This check has the `isolated` marker and runs only when `-m isolated` is given (it is not part of the usual full run. It is not part of `make check` either).
 
 ## Image names, versions, creation and deletion

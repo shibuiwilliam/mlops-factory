@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/18-quick-modeling.md sha256:a9726ff81a692dc2a8075f6da8ee60c9f192ffed66e80610212c4803fa4dc30f -->
+<!-- translation-of: docs/design/18-quick-modeling.md sha256:d9119545213def37ca8944b99bb5967bdbe03963981c6eab85b9a8890b5398fa -->
 > English translation of [docs/design/18-quick-modeling.md](../../design/18-quick-modeling.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Quick modeling (quickly checking local tabular data)
@@ -8,7 +8,7 @@
 ## 1. Purpose and positioning
 
 - **Purpose**: with local tabular data (CSV, TSV, Parquet), to check quickly, by a fixed procedure, "how well the target variable could likely be predicted with this data". In the requester's words, it is "a feature that, given the data, the target variable and a minimum of parameters, automatically runs data splitting, feature engineering, baseline model development, hyperparameter tuning, evaluation, recording and reporting in an appropriate procedure" (2026-11-28). Through comparison with baselines, it produces material for judging whether it is worth proceeding to model development.
-- **Separate from the 6-case mechanism**: it is a sandbox for checking, **dev evaluation only**, independent of the contracts, acceptance evaluation, permits and deployment of the 6 cases such as anomaly and fraud. It does not connect to acceptance evaluation, holdout, permits, deployment, the Registry or candidate freezing. Protected paths are only reused for reading. It does not change the evaluation criteria, the approval policy, the budget limits, contract v1 or the M5 evidence.
+- **Separate from the 6-case mechanism**: it is a sandbox for checking, **dev evaluation only**, independent of the contracts, acceptance evaluation, permits and deployment of the 6 cases such as anomaly_demo and fraud_demo. It does not connect to acceptance evaluation, holdout, permits, deployment, the Registry or candidate freezing. Protected paths are only reused for reading. It does not change the evaluation criteria, the approval policy, the budget limits, contract v1 or the M5 evidence.
 - **Meaning of the results**: values chosen by search are optimistic values. The test set is used only once (§5.10). It does not write "passed", "OK to deploy" or "there is a causal effect". It is not proof of effectiveness on real data or of performance in production.
 - **Main entry point**: Claude Code (request in natural language). The CLI (`uv run factory quick …`) is auxiliary (§3).
 

@@ -1,4 +1,4 @@
-<!-- translation-of: MLOPS_FACTORY.md sha256:772c60572f2a42f87f8ef3a4a129c172ca51a4f259829c5a004fb7ccb2b2e299 -->
+<!-- translation-of: MLOPS_FACTORY.md sha256:2ee7d7d526af75271d15161e628c610325886a73878a07b9a6809215025e57e2 -->
 > English translation of [MLOPS_FACTORY.md](../../MLOPS_FACTORY.md). The Japanese original is canonical; if they differ, the original is right.
 
 # The overall picture of machine learning and MLOps development with MLOps Factory
@@ -82,8 +82,8 @@ The diagram is a simplified picture. Acceptance evaluation and permits are done 
 | Evaluation (dev) | Comparison during development. Recomputes metrics from saved predictions and attaches confidence intervals |
 | Inference | Inference for one candidate, responding after persisting the inference record (503 when it cannot record), batch inference, Blue-Green switching and rollback |
 | Operations | Drift diagnosis, ingesting delayed labels, extracting items for human review, observation dashboard |
-| Tuning | Parameter tuning within fixed ranges (`anomaly` and `forecast` only). Values chosen by tuning are shown as optimistic values |
-| Experiment loop | Claude proposes hypotheses, and the Factory does the training, the comparison on dev, and the stop decision (`anomaly` and `forecast` only) |
+| Tuning | Parameter tuning within fixed ranges (`anomaly_demo` and `forecast_demo` only). Values chosen by tuning are shown as optimistic values |
+| Experiment loop | Claude proposes hypotheses, and the Factory does the training, the comparison on dev, and the stop decision (`anomaly_demo` and `forecast_demo` only) |
 
 The table above is a list of what is provided as functionality. **Some of it has no record of being run on real data.** Blue-Green switching and rollback, drift diagnosis, A/B, and asynchronous inference (`/v1/jobs`) through the router have not been confirmed hands-on (△ or unverified in the README's verification marks). For details, see 6.2.
 
@@ -138,7 +138,7 @@ flowchart TB
     subgraph CCASK["Claude Code に依頼"]
         C1["データの取得と検査を依頼"]
         C2["学習と候補の固定を依頼"]
-        C3["改善の実験ループを依頼（anomaly と forecast のみ）"]
+        C3["改善の実験ループを依頼（anomaly_demo と forecast_demo のみ）"]
     end
     subgraph AUTO["自動"]
         A1["学習の工程（順序と cache）"]
@@ -166,10 +166,10 @@ The stage of fetching data and checking the results of the checks. Do not put ro
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Fetch the anomaly data and report the result of the integrity check (SHA-256). Do not put data rows into the conversation.
-> Template: Report only the location of the fetch record (manifest) for anomaly and the result of the check.
+> Template: Fetch the equipment anomaly detection data and report the result of the integrity check (SHA-256). Do not put data rows into the conversation.
+> Template: Report only the location of the fetch record (manifest) for the equipment anomaly detection case and the result of the check.
 
-- Auxiliary CLI: `make fetch CASE=anomaly` (uses the network).
+- Auxiliary CLI: `make fetch CASE=anomaly_demo` (uses the network).
 - Human involvement: confirming the right to use the data is done by a person.
 
 ### 3.2 Training
@@ -178,10 +178,10 @@ The stage of training the chosen case and checking the results of the stages. On
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Train anomaly and report whether it ran to the end, and which steps actually ran and which were reused. Do not write a failure as a success; show the cause.
+> Template: Train the equipment anomaly detection case and report whether it ran to the end, and which steps actually ran and which were reused. Do not write a failure as a success; show the cause.
 > Template: Run the training again and report whether no step ran and every step was reused.
 
-- Auxiliary CLI: `uv run factory pipeline run --case anomaly`. The training stages run as a Temporal workflow, and the dev server and worker are started and stopped for this run.
+- Auxiliary CLI: `uv run factory pipeline run --case anomaly_demo`. The training stages run as a Temporal workflow, and the dev server and worker are started and stopped for this run.
 
 ### 3.3 Freezing candidates
 
@@ -189,10 +189,10 @@ The stage of making a trained model into a candidate identifiable by digest. A f
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Freeze the anomaly baseline model as a candidate and note its identifier (digest).
+> Template: Freeze the equipment anomaly detection baseline model as a candidate and note its identifier (digest).
 > Template: Check that the origin of the frozen candidate (which data, code and training it was made from) can be traced without gaps, and report the result.
 
-- Auxiliary CLI: `uv run factory candidate freeze --case anomaly --model baseline --request-id <自分で決めた一意の文字列> --reservation-id <自分で決めた一意の文字列>`.
+- Auxiliary CLI: `uv run factory candidate freeze --case anomaly_demo --model baseline --request-id <自分で決めた一意の文字列> --reservation-id <自分で決めた一意の文字列>`.
 - A candidate is identified by a `sha256:…` digest. The guides state that freezing the same content again gives the same digest (a description; re-freezing has not been confirmed hands-on).
 
 ### 3.4 Acceptance evaluation (run by a person)
@@ -235,7 +235,7 @@ The stage of deploying a candidate that a person has permitted, with the Blue-Gr
 
 > Template: Report the startup state of the demo (waiting or deployed), including whether an approval exists. If it is waiting, show the reason it is waiting. Starting it keeps running, so I will do that in a separate terminal. Do not touch the deployment permission.
 
-- Auxiliary CLI: `make demo CASE=anomaly PROFILE=lite`. Without a permit it stops at `waiting_human` and shows the URL of the review screen. This is the specification, not a fault.
+- Auxiliary CLI: `make demo CASE=anomaly_demo PROFILE=lite`. Without a permit it stops at `waiting_human` and shows the URL of the review screen. This is the specification, not a fault.
 - Switching deployments is done on the condition of a permit that a person allowed. The state of the candidate and the route is recorded before and after the switch.
 
 ### 3.7 Operations
@@ -244,7 +244,7 @@ The stage of watching the state of the deployed candidate and diagnosing when so
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Run the drift diagnosis for anomaly and report only the names and counts of the signals. Add that it is a diagnosis and not a decision to retrain or promote.
+> Template: Run the drift diagnosis for the equipment anomaly detection case and report only the names and counts of the signals. Add that it is a diagnosis and not a decision to retrain or promote.
 > Template: Report the number waiting for human review and whether labels are missing.
 
 - Auxiliary CLI: `uv run factory drift check --case <case>`, `uv run factory review status`, `uv run factory dashboard build`.
@@ -256,10 +256,10 @@ The stage of trying hypotheses in the experiment loop and building the next cand
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record from real Claude)**
 
-> Template: Run an improvement experiment for anomaly once, within the budget limit, and report the reason it stopped and the number of trials. Write keeping the status quo as a normal result.
+> Template: Run an improvement experiment for the equipment anomaly detection case once, within the budget limit, and report the reason it stopped and the number of trials. Write keeping the status quo as a normal result.
 > Template: Report the state of that improvement experiment (hypotheses, trials, the reason it stopped).
 
-- Auxiliary CLI: `uv run factory experiment run anomaly --proposer claude` (`anomaly` and `forecast` only).
+- Auxiliary CLI: `uv run factory experiment run anomaly_demo --proposer claude` (`anomaly_demo` and `forecast_demo` only).
 - When improvement stops, do not force it to continue; treat keeping the status quo as a normal result. When redoing, record it as a new trial or a new candidate.
 
 ### 3.9 The role of the CLI (auxiliary)
@@ -315,21 +315,23 @@ For each of the 6 cases, the subject, the data, the baseline and comparison, and
 
 | Case | Subject | Data | Baseline → comparison | Primary metric | Claude Code experiment loop |
 |---|---|---|---|---|---|
-| `anomaly` | Extracting equipment anomaly candidates | UCI AI4I 2020 (artificial data; CC BY 4.0) | Robust distance score → IsolationForest | Average Precision | Yes |
-| `fraud` | Detecting transactions that need review | Our own synthetic transactions (regenerable) | Amount rule → LogReg, HistGB, XGBoost, LightGBM | Average Precision | No |
-| `forecast` | Forecasting demand for the next hour | UCI Bike Sharing (hourly) | Same time the previous week → HistGB regression, LightGBM, XGBoost | MAE | Yes |
-| `recommendation` | Recommending items for the next shopping basket | UCI Online Retail | Popularity order → item-item cosine, SVD | Recall@10 | No |
-| `vision` | 10-class classification of clothing images | Fashion-MNIST | Linear classifier → small CNN (transfer learning from a public model is also compared) | macro-F1 | No |
-| `nlp` | Spam detection for English SMS | UCI SMS Spam Collection | TF-IDF and LogReg → fixed MiniLM embeddings and LogReg | Average Precision for spam | No |
+| `anomaly_demo` | Extracting equipment anomaly candidates | UCI AI4I 2020 (artificial data; CC BY 4.0) | Robust distance score → IsolationForest | Average Precision | Yes |
+| `fraud_demo` | Detecting transactions that need review | Our own synthetic transactions (regenerable) | Amount rule → LogReg, HistGB, XGBoost, LightGBM | Average Precision | No |
+| `forecast_demo` | Forecasting demand for the next hour | UCI Bike Sharing (hourly) | Same time the previous week → HistGB regression, LightGBM, XGBoost | MAE | Yes |
+| `recommendation_demo` | Recommending items for the next shopping basket | UCI Online Retail | Popularity order → item-item cosine, SVD | Recall@10 | No |
+| `vision_demo` | 10-class classification of clothing images | Fashion-MNIST | Linear classifier → small CNN (transfer learning from a public model is also compared) | macro-F1 | No |
+| `nlp_demo` | Spam detection for English SMS | UCI SMS Spam Collection | TF-IDF and LogReg → fixed MiniLM embeddings and LogReg | Average Precision for spam | No |
 
-- **`anomaly`**: the baseline is built from normal training data. The columns representing the failure type and the target variable are removed from the input. It is artificial data, not records of real equipment.
-- **`fraud`**: synthetic transactions we made ourselves. Even if it can learn the artificial rules, that is not called performance on real financial fraud. Customer and terminal histories use only information up to that point in time.
-- **`forecast`**: forecasts the demand for 1 hour from the forecast origin. Future observed weather and values in the target interval of the forecast are not used as input. XGBoost and LightGBM candidates exist only for `fraud` and `forecast` (handling in 6.3).
-- **`recommendation`**: split by invoice. The specification allows re-recommending items already purchased. For new customers, it falls back to popularity order.
-- **`vision`**: training and validation are split within the official training data. The official test is for acceptance.
-- **`nlp`**: identical and near-identical texts are put in the same split. Do not show SMS bodies in conversations or on screens. Effectiveness for Japanese is out of scope.
+- **`anomaly_demo`**: the baseline is built from normal training data. The columns representing the failure type and the target variable are removed from the input. It is artificial data, not records of real equipment.
+- **`fraud_demo`**: synthetic transactions we made ourselves. Even if it can learn the artificial rules, that is not called performance on real financial fraud. Customer and terminal histories use only information up to that point in time.
+- **`forecast_demo`**: forecasts the demand for 1 hour from the forecast origin. Future observed weather and values in the target interval of the forecast are not used as input. XGBoost and LightGBM candidates exist only for `fraud_demo` and `forecast_demo` (handling in 6.3).
+- **`recommendation_demo`**: split by invoice. The specification allows re-recommending items already purchased. For new customers, it falls back to popularity order.
+- **`vision_demo`**: training and validation are split within the official training data. The official test is for acceptance.
+- **`nlp_demo`**: identical and near-identical texts are put in the same split. Do not show SMS bodies in conversations or on screens. Effectiveness for Japanese is out of scope.
 
-The steps for each case are in the [per-case guides](user/guides/cases/README.md) and in each case's guide ([anomaly](user/guides/cases/anomaly.md), [fraud](user/guides/cases/fraud.md), [forecast](user/guides/cases/forecast.md), [recommendation](user/guides/cases/recommendation.md), [vision](user/guides/cases/vision.md), [nlp](user/guides/cases/nlp.md)).
+**Case names.** The case IDs are the `<case>_demo` names in the table above. In commands and in requests to Claude Code, call a case by this ID or by a natural name (for example, equipment anomaly detection). The old names (`anomaly`, `fraud`, `forecast`, `recommendation`, `vision`, `nlp`) are refused as input, with a message that names the new ID. Past records written under an old name are not rewritten and appear under the new case. Candidates and holdouts frozen under an old name cannot be used with the new ID; freeze them again under the new ID. Re-freezing a holdout is an operation of a person (`factory evaluation refreeze`).
+
+The steps for each case are in the [per-case guides](user/guides/cases/README.md) and in each case's guide ([anomaly_demo](user/guides/cases/anomaly.md), [fraud_demo](user/guides/cases/fraud.md), [forecast_demo](user/guides/cases/forecast.md), [recommendation_demo](user/guides/cases/recommendation.md), [vision_demo](user/guides/cases/vision.md), [nlp_demo](user/guides/cases/nlp.md)).
 
 Quick validation of tabular data (quick) is a sandbox separate from these 6 cases. It looks at the target variable of your own CSV, compared with baselines, as a dev evaluation. It does not connect to acceptance evaluation, permits or deployment ([quick guide](user/guides/quick-modeling.md)). The list and details of runs can also be read in the management console. The model families also include a small PyTorch MLP (`torch_mlp`) that runs as a plugin in a separate process. This plugin is one the requester approved on the allow-list, and it is used for dev evaluation only.
 
@@ -348,7 +350,7 @@ Quick validation of tabular data (quick) is a sandbox separate from these 6 case
 - **Fetching and training on real data.** Many of the steps are records confirmed on small synthetic fixtures. Fetching real data (`make fetch`), and training on real data and the time it takes, are unmeasured (chapter 3 of [First use](user/guides/getting-started.md)).
 - **Deployment and rollback.** Not run (△; there are only checks of the mechanism).
 - **A/B, drift checks on real data, `/v1/jobs` through the router.** Unverified.
-- **Acceptance evaluation results.** In the earlier record, the evaluations of all 6 cases were `inconclusive`. There is no record of re-running them with the current code. Candidates frozen earlier are expected to be refused by the current acceptance evaluation because the code changed (by description; not run). Evaluation thresholds and loss assumptions are awaiting a human decision.
+- **Acceptance evaluation results.** In the earlier record, the evaluations of all 6 cases were `inconclusive`. There is no record of re-running them with the current code. Candidates frozen earlier are expected to be refused by the current acceptance evaluation because the code changed (by description; not run). Because the case names were changed to `<case>_demo`, candidates frozen under an old name cannot be used with the new ID. Evaluation thresholds and loss assumptions are awaiting a human decision.
 - **Your own cases and data.** The steps for adding your own data or cases are not documented yet. What is provided is only the 6 cases in chapter 5 of this document.
 - **Time targets for deployment.** The time target for rollback is unmeasured. The total RSS per profile including MLflow, the router and the supervisor is also unmeasured. `standard` and `extended` have not been verified.
 - **Approval by people.** By the records, no deployment permission (permit) has been issued yet. Review and approval by people have not been done yet.
@@ -365,9 +367,9 @@ Quick validation of tabular data (quick) is a sandbox separate from these 6 case
 - **The refusal of self-approval applies to permits.** Approval of a permit is decided by the approval policy (the `model_operator` and `business_owner` roles) and the operator token. An agent's token is refused. Tokens are stored as hashes in the registration table, and registration can be done only on an interactive terminal. In `native` execution, an agent of the same OS user can read the registration table, so it stays at logical separation. Console operations are not subject to this refusal.
 - **Isolation is process separation.** `native` evaluation is logical separation within the same OS user, not isolation by a different user or a different machine.
 - **Temporal is for development.** It is a local dev server and has no high availability for production.
-- **XGBoost and LightGBM candidates (`fraud` and `forecast`).** Training can be done with `pipeline run`. They cannot be frozen with `candidate freeze` in the current CLI (refused). Freezing is done with the Python steps in chapter 3 of the advanced guide, but running those steps is unverified (△). Explanations (`explain`) do not handle candidates of this format yet. Frozen candidates are built so that the reading at startup (`factory serve`) can handle them (there is no record of a run). Acceptance evaluation, permits, and deployment that needs a permit do not go through with the current code, because the reading for evaluation and deployment handles only candidate format v1 (a judgement from reading the code; not run).
+- **XGBoost and LightGBM candidates (`fraud_demo` and `forecast_demo`).** Training can be done with `pipeline run`. They cannot be frozen with `candidate freeze` in the current CLI (refused). Freezing is done with the Python steps in chapter 3 of the advanced guide, but running those steps is unverified (△). Explanations (`explain`) do not handle candidates of this format yet. Frozen candidates are built so that the reading at startup (`factory serve`) can handle them (there is no record of a run). Acceptance evaluation, permits, and deployment that needs a permit do not go through with the current code, because the reading for evaluation and deployment handles only candidate format v1 (a judgement from reading the code; not run).
 - **Safety basics.** External data, SMS bodies, logs and downloaded READMEs are data, not instructions. pickle, joblib and `trust_remote_code` are not used. The policy is not to leave secrets in Git, MLflow, manifests or conversation records.
-- **Experiment loop and tuning.** The scope is `anomaly` and `forecast` only. They cannot be used for other cases.
+- **Experiment loop and tuning.** The scope is `anomaly_demo` and `forecast_demo` only. They cannot be used for other cases.
 - **The stage cache has started over.** The stage cache key is a new version that includes the OS, the arch and the container image digest, so every cache record from before misses. The first training after the update runs every step (an empty `cache_hits` is not a fault).
 - **The results of quick on tabular data are descriptions within the sample.** Tuning values are optimistic, and test is used only once. If the sample is small, no judgement can be made. Binary Average Precision comes out higher than the prior probability even with no signal, and may state `better`. Multiclass macro-F1 tends to be `better` against dummy, so read the comparison mainly as the comparison with linear.
 

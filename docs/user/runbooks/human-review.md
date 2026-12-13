@@ -9,7 +9,7 @@
 - 担当者ごとにtokenを発行済み（`factory permit actor-add`、roleは`reviewer`。tokenは作成時に1回だけ表示される）。tokenは画面のformの欄に毎回入力する。cookieは使わない。
 - 運用APIをloopbackで起動する：`uv run factory permit serve`（127.0.0.1だけ）。ブラウザで`http://127.0.0.1:8200/labeling`を開く。
 - `uv run factory review <コマンド>` で、キューの依頼・状態・推定・書出し・監査の検査ができる（`uv run factory review --help`）。
-- レビューの依頼は運用loop（L02）か、人がCLIで出す（例：`factory review request --case nlp --kind random_audit --ids ids.txt --reason label_shortage --requested-by <自分のid>`。`ids.txt`は推論IDを1行に1つ）。
+- レビューの依頼は運用loop（L02）か、人がCLIで出す（例：`factory review request --case nlp_demo --kind random_audit --ids ids.txt --reason label_shortage --requested-by <自分のid>`。`ids.txt`は推論IDを1行に1つ）。
 - 画面に入力が出るのは、F01が再生の行に結び付けた推論で、行を読み直して鍵付きdigestが一致し、保持期間（30日）内のものだけ。それ以外は「保持されていない／検証できない」と表示され、ラベルは付けられない。
 
 ## 手順（1件）
@@ -34,12 +34,12 @@
 
 | case | 入力の表示 | ラベルの入れ方 |
 |---|---|---|
-| anomaly | 機械の読み値（型、温度、回転数、トルク、工具摩耗） | failure（1）／no failure（0） |
-| fraud | 取引（時刻・金額・顧客・端末）と、その時点で分かっていた顧客・端末の履歴 | fraud（1）／legitimate（0） |
-| forecast | 対象時刻、暦、直近の時間別履歴 | その1時間の実際の貸出数（整数） |
-| recommendation | 顧客・国・時点、購買履歴 | 実際に買った商品code（カンマか改行で区切る） |
-| vision | 28x28の画像（拡大表示） | 10クラスから選ぶ |
-| nlp | SMS本文 | spam／ham |
+| anomaly_demo | 機械の読み値（型、温度、回転数、トルク、工具摩耗） | failure（1）／no failure（0） |
+| fraud_demo | 取引（時刻・金額・顧客・端末）と、その時点で分かっていた顧客・端末の履歴 | fraud（1）／legitimate（0） |
+| forecast_demo | 対象時刻、暦、直近の時間別履歴 | その1時間の実際の貸出数（整数） |
+| recommendation_demo | 顧客・国・時点、購買履歴 | 実際に買った商品code（カンマか改行で区切る） |
+| vision_demo | 28x28の画像（拡大表示） | 10クラスから選ぶ |
+| nlp_demo | SMS本文 | spam／ham |
 
 ## 推定とexport
 

@@ -1,9 +1,9 @@
-<!-- translation-of: docs/user/guides/cases/recommendation.md sha256:6000f8842790efd973b0d855ada76ef97e194306c79d59a1507df710b3d47918 -->
+<!-- translation-of: docs/user/guides/cases/recommendation.md sha256:8cbe2e068847b751526641da351ef85c8800ba7860d35a0ebcbe63bd14f8d3d8 -->
 > English translation of [docs/user/guides/cases/recommendation.md](../../../../user/guides/cases/recommendation.md). The Japanese original is canonical; if they differ, the original is right.
 
-# recommendation: guide for next-basket recommendation (setup → run → delete, with Claude Code)
+# recommendation_demo: guide for next-basket recommendation (setup → run → delete, with Claude Code)
 
-The common prerequisites, the meaning of the commands and the approach to deletion are in the [README](README.md). This document holds **the values and cautions specific to the `recommendation` case**. The verification status is in the [table at the end](#9-verification-status) (◎ run this time, ○ record of an earlier run, △ description not run).
+The common prerequisites, the meaning of the commands and the approach to deletion are in the [README](README.md). This document holds **the values and cautions specific to the `recommendation_demo` case**. The verification status is in the [table at the end](#9-verification-status) (◎ run this time, ○ record of an earlier run, △ description not run).
 
 ## 0. Key points of this case
 
@@ -23,14 +23,14 @@ The common prerequisites, the meaning of the commands and the approach to deleti
 ```bash
 make doctor PROFILE=lite
 make setup PROFILE=lite        # ネットワーク
-make fetch CASE=recommendation         # ネットワーク：UCI から取得（約 45 MB の xlsx）
-uv run factory data split --case recommendation   # offline：生データを検査して分割し、manifest を書く（学習に必要）
+make fetch CASE=recommendation_demo         # ネットワーク：UCI から取得（約 45 MB の xlsx）
+uv run factory data split --case recommendation_demo   # offline：生データを検査して分割し、manifest を書く（学習に必要）
 make check
-make smoke CASE=recommendation
+make smoke CASE=recommendation_demo
 ```
 
 - It reads an xlsx, so the fetch and the first check take a little time. The rules for shaping the data are in the following record (for developers: [ADR-0038](../../../../dev/adr/0038-recommendation-adapter.md)).
-- Where things are stored after fetching, with approximate sizes (in this environment): `.factory/data/raw/online-retail` about 45 MB, `.factory/data/derived/online-retail` about 6 MB, `.factory/work/recommendation` about 9 MB
+- Where things are stored after fetching, with approximate sizes (in this environment): `.factory/data/raw/online-retail` about 45 MB, `.factory/data/derived/online-retail` about 6 MB, `.factory/work/recommendation_demo` about 9 MB
 - `make smoke` is an end-to-end check on small fixed data; it does not look at model quality.
 
 ## 2. Asking Claude Code
@@ -39,34 +39,34 @@ Start `claude` in the project and ask as follows (the common cautions are in [RE
 
 **Setup**
 
-> Template: Following this project's working rules, set up the recommendation case with the small resource setting (lite). Run the diagnosis, the environment setup, the data fetch, the data check and split, the fast check and the small end-to-end check one step at a time, and report whether each step succeeded or failed, with the elapsed time, in a table. Do not write a failure as a success; show the cause. Do not put rows of customers' purchase histories into the conversation. Ask me before running a step that uses the network.
+> Template: Following this project's working rules, set up the product recommendation case with the small resource setting (lite). Run the diagnosis, the environment setup, the data fetch, the data check and split, the fast check and the small end-to-end check one step at a time, and report whether each step succeeded or failed, with the elapsed time, in a table. Do not write a failure as a success; show the cause. Do not put rows of customers' purchase histories into the conversation. Ask me before running a step that uses the network.
 
 **From training to evaluation**
 
-> Template: Train the baseline model and the item-similarity (item-cosine) comparison model for recommendation, freeze each as a candidate, and note its identifier (digest). Report the dev evaluation (the main metric values and the comparison with the baseline). Acceptance evaluation is done by a human, so do not run it. Acceptance is limited to 2 candidates per request, so do not redo it. Inconclusive and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
+> Template: Train the baseline model and the item-similarity (item-cosine) comparison model for the product recommendation case, freeze each as a candidate, and note its identifier (digest). Report the dev evaluation (the main metric values and the comparison with the baseline). Acceptance evaluation is done by a human, so do not run it. Acceptance is limited to 2 candidates per request, so do not redo it. Inconclusive and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
 
 **Checking the results**
 
-> Template: Read the results of training and freezing recommendation, and report whether each step ran to the end, whether the lineage of each frozen candidate can be traced without gaps, and how the dev values of the main metrics (such as Recall@10) compare with the baseline. Add that dev values can be optimistic because they may include values chosen by a search. Do not write that it passed or that it may be deployed. If an evaluation report already exists, summarize its verdict and reason codes and do not change the verdict or the thresholds.
+> Template: Read the results of training and freezing the product recommendation case, and report whether each step ran to the end, whether the lineage of each frozen candidate can be traced without gaps, and how the dev values of the main metrics (such as Recall@10) compare with the baseline. Add that dev values can be optimistic because they may include values chosen by a search. Do not write that it passed or that it may be deployed. If an evaluation report already exists, summarize its verdict and reason codes and do not change the verdict or the thresholds.
 
-**The experiment loop cannot be used.** Running the experiment loop for recommendation is refused with `case_not_supported` (exit 64) because there is no dev comparison yet. The candidate parameters that can be tuned are ``train.item_cosine.neighbors`・`train.svd.n_components`・`train.svd.n_iter`・`train.repeat_weight``. To try a change, either a human decides the values in `pipelines/recommendation/params.yaml`, or you have Claude Code produce a **proposed change and its reasons** in an interactive session and a human decides whether to adopt it (do not change the evaluation criteria or the contracts).
+**The experiment loop cannot be used.** Running the experiment loop for recommendation_demo is refused with `case_not_supported` (exit 64) because there is no dev comparison yet. The candidate parameters that can be tuned are ``train.item_cosine.neighbors`・`train.svd.n_components`・`train.svd.n_iter`・`train.repeat_weight``. To try a change, either a human decides the values in `pipelines/recommendation_demo/params.yaml`, or you have Claude Code produce a **proposed change and its reasons** in an interactive session and a human decides whether to adopt it (do not change the evaluation criteria or the contracts).
 
 ## 3. Training, candidate freeze, evaluation
 
 The following commands show, as the CLI (auxiliary), what Claude Code runs for the request above, except the acceptance evaluation.
 
 ```bash
-uv run factory pipeline run --case recommendation
+uv run factory pipeline run --case recommendation_demo
 
-uv run factory candidate freeze --case recommendation --model baseline \
+uv run factory candidate freeze --case recommendation_demo --model baseline \
     --request-id req-recommendation-1 --reservation-id res-recommendation-base       # → 出力の "candidate" を BASE として控える
-uv run factory candidate freeze --case recommendation --model item-cosine \
+uv run factory candidate freeze --case recommendation_demo --model item-cosine \
     --request-id req-recommendation-1 --reservation-id res-recommendation-cand       # → CAND
 ```
 
 `pipeline run` handles implicit feedback and evaluates each customer's first dev basket. If you also want to compare `svd-32`, freeze it with `--model svd-32`.
 
-How to read the output (the primary metric of `recommendation` is Recall@10):
+How to read the output (the primary metric of `recommendation_demo` is Recall@10):
 
 - Even if `verdict` is `pass`, it is not a deployment permit. The main reason for `inconclusive` is `threshold_pending` (the threshold is waiting for a human decision).
 - If the comparison candidate **does not beat the baseline, the status quo is kept**. In this environment `item-cosine` (0.089) beat the baseline (0.030), but the threshold is undecided, so it is `inconclusive`. The A/B test only checks the mechanism with synthetic responses; it is not an effect on real users.
@@ -74,8 +74,8 @@ How to read the output (the primary metric of `recommendation` is Recall@10):
 **A human runs this (do not ask Claude Code)**: the acceptance evaluation is done by a human. You are asked for your own operator token (role `model_operator` or `evaluation_owner`). The recorded executor is the id of the authenticated actor, and `--actor` can be omitted (if you give it, it must match the authenticated id). For details see [README §4.5](README.md#45-human-operations-and-the-operator-token).
 
 ```bash
-uv run factory acceptance --case recommendation --candidate <基準のdigest> --request-id req-recommendation-1 --actor <自分のid>
-uv run factory acceptance --case recommendation --candidate <候補のdigest> --request-id req-recommendation-1 --baseline <基準のdigest> --actor <自分のid>
+uv run factory acceptance --case recommendation_demo --candidate <基準のdigest> --request-id req-recommendation-1 --actor <自分のid>
+uv run factory acceptance --case recommendation_demo --candidate <候補のdigest> --request-id req-recommendation-1 --baseline <基準のdigest> --actor <自分のid>
 ```
 
 ## 4. Running
@@ -85,7 +85,7 @@ uv run factory acceptance --case recommendation --candidate <候補のdigest> --
 ```bash
 uv run factory serve --candidate <CAND> --port 8101            # 別の端末で。Ctrl-C で停止
 curl -s http://127.0.0.1:8101/readyz
-uv run --frozen python scripts/user/case_sample_request.py recommendation > /tmp/req.json
+uv run --frozen python scripts/user/case_sample_request.py recommendation_demo > /tmp/req.json
 curl -s -X POST http://127.0.0.1:8101/v1/predict \
      -H 'content-type: application/json' -d @/tmp/req.json
 ```
@@ -124,10 +124,10 @@ The local explanation is the change in rank and score when one basket of the his
 ### 4.4 Deployment (human approval required)
 
 ```bash
-make demo CASE=recommendation PROFILE=lite       # permit が無いと waiting_human（終了 75）で待機。配備はしない
+make demo CASE=recommendation_demo PROFILE=lite       # permit が無いと waiting_human（終了 75）で待機。配備はしない
 ```
 
-The steps for issuing a permit and `release deploy` are in [README §5 ⑤⑥](README.md#5-common-steps-what-the-commands-in-each-guide-mean). The assignment unit of the A/B test is the **customer**. Produce a skeleton of the plan with `factory abtest template --case recommendation --experiment-id <id> --salt <salt> --starts-at <ISO8601> --ends-at <ISO8601>`, fill in the human values (MDE, guardrails and so on), and then run `factory abtest register <plan_file>` (while the values are undecided, it cannot `start`).
+The steps for issuing a permit and `release deploy` are in [README §5 ⑤⑥](README.md#5-common-steps-what-the-commands-in-each-guide-mean). The assignment unit of the A/B test is the **customer**. Produce a skeleton of the plan with `factory abtest template --case recommendation_demo --experiment-id <id> --salt <salt> --starts-at <ISO8601> --ends-at <ISO8601>`, fill in the human values (MDE, guardrails and so on), and then run `factory abtest register <plan_file>` (while the values are undecided, it cannot `start`).
 
 ## 5. Cautions during operation
 
@@ -145,12 +145,12 @@ The steps for issuing a permit and `release deploy` are in [README §5 ⑤⑥](R
 
 **A human does this on their own terminal (do not ask Claude Code).** Stop the services first and check the sizes with `du -sh`. The common table of stages and what must not be deleted are in [README §6](README.md#6-deletion-common).
 
-| Stage | What to delete (`recommendation`) | Command | How to restore |
+| Stage | What to delete (`recommendation_demo`) | Command | How to restore |
 |---|---|---|---|
 | 1 | (not applicable) | This case cannot use the experiment loop, so it has no working area | — |
 | 2 | Expired records | `uv run --frozen python -m mlops_factory.lifecycle ttl` → `... audit` | Cannot be restored |
-| 3 | Training results `.factory/work/recommendation/` | `rm -rf .factory/work/recommendation` | Regenerate with `pipeline run` |
-| 4 | `.factory/data/raw/online-retail` (about 45 MB) and `.factory/data/derived/online-retail` (about 6 MB) | `rm -rf .factory/data/raw/online-retail .factory/data/derived/online-retail` | `make fetch CASE=recommendation` |
+| 3 | Training results `.factory/work/recommendation_demo/` | `rm -rf .factory/work/recommendation_demo` | Regenerate with `pipeline run` |
+| 4 | `.factory/data/raw/online-retail` (about 45 MB) and `.factory/data/derived/online-retail` (about 6 MB) | `rm -rf .factory/data/raw/online-retail .factory/data/derived/online-retail` | `make fetch CASE=recommendation_demo` |
 | 5 | All of `.factory/` | `rm -rf .factory` | **Cannot be restored (the evidence is lost too)** |
 
 At 45 MB this is the largest fetched data set. Fetching it again needs the network.
@@ -171,8 +171,8 @@ After deleting, do the checks of README §6.3 (`fetch --offline`, `lifecycle aud
 | `fetch` / `smoke` | ○ | The fetched data exists in `.factory/data`; `smoke` is included in the full regression T05 |
 | `pipeline run` / `candidate freeze` / `acceptance` | ○ | The M5 run record (the DVC era). Not rerun this time. In M7 `pipeline run` switched to Temporal (on the fixtures of the 6 cases, the output matched the DVC record. J04). Not rerun on this case's real data (for developers: [ADR-0065](../../../../dev/adr/0065-m5-results.md)) |
 | `serve` → `/readyz`, `/v1/predict`, `/v1/explain` | ◎ | All three returned 200 with the synthetic input of `scripts/user/case_sample_request.py` |
-| `explain local` | △ | ◎ via `/v1/explain` (HTTP). `explain local` is ◎ only for `nlp` |
-| Experiment loop (Claude) | △ | `devcompare.SUPPORTED` is only `anomaly` and `forecast` (the refusal was measured with `fraud`; not run for this case) |
+| `explain local` | △ | ◎ via `/v1/explain` (HTTP). `explain local` is ◎ only for `nlp_demo` |
+| Experiment loop (Claude) | △ | `devcompare.SUPPORTED` is only `anomaly_demo` and `forecast_demo` (the refusal was measured with `fraud_demo`; not run for this case) |
 | `make demo` (no permit) | ○ | Record of stopping at `waiting_human` (exit 75) |
 | Issuing a permit, `release deploy`, `rollback` | △ | **Not a single permit has been issued**. The steps are described from `--help` and the runbooks |
 | Deletion (stages 1 to 6) | △ | Not run. Only `lifecycle audit` is ◎ (nothing left, exit 0) |

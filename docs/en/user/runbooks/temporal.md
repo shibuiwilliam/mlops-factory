@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/runbooks/temporal.md sha256:9ded1a4602876b3c531c70aa9fb6c576b32c0a7238dafb0e5c94018b29933eaf -->
+<!-- translation-of: docs/user/runbooks/temporal.md sha256:2c9db2380d5d49a512e2a0ab3005e72427e7abf7b4de60128bd994f15e3f6df7 -->
 > English translation of [docs/user/runbooks/temporal.md](../../../user/runbooks/temporal.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Runbook: operating, stopping and recovering Temporal (pipeline execution)
@@ -43,9 +43,9 @@ Verification: ◎ `temporal worker --detach` and `temporal run` (the refusal whe
 ## 3. Run training
 
 ```bash
-uv run factory pipeline run --case anomaly            # 1 ケース（validate → split → features → train → predict_dev）
+uv run factory pipeline run --case anomaly_demo            # 1 ケース（validate → split → features → train → predict_dev）
 # `--case all` は使えません（pipeline run は 1 回に 1 ケース。6 ケースは 1 ケースずつ実行する）
-uv run factory temporal run anomaly                   # 常駐の server と worker がある場合：workflow を開始して結果を待つ
+uv run factory temporal run anomaly_demo                   # 常駐の server と worker がある場合：workflow を開始して結果を待つ
 ```
 
 - Stages that have not changed are recorded as a **cache hit**, and their training is not rerun. A cache hit is not counted as "new training".
@@ -173,7 +173,7 @@ Meaning of the marks: ◎ run, ○ record, △ description (the definitions are 
 | Refusal of `temporal run` when there is no worker (exit 1, `worker_not_running`) | ◎ | Integration checks of J03 (`test_j03_pipeline_workflow.py`) |
 | `temporal workflow cancel` | △ | Description (there is no direct check of this CLI. The cancellation itself is confirmed by the J03 test with the Temporal client) |
 | `temporal worker --status`, `--stop` | ◎ | Integration checks of J03 (`test_j03_pipeline_workflow.py` runs them through the CLI) |
-| `factory pipeline run --case anomaly` (fixture) | ○ | Record on the real machine (C1, C1b): exit 0. Running on real data is unverified (△) |
+| `factory pipeline run --case anomaly_demo` (fixture) | ○ | Record on the real machine (C1, C1b): exit 0. Running on real data is unverified (△) |
 | `factory stop` does not stop the resident Temporal | ○ | Records on the real machine (C33, C34) |
 | `temporal worker --stop` and `temporal stop` (cleaning up the resident ones) | ◎ | Integration checks of J01 and J03. The record on the real machine (C13) is also exit 0 |
 | Failures 5.1 to 5.10 | ◎ | Evidence of Q05 (13 cases, 2026-11-22) |

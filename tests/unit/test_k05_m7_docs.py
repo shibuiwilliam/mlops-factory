@@ -940,13 +940,13 @@ def test_what_is_not_implemented_still_says_so() -> None:
     for path in (*DESIGN.values(), RESULTS):
         assert "未実装" in text(path) or "実装しなかった" in text(path), rel(path)
     design15, design16 = text(DESIGN["15-orchestration-and-tuning"]), text(DESIGN["16-serving-backends"])
-    assert "探索の対象はanomalyとforecastだけ" in design15 and "並列trialは無い" in design15
+    assert "探索の対象はanomaly_demoとforecast_demoだけ" in design15 and "並列trialは無い" in design15
     assert "TF-IDF" in design16 and "legacy" in design16 and "serving frameworkは採らない" in design16
     for body in (text(README), text(RESULTS)):
         assert "anomaly" in body and "forecast" in body and "case_not_supported" in text(RESULTS)
-    assert "fraud と forecast" in text(
+    assert "fraud_demo と forecast_demo" in text(
         README
-    ) and "XGBoost・LightGBM の候補は `fraud` と `forecast` だけ" in text(README)
+    ) and "XGBoost・LightGBM の候補は `fraud_demo` と `forecast_demo` だけ" in text(README)
     plan = text(M7_PLAN)
     t07 = plan[plan.index("## T07:") :]
     assert ("2026-11-23" in t07 and "通過" in t07) if task_status("T07") == "done" else "未実施" in t07

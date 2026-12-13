@@ -40,9 +40,9 @@ uv run factory temporal worker --stop         # 記録された worker だけを
 ## 3. 学習を走らせる
 
 ```bash
-uv run factory pipeline run --case anomaly            # 1 ケース（validate → split → features → train → predict_dev）
+uv run factory pipeline run --case anomaly_demo            # 1 ケース（validate → split → features → train → predict_dev）
 # `--case all` は使えません（pipeline run は 1 回に 1 ケース。6 ケースは 1 ケースずつ実行する）
-uv run factory temporal run anomaly                   # 常駐の server と worker がある場合：workflow を開始して結果を待つ
+uv run factory temporal run anomaly_demo                   # 常駐の server と worker がある場合：workflow を開始して結果を待つ
 ```
 
 - 変わらない stage は **cache hit** として記録され、学習は再実行されません。cache hit は「新しい学習」として数えません。
@@ -170,7 +170,7 @@ uv run factory temporal workflow status <workflow_id>
 | `temporal run` の worker が無い場合の拒否（終了 1、`worker_not_running`） | ◎ | J03 の統合検査（`test_j03_pipeline_workflow.py`） |
 | `temporal workflow cancel` | △ | 記述（この CLI の直接の検査は無い。取消そのものは J03 のテストが Temporal の client で確認） |
 | `temporal worker --status`・`--stop` | ◎ | J03 の統合検査（`test_j03_pipeline_workflow.py`が CLI で実行） |
-| `factory pipeline run --case anomaly`（fixture） | ○ | 実機の記録（C1・C1b）：exit 0。実データでの実行は未確認（△） |
+| `factory pipeline run --case anomaly_demo`（fixture） | ○ | 実機の記録（C1・C1b）：exit 0。実データでの実行は未確認（△） |
 | `factory stop` が常駐の Temporal を止めない | ○ | 実機の記録（C33・C34） |
 | `temporal worker --stop` と `temporal stop`（常駐の後始末） | ◎ | J01・J03 の統合検査。実機の記録（C13）も exit 0 |
 | 5.1〜5.10 の障害 | ◎ | Q05 の evidence（13 件、2026-11-22） |

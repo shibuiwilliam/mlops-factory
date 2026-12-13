@@ -441,7 +441,7 @@ def test_the_case_guides_keep_the_commands_in_the_cli_sections(path: Path) -> No
 def test_the_entrances_keep_the_cli_auxiliary_sections() -> None:
     readme = text(ROOT / "README.md")
     assert "### 4. CLIで直接行う場合（補助）" in readme
-    assert "`make demo CASE=anomaly PROFILE=lite`" in text(ROOT / "MLOPS_FACTORY.md")
+    assert "`make demo CASE=anomaly_demo PROFILE=lite`" in text(ROOT / "MLOPS_FACTORY.md")
     assert "uv run factory quick run --data" in text(ROOT / "docs/user/guides/quick-modeling.md")
     assert "### CLIで直接行う場合（補助）" in text(ROOT / "docs/user/guides/getting-started.md")
 

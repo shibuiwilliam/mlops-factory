@@ -20,6 +20,7 @@
 - ○ の記録は、**合成データの fixture project**（小さな合成の project）で行いました。`make fetch` で取得した実データでの `pipeline run`、受入評価、配備の成功、rollback、A/B、drift check は**未確認**（△）です。
 - `make setup`・`make fetch` などネットワークを使うコマンドは、この記録の範囲外です。
 - 時間の値は、共有された Mac（Apple M5 Max、128 GiB）での目安です。
+- ケースの ID は `anomaly_demo` などです。旧名（`anomaly` など）は入力として拒否されます（[ケース別の手順書](cases/README.md)）。○ の記録は改名の前に旧名で行ったものを含みます。コマンドと出力のケース名は新しい ID に直しましたが、新しい ID で再実行した記録ではありません。
 
 ## 使えるエージェントと段
 
@@ -39,7 +40,7 @@
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「ワークフロー基盤（Temporal）を常駐させて anomaly を学習し、最後まで進んだか、実行した工程と再利用した工程を報告して。止めるときは、実行を担う側、基盤本体の順に止めて。」
+型：「ワークフロー基盤（Temporal）を常駐させて設備の異常検知を学習し、最後まで進んだか、実行した工程と再利用した工程を報告して。止めるときは、実行を担う側、基盤本体の順に止めて。」
 
 **目的**：`pipeline run` と `temporal run` は、Temporal の workflow で学習を実行します。server と worker を常駐させると、同じ request を何度でも開始・確認でき、途中で止まっても続きから再開できます。
 
@@ -54,7 +55,7 @@
 uv run factory temporal start
 uv run factory temporal worker --detach
 uv run factory temporal status
-uv run factory temporal run anomaly
+uv run factory temporal run anomaly_demo
 ```
 
 | コマンド | 印 | 根拠・注意 |
@@ -62,8 +63,8 @@ uv run factory temporal run anomaly
 | `uv run factory temporal start` | ◎ | 17233・17234 で起動する。既に動いていれば何もせず成功する |
 | `uv run factory temporal worker --detach` | ◎ | 別のセッションで worker を起動する。ログは `worker.log` |
 | `uv run factory temporal status` | ◎ | running・stopped・stale・unknown、pid、port、RSS を表示する |
-| `uv run factory temporal run anomaly` | ◎ | 1 ケースの workflow を開始して結果を待つ。worker が要る。worker が無いと待たずに拒否される（終了 1、`worker_not_running`） |
-| `uv run factory pipeline run --case anomaly` | ○ | server と worker を自動で起動し、終わると止める（fixture で exit 0、約 13 秒） |
+| `uv run factory temporal run anomaly_demo` | ◎ | 1 ケースの workflow を開始して結果を待つ。worker が要る。worker が無いと待たずに拒否される（終了 1、`worker_not_running`） |
+| `uv run factory pipeline run --case anomaly_demo` | ○ | server と worker を自動で起動し、終わると止める（fixture で exit 0、約 13 秒） |
 
 **期待される結果**：`temporal run` と `pipeline run` は JSON を出します。初回は `state: succeeded` になり、`ran` に validate・split・features・train・predict_dev が並び、`cache_hits` は空です。同じ入力で再実行すると `disposition: revalidated` になり、`ran` は空、5 つの stage がすべて `cache_hits` に入ります（約 2.5〜4 秒。○）。
 
@@ -93,9 +94,9 @@ uv run factory temporal stop
 |---|---|---|
 | server が止まっている間に学習を開始した | `temporal run` は `temporal_not_running` で拒否され、待ち続けない。台帳は無傷 | 同じ DB・同じ port で `temporal start` する。同じ request が完走し、学習は 1 回だけ |
 | server を kill した（学習の途中） | 途中の開始は失敗として返る。同じ DB で再起動すると workflow は残り、worker が再接続する | `temporal start` の後、そのまま待つ。学習は二重にならない |
-| server の停止中に学習が終わり、結果の配送が失われた | workflow は heartbeat の timeout（60 秒）の後に `failed`（`worker_lost`）で終わる。自動では再試行しない | `uv run factory temporal run anomaly`（`--retry-failed` は付けない）。完了済みの stage は cache hit になる |
+| server の停止中に学習が終わり、結果の配送が失われた | workflow は heartbeat の timeout（60 秒）の後に `failed`（`worker_lost`）で終わる。自動では再試行しない | `uv run factory temporal run anomaly_demo`（`--retry-failed` は付けない）。完了済みの stage は cache hit になる |
 | worker を kill した（子の stage process は残った） | `uv run factory reconcile` が孤児を監督する。lite では上限の 10 分まで止まることがある | 人が孤児を止める。`--retry-failed` は、worker が死んだ印（owner_dead）が残っていると拒否される。印を解く CLI は無い |
-| 学習が失敗した | 失敗の原因を分類して記録する | 原因を直してから `uv run factory temporal run anomaly --retry-failed`。盲目的に再実行しない |
+| 学習が失敗した | 失敗の原因を分類して記録する | 原因を直してから `uv run factory temporal run anomaly_demo --retry-failed`。盲目的に再実行しない |
 
 **落とし穴**：同じ workflow id に内容の違う request を送ると、`request_conflict`（409 相当）で拒否されます。何も起動しません。
 
@@ -120,25 +121,25 @@ uv run factory temporal stop
 
 **もっと詳しく**：[Temporal と探索の設計](../../design/15-orchestration-and-tuning.md)。
 
-## 2. パラメータ探索（Optuna。anomaly と forecast だけ）
+## 2. パラメータ探索（Optuna。anomaly_demo と forecast_demo だけ）
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly の探索を、試行の上限を 1 にして回し、最終の結果と、dev の値に『楽観的』と表示されたかを報告して。」
+型：「設備の異常検知の探索を、試行の上限を 1 にして回し、最終の結果と、dev の値に『楽観的』と表示されたかを報告して。」
 
 **目的**：契約で許された範囲の中から、パラメータの点を選んで dev の評価で比べます。探索の結果は**候補ではなく、受入評価でもありません**。
 
 **前提**：
 
-- 対象は `anomaly` と `forecast` だけです。他のケースは終了 64 で拒否されます。
+- 対象は `anomaly_demo` と `forecast_demo` だけです。他のケースは終了 64 で拒否されます。
 - 対象のケースで `pipeline run` が成功していること（○：fixture）。
 - 既定の提案者（`deterministic`）は費用がかかりません。`--proposer claude` は費用がかかります（§8）。
 
 | コマンド | 印 | 根拠・注意 |
 |---|---|---|
-| `uv run factory tune run anomaly --request <request-id> --max-trials 1 --trials-per-range 1` | ○ | fixture で exit 0（約 29 秒）。`final.outcome: incumbent_kept`、`reason: trial_cap` |
-| `uv run factory tune run anomaly --request <request-id>` | ○ | fixture で exit 0（約 51 秒）。改善が止まって `reason: stagnation`。3 試行とも `failed`（`evidence_insufficient`） |
-| `uv run factory tune run fraud --request <request-id>` | ○ | 終了 64（`case_not_supported`）。仕様どおり |
+| `uv run factory tune run anomaly_demo --request <request-id> --max-trials 1 --trials-per-range 1` | ○ | fixture で exit 0（約 29 秒）。`final.outcome: incumbent_kept`、`reason: trial_cap` |
+| `uv run factory tune run anomaly_demo --request <request-id>` | ○ | fixture で exit 0（約 51 秒）。改善が止まって `reason: stagnation`。3 試行とも `failed`（`evidence_insufficient`） |
+| `uv run factory tune run fraud_demo --request <request-id>` | ○ | 終了 64（`case_not_supported`）。仕様どおり |
 | `uv run factory tune status --request <request-id>` | ◎ | 最新の loop と study の検査 |
 | `uv run factory tune records --request <request-id>` | ◎ | 型のある試行の記録（台帳から。study は作業用） |
 | `uv run factory tune report --request <request-id>` | ○ | JSON。`dev_values_are_optimistic_after_selection: true` と「探索で選んだ値であり楽観的」の表示を確認 |
@@ -158,22 +159,22 @@ uv run factory temporal stop
 
 **もっと詳しく**：[探索の手順書](tuning.md)。
 
-## 3. 表形式モデル（XGBoost・LightGBM。fraud と forecast）
+## 3. 表形式モデル（XGBoost・LightGBM。fraud_demo と forecast_demo）
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「fraud を学習して、学習された候補の一覧を報告して。勾配ブースティング（booster）の候補を固定する操作が拒否されるかを確かめて報告して。booster の固定は、§3 の手順を人が確かめて行うので、あなたは行わないこと。」
+型：「取引の不正検知を学習して、学習された候補の一覧を報告して。勾配ブースティング（booster）の候補を固定する操作が拒否されるかを確かめて報告して。booster の固定は、§3 の手順を人が確かめて行うので、あなたは行わないこと。」
 
-**目的**：fraud と forecast では、XGBoost・LightGBM の候補を学習できます。`pipeline run` が学習します。候補の固定は、現在の CLI では fraud の XGBoost・LightGBM だけ拒否されます（下を参照）。
+**目的**：fraud_demo と forecast_demo では、XGBoost・LightGBM の候補を学習できます。`pipeline run` が学習します。候補の固定は、現在の CLI では fraud_demo の XGBoost・LightGBM だけ拒否されます（下を参照）。
 
-**前提**：`pipeline run --case fraud` が成功していること。`libomp` が要ります（`make doctor` で確認）。
+**前提**：`pipeline run --case fraud_demo` が成功していること。`libomp` が要ります（`make doctor` で確認）。
 
 | コマンド | 印 | 根拠・注意 |
 |---|---|---|
-| `uv run factory pipeline run --case fraud` | ○ | 約 16 秒。`baseline`・`hgb`・`logreg`・`lightgbm`・`xgboost` が学習された |
-| `uv run factory candidate freeze --case fraud --model xgboost --request-id <request-id> --reservation-id <reservation-id>` | ○ | 拒否される：終了 1、`provenance_missing`。CLI は pipeline の由来を渡さない |
-| `uv run factory candidate freeze --case fraud --model hgb --request-id <request-id> --reservation-id <reservation-id>` | ○ | 終了 0。v1 の候補（booster ではない）は CLI で固定できる |
-| `uv run factory candidate verify <digest>` | ○ | 候補の bundle を検査する（anomaly の候補で確認。booster の候補は未確認） |
+| `uv run factory pipeline run --case fraud_demo` | ○ | 約 16 秒。`baseline`・`hgb`・`logreg`・`lightgbm`・`xgboost` が学習された |
+| `uv run factory candidate freeze --case fraud_demo --model xgboost --request-id <request-id> --reservation-id <reservation-id>` | ○ | 拒否される：終了 1、`provenance_missing`。CLI は pipeline の由来を渡さない |
+| `uv run factory candidate freeze --case fraud_demo --model hgb --request-id <request-id> --reservation-id <reservation-id>` | ○ | 終了 0。v1 の候補（booster ではない）は CLI で固定できる |
+| `uv run factory candidate verify <digest>` | ○ | 候補の bundle を検査する（anomaly_demo の候補で確認。booster の候補は未確認） |
 | `uv run factory explain local --candidate <digest> --input <record.json>`（candidate.v2 の候補） | △ | 未実行。コードが candidate.v2 の説明を拒否する（`explanations of a candidate.v2 are not supported yet`） |
 
 **XGBoost・LightGBM の候補を固定する方法**：現在、booster の候補を得る方法は Python の関数呼び出しだけです。プロジェクトのディレクトリで、次のスクリプトを実行します。
@@ -181,7 +182,7 @@ uv run factory temporal stop
 スクリプトの例（`~/factory-scripts/freeze_booster.py` のように、プロジェクトの外に保存します）：
 
 ```python
-from mlops_factory.cases.fraud.candidate import freeze_candidate
+from mlops_factory.cases.fraud_demo.candidate import freeze_candidate
 from mlops_factory.lineage.freeze import pipeline_provenance
 from mlops_factory.paths import FactoryPaths, find_project_root
 from mlops_factory.tracking.mlflow_adapter import MlflowTracking
@@ -195,7 +196,7 @@ fc = freeze_candidate(
     tracking,
     request_id="<request-id>",
     budget_reservation_id="<reservation-id>",
-    pipeline=pipeline_provenance(root, "fraud"),  # pipeline run が作った由来を、事実から読む
+    pipeline=pipeline_provenance(root, "fraud_demo"),  # pipeline run が作った由来を、事実から読む
 )
 print(fc.digest)
 ```
@@ -214,7 +215,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 **落とし穴**：
 
 - `pipeline_provenance` は、`pipeline run` の結果と stage cache の記録が揃っていないと拒否されます（`provenance_missing`）。先に `pipeline run` をやり直してください。
-- forecast の booster は、M7 の記録に固定の実行がありません（△）。
+- forecast_demo の booster は、M7 の記録に固定の実行がありません（△）。
 - candidate.v2 の候補は、説明（`explain`）の対象になりません。
 - smoke（`make smoke`）には XGBoost・LightGBM は含まれません（○）。booster の確認は `pipeline run` から行います。
 
@@ -224,7 +225,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly の入力（Parquet）でバッチ推論を、終わるまで待って実行し、処理した区画の数と、入力のうち予測できた割合を報告して。非同期の job の認証は人が行うので、あなたは扱わないこと。」
+型：「設備の異常検知の入力（Parquet）でバッチ推論を、終わるまで待って実行し、処理した区画の数と、入力のうち予測できた割合を報告して。非同期の job の認証は人が行うので、あなたは扱わないこと。」
 
 **目的**：大量の入力をまとめて推論する（バッチ）、または推論の job を作って後から結果を取る（非同期）。どちらも、オンラインの推論と同じ Predictor・release・記録を通ります。
 
@@ -234,7 +235,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 | コマンド | 印 | 根拠・注意 |
 |---|---|---|
-| `uv run factory batch submit --case anomaly --candidate <digest> --input <parquet> --wait` | ◎ | 結果を JSON で返す：`chunks_run`・`coverage`・`failed_rows`・`job_key`（記録では 20 行、`coverage` 1.0、`failed_rows` 0） |
+| `uv run factory batch submit --case anomaly_demo --candidate <digest> --input <parquet> --wait` | ◎ | 結果を JSON で返す：`chunks_run`・`coverage`・`failed_rows`・`job_key`（記録では 20 行、`coverage` 1.0、`failed_rows` 0） |
 | `uv run factory batch status <job_key>` | ○ | job・chunk の状態と履歴。行の値は出ない |
 | `uv run factory batch cancel <job_key>` | △ | 未実行。`cancel_requested` は、実行中の job が結果を出さずに終わる |
 | `uv run factory batch purge-inputs` | △ | 未実行。入力の複製を消す（`--dry-run` で一覧だけを出せる） |
@@ -325,7 +326,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly のデモの入口は、別の端末で私が起動する。あなたは、配備の許可が無いので人の承認を待つ状態で止まっていることの確認だけを担当して。配備の許可の発行と配備の切替は人が行うので、依頼しない。」
+型：「設備の異常検知のデモの入口は、別の端末で私が起動する。あなたは、配備の許可が無いので人の承認を待つ状態で止まっていることの確認だけを担当して。配備の許可の発行と配備の切替は人が行うので、依頼しない。」
 
 **目的**：人が permit を出した候補を、推論の経路（router）へ配備します。緊急に止めることもできます。
 
@@ -333,15 +334,15 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 | コマンド | 印 | 根拠・注意 |
 |---|---|---|
-| `make demo CASE=anomaly PROFILE=lite` | ○ | permit が無いので配備せず、`waiting_human`（終了 75）で止まる。review が 8200、MLflow が 5001 で起動する。router（8000）は起動しない |
-| `uv run factory release status --case anomaly` | ○ | 配備の前は `deployed: null`、`consistent: false` |
-| `uv run factory release deploy --case anomaly --candidate <digest> --permit <permit-id> --shadow-input <parquet>` | ○ | 最初の配備の前に実行すると、終了 64 で拒否される（最初の配備は `make demo`）。2 回目以降の切替は △ |
+| `make demo CASE=anomaly_demo PROFILE=lite` | ○ | permit が無いので配備せず、`waiting_human`（終了 75）で止まる。review が 8200、MLflow が 5001 で起動する。router（8000）は起動しない |
+| `uv run factory release status --case anomaly_demo` | ○ | 配備の前は `deployed: null`、`consistent: false` |
+| `uv run factory release deploy --case anomaly_demo --candidate <digest> --permit <permit-id> --shadow-input <parquet>` | ○ | 最初の配備の前に実行すると、終了 64 で拒否される（最初の配備は `make demo`）。2 回目以降の切替は △ |
 | `uv run factory permit show --report <digest> --card <path>` | △ | 審査資料（評価報告と候補の digest、Model Card）を表示する。未実行 |
 | `uv run factory permit issue --report <digest> --review <digest>` | △ | 人が operator token で permit を発行する。未実行。token の渡し方は [ケース別の手順書](cases/README.md) の 4.3 章 |
 | `uv run factory permit verify` | ○ | 承認の監査の連鎖と、各 permit の検査（記録では ok） |
 | `uv run factory permit revoke <permit-id> --reason "<理由>"` | △ | permit を取り消す。未実行 |
-| `uv run factory release rollback --case anomaly --reason "<理由>"` | △ | 置き換える前の release へ戻す（Blue-Green の切替は未確認） |
-| `uv run factory release reconcile --case anomaly` | △ | 途中で止まった operation を終わらせ、route を記録済みの release に合わせる |
+| `uv run factory release rollback --case anomaly_demo --reason "<理由>"` | △ | 置き換える前の release へ戻す（Blue-Green の切替は未確認） |
+| `uv run factory release reconcile --case anomaly_demo` | △ | 途中で止まった operation を終わらせ、route を記録済みの release に合わせる |
 | `uv run factory stop --reason "<理由>"` | ○ | kill switch を立てる。所有する process と推論 job を止め、新しい予約を拒否する |
 | `uv run factory resume --reason "<理由>"` | ○ | kill switch を解除する（監査に残る）。原因を確認してから人が行う。人の操作者 token が要り、agent のセッションの中では拒否する |
 
@@ -355,7 +356,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 3. 最初の配備は `make demo CASE=<case>` です。permit を見つけて、supervisor が配備します。
 4. 2 回目以降は `release deploy` で切り替え、`release status` で確認します。戻すときは `release rollback`。
 
-**期待される結果**：`make demo` は、permit が無いと次の JSON 理由を出して待機します（○）：`no release permit for anomaly yet`。その後 `waiting_human: no servable release for anomaly; review at http://127.0.0.1:8200/` と表示します。
+**期待される結果**：`make demo` は、permit が無いと次の JSON 理由を出して待機します（○）：`no release permit for anomaly_demo yet`。その後 `waiting_human: no servable release for anomaly_demo; review at http://127.0.0.1:8200/` と表示します。
 
 **落とし穴**：
 
@@ -379,13 +380,13 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 |---|---|---|
 | `uv run factory explain local --candidate <digest> --input <record.json>` | ○ | 1 件の記録の説明を返す（保存しない）。`method: exact_shapley`、`stored: false`、「因果ではない」と表示 |
 | `uv run factory explain report --candidate <digest>` | △ | 全体の説明（dev の標本）を作って添付する。未実行 |
-| `uv run factory drift init --case anomaly --reference <parquet> --split dev` | ○ | ドリフトの基準を作る（記録では dev の標本で作成） |
-| `uv run factory drift check --case anomaly` | △ | 配備された release の online の記録が要る。未実行 |
+| `uv run factory drift init --case anomaly_demo --reference <parquet> --split dev` | ○ | ドリフトの基準を作る（記録では dev の標本で作成） |
+| `uv run factory drift check --case anomaly_demo` | △ | 配備された release の online の記録が要る。未実行 |
 | `uv run factory dashboard build` | ○ | HTML と CSV・JSON を `.factory/reports/dashboard/` に作る |
-| `uv run factory eval propose-thresholds --case anomaly` | ○ | dev の予測だけから閾値の下書きを作る（`status: draft`）。決めるのは evaluation_owner |
+| `uv run factory eval propose-thresholds --case anomaly_demo` | ○ | dev の予測だけから閾値の下書きを作る（`status: draft`）。決めるのは evaluation_owner |
 | `uv run factory feedback submit --file <json>` | △ | 遅れて届いたラベルを入れる。予測の記録と認証が要る。未実行 |
-| `uv run factory review request --case anomaly --kind random_audit --ids <ids.txt> --reason label_shortage` | △ | 人手レビューの依頼。未実行 |
-| `uv run factory ops run --case anomaly --stream <stream> --observations <observations.jsonl>` | △ | 運用ループ（観測の処理）。未実行 |
+| `uv run factory review request --case anomaly_demo --kind random_audit --ids <ids.txt> --reason label_shortage` | △ | 人手レビューの依頼。未実行 |
+| `uv run factory ops run --case anomaly_demo --stream <stream> --observations <observations.jsonl>` | △ | 運用ループ（観測の処理）。未実行 |
 
 **落とし穴**：
 
@@ -397,23 +398,23 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **型（書き方の例）— Claude Codeの応答を保証しない（実Claudeの記録が無い限り未確認）**
 
-型：「anomaly の改善の実験を、決定的な提案者で試行 1 件まで回し、最終の結果と見積もりの費用を報告して。Claude に提案させるときは、費用の見積もりを先に確かめること。」
+型：「設備の異常検知の改善の実験を、決定的な提案者で試行 1 件まで回し、最終の結果と見積もりの費用を報告して。Claude に提案させるときは、費用の見積もりを先に確かめること。」
 
 **目的**：パラメータの候補を、有限の回数だけ試します。提案者は、決定的なもの（費用なし）と Claude（費用あり）から選びます。
 
 | コマンド | 印 | 根拠・注意 |
 |---|---|---|
-| `uv run factory experiment run anomaly --request <request-id> --proposer deterministic --max-trials 1` | ○ | fixture で約 25 秒。`incumbent_kept`（`trial_cap`） |
+| `uv run factory experiment run anomaly_demo --request <request-id> --proposer deterministic --max-trials 1` | ○ | fixture で約 25 秒。`incumbent_kept`（`trial_cap`） |
 | `uv run factory experiment status --request <request-id>` | ○ | 最新の experiment loop |
-| `uv run factory experiment search --case anomaly --outcome kept` | ○ | 記録を検索する（`--outcome` は `adopted`・`kept`・`failed`・`refused`・`frozen`・`halted` など） |
+| `uv run factory experiment search --case anomaly_demo --outcome kept` | ○ | 記録を検索する（`--outcome` は `adopted`・`kept`・`failed`・`refused`・`frozen`・`halted` など） |
 | `uv run factory experiment clean --request <request-id>` | ○ | 終わった loop の作業領域を消す。出力・ログ・台帳の記録は残る |
-| `uv run factory experiment run anomaly --request <request-id> --proposer claude --max-trials 1` | △ | Claude CLI を呼ぶので費用がかかる（見積もり。上限は 1 要求あたり推定 2 USD、15 分）。M7 では実行していない |
+| `uv run factory experiment run anomaly_demo --request <request-id> --proposer claude --max-trials 1` | △ | Claude CLI を呼ぶので費用がかかる（見積もり。上限は 1 要求あたり推定 2 USD、15 分）。M7 では実行していない |
 
 **落とし穴**：
 
 - `--proposer claude` は、Claude が仮説（調整するパラメータと期待）だけを提案します。学習と判定は Factory が行います。
 - 費用は見積もりで、請求額ではありません。初めて使うときは `--max-trials 1` で始めてください。
-- `experiment run` は、`fraud` などの対象外のケースでは拒否されます（`case_not_supported`、終了 64）。
+- `experiment run` は、`fraud_demo` などの対象外のケースでは拒否されます（`case_not_supported`、終了 64）。
 
 ## 9. 保持期間・削除（retention）
 
@@ -446,7 +447,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 |---|---|---|
 | Temporal server・pipeline worker・console・推論 worker の peak RSS の和 | 約 883 MiB（0.862 GiB） | lite の目標 2 GiB の約 43％ |
 | 4 つが同時に生きている間の合計の peak | 約 767 MiB | 同時の値の目安 |
-| 6 ケースの学習の stage の peak（fixture） | 最大は nlp の minilm で約 713 MiB（server と合わせて約 857 MiB） | 実データの量では大きくなる可能性がある（未測定） |
+| 6 ケースの学習の stage の peak（fixture） | 最大は nlp_demo の minilm で約 713 MiB（server と合わせて約 857 MiB） | 実データの量では大きくなる可能性がある（未測定） |
 | 導出した見積り（測定ではない） | 学習中に約 1.44 GiB | MLflow・router・supervisor は測っていないため、目標に収まるかは分からない |
 | `.factory` の大きさ（fixture、pipeline 1 回の後） | 約 1.45 MiB | 上限の目安は lite で 3 GiB |
 
@@ -463,21 +464,21 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 | uv が無い | `make doctor PROFILE=lite` | 2 | `/bin/bash: uv: command not found`、`make: *** [doctor] Error 127` | uv を入れる。`make doctor` も uv を使う |
 | temporal が無い | `uv run factory temporal start` | 1 | `[temporal_missing] no temporal binary on PATH` で始まる（省略）。Factory は導入しない | `brew install temporal` |
 | Temporal の port が使用中 | `uv run factory temporal start --port 8105` | 1 | `[port_in_use] gRPC port 127.0.0.1:8105 is already in use; not starting` | 別の port にする。既定の 7233・8233 は Docker が使うことが多い |
-| worker が無いのに学習を開始 | `uv run factory temporal run anomaly` | 1 | `[worker_not_running] no worker is running; factory temporal worker --detach`（◎） | `uv run factory temporal worker --detach`（§1.1） |
+| worker が無いのに学習を開始 | `uv run factory temporal run anomaly_demo` | 1 | `[worker_not_running] no worker is running; factory temporal worker --detach`（◎） | `uv run factory temporal worker --detach`（§1.1） |
 | serve の port が使用中 | `uv run factory serve --candidate <digest> --port 8105` | 75 | `serving: refused to start: port 8105 on 127.0.0.1 is already in use` | 別の `--port`。75 は `waiting_human` と同じ値 |
 | console の port が使用中 | `uv run factory console serve`（2 つ目） | 5 | `console refused: reason=port_busy: 127.0.0.1:8300 is already in use; nothing was changed` | `--port 8310` |
 | console に人の actor が無い | `uv run factory console serve` | 0（閲覧のみで起動） | 起動の行に `READ-ONLY: no operating subject` と出る。操作の画面の部品は無効で、理由と直し方が出る | 操作したいなら `uv run factory permit actor-add --actor-id <id> --role <role>`（対話端末で）を実行し、`uv run factory console serve --as <id>` で起動し直す |
 | console の `--as` が未登録（または agent） | `uv run factory console serve --as <id>` | 4 | `subject_unknown`（または `subject_not_human`）。起動を拒否する | 登録済みの人の actor の id を指定する |
 | console の台帳が無い | `uv run factory console serve` | 4 | `ledger_missing`（台帳が無い）（△：コードの記述） | `make setup PROFILE=lite` を実行してから、もう一度 |
-| 取得していないデータ | `uv run factory pipeline run --case nlp` | 1 | `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist` | `make fetch CASE=nlp`（ネットワーク）の後に `uv run factory data split --case nlp` |
+| 取得していないデータ | `uv run factory pipeline run --case nlp_demo` | 1 | `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist` | `make fetch CASE=nlp_demo`（ネットワーク）の後に `uv run factory data split --case nlp_demo` |
 | `--case all` | `uv run factory pipeline run` に `--case all` を渡す | 1 | `pipeline request invalid: PipelineSpecError: case 'all' has no default params; give a params file` | 1 ケースずつ実行する（`--help` の `all` という表記は誤解を招く） |
-| booster の CLI 固定 | `uv run factory candidate freeze --case fraud --model xgboost --request-id <request-id> --reservation-id <reservation-id>` | 1 | `{"refused": "provenance_missing", ...}` | §3 の Python の呼出し |
+| booster の CLI 固定 | `uv run factory candidate freeze --case fraud_demo --model xgboost --request-id <request-id> --reservation-id <reservation-id>` | 1 | `{"refused": "provenance_missing", ...}` | §3 の Python の呼出し |
 | 綴りの誤り | `make smoke CASE=foo` | 2 | `factory smoke --case foo is not implemented yet (planned in task U02–U06)`（未知のケースなのに未実装と出る） | ケースの綴りを直す |
 | `smoke --case all` | `uv run factory smoke --case all` | 69 | `not implemented yet` | 1 ケースずつ実行する |
 | digest の代わりに別名 | `uv run factory serve --candidate anomaly-latest --port 8101` | 65 | `refused to start: 'anomaly-latest' is not a candidate digest (sha256:<64 hex>); aliases and paths are not resolved` | `candidate freeze` の出力の `sha256:...` を使う |
-| 対象外のケースの探索 | `uv run factory tune run fraud --request r1` | 64 | `{"detail": "no dev comparison for fraud yet", "reason": "case_not_supported", "state": "refused"}` | `anomaly` と `forecast` だけ |
-| 最初の配備を `release deploy` で行う | `uv run factory release deploy --case anomaly --candidate <digest> --permit <permit-id> --shadow-input <parquet>` | 64 | `anomaly has no recorded release: the first release is served by the supervisor` | `make demo CASE=<case>`（permit の後） |
-| permit が無い demo | `make demo CASE=anomaly` | 75 | `waiting_human: no servable release for anomaly; review at http://127.0.0.1:8200/` | 仕様。人が permit を出す |
+| 対象外のケースの探索 | `uv run factory tune run fraud_demo --request r1` | 64 | `{"detail": "no dev comparison for fraud_demo yet", "reason": "case_not_supported", "state": "refused"}` | `anomaly_demo` と `forecast_demo` だけ |
+| 最初の配備を `release deploy` で行う | `uv run factory release deploy --case anomaly_demo --candidate <digest> --permit <permit-id> --shadow-input <parquet>` | 64 | `anomaly_demo has no recorded release: the first release is served by the supervisor` | `make demo CASE=<case>`（permit の後） |
+| permit が無い demo | `make demo CASE=anomaly_demo` | 75 | `waiting_human: no servable release for anomaly_demo; review at http://127.0.0.1:8200/` | 仕様。人が permit を出す |
 | 非対話で actor を作る | `uv run factory permit actor-add --actor-id <actor-id> --role business_owner`（パイプ経由など） | 64 | `actor-add shows a token once and needs an interactive terminal` | 自分の端末で実行する |
 | `/v1/jobs` に token が無い | `curl -X POST http://127.0.0.1:8101/v1/jobs` | 401 | `{"error":"unauthorized","detail":"a valid actor token is required (Authorization: Bearer ...)"}` | `Authorization: Bearer <actor token>` を付ける |
 | router が無いのに job の結果を得る | `curl http://127.0.0.1:8101/v1/jobs/<job_id>` | 200（状態は failed） | `failed`・`upstream_unavailable`・HTTP 503 | release 済みの router が要る（§4.2） |

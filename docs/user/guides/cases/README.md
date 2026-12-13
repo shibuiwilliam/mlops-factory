@@ -6,15 +6,22 @@
 
 | ケース | 題材 | 手順書 | Claude Code が回せる実験ループ |
 |---|---|---|---|
-| `anomaly` | 設備の異常候補抽出 | [anomaly.md](anomaly.md) | あり |
-| `fraud` | 要確認取引の検出 | [fraud.md](fraud.md) | なし |
-| `forecast` | 翌 1 時間の需要予測 | [forecast.md](forecast.md) | あり |
-| `recommendation` | 次の買物かごの推薦 | [recommendation.md](recommendation.md) | なし |
-| `vision` | 衣料画像の 10 分類 | [vision.md](vision.md) | なし |
-| `nlp` | 英語 SMS の spam 判定 | [nlp.md](nlp.md) | なし |
+| `anomaly_demo` | 設備の異常候補抽出 | [anomaly.md](anomaly.md) | あり |
+| `fraud_demo` | 要確認取引の検出 | [fraud.md](fraud.md) | なし |
+| `forecast_demo` | 翌 1 時間の需要予測 | [forecast.md](forecast.md) | あり |
+| `recommendation_demo` | 次の買物かごの推薦 | [recommendation.md](recommendation.md) | なし |
+| `vision_demo` | 衣料画像の 10 分類 | [vision.md](vision.md) | なし |
+| `nlp_demo` | 英語 SMS の spam 判定 | [nlp.md](nlp.md) | なし |
 
 > [!IMPORTANT]
 > 検証用の手順書です。本番の取引・設備・医療・個人への処分には使いません。精度が上がらないときの「現状維持」は正常な結果です。**配備の許可（permit）と評価閾値の決定は人が行います。** 受入評価も人が実行します。Claude Code は代行しません。
+
+> [!NOTE]
+> **ケースの名前**：6 ケースの ID は、上の表の `<case>_demo` です。`--case`、`make` の `CASE=`、`scripts/user/case_sample_request.py` には、この ID を渡します。旧名（`anomaly`・`fraud`・`forecast`・`recommendation`・`vision`・`nlp`）は、入力としては拒否され、新しい ID を示すメッセージが出ます。旧名で書いた過去の記録（候補・台帳・lineage など）は書き換えず、読むときは新しいケースの下に表示されます。
+>
+> **旧名で固定した候補と holdout（M5 の候補など）は、新しい ID では使えません。** 新しい ID で固定し直します。holdout の再固定（`factory evaluation refreeze`）は人（evaluation_owner）の操作で、独立の再計算が一致しないと固定しません。同じ holdout の受入の累計（上限 10 候補）は、改名で数え直しません。
+>
+> 手順書の file 名（`anomaly.md` など）は旧名のままです。Claude Code への依頼では、ケースを自然な名前（例：設備の異常検知）で呼べます。Claude Code が上の表の ID に直して実行します。
 
 ## 1. 確認状況の見方
 
@@ -23,7 +30,7 @@
 | 印 | 意味 |
 |---|---|
 | ◎ | リポジトリのテスト、または記録された検査の結果が、そのコマンドまたは同じ経路を実際に実行した |
-| ○ | 利用者向けの実機確認、または以前の記録（M2〜M5 の記録など）に、そのコマンドを実際に実行した記載がある。リポジトリのテストでは再実行していない。表の根拠の欄で、どちらの記録か（M7 の実機確認、2026-11-22、または M5）を示す |
+| ○ | 利用者向けの実機確認、または以前の記録（M2〜M5 の記録など）に、そのコマンドを実際に実行した記載がある。リポジトリのテストでは再実行していない。表の根拠の欄で、どちらの記録か（M7 の実機確認、2026-11-22、または M5）を示す。**改名（`<case>_demo`）の前の記録は、旧名での実行である。コマンドを新しい ID に書き換えてあっても、新しい ID での再実行ではない** |
 | △ | コードと `--help` からの記述だけで、実行の記録は無い。仕組みの検査（テスト）だけがある場合もここに含める（特に削除と配備は、実行の記録が無い） |
 
 確認した環境は Apple M5 Max（RAM 128 GiB、macOS 27.0.1）の `lite` profile だけです。
@@ -86,10 +93,10 @@ flowchart TB
 | 使い方 | 何をするか | 対象 |
 |---|---|---|
 | **A. 対話セッション** | プロジェクトで `claude` を起動し、手順を自然文で依頼する。Claude Code がコマンドを実行し、終了コードと要約を報告する | 6 ケース全部 |
-| **B. 実験ループ** | `factory experiment run <case> --proposer claude`。Claude が**仮説（調整するパラメータと期待）だけ**を提案し、Factory が学習・devでの比較・停止判定を行う | `anomaly`、`forecast` のみ |
+| **B. 実験ループ** | `factory experiment run <case> --proposer claude`。Claude が**仮説（調整するパラメータと期待）だけ**を提案し、Factory が学習・devでの比較・停止判定を行う | `anomaly_demo`、`forecast_demo` のみ |
 | **C. 開発ループ** | `factory loop <TASK>`。リポジトリのタスク（コードの変更）を Claude に回させる | ケースの運用ではなく**この工場自体の開発**。この手順書では扱わない |
 
-`fraud`・`recommendation`・`vision`・`nlp` に B を実行すると拒否されます（`reason: case_not_supported`、終了コード 64）。`fraud` での拒否は実機の記録で確認済みです（`tune run fraud` の記録。○）。`experiment run` も同じ判定をコードで行います（△）。パラメータは `pipelines/<case>/params.yaml` にありますが、これらのケースでは対話セッション（A）か人が変更を検討します。
+`fraud_demo`・`recommendation_demo`・`vision_demo`・`nlp_demo` に B を実行すると拒否されます（`reason: case_not_supported`、終了コード 64）。`fraud_demo` での拒否は実機の記録で確認済みです（`tune run fraud_demo` の記録。○）。`experiment run` も同じ判定をコードで行います（△）。パラメータは `pipelines/<case>/params.yaml` にありますが、これらのケースでは対話セッション（A）か人が変更を検討します。
 
 ### 4.2 対話セッションの始め方（A）
 
@@ -118,7 +125,7 @@ claude                      # 起動時にフックが、作業ルールと対�
 | `acceptance`（受入評価）の実行 | **できない（人が行う）** | 閾値と損失の仮定は人が決めてから、人が操作者 token で実行する（③ 参照）。agent のセッションの中では拒否される |
 | `permit actor-add`、`resume`（kill switch の解除） | **できない（人が行う）** | 人が自分の端末で、操作者の token で認証して行う（最初の登録だけは対話端末の確認）。agent のセッションの中では拒否される（[限界](../../runbooks/operations.md#この認証の限界)） |
 | `serve` / `demo` の起動、サンプル入力での確認 | できる | ローカルのみ（127.0.0.1） |
-| 実験ループ B の提案 | できる（`anomaly`・`forecast`） | ツール無し・集計値だけのプロンプトで、仮説の JSON を返すだけ |
+| 実験ループ B の提案 | できる（`anomaly_demo`・`forecast_demo`） | ツール無し・集計値だけのプロンプトで、仮説の JSON を返すだけ |
 | 評価閾値・損失仮定・データ権利の確定 | **できない** | 人が決める項目。Claude の自己承認は拒否される |
 | permit の発行、承認の記録（`report case --approve`） | **できない** | permit の発行は、人の権限の操作者 token を使って人が行う。承認の記録（`--approve`）は人の操作で、role 名が `agent`・`service` なら拒否されるだけ。token は使わず、呼び出し元は認証しない（だから Claude Code に任せない） |
 | `ops resolve`（事故の解決） | **できない** | Claude のセッション内（`CLAUDECODE=1` などの agent のセッションの印がある環境）からは拒否される |
@@ -130,12 +137,12 @@ claude                      # 起動時にフックが、作業ルールと対�
 
 ### 4.4 実験ループ（B）の使い方と費用
 
-`anomaly` と `forecast` だけが対象です。
+`anomaly_demo` と `forecast_demo` だけが対象です。
 
 ```bash
-uv run factory experiment run anomaly --request req-001 --proposer claude --max-trials 1
+uv run factory experiment run anomaly_demo --request req-001 --proposer claude --max-trials 1
 uv run factory experiment status --request req-001
-uv run factory experiment search --case anomaly --outcome kept
+uv run factory experiment search --case anomaly_demo --outcome kept
 ```
 
 - 実行前に `make doctor` と、`claude` が使えることを確認します。
@@ -301,7 +308,7 @@ uv run factory release rollback --case <case> --reason "<理由>"      # 前の�
 
 `make demo` は permit が無いと**配備せず**、`waiting_human`（終了コード 75）で止まります。これは故障ではありません。`--shadow-input` は入力レコードの Parquet です。
 
-- 実機の記録（○）：permit が無い状態で最初の `release deploy` を実行すると、終了コード 64 で `anomaly has no recorded release: the first release is served by the supervisor` と拒否されました。
+- 実機の記録（○）：permit が無い状態で最初の `release deploy` を実行すると、終了コード 64 で `anomaly_demo has no recorded release: the first release is served by the supervisor` と拒否されました。
 - 実機の記録（○）：配備の前の `release status` は `deployed: null`、`consistent: false` を返します。コードでは、`consistent` は配備の記録と router の経路が同じ release を指すときだけ `true` になります（△：記述。配備後の表示は M7 の記録に無い）。
 - `release deploy` は Green を起動・検査し、permit の下で route を切り替え、Blue を drain します（△：切替の実行は M7 の記録に無い）。
 
@@ -313,7 +320,7 @@ uv run factory release rollback --case <case> --reason "<理由>"      # 前の�
 
 | 目的 | コマンド | 印 | 注意 |
 |---|---|---|---|
-| ドリフト検知の基準を作る | `uv run factory drift init --case <case> --reference <parquet> --split dev` | ○ | M7 の記録：anomaly で dev の標本から基準を作成（終了 0） |
+| ドリフト検知の基準を作る | `uv run factory drift init --case <case> --reference <parquet> --split dev` | ○ | M7 の記録：anomaly_demo で dev の標本から基準を作成（終了 0） |
 | ドリフトを検査する | `uv run factory drift check --case <case>` | △ | 配備された release の online の記録が要る。未実行 |
 | 遅れて届いたラベルを入れる | `uv run factory feedback submit --file <json>` | △ | 未実行。予測の記録と認証が要る |
 | 人手レビューを依頼する | `uv run factory review request --case <case> --kind random_audit --ids <ids.txt> --reason label_shortage` | △ | 未実行。`--kind` は `uncertainty`・`high_risk`・`random_audit` のいずれか |
@@ -369,7 +376,7 @@ flowchart TB
 |---|---|---|---|---|
 | 1. 実験の作業領域 | 終わった実験ループの workspace（古い DVC の cache を含むことがある） | `uv run factory experiment clean [--request <id>]` | 出力・ログ・台帳・MLflow の記録は残る | ○（M7 の記録 C28） |
 | 2. 期限切れの記録 | 30 日を過ぎた推論・feedback の記録、7 日を過ぎた入力 payload | `uv run --frozen python -m mlops_factory.lifecycle ttl`（件数を表示）→ `... lifecycle audit`（残存の監査。あれば終了 1） | 戻せない（tombstone が残る） | ○（`audit` のみ。M7 の記録 C38：残存なし・終了 0） |
-| 3. ケースの学習結果 | `.factory/work/<case>/`（学習・予測の作業ディレクトリ） | `rm -rf .factory/work/<case>` | `pipeline run` で再生成。固定した候補は自己完結の bundle として `.factory/objects` にあり、`serve` はそれを検査して読む（`nlp`・`vision` は埋込みモデル・backbone も bundle に含む） | △ |
+| 3. ケースの学習結果 | `.factory/work/<case>/`（学習・予測の作業ディレクトリ） | `rm -rf .factory/work/<case>` | `pipeline run` で再生成。固定した候補は自己完結の bundle として `.factory/objects` にあり、`serve` はそれを検査して読む（`nlp_demo`・`vision_demo` は埋込みモデル・backbone も bundle に含む） | △ |
 | 4. ケースの取得データ・モデル | `.factory/data/raw/<asset>`、`.factory/data/derived/`、`.factory/models/<model>`（ケースごとに各手順書へ） | `rm -rf` | `make fetch CASE=<case>` で再取得（固定した SHA-256 で検査される設計）。`fetch --offline` で結果を確認 | △ |
 | 5. すべての実行時の状態 | `.factory/` 全体（台帳・MLflow・候補・証拠・監査記録を含む） | `rm -rf .factory` | **戻らない。** permit・評価・承認の証拠も消える。検証用環境を捨てるときだけ | △ |
 | 6. 環境 | `.venv`（依存） | `rm -rf .venv`、再構築は `make setup` | 再構築できる（ネットワーク） | △ |
@@ -414,7 +421,7 @@ make doctor PROFILE=lite                         # 環境の診断
 | `acceptance` が `inconclusive` | 閾値が未決（`threshold_pending`）、標本が少ない（`slice_too_small`）など。理由コードを読む。閾値を変えて通さない |
 | `acceptance` が `candidate_code_changed` で拒否される | 候補を固定した後にコードが変わった。M5 の候補はこの状態になる。再固定（新しい候補）か、固定したコードの復元かを人が決める（[受入評価の手順](../../runbooks/acceptance-walkthrough.md)） |
 | `acceptance` が拒否する（上限） | 試行回数の上限（1 候補 1 回、1 要求 2 候補、同じ holdout 累計 10）に達している |
-| `experiment run` が `case_not_supported`（終了 64）で拒否される | `anomaly`・`forecast` 以外。対象外は仕様 |
+| `experiment run` が `case_not_supported`（終了 64）で拒否される | `anomaly_demo`・`forecast_demo` 以外。対象外は仕様 |
 | `fetch` が失敗する | ネットワークと許可リスト。`--offline` で取得済みの検査だけを行える |
 | クラッシュ後に状態が不明 | `uv run factory reconcile`。手順は [control-ledger](../../runbooks/control-ledger.md) |
 | 検査が落ちた（開発者向け） | 失敗は再現ケースにする。[failure-regression](../../../dev/runbooks/failure-regression.md) |

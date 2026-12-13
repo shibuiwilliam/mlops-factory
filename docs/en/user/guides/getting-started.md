@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/getting-started.md sha256:8b95aa8c7b7a00e4186dd00c8d362f144f0ede01d93b42f6dd9bbbb9d8e5f9d6 -->
+<!-- translation-of: docs/user/guides/getting-started.md sha256:05756d69348fa226b1ae6ca26464336ae21016af6be9bd40a89caa8da85c3c17 -->
 > English translation of [docs/user/guides/getting-started.md](../../../user/guides/getting-started.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Getting started (introduction)
@@ -82,7 +82,7 @@ What cannot be done: Codex and OpenCode cannot be delegated proposals (T1), boun
 | Term | Meaning |
 |---|---|
 | project root | The MLOps Factory directory. Determined by the environment variable `FACTORY_PROJECT_ROOT`, or by a `pyproject.toml` containing `[tool.mlops-factory] root = true`. If you work at the repository root, it is normally found automatically |
-| case | The ID of one of the 6 cases (`anomaly`, `fraud`, `forecast`, `recommendation`, `vision`, `nlp`) |
+| case | The ID of one of the 6 cases (anomaly_demo, fraud_demo, forecast_demo, recommendation_demo, vision_demo, nlp_demo). The old names (such as `anomaly`) are refused as input ([per-case guides](cases/README.md)) |
 | profile | The resource class (`lite`, `standard`, `extended`). If unsure, `lite`. [The README's operating environment](../../../../README.en.md#operating-environment) |
 | candidate | A trained and frozen model. Identified by a `sha256:…` digest; cannot be changed after freezing |
 | acceptance evaluation (acceptance) | An evaluation of a frozen candidate in which the evaluator recalculates from saved predictions. Passing is not deployment permission |
@@ -98,7 +98,7 @@ What cannot be done: Codex and OpenCode cannot be delegated proposals (T1), boun
 | uv | Required | Install following the official instructions (<https://docs.astral.sh/uv/>). `uv --version`. uv provides Python 3.12 |
 | git | Recommended | `git --version` |
 | Temporal (the `temporal` command) | Required for training (`pipeline run`) | Installed by a human. Example: `brew install temporal`. `temporal --version` (the version checked was 1.6.1). If it is not found, `make doctor` prints `[WARN] temporal`. Factory does not install it |
-| libomp | Optional. Needed for XGBoost and LightGBM (training for fraud and forecast) | Install with Homebrew (`brew install libomp`). Check on the `libomp` line of `make doctor` |
+| libomp | Optional. Needed for XGBoost and LightGBM (training for fraud_demo and `forecast_demo`) | Install with Homebrew (`brew install libomp`). Check on the `libomp` line of `make doctor` |
 | Node 22.13 or later and below 25 | Optional. Used only to build and check the management console | Installed by a human. `node -v`. The error message says "^22.13 or ^24", but avoid 23.x |
 | Claude Code (`claude`) | Main entry point | Installed by the user. `claude --version`. Used for interactive sessions and the experiment loop. `make doctor` shows whether the Claude CLI is present as `claude_cli` |
 
@@ -109,7 +109,7 @@ The first diagnosis (step 1) tells you what is missing.
 | Step | Network | Reason |
 |---|---|---|
 | `make setup` | Needed | Installs dependencies from PyPI exactly as in `uv.lock` |
-| `make fetch CASE=<case>` | Needed (fraud is expected not to need it because it creates synthetic data locally; unverified) | Fetches public data and pinned models and checks their SHA-256 |
+| `make fetch CASE=<case>` | Needed (fraud_demo is expected not to need it because it creates synthetic data locally; unverified) | Fetches public data and pinned models and checks their SHA-256 |
 | `make console-setup`・`npx playwright install chromium` | Needed (only when using the management console) | npm dependencies, and Chromium for browser checks |
 | Diagnosis, checks, smoke, training, freezing candidates, inference, stopping | Not needed | The hands-on verification in the record was done with a configuration that does not use the network (`FACTORY_NO_NETWORK=1`) |
 
@@ -120,7 +120,7 @@ Note: `make doctor` starts with `uv run --python 3.12`. On a new Mac that does n
 - **Memory**: 8 GiB or more. One training at a time, and at most 2 models running (Blue and Green).
 - **The target for the RSS (resident memory) of Factory's processes** is 2 GiB. We measured 4 processes — the Temporal server, the pipeline worker, the console and the inference worker — and the sum of their peaks was **883 MiB** (43% of the target). This was measured at **fixture scale** (a small synthetic project), not on real data. MLflow, the router and the supervisor were not measured, so whether the whole is within the target is not known.
 - **The storage limit for `.factory`** is 3 GiB. You can check its size with `du -sh .factory`.
-- **The size of the fetched data** ranges, depending on the case, from about 1 MB (anomaly) to about 45 MB (recommendation). nlp and vision add about 10–90 MB for an embedding model or backbone ([per-case guides](cases/README.md)).
+- **The size of the fetched data** ranges, depending on the case, from about 1 MB (`anomaly_demo`) to about 45 MB (`recommendation_demo`). nlp_demo and `vision_demo` add about 10–90 MB for an embedding model or backbone ([per-case guides](cases/README.md)).
 - The time estimates are values on a heavily loaded Mac (load average about 22, 18 CPUs). Read them as upper bounds.
 
 ## 4. The first 30 minutes
@@ -151,7 +151,7 @@ Quick modeling does everything from understanding the data, splitting, features,
 
 3. The result comes back as a report of what you asked for. How to read the output, and the expected output, are in "Doing quick modeling directly with the CLI (auxiliary)" below.
 
-Next, the templates for asking Claude Code about the 6 cases are as follows, by stage. A template states the goal, the constraints to keep and what to report in sentences, and carries no commands or options. Claude Code runs the CLI of the steps below behind the scenes.
+Next, the templates for asking Claude Code about the 6 cases are as follows, by stage. A template states the goal, the constraints to keep and what to report in sentences, and carries no commands or options. Claude Code runs the CLI of the steps below behind the scenes. You can call a case by a natural name (for example, equipment anomaly detection); Claude Code turns it into the ID (such as `anomaly_demo`) and runs it.
 
 **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
 
@@ -164,11 +164,11 @@ Next, the templates for asking Claude Code about the 6 cases are as follows, by 
   > Template: If the fast check fails, report the first stage that failed and the cause. Do not write it as a success.
   > Template: Add to the summary of the small end-to-end check that the data is synthetic and that accuracy is not looked at.
 - **Fetching and training (steps 5–6)**
-  > Template: Fetch the anomaly data and report the result of the integrity check (SHA-256). Then train anomaly and report whether it ran to the end, and which steps ran and which were reused.
+  > Template: Fetch the equipment anomaly detection data and report the result of the integrity check (SHA-256). Then train the equipment anomaly detection case and report whether it ran to the end, and which steps ran and which were reused.
   > Template: Report the place where the record of the fetch (manifest) is kept.
   > Template: Run the training again and report whether no step ran and every step was reused.
 - **Candidates and startup (steps 7–10)**
-  > Template: Freeze the anomaly baseline model as a candidate and note its identifier (digest). Starting that candidate keeps running, so I will do that in a separate terminal; you only check, after it starts, the response (that it is ready and the shape of the prediction response).
+  > Template: Freeze the equipment anomaly detection baseline model as a candidate and note its identifier (digest). Starting that candidate keeps running, so I will do that in a separate terminal; you only check, after it starts, the response (that it is ready and the shape of the prediction response).
   > Template: Check that the origin of the frozen candidate can be traced without gaps, and report the result.
   > Template: If the candidate is not ready within 3 seconds of starting, report whether the communication port it tried to use is already in use.
 - **Stopping (step 11)**
@@ -256,7 +256,7 @@ make check
 ### Step 4: Small end-to-end check
 
 ```bash
-make smoke CASE=anomaly PROFILE=lite
+make smoke CASE=anomaly_demo PROFILE=lite
 ```
 
 - **Time**: about 16 seconds. ○
@@ -265,8 +265,8 @@ make smoke CASE=anomaly PROFILE=lite
 ### Step 5: Fetching the data for one case (network)
 
 ```bash
-make fetch CASE=anomaly
-uv run factory data split --case anomaly   # offline：生データを検査して分割し、manifest を書く（手順 6 に必要）
+make fetch CASE=anomaly_demo
+uv run factory data split --case anomaly_demo   # offline：生データを検査して分割し、manifest を書く（手順 6 に必要）
 ```
 
 - **Time**: unmeasured (the fetched data is about 1 MB). △ Because it needs the network, it was not run in the hands-on verification.
@@ -281,18 +281,18 @@ uv run factory data split --case anomaly   # offline：生データを検査し�
 ### Step 6: Training
 
 ```bash
-uv run factory pipeline run --case anomaly
+uv run factory pipeline run --case anomaly_demo
 ```
 
 - **Time**: the first run on the fixture took about 13 seconds (○). The second time, stages that did not change are cache hits, and it takes about 3–4 seconds. The time on real data is unmeasured (△).
-- **Expected output**: JSON. You see `"state": "succeeded"` and `"ran": ["validate", "split", "features", "train", "predict_dev"]`. The second time, `ran` is empty and the stages are listed in `cache_hits`. The same content is also kept in `.factory/work/anomaly/pipeline-run.json`.
+- **Expected output**: JSON. You see `"state": "succeeded"` and `"ran": ["validate", "split", "features", "train", "predict_dev"]`. The second time, `ran` is empty and the stages are listed in `cache_hits`. The same content is also kept in `.factory/work/anomaly_demo/pipeline-run.json`.
 - The Temporal dev server and worker are started for this run and stopped when it ends. You do not need to keep them running manually.
 - `--case all` cannot be used (exit code 1). Run one case at a time.
 
 ### Step 7: Freezing a candidate
 
 ```bash
-uv run factory candidate freeze --case anomaly --model baseline \
+uv run factory candidate freeze --case anomaly_demo --model baseline \
     --request-id req-anomaly-1 --reservation-id res-anomaly-base
 ```
 
@@ -334,7 +334,7 @@ curl -s http://127.0.0.1:8101/readyz
 ### Step 10: Sending predictions (terminal B)
 
 ```bash
-uv run --frozen python scripts/user/case_sample_request.py anomaly > /tmp/req.json
+uv run --frozen python scripts/user/case_sample_request.py anomaly_demo > /tmp/req.json
 curl -s -X POST http://127.0.0.1:8101/v1/predict \
      -H 'content-type: application/json' -d @/tmp/req.json
 ```
@@ -380,13 +380,13 @@ Most of the messages are ones that actually appeared in the M7 hands-on verifica
 | `console refused: reason=ledger_missing` | 4 | There is no control ledger. Run `make setup` |
 | `console refused: reason=port_busy: 127.0.0.1:8300 is already in use` | 5 | The management console's port is in use. Start it with `--port 8310` or similar |
 | `console refused: reason=bind_failed` | 6 | It cannot bind for a reason other than the port being in use. Check the address and port |
-| `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist` (the nlp example) | 1 | The data has not been fetched. Run `make fetch CASE=<case>`. The manifest's name differs per case. When there is no split manifest, run `uv run factory data split --case <case>` |
+| `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist` (the `nlp_demo` example) | 1 | The data has not been fetched. Run `make fetch CASE=<case>`. The manifest's name differs per case. When there is no split manifest, run `uv run factory data split --case <case>` |
 | `pipeline request invalid: PipelineSpecError: case 'all' has no default params` | 1 | `pipeline run` takes only one case at a time. Specify the case name |
 | `factory smoke --case all` shows `not implemented yet` | 69 | `smoke` is one case at a time. `all` is not implemented |
 | `make smoke CASE=foo` (a misspelling) | 2 (make), 69 (factory) | Fix the spelling. The message says "not implemented", but it is actually an unknown case name |
 | `serving: refused to start: 'anomaly-latest' is not a candidate digest` | 65 | Only a digest starting with `sha256:` can be passed to `serve`. Aliases and paths cannot be used. Use the digest from the output of `candidate freeze` |
-| `candidate freeze --model xgboost` is refused with `provenance_missing` | 1 | XGBoost and LightGBM candidates cannot be frozen with this CLI (by design). fraud's `hgb` can be frozen (confirmed in the record) |
-| `make demo` shows `waiting_human: no servable release for anomaly` | 75 (when stopped) | By design. There is no permit (human approval), so it does not deploy; it shows the review page and waits. Stop it with Ctrl-C |
+| `candidate freeze --model xgboost` is refused with `provenance_missing` | 1 | XGBoost and LightGBM candidates cannot be frozen with this CLI (by design). `hgb` of `fraud_demo` can be frozen (confirmed in the record) |
+| `make demo` shows `waiting_human: no servable release for anomaly_demo` | 75 (when stopped) | By design. There is no permit (human approval), so it does not deploy; it shows the review page and waits. Stop it with Ctrl-C |
 | `make demo` stops with exit 73 | 73 | Another startup is running, or the `make demo` port is in use. Nothing was changed. Check the other process, then run it again |
 | `make demo` stops with exit 77 | 77 | The kill switch is active. Check the cause, and a human releases it with `uv run factory resume --reason "<理由>"` (needs an operator token) |
 | `release deploy` shows `the first release is served by the supervisor` | 64 | The first release is done with `make demo`. `release deploy` is used from the second time on |
@@ -396,7 +396,7 @@ Most of the messages are ones that actually appeared in the M7 hands-on verifica
 | `permit actor-add` shows `needs an interactive terminal` | 64 | Tokens can only be created in an interactive terminal. Run it in your own terminal |
 | `permit issue` shows `set FACTORY_OPERATOR_TOKEN or run in a terminal` | 64 | Run it in a terminal where you can enter the operator token. The token is entered through hidden input |
 | `tune report --reproduce` gives `not_reproducible` | 2 | There is not a single completed search trial (including when all of them failed). It is not treated as success |
-| `tune run fraud` gives `case_not_supported` | 64 | Search is only for `anomaly` and `forecast` |
+| `tune run fraud_demo` gives `case_not_supported` | 64 | Search is only for `anomaly_demo` and `forecast_demo` |
 | Exit code 77 (`stopped`) | 77 | The kill switch is active (at `make demo` startup). Check the cause, and a human releases it with `uv run factory resume --reason "<理由>"` (needs an operator token). A stop of the experiment or search loop by the kill switch is 75 |
 
 ## 7. What is kept where

@@ -1,7 +1,7 @@
-<!-- translation-of: docs/user/guides/tuning.md sha256:873a3b90885c22ad1b80b3b59e7d7064613ac19d5c2fc1df6f914932a5cd0b31 -->
+<!-- translation-of: docs/user/guides/tuning.md sha256:cf2b25a5eb8ebe375f340f84aeca40912c3ad2b71d1c34c94fabec89fb532645 -->
 > English translation of [docs/user/guides/tuning.md](../../../user/guides/tuning.md). The Japanese original is canonical; if they differ, the original is right.
 
-# Parameter search guide (Optuna. anomaly and forecast)
+# Parameter search guide (Optuna. anomaly_demo and forecast_demo)
 
 These are the steps to search for parameter values within ranges, in response to an improvement request. Search uses Optuna. **The search result is not a candidate.** Values chosen by search are optimistic in the dev evaluation. The effect is judged only by acceptance evaluation after a human has decided the thresholds.
 
@@ -11,7 +11,7 @@ The verification status is at [the end](#7-verification-status) (◎ a test or r
 
 | Item | Contents |
 |---|---|
-| Target cases | **`anomaly` and `forecast` only**. Running it on other cases is refused with `case_not_supported` (exit 64) (◎ confirmed by a test) (for developers: `tests/integration/test_n02_tuning_loop.py`) |
+| Target cases | **`anomaly_demo` and `forecast_demo` only**. Running it on other cases is refused with `case_not_supported` (exit 64) (◎ confirmed by a test) (for developers: `tests/integration/test_n02_tuning_loop.py`) |
 | Range searched | Only the ranges allowed by each case's experiment contract (`contracts/cases/<case>/`). Values decided by humans (the alert rate cap, loss assumptions, `ham_fpr_cap` and so on), forbidden columns, the target, labels and IDs cannot be searched |
 | Objective value | The primary metric on the dev validation split (the value recalculated by the evaluator). **The acceptance data (holdout) is not used** |
 | Trial limit | Per improvement request, a limit per profile: `lite` 3, `standard` 8, `extended` 12. The limits are not changed for the sake of search |
@@ -22,11 +22,11 @@ The verification status is at [the end](#7-verification-status) (◎ a test or r
 
 **Template (an example of how to phrase it) — does not guarantee Claude Code's response (unverified unless there is a record of a real Claude run)**
 
-Template: "Run the anomaly search with the deterministic proposer and a small trial limit. When it finishes, report whether it succeeded and whether the incumbent was kept or something was adopted."
+Template: "Run the equipment anomaly detection search with the deterministic proposer and a small trial limit. When it finishes, report whether it succeeded and whether the incumbent was kept or something was adopted."
 
 ```bash
-uv run factory tune run anomaly --request req-anomaly-tune-1
-uv run factory tune run forecast --request req-forecast-tune-1 --profile lite --trials-per-range 3
+uv run factory tune run anomaly_demo --request req-anomaly-tune-1
+uv run factory tune run forecast_demo --request req-forecast-tune-1 --profile lite --trials-per-range 3
 ```
 
 Main options (you can see all of them with `--help`):
@@ -47,7 +47,7 @@ Main options (you can see all of them with `--help`):
 
 If you only want to check that it works, you can make a short run with `--max-trials 1 --trials-per-range 1` (exit 0 on the fixture, about 29 seconds). However, with this setting the record shows 0 completed trials, so **the reproduction check (`--reproduce`) always ended with exit 2**. When you need the reproduction check, increase the trials (chapter 3).
 
-Confirmation: ◎ a case not in scope (`tune run fraud`) is refused with exit 64 (`test_n02_tuning_loop.py`). ○ `factory tune run anomaly` was run on a fixture project (exit 0. Records C23 and C24). △ There is no record of running `factory tune run forecast` with the CLI. △ Running `--proposer claude` (Claude was not called in M7).
+Confirmation: ◎ a case not in scope (`tune run fraud_demo`) is refused with exit 64 (`test_n02_tuning_loop.py`). ○ `factory tune run anomaly_demo` was run on a fixture project (exit 0. Records C23 and C24). △ There is no record of running `factory tune run forecast_demo` with the CLI. △ Running `--proposer claude` (Claude was not called in M7).
 
 ## 3. Viewing the state and records
 
@@ -103,7 +103,7 @@ Confirmation: ◎ a match with the same seed (exit 0), `not_reproducible` with a
 
 ## 5. Limits
 
-- Only `anomaly` and `forecast` are covered. Search for other cases is not implemented.
+- Only `anomaly_demo` and `forecast_demo` are covered. Search for other cases is not implemented.
 - Parallel trials are not implemented (reproduction in parallel is not claimed).
 - With the lite trial limit (3), the effect of search is limited. Whether to raise the limit is decided by a human.
 - The dev values chosen by search are optimistic. The effect cannot be judged until the acceptance evaluation result is available.
@@ -122,9 +122,9 @@ Meaning of the marks: ◎ run, ○ recorded, △ described (the definitions are 
 
 | Step | Mark | Basis |
 |---|---|---|
-| `tune run anomaly` (deterministic proposer) | ○ | Run on a fixture project (exit 0. About 29 seconds and about 51 seconds. Records C23 and C24). Unverified on real data (△) |
-| `tune run forecast` (deterministic proposer) | △ | No record of running it with the CLI. `test_n02_tuning_loop.py` runs the same experiment loop (M7 evidence N02 pass) |
-| Refusal of `tune run fraud` and others (exit 64) | ○ | Run on the fixture; exit 64 with `case_not_supported` (record C27). `test_n02_tuning_loop.py` also confirms the same refusal (◎) |
+| `tune run anomaly_demo` (deterministic proposer) | ○ | Run on a fixture project (exit 0. About 29 seconds and about 51 seconds. Records C23 and C24). Unverified on real data (△) |
+| `tune run forecast_demo` (deterministic proposer) | △ | No record of running it with the CLI. `test_n02_tuning_loop.py` runs the same experiment loop (M7 evidence N02 pass) |
+| Refusal of `tune run fraud_demo` and others (exit 64) | ○ | Run on the fixture; exit 64 with `case_not_supported` (record C27). `test_n02_tuning_loop.py` also confirms the same refusal (◎) |
 | `tune report --reproduce` (match, mismatch, cannot reproduce) | ◎ | `test_n03_tuning_evidence.py`, Q05's measurement (exit 0, 1 and 2 confirmed by calling the functions. There is no hands-on record of exit 0 from the CLI) |
 | `tune report --reproduce` (0 completed trials. `--max-trials 1`) → exit 2 | ○ | Run on the fixture (record C26). It always ends with exit 2 |
 | `tune report` (the JSON report) | ○ | Run on the fixture (record C25). Confirmed that "a value chosen by search, and optimistic" is shown |

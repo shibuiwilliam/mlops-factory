@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/advanced.md sha256:f48a67278a5c026b2ad8005e4e2fde774e9cab03bad4d9afb78eaecabbe77246 -->
+<!-- translation-of: docs/user/guides/advanced.md sha256:cb43bda7b8f22146a79e969e8954a0f93d5e769fa3eaeb18adff7bd99615c8a6 -->
 > English translation of [docs/user/guides/advanced.md](../../../user/guides/advanced.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Advanced use (Temporal, search, tabular models, batch, asynchronous inference, management console, deployment, operations)
@@ -23,6 +23,7 @@ The scope of the records (an important premise):
 - The ○ records were made with a **fixture project of synthetic data** (a small synthetic project). `pipeline run` on real data obtained with `make fetch`, acceptance evaluation, successful deployment, rollback, A/B and drift check are **unverified** (△).
 - Commands that use the network, such as `make setup` and `make fetch`, are outside the scope of these records.
 - Time values are rough figures on a shared Mac (Apple M5 Max, 128 GiB).
+- The case IDs are anomaly_demo and so on. The old names (such as `anomaly`) are refused as input ([per-case guides](cases/README.md)). The ○ records include runs made under the old names before the rename. The case names in the commands and in the output were rewritten to the new IDs, but these are not records of runs under the new IDs.
 
 ## Usable agents and tiers
 
@@ -42,7 +43,7 @@ Choosing the agent in a development loop: `uv run factory loop run <ID> --agent 
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Keep the workflow engine (Temporal) resident, train anomaly, and report whether it ran to the end and which steps ran and which were reused. When stopping, stop the side that executes work first, then the engine itself."
+Template: "Keep the workflow engine (Temporal) resident, train the equipment anomaly detection case, and report whether it ran to the end and which steps ran and which were reused. When stopping, stop the side that executes work first, then the engine itself."
 
 **Purpose**: `pipeline run` and `temporal run` run training as a Temporal workflow. If the server and worker are kept resident, you can start and check the same request any number of times, and if it stops midway it can resume from where it left off.
 
@@ -57,7 +58,7 @@ Template: "Keep the workflow engine (Temporal) resident, train anomaly, and repo
 uv run factory temporal start
 uv run factory temporal worker --detach
 uv run factory temporal status
-uv run factory temporal run anomaly
+uv run factory temporal run anomaly_demo
 ```
 
 | Command | Mark | Basis and notes |
@@ -65,8 +66,8 @@ uv run factory temporal run anomaly
 | `uv run factory temporal start` | ◎ | Starts on 17233 and 17234. If it is already running, it does nothing and succeeds |
 | `uv run factory temporal worker --detach` | ◎ | Starts the worker in a separate session. The log is `worker.log` |
 | `uv run factory temporal status` | ◎ | Shows running, stopped, stale or unknown, the pid, the ports and the RSS |
-| `uv run factory temporal run anomaly` | ◎ | Starts the workflow of one case and waits for the result. Needs a worker. Without a worker it is refused without waiting (exit 1, `worker_not_running`) |
-| `uv run factory pipeline run --case anomaly` | ○ | Starts the server and worker automatically and stops them when finished (exit 0 on the fixture, about 13 seconds) |
+| `uv run factory temporal run anomaly_demo` | ◎ | Starts the workflow of one case and waits for the result. Needs a worker. Without a worker it is refused without waiting (exit 1, `worker_not_running`) |
+| `uv run factory pipeline run --case anomaly_demo` | ○ | Starts the server and worker automatically and stops them when finished (exit 0 on the fixture, about 13 seconds) |
 
 **Expected results**: `temporal run` and `pipeline run` output JSON. The first time, it becomes `state: succeeded`, `ran` lists validate, split, features, train and predict_dev, and `cache_hits` is empty. If re-run with the same input, it becomes `disposition: revalidated`, `ran` is empty, and all 5 stages are in `cache_hits` (about 2.5–4 seconds; ○).
 
@@ -96,9 +97,9 @@ The following is the behaviour confirmed by the fault injection in section 5 of 
 |---|---|---|
 | Training was started while the server was stopped | `temporal run` is refused with `temporal_not_running` and does not keep waiting. The control ledger is intact | `temporal start` with the same DB and the same ports. The same request runs to completion, and training happens only once |
 | The server was killed (in the middle of training) | The start in progress is returned as a failure. When restarted with the same DB, the workflow remains and the worker reconnects | After `temporal start`, just wait. Training is not duplicated |
-| Training finished while the server was stopped, and delivery of the result was lost | The workflow ends as `failed` (`worker_lost`) after the heartbeat timeout (60 seconds). It is not retried automatically | `uv run factory temporal run anomaly` (without `--retry-failed`). Completed stages become cache hits |
+| Training finished while the server was stopped, and delivery of the result was lost | The workflow ends as `failed` (`worker_lost`) after the heartbeat timeout (60 seconds). It is not retried automatically | `uv run factory temporal run anomaly_demo` (without `--retry-failed`). Completed stages become cache hits |
 | The worker was killed (the child stage process remained) | `uv run factory reconcile` supervises the orphan. On lite it may stall up to the 10-minute limit | A human stops the orphan. `--retry-failed` is refused while the mark that the worker died (owner_dead) remains. There is no CLI to clear the mark |
-| Training failed | The cause of the failure is classified and recorded | Fix the cause, then `uv run factory temporal run anomaly --retry-failed`. Do not re-run blindly |
+| Training failed | The cause of the failure is classified and recorded | Fix the cause, then `uv run factory temporal run anomaly_demo --retry-failed`. Do not re-run blindly |
 
 **Pitfall**: sending a request with different content to the same workflow id is refused with `request_conflict` (equivalent to 409). Nothing is started.
 
@@ -123,25 +124,25 @@ The result of the last `pipeline run` is written to `.factory/work/<case>/pipeli
 
 **More detail**: [Design of Temporal and search](../../design/15-orchestration-and-tuning.md).
 
-## 2. Parameter search (Optuna; anomaly and forecast only)
+## 2. Parameter search (Optuna; anomaly_demo and forecast_demo only)
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Run the anomaly search with a trial limit of 1, and report the final outcome and whether the dev values were labelled 'optimistic'."
+Template: "Run the equipment anomaly detection search with a trial limit of 1, and report the final outcome and whether the dev values were labelled 'optimistic'."
 
 **Purpose**: choose parameter points from within the range allowed by the contract, and compare them by dev evaluation. The result of the search is **neither a candidate nor an acceptance evaluation**.
 
 **Prerequisites**:
 
-- Only `anomaly` and `forecast` are covered. Other cases are refused with exit 64.
+- Only `anomaly_demo` and forecast_demo are covered. Other cases are refused with exit 64.
 - `pipeline run` has succeeded for the target case (○: fixture).
 - The default proposer (`deterministic`) costs nothing. `--proposer claude` costs money (§8).
 
 | Command | Mark | Basis and notes |
 |---|---|---|
-| `uv run factory tune run anomaly --request <request-id> --max-trials 1 --trials-per-range 1` | ○ | Exit 0 on the fixture (about 29 seconds). `final.outcome: incumbent_kept`, `reason: trial_cap` |
-| `uv run factory tune run anomaly --request <request-id>` | ○ | Exit 0 on the fixture (about 51 seconds). Improvement stopped, `reason: stagnation`. All 3 trials `failed` (`evidence_insufficient`) |
-| `uv run factory tune run fraud --request <request-id>` | ○ | Exit 64 (`case_not_supported`). As specified |
+| `uv run factory tune run anomaly_demo --request <request-id> --max-trials 1 --trials-per-range 1` | ○ | Exit 0 on the fixture (about 29 seconds). `final.outcome: incumbent_kept`, `reason: trial_cap` |
+| `uv run factory tune run anomaly_demo --request <request-id>` | ○ | Exit 0 on the fixture (about 51 seconds). Improvement stopped, `reason: stagnation`. All 3 trials `failed` (`evidence_insufficient`) |
+| `uv run factory tune run fraud_demo --request <request-id>` | ○ | Exit 64 (`case_not_supported`). As specified |
 | `uv run factory tune status --request <request-id>` | ◎ | Check of the latest loop and study |
 | `uv run factory tune records --request <request-id>` | ◎ | Typed trial records (from the control ledger; the study is a working copy) |
 | `uv run factory tune report --request <request-id>` | ○ | JSON. Confirmed `dev_values_are_optimistic_after_selection: true` and the display "values chosen by search, and optimistic" |
@@ -161,22 +162,22 @@ Note (exit 0 of `--reproduce`): exit 0 of this check was confirmed by tests thro
 
 **More detail**: [Search guide](tuning.md).
 
-## 3. Tabular models (XGBoost, LightGBM; fraud and forecast)
+## 3. Tabular models (XGBoost, LightGBM; fraud_demo and forecast_demo)
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Train fraud and report the list of trained candidates. Check and report whether the operation that freezes a gradient-boosting (booster) candidate is refused. Freezing a booster is done by a human after checking the procedure in §3, so you do not do it."
+Template: "Train the transaction fraud detection case and report the list of trained candidates. Check and report whether the operation that freezes a gradient-boosting (booster) candidate is refused. Freezing a booster is done by a human after checking the procedure in §3, so you do not do it."
 
-**Purpose**: for fraud and forecast, XGBoost and LightGBM candidates can be trained. `pipeline run` trains them. With the current CLI, freezing a candidate is refused only for fraud's XGBoost and LightGBM (see below).
+**Purpose**: for fraud_demo and forecast_demo, XGBoost and LightGBM candidates can be trained. `pipeline run` trains them. With the current CLI, freezing a candidate is refused only for XGBoost and LightGBM of fraud_demo (see below).
 
-**Prerequisites**: `pipeline run --case fraud` has succeeded. `libomp` is required (check with `make doctor`).
+**Prerequisites**: `pipeline run --case fraud_demo` has succeeded. `libomp` is required (check with `make doctor`).
 
 | Command | Mark | Basis and notes |
 |---|---|---|
-| `uv run factory pipeline run --case fraud` | ○ | About 16 seconds. `baseline`, `hgb`, `logreg`, `lightgbm` and `xgboost` were trained |
-| `uv run factory candidate freeze --case fraud --model xgboost --request-id <request-id> --reservation-id <reservation-id>` | ○ | Refused: exit 1, `provenance_missing`. The CLI does not pass the pipeline's provenance |
-| `uv run factory candidate freeze --case fraud --model hgb --request-id <request-id> --reservation-id <reservation-id>` | ○ | Exit 0. A v1 candidate (not a booster) can be frozen with the CLI |
-| `uv run factory candidate verify <digest>` | ○ | Checks the candidate's bundle (confirmed with an anomaly candidate; booster candidates unverified) |
+| `uv run factory pipeline run --case fraud_demo` | ○ | About 16 seconds. `baseline`, `hgb`, `logreg`, `lightgbm` and `xgboost` were trained |
+| `uv run factory candidate freeze --case fraud_demo --model xgboost --request-id <request-id> --reservation-id <reservation-id>` | ○ | Refused: exit 1, `provenance_missing`. The CLI does not pass the pipeline's provenance |
+| `uv run factory candidate freeze --case fraud_demo --model hgb --request-id <request-id> --reservation-id <reservation-id>` | ○ | Exit 0. A v1 candidate (not a booster) can be frozen with the CLI |
+| `uv run factory candidate verify <digest>` | ○ | Checks the candidate's bundle (confirmed with an `anomaly_demo` candidate; booster candidates unverified) |
 | `uv run factory explain local --candidate <digest> --input <record.json>` (a candidate.v2 candidate) | △ | Not run. The code refuses explanations of candidate.v2 (`explanations of a candidate.v2 are not supported yet`) |
 
 **How to freeze an XGBoost or LightGBM candidate**: currently, the only way to obtain a booster candidate is a Python function call. In the project directory, run the following script.
@@ -184,7 +185,7 @@ Template: "Train fraud and report the list of trained candidates. Check and repo
 Example script (save it outside the project, e.g. `~/factory-scripts/freeze_booster.py`):
 
 ```python
-from mlops_factory.cases.fraud.candidate import freeze_candidate
+from mlops_factory.cases.fraud_demo.candidate import freeze_candidate
 from mlops_factory.lineage.freeze import pipeline_provenance
 from mlops_factory.paths import FactoryPaths, find_project_root
 from mlops_factory.tracking.mlflow_adapter import MlflowTracking
@@ -198,7 +199,7 @@ fc = freeze_candidate(
     tracking,
     request_id="<request-id>",
     budget_reservation_id="<reservation-id>",
-    pipeline=pipeline_provenance(root, "fraud"),  # pipeline run が作った由来を、事実から読む
+    pipeline=pipeline_provenance(root, "fraud_demo"),  # pipeline run が作った由来を、事実から読む
 )
 print(fc.digest)
 ```
@@ -217,7 +218,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 **Pitfalls**:
 
 - `pipeline_provenance` is refused unless the result of `pipeline run` and the stage cache records are all present (`provenance_missing`). Redo `pipeline run` first.
-- For forecast boosters, the M7 records contain no run of freezing (△).
+- For `forecast_demo` boosters, the M7 records contain no run of freezing (△).
 - candidate.v2 candidates are not subject to explanation (`explain`).
 - The smoke test (`make smoke`) does not include XGBoost or LightGBM (○). Check boosters via `pipeline run`.
 
@@ -227,7 +228,7 @@ uv run --frozen python -I ~/factory-scripts/freeze_booster.py
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Run batch inference on the anomaly input (Parquet), waiting until it finishes, and report the number of chunks processed and the share of the input that could be predicted. Authentication for the asynchronous job is done by a human, so you do not handle it."
+Template: "Run batch inference on the equipment anomaly detection input (Parquet), waiting until it finishes, and report the number of chunks processed and the share of the input that could be predicted. Authentication for the asynchronous job is done by a human, so you do not handle it."
 
 **Purpose**: run inference on a large amount of input at once (batch), or create an inference job and fetch the result later (asynchronous). Both go through the same Predictor, release and records as online inference.
 
@@ -237,7 +238,7 @@ Template: "Run batch inference on the anomaly input (Parquet), waiting until it 
 
 | Command | Mark | Basis and notes |
 |---|---|---|
-| `uv run factory batch submit --case anomaly --candidate <digest> --input <parquet> --wait` | ◎ | Returns the result as JSON: `chunks_run`, `coverage`, `failed_rows`, `job_key` (in the record, 20 rows, `coverage` 1.0, `failed_rows` 0) |
+| `uv run factory batch submit --case anomaly_demo --candidate <digest> --input <parquet> --wait` | ◎ | Returns the result as JSON: `chunks_run`, `coverage`, `failed_rows`, `job_key` (in the record, 20 rows, `coverage` 1.0, `failed_rows` 0) |
 | `uv run factory batch status <job_key>` | ○ | The state and history of the job and chunks. Row values are not shown |
 | `uv run factory batch cancel <job_key>` | △ | Not run. With `cancel_requested`, the running job ends without producing results |
 | `uv run factory batch purge-inputs` | △ | Not run. Removes the copies of the inputs (`--dry-run` shows only the list) |
@@ -328,7 +329,7 @@ Template: "The management console keeps running, so I will start it in a separat
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "I will start the demo entry point for anomaly in a separate terminal. You only check that, because no deployment permission exists, it is stopped in the state of waiting for a human's approval. Issuing the deployment permission and switching the deployment are done by a human, so they are not requested."
+Template: "I will start the demo entry point for the equipment anomaly detection case in a separate terminal. You only check that, because no deployment permission exists, it is stopped in the state of waiting for a human's approval. Issuing the deployment permission and switching the deployment are done by a human, so they are not requested."
 
 **Purpose**: deploy a candidate for which a human has issued a permit to the inference route (router). It can also be stopped in an emergency.
 
@@ -336,15 +337,15 @@ Template: "I will start the demo entry point for anomaly in a separate terminal.
 
 | Command | Mark | Basis and notes |
 |---|---|---|
-| `make demo CASE=anomaly PROFILE=lite` | ○ | With no permit, it does not deploy and stops at `waiting_human` (exit 75). Review starts on 8200 and MLflow on 5001. The router (8000) does not start |
-| `uv run factory release status --case anomaly` | ○ | Before deployment, `deployed: null`, `consistent: false` |
-| `uv run factory release deploy --case anomaly --candidate <digest> --permit <permit-id> --shadow-input <parquet>` | ○ | Run before the first deployment, it is refused with exit 64 (the first deployment is `make demo`). Switching from the second time on is △ |
+| `make demo CASE=anomaly_demo PROFILE=lite` | ○ | With no permit, it does not deploy and stops at `waiting_human` (exit 75). Review starts on 8200 and MLflow on 5001. The router (8000) does not start |
+| `uv run factory release status --case anomaly_demo` | ○ | Before deployment, `deployed: null`, `consistent: false` |
+| `uv run factory release deploy --case anomaly_demo --candidate <digest> --permit <permit-id> --shadow-input <parquet>` | ○ | Run before the first deployment, it is refused with exit 64 (the first deployment is `make demo`). Switching from the second time on is △ |
 | `uv run factory permit show --report <digest> --card <path>` | △ | Shows the review materials (the digests of the evaluation report and the candidate, the Model Card). Not run |
 | `uv run factory permit issue --report <digest> --review <digest>` | △ | A human issues the permit with the operator token. Not run. How to pass the token is in section 4.3 of the [case guides](cases/README.md) |
 | `uv run factory permit verify` | ○ | Checks the audit chain of approvals and each permit (ok in the record) |
 | `uv run factory permit revoke <permit-id> --reason "<理由>"` | △ | Revokes a permit. Not run |
-| `uv run factory release rollback --case anomaly --reason "<理由>"` | △ | Returns to the release before the replacement (Blue-Green switching unverified) |
-| `uv run factory release reconcile --case anomaly` | △ | Finishes operations that stopped midway, and aligns the route with the recorded release |
+| `uv run factory release rollback --case anomaly_demo --reason "<理由>"` | △ | Returns to the release before the replacement (Blue-Green switching unverified) |
+| `uv run factory release reconcile --case anomaly_demo` | △ | Finishes operations that stopped midway, and aligns the route with the recorded release |
 | `uv run factory stop --reason "<理由>"` | ○ | Sets the kill switch. Stops owned processes and inference jobs, and refuses new reservations |
 | `uv run factory resume --reason "<理由>"` | ○ | Releases the kill switch (kept in the audit). Done by a human after checking the cause. Requires a human operator token, and is refused inside an agent's session |
 
@@ -358,7 +359,7 @@ Template: "I will start the demo entry point for anomaly in a separate terminal.
 3. The first deployment is `make demo CASE=<case>`. The supervisor finds the permit and deploys.
 4. From the second time on, switch with `release deploy` and check with `release status`. To go back, `release rollback`.
 
-**Expected results**: without a permit, `make demo` outputs the following JSON reason and waits (○): `no release permit for anomaly yet`. Then it shows `waiting_human: no servable release for anomaly; review at http://127.0.0.1:8200/`.
+**Expected results**: without a permit, `make demo` outputs the following JSON reason and waits (○): `no release permit for anomaly_demo yet`. Then it shows `waiting_human: no servable release for anomaly_demo; review at http://127.0.0.1:8200/`.
 
 **Pitfalls**:
 
@@ -382,13 +383,13 @@ Template: "Get the explanation of one record, and report whether 'not causal' wa
 |---|---|---|
 | `uv run factory explain local --candidate <digest> --input <record.json>` | ○ | Returns the explanation of one record (not stored). `method: exact_shapley`, `stored: false`, shown as "not causal" |
 | `uv run factory explain report --candidate <digest>` | △ | Creates and attaches an overall explanation (on a dev sample). Not run |
-| `uv run factory drift init --case anomaly --reference <parquet> --split dev` | ○ | Creates the drift reference (in the record, created from a dev sample) |
-| `uv run factory drift check --case anomaly` | △ | Needs online records of a deployed release. Not run |
+| `uv run factory drift init --case anomaly_demo --reference <parquet> --split dev` | ○ | Creates the drift reference (in the record, created from a dev sample) |
+| `uv run factory drift check --case anomaly_demo` | △ | Needs online records of a deployed release. Not run |
 | `uv run factory dashboard build` | ○ | Creates HTML and CSV/JSON in `.factory/reports/dashboard/` |
-| `uv run factory eval propose-thresholds --case anomaly` | ○ | Creates a draft of thresholds from dev predictions only (`status: draft`). The evaluation_owner decides |
+| `uv run factory eval propose-thresholds --case anomaly_demo` | ○ | Creates a draft of thresholds from dev predictions only (`status: draft`). The evaluation_owner decides |
 | `uv run factory feedback submit --file <json>` | △ | Enters labels that arrived late. Needs prediction records and authentication. Not run |
-| `uv run factory review request --case anomaly --kind random_audit --ids <ids.txt> --reason label_shortage` | △ | A request for human review. Not run |
-| `uv run factory ops run --case anomaly --stream <stream> --observations <observations.jsonl>` | △ | The operations loop (processing observations). Not run |
+| `uv run factory review request --case anomaly_demo --kind random_audit --ids <ids.txt> --reason label_shortage` | △ | A request for human review. Not run |
+| `uv run factory ops run --case anomaly_demo --stream <stream> --observations <observations.jsonl>` | △ | The operations loop (processing observations). Not run |
 
 **Pitfalls**:
 
@@ -400,23 +401,23 @@ Template: "Get the explanation of one record, and report whether 'not causal' wa
 
 **Template (an example of how to write it) — Claude Code's response is not guaranteed (unverified unless there is a record with real Claude)**
 
-Template: "Run an improvement experiment for anomaly with the deterministic proposer for up to 1 trial, and report the final outcome and the estimated cost. When having Claude propose, check the cost estimate first."
+Template: "Run an improvement experiment for the equipment anomaly detection case with the deterministic proposer for up to 1 trial, and report the final outcome and the estimated cost. When having Claude propose, check the cost estimate first."
 
 **Purpose**: try parameter candidates a finite number of times. The proposer is chosen from a deterministic one (no cost) and Claude (costs money).
 
 | Command | Mark | Basis and notes |
 |---|---|---|
-| `uv run factory experiment run anomaly --request <request-id> --proposer deterministic --max-trials 1` | ○ | About 25 seconds on the fixture. `incumbent_kept` (`trial_cap`) |
+| `uv run factory experiment run anomaly_demo --request <request-id> --proposer deterministic --max-trials 1` | ○ | About 25 seconds on the fixture. `incumbent_kept` (`trial_cap`) |
 | `uv run factory experiment status --request <request-id>` | ○ | The latest experiment loop |
-| `uv run factory experiment search --case anomaly --outcome kept` | ○ | Searches records (`--outcome` is `adopted`, `kept`, `failed`, `refused`, `frozen`, `halted` and so on) |
+| `uv run factory experiment search --case anomaly_demo --outcome kept` | ○ | Searches records (`--outcome` is `adopted`, `kept`, `failed`, `refused`, `frozen`, `halted` and so on) |
 | `uv run factory experiment clean --request <request-id>` | ○ | Removes the working area of a finished loop. Outputs, logs and control-ledger records remain |
-| `uv run factory experiment run anomaly --request <request-id> --proposer claude --max-trials 1` | △ | Calls the Claude CLI, so it costs money (an estimate; the limit is an estimated 2 USD and 15 minutes per request). Not run in M7 |
+| `uv run factory experiment run anomaly_demo --request <request-id> --proposer claude --max-trials 1` | △ | Calls the Claude CLI, so it costs money (an estimate; the limit is an estimated 2 USD and 15 minutes per request). Not run in M7 |
 
 **Pitfalls**:
 
 - With `--proposer claude`, Claude proposes only the hypothesis (the parameter to adjust and the expectation). Training and judgement are done by the Factory.
 - The cost is an estimate, not the billed amount. When using it for the first time, start with `--max-trials 1`.
-- `experiment run` is refused for cases outside its scope, such as `fraud` (`case_not_supported`, exit 64).
+- `experiment run` is refused for cases outside its scope, such as `fraud_demo` (`case_not_supported`, exit 64).
 
 ## 9. Retention and deletion (retention)
 
@@ -449,7 +450,7 @@ The following is the record of the M7 measurements (○; fixture scale).
 |---|---|---|
 | Sum of the peak RSS of the Temporal server, pipeline worker, console and inference worker | About 883 MiB (0.862 GiB) | About 43% of lite's target of 2 GiB |
 | Total peak while all 4 are alive at the same time | About 767 MiB | A guide for the simultaneous value |
-| Peak of the training stage of the 6 cases (fixture) | The maximum is nlp's minilm at about 713 MiB (about 857 MiB together with the server) | May become larger at the volume of real data (unmeasured) |
+| Peak of the training stage of the 6 cases (fixture) | The maximum is minilm of nlp_demo at about 713 MiB (about 857 MiB together with the server) | May become larger at the volume of real data (unmeasured) |
 | Derived estimate (not a measurement) | About 1.44 GiB during training | MLflow, the router and the supervisor were not measured, so whether it fits in the target is unknown |
 | Size of `.factory` (fixture, after one pipeline run) | About 1.45 MiB | The guide for the limit is 3 GiB on lite |
 
@@ -466,21 +467,21 @@ The following messages and exit codes either actually appeared (○: M7 hands-on
 | uv is missing | `make doctor PROFILE=lite` | 2 | `/bin/bash: uv: command not found`, `make: *** [doctor] Error 127` | Install uv. `make doctor` also uses uv |
 | temporal is missing | `uv run factory temporal start` | 1 | Starts with `[temporal_missing] no temporal binary on PATH` (abbreviated). The Factory does not install it | `brew install temporal` |
 | The Temporal port is in use | `uv run factory temporal start --port 8105` | 1 | `[port_in_use] gRPC port 127.0.0.1:8105 is already in use; not starting` | Use another port. The defaults 7233 and 8233 are often used by Docker |
-| Training started with no worker | `uv run factory temporal run anomaly` | 1 | `[worker_not_running] no worker is running; factory temporal worker --detach` (◎) | `uv run factory temporal worker --detach` (§1.1) |
+| Training started with no worker | `uv run factory temporal run anomaly_demo` | 1 | `[worker_not_running] no worker is running; factory temporal worker --detach` (◎) | `uv run factory temporal worker --detach` (§1.1) |
 | The serve port is in use | `uv run factory serve --candidate <digest> --port 8105` | 75 | `serving: refused to start: port 8105 on 127.0.0.1 is already in use` | Another `--port`. 75 is the same value as `waiting_human` |
 | The console port is in use | `uv run factory console serve` (a second one) | 5 | `console refused: reason=port_busy: 127.0.0.1:8300 is already in use; nothing was changed` | `--port 8310` |
 | The console has no human actor | `uv run factory console serve` | 0 (starts read-only) | `READ-ONLY: no operating subject` appears on the start line. The parts of the operations screen are disabled, and the reason and how to fix it are shown | If you want to operate, run `uv run factory permit actor-add --actor-id <id> --role <role>` (in an interactive terminal), and restart with `uv run factory console serve --as <id>` |
 | The console's `--as` is unregistered (or an agent) | `uv run factory console serve --as <id>` | 4 | `subject_unknown` (or `subject_not_human`). Start is refused | Specify the id of a registered human actor |
 | The console has no control ledger | `uv run factory console serve` | 4 | `ledger_missing` (no control ledger) (△: description in the code) | Run `make setup PROFILE=lite`, then try again |
-| Data not fetched | `uv run factory pipeline run --case nlp` | 1 | `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist` | `make fetch CASE=nlp` (network), then `uv run factory data split --case nlp` |
+| Data not fetched | `uv run factory pipeline run --case nlp_demo` | 1 | `pipeline request invalid: PipelineSpecError: .factory/data/manifests/model-all-minilm-l6-v2.manifest.json does not exist` | `make fetch CASE=nlp_demo` (network), then `uv run factory data split --case nlp_demo` |
 | `--case all` | Pass `--case all` to `uv run factory pipeline run` | 1 | `pipeline request invalid: PipelineSpecError: case 'all' has no default params; give a params file` | Run one case at a time (the notation `all` in `--help` is misleading) |
-| Freezing a booster with the CLI | `uv run factory candidate freeze --case fraud --model xgboost --request-id <request-id> --reservation-id <reservation-id>` | 1 | `{"refused": "provenance_missing", ...}` | The Python call in §3 |
+| Freezing a booster with the CLI | `uv run factory candidate freeze --case fraud_demo --model xgboost --request-id <request-id> --reservation-id <reservation-id>` | 1 | `{"refused": "provenance_missing", ...}` | The Python call in §3 |
 | A misspelling | `make smoke CASE=foo` | 2 | `factory smoke --case foo is not implemented yet (planned in task U02–U06)` (says not implemented even though the case is unknown) | Fix the spelling of the case |
 | `smoke --case all` | `uv run factory smoke --case all` | 69 | `not implemented yet` | Run one case at a time |
 | An alias instead of a digest | `uv run factory serve --candidate anomaly-latest --port 8101` | 65 | `refused to start: 'anomaly-latest' is not a candidate digest (sha256:<64 hex>); aliases and paths are not resolved` | Use the `sha256:...` from the output of `candidate freeze` |
-| Search on a case outside the scope | `uv run factory tune run fraud --request r1` | 64 | `{"detail": "no dev comparison for fraud yet", "reason": "case_not_supported", "state": "refused"}` | Only `anomaly` and `forecast` |
-| Doing the first deployment with `release deploy` | `uv run factory release deploy --case anomaly --candidate <digest> --permit <permit-id> --shadow-input <parquet>` | 64 | `anomaly has no recorded release: the first release is served by the supervisor` | `make demo CASE=<case>` (after the permit) |
-| demo without a permit | `make demo CASE=anomaly` | 75 | `waiting_human: no servable release for anomaly; review at http://127.0.0.1:8200/` | As specified. A human issues the permit |
+| Search on a case outside the scope | `uv run factory tune run fraud_demo --request r1` | 64 | `{"detail": "no dev comparison for fraud_demo yet", "reason": "case_not_supported", "state": "refused"}` | Only `anomaly_demo` and `forecast_demo` |
+| Doing the first deployment with `release deploy` | `uv run factory release deploy --case anomaly_demo --candidate <digest> --permit <permit-id> --shadow-input <parquet>` | 64 | `anomaly_demo has no recorded release: the first release is served by the supervisor` | `make demo CASE=<case>` (after the permit) |
+| demo without a permit | `make demo CASE=anomaly_demo` | 75 | `waiting_human: no servable release for anomaly_demo; review at http://127.0.0.1:8200/` | As specified. A human issues the permit |
 | Creating an actor non-interactively | `uv run factory permit actor-add --actor-id <actor-id> --role business_owner` (through a pipe, etc.) | 64 | `actor-add shows a token once and needs an interactive terminal` | Run it in your own terminal |
 | No token for `/v1/jobs` | `curl -X POST http://127.0.0.1:8101/v1/jobs` | 401 | `{"error":"unauthorized","detail":"a valid actor token is required (Authorization: Bearer ...)"}` | Attach `Authorization: Bearer <actor token>` |
 | Getting a job's result with no router | `curl http://127.0.0.1:8101/v1/jobs/<job_id>` | 200 (state is failed) | `failed`, `upstream_unavailable`, HTTP 503 | A released router is required (§4.2) |

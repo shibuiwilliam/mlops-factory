@@ -1,9 +1,9 @@
-<!-- translation-of: docs/user/guides/cases/vision.md sha256:21a18df9696fef654974531128bbda23b2c3c971e7f96a9530aea716233742f3 -->
+<!-- translation-of: docs/user/guides/cases/vision.md sha256:41377c2db2b2686a246ce886d8f7ab79a2e806bec08b54c8587e7b1970078586 -->
 > English translation of [docs/user/guides/cases/vision.md](../../../../user/guides/cases/vision.md). The Japanese original is canonical; if they differ, the original is right.
 
-# vision: guide for 10-class classification of clothing images (setup → run → delete, with Claude Code)
+# vision_demo: guide for 10-class classification of clothing images (setup → run → delete, with Claude Code)
 
-The common prerequisites, the meaning of the commands and the approach to deletion are in the [README](README.md). This document holds **the values and cautions specific to the `vision` case**. The verification status is in the [table at the end](#9-verification-status) (◎ run this time, ○ record of an earlier run, △ description not run).
+The common prerequisites, the meaning of the commands and the approach to deletion are in the [README](README.md). This document holds **the values and cautions specific to the `vision_demo` case**. The verification status is in the [table at the end](#9-verification-status) (◎ run this time, ○ record of an earlier run, △ description not run).
 
 ## 0. Key points of this case
 
@@ -23,14 +23,14 @@ The common prerequisites, the meaning of the commands and the approach to deleti
 ```bash
 make doctor PROFILE=lite
 make setup PROFILE=lite        # ネットワーク
-make fetch CASE=vision         # ネットワーク：画像は公開サイトから（約 29 MB）、backbone は Hugging Face の `timm/mobilenetv3_small_100.lamb_in1k` から（約 10 MB）
-uv run factory data split --case vision   # offline：生データを検査して分割し、manifest を書く（学習に必要）
+make fetch CASE=vision_demo         # ネットワーク：画像は公開サイトから（約 29 MB）、backbone は Hugging Face の `timm/mobilenetv3_small_100.lamb_in1k` から（約 10 MB）
+uv run factory data split --case vision_demo   # offline：生データを検査して分割し、manifest を書く（学習に必要）
 make check
-make smoke CASE=vision
+make smoke CASE=vision_demo
 ```
 
 - The MobileNetV3 weights are fetched at a pinned revision and digest, and their manifest is checked before use (`trust_remote_code` is not used).
-- Where things are stored after fetching, with approximate sizes (in this environment): `.factory/data/raw/fashion-mnist` about 29 MB, `.factory/models/mobilenetv3_small_100` about 10 MB, `.factory/work/vision` about 108 MB
+- Where things are stored after fetching, with approximate sizes (in this environment): `.factory/data/raw/fashion-mnist` about 29 MB, `.factory/models/mobilenetv3_small_100` about 10 MB, `.factory/work/vision_demo` about 108 MB
 - `make smoke` is an end-to-end check on small fixed data; it does not look at model quality.
 
 ## 2. Asking Claude Code
@@ -39,34 +39,34 @@ Start `claude` in the project and ask as follows (the common cautions are in [RE
 
 **Setup**
 
-> Template: Following this project's working rules, set up the vision case with the small resource setting (lite). Run the diagnosis, the environment setup, the data fetch, the data check and split, the fast check and the small end-to-end check one step at a time, and report whether each step succeeded or failed, with the elapsed time, in a table. Do not write a failure as a success; show the cause. Do not put image bytes or base64 into the conversation (only aggregate values). Ask me before running a step that uses the network.
+> Template: Following this project's working rules, set up the clothing image classification case with the small resource setting (lite). Run the diagnosis, the environment setup, the data fetch, the data check and split, the fast check and the small end-to-end check one step at a time, and report whether each step succeeded or failed, with the elapsed time, in a table. Do not write a failure as a success; show the cause. Do not put image bytes or base64 into the conversation (only aggregate values). Ask me before running a step that uses the network.
 
 **From training to evaluation**
 
-> Template: Train the pixel linear-classification baseline and the small CNN comparison model for vision, freeze each as a candidate, and note its identifier (digest). Report the dev evaluation (the main metric values and the comparison with the baseline). Acceptance evaluation is done by a human, so do not run it. Acceptance is limited to 2 candidates per request, so do not redo it. Inconclusive and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
+> Template: Train the pixel linear-classification baseline and the small CNN comparison model for the clothing image classification case, freeze each as a candidate, and note its identifier (digest). Report the dev evaluation (the main metric values and the comparison with the baseline). Acceptance evaluation is done by a human, so do not run it. Acceptance is limited to 2 candidates per request, so do not redo it. Inconclusive and keeping the status quo are normal results, so do not change thresholds or contracts to make it pass.
 
 **Checking the results**
 
-> Template: Read the results of training and freezing vision, and report whether each step ran to the end, whether the lineage of each frozen candidate can be traced without gaps, and how the dev values of the main metric (macro-F1) compare with the baseline. Add that dev values can be optimistic because they may include values chosen by a search. Do not write that it passed or that it may be deployed. If an evaluation report already exists, summarize its verdict and reason codes and do not change the verdict or the thresholds.
+> Template: Read the results of training and freezing the clothing image classification case, and report whether each step ran to the end, whether the lineage of each frozen candidate can be traced without gaps, and how the dev values of the main metric (macro-F1) compare with the baseline. Add that dev values can be optimistic because they may include values chosen by a search. Do not write that it passed or that it may be deployed. If an evaluation report already exists, summarize its verdict and reason codes and do not change the verdict or the thresholds.
 
-**The experiment loop cannot be used.** Running the experiment loop for vision is refused with `case_not_supported` (exit 64) because there is no dev comparison yet. The candidate parameters that can be tuned are ``train.cnn.epochs`・`batch_size`・`lr`・`hflip_p`、`train.mobilenet.epochs`・`lr`・`weight_decay``. To try a change, either a human decides the values in `pipelines/vision/params.yaml`, or you have Claude Code produce a **proposed change and its reasons** in an interactive session and a human decides whether to adopt it (do not change the evaluation criteria or the contracts).
+**The experiment loop cannot be used.** Running the experiment loop for vision_demo is refused with `case_not_supported` (exit 64) because there is no dev comparison yet. The candidate parameters that can be tuned are ``train.cnn.epochs`・`batch_size`・`lr`・`hflip_p`、`train.mobilenet.epochs`・`lr`・`weight_decay``. To try a change, either a human decides the values in `pipelines/vision_demo/params.yaml`, or you have Claude Code produce a **proposed change and its reasons** in an interactive session and a human decides whether to adopt it (do not change the evaluation criteria or the contracts).
 
 ## 3. Training, candidate freeze, evaluation
 
 The following commands show, as the CLI (auxiliary), what Claude Code runs for the request above, except the acceptance evaluation.
 
 ```bash
-uv run factory pipeline run --case vision
+uv run factory pipeline run --case vision_demo
 
-uv run factory candidate freeze --case vision --model baseline \
+uv run factory candidate freeze --case vision_demo --model baseline \
     --request-id req-vision-1 --reservation-id res-vision-base       # → 出力の "candidate" を BASE として控える
-uv run factory candidate freeze --case vision --model cnn \
+uv run factory candidate freeze --case vision_demo --model cnn \
     --request-id req-vision-1 --reservation-id res-vision-cand       # → CAND
 ```
 
 `pipeline run` trains all 3 models (CPU training with `torch`, `torch_threads: 2`). This case has the heaviest training, so **do not run it in parallel with other cases**. If you want to freeze and compare `mobilenet` (30 epochs), use `--model mobilenet`.
 
-How to read the output (the primary metric of `vision` is macro-F1):
+How to read the output (the primary metric of `vision_demo` is macro-F1):
 
 - Even if `verdict` is `pass`, it is not a deployment permit. The main reason for `inconclusive` is `threshold_pending` (the threshold is waiting for a human decision).
 - If the comparison candidate **does not beat the baseline, the status quo is kept**. In this environment `cnn` (0.630) was below the baseline (0.798) (`cnn` is the 1-epoch `lite` setting). Keeping the status quo is a normal result.
@@ -74,8 +74,8 @@ How to read the output (the primary metric of `vision` is macro-F1):
 **A human runs this (do not ask Claude Code)**: the acceptance evaluation is done by a human. You are asked for your own operator token (role `model_operator` or `evaluation_owner`). The recorded executor is the id of the authenticated actor, and `--actor` can be omitted (if you give it, it must match the authenticated id). For details see [README §4.5](README.md#45-human-operations-and-the-operator-token).
 
 ```bash
-uv run factory acceptance --case vision --candidate <基準のdigest> --request-id req-vision-1 --actor <自分のid>
-uv run factory acceptance --case vision --candidate <候補のdigest> --request-id req-vision-1 --baseline <基準のdigest> --actor <自分のid>
+uv run factory acceptance --case vision_demo --candidate <基準のdigest> --request-id req-vision-1 --actor <自分のid>
+uv run factory acceptance --case vision_demo --candidate <候補のdigest> --request-id req-vision-1 --baseline <基準のdigest> --actor <自分のid>
 ```
 
 ## 4. Running
@@ -85,7 +85,7 @@ uv run factory acceptance --case vision --candidate <候補のdigest> --request-
 ```bash
 uv run factory serve --candidate <CAND> --port 8101            # 別の端末で。Ctrl-C で停止
 curl -s http://127.0.0.1:8101/readyz
-uv run --frozen python scripts/user/case_sample_request.py vision > /tmp/req.json
+uv run --frozen python scripts/user/case_sample_request.py vision_demo > /tmp/req.json
 curl -s -X POST http://127.0.0.1:8101/v1/predict \
      -H 'content-type: application/json' -d @/tmp/req.json
 ```
@@ -98,7 +98,7 @@ Input (one or more items in `records`, at most 256):
 {"records":[{"image_png":"<28x28 グレースケール PNG の base64>"}]}
 ```
 
-The PNG is a 28×28 8-bit grayscale image, 16,384 bytes or less after base64 decoding. `scripts/user/case_sample_request.py vision` generates a synthetic PNG.
+The PNG is a 28×28 8-bit grayscale image, 16,384 bytes or less after base64 decoding. `scripts/user/case_sample_request.py vision_demo` generates a synthetic PNG.
 
 An example response (for the **synthetic input** above; it is not evidence of quality):
 
@@ -122,7 +122,7 @@ The local explanation is the drop in the probability of the predicted class when
 ### 4.4 Deployment (human approval required)
 
 ```bash
-make demo CASE=vision PROFILE=lite       # permit が無いと waiting_human（終了 75）で待機。配備はしない
+make demo CASE=vision_demo PROFILE=lite       # permit が無いと waiting_human（終了 75）で待機。配備はしない
 ```
 
 The steps for issuing a permit and `release deploy` are in [README §5 ⑤⑥](README.md#5-common-steps-what-the-commands-in-each-guide-mean). The evaluation threshold is undecided, and the candidate does not beat the baseline, so in this environment this is not a situation in which to issue a permit.
@@ -143,15 +143,15 @@ The steps for issuing a permit and `release deploy` are in [README §5 ⑤⑥](R
 
 **A human does this on their own terminal (do not ask Claude Code).** Stop the services first and check the sizes with `du -sh`. The common table of stages and what must not be deleted are in [README §6](README.md#6-deletion-common).
 
-| Stage | What to delete (`vision`) | Command | How to restore |
+| Stage | What to delete (`vision_demo`) | Command | How to restore |
 |---|---|---|---|
 | 1 | (not applicable) | This case cannot use the experiment loop, so it has no working area | — |
 | 2 | Expired records | `uv run --frozen python -m mlops_factory.lifecycle ttl` → `... audit` | Cannot be restored |
-| 3 | Training results `.factory/work/vision/` | `rm -rf .factory/work/vision` | Regenerate with `pipeline run` |
-| 4 | `.factory/data/raw/fashion-mnist` (about 29 MB) and `.factory/models/mobilenetv3_small_100` (about 10 MB) | `rm -rf .factory/data/raw/fashion-mnist .factory/models/mobilenetv3_small_100` | `make fetch CASE=vision` |
+| 3 | Training results `.factory/work/vision_demo/` | `rm -rf .factory/work/vision_demo` | Regenerate with `pipeline run` |
+| 4 | `.factory/data/raw/fashion-mnist` (about 29 MB) and `.factory/models/mobilenetv3_small_100` (about 10 MB) | `rm -rf .factory/data/raw/fashion-mnist .factory/models/mobilenetv3_small_100` | `make fetch CASE=vision_demo` |
 | 5 | All of `.factory/` | `rm -rf .factory` | **Cannot be restored (the evidence is lost too)** |
 
-`.factory/work/vision`, at about 108 MB, is the largest working area (stage 3). The bundle of a frozen candidate includes the backbone, so `serve` still works after the model is deleted. Creating a new candidate (training, freeze) requires fetching it again.
+`.factory/work/vision_demo`, at about 108 MB, is the largest working area (stage 3). The bundle of a frozen candidate includes the backbone, so `serve` still works after the model is deleted. Creating a new candidate (training, freeze) requires fetching it again.
 
 After deleting, do the checks of README §6.3 (`fetch --offline`, `lifecycle audit`, `make doctor`).
 
@@ -169,8 +169,8 @@ After deleting, do the checks of README §6.3 (`fetch --offline`, `lifecycle aud
 | `fetch` / `smoke` | ○ | The fetched data exists in `.factory/data`; `smoke` is included in the full regression T05 |
 | `pipeline run` / `candidate freeze` / `acceptance` | ○ | The M5 run record (the DVC era). Not rerun this time. In M7 `pipeline run` switched to Temporal (on the fixtures of the 6 cases, the output matched the DVC record. J04). Not rerun on this case's real data (for developers: [ADR-0065](../../../../dev/adr/0065-m5-results.md)) |
 | `serve` → `/readyz`, `/v1/predict`, `/v1/explain` | ◎ | All three returned 200 with the synthetic input of `scripts/user/case_sample_request.py` |
-| `explain local` | △ | ◎ via `/v1/explain` (HTTP). `explain local` is ◎ only for `nlp` |
-| Experiment loop (Claude) | △ | `devcompare.SUPPORTED` is only `anomaly` and `forecast` (not run for this case) |
+| `explain local` | △ | ◎ via `/v1/explain` (HTTP). `explain local` is ◎ only for `nlp_demo` |
+| Experiment loop (Claude) | △ | `devcompare.SUPPORTED` is only `anomaly_demo` and `forecast_demo` (not run for this case) |
 | `make demo` (no permit) | ○ | Record of stopping at `waiting_human` (exit 75) |
 | Issuing a permit, `release deploy`, `rollback` | △ | **Not a single permit has been issued**. The steps are described from `--help` and the runbooks |
 | Deletion (stages 1 to 6) | △ | Not run. Only `lifecycle audit` is ◎ (nothing left, exit 0) |

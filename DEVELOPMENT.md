@@ -249,14 +249,14 @@ sequenceDiagram
 | `src/mlops_factory/orchestration/` | Temporal。`runtime.py`（dev server の起動・停止・診断）、`spec.py`（`pipeline.spec.v1`）、`workflows.py`（`CasePipelineWorkflow`）、`activities.py`（stage を監督付き subprocess で実行。`maximum_attempts=1`）、`stagecache.py`（stage cache と marker）、`worker.py`、`batch.py`（バッチの workflow）、`inference.py`（`/v1/jobs` の submitter と workflow）、`tuning.py`、`ledger.py`（台帳への冪等な書込み）、`reconcile.py`（report only）、`payloads.py`（参照と digest のみ）、`cli.py`（`factory temporal ...`） | ADR-0068。J01–J05、V04、Q05 |
 | `src/mlops_factory/pipelines/` | `runner.py`（`factory pipeline run` の経路。Temporal）、`stage.py`（stage の処理本体。DVC に依存しない）。`pipelines/<case>/pipeline.yaml` と `params.yaml`（DVC の `dvc.yaml` は廃止） | ADR-0068。J02、J04 |
 | `src/mlops_factory/tuning/` | 探索。`space.py`（`TUNABLES` の範囲から作る探索空間）、`study.py`（SQLite の study。pickle は使わない）、`objective.py`（dev の目的関数）、`result.py`、`report.py`（`tune report` と `--reproduce`）、`cli.py`（`factory tune ...`） | ADR-0069。N01–N03 |
-| `src/mlops_factory/loops/experiment/` | 実験 loop。Optuna の統合（`controller.py`、`devcompare.py` の `SUPPORTED = (anomaly, forecast)`） | ADR-0069。N02 |
+| `src/mlops_factory/loops/experiment/` | 実験 loop。Optuna の統合（`controller.py`、`devcompare.py` の `SUPPORTED = (anomaly_demo, forecast_demo)`） | ADR-0069。N02 |
 | `src/mlops_factory/tabular/` | XGBoost・LightGBM の学習と native 形式の保存・読込。`process.py` は、torch より先に xgboost・lightgbm を import し、torch の後の booster（`torch_before_booster`）と booster の後の torch（`torch_after_booster`）をどちらも拒否する guard（`ensure_safe_process()`）。`_probe.py`、`formats.py`（形式の検査） | ADR-0070。M01 |
 | `src/mlops_factory/backends/` | 推論 backend。`registry.py`（許可する kind、既定、`guard_process`、`check_host`、`assert_parity`）、`sklearn_backend.py`、`xgboost_backend.py`、`lightgbm_backend.py`、`numpy_backend.py`、`matrix_backend.py`、`torch_backend.py`、`onnx_backend.py` | ADR-0070。V01–V03 |
 | `src/mlops_factory/serving/` | 推論のサーバー。`jobs.py`（`/v1/jobs` の状態と上限。SQLite の `JobStore`）、`worker.py`（`--jobs on`）、`app.py`（routes） | ADR-0070・0068。V04 |
 | `src/mlops_factory/skops_io.py` | skops の import を、torch を隠して行う helper（booster と同居させない） | ADR-0070（spike S2-35） |
 | `src/mlops_factory/console/` | 管理コンソールの backend（FastAPI）。`app.py`（OpenAPI・起動の確認・`GET /api/me`）、`auth.py`（操作の主体の解決、役割、監査への書込み。ログインは無い）、`security.py`（Host・Origin・CSRF・CSP）、`routes/`（読取り `read.py`・`workflows.py`、操作 `operations.py`。permit の書込みは無い）、`readmodels/`（dashboard の read model を再利用。M9 で `scope.py` の Project・Model の絞り込み、詳細の by-id 経路）、`actions.py`（既存の policy を呼ぶ）、`static.py`（配信物の検査）、`cli.py`（`factory console serve|openapi`）、`webcheck.py`（console-check）、`e2echeck.py`（console-e2e） | ADR-0071・0072・0073（ログインなし）。Y01–Y22 |
 | `console/` | TypeScript（strict）・React・Vite・TanStack Query・React Router。`src/`（画面と型付き client。`src/api/generated`）、`e2e/`（Playwright の spec）、`scripts/`（API の生成・drift、audit）、`package-lock.json`、`AUDIT.md`。M9 で `src/glossary/`（説明の用語集）、`src/charts/`（手書きの SVG の図）、`src/format/`（数値・日時の表示）、`src/gettingStarted/`、`src/links/`、`src/scope/` を足した | ADR-0071・0072・0073。Y03–Y22 |
-| `contracts/cases/<case>/` | 契約。`candidate.v2`・experiment の v2・`pipeline.spec.v1`・`trial.v2` を追加（v1 は不変） | ADR-0067・C03 |
+| `contracts/cases/<case>/` | 契約（`<case>` は case id。旧名の `contracts/cases/anomaly/` などは v1 の固定として残る）。`candidate.v2`・experiment の v2・`pipeline.spec.v1`・`trial.v2` を追加（v1 は不変） | ADR-0067・C03 |
 | `tests/unit/test_*m7*`、`tests/unit/test_j0*`、`tests/unit/test_y0*`、`tests/unit/test_n0*` ほか | M7 の単体 test | 各 task |
 | `tests/integration/test_j0*`、`test_v04_*`、`test_y0*`、`test_n0*`、`test_q05_m7_resources.py` | M7 の統合 test（実 Temporal、実 console） | 各 task |
 | `tests/scenarios/test_q05_m7_failures.py`、`test_q05_n02_crash_points.py`、`tests/scenarios/q05-record/` | 故障注入 X23–X30、crash point、資源の記録（JSON） | Q05 |
@@ -367,6 +367,7 @@ flowchart LR
 | コマンドを足す | `panels.py` で利用／開発のどちらかに割り当てる（`tests/unit/test_cli_panels.py`） |
 | 利用者向けの文書を直す | そのマイルストーンの回帰タスク（T0n）の前に直す。直した後は、その回帰を再実行する |
 | console の API を変える | OpenAPI の生成物を作り直す（`npm run gen:api`）。`console-check` の drift 検査を通す |
+| ケースの id を使う | id は `src/mlops_factory/caseids.py` の `ACTIVE_CASES`（`<case>_demo`）から読む。旧名は書かない（旧名の記録を読むときだけ `caseids` の対応を通す。旧名を新しい入力として渡すと `parse_input` が拒否する）。文書の例には新しい id を使う（ADR-0086。`tests/unit/test_v18_demo_docs.py`） |
 | pipeline の stage を足す | `pipelines/<case>/pipeline.yaml` に宣言する。workflow のコードは増やさない（ADR-0068） |
 
 ## 守る制約
@@ -395,7 +396,7 @@ flowchart LR
 - M5 の候補はコードに固定されている（M7 のコード変更で受入は `candidate_code_changed` になる）。再固定か、コードの復元かは人が決める。
 - M17 の人の決定：container で実行してよい操作の宣言（今は空）、本体の外の case を固定・受入・配備に通すか、holdout の再固定（評価器の版 2 は、版 1 に固定した holdout を拒否する）と M5 の候補の扱い。推奨は [M17 の結果](docs/dev/report/m17-results.md) にあり、決定ではありません。
 - 実 S3・実 remote の cloud・OpenCode での動作は未確認。Codex・OpenCode は段 T0（対話・助言）だけ。
-- DVC は退役したが、ADR-0013・`docs/design/03-stack.md`・CLAUDE.md §3 はまだ DVC を記述している。`src/mlops_factory/cases/anomaly/candidate.py` の 13〜14 行のコメントも `dvc.lock` のまま。`assets/audit-exceptions.yaml` の古い diskcache の項目は保護 path のため未変更。
+- DVC は退役したが、ADR-0013・`docs/design/03-stack.md`・CLAUDE.md §3 はまだ DVC を記述している。`src/mlops_factory/cases/anomaly_demo/candidate.py` の 13〜14 行のコメントも `dvc.lock` のまま。`assets/audit-exceptions.yaml` の古い diskcache の項目は保護 path のため未変更。
 - Temporal の所見 F1–F11（[m7-measurements](docs/dev/report/m7-measurements.md)）：lost の予算保留の解放（API だけ）、孤児を待つ `reconcile`、`owner_dead` の印を解除する CLI が無い、Temporal DB の破損の事前検査が無い、など。
 - `factory candidate freeze --model xgboost|lightgbm` は `provenance_missing` で拒否される（`cli/main.py` の `candidate_freeze` が `pipeline` の由来を渡さない。booster 候補を固定できるのは Python API だけ。M02・M03 のテストが実行）。
 - 実験 loop の試行は `--retry-failed` と `--release-stale-markers` を常に渡す。無限 retry の禁止は controller の規則に依存する。
