@@ -1,0 +1,92 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A08",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e2c96a3476701e4bd2027717baae21ed1c01544efc35280324dbfe9b5fa60862",
+  "source_digest": "sha256:5d3e1fc151a08dc246460af171baf189e7f1f27b5e01431aa23ec8c136d0535f",
+  "verified_digest": "sha256:86d08b9bbe9a3a4d18f4cdb6fd22bdce4c19be75a37d377621a717b2b9cc6584",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:9b319041010ee182c896b4c167659efbc499d4ba767381417b9f88e6a495c96c",
+  "git_head": "170f147ee2547e3a5f9832c66fb03c6eaf16a8e8",
+  "git_dirty": false,
+  "started_at": "2026-12-13T05:55:17.404918Z",
+  "ended_at": "2026-12-13T05:55:37.429764Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_a08_discovery_profile.py",
+        "tests/security/test_a08_discovery_canary.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmppmlrn5qk/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmppmlrn5qk/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 17.668,
+      "log_ref": ".factory/evidence/A08/logs/20261213T055517404918-bc75cecb-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A08-S1",
+      "status": "pass",
+      "tests_matched": 90,
+      "tests_passed": 90,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A08-S2",
+      "status": "pass",
+      "tests_matched": 12,
+      "tests_passed": 12,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V18": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 19.67,
+    "cpu_seconds": 16.73,
+    "tests": 102.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_a08_discovery_profile.py",
+        "tests/security/test_a08_discovery_canary.py"
+      ],
+      "run": [
+        "tests/unit/test_a08_discovery_profile.py",
+        "tests/security/test_a08_discovery_canary.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A08/verify-20261213T055537429764Z-4fcb1af4.json",
+  "verified_at_rev": "170f147ee2547e3a5f9832c66fb03c6eaf16a8e8",
+  "bookkeeping_changed_after_verify": []
+}
