@@ -20,12 +20,8 @@ S3  the refusals hold end to end: custom op, external data, pickle, a model the 
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
-import os
 import platform
-import subprocess
-import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,9 +32,8 @@ import pytest
 
 from mlops_factory import caseids
 from mlops_factory.backends import onnx_backend as ob
-from mlops_factory.backends import registry
 from mlops_factory.backends import torch_backend as tb
-from mlops_factory.backends.registry import BackendMismatch, BackendUnavailable
+from mlops_factory.backends.registry import BackendMismatch
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_json
 from mlops_factory.cases.nlp_demo import LABEL_RULE as NLP_LABEL_RULE
 from mlops_factory.cases.nlp_demo import SCORE_DIRECTION, tfidf
@@ -65,7 +60,7 @@ from mlops_factory.cases.vision_demo.preprocess import (
 )
 from mlops_factory.cases.vision_demo.runtime import CHUNK, chunked_logits, seeded_init, softmax_rows
 from mlops_factory.contracts.manifests import CandidateManifest, CandidateManifestV2
-from mlops_factory.interfaces.predictor import InvalidInput, PredictorLoadError, resolve_loader
+from mlops_factory.interfaces.predictor import PredictorLoadError, resolve_loader
 from mlops_factory.lineage.docs import doc_bytes
 from mlops_factory.testing.examples import D2, T0, D
 from mlops_factory.testing.nlp_demo import write_stand_in_encoder
@@ -591,7 +586,7 @@ def test_s1_the_real_frozen_m5_candidates_predict_what_they_predicted_before() -
         assert [pred.predict([r])[0] for r in records] == out
         seen[f"{caseids.legacy_name(man.case)}/{man.model_id}"] = digest_of(out)
     assert seen == {k: REAL_BEFORE[k] for k in seen}  # every candidate that can still be served is unchanged
-    # ADR-0086 (accepted by the requester): a candidate frozen under an old id is refused, and has to be frozen
-    # again; its predictions cannot be compared. Every real candidate is either compared above or refused.
+    # ADR-0086 (accepted by the requester): a candidate frozen under an old id is refused and has to be
+    # frozen again; its predictions cannot be compared. Every real candidate is compared above or refused.
     assert set(seen) | set(refused) == set(REAL_BEFORE)
     assert set(seen).isdisjoint(refused)
