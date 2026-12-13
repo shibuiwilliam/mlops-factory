@@ -1,0 +1,34 @@
+# The human-held Hugging Face allow-list (ADR-0087, D05). Protected path: only a human adds or removes
+# entries and decides which licenses pass; an agent never edits this file. `factory fetch --asset hf:<id>`
+# fetches only an entry listed here: its repo, its commit SHA and its files, each pinned by size and SHA-256.
+# The list starts empty and allows no license: until a person edits it, nothing can be fetched.
+#
+# Format (factory.hf-allow-list/v1; every field required unless a default is shown, no other field allowed;
+# YAML anchors and aliases are refused; quote the date):
+#
+#   allowed_licenses: ["apache-2.0", "mit"]    # SPDX ids a person allows. Empty (the default) passes nothing.
+#                                              # "other", no license, unknown, non-commercial and gated or
+#                                              # custom terms are refused even when listed.
+#   entries:
+#     - id: my-dataset                         # lowercase; `factory fetch --asset hf:my-dataset`
+#       kind: dataset                          # dataset (Parquet or CSV) | model (safetensors, config, tokenizer)
+#       repo: owner/name
+#       commit: "<40 lowercase hex commit SHA>"  # a branch or a tag is refused
+#       files:                                 # only these are fetched
+#         - name: data/train.parquet
+#           size: 12345                        # bytes; also the download cap of that file
+#           sha256: "sha256:<64 lowercase hex>"
+#       license: apache-2.0                    # as you read it on the hub; this is not a check of the rights
+#                                              # to the training data, which you confirm yourself
+#       purpose: "why it may be used (dev evaluation by quick)"
+#       personal_data: "no"                    # "no" | "yes" | "unknown"
+#       personal_data_accepted_by: null        # your name; required unless personal_data is "no"
+#       gated: false                           # a gated or private repo is refused (no token is ever sent)
+#       approver: "<the person who registers it>"
+#       date: "2026-12-13"
+#
+# Start from `uv run factory hf inspect <owner/name> --revision <commit SHA>`: it prints a proposal from
+# the hub's metadata (never rows or card text) that is not a valid entry until you complete it.
+schema_version: factory.hf-allow-list/v1
+allowed_licenses: []
+entries: []

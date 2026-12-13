@@ -19,7 +19,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import stat
+import unicodedata
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -121,16 +123,50 @@ def save_lock(root: Path, lock: dict[str, Any]) -> None:
     (root / LOCK_PATH).write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
 
 
+MAX_MESSAGE_TEXT = 200
+_URL_IN_TEXT = re.compile(
+    r"(?P<scheme>[A-Za-z][A-Za-z0-9+.\-]*://)(?:[^/@\s'\"]*@)?(?P<rest>[^\s?#'\"]*)(?:[?#][^\s'\"]*)?"
+)
+
+
+def scrub_text(text: str) -> str:
+    """Remote or caller-supplied text made safe for a message: URLs lose their userinfo, query and fragment
+    (a redirect target is often a signed URL), control and format characters are escaped, and the length is
+    bounded. Nothing a remote host sent reaches a message or a log unscrubbed."""
+    text = _URL_IN_TEXT.sub(lambda m: m.group("scheme") + m.group("rest"), text)
+    out = []
+    for ch in text:
+        if unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"):
+            out.append(f"\\u{ord(ch):04x}" if ord(ch) > 0xFF else f"\\x{ord(ch):02x}")
+        else:
+            out.append(ch)
+    clean = "".join(out)
+    return clean if len(clean) <= MAX_MESSAGE_TEXT else clean[:MAX_MESSAGE_TEXT] + "..."
+
+
+def scrub_url(url: str) -> str:
+    """`url` as scheme, host and path only, scrubbed for a message."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        return scrub_text("<unparsable URL>")
+    return scrub_text(f"{parts.scheme}://{host}{parts.path}")
+
+
 def _check_url(url: str, allowed: list[str], *, allow_loopback: bool) -> None:
-    parts = urlsplit(url)
-    host = (parts.hostname or "").lower()
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+    except ValueError as exc:
+        raise FetchRefused("unparsable URL") from exc
     loopback = host in ("127.0.0.1", "localhost", "::1")
     if loopback and not allow_loopback:
-        raise FetchRefused(f"loopback URL not allowed: {url}")
+        raise FetchRefused(f"loopback URL not allowed: {scrub_url(url)}")
     if not loopback and parts.scheme != "https":
-        raise FetchRefused(f"HTTPS required: {url}")
+        raise FetchRefused(f"HTTPS required: {scrub_url(url)}")
     if host not in allowed and not (loopback and allow_loopback):
-        raise FetchRefused(f"host not in allowlist: {host}")
+        raise FetchRefused(f"host not in allowlist: {scrub_text(host)}")
 
 
 def download(
@@ -160,13 +196,18 @@ def download(
                     if not loc:
                         raise FetchUnavailable("redirect without Location")
                     hops.append(current)
-                    current = urljoin(current, loc)
+                    try:
+                        current = urljoin(current, loc)
+                    except ValueError as exc:
+                        raise FetchRefused("redirect to an unparsable URL") from exc
                     continue
                 if resp.status_code != 200:
-                    raise FetchUnavailable(f"HTTP {resp.status_code} for {current}")
+                    raise FetchUnavailable(f"HTTP {resp.status_code} for {scrub_url(current)}")
                 declared = resp.headers.get("content-length")
+                if declared is not None and not (declared.isascii() and declared.isdigit()):
+                    raise FetchCorrupt("the Content-Length header is not a number")
                 if declared is not None and int(declared) > max_bytes:
-                    raise FetchRefused(f"declared size {declared} exceeds cap {max_bytes}")
+                    raise FetchRefused(f"declared size {int(declared)} exceeds cap {max_bytes}")
                 sha, md5, n = hashlib.sha256(), hashlib.md5(usedforsecurity=False), 0
                 with partial.open("wb") as fh:
                     for chunk in resp.iter_bytes(CHUNK):
@@ -179,7 +220,7 @@ def download(
                     fh.flush()
                     os.fsync(fh.fileno())
                 if declared is not None and int(declared) != n:
-                    raise FetchCorrupt(f"truncated download: {n} of {declared} bytes")
+                    raise FetchCorrupt(f"truncated download: {n} of {int(declared)} bytes")
                 digest = "sha256:" + sha.hexdigest()
                 if expected_sha256 is not None and digest != expected_sha256:
                     raise FetchCorrupt(f"checksum mismatch: {digest} != pinned {expected_sha256}")
@@ -189,7 +230,7 @@ def download(
                 return {"digest": digest, "bytes": n, "final_url": current, "hops": hops}
         raise FetchRefused("too many redirects")
     except (httpx.HTTPError, OSError) as exc:
-        raise FetchUnavailable(f"{type(exc).__name__}: {exc}") from exc
+        raise FetchUnavailable(f"{type(exc).__name__}: {scrub_text(str(exc))}") from exc
     finally:
         partial.unlink(missing_ok=True)
         client.close()

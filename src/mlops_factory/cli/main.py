@@ -979,10 +979,26 @@ def scenarios_run(scenario: str) -> None:
 
 
 @app.command()
-def fetch(case: Case = "all", offline: bool = False, profile: Profile = "lite") -> None:
+def fetch(
+    case: Case = "all",
+    offline: bool = False,
+    profile: Profile = "lite",
+    asset: Annotated[
+        str | None,
+        typer.Option("--asset", help="an entry of contracts/hf/allow-list.yaml: hf:<id> (D05)"),
+    ] = None,
+) -> None:
     """Download allow-listed public assets, pinned models and generate the synthetic data (D01).
 
-    Uses the network unless --offline (then only verifies local copies)."""
+    Uses the network unless --offline (then only verifies local copies). `--asset hf:<id>` fetches one
+    Hugging Face dataset or model that a person registered (repo, commit SHA, files; D05, ADR-0087)."""
+    if asset is not None:
+        if case != "all":
+            typer.echo("--asset and --case are exclusive", err=True)
+            raise typer.Exit(EXIT_USAGE)
+        from mlops_factory.data.hf_cli import fetch_command
+
+        raise typer.Exit(fetch_command(asset, offline=offline))
     from mlops_factory import composition
     from mlops_factory.data.fetch import FetchError
     from mlops_factory.data.materialize import CASE_ASSETS, fetch_case
