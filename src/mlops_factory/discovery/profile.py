@@ -29,8 +29,11 @@ from __future__ import annotations
 
 import re
 import warnings as _warnings
+from pathlib import Path
 from typing import Any
 
+from mlops_factory.canonical import CanonicalError, digest_json, loads_strict
+from mlops_factory.discovery.errors import DiscoveryError, Reason
 from mlops_factory.quick.errors import safe_column_name
 
 SCHEMA_VERSION = "factory.discovery.profile/v1"
@@ -527,3 +530,40 @@ def warning_counts(warnings: list[dict[str, Any]]) -> dict[str, int]:
     for w in warnings:
         out[str(w["code"])] += 1
     return {k: v for k, v in out.items() if v}
+
+
+PROFILE_MAX_BYTES = 16 << 20
+_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+
+
+def load_profile(path: Path, discovery_id: str) -> dict[str, Any]:
+    """Read `profile.json` and check what a later stage relies on: strict JSON of a plain file, the schema
+    version, the id of its directory and that its digest is the digest of the rest. A missing file is
+    `profile_missing`; any other fault is `profile_corrupt` (exit 1). The digest detects an accident or a
+    careless edit, not a forgery."""
+    try:
+        if path.is_symlink():
+            raise DiscoveryError(Reason.profile_corrupt, why="symlink")
+        if path.stat().st_size > PROFILE_MAX_BYTES:
+            raise DiscoveryError(Reason.profile_corrupt, why="too_large")
+        doc = loads_strict(path.read_text(encoding="utf-8"))
+    except DiscoveryError:
+        raise
+    except FileNotFoundError:
+        raise DiscoveryError(Reason.profile_missing) from None
+    except (OSError, ValueError, CanonicalError, RecursionError):
+        raise DiscoveryError(Reason.profile_corrupt, why="unreadable") from None
+    if not isinstance(doc, dict) or doc.get("schema_version") != SCHEMA_VERSION:
+        raise DiscoveryError(Reason.profile_corrupt, why="schema")
+    digest = doc.get("digest")
+    if not isinstance(digest, str) or _DIGEST.fullmatch(digest) is None:
+        raise DiscoveryError(Reason.profile_corrupt, why="digest")
+    try:
+        recomputed = digest_json({k: v for k, v in doc.items() if k != "digest"})
+    except (CanonicalError, ValueError, TypeError):
+        raise DiscoveryError(Reason.profile_corrupt, why="digest") from None
+    if recomputed != digest:
+        raise DiscoveryError(Reason.profile_corrupt, why="digest")
+    if doc.get("discovery_id") != discovery_id:
+        raise DiscoveryError(Reason.profile_corrupt, why="id_mismatch")
+    return doc

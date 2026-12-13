@@ -38,6 +38,7 @@ HUMAN_OPERATIONS = frozenset(
         "verify",
         "release_claim",
         "rebaseline",
+        "discover_decide",
     }
 )
 

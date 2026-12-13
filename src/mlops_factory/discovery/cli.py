@@ -1,10 +1,19 @@
-"""`factory discover init|profile` (ADR-0088, A08). A module in `cli/commands/` mounts `discover_app`.
+"""`factory discover init|profile|propose|decide` (ADR-0088, A08, A09). A module in `cli/commands/` mounts
+`discover_app`.
 
 - `factory discover init [--kpi-name T] [--kpi-definition T] [--direction increase|decrease] [--decision T]
   [--population T] [--lever T]... [--data T]`: creates `.factory/discovery/<id>/goal.json`. A field that is
   not given is `unknown`; it is never filled in. The words go into `goal.json` only.
 - `factory discover profile --id ID --data FILE [--profile lite|standard|extended]`: a profile of the table
   without a target column, aggregates only, into `profile.json` beside the goal.
+
+- `factory discover propose --id ID --file OPTIONS.json`: validates a file of 3 to 5 options
+  (one `do_nothing`, one non-ML, every assumption link `unverified`, no assertion that the KPI will
+  improve) and writes `options.json` beside the goal and the profile, with their digests.
+- `factory discover decide --id ID --option N|opt-N --options-digest D [--actor A]`: A PERSON'S
+  operation. The operator token (`FACTORY_OPERATOR_TOKEN` or hidden input, never an argument)
+  authenticates a registered human actor; refused inside an agent session. Writes `decision.json`.
+  Not offered to agents by the broker.
 
 Output: ONE line of JSON on stdout (sorted keys): the id, the project-relative location, digests, counts, the
 exit code and the reason code. stderr carries one short line with a reason code. Neither a goal word nor a
@@ -152,6 +161,143 @@ def init(
         "data": data,
     }
     _handled(lambda: _do_init(given))
+
+
+def _do_propose(discovery_id: str, file: str) -> int:
+    from mlops_factory.discovery import store
+    from mlops_factory.discovery.ids import DiscoveryPaths
+
+    paths = _fpaths()
+    doc = store.propose_options(paths, discovery_id, file)
+    where = DiscoveryPaths(paths, discovery_id)
+    _print(
+        {
+            "discovery_id": discovery_id,
+            "options": where.relative(where.options_path),
+            "options_digest": doc.digest,
+            "goal_digest": doc.goal_digest,
+            "profile_digest": doc.profile_digest,
+            "option_count": len(doc.options),
+            "option_kinds": [o.kind for o in doc.options],
+            "exit_code": 0,
+            "reason": None,
+        }
+    )
+    return 0
+
+
+@discover_app.command("propose")
+def propose(
+    discovery_id: Annotated[str | None, typer.Option("--id", help="a discovery id: YYYYMMDD-uuid")] = None,
+    file: Annotated[
+        str | None, typer.Option("--file", help="a JSON file of 3 to 5 options (not under .factory)")
+    ] = None,
+) -> None:
+    """Check a file of options and store it as options.json (3-5, one do-nothing, one non-ML)."""
+
+    def body() -> int:
+        missing = [n for n, v in (("id", discovery_id), ("file", file)) if v is None]
+        if missing:
+            raise DiscoveryError(Reason.invalid_argument, why="required", fields=missing)
+        assert discovery_id is not None and file is not None
+        return _do_propose(discovery_id, file)
+
+    _handled(body)
+
+
+def _interactive() -> bool:
+    """Whether a person is at a terminal (the digest may then be typed after the option is shown)."""
+    return bool(sys.stdin is not None and sys.stdin.isatty() and sys.stdout.isatty())
+
+
+def _confirm_digest(paths: Any, discovery_id: str, option: str) -> str:
+    """At a terminal: show the option's id, kind and title and the digest of the options, and take the
+    digest the person types. Not at a terminal: refuse (exit 64) and say where the digest comes from."""
+    from mlops_factory.approval.tokens import HumanOperation, refuse_agent_session
+    from mlops_factory.discovery import gate
+
+    refuse_agent_session(paths, HumanOperation.discover_decide, subject=discovery_id)
+    if not _interactive():
+        raise DiscoveryError(
+            Reason.options_digest_required,
+            why="not_interactive",
+            hint="pass_the_options_digest_shown_by_discover_propose",
+        )
+    shown = gate.describe_option(paths, discovery_id, option)
+    sys.stderr.write(
+        f"option {shown['option_id']} ({shown['kind']}): {shown['title']}\n"
+        f"options digest: {shown['options_digest']}\n"
+    )
+    return str(typer.prompt("type the options digest to confirm", err=True)).strip()
+
+
+def _do_decide(discovery_id: str, option: str, options_digest: str | None, actor: str | None) -> int:
+    from mlops_factory.approval.tokens import OperationRefused, read_operator_token
+    from mlops_factory.discovery import gate
+    from mlops_factory.discovery.ids import DiscoveryPaths
+
+    paths = _fpaths()
+    try:
+        digest = (
+            options_digest if options_digest is not None else _confirm_digest(paths, discovery_id, option)
+        )
+        doc = gate.decide(
+            paths,
+            discovery_id,
+            option,
+            options_digest=digest,
+            token=read_operator_token,
+            claimed_actor=actor,
+        )
+    except OperationRefused as exc:  # a reason code and a message that never carries a token
+        return _stop(exc.code, exc.exit_code, {"message": exc.message})
+    where = DiscoveryPaths(paths, discovery_id)
+    _print(
+        {
+            "discovery_id": discovery_id,
+            "decision": where.relative(where.decision_path),
+            "decision_digest": doc.digest,
+            "option_id": doc.option.id,
+            "option_kind": doc.option.kind,
+            "operator": doc.operator.actor_id,
+            "operator_role": doc.operator.role,
+            "goal_digest": doc.goal_digest,
+            "profile_digest": doc.profile_digest,
+            "options_digest": doc.options_digest,
+            "exit_code": 0,
+            "reason": None,
+        }
+    )
+    return 0
+
+
+@discover_app.command("decide")
+def decide(
+    discovery_id: Annotated[str | None, typer.Option("--id", help="a discovery id: YYYYMMDD-uuid")] = None,
+    option: Annotated[
+        str | None, typer.Option("--option", help="the chosen option: N (1-5) or opt-N")
+    ] = None,
+    options_digest: Annotated[
+        str | None,
+        typer.Option(
+            "--options-digest",
+            help="REQUIRED: sha256:... shown by `discover propose` (typed at a terminal if omitted)",
+        ),
+    ] = None,
+    actor: Annotated[
+        str | None, typer.Option("--actor", help="optional label; must equal the authenticated actor")
+    ] = None,
+) -> None:
+    """A PERSON chooses one option (operator token; refused in an agent session). Agents never run this."""
+
+    def body() -> int:
+        missing = [n for n, v in (("id", discovery_id), ("option", option)) if v is None]
+        if missing:
+            raise DiscoveryError(Reason.invalid_argument, why="required", fields=missing)
+        assert discovery_id is not None and option is not None
+        return _do_decide(discovery_id, option, options_digest, actor)
+
+    _handled(body)
 
 
 def _do_profile(discovery_id: str, data: str, profile: str) -> int:

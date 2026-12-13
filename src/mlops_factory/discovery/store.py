@@ -1,8 +1,8 @@
 """The operations behind `factory discover init|profile`: files, intake and audit events (ADR-0088).
 
-The ledger gets audit events only (entity `discovery`, kinds `initialized` and `profiled`): no job row, no
-budget reservation. An event's detail holds digests, counts and fixed field names; the same sanitiser as
-quick's keeps a string outside a safe alphabet out of it.
+The ledger gets audit events only (entity `discovery`, kinds `initialized`, `profiled`, `proposed` and
+`decided`): no job row, no budget reservation. An event's detail holds digests, counts and fixed field
+names; the same sanitiser as quick's keeps a string outside a safe alphabet out of it.
 
 Order of a write: the document is staged in a private temporary file with a unique name, the audit event is
 recorded, and only then is the file renamed into place (`os.replace`, atomic). So a file never exists
@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from mlops_factory.canonical import CanonicalError, digest_json, format_utc
+from mlops_factory.discovery import options as options_mod
 from mlops_factory.discovery import profile as profile_mod
 from mlops_factory.discovery.errors import DiscoveryError, Reason, class_name
 from mlops_factory.discovery.goal import GoalDocument, build_goal, load_goal
@@ -221,6 +222,48 @@ def run_profile(
             warnings=profile_mod.warning_counts(doc["warnings"]),
         )
         _publish(tmp, where.profile_path)  # after the event: a file never exists without its event
+        tmp = None
+    finally:
+        _discard(tmp)
+    return doc
+
+
+def propose_options(
+    paths: FactoryPaths,
+    discovery_id: str,
+    file: str | Path,
+    *,
+    now: datetime | None = None,
+) -> options_mod.OptionsDocument:
+    """Validate the options file `file` and store it as `.factory/discovery/<id>/options.json` (A09).
+
+    The goal must load and the profile must exist and belong to the goal: the options are written against both
+    and record their digests. A second proposal replaces the first one (the decision of the first, if any,
+    no longer matches: it is stale). Nothing is written when the file is refused."""
+    where, goal = open_discovery(paths, discovery_id)
+    profile = profile_mod.load_profile(where.profile_path, discovery_id)
+    if profile.get("goal_digest") != goal.digest:
+        raise DiscoveryError(Reason.digest_changed, which="profile_goal")
+    candidates = options_mod.validate_input(options_mod.read_input_file(str(file), paths.factory))
+    doc = options_mod.build_options(
+        discovery_id, candidates, goal_digest=goal.digest, profile_digest=str(profile["digest"]), now=now
+    )
+    replaced = where.options_path.exists()
+    tmp: Path | None = None
+    try:
+        tmp = _stage(where.directory, "options.json", doc.to_json())
+        audit(
+            paths,
+            discovery_id,
+            "proposed",
+            options_digest=doc.digest,
+            goal_digest=goal.digest,
+            profile_digest=doc.profile_digest,
+            option_count=len(doc.options),
+            kinds=[o.kind for o in doc.options],
+            replaced=replaced,
+        )
+        _publish(tmp, where.options_path)  # after the event: a file never exists without its event
         tmp = None
     finally:
         _discard(tmp)

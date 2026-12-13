@@ -4,8 +4,9 @@ Seven fields (the KPI's name and definition, its direction, the decision it infl
 population, the levers, the data), each either `{"status": "confirmed", "value": ...}` with the user's own
 words or `{"status": "unknown"}`. The tool never fills an unknown field in: there is no default and no
 guess, a field that is not given is unknown, and a document that gives an unknown field a value does not
-validate. A value that only stands for "I do not know" (`n/a`, `ＴＢＤ`, `to be confirmed`, `不明`,
-`わかりません`) is refused after Unicode NFKC and case folding: such a field is unknown.
+validate. A value that only stands for "I do not know" (`n/a`, a full-width `TBD`, `to be confirmed`, or
+the Japanese words for "unknown" and "I do not know") is refused after Unicode NFKC and case
+folding: such a field is unknown.
 
 What `confirmed` means: only that the CALLER passed a value for the field. The tool cannot tell who wrote it
 or whether it is true; an agent can pass a made-up value as easily as a person can pass a real one. The
@@ -107,8 +108,8 @@ _BRACKETS = re.compile(r"[(\[{（［｛][^)\]}）］｝]*[)\]}）］｝]")
 def is_placeholder(text: str) -> bool:
     """Whether `text` only says that the value is not known: after NFKC and case folding it is, once its
     brackets and the punctuation around it are taken off, a placeholder; or it begins with a strong one
-    (`N/A (to be confirmed)`, `TBD - ask later`); or it is a short text that says so outright (`not sure`,
-    `わかりません`). A longer sentence that merely contains such a word is not refused."""
+    (`N/A (to be confirmed)`, `TBD - ask later`); or it is a short text that says so outright (`not sure`, or
+    the Japanese "I do not know"). A longer sentence that merely contains such a word is not refused."""
     folded = unicodedata.normalize("NFKC", text).casefold().replace("’", "").replace("'", "")
     bare = re.sub(r"\s+", " ", _BRACKETS.sub(" ", folded)).strip(" .。!！?？,、:;-_~")
     if bare in PLACEHOLDERS or not bare:

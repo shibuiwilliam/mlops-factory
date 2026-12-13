@@ -16,7 +16,10 @@ improves.
 - `goal`: the goal document and its validation
 - `profile`: the target-free profile of a table
 - `store`: files and audit events
-- `cli`: `factory discover init|profile`
+- `wording`, `options`: the options of a discovery (`discover propose`) and the check against asserting
+  that the KPI will improve
+- `gate`: the person's decision (`discover decide`) and `require_decision`, the gate of the later stages
+- `cli`: `factory discover init|profile|propose|decide`
 
 Decision record: docs/dev/adr/0088-goal-driven-discovery.md.
 """

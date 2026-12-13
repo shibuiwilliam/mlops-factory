@@ -21,6 +21,23 @@ class Reason(StrEnum):
     goal_invalid = "goal_invalid"  # goal.json does not validate or its digest differs (exit 1)
     ledger_unavailable = "ledger_unavailable"  # the audit event could not be written (exit 1)
     internal_error = "internal_error"  # anything unexpected; only the class name leaves (exit 1)
+    # stage 3 and 4 (A09): the options of a discovery and the person's decision
+    options_invalid = "options_invalid"  # the options file the caller gave does not validate (exit 64)
+    assertive_claim = "assertive_claim"  # a text asserts that the KPI will improve (exit 64)
+    chain_not_unverified = "chain_not_unverified"  # an assumption link is marked anything but unverified (64)
+    options_missing = "options_missing"  # no options.json: propose first (exit 1)
+    options_corrupt = "options_corrupt"  # options.json does not load or its digest differs (exit 1)
+    profile_missing = "profile_missing"  # no profile.json: profile first (exit 1)
+    profile_corrupt = "profile_corrupt"  # profile.json does not load or its digest differs (exit 1)
+    digest_changed = (
+        "digest_changed"  # goal, profile or options differ from what options.json was made on (1)
+    )
+    option_not_found = "option_not_found"  # `--option` names no option (exit 64)
+    already_decided = "already_decided"  # a decision that still matches exists (exit 1)
+    decision_missing = "decision_missing"  # no decision.json: a person decides first (exit 1)
+    decision_invalid = "decision_invalid"  # decision.json does not load or its digest differs (exit 1)
+    options_digest_required = "options_digest_required"  # decide without --options-digest (exit 64)
+    decision_stale = "decision_stale"  # the decision was made on other goal, profile or options (exit 1)
 
 
 DEFAULT_EXIT: dict[Reason, int] = {
@@ -29,6 +46,20 @@ DEFAULT_EXIT: dict[Reason, int] = {
     Reason.goal_invalid: EXIT_FAIL,
     Reason.ledger_unavailable: EXIT_FAIL,
     Reason.internal_error: EXIT_FAIL,
+    Reason.options_invalid: EXIT_USAGE,
+    Reason.assertive_claim: EXIT_USAGE,
+    Reason.chain_not_unverified: EXIT_USAGE,
+    Reason.options_missing: EXIT_FAIL,
+    Reason.options_corrupt: EXIT_FAIL,
+    Reason.profile_missing: EXIT_FAIL,
+    Reason.profile_corrupt: EXIT_FAIL,
+    Reason.digest_changed: EXIT_FAIL,
+    Reason.option_not_found: EXIT_USAGE,
+    Reason.already_decided: EXIT_FAIL,
+    Reason.decision_missing: EXIT_FAIL,
+    Reason.decision_invalid: EXIT_FAIL,
+    Reason.decision_stale: EXIT_FAIL,
+    Reason.options_digest_required: EXIT_USAGE,
 }
 
 

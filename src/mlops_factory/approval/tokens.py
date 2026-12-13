@@ -7,11 +7,13 @@ mode 0600. A token is shown once, when it is created, and is never written anywh
 
 A person's operations (G05, ADR-0080): `permit actor-add`, `resume` (kill switch release), the loop
 decisions `human-resume` and `abandon`, `acceptance` and `evaluation refreeze` (V14: re-pinning a
-renamed case's holdout to the live evaluator; the policy's `change_evaluator`, evaluation_owner only) go
-through `authorize_human`, which refuses an agent session, authenticates the token against this registry,
-requires a human role (and, where the approval policy names the roles of the operation, one of those) and
-records the decision in the approval audit. The first registration, when no token is registered at all,
-needs only a confirmation (`add_actor`); a registry that cannot be read is never taken for an empty one.
+renamed case's holdout to the live evaluator; the policy's `change_evaluator`, evaluation_owner only) and
+`discover decide` (A09, ADR-0088: a person chooses one of the options of a discovery; any registered human
+actor, as the policy names no operation for it) go through `authorize_human`, which refuses an agent
+session, authenticates the token against this registry, requires a human role (and, where the
+approval policy names the roles of the operation, one of those) and records the decision in the
+approval audit. The first registration, when no token is registered at all, needs only a
+confirmation (`add_actor`); a registry that cannot be read is never taken for an empty one.
 
 Limits (docs/design/10-security.md, docs/user/runbooks/operations.md): in the `native` profile the agent
 runs as the same OS user, so file modes, path rules, environment markers and these checks are logical
@@ -65,6 +67,7 @@ class HumanOperation(StrEnum):
     loop_abandon = "loop_abandon"
     acceptance = "acceptance"
     refreeze = "evaluation_refreeze"
+    discover_decide = "discovery_decide"
 
 
 # The approval policy's operation whose roles say who may do it. None: the policy names no operation for it,
@@ -77,6 +80,7 @@ POLICY_OPERATIONS: Mapping[HumanOperation, Operation | None] = {
     HumanOperation.loop_abandon: None,
     HumanOperation.acceptance: Operation.evaluate,
     HumanOperation.refreeze: Operation.change_evaluator,
+    HumanOperation.discover_decide: None,
 }
 
 # Roles an operation is further narrowed to, whatever the policy lists: a re-freeze is the evaluation_owner's
@@ -313,6 +317,20 @@ def _record(
         raise OperationRefused(
             "audit_unavailable", f"the approval audit cannot be written ({type(exc).__name__})"
         ) from exc
+
+
+def record_human_step(
+    paths: FactoryPaths,
+    kind: str,
+    *,
+    who: HumanActor,
+    subject: str | None,
+    detail: Mapping[str, Any],
+) -> None:
+    """Record a step of a person's operation done after `authorize_human` (an allow entry of `kind` in the
+    approval audit): the operation says what it wrote (a digest), so the authorization is bound to it.
+    Raises `OperationRefused("audit_unavailable")` when it cannot be recorded: the caller must not go on."""
+    _record(paths, kind, who=who, subject=subject, detail=detail)
 
 
 def refuse_agent_session(

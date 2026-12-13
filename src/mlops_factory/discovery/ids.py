@@ -71,6 +71,14 @@ class DiscoveryPaths:
     def profile_path(self) -> Path:
         return self.directory / "profile.json"
 
+    @property
+    def options_path(self) -> Path:
+        return self.directory / "options.json"
+
+    @property
+    def decision_path(self) -> Path:
+        return self.directory / "decision.json"
+
     def exists(self) -> bool:
         """The directory exists and neither it, `.factory/discovery` nor `.factory` is a link. Every entry
         point (`open_discovery`, so `profile` too) asks this, so a link cannot redirect a read or a write."""
