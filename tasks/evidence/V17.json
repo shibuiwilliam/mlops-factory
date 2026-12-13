@@ -1,0 +1,97 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "V17",
+  "kind": "verify",
+  "task_spec_digest": "sha256:dabd3d4b7a8379e90a094523bb91472f2a609e6343d1be709eae1ccf05faf2fa",
+  "source_digest": "sha256:5d69802058ac7875420b0eaddf453c813a63024a6ae6b7f2f87cce82d90221a4",
+  "verified_digest": "sha256:5303b28969537c2336c0e11597c87641262778b7ec219fd144f03f2052b1f7e1",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:c338b0e255fd4ee21d56de0af930805beebf96601ca3553a0628eb07a982f3a2",
+  "git_head": "57dfedd156e48d56e683c0bb67f2dc74ae2b459a",
+  "git_dirty": false,
+  "started_at": "2026-12-13T02:53:38.715369Z",
+  "ended_at": "2026-12-13T02:55:52.628256Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_v17_demo_surfaces.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp3kmxfsht/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp3kmxfsht/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 6.589,
+      "log_ref": ".factory/evidence/V17/logs/20261213T025338715369-b2c535c7-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    },
+    {
+      "name": "factory console-check",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "mlops_factory.cli.main",
+        "console-check"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 124.497,
+      "log_ref": ".factory/evidence/V17/logs/20261213T025338715369-b2c535c7-1-factory-console-check.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "V17-S1",
+      "status": "pass",
+      "tests_matched": 48,
+      "tests_passed": 48,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "V16": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 133.577,
+    "cpu_seconds": 384.724,
+    "tests": 48.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_v17_demo_surfaces.py"
+      ],
+      "run": [
+        "tests/integration/test_v17_demo_surfaces.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/V17/verify-20261213T025552628256Z-4f016b70.json",
+  "verified_at_rev": "57dfedd156e48d56e683c0bb67f2dc74ae2b459a",
+  "bookkeeping_changed_after_verify": []
+}
