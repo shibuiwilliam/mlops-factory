@@ -186,6 +186,11 @@ def test_unimplemented_entry_points_exit_69(args: list[str], monkeypatch: pytest
     from mlops_factory.cli.main import app
 
     monkeypatch.setattr(cases, "CASES", (*cases.CASES, "future"))
+    # the `--case` check (V17, `caseargs`) refuses an id that is none of the six before any command runs;
+    # lift it for "future" so that this test still reaches the exit-69 path of an adapter-less case
+    import mlops_factory.caseargs as caseargs
+
+    monkeypatch.setattr(caseargs, "parse_case", lambda value, **_kw: value)
     out = CliRunner().invoke(app, args)
     assert out.exit_code == 69, out.output
     assert "not implemented yet" in out.output and "U02" in out.output

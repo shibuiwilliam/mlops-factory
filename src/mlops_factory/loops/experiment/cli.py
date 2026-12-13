@@ -29,7 +29,7 @@ from typing import Annotated, Any
 
 import typer
 
-from mlops_factory.cli.case_args import case_callback
+from mlops_factory.caseargs import case_callback
 
 EXIT_BOUNDARY = 3
 TEST_HOOKS_ENV = (

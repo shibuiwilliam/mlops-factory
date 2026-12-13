@@ -60,6 +60,10 @@ LAYERS: tuple[tuple[str, str], ...] = (
     ("contracts", LAYER_KERNEL),
     ("canonical", LAYER_KERNEL),
     ("caseids", LAYER_KERNEL),  # not in design 19's table: stdlib-only case id table (M20, ADR-0086)
+    (
+        "caseargs",
+        LAYER_KERNEL,
+    ),  # not in design 19's table: the `--case` argument check on top of caseids (M20)
     ("layout", LAYER_KERNEL),  # not in design 19's table: stdlib-only constants
     ("pathrules", LAYER_KERNEL),  # not in design 19's table: stdlib-only path matching
     ("profiles", LAYER_KERNEL),  # not in design 19's table: stdlib-only resource profiles

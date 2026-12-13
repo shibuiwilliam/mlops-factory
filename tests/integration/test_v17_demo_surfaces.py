@@ -141,7 +141,7 @@ def test_every_command_line_that_takes_a_case_refuses_the_old_name_with_the_hint
 
 
 def test_the_helper_takes_the_new_names_and_all_only_where_it_is_allowed() -> None:
-    from mlops_factory.cli.case_args import case_callback, case_type, parse_case
+    from mlops_factory.caseargs import case_callback, case_type, parse_case
 
     assert case_callback()(None) is None  # (an optional option that was not given)
     for new in NEW:

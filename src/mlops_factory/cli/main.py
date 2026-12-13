@@ -19,8 +19,8 @@ from typing import Annotated, NoReturn
 import typer
 
 from mlops_factory.bench.cli import bench_app
+from mlops_factory.caseargs import case_callback
 from mlops_factory.cli import panels
-from mlops_factory.cli.case_args import case_callback
 from mlops_factory.cli.discovery import register_commands
 from mlops_factory.harness.crash_matrix import matrix_cmd
 from mlops_factory.layout import STATUS_DOC
@@ -580,7 +580,7 @@ Profile = Annotated[str, typer.Option("--profile", "-p", help="lite | standard |
 
 
 # `--case`: `all` or a case id in use; an old name is refused with a hint, exit 64 (V17, ADR-0086).
-# `cli/case_args.py` is the one helper every command line that takes a case uses.
+# `caseargs.py` is the one helper every command line that takes a case uses.
 _case_option = case_callback(allow_all=True)
 
 

@@ -85,8 +85,8 @@ from urllib.parse import quote
 import psutil
 from filelock import FileLock, Timeout
 
+from mlops_factory.caseargs import case_type
 from mlops_factory.caseids import ACTIVE_CASES as CASES
-from mlops_factory.cli.case_args import case_type
 from mlops_factory.control.ledger import Ledger
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 from mlops_factory.profiles import PROFILES, get_profile

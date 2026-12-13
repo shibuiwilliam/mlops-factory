@@ -14,7 +14,7 @@ from typing import Annotated
 
 import typer
 
-from mlops_factory.cli.case_args import case_callback
+from mlops_factory.caseargs import case_callback
 from mlops_factory.layout import REPORT_CARDS_DIR, VERIFICATION_REPORT
 from mlops_factory.paths import FactoryPaths, find_project_root
 

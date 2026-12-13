@@ -33,7 +33,7 @@ from typing import Annotated, Any
 
 import typer
 
-from mlops_factory.cli.case_args import case_callback
+from mlops_factory.caseargs import case_callback
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 EXIT_OK, EXIT_FAIL, EXIT_BOUNDARY, EXIT_MISSED, EXIT_REFUSED = 0, 1, 3, 4, 64

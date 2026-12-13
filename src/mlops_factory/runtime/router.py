@@ -123,8 +123,8 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route as StarletteRoute
 from uvicorn.config import LOGGING_CONFIG
 
+from mlops_factory.caseargs import case_type
 from mlops_factory.caseids import ACTIVE_CASES as CASES
-from mlops_factory.cli.case_args import case_type
 from mlops_factory.contracts.base import (
     Digest,
     FactoryModel,
