@@ -640,7 +640,7 @@ def test_s1_a_pipeline_workflow_carries_the_id_and_the_latest_run_its_ledger_eve
     assert by_id[world["odd_run"]]["run_id"] is None
     for item in by_id.values():
         assert item["run_id"] is None or RUN_SHAPE.fullmatch(item["run_id"])
-        assert re.fullmatch(r"pipeline-[a-z]+-[0-9]{10}-[0-9]{10}-[0-9]{9}", item["workflow_id"])
+        assert re.fullmatch(r"pipeline-[a-z]+(?:_demo)?-[0-9]{10}-[0-9]{10}-[0-9]{9}", item["workflow_id"])
 
 
 def test_s1_an_asynchronous_job_carries_the_workflow_id_the_job_store_recorded_and_no_other_text(
@@ -667,7 +667,7 @@ def test_s1_an_asynchronous_job_carries_the_workflow_id_the_job_store_recorded_a
         other, inference_workflow_id(started)
     )  # the id of another job's workflow is not this job's
     store.set_workflow(
-        forged, "pipeline-fraud-0000000007-0000000007-000000007"
+        forged, "pipeline-fraud_demo-0000000007-0000000007-000000007"
     )  # nor a pipeline's, nor any other text
     body = client.get("/api/async-jobs", params={"limit": 100}).json()
     by_id = {i["job_id"]: i for i in body["items"]}

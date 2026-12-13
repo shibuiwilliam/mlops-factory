@@ -41,7 +41,7 @@ from .models import (
     SourceItem,
 )
 from .scope import NONE, Selector
-from .vocab import REQUEST_STATES
+from .vocab import NAME_PATTERN, REQUEST_STATES, WORKFLOW_PATTERN, case_word
 from .wf_common import has_table, query
 from .wf_models import LoopQuery, Optimism, PipelineQuery
 
@@ -50,10 +50,10 @@ OPERATIONS_CAP = 50  # the operations that name one release
 JOBS_CAP = 20  # the inference jobs listed on a release
 PERMIT_ID_RX = re.compile(r"permit-[0-9a-f]{16}")
 RELEASE_ID_RX = re.compile(r"rel-[0-9a-f]{64}")
-WORKFLOW_ID_RX = re.compile(r"pipeline-(?:" + "|".join(CASES) + r")-[0-9]{10}-[0-9]{10}-[0-9]{9}")
+WORKFLOW_ID_RX = re.compile(WORKFLOW_PATTERN)
 LEDGER_JOB_RX = re.compile(r"job-[0-9a-f]{16}")
-REQUEST_RX = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+){0,7}")
-LOOP_RX = re.compile(r"exploop-([a-z0-9]+(?:-[a-z0-9]+){0,7})-([0-9]{1,4})")
+REQUEST_RX = re.compile(NAME_PATTERN)
+LOOP_RX = re.compile("exploop-(" + NAME_PATTERN + ")-([0-9]{1,4})")
 _NO_ROWS = "the table or the ledger cannot be read"
 
 
@@ -179,8 +179,9 @@ def release_detail(rm: ReadModels, release: str) -> ReleaseDetailResponse | None
         permit = next(
             (o.dimensions.get("permit_id") for o in newest_ops if o.dimensions.get("permit_id")), None
         )
-    case_routes = [r for r in all_routes if r.dimensions.get("case") == case] if case in CASES else []
-    slot = _slot(case_routes, release) if case in CASES else "unknown"
+    case = case_word(case)  # (a record of the old name is of the same case)
+    case_routes = [r for r in all_routes if r.dimensions.get("case") == case] if case is not None else []
+    slot = _slot(case_routes, release) if case is not None else "unknown"
     permit_entry: Row | None = None
     permit_read = "not_named"
     if permit is not None and PERMIT_ID_RX.fullmatch(permit):
@@ -424,7 +425,7 @@ def experiment_detail(rm: ReadModels, request: str) -> ExperimentDetailResponse 
             else None
         )
         if rows:
-            case = case or (str(rows[0]["case_id"]) if rows[0]["case_id"] in CASES else None)
+            case = case or case_word(rows[0]["case_id"])
             state = str(rows[0]["state"]) if rows[0]["state"] in REQUEST_STATES else None
             created, updated = parse_time(rows[0]["created_at"]), parse_time(rows[0]["updated_at"])
         elif not ids:

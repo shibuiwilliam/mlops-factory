@@ -278,8 +278,8 @@ def detail_ids(stack: Stack) -> dict[str, tuple[str, str, str]]:
         "/api/releases/{release}": (stack.project.release_id, "rel-" + "0" * 64, "rel-1"),
         "/api/permits/{permit}": (stack.project.permits["fresh"], "permit-" + "0" * 16, "permit-xyz"),
         "/api/pipelines/{workflow}": (
-            "pipeline-anomaly-0000000007-0000000007-000000007",
-            "pipeline-anomaly-0000000099-0000000099-000000099",
+            "pipeline-anomaly_demo-0000000007-0000000007-000000007",
+            "pipeline-anomaly_demo-0000000099-0000000099-000000099",
             "pipeline-nowhere-1",
         ),
         "/api/experiments/{request}": ("req-y07-forecast", "req-nobody", "Not%20A%20Request"),
@@ -451,7 +451,7 @@ def ops_body(stack: Stack, op: str, token: str | None = None) -> dict[str, Any]:
         "cancel_workflow": {
             "request_id": "y10-cwf-0001",
             "reason": "the stage is stuck",
-            "workflow_id": "pipeline-anomaly-0000000001-0000000001-000000001",
+            "workflow_id": "pipeline-anomaly_demo-0000000001-0000000001-000000001",
         },
         "review_decide": {
             "request_id": "y10-review-0001",
@@ -601,7 +601,7 @@ def test_every_detail_route_answers_by_shape_and_by_existence_and_echoes_nothing
             assert anon.status == human.get(path).status
         assert "scope" not in raw(stack.port, "GET", real).json(), route
         for query in (
-            "project=anomaly",
+            "project=anomaly_demo",
             "model=iforest",
             "case=anomaly_demo",
             "zzz=1",
@@ -1087,7 +1087,7 @@ def test_a_complete_set_of_dumps_and_records_is_clean_and_every_missing_part_is_
         gone = [
             f
             for f in files[("m9", "operator")]
-            if json.loads(f.read_text())["route"] in ("/getting-started", "/models?project=fraud")
+            if json.loads(f.read_text())["route"] in ("/getting-started", "/models?project=fraud_demo")
         ]
         assert len(gone) == 2
         for f in gone:
@@ -1095,7 +1095,7 @@ def test_a_complete_set_of_dumps_and_records_is_clean_and_every_missing_part_is_
 
     assert sorted(broken("no-m9", drop_m9)) == [
         "no dump of /getting-started for operator in the m9 spec",
-        "no dump of /models?project=fraud for operator in the m9 spec",
+        "no dump of /models?project=fraud_demo for operator in the m9 spec",
     ]
 
     # the confirmation step of the operating console, or the read-only console's operations screen, is gone

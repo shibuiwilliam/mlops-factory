@@ -286,28 +286,29 @@ def test_s2_filter_rows_follows_the_model_through_the_candidate_or_the_target() 
 def test_s2_a_model_with_no_candidate_selects_nothing_never_everything() -> None:
     assert scope.sql_where(scope.NONE, "case_id", "candidate") == ([], [])
     assert scope.sql_where(Selector("fraud_demo"), "case_id", "candidate") == (
-        ["case_id = ?"],
-        ["fraud_demo"],
+        ["case_id IN (?,?)"],
+        ["fraud", "fraud_demo"],  # (a row written before the rename holds the old name)
     )
     where, args = scope.sql_where(
         Selector("fraud_demo", "hgb-weighted", (D1, D2)), "o.case_id", "o.candidate"
     )
-    assert where == ["o.case_id = ?", "o.candidate IN (?,?)"] and args == ["fraud_demo", D1, D2]
+    assert where == ["o.case_id IN (?,?)", "o.candidate IN (?,?)"] and args == ["fraud", "fraud_demo", D1, D2]
     where, args = scope.sql_where(Selector("fraud_demo", "hgb-weighted", ()), "case_id", "candidate")
-    assert where == ["case_id = ?", "0 = 1"] and args == ["fraud_demo"]
+    assert where == ["case_id IN (?,?)", "0 = 1"] and args == ["fraud", "fraud_demo"]
     # a candidate column that may be NULL keeps the rows with none (they cannot be attributed to a model)
     where, args = scope.sql_where(
         Selector("fraud_demo", "hgb-weighted", (D1,)), "case_id", "candidate", nullable=True
     )
-    assert where == ["case_id = ?", "(candidate IN (?) OR candidate IS NULL)"] and args == ["fraud_demo", D1]
+    assert where == ["case_id IN (?,?)", "(candidate IN (?) OR candidate IS NULL)"]
+    assert args == ["fraud", "fraud_demo", D1]
     where, _ = scope.sql_where(
         Selector("fraud_demo", "hgb-weighted", ()), "case_id", "candidate", nullable=True
     )
-    assert where == ["case_id = ?", "candidate IS NULL"]  # no digest: only what has no candidate yet
+    assert where == ["case_id IN (?,?)", "candidate IS NULL"]  # no digest: only what has no candidate yet
     # a table that names no candidate is selected by case only
     assert scope.sql_where(Selector("fraud_demo", "hgb-weighted", (D1,)), "case_id", None) == (
-        ["case_id = ?"],
-        ["fraud_demo"],
+        ["case_id IN (?,?)"],
+        ["fraud", "fraud_demo"],  # (a row written before the rename holds the old name)
     )
 
 

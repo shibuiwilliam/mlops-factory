@@ -66,7 +66,7 @@ class Shot:
     """One image: where it is taken, what is done on the page first, and what it shows (for the runbook)."""
 
     name: str
-    route: str  # the hash route with its query, e.g. `#/models?project=anomaly&lang=ja`
+    route: str  # the hash route with its query, e.g. `#/models?project=anomaly_demo&lang=ja`
     screen: str
     state: str
     action: str = "none"  # none | chip | confirm | language | table | follow (see screenshots.mjs)
@@ -93,9 +93,9 @@ SHOTS: tuple[Shot, ...] = (
     Shot("03-cases.png", "#/cases?lang=ja", "ケース", "ケースの一覧"),
     Shot(
         "04-models-project-selected.png",
-        "#/models?project=anomaly&lang=ja",
+        "#/models?project=anomaly_demo&lang=ja",
         "モデルと候補",
-        "Project に anomaly を選んだ状態（ヘッダの Project と Model の選択）",
+        "Project に anomaly_demo を選んだ状態（ヘッダの Project と Model の選択）",
     ),
     Shot(
         "05-explanation-chip-open.png",

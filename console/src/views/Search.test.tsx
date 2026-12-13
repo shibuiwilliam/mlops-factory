@@ -201,9 +201,9 @@ describe("Search", () => {
     await waitFor(() => {
       expect(calls.map((c) => c.url)).toContain("/api/tuning?limit=50&offset=50");
     });
-    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "forecast" } });
+    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "forecast_demo" } });
     await waitFor(() => {
-      expect(calls.map((c) => c.url)).toContain("/api/tuning?limit=50&offset=0&case=forecast");
+      expect(calls.map((c) => c.url)).toContain("/api/tuning?limit=50&offset=0&case=forecast_demo");
     });
   });
 

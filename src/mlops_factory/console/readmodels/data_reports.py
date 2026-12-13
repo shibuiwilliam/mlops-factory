@@ -600,14 +600,40 @@ def card_item(
         return dm.CardItem(**base, card_state="unreadable", problem="unreadable")
 
 
+def _folders(base: Path, case: str) -> list[Path]:
+    """The directories of a case under `base`, the new name's first. What was written before the rename lies
+    under the old name of the same case: both directories belong to the case, neither hides the other."""
+    return [base / n for n in reversed(vocab.case_names(case))]
+
+
+def _held(base: Path, case: str, filename: str) -> Path:
+    """The directory a card file of a case is read from: the one that holds the file (the new name's first),
+    else the first directory that is there at all (its state is then what the card says), else the new
+    name's."""
+    folders = _folders(base, case)
+    for folder in folders:
+        if os.path.isfile(folder / filename):  # (False, not an error, for what cannot be looked at)
+            return folder
+    for folder in folders:
+        if os.path.lexists(folder):
+            return folder
+    return folders[0]
+
+
 def _slots(paths: FactoryPaths) -> list[_Slot]:
     split_dir = paths.root / DATA_CARDS_DIR
     out: list[_Slot] = []
     for case in CASES:
-        report_dir = paths.root / REPORT_CARDS_DIR / case
-        out.append(_Slot("data_card", "split_card", case, split_dir, f"{case}.md"))
-        out.append(_Slot("data_card", "report_card", case, report_dir, "data-card.md"))
-        out.append(_Slot("model_card", "report_card", case, report_dir, "model-card.md"))
+        # a file written before the rename lies under the old name of the case: the same case, one slot,
+        # the new name's file when both are there
+        split_name = next(
+            (f"{n}.md" for n in reversed(vocab.case_names(case)) if os.path.isfile(split_dir / f"{n}.md")),
+            f"{case}.md",
+        )
+        out.append(_Slot("data_card", "split_card", case, split_dir, split_name))
+        for kind, name in (("data_card", "data-card.md"), ("model_card", "model-card.md")):
+            report_dir = _held(paths.root / REPORT_CARDS_DIR, case, name)
+            out.append(_Slot(kind, "report_card", case, report_dir, name))
     return out
 
 
@@ -655,16 +681,33 @@ def cards(rm: ReadModels, q: ScopeOnlyQuery) -> dm.CardsResponse:
     stores: list[dm.LocalCardStoreItem] = []
     local: list[dm.CardItem] = []
     for case in CASES:
-        folder = paths.reports / "model-cards" / case
-        state, problem = directory_state(paths.root, folder)
-        listed = _local_names(folder) if state == "present" else None
-        if state == "present" and listed is None:
-            state, problem = "unreadable", "unreadable"
-        sid = source(folder, state)
-        if listed is None:
+        # the cards of a case lie under the new name's directory and the old name's: both are listed and
+        # merged (a name in both is the new one's); a directory that cannot be read is said, never left out
+        listings: list[
+            tuple[Path, str, str | None, tuple[list[tuple[int, str, re.Match[str]]], int] | None]
+        ] = []
+        for folder in _folders(paths.reports / "model-cards", case):
+            state, problem = directory_state(paths.root, folder)
+            if state == "missing" and listings:
+                continue  # (only the new name's directory is said to be missing)
+            listed = _local_names(folder) if state == "present" else None
+            if state == "present" and listed is None:
+                state, problem = "unreadable", "unreadable"
+            listings.append((folder, state, problem, listed))
+        sids = {folder: source(folder, state) for folder, state, _p, _l in listings}
+        broken = next(((s, pr) for _f, s, pr, _l in listings if s not in ("present", "missing")), None)
+        present = [(f, listed) for f, s, _p, listed in listings if s == "present" and listed is not None]
+        if broken is not None or not present:
+            state, problem = broken if broken is not None else (listings[0][1], listings[0][2])
             stores.append(dm.LocalCardStoreItem(case=case, store=state, problem=problem))  # ty: ignore[invalid-argument-type]
             continue
-        found, others = listed
+        by_name: dict[str, tuple[int, str, re.Match[str], Path]] = {}
+        others = 0
+        for folder, (names, other) in ((f, lst) for f, lst in present if lst is not None):
+            others += other
+            for mtime, name, m in names:
+                by_name.setdefault(name, (mtime, name, m, folder))  # (the new name's directory is first)
+        found = list(by_name.values())
         newest = sorted(found, key=lambda e: (e[0], e[1]), reverse=True)[:LOCAL_PER_CASE]
         stores.append(
             dm.LocalCardStoreItem(
@@ -675,9 +718,9 @@ def cards(rm: ReadModels, q: ScopeOnlyQuery) -> dm.CardsResponse:
                 unrecognised_count=others,
             )
         )
-        for _mtime, name, m in newest:
+        for _mtime, name, m, folder in newest:
             slot = _Slot("model_card", "local_card", case, folder, name, prefix=m.group(2), model=m.group(1))
-            local.append(card_item(paths, slot, ("present", None), lookup, sid))
+            local.append(card_item(paths, slot, ("present", None), lookup, sids[folder]))
     return dm.CardsResponse(
         generated_at=utcnow(),
         sources=src.items(),
@@ -826,6 +869,7 @@ class Folded:
 def _cell_of(f: Folded, parts: Sequence[str]) -> Cell | None:
     """The listed step a record names; a record of another label, case, profile or step is only counted."""
     label, case, profile, step = parts
+    case = vocab.case_word(case) or case  # (a record from before the rename holds the old name)
     kind = RUN_LABELS.get(label)
     if kind is not None and case in CASES and profile in PROFILES and step in RUN_STEPS[kind]:
         f.seen.add((kind, case, profile))

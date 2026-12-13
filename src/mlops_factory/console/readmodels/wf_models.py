@@ -23,8 +23,6 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from mlops_factory.caseids import ACTIVE_CASES as CASES
-
 from ..schemas import ConsoleResponse, RequestModel
 from .models import (
     MAX_PAGE_SIZE,
@@ -38,8 +36,9 @@ from .models import (
     Refusals,
     SourceId,
 )
+from .vocab import CASE_RECORD_NAMES, NAME_PATTERN
 
-_CASES = "|".join(CASES)
+_CASES = "|".join(CASE_RECORD_NAMES)
 _MARK = r"text-sha256:[0-9a-f]{16}"
 
 
@@ -57,16 +56,12 @@ AsyncJobRef = Annotated[str, Field(pattern=_either(r"ij-[0-9]{10}-[0-9]{10}-[0-9
 BatchJobRef = Annotated[str, Field(pattern=_either(r"bj-[0-9a-f]{16}", _MARK))]
 ReleaseRef = Annotated[str, Field(pattern=_either(r"rel-[0-9a-f]{64}", _MARK))]
 MarkerRef = Annotated[str, Field(pattern=r"^text-sha256:[0-9a-f]{16}$")]
-ExperimentLoopRef = Annotated[
-    str, Field(pattern=_either(r"exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}", _MARK))
-]
+ExperimentLoopRef = Annotated[str, Field(pattern=_either(rf"exploop-{NAME_PATTERN}-[0-9]{{1,4}}", _MARK))]
 DevLoopRef = Annotated[str, Field(pattern=_either(r"devloop-[A-Z][0-9]{2}-[0-9]{1,4}", _MARK))]
 LoopRef = Annotated[
     str,
     Field(
-        pattern=_either(
-            r"exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}", r"devloop-[A-Z][0-9]{2}-[0-9]{1,4}", _MARK
-        )
+        pattern=_either(rf"exploop-{NAME_PATTERN}-[0-9]{{1,4}}", r"devloop-[A-Z][0-9]{2}-[0-9]{1,4}", _MARK)
     ),
 ]
 # the Temporal UI of this machine only (loopback; the console never embeds it and shows no other address)
@@ -504,10 +499,9 @@ class SearchItem(ConsoleResponse):
 
 class SearchQuery(PageQuery):
     case: CaseName | None = None
-    loop: (
-        Annotated[str, Field(pattern=r"^exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}$", max_length=96)]
-        | None
-    ) = None
+    loop: Annotated[str, Field(pattern=rf"^exploop-{NAME_PATTERN}-[0-9]{{1,4}}$", max_length=96)] | None = (
+        None
+    )
 
 
 class SearchesResponse(Header, Paged, Refusals):

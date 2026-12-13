@@ -21,7 +21,7 @@ function answer(over: Partial<ActivityNow> = {}): ActivityNow {
         run_state: "switching",
         started_at: "2027-01-01T01:00:00Z",
         ended_at: null,
-        case: "fraud",
+        case: "fraud_demo",
         resource_kind: "release",
         resource_id: RELEASE,
         source_ids: ["src-000000000001"],

@@ -192,8 +192,8 @@ describe("the job states", () => {
 
   it("the inference jobs by status name the case filter in the title: the counts are of that case", () => {
     const counts = [{ status: "queued" as const, count: measured("job_count", 2) }];
-    const { unmount } = renderUi(<AsyncStatusBars counts={counts} store="present" caseFilter="fraud" />);
-    expect(text(q("figure.chart h3"))).toContain("Inference jobs by status (case fraud)");
+    const { unmount } = renderUi(<AsyncStatusBars counts={counts} store="present" caseFilter="fraud_demo" />);
+    expect(text(q("figure.chart h3"))).toContain("Inference jobs by status (case fraud_demo)");
     unmount();
     renderUi(<AsyncStatusBars counts={counts} store="present" />);
     expect(text(q("figure.chart h3"))).toContain("Inference jobs by status (all cases)");
@@ -211,10 +211,10 @@ describe("the candidates of the cases", () => {
     const items: CaseItem[] = cases().items.map((item, i) => (i === 1 ? { ...item, candidate_count: notMeasured("candidate_count", "unavailable") } : item));
     renderUi(<CasesChart items={items} />);
     fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
-    expect(text(q('[data-table-value="fraud"]'))).toBe("");
-    expect(text(q('[data-table-gap="fraud"]'))).toContain("not measured");
-    expect(text(q('[data-table-value="forecast"]'))).toBe("0");
-    expect(text(q('[data-table-value="anomaly"]'))).toBe("3");
+    expect(text(q('[data-table-value="fraud_demo"]'))).toBe("");
+    expect(text(q('[data-table-gap="fraud_demo"]'))).toContain("not measured");
+    expect(text(q('[data-table-value="forecast_demo"]'))).toBe("0");
+    expect(text(q('[data-table-value="anomaly_demo"]'))).toBe("3");
   });
 });
 
@@ -292,19 +292,19 @@ describe("the trend of the trials", () => {
 describe("the lineage of a candidate", () => {
   it("holds the case, the model, the candidate, the permits and the releases, each node a link to its screen when it can be", () => {
     const data = candidate(candidateItem({ model_id: "iforest" }), { releases: [releaseRow(REL_A)], permits: [permitRow(PERMIT_A)] });
-    renderUi(<CandidateLineage data={data} />, { path: "/models/x?project=anomaly" });
+    renderUi(<CandidateLineage data={data} />, { path: "/models/x?project=anomaly_demo" });
     fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
     const refs = all("tbody tr").map((tr) => text(tr));
-    expect(refs.some((r) => r.includes("case") && r.includes("anomaly"))).toBe(true);
+    expect(refs.some((r) => r.includes("case") && r.includes("anomaly_demo"))).toBe(true);
     expect(refs.some((r) => r.includes("iforest"))).toBe(true);
     expect(refs.some((r) => r.includes(DIGEST_A))).toBe(true);
     expect(refs.some((r) => r.includes(PERMIT_A))).toBe(true);
     expect(refs.some((r) => r.includes(REL_A))).toBe(true);
     const hrefs = all("a.chart-link").map((a) => a.getAttribute("href"));
-    expect(hrefs).toContain("/cases/anomaly?project=anomaly");
-    expect(hrefs).toContain(`/permits/${PERMIT_A}?project=anomaly`);
-    expect(hrefs).toContain(`/releases/${REL_A}?project=anomaly`);
-    expect(hrefs.some((h) => (h ?? "").startsWith("/models?project=anomaly&model=iforest"))).toBe(true);
+    expect(hrefs).toContain("/cases/anomaly_demo?project=anomaly_demo");
+    expect(hrefs).toContain(`/permits/${PERMIT_A}?project=anomaly_demo`);
+    expect(hrefs).toContain(`/releases/${REL_A}?project=anomaly_demo`);
+    expect(hrefs.some((h) => (h ?? "").startsWith("/models?project=anomaly_demo&model=iforest"))).toBe(true);
   });
 
   it("draws only the candidate when nothing else is recorded, and says unreadable lists are unreadable (not none)", () => {
@@ -319,7 +319,7 @@ describe("the lineage of a candidate", () => {
 
   it("each node says the status the records give it: a revoked permit is not drawn as a live one, and a status not recorded says so", () => {
     const revoked = { ...permitRow(PERMIT_A), dimensions: { ...permitRow(PERMIT_A).dimensions, status: "revoked" } };
-    const unknown = { ...permitRow("permit-fedcba9876543210"), dimensions: { permit_id: "permit-fedcba9876543210", case: "anomaly" } };
+    const unknown = { ...permitRow("permit-fedcba9876543210"), dimensions: { permit_id: "permit-fedcba9876543210", case: "anomaly_demo" } };
     const notCurrent = releaseRow(REL_A, { current: "no" });
     const data = candidate(candidateItem({ model_id: "iforest", integrity: "verified" }), { releases: [notCurrent], permits: [revoked, unknown] });
     renderUi(<CandidateLineage data={data} />);
@@ -355,7 +355,7 @@ describe("the lineage of a candidate", () => {
 describe("the route diagram", () => {
   it("places the releases of a route on Blue and Green by the default ports, with the generation and no invented weight", () => {
     renderUi(<RouteDiagrams rows={routeRows()} />);
-    const anomaly = q('[data-route-case="anomaly"]') as HTMLElement;
+    const anomaly = q('[data-route-case="anomaly_demo"]') as HTMLElement;
     fireEvent.click(within(anomaly).getByRole("button", { name: "Show as table" }));
     expect(text(anomaly.querySelector('[data-table-value="route-generation"]'))).toBe("2");
     const slots = Object.fromEntries([...anomaly.querySelectorAll("tbody tr")].map((tr) => [text(tr.querySelector("th")), text(tr)]));
@@ -371,26 +371,26 @@ describe("the route diagram", () => {
 
   it("does not place a release on a port that is not Blue or Green, counts it, and names the cases with no route", () => {
     renderUi(<RouteDiagrams rows={routeRows()} />);
-    const fraud = q('[data-route-case="fraud"]') as HTMLElement;
+    const fraud = q('[data-route-case="fraud_demo"]') as HTMLElement;
     expect(fraud.querySelector("figure")?.getAttribute("data-empty")).toBe("true");
     expect(text(fraud.querySelector('[data-chart-unplaced="other-port"]'))).toContain("1 release of this route is not placed");
     expect(fraud.querySelector('[data-chart-unplaced="shared-port"]')).toBeNull();
-    expect(q('[data-route-case="forecast"]')).toBeNull();
-    expect(text(q('[data-route-problem="absent"]'))).toContain("No route is published for forecast");
+    expect(q('[data-route-case="forecast_demo"]')).toBeNull();
+    expect(text(q('[data-route-problem="absent"]'))).toContain("No route is published for forecast_demo");
   });
 
   it("an unreadable route document is said to be unreadable, not 'no route is published'", () => {
     renderUi(<RouteDiagrams rows={routeRows()} />);
-    expect(q('[data-route-case="vision"]')).toBeNull();
+    expect(q('[data-route-case="vision_demo"]')).toBeNull();
     const unreadable = text(q('[data-route-problem="unreadable"]'));
-    expect(unreadable).toContain("The route document of vision could not be read: no diagram can be drawn");
-    expect(text(q('[data-route-problem="absent"]'))).not.toContain("vision");
-    expect(unreadable).not.toContain("forecast");
+    expect(unreadable).toContain("The route document of vision_demo could not be read: no diagram can be drawn");
+    expect(text(q('[data-route-problem="absent"]'))).not.toContain("vision_demo");
+    expect(unreadable).not.toContain("forecast_demo");
   });
 
   it("two releases on one port are not placed in one slot: the page says they share it and the document records no slot", () => {
     renderUi(<RouteDiagrams rows={routeRows()} />);
-    const nlp = q('[data-route-case="nlp"]') as HTMLElement;
+    const nlp = q('[data-route-case="nlp_demo"]') as HTMLElement;
     expect(text(nlp.querySelector('[data-chart-unplaced="shared-port"]'))).toContain("1 release of this route shares its port with the release already placed");
     expect(nlp.querySelector('[data-chart-unplaced="other-port"]')).toBeNull();
     fireEvent.click(within(nlp).getByRole("button", { name: "Show as table" }));
@@ -401,7 +401,7 @@ describe("the route diagram", () => {
   });
 
   it("is the no-data frame when no case has a route", () => {
-    renderUi(<RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast", role: "current" }, values: [notMeasured("route_generation", "not_recorded", "generation")] })]} />);
+    renderUi(<RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast_demo", role: "current" }, values: [notMeasured("route_generation", "not_recorded", "generation")] })]} />);
     expect(text(q("[data-chart-empty]"))).toContain("No case has a published route");
   });
 
@@ -593,14 +593,14 @@ describe("on the screens", () => {
         return json(200, { ...own, items, scope: { project, model: null, applied: project === null ? "none" : "filtered", unfiltered_sections: [] } });
       },
     });
-    await openScreen("/cases?project=fraud", routes);
-    expect(seen.some((u) => u.includes("project=fraud"))).toBe(true);
-    expect(all('[data-placed="cases-candidates"] [data-bar-row]').map((el) => el.getAttribute("data-bar-row"))).toEqual(["fraud"]);
-    expect(text(q(".scope-filtered"))).toContain("Filtered to fraud");
+    await openScreen("/cases?project=fraud_demo", routes);
+    expect(seen.some((u) => u.includes("project=fraud_demo"))).toBe(true);
+    expect(all('[data-placed="cases-candidates"] [data-bar-row]').map((el) => el.getAttribute("data-bar-row"))).toEqual(["fraud_demo"]);
+    expect(text(q(".scope-filtered"))).toContain("Filtered to fraud_demo");
   });
 
   it("the budget on the overview says it is the whole factory's when a Project is selected", async () => {
-    await openScreen("/?project=anomaly", richWorld());
+    await openScreen("/?project=anomaly_demo", richWorld());
     expect(q('[data-placed="budget-meter"]')).not.toBeNull();
     expect(all('[data-scope="global"]').length).toBeGreaterThan(0);
   });
@@ -687,7 +687,7 @@ describe("a narrow screen", () => {
 
 describe("a screen where the API has no series", () => {
   it("the case page says no workflow is on record and draws no stage", async () => {
-    await openScreen("/cases/anomaly", richWorld({ "GET /api/cases/anomaly": () => json(200, caseDetail("anomaly", { workflows: [] })) }));
+    await openScreen("/cases/anomaly_demo", richWorld({ "GET /api/cases/anomaly_demo": () => json(200, caseDetail("anomaly_demo", { workflows: [] })) }));
     const frame = q("figure.chart[data-chart='stage-flow']");
     expect(frame?.getAttribute("data-empty")).toBe("true");
     expect(text(frame)).toContain("No pipeline workflow of this case is on record, so no stage is drawn");
@@ -695,7 +695,7 @@ describe("a screen where the API has no series", () => {
   });
 
   it("the case page says an unreadable list of workflows is unreadable, not none, and draws no stage", async () => {
-    await openScreen("/cases/anomaly", richWorld({ "GET /api/cases/anomaly": () => json(200, caseDetail("anomaly", { workflows: null })) }));
+    await openScreen("/cases/anomaly_demo", richWorld({ "GET /api/cases/anomaly_demo": () => json(200, caseDetail("anomaly_demo", { workflows: null })) }));
     expect(q("figure.chart[data-chart='stage-flow']")).toBeNull();
     expect(all('[data-unreadable="true"]').some((el) => text(el).includes("no stage is drawn"))).toBe(true);
   });

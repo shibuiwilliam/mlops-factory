@@ -45,7 +45,7 @@ function renderIn(path: string, over: Routes = {}) {
 }
 const serverRoute = (over: Parameters<typeof temporalServer>[0]): Routes => ({ "GET /api/temporal/server": () => json(200, temporalServer(over)) });
 
-const asyncWithWorkflow = (workflowId: string | null = WORKFLOW_ASYNC) => asyncJob({ job_id: ASYNC_JOB_A, case: "anomaly", workflow_id: workflowId });
+const asyncWithWorkflow = (workflowId: string | null = WORKFLOW_ASYNC) => asyncJob({ job_id: ASYNC_JOB_A, case: "anomaly_demo", workflow_id: workflowId });
 const loopWith = (items: Parameters<typeof loopIteration>[0][]) =>
   ({ [`GET /api/development/${LOOP_A}`]: () => json(200, loopDetail(LOOP_A, { iterations: items.map((over, i) => loopIteration({ proposal: i, ...over })) })) }) satisfies Routes;
 
@@ -61,7 +61,7 @@ describe("the Temporal links of the screens (Y42)", () => {
   it("an asynchronous job links to its workflow when the job store recorded the id; one with none has no link", async () => {
     renderIn("/async-jobs", {
       "GET /api/async-jobs": () =>
-        json(200, asyncJobs([asyncWithWorkflow(), asyncJob({ job_id: "ij-0000000002-0000000002-000000002", case: "fraud", workflow_id: null })])),
+        json(200, asyncJobs([asyncWithWorkflow(), asyncJob({ job_id: "ij-0000000002-0000000002-000000002", case: "fraud_demo", workflow_id: null })])),
     });
     await screen.findByRole("table", { name: /asynchronous/i });
     await waitFor(() => {
@@ -101,13 +101,13 @@ describe("the Temporal links of the screens (Y42)", () => {
       `/development/${LOOP_A}`,
       loopWith([
         { workflow_id: WORKFLOW_ID, workflow_recorded: true, workflow_run_id: RUN },
-        { workflow_id: "pipeline-fraud-0000000008-0000000008-000000008", workflow_recorded: true },
-        { workflow_id: "pipeline-fraud-0000000009-0000000009-000000009", workflow_recorded: false },
+        { workflow_id: "pipeline-fraud_demo-0000000008-0000000008-000000008", workflow_recorded: true },
+        { workflow_id: "pipeline-fraud_demo-0000000009-0000000009-000000009", workflow_recorded: false },
         { workflow_id: null },
       ]),
     );
     await waitFor(() => {
-      expect(hrefs()).toEqual([page(WORKFLOW_ID, RUN), page("pipeline-fraud-0000000008-0000000008-000000008")]);
+      expect(hrefs()).toEqual([page(WORKFLOW_ID, RUN), page("pipeline-fraud_demo-0000000008-0000000008-000000008")]);
     });
     expect(view().querySelector("[data-temporal-write-note]")).not.toBeNull();
   });

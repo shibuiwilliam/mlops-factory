@@ -33,7 +33,7 @@ const out = process.env.Y22_REQUESTS_OUT;
 const recorded: Recorded | null = file === undefined || file === "" ? null : (JSON.parse(readFileSync(file, "utf-8")) as Recorded);
 
 const JOB = "job-0123456789abcdef";
-const WORKFLOW = "pipeline-anomaly-0123456789-0123456789-012345678";
+const WORKFLOW = "pipeline-anomaly_demo-0123456789-0123456789-012345678";
 const ITEM = `ri-${"0".repeat(24)}`;
 
 function routesOf(r: Recorded, over: Record<string, unknown> = {}) {

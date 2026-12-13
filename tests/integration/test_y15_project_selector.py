@@ -151,7 +151,7 @@ def by_id_paths(client: TestClient, project: e2e.FixtureProject) -> dict[str, st
         "{case}": next(iter(CASE_MODELS)),
         "{release}": project.release_id,
         "{permit}": next(iter(project.permits.values())),
-        "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "{workflow}": "pipeline-anomaly_demo-0000000007-0000000007-000000007",
         "{run}": project.quick_run,
         "{experiment}": project.tracking_experiment,
         "{mlrun}": project.tracking_run,
@@ -344,10 +344,10 @@ def test_the_screens_show_the_real_answers_under_every_selection_and_the_request
     "query",
     [
         "project=nowhere",
-        "project=fraud&project=anomaly",
+        "project=fraud_demo&project=anomaly_demo",
         "model=iforest",
-        "project=fraud&model=iforest",
-        "project=fraud&model=xgboost&model=lightgbm",
+        "project=fraud_demo&model=iforest",
+        "project=fraud_demo&model=xgboost&model=lightgbm",
     ],
 )
 def test_the_backend_refuses_what_the_console_falls_back_from_and_never_sends(
@@ -358,7 +358,7 @@ def test_the_backend_refuses_what_the_console_falls_back_from_and_never_sends(
         answer = client.get(f"{path}?{query}")
         assert answer.status_code == 422, (path, query, answer.status_code)
     # a value the UI would have sent after falling back is accepted
-    assert client.get("/api/candidates?project=fraud").status_code == 200
+    assert client.get("/api/candidates?project=fraud_demo").status_code == 200
     assert client.get("/api/candidates").status_code == 200
 
 

@@ -124,6 +124,7 @@ from starlette.routing import Route as StarletteRoute
 from uvicorn.config import LOGGING_CONFIG
 
 from mlops_factory.caseids import ACTIVE_CASES as CASES
+from mlops_factory.cli.case_args import case_type
 from mlops_factory.contracts.base import (
     Digest,
     FactoryModel,
@@ -1220,7 +1221,7 @@ def serve(paths: FactoryPaths, opts: RouterOptions) -> int:
 
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m mlops_factory.runtime.router", allow_abbrev=False)
-    ap.add_argument("--case", required=True, choices=CASES)
+    ap.add_argument("--case", required=True, type=case_type(), choices=CASES)
     ap.add_argument("--port", type=int, required=True)
     ap.add_argument("--timeout-s", type=float, default=DEFAULT_TIMEOUT_S)
     ap.add_argument("--max-body-bytes", type=int, default=DEFAULT_MAX_BODY_BYTES)

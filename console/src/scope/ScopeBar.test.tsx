@@ -59,7 +59,7 @@ describe("the Project and Model selector", () => {
   });
 
   it("is made of native selects with real labels and a chip beside each label, so it works from the keyboard", () => {
-    open("/?project=fraud");
+    open("/?project=fraud_demo");
     for (const name of ["Project", "Model"]) {
       const select = screen.getByLabelText(name);
       expect(select.tagName).toBe("SELECT");
@@ -74,48 +74,48 @@ describe("the Project and Model selector", () => {
   });
 
   it("offers the models of the chosen project only, after All models of <project>", () => {
-    open("/?project=fraud");
-    expect(optionsOf(model() as HTMLSelectElement)).toEqual(["All models of fraud", ...CASE_MODELS.fraud]);
-    expect(CASE_MODELS.fraud).toContain("lightgbm");
+    open("/?project=fraud_demo");
+    expect(optionsOf(model() as HTMLSelectElement)).toEqual(["All models of fraud_demo", ...CASE_MODELS.fraud_demo]);
+    expect(CASE_MODELS.fraud_demo).toContain("lightgbm");
     expect(optionsOf(model() as HTMLSelectElement)).not.toContain("iforest");
   });
 
   it("writes the selection to the address, and All projects removes it (the other parameters stay)", () => {
     open("/models?limit=25");
-    choose(project(), "fraud");
-    expect(location()).toBe("/models?limit=25&project=fraud");
+    choose(project(), "fraud_demo");
+    expect(location()).toBe("/models?limit=25&project=fraud_demo");
     choose(model() as HTMLSelectElement, "xgboost");
-    expect(location()).toBe("/models?limit=25&project=fraud&model=xgboost");
+    expect(location()).toBe("/models?limit=25&project=fraud_demo&model=xgboost");
     choose(project(), "");
     expect(location()).toBe("/models?limit=25");
     expect(model()).toBeNull();
   });
 
   it("clears a model that the new project does not have, and keeps one that it has too", () => {
-    open("/?project=anomaly&model=iforest");
-    choose(project(), "fraud");
-    expect(location()).toBe("/?project=fraud");
+    open("/?project=anomaly_demo&model=iforest");
+    choose(project(), "fraud_demo");
+    expect(location()).toBe("/?project=fraud_demo");
     choose(model() as HTMLSelectElement, "xgboost");
-    choose(project(), "forecast");
-    expect(location()).toBe("/?project=forecast&model=xgboost");
-    choose(project(), "anomaly");
-    expect(location()).toBe("/?project=anomaly");
+    choose(project(), "forecast_demo");
+    expect(location()).toBe("/?project=forecast_demo&model=xgboost");
+    choose(project(), "anomaly_demo");
+    expect(location()).toBe("/?project=anomaly_demo");
   });
 
   it("drops the page offset of a list when the selection changes (page 3 of one project is not page 3 of another)", () => {
     open("/models?limit=25&offset=50");
-    choose(project(), "vision");
-    expect(location()).toBe("/models?limit=25&project=vision");
+    choose(project(), "vision_demo");
+    expect(location()).toBe("/models?limit=25&project=vision_demo");
   });
 
   it("is restored by the back and forward buttons", () => {
     open("/models");
-    choose(project(), "fraud");
+    choose(project(), "fraud_demo");
     choose(model() as HTMLSelectElement, "lightgbm");
-    expect(location()).toBe("/models?project=fraud&model=lightgbm");
+    expect(location()).toBe("/models?project=fraud_demo&model=lightgbm");
     fireEvent.click(screen.getByRole("button", { name: "history back" }));
-    expect(location()).toBe("/models?project=fraud");
-    expect(project().value).toBe("fraud");
+    expect(location()).toBe("/models?project=fraud_demo");
+    expect(project().value).toBe("fraud_demo");
     expect((model() as HTMLSelectElement).value).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "history back" }));
     expect(location()).toBe("/models");
@@ -123,38 +123,38 @@ describe("the Project and Model selector", () => {
     expect(model()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "history forward" }));
     fireEvent.click(screen.getByRole("button", { name: "history forward" }));
-    expect(location()).toBe("/models?project=fraud&model=lightgbm");
-    expect(project().value).toBe("fraud");
+    expect(location()).toBe("/models?project=fraud_demo&model=lightgbm");
+    expect(project().value).toBe("fraud_demo");
     expect((model() as HTMLSelectElement).value).toBe("lightgbm");
   });
 
   it("is the same after a reload or from a shared address: the address alone gives the selection", () => {
-    const first = open("/release?project=recommendation&model=item-cosine");
-    expect(project().value).toBe("recommendation");
+    const first = open("/release?project=recommendation_demo&model=item-cosine");
+    expect(project().value).toBe("recommendation_demo");
     expect((model() as HTMLSelectElement).value).toBe("item-cosine");
     first.unmount();
     // a new page load with the copied address: nothing else is remembered
-    open("/release?project=recommendation&model=item-cosine");
-    expect(project().value).toBe("recommendation");
+    open("/release?project=recommendation_demo&model=item-cosine");
+    expect(project().value).toBe("recommendation_demo");
     expect((model() as HTMLSelectElement).value).toBe("item-cosine");
-    expect(location()).toBe("/release?project=recommendation&model=item-cosine");
+    expect(location()).toBe("/release?project=recommendation_demo&model=item-cosine");
   });
 
   it("keeps the selection when a navigation link is followed, and drops what belongs to the screen it leaves", () => {
-    open("/models?project=fraud&model=xgboost&limit=10");
+    open("/models?project=fraud_demo&model=xgboost&limit=10");
     const nav = within(screen.getByRole("navigation", { name: "Views" }));
     fireEvent.click(nav.getByRole("link", { name: "Cases" }));
-    expect(location()).toBe("/cases?project=fraud&model=xgboost");
+    expect(location()).toBe("/cases?project=fraud_demo&model=xgboost");
     fireEvent.click(nav.getByRole("link", { name: "Overview" }));
-    expect(location()).toBe("/?project=fraud&model=xgboost");
+    expect(location()).toBe("/?project=fraud_demo&model=xgboost");
     choose(project(), "");
     fireEvent.click(nav.getByRole("link", { name: "Ledger" }));
     expect(location()).toBe("/ledger");
   });
 
   it("is also on a detail page, which says it is addressed by its id and is not filtered by Project", async () => {
-    const { calls } = open(`/models/${DIGEST_A}?project=fraud&model=xgboost`);
-    expect(project().value).toBe("fraud");
+    const { calls } = open(`/models/${DIGEST_A}?project=fraud_demo&model=xgboost`);
+    expect(project().value).toBe("fraud_demo");
     const note = await screen.findByText(/not filtered by Project/, { selector: "[data-scope-detail] , [data-scope-detail] *" });
     expect(note.closest("[data-scope-detail]")).not.toBeNull();
     await screen.findByRole("heading", { name: "Candidate" });
@@ -164,7 +164,7 @@ describe("the Project and Model selector", () => {
     // the page of a candidate has no project in its request, and the way back (the breadcrumb) keeps the selection
     expect(calls.filter((c) => c.url.startsWith("/api/candidates/")).every((c) => !c.url.includes("project"))).toBe(true);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Models" }));
-    expect(location()).toBe("/models?project=fraud&model=xgboost");
+    expect(location()).toBe("/models?project=fraud_demo&model=xgboost");
   });
 
   it("shows no detail note when nothing is selected", async () => {
@@ -178,16 +178,16 @@ describe("an address with a value that cannot be used", () => {
   const notice = () => document.querySelector<HTMLElement>("[data-scope-ignored]");
 
   it("shows no notice for a good address", () => {
-    open("/models?project=fraud&model=xgboost");
+    open("/models?project=fraud_demo&model=xgboost");
     expect(notice()).toBeNull();
   });
 
   it.each([
-    ["/models?project=nowhere", /project "nowhere" is not one of anomaly, fraud/, "All projects"],
-    ["/models?project=fraud&project=anomaly", /project was given 2 times/, "All projects"],
+    ["/models?project=nowhere", /project "nowhere" is not one of anomaly_demo, fraud/, "All projects"],
+    ["/models?project=fraud_demo&project=anomaly_demo", /project was given 2 times/, "All projects"],
     ["/models?model=iforest", /model "iforest" needs a valid project/, "All projects"],
-    ["/models?project=fraud&model=iforest", /model "iforest" is not a model of fraud/, "fraud"],
-    ["/models?project=fraud&model=xgboost&model=lightgbm", /model was given 2 times/, "fraud"],
+    ["/models?project=fraud_demo&model=iforest", /model "iforest" is not a model of fraud/, "fraud_demo"],
+    ["/models?project=fraud_demo&model=xgboost&model=lightgbm", /model was given 2 times/, "fraud_demo"],
   ])("%s: falls back, says what was ignored and why, and sends nothing invalid", async (path, reason, shownProject) => {
     const { calls } = open(path);
     const box = notice();
@@ -216,7 +216,7 @@ describe("an address with a value that cannot be used", () => {
   });
 
   it("has its status region on every page, empty when the address is fine, so a notice that appears is announced", () => {
-    open("/models?project=fraud");
+    open("/models?project=fraud_demo");
     const region = screen.getByTestId("scope-announce");
     expect(region.getAttribute("role")).toBe("status");
     expect(region.childElementCount).toBe(0);
@@ -237,14 +237,14 @@ describe("an address with a value that cannot be used", () => {
   });
 
   it("names a Case filter that the Project overrides, and carries it along so the notice stays", () => {
-    open("/models?case=anomaly&project=fraud");
-    expect(notice()?.querySelector("[data-problem='case_ignored']")?.textContent).toContain('case "anomaly"');
+    open("/models?case=anomaly_demo&project=fraud_demo");
+    expect(notice()?.querySelector("[data-problem='case_ignored']")?.textContent).toContain('case "anomaly_demo"');
     fireEvent.click(screen.getByRole("link", { name: "Ledger" }));
-    expect(location()).toBe("/ledger?project=fraud&case=anomaly");
+    expect(location()).toBe("/ledger?project=fraud_demo&case=anomaly_demo");
     expect(notice()?.querySelector("[data-problem='case_ignored']")).not.toBeNull();
-    choose(project(), "fraud");
+    choose(project(), "fraud_demo");
     expect(notice()).toBeNull(); // a new selection settles it
-    expect(location()).toBe("/ledger?project=fraud");
+    expect(location()).toBe("/ledger?project=fraud_demo");
   });
 
   it("lists at most five values of a repeated parameter and counts the rest, so a long address is not a long notice", () => {
@@ -270,8 +270,8 @@ describe("an address with a value that cannot be used", () => {
     open("/models?project=nowhere");
     expect(notice()).not.toBeNull();
     expect(location()).toBe("/models?project=nowhere"); // the address was not rewritten by itself
-    choose(project(), "fraud");
-    expect(location()).toBe("/models?project=fraud");
+    choose(project(), "fraud_demo");
+    expect(location()).toBe("/models?project=fraud_demo");
     expect(notice()).toBeNull();
   });
 
@@ -297,11 +297,11 @@ describe("the browser's storage", () => {
     for (const [name] of originals) Object.defineProperty(window, name, blocked);
     try {
       open("/models");
-      choose(project(), "nlp");
+      choose(project(), "nlp_demo");
       choose(model() as HTMLSelectElement, "minilm-logreg");
-      expect(location()).toBe("/models?project=nlp&model=minilm-logreg");
+      expect(location()).toBe("/models?project=nlp_demo&model=minilm-logreg");
       fireEvent.click(screen.getByRole("link", { name: "Cases" }));
-      expect(location()).toBe("/cases?project=nlp&model=minilm-logreg");
+      expect(location()).toBe("/cases?project=nlp_demo&model=minilm-logreg");
     } finally {
       for (const [name, descriptor] of originals) if (descriptor !== undefined) Object.defineProperty(window, name, descriptor);
     }
@@ -310,7 +310,7 @@ describe("the browser's storage", () => {
   it("is not written to: after a selection both stores are empty", async () => {
     open("/models");
     await act(async () => {
-      choose(project(), "fraud");
+      choose(project(), "fraud_demo");
       await Promise.resolve();
     });
     expect(window.localStorage.length).toBe(0);

@@ -64,7 +64,7 @@ const reasons = [
   "integrity_mismatch",
   "unreadable",
 ] as const;
-const cases = ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"] as const;
+const cases = ["anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo"] as const;
 const problem = lit(
   "ledger_missing",
   "ledger_too_large",

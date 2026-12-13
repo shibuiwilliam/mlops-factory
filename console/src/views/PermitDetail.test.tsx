@@ -32,7 +32,7 @@ describe("PermitDetail", () => {
   it("links the case and the candidate, and the operations and releases that name the permit", async () => {
     open(`/permits/${PERMIT_A}`);
     await screen.findByRole("table", { name: "Operations that used this permit, newest first" });
-    expect(document.querySelector("dl.facts a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly");
+    expect(document.querySelector("dl.facts a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly_demo");
     expect(screen.getByRole("table", { name: "Release records that name this permit, newest first" })).toBeTruthy();
   });
 

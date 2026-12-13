@@ -513,7 +513,7 @@ def test_v1_candidates_show_legacy_and_the_registry_version_is_a_number(tmp_path
     assert (c.inference_backend.state, c.inference_backend.value) == ("measured", "legacy")
     assert c.backend_format.value == "legacy"
     assert (c.registry_version.state, c.registry_version.value) == ("measured", 7)
-    assert c.registry_model.value == "fraud-reg"
+    assert c.registry_model.value == "fraud_demo-reg"
     # nothing generated yet: pending, never an empty "ok"
     assert c.model_card.state == "not_measured" and c.model_card.value is None
     assert c.explanation.state == "not_measured" and c.explanation_reports.value is None
@@ -947,6 +947,16 @@ def test_the_string_value_of_a_metric_is_in_that_metrics_vocabulary() -> None:
     assert value_text("inference_backend", "xgboost") == "xgboost"
     assert value_text("evaluation_verdict", "pass") == "pass"
     assert value_text("registry_model", "fraud-reg") == "fraud-reg"  # a strict model name
+    assert value_text("registry_model", "fraud_demo-reg") == "fraud_demo-reg"  # a case id is a word of a name
+    for bad in (
+        "fraud_demo.reg",
+        "fraud_demo/reg",
+        "fraud_demo reg",
+        "fraud_reg",
+        "fraud_demo_reg",
+        "Fraud_demo-reg",
+    ):
+        assert value_text("registry_model", bad).startswith("text-sha256:"), bad  # nothing else widens
     for kind, text in FREE_TEXT.items():
         for metric in ("kill_switch", "registry_model", "candidate_model", "some_metric", "model_card"):
             if kind == "word" and metric in vocab.NAME_METRICS:

@@ -48,6 +48,7 @@ from mlops_factory.obs.dashboard.frames import REPLAY_KEY
 from mlops_factory.paths import FactoryPaths
 
 from .files import directory_state, file_problem, read_file
+from .vocab import case_word
 
 # bounds: a store beyond them is not aggregated, and the answer says so (never a part shown as the whole)
 ATTEMPT_BOUND = 100_000  # answered attempts (record 0 of an attempt) aggregated at most
@@ -441,7 +442,7 @@ def _attempt(status: object, document: object, provenance: str | None) -> Attemp
         ):
             latency = float(value)
     return Attempt(
-        case=_word(event.get("case"), _CASES),
+        case=case_word(event.get("case")),
         release=_shaped(event.get("release_id"), _IDENTIFIER),
         candidate=_shaped(event.get("candidate"), _DIGEST),
         provenance=provenance,
@@ -554,7 +555,7 @@ def _read_jobs(
                 )
                 jobs = tuple(
                     Job(
-                        case=_word(case, _CASES),
+                        case=case_word(case),
                         status=_word(status, statuses),
                         candidate=_shaped(candidate, _DIGEST),
                         no_candidate=candidate is None,
@@ -625,7 +626,7 @@ def _line(raw: bytes) -> ExplanationLine:
     explained = len(inputs) if isinstance(inputs, list) and 1 <= len(inputs) <= MAX_EXPLAINED else None
     return ExplanationLine(
         candidate=_shaped(doc.get("candidate"), _DIGEST),
-        case=_word(doc.get("case"), _CASES),
+        case=case_word(doc.get("case")),
         explanations=explained,
         truncated=truncated if isinstance(truncated, bool) else None,
     )

@@ -38,6 +38,7 @@ from typing import Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 EXIT_FAIL, EXIT_BOUNDARY = 1, 3
@@ -73,7 +74,7 @@ def _emit(data: Any) -> None:
 
 @abtest_app.command("template")
 def template_cmd(
-    case: Annotated[str, typer.Option(help="case id")],
+    case: Annotated[str, typer.Option(help="case id (<case>_demo)", callback=case_callback())],
     experiment_id: Annotated[str, typer.Option(help="experiment identifier")],
     salt: Annotated[str, typer.Option(help="assignment salt (identifier)")],
     starts_at: Annotated[str, typer.Option(help="planned start (ISO 8601 with zone)")],
@@ -254,7 +255,7 @@ def _online_controller(case: str, router_url: str | None, blue_port: int, green_
 
 @abtest_app.command("online-start")
 def online_start_cmd(
-    case: Annotated[str, typer.Option(help="case id")],
+    case: Annotated[str, typer.Option(help="case id (<case>_demo)", callback=case_callback())],
     plan: Annotated[str, typer.Option(help="digest of the registered plan")],
     permit: Annotated[str, typer.Option(help="permit id for the treatment's candidate")],
     shadow_input: Annotated[Path, typer.Option(help="Parquet of input records for the shadow check")],
@@ -288,7 +289,7 @@ def online_start_cmd(
 
 @abtest_app.command("online-stop")
 def online_stop_cmd(
-    case: Annotated[str, typer.Option(help="case id")],
+    case: Annotated[str, typer.Option(help="case id (<case>_demo)", callback=case_callback())],
     reason: Annotated[str, typer.Option(help="why the experiment is stopped")],
     emergency: Annotated[bool, typer.Option(help="the pre-authorised emergency stop")] = False,
     router_url: Annotated[
@@ -303,7 +304,9 @@ def online_stop_cmd(
 
 
 @abtest_app.command("online-status")
-def online_status_cmd(case: Annotated[str, typer.Option(help="case id")]) -> None:
+def online_status_cmd(
+    case: Annotated[str, typer.Option(help="case id (<case>_demo)", callback=case_callback())],
+) -> None:
     """The case's open online experiment (binding) and the router's experiment document (S09)."""
     from mlops_factory.abtest import online
     from mlops_factory.control.db import connect, migrate

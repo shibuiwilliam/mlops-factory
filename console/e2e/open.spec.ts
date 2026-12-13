@@ -166,18 +166,18 @@ test("the detail screens are reached through links: the path back, the Project k
   const unknownCase = "rel-" + "0".repeat(64);
 
   await test.step("a case: from the Cases screen by its link; the Project survives the click and the breadcrumb leads back", async () => {
-    await go(page, "/cases?project=anomaly", heading("/cases"));
+    await go(page, "/cases?project=anomaly_demo", heading("/cases"));
     await page.locator("main a[data-resource-kind='case']").first().click();
     await loaded(page, "Case");
-    expect(page.url()).toContain("/cases/anomaly");
-    expect(page.url()).toContain("project=anomaly");
+    expect(page.url()).toContain("/cases/anomaly_demo");
+    expect(page.url()).toContain("project=anomaly_demo");
     await expect(crumbs).toContainText("Cases");
-    await expect(crumbs.locator("[aria-current='page']")).toHaveText("anomaly");
+    await expect(crumbs.locator("[aria-current='page']")).toHaveText("anomaly_demo");
     await expect(page.locator("[data-scope-detail]")).toContainText("not filtered by Project");
-    await dumpPage(page, "open", "operator", "/cases/anomaly", seen);
+    await dumpPage(page, "open", "operator", "/cases/anomaly_demo", seen);
     await crumbs.getByRole("link", { name: "Cases" }).click();
     await loaded(page, heading("/cases"));
-    expect(page.url()).toContain("project=anomaly");
+    expect(page.url()).toContain("project=anomaly_demo");
   });
 
   await test.step("a release, its permit and its candidate: each by a link, each with the path back to its list", async () => {

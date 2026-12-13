@@ -71,7 +71,7 @@ describe("operations: the request", () => {
     const base = { request_id: RID };
     await c.resumeKillSwitch({ ...base, reason: "all clear now" });
     await c.cancelJob({ ...base, reason: "not needed", job_id: "job-0123456789abcdef" });
-    await c.cancelWorkflow({ ...base, reason: "stuck stage", workflow_id: "pipeline-anomaly-0123456789-0123456789-012345678" });
+    await c.cancelWorkflow({ ...base, reason: "stuck stage", workflow_id: "pipeline-anomaly_demo-0123456789-0123456789-012345678" });
     await c.decideReview({ ...base, item_id: `ri-${"0".repeat(24)}`, expected_revision: 0, action: "hold", reason: "unsure" });
     const posts = calls.filter((x) => x.method === "POST");
     expect(posts.map((p) => p.url)).toEqual([
@@ -184,7 +184,7 @@ describe("operations: the shapes", () => {
   it("the id patterns accept what the backend makes and refuse the rest", () => {
     expect(PATTERNS.jobId.test("job-0123456789abcdef")).toBe(true);
     expect(PATTERNS.jobId.test("job-0123456789ABCDEF")).toBe(false);
-    expect(PATTERNS.workflowId.test("pipeline-anomaly-0123456789-0123456789-012345678")).toBe(true);
+    expect(PATTERNS.workflowId.test("pipeline-anomaly_demo-0123456789-0123456789-012345678")).toBe(true);
     expect(PATTERNS.workflowId.test("../../x")).toBe(false);
     expect(PATTERNS.itemId.test(`ri-${"0".repeat(24)}`)).toBe(true);
     expect(Object.keys(PATTERNS).sort()).toEqual(["itemId", "jobId", "requestId", "workflowId"]);

@@ -1,6 +1,7 @@
 """Print one synthetic `/v1/predict` request body for a case (guide helper).
 
 Usage:  uv run --frozen python scripts/user/case_sample_request.py <case> > request.json
+        (a plain `python3` 3.12+ works too: it reads `src/mlops_factory/caseids.py` by its path)
 
 Every value is invented. No dataset row, SMS, image or label is read, so the output is safe to paste
 into a conversation. The shapes follow `mlops_factory.interfaces.cases.input_schema` (the forecast
@@ -12,12 +13,44 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import importlib.util
 import json
 import struct
 import sys
 import zlib
+from pathlib import Path
 
-CASES = ("anomaly", "fraud", "forecast", "recommendation", "vision", "nlp")
+
+def _load_caseids() -> object:
+    """`src/mlops_factory/caseids.py` by its path: it imports nothing, so a plain `python3` (no virtual
+    environment, none of the project's dependencies) can read the case ids. `import mlops_factory` could not:
+    its package `__init__` needs psutil. A Python older than 3.12 cannot read it: the message says what
+    to run."""
+    path = Path(__file__).resolve().parents[2] / "src" / "mlops_factory" / "caseids.py"
+    try:
+        spec = importlib.util.spec_from_file_location("_factory_caseids", path)
+        if spec is None or spec.loader is None:
+            raise ImportError(str(path))
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module  # (the module's classes need to find it)
+        spec.loader.exec_module(module)
+    except (SyntaxError, ImportError, OSError) as exc:
+        raise SystemExit(
+            f"cannot read the case ids ({type(exc).__name__}); run it with the project's Python: "
+            "uv run --frozen python scripts/user/case_sample_request.py <case>"
+        ) from exc
+    return module
+
+
+_caseids = _load_caseids()
+CaseIdError = _caseids.CaseIdError  # type: ignore[attr-defined]
+active_case_ids = _caseids.active_case_ids  # type: ignore[attr-defined]
+legacy_name = _caseids.legacy_name  # type: ignore[attr-defined]
+parse_input = _caseids.parse_input  # type: ignore[attr-defined]
+
+CASES = (
+    active_case_ids()
+)  # `anomaly_demo`, `fraud_demo` ...: the ids in use (an old name is refused with a hint)
 
 
 def _png(width: int = 28, height: int = 28) -> bytes:
@@ -55,6 +88,9 @@ def _forecast_history(origin: dt.datetime) -> list[dict[str, object]]:
 
 
 def record(case: str) -> dict[str, object]:
+    case = legacy_name(
+        case
+    )  # (the shape of the input is a property of the case, not of the name it is called by)
     if case == "anomaly":
         return {
             "Type": "M",
@@ -120,10 +156,15 @@ def record(case: str) -> dict[str, object]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2 or argv[1] not in CASES:
+    if len(argv) != 2:
         print(f"usage: case_sample_request.py <{'|'.join(CASES)}>", file=sys.stderr)
         return 64
-    print(json.dumps({"records": [record(argv[1])]}, separators=(",", ":")))
+    try:
+        case = parse_input(argv[1])
+    except CaseIdError as exc:  # an old name or an unknown one: the message names the id to use
+        print(f"{exc}\nusage: case_sample_request.py <{'|'.join(CASES)}>", file=sys.stderr)
+        return 64
+    print(json.dumps({"records": [record(case)]}, separators=(",", ":")))
     return 0
 
 

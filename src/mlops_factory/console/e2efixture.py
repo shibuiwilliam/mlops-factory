@@ -356,9 +356,9 @@ def _data_and_cards(paths: FactoryPaths, candidate: str) -> None:
         f"## Known limits\n\n{M12_CANARIES['japanese']}\n"
     )
     for relative in (
-        "docs/user/cards/data/anomaly.md",
-        "docs/dev/report/cards/anomaly/data-card.md",
-        "docs/dev/report/cards/anomaly/model-card.md",
+        "docs/user/cards/data/anomaly_demo.md",
+        "docs/dev/report/cards/anomaly_demo/data-card.md",
+        "docs/dev/report/cards/anomaly_demo/model-card.md",
     ):
         _write(paths.root / relative, card)
 

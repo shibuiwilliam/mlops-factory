@@ -74,7 +74,7 @@ describe("RowsTable: dimensions", () => {
     const { container } = renderUi(
       <RowsTable
         caption="t"
-        rows={[row("row-0000000000a2", { dimensions: { odd_name: "2026-11-21T07:30:00Z", case: "anomaly", state: "running" } })]}
+        rows={[row("row-0000000000a2", { dimensions: { odd_name: "2026-11-21T07:30:00Z", case: "anomaly_demo", state: "running" } })]}
       />,
     );
     expect(container.textContent).toContain("odd name2026-11-21 07:30:00 (UTC)");

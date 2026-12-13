@@ -129,6 +129,7 @@ from ..readmodels.tracking_models import (
     TrackingServerResponse,
 )
 from ..readmodels.tracking_models import RUN_ID_PATTERN as MLFLOW_RUN_PATTERN
+from ..readmodels.vocab import NAME_PATTERN
 from ..readmodels.wf_models import TemporalServerResponse
 from ..schemas import ErrorResponse
 from ..security import ConsoleError
@@ -324,7 +325,8 @@ def build_read_router() -> APIRouter:
     def case_detail(case: str, rm: Models) -> CaseDetailResponse:
         return _by_id(
             "case",
-            r"[a-z]{1,32}",  # a name has this shape; one that is not a case is not found (404), like every id
+            # a name has this shape (a case id: `anomaly_demo`); one that is not a case is not found (404)
+            r"[a-z]{1,32}(?:_demo)?",
             case,
             lambda: details.case_detail(rm, case),
         )
@@ -350,7 +352,7 @@ def build_read_router() -> APIRouter:
     def experiment_detail(request: str, rm: Models) -> ExperimentDetailResponse:
         return _by_id(
             "request",
-            r"[a-z0-9]+(?:-[a-z0-9]+){0,7}",
+            NAME_PATTERN,
             request,
             lambda: details.experiment_detail(rm, request),
         )
@@ -452,7 +454,7 @@ def build_read_router() -> APIRouter:
     def development_loop(loop: str, rm: Models) -> LoopDetailResponse:
         return _by_id(
             "loop",
-            rf"(?=[a-z0-9-]{{1,{MAX_LOOP_ID}}}$){LOOP_ID_PATTERN}",
+            rf"(?=[a-z0-9_-]{{1,{MAX_LOOP_ID}}}$){LOOP_ID_PATTERN}",
             loop,
             lambda: loop_detail.loop_detail(rm, loop),
         )

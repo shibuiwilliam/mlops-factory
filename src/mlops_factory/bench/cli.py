@@ -1,13 +1,14 @@
 """`factory bench ...` commands (Q03). `cli/main.py` mounts them: `app.add_typer(bench_app, name="bench")`.
 
-    factory bench load --case anomaly [--target router|worker] [--url http://127.0.0.1:8000]
+    factory bench load --case anomaly_demo [--target router|worker] [--url http://127.0.0.1:8000]
         [--candidate sha256:...] [--rate R] [--duration S] [--warmup 10] [--concurrency 4]
         [--timeout-s 10] [--rows 256] [--records-per-request 1] [--profile lite] [--no-rss]
-    factory bench phases --case anomaly --candidate sha256:... [--port 8150] [--warm-requests 50]
+    factory bench phases --case anomaly_demo --candidate sha256:... [--port 8150] [--warm-requests 50]
         [--batch-rows 1000] [--chunk-rows 1000] [--rollback-op OP]... [--no-cold] [--no-batch]
-    factory bench calibrate --case anomaly [--repeats 2] [--seed 1 --seed 2]
+    factory bench calibrate --case anomaly_demo [--repeats 2] [--seed 1 --seed 2]
         [--executor temporal|inprocess] [--keep]
-    factory bench reproduce --case anomaly --model iforest --calibration sha256:... [--candidate sha256:...]
+    factory bench reproduce --case anomaly_demo --model iforest --calibration sha256:...
+        [--candidate sha256:...]
         [--executor temporal|inprocess] [--keep]
     factory bench judge --report sha256:... [--contract contracts/cases/<case>/history/deployment.vN.yaml]
     factory bench show --report sha256:...
@@ -32,13 +33,14 @@ from typing import Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 EXIT_OK, EXIT_FAIL, EXIT_BOUNDARY, EXIT_MISSED, EXIT_REFUSED = 0, 1, 3, 4, 64
 
 bench_app = typer.Typer(no_args_is_help=True, help="load, phase and reproduction measurements (Q03)")
 
-CaseOpt = Annotated[str, typer.Option("--case", "-c", help="case id")]
+CaseOpt = Annotated[str, typer.Option("--case", "-c", help="case id (<case>_demo)", callback=case_callback())]
 ProfileOpt = Annotated[
     str | None, typer.Option("--profile", help="lite|standard|extended (default: recorded)")
 ]

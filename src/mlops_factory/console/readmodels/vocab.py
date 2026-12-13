@@ -14,7 +14,30 @@ from __future__ import annotations
 import re
 
 from mlops_factory.caseids import ACTIVE_CASES as CASES
+from mlops_factory.caseids import active as active_case
+from mlops_factory.caseids import all_known_names, legacy_names, record_names
 from mlops_factory.layout import DATA_CARDS_DIR, REPORT_CARDS_DIR
+
+# The names a record of a case may carry: a record written before the case ids were renamed (ADR-0086) holds
+# the old name (`anomaly`), a later one the new (`anomaly_demo`). The console shows both under the one case in
+# use: `case_word` maps either name to it, `case_names` gives the names to select the records of a case by.
+CASE_RECORD_NAMES: tuple[str, ...] = (*legacy_names(), *CASES)
+
+
+def case_word(raw: object) -> str | None:
+    """The case (its id in use) a record names, whichever of its two names the record holds; else None.
+
+    Exact: no trimming, no folding. What is not a built-in case's name is None (never shown as a case)."""
+    return active_case(raw) if isinstance(raw, str) and raw in all_known_names() else None
+
+
+def case_names(case: str) -> tuple[str, ...]:
+    """Every name the records of `case` may carry (the old and the new), to select them by."""
+    return record_names(case)
+
+
+# `pipeline-<case>-<10>-<10>-<9>`: a workflow of the old name of a case is a workflow of that case
+WORKFLOW_PATTERN = "pipeline-(?:" + "|".join(CASE_RECORD_NAMES) + ")-[0-9]{10}-[0-9]{10}-[0-9]{9}"
 
 TEXT_MARKER = re.compile(r"text-sha256:[0-9a-f]{16}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
@@ -27,7 +50,12 @@ JOB_ID = re.compile(r"job-[0-9a-f]{16}")
 OP_ID = re.compile(r"op-[0-9a-f]{32}")
 PERMIT_ID = re.compile(r"permit-[0-9a-f]{16}")
 RELEASE_ID = re.compile(r"rel-[0-9a-f]{64}")
-STRICT_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+){0,7}")  # at most 64 characters (see `is_name`)
+# A strict name: lower-case words joined by `-` (at most 8 words, 64 characters; see `is_name`). A word is
+# `[a-z0-9]+` or the id of a case (`anomaly_demo`): that is the only place an underscore is allowed (the
+# registry and trial names, the request and loop ids carry the case id). No dot, slash or space.
+NAME_WORD = "(?:" + "|".join(CASES) + "|[a-z0-9]+)"
+NAME_PATTERN = NAME_WORD + "(?:-" + NAME_WORD + "){0,7}"
+STRICT_NAME = re.compile(NAME_PATTERN)
 SCHEMA_NAME = re.compile(r"factory\.[a-z0-9_.]{1,60}/v[0-9]{1,3}")
 
 STRUCTURED = (DIGEST, TEXT_MARKER, TIME, UPSTREAM, NUMBER, JOB_ID, OP_ID, PERMIT_ID, RELEASE_ID)
@@ -504,7 +532,7 @@ def digit_heavy(text: str) -> bool:
 
 
 def is_name(text: str) -> bool:
-    """A strict name (lower-case words joined by `-`, at most 64 characters) that is not secret-shaped."""
+    """A strict name: words joined by `-` (a word may be a case id), at most 64 characters, no secret."""
     return len(text) <= 64 and STRICT_NAME.fullmatch(text) is not None and SECRET_SHAPE.search(text) is None
 
 
@@ -541,14 +569,14 @@ PATH_WORDS: tuple[str, ...] = (
     "mlflow",  # Y32: `.factory/mlflow/mlflow.db`
     "data",  # Y35: `.factory/data/manifests` (the directory of the manifests; no data body is a path here)
     "manifests",
-    *CASES,
+    *CASE_RECORD_NAMES,
 )
 CONTRACT_KINDS = ("autonomy", "business", "data", "deployment", "evaluation", "experiment")
 _PATH_FILE = (
     r"[0-9a-f]{64}\.json",  # a document or report named by its digest
     "(?:" + "|".join(CONTRACT_KINDS) + r")(?:\.v[0-9]{1,2})?\.yaml",  # a contract of a case
     r"[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9a-f]{16}\.md",  # a Model Card (model name, 16 hex of the digest)
-    "(?:" + "|".join(CASES) + r")\.json",  # a route document
+    "(?:" + "|".join(CASE_RECORD_NAMES) + r")\.json",  # a route document
     r"[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",  # a quick run's directory
     r"(?:manifest|summary)\.json",  # a quick run's manifest and report summary
     r"mlflow\.db",  # the MLflow tracking store (Y32)
@@ -556,7 +584,7 @@ _PATH_FILE = (
 
 
 # Y35: the directories the card writers fix below docs/ (a closed set, written out: no other path of docs/)
-CARD_DIRECTORIES: tuple[str, ...] = (DATA_CARDS_DIR, *(f"{REPORT_CARDS_DIR}/{c}" for c in CASES))
+CARD_DIRECTORIES: tuple[str, ...] = (DATA_CARDS_DIR, *(f"{REPORT_CARDS_DIR}/{c}" for c in CASE_RECORD_NAMES))
 # Y36: the asynchronous job store and the online explanation log (written out whole: nothing else below them,
 # and their names join no other path)
 INFERENCE_STORE_PATHS: tuple[str, ...] = (

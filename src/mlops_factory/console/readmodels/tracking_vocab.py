@@ -28,11 +28,12 @@ from __future__ import annotations
 import math
 import re
 
-from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.quick.families import FAMILY_NAME_BODY, FAMILY_NAME_MAX
 
 from . import vocab
 from .build import marker
+
+CASES = vocab.CASE_RECORD_NAMES  # MLflow holds the names records were written with: the old and the new
 
 MARK = r"text-sha256:[0-9a-f]{16}"
 RUN_HEX = r"[0-9a-f]{32}"
@@ -226,7 +227,10 @@ DEFAULT_EXPERIMENT = "Default"
 EXPERIMENT_NAME_PATTERN = rf"^(?:Default|{_CASE_ALT}|quick/{QUICK_RUN}|{MARK})$"
 RUN_NAME_PATTERN = rf"^(?:{'|'.join(TRIAL_KEYS)}|{MARK})$"
 _MODEL_NAMES: tuple[str, ...] = tuple(
-    f"{case}-{model}" for case, models in vocab.CASE_MODELS.items() for model in models
+    f"{name}-{model}"
+    for case, models in vocab.CASE_MODELS.items()
+    for name in vocab.case_names(case)
+    for model in models
 )
 MODEL_NAME_PATTERN = rf"^(?:{'|'.join(re.escape(n) for n in _MODEL_NAMES)}|{MARK})$"
 ALIAS_PATTERN = rf"^(?:{'|'.join(ALIASES)}|{MARK})$"
@@ -237,7 +241,7 @@ def shown_experiment(name: str) -> tuple[str, str, str | None, str | None]:
     if name == DEFAULT_EXPERIMENT:
         return name, "default", None, None
     if name in CASES:
-        return name, "case", name, None
+        return name, "case", vocab.case_word(name), None
     if name.startswith("quick/") and QUICK_RUN_RX.fullmatch(name[len("quick/") :]):
         return name, "quick", None, name[len("quick/") :]
     return marker(name), "other", None, None
@@ -250,7 +254,7 @@ def shown_run_name(name: str) -> str:
 def shown_model(name: str) -> tuple[str, str | None]:
     """(the shown name, the case it belongs to)."""
     if name in _MODEL_NAMES:
-        return name, next(c for c in CASES if name.startswith(f"{c}-"))
+        return name, vocab.case_word(next(c for c in CASES if name.startswith(f"{c}-")))
     return marker(name), None
 
 

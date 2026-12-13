@@ -25,6 +25,7 @@ from typing import Annotated
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 EXIT_FAIL, EXIT_BOUNDARY = 1, 3
@@ -51,7 +52,7 @@ def _when(value: str | None) -> datetime | None:
 
 @drift_app.command("init")
 def init(
-    case: Annotated[str, typer.Option(help="case id")],
+    case: Annotated[str, typer.Option(help="case id (<case>_demo)", callback=case_callback())],
     reference: Annotated[Path, typer.Option(help="train/dev Parquet with the contract's input columns")],
     split: Annotated[str, typer.Option(help="train | dev | train+dev | replay")] = "train",
     outputs: Annotated[
@@ -91,7 +92,7 @@ def init(
 
 @drift_app.command("check")
 def check_cmd(
-    case: Annotated[str, typer.Option(help="case id")],
+    case: Annotated[str, typer.Option(help="case id (<case>_demo)", callback=case_callback())],
     release: Annotated[str | None, typer.Option(help="release id (required if events span releases)")] = None,
     since: Annotated[str | None, typer.Option(help="window start, inclusive (ISO 8601 with zone)")] = None,
     until: Annotated[str | None, typer.Option(help="window end, exclusive (ISO 8601 with zone)")] = None,

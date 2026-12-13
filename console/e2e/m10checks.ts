@@ -178,7 +178,7 @@ export async function chipProblems(page: Page, lang: Lang, where: string, done: 
 
 // -------------------------------------------------------------------------------------------------- screens
 
-/** Add `lang` to an address of the console (`#/models?project=anomaly` -> `#/models?project=anomaly&lang=ja`). */
+/** Add `lang` to an address of the console (`#/models?project=anomaly_demo` -> `#/models?project=anomaly_demo&lang=ja`). */
 export function withLang(href: string, lang: string): string {
   const [pathPart = "", query = ""] = href.split("?");
   const params = new URLSearchParams(query);

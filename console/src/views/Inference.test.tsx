@@ -19,9 +19,9 @@ describe("Inference", () => {
         json(
           200,
           dashboardRows([
-            row("row-0000000000e1", { section: "requests", dimensions: { case: "anomaly" }, values: [measured("requests", 120), measured("errors", 0)] }),
-            row("row-0000000000e2", { section: "latency", dimensions: { case: "anomaly" }, values: [measured("latency_p95", 12.5, "ms", { n: 120 })] }),
-            row("row-0000000000e3", { section: "errors", dimensions: { case: "fraud" }, values: [notMeasured("error_rate", "not_measured", "ratio")] }),
+            row("row-0000000000e1", { section: "requests", dimensions: { case: "anomaly_demo" }, values: [measured("requests", 120), measured("errors", 0)] }),
+            row("row-0000000000e2", { section: "latency", dimensions: { case: "anomaly_demo" }, values: [measured("latency_p95", 12.5, "ms", { n: 120 })] }),
+            row("row-0000000000e3", { section: "errors", dimensions: { case: "fraud_demo" }, values: [notMeasured("error_rate", "not_measured", "ratio")] }),
           ]),
         ),
     });
@@ -243,7 +243,7 @@ describe("Inference supplement (Y36)", () => {
   });
 
   it("an empty list of which it is not known that there is none says so, never that there is none", async () => {
-    const cut = { applied: "partial", project: "anomaly", model: "iforest", unfiltered_sections: ["candidate_scan"] } as const;
+    const cut = { applied: "partial", project: "anomaly_demo", model: "iforest", unfiltered_sections: ["candidate_scan"] } as const;
     const unknown = notMeasured("total", "unavailable");
     const view = open({
       "GET /api/inference/by-candidate": ok(withScope(inferenceGroups("candidate", [], { total: unknown, complete: false }), cut)),

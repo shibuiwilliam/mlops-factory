@@ -679,7 +679,7 @@ def by_id_sample(client: TestClient, world: World, path: str) -> tuple[str, int]
         "{report}": world.reports[0],
     }
     unknown = {
-        "{workflow}": "pipeline-anomaly-0000000099-0000000099-000000099",
+        "{workflow}": "pipeline-anomaly_demo-0000000099-0000000099-000000099",
         "{request}": "req-nobody",
         "{loop}": "exploop-req-nobody-1",  # (Y34)
         "{run}": "20261120-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10",  # (this world has no quick run)

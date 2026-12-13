@@ -1712,7 +1712,12 @@ def test_s1_no_value_of_a_request_leaves_through_any_answer(traffic: dict[str, A
         with TestClient(app, base_url=BASE) as client:
             seen = ""
             for route in ROUTES:
-                for query in ("", "?project=anomaly", "?project=anomaly&model=iforest", "?limit=1&offset=1"):
+                for query in (
+                    "",
+                    "?project=anomaly_demo",
+                    "?project=anomaly_demo&model=iforest",
+                    "?limit=1&offset=1",
+                ):
                     answer = client.get(route + query)
                     assert answer.status_code == 200, (route, query, answer.text[:200])
                     seen += answer.text

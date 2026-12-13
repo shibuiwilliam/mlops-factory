@@ -121,6 +121,7 @@ from typing import Any
 
 from ..screens_generated import ROUTE_CLASSES as GENERATED_ROUTE_CLASSES
 from . import candidates as cand
+from . import vocab
 from .dashboard import ReadModels
 from .models import Scope, ScopeQuery
 from .vocab import DIGEST
@@ -229,8 +230,9 @@ def sql_where(
     where: list[str] = []
     args: list[Any] = []
     if sel.project is not None:
-        where.append(f"{case_col} = ?")
-        args.append(sel.project)
+        names = vocab.case_names(sel.project)  # the old and the new name of the case (the rows of both)
+        where.append(f"{case_col} IN ({','.join('?' for _ in names)})")
+        args.extend(names)
     if sel.digests is not None and candidate_col is not None:
         if sel.digests:
             term = f"{candidate_col} IN ({','.join('?' for _ in sel.digests)})"

@@ -31,7 +31,7 @@ const running = () =>
     activity: "running",
     running: [
       activityNowItem({ kind: "quick", resource_kind: "quick", resource_id: QUICK_RUN_A }),
-      activityNowItem({ kind: "release_operation", run_state: "switching", resource_kind: "release", resource_id: RELEASE, case: "fraud" }),
+      activityNowItem({ kind: "release_operation", run_state: "switching", resource_kind: "release", resource_id: RELEASE, case: "fraud_demo" }),
       activityNowItem({ kind: "acceptance", run_state: "admitted", resource_kind: null, resource_id: "eval-0123456789abcdef" }),
     ],
     running_count: measured("running_count", 3),
@@ -49,7 +49,7 @@ describe("what is running now (Y40-S1)", () => {
     // a quick run and a release open their screens; the case is a link too
     expect(within(items[0] as HTMLElement).getByRole("link").getAttribute("href")).toBe(`/quick/${QUICK_RUN_A}`);
     const release = within(items[1] as HTMLElement).getAllByRole("link");
-    expect(release.map((a) => a.getAttribute("href"))).toEqual([`/releases/${RELEASE}`, "/cases/fraud"]);
+    expect(release.map((a) => a.getAttribute("href"))).toEqual([`/releases/${RELEASE}`, "/cases/fraud_demo"]);
     // a kind with no detail screen is plain text with its id, never a link
     const plain = items[2] as HTMLElement;
     expect(within(plain).queryByRole("link")).toBeNull();
@@ -71,7 +71,7 @@ describe("what is running now (Y40-S1)", () => {
   it("with nothing running shows the latest failure and the latest completion with their end times and links", async () => {
     render(
       activityNow({
-        latest_failure: activityNowItem({ kind: "pipeline", phase: "failed", run_state: "failed", ended_at: "2026-11-21T06:00:00Z", resource_kind: "workflow", resource_id: WORKFLOW_ID, case: "forecast" }),
+        latest_failure: activityNowItem({ kind: "pipeline", phase: "failed", run_state: "failed", ended_at: "2026-11-21T06:00:00Z", resource_kind: "workflow", resource_id: WORKFLOW_ID, case: "forecast_demo" }),
         latest_completion: activityNowItem({ phase: "completed", run_state: "succeeded", ended_at: "2026-11-21T05:00:00Z" }),
       }),
     );
@@ -84,7 +84,7 @@ describe("what is running now (Y40-S1)", () => {
     expect(failure.textContent).toContain("failed");
     expect(failure.textContent).toContain("ended");
     expect(failure.querySelector("time[data-raw='2026-11-21T06:00:00Z']")).not.toBeNull();
-    expect(within(failure).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([`/pipelines/${WORKFLOW_ID}`, "/cases/forecast"]);
+    expect(within(failure).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([`/pipelines/${WORKFLOW_ID}`, "/cases/forecast_demo"]);
     expect(completion.textContent).toContain("Latest completion");
     expect(completion.querySelector("time[data-raw='2026-11-21T05:00:00Z']")).not.toBeNull();
     expect(within(completion).getByRole("link").getAttribute("href")).toBe(`/quick/${QUICK_RUN_A}`);
@@ -323,7 +323,7 @@ describe("what is running now (Y40-S1)", () => {
 
 describe("language, Project and the open state (Y40-S2)", () => {
   it("says everything in Japanese with ?lang=ja, in the same places, and the links keep the language and the Project", async () => {
-    render(running(), { path: "/?project=fraud&model=iforest&lang=ja" });
+    render(running(), { path: "/?project=fraud_demo&model=iforest&lang=ja" });
     await loaded();
     expect(pane().getAttribute("aria-label")).toBe("実行状況");
     expect(headline()).toMatch(/^実行中と記録されているもの: .*3$/);
@@ -334,7 +334,7 @@ describe("language, Project and the open state (Y40-S2)", () => {
     for (const href of hrefs) {
       const query = new URLSearchParams(String(href.split("?")[1]));
       expect(query.get("lang"), href).toBe("ja");
-      expect(query.get("project"), href).toBe("fraud");
+      expect(query.get("project"), href).toBe("fraud_demo");
     }
   });
 
@@ -346,7 +346,7 @@ describe("language, Project and the open state (Y40-S2)", () => {
   });
 
   it("sends no Project, Model or language to the backend", async () => {
-    const { calls } = render(running(), { path: "/?project=fraud&model=iforest&lang=ja" });
+    const { calls } = render(running(), { path: "/?project=fraud_demo&model=iforest&lang=ja" });
     await loaded();
     expect(calls.map((c) => c.url)).toEqual(["/api/activity/now"]);
   });

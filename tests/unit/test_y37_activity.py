@@ -41,8 +41,8 @@ REPORT = "sha256:" + "cd" * 32
 CANARY = "CANARY-activity-8841"
 QUICK = "20261120-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10"
 QUICK_2 = "20261121-0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
-WORKFLOW = "pipeline-forecast-0000000001-0000000002-000000003"
-WORKFLOW_2 = "pipeline-anomaly-0000000001-0000000002-000000004"
+WORKFLOW = "pipeline-forecast_demo-0000000001-0000000002-000000003"
+WORKFLOW_2 = "pipeline-anomaly_demo-0000000001-0000000002-000000004"
 JOB = "job-" + "1a" * 8
 INTAKE = "eval-" + "2b" * 8
 

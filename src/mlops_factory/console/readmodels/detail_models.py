@@ -19,8 +19,6 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from mlops_factory.caseids import ACTIVE_CASES as CASES
-
 from ..schemas import ConsoleResponse
 from . import vocab
 from .models import BareHeader, CandidateItem, CaseItem, CaseName, Digest, Row
@@ -34,7 +32,7 @@ from .wf_models import (
     WorkflowItem,
 )
 
-_CASES = "|".join(CASES)
+_CASES = "|".join(vocab.CASE_RECORD_NAMES)
 
 # -- the ids a detail is addressed by (the same shapes the console shows; the frontend checks the same ones)
 ReleaseId = Annotated[str, Field(pattern=r"^rel-[0-9a-f]{64}$")]
@@ -44,10 +42,10 @@ BatchJobId = Annotated[str, Field(pattern=r"^bj-[0-9a-f]{16}$")]
 LedgerJobId = Annotated[str, Field(pattern=r"^job-[0-9a-f]{16}$")]
 WorkflowId = Annotated[str, Field(pattern=rf"^pipeline-(?:{_CASES})-[0-9]{{10}}-[0-9]{{10}}-[0-9]{{9}}$")]
 # an experiment loop: `exploop-<request>-<generation>` (the prefix makes it a shaped id, never a free word)
-LoopId = Annotated[str, Field(pattern=r"^exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}$", max_length=96)]
+LoopId = Annotated[str, Field(pattern=rf"^exploop-{vocab.NAME_PATTERN}-[0-9]{{1,4}}$", max_length=96)]
 # an improvement request is addressed by its name (the path of its screen): a strict name, checked at the
 # route. It is not a field of any answer (a bare name is a free word to the response guard); a loop id has it.
-RequestId = Annotated[str, Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+){0,7}$", max_length=64)]
+RequestId = Annotated[str, Field(pattern="^" + vocab.NAME_PATTERN + "$", max_length=64)]
 
 RequestState = Literal[vocab.REQUEST_STATES]  # type: ignore[valid-type]  # ty: ignore[invalid-type-form]
 Slot = Literal["current", "retained", "not_routed", "unknown"]

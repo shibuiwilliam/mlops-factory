@@ -20,6 +20,7 @@ import typer
 
 from mlops_factory.bench.cli import bench_app
 from mlops_factory.cli import panels
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.cli.discovery import register_commands
 from mlops_factory.harness.crash_matrix import matrix_cmd
 from mlops_factory.layout import STATUS_DOC
@@ -578,17 +579,9 @@ def _profile(name: str) -> str:
 Profile = Annotated[str, typer.Option("--profile", "-p", help="lite | standard | extended")]
 
 
-def _case_option(value: str) -> str:
-    """`--case`: `all` or a case id in use; an old name is refused with a hint (V17, ADR-0086)."""
-    if value == "all":
-        return value
-    from mlops_factory.caseids import CaseIdError, parse_input
-
-    try:
-        return parse_input(value)
-    except CaseIdError as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(EXIT_USAGE) from exc
+# `--case`: `all` or a case id in use; an old name is refused with a hint, exit 64 (V17, ADR-0086).
+# `cli/case_args.py` is the one helper every command line that takes a case uses.
+_case_option = case_callback(allow_all=True)
 
 
 Case = Annotated[

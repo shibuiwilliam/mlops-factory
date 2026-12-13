@@ -206,7 +206,7 @@ def concrete_path(path: str, client: TestClient, project: e2e.FixtureProject) ->
         "{case}": "anomaly_demo",
         "{release}": project.release_id,
         "{permit}": project.permits["fresh"],
-        "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "{workflow}": "pipeline-anomaly_demo-0000000007-0000000007-000000007",
         "{run}": project.quick_run,
         "{experiment}": project.tracking_experiment,
         "{mlrun}": project.tracking_run,

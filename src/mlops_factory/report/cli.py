@@ -14,6 +14,7 @@ from typing import Annotated
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.layout import REPORT_CARDS_DIR, VERIFICATION_REPORT
 from mlops_factory.paths import FactoryPaths, find_project_root
 
@@ -49,7 +50,7 @@ def coverage_cmd(
 
 @report_app.command("cards")
 def cards_cmd(
-    case: Annotated[str, typer.Option("--case")],
+    case: Annotated[str, typer.Option("--case", callback=case_callback())],
     candidate: Annotated[str, typer.Option("--candidate", help="frozen candidate digest (sha256:...)")],
     out: Annotated[Path, typer.Option("--out")] = Path(REPORT_CARDS_DIR),
 ) -> None:
@@ -85,7 +86,7 @@ def cards_cmd(
 
 @report_app.command("case")
 def case_cmd(
-    case: Annotated[str, typer.Option("--case")],
+    case: Annotated[str, typer.Option("--case", callback=case_callback())],
     profile: Annotated[str, typer.Option("--profile")] = "lite",
     candidate: Annotated[str | None, typer.Option("--candidate")] = None,
     request_id: Annotated[str | None, typer.Option("--request-id")] = None,
@@ -134,7 +135,7 @@ def case_cmd(
 
 @report_app.command("replay")
 def replay_cmd(
-    case: Annotated[str, typer.Option("--case")] = "anomaly_demo",
+    case: Annotated[str, typer.Option("--case", callback=case_callback())] = "anomaly_demo",
     profile: Annotated[str, typer.Option("--profile")] = "lite",
     demo: Annotated[bool, typer.Option("--demo", help="also re-run the demo path")] = False,
 ) -> None:

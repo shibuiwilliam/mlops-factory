@@ -239,10 +239,10 @@ I18N_LANGS: tuple[str, ...] = ("en", "ja")
 I18N_EXTRA_SCREENS: dict[str, int] = {"m10": 4 + len(DETAIL_ROUTES) + 2 + 1 + 2, "m10s": 2 + 1}
 # The screens `m9.spec.ts` dumps under a Project (besides every view of the navigation); a test pins them.
 M9_PROJECT_ROUTES: tuple[str, ...] = (
-    "/models?project=anomaly",
-    "/models?project=fraud",
-    "/?project=fraud",
-    "/cases?project=anomaly&model=iforest",
+    "/models?project=anomaly_demo",
+    "/models?project=fraud_demo",
+    "/?project=fraud_demo",
+    "/cases?project=anomaly_demo&model=iforest",
 )
 # The network records (`net/<label>.json`) each spec writes with `seen.save(label)`. The check requires
 # exactly these (a missing one means a spec saw nothing, an extra one a spec nobody listed), and a test
@@ -715,11 +715,11 @@ CREATE TABLE registered_model_aliases (alias VARCHAR(256), version INTEGER, name
 def write_mlflow_store(paths: FactoryPaths, *, quick_run: str = QUICK_RUN_ID) -> str:
     """Hostile rows in the MLflow tracking database, written with plain SQLite (the console package does not
     import mlflow): experiments of a case, of the quick run and one with a hostile name; three runs (one
-    deleted); a registered model with a version, an alias and tags (`anomaly-robust-distance`) and one with a
-    hostile name; a metric with three points (one NaN). The columns the console must not read hold canaries
-    and absolute paths. A fixture project may already have a real store (the approval template registers its
-    candidates): the rows are then added to it, to its anomaly experiment; without one, the tables are made
-    here with the columns the console reads. Returns the id of the anomaly experiment."""
+    deleted); a registered model with a version, an alias and tags (`anomaly_demo-robust-distance`) and one
+    with a hostile name; a metric with three points (one NaN). The columns the console must not read hold
+    canaries and absolute paths. A fixture project may already have a real store (the approval template
+    registers its candidates): the rows are then added to it, to its anomaly experiment; without one, the
+    tables are made here with the columns the console reads. Returns the id of the anomaly experiment."""
     import sqlite3
 
     db = paths.mlflow / "mlflow.db"
@@ -727,9 +727,9 @@ def write_mlflow_store(paths: FactoryPaths, *, quick_run: str = QUICK_RUN_ID) ->
     fresh = not db.exists()
     secret_path = f"file:///Users/someone/{CANARIES['secret']}/artifacts"
     t0 = 1795000000000  # an epoch in milliseconds
-    trial = "anomaly-iforest-0123456789abcdef0123"
+    trial = "anomaly_demo-iforest-0123456789abcdef0123"
     digest = "sha256:" + "d" * 64
-    model = "anomaly-robust-distance"
+    model = "anomaly_demo-robust-distance"
     conn = sqlite3.connect(db)
     try:
         if fresh:

@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 if TYPE_CHECKING:
@@ -40,7 +41,12 @@ EXIT_FAIL, EXIT_BOUNDARY, EXIT_USAGE = 1, 3, 64
 
 feedback_app = typer.Typer(no_args_is_help=True, help="delayed labels: intake, cohorts, snapshots (F01)")
 Case = Annotated[
-    str, typer.Option("--case", help="anomaly | fraud | forecast | recommendation | vision | nlp")
+    str,
+    typer.Option(
+        "--case",
+        help="anomaly_demo | fraud_demo | forecast_demo | recommendation_demo | vision_demo | nlp_demo",
+        callback=case_callback(),
+    ),
 ]
 MinCoverage = Annotated[
     float | None,

@@ -389,7 +389,7 @@ def test_the_recording_names_every_kind_of_id_and_the_backend_answered_each(
         assert any(f"/api/{prefix}|" in k for k in ok), prefix
     for kind in (
         "permits/permit-",
-        "pipelines/pipeline-anomaly-",
+        "pipelines/pipeline-anomaly_demo-",
         "jobs/job-",
         "jobs/ij-",
         "jobs/bj-",
@@ -441,10 +441,10 @@ def test_the_links_of_every_screen_lead_to_screens_that_exist_and_answer_200(
         assert answer.status_code == 200, (item, answer.status_code, answer.text[:200])
     assert len({f["api"] for f in followed}) == len(followed)
     # a model link is a list filtered to the model: the backend answers it too
-    models = [p for p in links["pages"] if re.match(r"^/models\?project=[a-z]+&model=", p)]
+    models = [p for p in links["pages"] if re.match(r"^/models\?project=[a-z]+_demo&model=", p)]
     assert models
     for page in models[:5]:
-        project, model = re.findall(r"project=([a-z]+)&model=([a-z0-9-]+)", page)[0]
+        project, model = re.findall(r"project=([a-z]+_demo)&model=([a-z0-9-]+)", page)[0]
         assert client.get("/api/candidates", params={"project": project, "model": model}).status_code == 200
 
 
@@ -486,7 +486,7 @@ def test_an_unknown_id_is_a_404_and_a_wrong_shape_a_422_through_the_real_routes(
         ("/api/cases/{}", "Nowhere", "nowhere"),
         ("/api/releases/{}", "rel-1", "rel-" + "0" * 64),
         ("/api/permits/{}", "permit-xyz", "permit-" + "0" * 16),
-        ("/api/pipelines/{}", "pipeline-nowhere-1", "pipeline-anomaly-0000000099-0000000099-000000099"),
+        ("/api/pipelines/{}", "pipeline-nowhere-1", "pipeline-anomaly_demo-0000000099-0000000099-000000099"),
         ("/api/experiments/{}", "Not A Request", "req-nobody"),
         ("/api/jobs/{}", "job-xyz", "job-" + "0" * 16),
         ("/api/jobs/{}", "ij-1", "ij-0000000099-0000000099-000000099"),
@@ -793,7 +793,7 @@ def test_every_other_capped_list_of_the_case_page_keeps_the_newest(bare: tuple[A
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
         digests.append(digest)
-    workflows = [f"pipeline-fraud-{n:010d}-{n:010d}-{n:09d}" for n in range(1, 13)]
+    workflows = [f"pipeline-fraud_demo-{n:010d}-{n:010d}-{n:09d}" for n in range(1, 13)]
     with Ledger(paths.control_db) as led:
         for wid in workflows:  # (the ledger lists a workflow by its newest event: later is newer)
             with write_tx(led.conn):
@@ -1005,7 +1005,7 @@ def test_an_unreadable_ledger_is_a_503_for_every_detail_that_would_have_said_unk
         "/api/jobs/job-" + "0" * 16,
         "/api/jobs/bj-" + "0" * 16,
         "/api/experiments/req-nobody",
-        "/api/pipelines/pipeline-fraud-0000000001-0000000001-000000001",
+        "/api/pipelines/pipeline-fraud_demo-0000000001-0000000001-000000001",
         "/api/candidates/sha256:" + "0" * 64,  # nothing could be read to name it, so it is not "unknown"
     ):
         answer = other.get(route)
@@ -1062,7 +1062,7 @@ def test_a_route_addressed_by_an_id_refuses_every_query_parameter(
         "/api/cases/{case}": "anomaly_demo",
         "/api/releases/{release}": project.release_id,
         "/api/permits/{permit}": next(iter(project.permits.values())),
-        "/api/pipelines/{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "/api/pipelines/{workflow}": "pipeline-anomaly_demo-0000000007-0000000007-000000007",
         "/api/experiments/{request}": REQUEST,
         "/api/jobs/{job}": made["batch"],
         "/api/quick/{run}": project.quick_run,
@@ -1078,7 +1078,7 @@ def test_a_route_addressed_by_an_id_refuses_every_query_parameter(
         path = template.split("{")[0] + value
         assert client.get(path).status_code == 200, path
         for query in (
-            "project=anomaly",
+            "project=anomaly_demo",
             "model=iforest",
             "case=anomaly_demo",
             "project=bogus",
@@ -1092,7 +1092,7 @@ def test_a_route_addressed_by_an_id_refuses_every_query_parameter(
             assert answer.json()["error"] == "invalid_request"
             assert "script" not in answer.text.lower()
         # a repeated or empty one is refused too
-        assert client.get(f"{path}?project=anomaly&project=fraud").status_code == 422
+        assert client.get(f"{path}?project=anomaly_demo&project=fraud_demo").status_code == 422
 
 
 def test_an_unknown_case_name_is_a_404_like_every_other_id_and_a_wrong_shape_a_422(

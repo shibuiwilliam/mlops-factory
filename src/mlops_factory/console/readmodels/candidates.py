@@ -42,10 +42,10 @@ from pathlib import Path
 from typing import Any
 
 from mlops_factory.canonical import digest_bytes
-from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.paths import FactoryPaths
 
 from .files import CARD_LIMIT, directory_state, read_file
+from .vocab import CASE_RECORD_NAMES, case_word
 
 KINDS = ("candidate-v1", "candidate-v2")
 EXPLANATION_KIND = "explanation.report-v1"
@@ -248,7 +248,8 @@ def _load(path: Path) -> tuple[str, dict[str, Any] | None]:
 def _card(paths: FactoryPaths, digest: str, case: str, model_id: str) -> tuple[str | None, str | None, bool]:
     """(digest of the Model Card file, its relative path, False) when the card is read; (None, None, False)
     when there is none; (None, None, True) when one may be there and is not read."""
-    if case not in CASES or not _SAFE_NAME.fullmatch(model_id):
+    # (the card lies under the name the document holds, the old or the new)
+    if case not in CASE_RECORD_NAMES or not _SAFE_NAME.fullmatch(model_id):
         return None, None, False
     hexd = digest.removeprefix("sha256:")[:16]
     path = paths.reports / "model-cards" / case / f"{model_id}-{hexd}.md"
@@ -381,7 +382,7 @@ def _record(
         integrity="verified",
         path=rel,
         schema=schema if isinstance(schema, str) else None,
-        case=case if isinstance(case, str) and case in CASES else None,
+        case=case_word(case),  # (a candidate frozen before the rename holds the old name: the same case)
         model_id=model_id if isinstance(model_id, str) else None,
         created_at=doc.get("created_at") if isinstance(doc.get("created_at"), str) else None,
         registry_name=name,
@@ -400,11 +401,11 @@ def _record(
 def _signature(paths: FactoryPaths, listings: dict[str, list[tuple[str, int, int]]]) -> tuple[Any, ...]:
     cards = paths.reports / "model-cards"
     docs = paths.lineage / "docs"
-    directories = [*(docs / k for k in (*KINDS, EXPLANATION_KIND)), *(cards / c for c in CASES)]
+    directories = [*(docs / k for k in (*KINDS, EXPLANATION_KIND)), *(cards / c for c in CASE_RECORD_NAMES)]
     return (
         # every (name, times) of every listing: a document changed in place changes the signature
         tuple((k, len(listings[k]), hash(tuple(sorted(listings[k])))) for k in (*KINDS, EXPLANATION_KIND)),
-        tuple(_stamp(cards / c) for c in CASES),
+        tuple(_stamp(cards / c) for c in CASE_RECORD_NAMES),
         tuple(directory_state(paths.root, d) for d in directories),
         _stamp(docs / EXPLANATION_KIND),
     )

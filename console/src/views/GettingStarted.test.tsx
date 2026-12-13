@@ -146,7 +146,7 @@ describe("Getting Started: reachable and complete (Y19-S1)", () => {
   });
 
   it("every link of the page leads to a screen the console serves, in the picture's list, the table and the text", async () => {
-    await open(`${PAGE}?project=fraud`);
+    await open(`${PAGE}?project=fraud_demo`);
     const check = () => {
       const links = [...page().querySelectorAll("a[href]")];
       expect(links.length).toBeGreaterThan(0);
@@ -161,15 +161,15 @@ describe("Getting Started: reachable and complete (Y19-S1)", () => {
     // the walkthrough's links, the operations link and every screen of the map; each keeps the Project of the address
     // (each in its own place: the map's list holds all of them, so a link that dropped the Project could hide behind it)
     const walk = within(screen.getByTestId("walkthrough")).getAllByRole("link").map((a) => a.getAttribute("href"));
-    expect(walk).toEqual(WALKTHROUGH.map((step) => `${step.path}?project=fraud`));
+    expect(walk).toEqual(WALKTHROUGH.map((step) => `${step.path}?project=fraud_demo`));
     const operating = within(page().querySelector<HTMLElement>("[data-section='operating']") as HTMLElement).getAllByRole("link");
-    expect(operating.map((a) => a.getAttribute("href"))).toEqual(["/operations?project=fraud"]);
-    expect(inText).toContain("/operations?project=fraud");
-    for (const item of NAV) expect(inText, item.path).toContain(`${item.path}?project=fraud`);
+    expect(operating.map((a) => a.getAttribute("href"))).toEqual(["/operations?project=fraud_demo"]);
+    expect(inText).toContain("/operations?project=fraud_demo");
+    for (const item of NAV) expect(inText, item.path).toContain(`${item.path}?project=fraud_demo`);
     const map = page().querySelector("figure[data-chart='screen-map']") as HTMLElement;
     fireEvent.click(within(map).getByRole("button", { name: "Show as table" }));
     check();
-    expect(within(within(map).getByRole("table")).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(NAV.map((n) => `${n.path}?project=fraud`));
+    expect(within(within(map).getByRole("table")).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(NAV.map((n) => `${n.path}?project=fraud_demo`));
   });
 
   it("every step of the walkthrough names a screen of the navigation, and the first one is the overview", () => {

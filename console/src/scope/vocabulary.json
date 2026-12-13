@@ -1,8 +1,8 @@
 {
-  "anomaly": ["robust-distance", "iforest"],
-  "fraud": ["amount-rule", "logreg-weighted", "hgb-weighted", "xgboost", "lightgbm"],
-  "forecast": ["seasonal-naive", "hgb-lag", "xgboost", "lightgbm"],
-  "recommendation": ["popularity", "item-cosine", "svd-32"],
-  "vision": ["linear-pixels", "small-cnn", "mobilenetv3-transfer"],
-  "nlp": ["tfidf-logreg", "minilm-logreg"]
+  "anomaly_demo": ["robust-distance", "iforest"],
+  "fraud_demo": ["amount-rule", "logreg-weighted", "hgb-weighted", "xgboost", "lightgbm"],
+  "forecast_demo": ["seasonal-naive", "hgb-lag", "xgboost", "lightgbm"],
+  "recommendation_demo": ["popularity", "item-cosine", "svd-32"],
+  "vision_demo": ["linear-pixels", "small-cnn", "mobilenetv3-transfer"],
+  "nlp_demo": ["tfidf-logreg", "minilm-logreg"]
 }

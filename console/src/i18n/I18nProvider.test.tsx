@@ -97,13 +97,13 @@ describe("I18nProvider: the language is read from the address", () => {
   });
 
   it("setLocale writes lang to the address, replacing the entry and keeping the other parameters", async () => {
-    renderUi(<Probe />, { path: "/models?project=fraud&model=xgboost&limit=25" });
+    renderUi(<Probe />, { path: "/models?project=fraud_demo&model=xgboost&limit=25" });
     fireEvent.click(screen.getByText("to-ja"));
     await waitFor(() => {
       expect(screen.getByTestId("locale").textContent).toBe("ja");
     });
     const search = new URLSearchParams(locationText().split("?")[1]);
-    expect(Object.fromEntries(search)).toEqual({ project: "fraud", model: "xgboost", limit: "25", lang: "ja" });
+    expect(Object.fromEntries(search)).toEqual({ project: "fraud_demo", model: "xgboost", limit: "25", lang: "ja" });
     expect(locationText().startsWith("/models?")).toBe(true);
   });
 
@@ -166,7 +166,7 @@ describe("the header of the console", () => {
 
   it("changing the language changes the address, <html lang>, the document title and the navigation text, and nothing else", async () => {
     const { fetch, calls } = scriptedFetch(readRoutes());
-    renderApp(createApiClient(fetch), "/ledger?project=anomaly");
+    renderApp(createApiClient(fetch), "/ledger?project=anomaly_demo");
     const nav = () => screen.getByRole("navigation", { name: /Views|画面の一覧/ });
     await screen.findByRole("heading", { name: "Ledger" });
     fireEvent.change(screen.getByLabelText(LANGUAGE_LABEL), { target: { value: "ja" } });
@@ -177,7 +177,7 @@ describe("the header of the console", () => {
     expect(document.title).toBe("MLOps Factory コンソール");
     expect(nav().getAttribute("aria-label")).toBe("画面の一覧");
     expect(screen.getByRole("main").getAttribute("aria-label")).toBe("画面");
-    expect(locationText()).toBe("/ledger?project=anomaly&lang=ja");
+    expect(locationText()).toBe("/ledger?project=anomaly_demo&lang=ja");
     expect(within(nav()).getAllByRole("link").map((a) => a.textContent)).toEqual(
       NAV.map((n) => ja[`shell.nav.${n.path === "/" ? "overview" : n.path.slice(1).replace("-", "_")}` as keyof typeof ja]),
     );
@@ -186,7 +186,7 @@ describe("the header of the console", () => {
     await waitFor(() => {
       expect(within(nav()).getAllByRole("link").map((a) => a.textContent)).toContain("Ledger");
     });
-    expect(locationText()).toBe("/ledger?project=anomaly&lang=en");
+    expect(locationText()).toBe("/ledger?project=anomaly_demo&lang=en");
     // no request carried the language
     expect(calls.length).toBeGreaterThan(0);
     for (const call of calls) {
@@ -206,12 +206,12 @@ describe("the header of the console", () => {
 
   it("the navigation links carry lang (and the Project and Model) to every view", async () => {
     const { fetch } = scriptedFetch(readRoutes());
-    renderApp(createApiClient(fetch), "/?project=fraud&model=xgboost&lang=ja");
+    renderApp(createApiClient(fetch), "/?project=fraud_demo&model=xgboost&lang=ja");
     const links = within(await screen.findByRole("navigation", { name: "画面の一覧" })).getAllByRole("link");
     expect(links).toHaveLength(NAV.length);
     for (const link of links) {
       const search = new URLSearchParams(link.getAttribute("href")?.split("?")[1]);
-      expect(Object.fromEntries(search), link.textContent).toEqual({ project: "fraud", model: "xgboost", lang: "ja" });
+      expect(Object.fromEntries(search), link.textContent).toEqual({ project: "fraud_demo", model: "xgboost", lang: "ja" });
     }
   });
 
@@ -236,9 +236,9 @@ describe("the header of the console", () => {
     const { fetch } = scriptedFetch(readRoutes());
     renderApp(createApiClient(fetch), "/ledger?lang=ja");
     await screen.findByRole("heading", { name: "台帳" });
-    fireEvent.change(screen.getByLabelText("プロジェクト"), { target: { value: "fraud" } });
+    fireEvent.change(screen.getByLabelText("プロジェクト"), { target: { value: "fraud_demo" } });
     await waitFor(() => {
-      expect(locationText()).toContain("project=fraud");
+      expect(locationText()).toContain("project=fraud_demo");
     });
     expect(new URLSearchParams(locationText().split("?")[1]).get("lang")).toBe("ja");
   });
@@ -269,7 +269,7 @@ describe("the API client never sends the language", () => {
       Object.fromEntries(Object.keys(reads).map((route) => [route, () => json(200, {})])),
     );
     const client = createApiClient(fetch);
-    const page = { limit: 10, offset: 0, project: "anomaly", model: "iforest", lang: "ja" } as never;
+    const page = { limit: 10, offset: 0, project: "anomaly_demo", model: "iforest", lang: "ja" } as never;
     const reads_ = [
       client.overview(page),
       client.cases(page),
@@ -293,7 +293,7 @@ describe("the API client never sends the language", () => {
     await Promise.allSettled(reads_); // the answers do not match the schema here; only what was SENT matters
     expect(calls).toHaveLength(reads_.length);
     for (const call of calls) {
-      expect(call.url, call.url).toContain("project=anomaly");
+      expect(call.url, call.url).toContain("project=anomaly_demo");
       expect(call.url, call.url).not.toMatch(/lang/);
     }
   });

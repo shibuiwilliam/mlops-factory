@@ -51,7 +51,7 @@ const KINDS = ["quick", "pipeline", "tuning", "experiment_loop", "batch", "async
 const ROWS: Record<string, readonly Row[]> = {
   "/quick": [{ table: "data-quick-runs", row: `[data-run='${PLANTED.failedRun}'][data-run-state='failed']` }],
   "/tracking": [
-    { table: "data-tracking-experiments", row: "[data-experiment-id='1'][data-kind='case']", text: "anomaly" },
+    { table: "data-tracking-experiments", row: "[data-experiment-id='1'][data-kind='case']", text: "anomaly_demo" },
     { table: "data-tracking-experiments", row: "[data-experiment-id='2'][data-kind='quick']" },
   ],
   "/evaluations": [
@@ -63,11 +63,11 @@ const ROWS: Record<string, readonly Row[]> = {
   "/data": [
     { table: "data-manifests", row: "[data-manifest='ai4i2020'][data-manifest-state='read']" },
     { table: "data-manifests", row: "[data-manifest='sms-spam'][data-manifest-state='refused']" },
-    { table: "data-cards", row: "[data-card='model_card'][data-card-case='anomaly'][data-card-state='present']" },
-    { table: "data-case-runs='case_run'", row: "[data-run-case='anomaly'][data-run-profile='lite']" },
+    { table: "data-cards", row: "[data-card='model_card'][data-card-case='anomaly_demo'][data-card-state='present']" },
+    { table: "data-case-runs='case_run'", row: "[data-run-case='anomaly_demo'][data-run-profile='lite']" },
   ],
   "/inference": [
-    { table: "data-inference-groups='candidate'", row: "[data-group-case='anomaly'][data-provenance='live']" },
+    { table: "data-inference-groups='candidate'", row: "[data-group-case='anomaly_demo'][data-provenance='live']" },
     { table: "data-inference-jobs", row: "[data-job-kind='batch'][data-job-status='completed']" },
     { table: "data-inference-explanations", row: "[data-explanation]", text: "unfaithful" },
   ],

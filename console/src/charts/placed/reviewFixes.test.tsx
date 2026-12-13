@@ -60,7 +60,7 @@ async function openScreen(url: string, routes: Routes) {
 
 const scopeOf = (applied: Scope["applied"], project: Exclude<Scope["project"], undefined>, model: Exclude<Scope["model"], undefined>): Scope => ({ applied, project, model, unfiltered_sections: [] });
 
-const ROUTE_DIMS = { case: "anomaly", release_id: REL_B, candidate: DIGEST_A, upstream: "http://127.0.0.1:8102" } as const;
+const ROUTE_DIMS = { case: "anomaly_demo", release_id: REL_B, candidate: DIGEST_A, upstream: "http://127.0.0.1:8102" } as const;
 const retainedOnly = (): Row =>
   row("row-retained", {
     section: "routes",
@@ -72,13 +72,13 @@ const retainedOnly = (): Row =>
 // ----------------------------------------------------------------------------- 1. routes under a model selection
 
 describe("finding 1: a model selection that hides the current route row", () => {
-  const modelScope = scopeOf("filtered", "anomaly", "iforest");
+  const modelScope = scopeOf("filtered", "anomaly_demo", "iforest");
 
   it("does not say 'no route is published' for a case that still has a retained release: it draws the retained slot and says the current one is not in this response", () => {
     renderUi(<RouteDiagrams rows={[retainedOnly()]} scope={modelScope} />);
     expect(q('[data-route-problem="absent"]')).toBeNull();
     expect(document.body.textContent).not.toContain("No route is published");
-    const wrapper = q('[data-route-case="anomaly"]') as HTMLElement;
+    const wrapper = q('[data-route-case="anomaly_demo"]') as HTMLElement;
     expect(wrapper).not.toBeNull();
     // the retained release is on Green (8102), as the row's own upstream says
     expect(wrapper.querySelector('[data-slot="green"]')).not.toBeNull();
@@ -95,18 +95,18 @@ describe("finding 1: a model selection that hides the current route row", () => 
   });
 
   it("keeps the whole-answer wording when nothing narrowed the answer (no scope, a project only, or none applied)", () => {
-    for (const scope of [undefined, scopeOf("none", null, null), scopeOf("filtered", "anomaly", null)]) {
+    for (const scope of [undefined, scopeOf("none", null, null), scopeOf("filtered", "anomaly_demo", null)]) {
       cleanup();
-      renderUi(<RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast", role: "current" }, values: [] })]} {...(scope === undefined ? {} : { scope })} />);
+      renderUi(<RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast_demo", role: "current" }, values: [] })]} {...(scope === undefined ? {} : { scope })} />);
       expect(text(q("[data-chart-empty]"))).toContain("No case has a published route");
     }
   });
 
   it("is told by the Release screen from the answer's own scope (the page passes it on)", async () => {
     const routes = richWorld({
-      "GET /api/releases": () => json(200, withScope(releases({ items: [], routes: [retainedOnly()] }), { applied: "filtered", project: "anomaly", model: "iforest" })),
+      "GET /api/releases": () => json(200, withScope(releases({ items: [], routes: [retainedOnly()] }), { applied: "filtered", project: "anomaly_demo", model: "iforest" })),
     });
-    await openScreen("/release?project=anomaly&model=iforest", routes);
+    await openScreen("/release?project=anomaly_demo&model=iforest", routes);
     expect(q('[data-route-problem="absent"]')).toBeNull();
     expect(q('[data-placed="route-diagrams"] [data-route-current-missing]')).not.toBeNull();
   });
@@ -139,7 +139,7 @@ describe("finding 3: the candidate page does not draw an empty dev-metric frame"
     const note = q('[data-not-charted="CandidateDetail"]') as HTMLElement;
     expect(text(note)).toContain("no dev metric");
     const link = note.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("/search?project=anomaly");
+    expect(link?.getAttribute("href")).toBe("/search?project=anomaly_demo");
     expect(note.textContent).toContain("optimistic");
   });
 });
@@ -201,7 +201,7 @@ describe("finding 5: a digest in a chart title has the short form of the table",
       row("row-d9", {
         section: "drift",
         family: "quality",
-        dimensions: { case: "anomaly", target: FULL },
+        dimensions: { case: "anomaly_demo", target: FULL },
         values: [measured("verdict", "drift", "verdict", { n: 240 }), measured("input_signal", "no_drift", "verdict", { n: 240 })],
       }),
     ];
@@ -218,7 +218,7 @@ describe("finding 5: a digest in a chart title has the short form of the table",
       row("row-e9", {
         section: "latency",
         family: "operational",
-        dimensions: { case: "anomaly", candidate: FULL },
+        dimensions: { case: "anomaly_demo", candidate: FULL },
         values: [measured("inference_latency_p50", 4.2, "ms", { n: 10 }), measured("inference_latency_p95", 12.5, "ms", { n: 10 })],
       }),
     ];
@@ -229,9 +229,9 @@ describe("finding 5: a digest in a chart title has the short form of the table",
   });
 
   it("a name that is not a digest is not changed", () => {
-    const rows = [row("row-e8", { section: "latency", family: "operational", dimensions: { case: "anomaly" }, values: [measured("inference_latency_p50", 4.2, "ms", { n: 10 }), measured("inference_latency_p95", 12.5, "ms", { n: 10 })] })];
+    const rows = [row("row-e8", { section: "latency", family: "operational", dimensions: { case: "anomaly_demo" }, values: [measured("inference_latency_p50", 4.2, "ms", { n: 10 }), measured("inference_latency_p95", 12.5, "ms", { n: 10 })] })];
     renderUi(<InferenceLatency rows={rows} total={1} />);
-    expect(text(q("figure.chart h4, figure.chart h3"))).toContain("case anomaly");
+    expect(text(q("figure.chart h4, figure.chart h3"))).toContain("case anomaly_demo");
     expect(q('[data-placed-row="row-e8"]')?.hasAttribute("data-raw-label")).toBe(false);
   });
 });
@@ -240,7 +240,7 @@ describe("finding 5: a digest in a chart title has the short form of the table",
 
 describe("finding 6: the case page with no workflow", () => {
   it("places the empty stage chart under the same marker as the full one and says the absence in the chart and in the list", async () => {
-    await openScreen("/cases/anomaly", richWorld({ "GET /api/cases/anomaly": () => json(200, caseDetail("anomaly", { workflows: [] })) }));
+    await openScreen("/cases/anomaly_demo", richWorld({ "GET /api/cases/anomaly_demo": () => json(200, caseDetail("anomaly_demo", { workflows: [] })) }));
     const marked = q('[data-placed="case-stages"]');
     expect(marked).not.toBeNull();
     expect(marked?.querySelector("figure.chart[data-chart='stage-flow']")?.getAttribute("data-empty")).toBe("true");

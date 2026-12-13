@@ -20,7 +20,7 @@ describe("WorkflowDetail", () => {
     await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
     expect(calls.map((c) => c.url)).toContain(`/api/pipelines/${WORKFLOW_ID}`);
     const related = screen.getByRole("heading", { name: "Related resources" }).closest("section") as HTMLElement;
-    expect(related.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/fraud");
+    expect(related.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/fraud_demo");
     expect(related.querySelector("a[data-resource-kind='experiment']")?.getAttribute("href")).toBe(`/experiments/${REQUEST_A}`);
     expect(related.querySelector("a[data-resource-kind='job']")?.getAttribute("href")).toBe(`/jobs/${JOB_A}`);
     // a cache hit is not a new training (the card of the list screen says it, and so does this one)
@@ -58,10 +58,10 @@ describe("WorkflowDetail", () => {
   });
 
   it("has the path back: Pipelines > the workflow, keeping the Project", async () => {
-    open(`/pipelines/${WORKFLOW_ID}?project=fraud`);
+    open(`/pipelines/${WORKFLOW_ID}?project=fraud_demo`);
     await screen.findByRole("table", { name: `Stages of ${WORKFLOW_ID}` });
     const path = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(within(path).getByRole("link", { name: "Pipelines" }).getAttribute("href")).toBe("/pipelines?project=fraud");
+    expect(within(path).getByRole("link", { name: "Pipelines" }).getAttribute("href")).toBe("/pipelines?project=fraud_demo");
   });
 
   it("an id that is not a workflow id is refused before any request, and a markup id is not echoed", async () => {

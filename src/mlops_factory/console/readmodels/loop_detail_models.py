@@ -42,7 +42,7 @@ from .wf_models import (
 
 _MARK = r"text-sha256:[0-9a-f]{16}"
 MAX_LOOP_ID = 96
-LOOP_ID_PATTERN = r"exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}"
+LOOP_ID_PATTERN = rf"exploop-{vocab.NAME_PATTERN}-[0-9]{{1,4}}"
 # the model directory keys of each case (`cases.<case>.MODELS` and `BOOSTER_MODELS`); with the contract model
 # ids (`vocab.CASE_MODELS`) these are the model names a loop may show. A test compares them with the cases.
 CASE_MODEL_KEYS: dict[str, tuple[str, ...]] = {

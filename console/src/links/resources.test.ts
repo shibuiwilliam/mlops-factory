@@ -22,7 +22,7 @@ const t = ((key, params) => translate("en", key, params)) as Translate;
 const DIGEST = `sha256:${"a1".repeat(32)}`;
 const REL = `rel-${"b".repeat(64)}`;
 const PERMIT = "permit-0123456789abcdef";
-const WORKFLOW = "pipeline-fraud-0000000007-0000000007-000000007";
+const WORKFLOW = "pipeline-fraud_demo-0000000007-0000000007-000000007";
 const JOB = "job-0123456789abcdef";
 const ASYNC = "ij-0000000001-0000000001-000000001";
 const BATCH = `bj-${"c".repeat(16)}`;
@@ -32,7 +32,7 @@ const LOOP = "exploop-req-forecast-1";
 
 /** One real id of each kind (a model is a model of a case). */
 const GOOD: readonly (readonly [ResourceKind, string])[] = [
-  ["case", "anomaly"],
+  ["case", "anomaly_demo"],
   ["candidate", DIGEST],
   ["release", REL],
   ["permit", PERMIT],
@@ -50,7 +50,7 @@ const GOOD: readonly (readonly [ResourceKind, string])[] = [
 
 describe("the route of each kind of resource", () => {
   it.each([
-    ["case", "anomaly", "/cases/anomaly"],
+    ["case", "anomaly_demo", "/cases/anomaly_demo"],
     ["candidate", DIGEST, `/models/${DIGEST}`],
     ["release", REL, `/releases/${REL}`],
     ["permit", PERMIT, `/permits/${PERMIT}`],
@@ -71,10 +71,10 @@ describe("the route of each kind of resource", () => {
   });
 
   it("a model opens the candidate list filtered to it (it is a part of a case)", () => {
-    expect(resourceTarget({ kind: "model", id: "iforest", case: "anomaly" }, "", t)).toEqual({
+    expect(resourceTarget({ kind: "model", id: "iforest", case: "anomaly_demo" }, "", t)).toEqual({
       ok: true,
       pathname: "/models",
-      search: "?project=anomaly&model=iforest",
+      search: "?project=anomaly_demo&model=iforest",
     });
   });
 
@@ -91,7 +91,7 @@ describe("the route of each kind of resource", () => {
   });
 
   it("the read behind each detail screen is the backend's route", () => {
-    expect(detailApiPath("case", "anomaly")).toBe("/api/cases/anomaly");
+    expect(detailApiPath("case", "anomaly_demo")).toBe("/api/cases/anomaly_demo");
     expect(detailApiPath("candidate", DIGEST)).toBe(`/api/candidates/${DIGEST}`);
     expect(detailApiPath("release", REL)).toBe(`/api/releases/${REL}`);
     expect(detailApiPath("permit", PERMIT)).toBe(`/api/permits/${PERMIT}`);
@@ -109,9 +109,9 @@ describe("the route of each kind of resource", () => {
 describe("the selection of the address", () => {
   it("a link to a detail keeps the Project and the Model (the detail itself is not filtered by them)", () => {
     for (const [kind, id] of GOOD) {
-      const target = resourceTarget({ kind, id }, "?project=fraud&model=xgboost&limit=10&offset=20", t);
+      const target = resourceTarget({ kind, id }, "?project=fraud_demo&model=xgboost&limit=10&offset=20", t);
       expect(target.ok).toBe(true);
-      if (target.ok) expect(target.search, `${kind} ${id}`).toBe("?project=fraud&model=xgboost");
+      if (target.ok) expect(target.search, `${kind} ${id}`).toBe("?project=fraud_demo&model=xgboost");
     }
   });
 
@@ -121,8 +121,8 @@ describe("the selection of the address", () => {
   });
 
   it("a link to a model SETS the selection to that model's case and itself", () => {
-    const target = resourceTarget({ kind: "model", id: "xgboost", case: "fraud" }, "?project=anomaly", t);
-    expect(target).toEqual({ ok: true, pathname: "/models", search: "?project=fraud&model=xgboost" });
+    const target = resourceTarget({ kind: "model", id: "xgboost", case: "fraud_demo" }, "?project=anomaly_demo", t);
+    expect(target).toEqual({ ok: true, pathname: "/models", search: "?project=fraud_demo&model=xgboost" });
   });
 });
 
@@ -135,7 +135,7 @@ describe("what is not a link, and why", () => {
     ["release", "rel-1"],
     ["permit", "permit-xyz"],
     ["workflow", "pipeline-nowhere-0000000007-0000000007-000000007"],
-    ["workflow", "pipeline-fraud-7"],
+    ["workflow", "pipeline-fraud_demo-7"],
     ["experiment", "Has Spaces"],
     ["experiment", "a".repeat(70)],
     ["job", "job-xyz"],
@@ -145,7 +145,7 @@ describe("what is not a link, and why", () => {
     ["quick", "20261120-xyz"],
     ["quick", "20261120-3B9F0E2A-6C1D-4F4E-9A57-0D8C2B1E7A10"],
     ["quick", `${QUICK}/../x`],
-    ["tracking_experiment", "anomaly"],
+    ["tracking_experiment", "anomaly_demo"],
     ["tracking_experiment", "1".repeat(20)],
     ["tracking_experiment", "-1"],
     ["tracking_run", MLFLOW_RUN.toUpperCase()],
@@ -185,12 +185,12 @@ describe("what is not a link, and why", () => {
       ok: false,
       reason: "no case names this model, so there is nothing to open",
     });
-    expect(resourceTarget({ kind: "model", id: "iforest", case: "fraud" }, "", t)).toEqual({
+    expect(resourceTarget({ kind: "model", id: "iforest", case: "fraud_demo" }, "", t)).toEqual({
       ok: false,
-      reason: "iforest is not a model of fraud",
+      reason: "iforest is not a model of fraud_demo",
     });
     expect(resourceTarget({ kind: "model", id: "iforest", case: "nowhere" }, "", t).ok).toBe(false);
-    expect(whyNotALink(t, "model", "iforest", "fraud")).toBe("iforest is not a model of fraud");
+    expect(whyNotALink(t, "model", "iforest", "fraud_demo")).toBe("iforest is not a model of fraud_demo");
   });
 
   it("an id with a path or a scheme in it never reaches an address", () => {
@@ -211,7 +211,7 @@ describe("what an id's own shape says", () => {
     expect(kindOfId(ASYNC)).toBe("job");
     expect(kindOfId(BATCH)).toBe("job");
     // a bare number or 32 hex digits could be anything: an MLflow experiment or run is never guessed from its shape
-    for (const text of ["stop", "kill-switch", "text-sha256:0123456789abcdef", "", "anomaly", "7", MLFLOW_RUN]) expect(kindOfId(text), text).toBeNull();
+    for (const text of ["stop", "kill-switch", "text-sha256:0123456789abcdef", "", "anomaly_demo", "7", MLFLOW_RUN]) expect(kindOfId(text), text).toBeNull();
   });
 
   it("the request of an experiment loop is the name inside its id; a development loop has none", () => {

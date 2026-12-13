@@ -186,8 +186,8 @@ test("the injection check fails on script that ran, an element made from data an
 test("the loading words of both languages are recognised, and the address helper keeps the other parameters and replaces lang", () => {
   for (const text of ["Loading the overview…", "Reading the kill switch…", "Checking who operations run as…", "概要を読み込み中…", "操作の主体を確認しています…"]) expect(LOADING.test(text), text).toBe(true);
   expect(LOADING.test("概要 Overview")).toBe(false);
-  expect(withLang("#/models?project=anomaly", "ja")).toBe("#/models?project=anomaly&lang=ja");
-  expect(withLang("#/models?lang=en&project=anomaly", "ja")).toBe("#/models?lang=ja&project=anomaly");
+  expect(withLang("#/models?project=anomaly_demo", "ja")).toBe("#/models?project=anomaly_demo&lang=ja");
+  expect(withLang("#/models?lang=en&project=anomaly_demo", "ja")).toBe("#/models?lang=ja&project=anomaly_demo");
   expect(withLang("#/", "en")).toBe("#/?lang=en");
 });
 

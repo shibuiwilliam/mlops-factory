@@ -15,18 +15,18 @@ const article = (name: string) => document.querySelector(`[data-case='${name}']`
 describe("Cases", () => {
   it("shows the six cases with contract versions, models and the current candidate", async () => {
     open();
-    await screen.findByRole("heading", { name: "anomaly" });
+    await screen.findByRole("heading", { name: "anomaly_demo" });
     expect([...document.querySelectorAll("article")].map((a) => a.getAttribute("data-case"))).toEqual([
-      "anomaly",
-      "fraud",
-      "forecast",
-      "recommendation",
-      "vision",
-      "nlp",
+      "anomaly_demo",
+      "fraud_demo",
+      "forecast_demo",
+      "recommendation_demo",
+      "vision_demo",
+      "nlp_demo",
     ]);
-    const anomaly = article("anomaly");
-    expect(anomaly.textContent).toContain("anomaly-baseline");
-    expect(anomaly.textContent).toContain("anomaly-linear");
+    const anomaly = article("anomaly_demo");
+    expect(anomaly.textContent).toContain("anomaly_demo-baseline");
+    expect(anomaly.textContent).toContain("anomaly_demo-linear");
     expect(anomaly.textContent).toContain("factory.data/v1");
     expect(anomaly.querySelector("[data-metric='current_candidate'] code")?.getAttribute("title")).toBe(DIGEST_A);
     expect(anomaly.textContent).toContain("Route generation");
@@ -34,19 +34,19 @@ describe("Cases", () => {
 
   it("a case without a current candidate says not measured with the reason (never blank or 0)", async () => {
     open();
-    await screen.findByRole("heading", { name: "fraud" });
-    const current = article("fraud").querySelector("[data-metric='current_candidate']");
+    await screen.findByRole("heading", { name: "fraud_demo" });
+    const current = article("fraud_demo").querySelector("[data-metric='current_candidate']");
     expect(current?.getAttribute("data-state")).toBe("not_measured");
     expect(current?.textContent).toContain("not recorded");
-    const count = article("fraud").querySelector("[data-metric='candidate_count']");
+    const count = article("fraud_demo").querySelector("[data-metric='candidate_count']");
     expect(count?.getAttribute("data-state")).toBe("measured"); // a real zero is a measured zero
     expect(count?.querySelector(".measure-value")?.textContent).toBe("0");
   });
 
   it("a refused contract digest is shown as refused", async () => {
     open();
-    await screen.findByRole("heading", { name: "anomaly" });
-    const refusedDigest = article("anomaly").querySelector("[data-metric='contract_digest'][data-state='refused']");
+    await screen.findByRole("heading", { name: "anomaly_demo" });
+    const refusedDigest = article("anomaly_demo").querySelector("[data-metric='contract_digest'][data-state='refused']");
     expect(refusedDigest?.textContent).toContain("refused");
     expect(refusedDigest?.textContent).toContain("unreadable");
   });
@@ -61,14 +61,14 @@ describe("Cases", () => {
 
   it("shows no truncation notice when nothing was cut", async () => {
     open();
-    await screen.findByRole("heading", { name: "anomaly" });
+    await screen.findByRole("heading", { name: "anomaly_demo" });
     expect(document.querySelector("[data-truncated]")).toBeNull();
   });
 
   it("the current candidate is a link that opens the candidate page", async () => {
     open();
-    await screen.findByRole("heading", { name: "anomaly" });
-    fireEvent.click(article("anomaly").querySelector("[data-metric='current_candidate'] a[data-resource-kind='candidate']") as HTMLElement);
+    await screen.findByRole("heading", { name: "anomaly_demo" });
+    fireEvent.click(article("anomaly_demo").querySelector("[data-metric='current_candidate'] a[data-resource-kind='candidate']") as HTMLElement);
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Candidate" })).toBeTruthy();
     });
@@ -87,7 +87,7 @@ const states: readonly ScreenState[] = [
   {
     name: "the six cases",
     routes: fx.readRoutes(),
-    ready: ["[data-case='anomaly']", "[data-not-charted='Cases']"],
+    ready: ["[data-case='anomaly_demo']", "[data-not-charted='Cases']"],
     expected: ["views.cases.title", "views.cases.scanned"],
   },
   {

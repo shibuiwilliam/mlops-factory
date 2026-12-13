@@ -1,7 +1,7 @@
 """Y15 (M9, ADR-0073 decision 2): the Project and Model selector of the console frontend.
 
 A Project is a case and a Model is one of that case's models. The selection lives in the URL query
-(`#/models?project=fraud&model=xgboost`) and nowhere else: nothing is stored on the server, and the
+(`#/models?project=fraud_demo&model=xgboost`) and nowhere else: nothing is stored on the server, and the
 browser's storage is not used (the Y22 guard forbids it, and these tests check the selector sources for it
 too).
 
@@ -498,7 +498,7 @@ def test_s2_an_answer_that_contradicts_what_was_sent_is_a_warning_and_never_a_fi
     passed(vitest, f, "compares with what was SENT, not with the address now")
     passed(vitest, f, "warns when the selection is none and the answer says it filtered")
     passed(vitest, f, "a contradicting answer is a warning on the screen too", at_least=8)
-    passed(vitest, f, "asked anomaly / iforest, answered fraud")
+    passed(vitest, f, "asked anomaly_demo / iforest, answered fraud_demo")
     note = source("scope/ScopeNote.tsx")
     assert "const asked = sent ?? selection;" in note  # what was sent, the address only when it is not known
     assert 'role="alert"' in note and 't("scope.note.mismatch"' in note and "concept.scope_mismatch" in note

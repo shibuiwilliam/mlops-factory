@@ -135,11 +135,11 @@ describe("Quick", () => {
 
   it("is global: a selected Project is echoed and the screen says it does not filter", async () => {
     const calls = open(
-      { "GET /api/quick": () => json(200, fx.withScope(quickRuns(), { applied: "global", project: "anomaly" })) },
-      "/quick?project=anomaly",
+      { "GET /api/quick": () => json(200, fx.withScope(quickRuns(), { applied: "global", project: "anomaly_demo" })) },
+      "/quick?project=anomaly_demo",
     );
     await table();
-    expect(calls.map((c) => c.url)).toContain("/api/quick?limit=50&offset=0&project=anomaly");
+    expect(calls.map((c) => c.url)).toContain("/api/quick?limit=50&offset=0&project=anomaly_demo");
     expect(document.querySelector("[data-scope='global']")).not.toBeNull();
   });
 

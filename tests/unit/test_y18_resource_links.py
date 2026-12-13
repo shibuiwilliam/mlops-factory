@@ -41,7 +41,7 @@ import pytest
 from filelock import FileLock
 
 from mlops_factory.caseids import ACTIVE_CASES as CASES
-from mlops_factory.console.readmodels import detail_models
+from mlops_factory.console.readmodels import detail_models, vocab
 from mlops_factory.console.readmodels.scope import ROUTE_CLASSES
 from mlops_factory.console.webcheck import offline_env
 
@@ -211,11 +211,11 @@ def test_the_router_has_a_screen_for_every_kind_of_detail_and_the_frontends_list
 def test_each_kind_of_resource_opens_the_right_route(vitest: list[dict[str, str]]) -> None:
     f = "resources.test.ts"
     for path in (
-        "anomaly opens /cases/anomaly_demo",
+        "anomaly_demo opens /cases/anomaly_demo",
         "opens /models/sha256:",
         "opens /releases/rel-",
         "opens /permits/permit-0123456789abcdef",
-        "opens /pipelines/pipeline-fraud-",
+        "opens /pipelines/pipeline-fraud_demo-",
         "opens /experiments/req-forecast",
         "opens /jobs/job-0123456789abcdef",
         "opens /jobs/ij-0000000001-0000000001-000000001",
@@ -414,11 +414,30 @@ def test_every_heading_label_and_word_of_the_detail_screens_has_its_chip(
 # ------------------------------------------------------------------ the frontend's shapes are the backend's
 
 
+def ts_case_names() -> list[str]:
+    """The case ids `components/CaseList.ts` lists (the first statement of the file after its import)."""
+    text = (SRC / "components" / "CaseList.ts").read_text(encoding="utf-8")
+    return re.findall(r'"([a-z_]+)"', text.split("CASE_NAMES: readonly CaseName[] =", 1)[1].split(";", 1)[0])
+
+
+def ts_name_pattern() -> str:
+    """`NAME_PATTERN` of `components/CaseList.ts`, evaluated (a word is a case id or `[a-z0-9]+`)."""
+    text = (SRC / "components" / "CaseList.ts").read_text(encoding="utf-8")
+    assert 'const NAME_WORD = `(?:${CASE_NAMES.join("|")}|[a-z0-9]+)`;' in text
+    assert "export const NAME_PATTERN: string = `${NAME_WORD}(?:-${NAME_WORD}){0,7}`;" in text
+    word = "(?:" + "|".join(ts_case_names()) + "|[a-z0-9]+)"
+    return f"{word}(?:-{word}){{0,7}}"
+
+
 def ts_shape(name: str) -> str:
+    """The pattern of `name` in `links/resources.ts`: a regex literal, or a `new RegExp` over NAME_PATTERN."""
     text = source("links/resources.ts")
     match = re.search(rf"^\s*{name}:\s*/(.+)/,?\s*$", text, re.MULTILINE)
-    assert match is not None, name
-    return match.group(1)
+    if match is not None:
+        return match.group(1)
+    built = re.search(rf"^\s*{name}:\s*new RegExp\(`(.+)`\),?\s*$", text, re.MULTILINE)
+    assert built is not None, name
+    return built.group(1).replace("${NAME_PATTERN}", ts_name_pattern())
 
 
 def backend_pattern(annotated: Any) -> str:
@@ -435,7 +454,7 @@ def test_the_frontends_id_shapes_are_the_backends() -> None:
     assert ts_shape("permit") == backend_pattern(detail_models.PermitId)
     assert ts_shape("candidate") == r"^sha256:[0-9a-f]{64}$"
     assert ts_shape("experiment") == backend_pattern(detail_models.RequestId)
-    cases = "|".join(CASES)
+    cases = "|".join(vocab.CASE_RECORD_NAMES)  # (a workflow of the old name of a case is of the same case)
     text = source("links/resources.ts")
     assert "pipeline-(?:${CASES})-[0-9]{10}-[0-9]{10}-[0-9]{9}$" in text
     assert (
@@ -469,7 +488,16 @@ def test_the_frontends_id_shapes_are_the_backends() -> None:
     assert backend_pattern(detail_models.BatchJobId) == r"^bj-[0-9a-f]{16}$"
     # the case names the link accepts are the six cases
     case_list = (SRC / "components" / "CaseList.ts").read_text(encoding="utf-8")
-    assert re.findall(r'"([a-z]+)"', case_list.split("=", 1)[1]) == list(CASES)
+    assert ts_case_names() == list(CASES)
+    # `RECORD_CASE_NAMES` (every name a record may carry): evaluate the expression the source holds and
+    # compare it with the backend's `vocab.CASE_RECORD_NAMES` itself (workflow ids of both names are accepted)
+    expr = (
+        "export const RECORD_CASE_NAMES: readonly string[] = "
+        '[...CASE_NAMES.map((name) => name.replace(/_demo$/, "")), ...CASE_NAMES];'
+    )
+    assert expr in case_list
+    names = ts_case_names()
+    assert [*(n.removesuffix("_demo") for n in names), *names] == list(vocab.CASE_RECORD_NAMES)
 
 
 def test_the_detail_routes_are_by_id_take_no_project_and_carry_no_scope() -> None:

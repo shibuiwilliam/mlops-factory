@@ -48,7 +48,7 @@ describe("LoopDetail", () => {
     expect(facts.querySelector("[data-stop-reason]")?.textContent).toBe("trial cap");
     expect(facts.querySelector("[data-outcome='candidate_frozen']")?.textContent).toContain("dev evidence only");
     expect(facts.querySelector(`a[data-resource-kind='experiment'][data-resource-id='${REQUEST_A}']`)).not.toBeNull();
-    expect(facts.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/forecast");
+    expect(facts.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/forecast_demo");
     expect([...main().querySelectorAll("article[data-proposal]")].map((a) => a.getAttribute("data-progress"))).toEqual([
       "refused",
       "range_admitted",

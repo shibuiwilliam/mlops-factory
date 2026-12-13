@@ -68,7 +68,7 @@ import {
 
 /** What an external anchor may lead to (Y41, Y42): this machine's loopback, its own port, and either a hash path of plain segments (MLflow) or the workflow page of the Temporal UI (a workflow id and, if recorded, a run id). */
 const LOOPBACK_ADDRESS =
-  /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/(?:#\/[A-Za-z0-9._~/-]+|namespaces\/default\/workflows\/(?:pipeline-[a-z]+|inference-ij)-[0-9]{10}-[0-9]{10}-[0-9]{9}(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)$/;
+  /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/(?:#\/[A-Za-z0-9._~/-]+|namespaces\/default\/workflows\/(?:pipeline-[a-z]+(?:_demo)?|inference-ij)-[0-9]{10}-[0-9]{10}-[0-9]{9}(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)$/;
 
 const IMG = "<img src=x onerror=window.pwned=1>";
 const SCRIPT = "<script>window.pwned=1</script>";
@@ -197,7 +197,7 @@ function hostileRoutes(): Routes {
           metrics: [evaluationMetric({ metric_name: SCRIPT })],
           slices: [{ slice_name: JS, verdict: "inconclusive" }],
           intakes: [evaluationIntake({ intake_id: ATTR })],
-          permits: [{ permit_id: JS, case: "anomaly", candidate: IMG, issued_at: SCRIPT, refused_fields: [] }],
+          permits: [{ permit_id: JS, case: "anomaly_demo", candidate: IMG, issued_at: SCRIPT, refused_fields: [] }],
         }),
         sources: SOURCES,
       }),

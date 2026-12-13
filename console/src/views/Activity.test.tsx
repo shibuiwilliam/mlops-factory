@@ -22,7 +22,7 @@ describe("Activity", () => {
     expect(all("table[data-activity] tbody tr").map((r) => r.getAttribute("data-kind"))).toEqual(["quick", "pipeline", "tuning", "experiment_loop", "batch", "async_job", "case_run", "acceptance"]);
     const link = (kind: string) => one(`table[data-activity] tr[data-kind='${kind}'] a[data-resource-kind]:not([data-resource-kind='case'])`);
     expect(link("quick").getAttribute("href")).toBe("/quick/20261120-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10");
-    expect(link("pipeline").getAttribute("href")).toBe("/pipelines/pipeline-fraud-0000000007-0000000007-000000007");
+    expect(link("pipeline").getAttribute("href")).toBe("/pipelines/pipeline-fraud_demo-0000000007-0000000007-000000007");
     expect(link("tuning").getAttribute("href")).toBe("/development/exploop-req-forecast-1");
     expect(link("batch").getAttribute("href")).toBe(`/jobs/bj-${"a".repeat(16)}`);
     expect(link("async_job").getAttribute("href")).toBe("/jobs/ij-0000000001-0000000001-000000001");

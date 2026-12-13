@@ -32,6 +32,7 @@ from .dashboard import ReadModels
 from .ledger import LedgerReader, open_reader
 from .models import Measure
 from .scope import scope_of, select
+from .vocab import CASE_RECORD_NAMES, NAME_PATTERN, case_names, case_word
 from .wf_common import (
     SQLITE_MAGIC,
     as_int,
@@ -83,7 +84,7 @@ OPTIMISM_NOTE = "dev value of a search trial: optimistic after selection, not an
 PICKLE_HEADERS = tuple(bytes([0x80, p]) for p in range(2, 6))
 PARAM_PATH_RX = re.compile(r"train(?:\.[A-Za-z0-9_]{1,32}){1,3}")
 DIGEST_RX = re.compile(r"sha256:[0-9a-f]{64}")
-EXP_LOOP_RX = re.compile(r"exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}")
+EXP_LOOP_RX = re.compile(rf"exploop-{NAME_PATTERN}-[0-9]{{1,4}}")
 DEV_LOOP_RX = re.compile(r"devloop-[A-Z][0-9]{2}-[0-9]{1,4}")
 WORKFLOW_RX = loop_fields.WORKFLOW_RX
 _CASES = frozenset(CASES)
@@ -429,7 +430,7 @@ def _search_item(view: Any, paths: FactoryPaths, src: Sources) -> SearchItem:
     src.use([sid])
     created = _dict(view.created)
     tuning = _dict(created.get("tuning"))
-    case = word_or_none(view.case, _CASES)
+    case = case_word(view.case)
     events = [(i, e) for i, e in sorted(view.tuned.items())]
     read = [_safe_trial_item(i, e, view, sid, src) for i, e in events]  # the best is over ALL trials
     every = [item for item, _ok in read]
@@ -557,11 +558,13 @@ def searches(rm: ReadModels, q: SearchQuery) -> SearchesResponse:
     # the loops that may be searches of the selection although it cannot be told
     unsure, unsure_args = [*base, f"{_SEARCH_STATE} = 'unknown'"], list(base_args)
     if sel.project is not None:
-        where.append(f"{_CASE_OF} = ?")
-        args.append(sel.project)
-        known = ",".join(f"'{case}'" for case in _CASES)
-        unsure.append(f"({_CASE_OF} = ? OR COALESCE({_CASE_OF}, '') NOT IN ({known}))")
-        unsure_args.append(sel.project)
+        names = case_names(sel.project)  # a loop of the old name belongs to the same case
+        mine = ",".join("?" for _ in names)
+        where.append(f"{_CASE_OF} IN ({mine})")
+        args.extend(names)
+        known = ",".join(f"'{case}'" for case in CASE_RECORD_NAMES)
+        unsure.append(f"({_CASE_OF} IN ({mine}) OR COALESCE({_CASE_OF}, '') NOT IN ({known}))")
+        unsure_args.extend(names)
     clause = " AND ".join(where)
     items: list[SearchItem] | None = None
     bad = 0
@@ -694,7 +697,7 @@ def _loop_item(
         return LoopItem(
             loop_id=shaped(lid, [EXP_LOOP_RX]) or marker(lid),
             kind="experiment",
-            case=word_or_none(view.case, _CASES),  # ty: ignore[invalid-argument-type]
+            case=case_word(view.case),  # ty: ignore[invalid-argument-type]
             status=word_or(view.state, _STATUSES, "unreadable"),  # ty: ignore[invalid-argument-type]
             stop_reason=None if state == "unreadable" else _stop_reason(view),  # ty: ignore[invalid-argument-type]
             stop_state=state,  # ty: ignore[invalid-argument-type]
@@ -793,9 +796,11 @@ def loops(rm: ReadModels, q: LoopQuery) -> LoopsResponse:
     if sel.project is not None:  # a development loop names no case: it is not part of a project's view
         where.append(
             "e.entity = 'experiment_loop' AND CASE WHEN json_valid(e.detail_json) THEN "
-            "json_extract(e.detail_json, '$.case') END = ?"
+            "json_extract(e.detail_json, '$.case') END IN ("
+            + ",".join("?" for _ in case_names(sel.project))
+            + ")"
         )
-        args.append(sel.project)
+        args.extend(case_names(sel.project))
     clause = " AND ".join(where)
     items: list[LoopItem] | None = None
     bad = 0

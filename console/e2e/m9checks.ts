@@ -210,7 +210,7 @@ const API_OF_KIND: Record<string, string> = {
   activity: "activity",
 };
 
-/** The API path that the screen at `href` (`#/cases/anomaly?project=..`) reads for itself: its own resource or its list. */
+/** The API path that the screen at `href` (`#/cases/anomaly_demo?project=..`) reads for itself: its own resource or its list. */
 export function apiPathOf(href: string): string {
   const [path = ""] = href.replace(/^#/, "").split("?");
   const [, kind = "", ...rest] = path.split("/");

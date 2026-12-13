@@ -26,21 +26,21 @@ function confirmStep(panel: HTMLElement, fields: Record<string, string>): HTMLEl
 
 describe("what is not limited by the selected Project, on the Operations screen and in the banner", () => {
   it("the kill switch panel says it is factory-wide, with the Overview's words and a chip", async () => {
-    await open("/operations?project=fraud");
+    await open("/operations?project=fraud_demo");
     const panel = panelOf("Kill switch");
     const notes = reach(panel).filter((n) => n.closest(".action-panel") === null);
     expect(notes).toHaveLength(1);
     expect(notes[0]?.textContent).toContain(GLOBAL_WORDS);
-    expect(notes[0]?.textContent).toContain("not limited to fraud: Stop and Resume apply to every project");
+    expect(notes[0]?.textContent).toContain("not limited to fraud_demo: Stop and Resume apply to every project");
     expect(notes[0]?.querySelector("[data-info-chip='concept.scope_global']")).not.toBeNull();
   });
 
   it("the banner on every page carries a compact note while a Project is selected, and none otherwise", async () => {
     for (const path of ["/operations", "/models", "/"]) {
-      const { unmount } = renderApp(createApiClient(scriptedFetch(readRoutes()).fetch), `${path}?project=vision`);
+      const { unmount } = renderApp(createApiClient(scriptedFetch(readRoutes()).fetch), `${path}?project=vision_demo`);
       const banner = await screen.findByRole("status", { name: "Kill switch" });
       const note = banner.closest(".killswitch-row")?.querySelector("[data-scope-reach='kill-switch']");
-      expect(note?.textContent, path).toContain("Global: the kill switch is not filtered by Project (vision is selected");
+      expect(note?.textContent, path).toContain("Global: the kill switch is not filtered by Project (vision_demo is selected");
       expect(note?.querySelector("[data-info-chip='concept.scope_global']"), path).not.toBeNull();
       // the note is outside the live region: a change of the switch is announced without it
       expect(banner.contains(note ?? null)).toBe(false);
@@ -52,34 +52,34 @@ describe("what is not limited by the selected Project, on the Operations screen 
   });
 
   it("Stop and Resume say, in the confirmation, that they are factory-wide", async () => {
-    await open("/operations?project=fraud");
+    await open("/operations?project=fraud_demo");
     const stop = confirmStep(document.querySelector("[data-panel='ops-stop']") as HTMLElement, { Reason: "maintenance window" });
     const inStop = reach(stop.querySelector(".impact") ?? stop);
-    expect(inStop.map((n) => n.textContent).join(" ")).toContain("Stop is factory-wide, not limited to fraud");
+    expect(inStop.map((n) => n.textContent).join(" ")).toContain("Stop is factory-wide, not limited to fraud_demo");
     expect(inStop[0]?.querySelector("[data-info-chip]")).not.toBeNull();
   });
 
   it("Resume says it too", async () => {
-    await open("/operations?project=nlp", "set");
+    await open("/operations?project=nlp_demo", "set");
     await screen.findByText("The kill switch is set.");
     const resume = confirmStep(document.querySelector("[data-panel='ops-resume']") as HTMLElement, { Reason: "maintenance window" });
-    expect(reach(resume).map((n) => n.textContent).join(" ")).toContain("Resume is factory-wide, not limited to nlp");
+    expect(reach(resume).map((n) => n.textContent).join(" ")).toContain("Resume is factory-wide, not limited to nlp_demo");
   });
 
   it.each([
-    ["ops-cancel-job", { "Job id": "job-0123456789abcdef", Reason: "stuck" }, "This job is named by its id; it is not limited to anomaly."],
+    ["ops-cancel-job", { "Job id": "job-0123456789abcdef", Reason: "stuck" }, "This job is named by its id; it is not limited to anomaly_demo."],
     [
       "ops-cancel-workflow",
-      { "Workflow id": "pipeline-anomaly-0123456789-0123456789-012345678", Reason: "stuck" },
-      "This workflow is named by its id; it is not limited to anomaly.",
+      { "Workflow id": "pipeline-anomaly_demo-0123456789-0123456789-012345678", Reason: "stuck" },
+      "This workflow is named by its id; it is not limited to anomaly_demo.",
     ],
     [
       "ops-review-decide",
       { "Item id": `ri-${"0".repeat(24)}`, "Revision you saw": "0", "Reason code": "unsure" },
-      "This item is named by its id; it is not limited to anomaly.",
+      "This item is named by its id; it is not limited to anomaly_demo.",
     ],
   ])("%s: the confirmation says its target is not limited to the Project", async (selector, fields, sentence) => {
-    await open("/operations?project=anomaly");
+    await open("/operations?project=anomaly_demo");
     const panel = confirmStep(document.querySelector(`[data-panel='${selector}']`) as HTMLElement, fields);
     const notes = reach(panel);
     expect(notes).toHaveLength(1);
@@ -88,9 +88,9 @@ describe("what is not limited by the selected Project, on the Operations screen 
   });
 
   it("the cancel and review groups carry their own note before any confirmation", async () => {
-    await open("/operations?project=anomaly");
-    expect(reach(panelOf("Cancel"))[0]?.textContent).toContain("A job id or a workflow id names one job or workflow of any project; it is not limited to anomaly.");
-    expect(reach(panelOf("Review queue"))[0]?.textContent).toContain("An item id names one review item of any project; it is not limited to anomaly.");
+    await open("/operations?project=anomaly_demo");
+    expect(reach(panelOf("Cancel"))[0]?.textContent).toContain("A job id or a workflow id names one job or workflow of any project; it is not limited to anomaly_demo.");
+    expect(reach(panelOf("Review queue"))[0]?.textContent).toContain("An item id names one review item of any project; it is not limited to anomaly_demo.");
   });
 
   it("nothing of the kind is shown on the screen with no Project selected, and nothing was written", async () => {
@@ -104,7 +104,7 @@ describe("what is not limited by the selected Project, on the Operations screen 
 
   it("the writes of an operation carry no project: the selection is words only", async () => {
     const { fetch, calls } = scriptedFetch(readRoutes());
-    renderApp(createApiClient(fetch), "/operations?project=fraud&model=xgboost");
+    renderApp(createApiClient(fetch), "/operations?project=fraud_demo&model=xgboost");
     await waitFor(() => {
       expect(screen.getByTestId("operations-bar").getAttribute("data-operations")).toBe("open");
     });

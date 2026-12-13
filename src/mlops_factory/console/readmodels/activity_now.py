@@ -44,6 +44,7 @@ from .files import directory_state, file_problem
 from .inference_reads import NotRead, open_store
 from .models import ScopeOnlyQuery
 from .scope import global_scope
+from .vocab import case_names, case_word
 from .wf_common import epoch_time, json_object, word_or_none
 
 RUNNING_ROWS = 20  # running rows of one source read (one more tells that there are more)
@@ -145,7 +146,7 @@ def _text_time(value: object) -> datetime | None:
 
 
 def _case(value: object) -> str | None:
-    return word_or_none(value, _CASES)
+    return case_word(value)
 
 
 # ----------------------------------------------------------------------------- the SQL sources
@@ -407,10 +408,12 @@ def _orphans(conn: sqlite3.Connection, case: str, out: _Rows) -> list[Cand]:
     has finished): the job is listed as a job of its own, never lost. When none of them is in state `running`
     (they are only planned or reserved), whether anything runs is not established: the source is cut."""
     bound = activity._bounded
+    names = case_names(case)  # (a job written before the rename holds the old name of the case)
     rows = conn.execute(
-        f"SELECT {bound('job_id')}, {bound('created_at')} FROM jobs WHERE operation = ? AND case_id = ?"  # noqa: S608
+        f"SELECT {bound('job_id')}, {bound('created_at')} FROM jobs WHERE operation = ?"  # noqa: S608
+        f" AND case_id IN ({','.join('?' for _ in names)})"
         f" AND state = 'running' ORDER BY {bound('created_at')} DESC LIMIT ?",
-        (pipelines.STAGE_OPERATION, case, RUNNING_ROWS + 1),
+        (pipelines.STAGE_OPERATION, *names, RUNNING_ROWS + 1),
     ).fetchall()
     if not rows or len(rows) > RUNNING_ROWS:
         out.cut = True

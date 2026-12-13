@@ -72,9 +72,9 @@ describe("Ledger", () => {
     await waitFor(() => {
       expect(calls.map((c) => c.url)).toContain("/api/ledger/jobs?limit=50&offset=0&state=failed");
     });
-    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "fraud" } });
+    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "fraud_demo" } });
     await waitFor(() => {
-      expect(calls.map((c) => c.url)).toContain("/api/ledger/jobs?limit=50&offset=0&case=fraud&state=failed");
+      expect(calls.map((c) => c.url)).toContain("/api/ledger/jobs?limit=50&offset=0&case=fraud_demo&state=failed");
     });
     expect(screen.getByTestId("location").textContent).toContain("state=failed");
   });

@@ -405,7 +405,8 @@ def _field(field: str, value: object) -> tuple[Any, bool]:
     if field in ("candidate", "report", "baseline", "evaluator", "evaluation_contract"):
         return _digest_or_marker(value), False
     if field == "case":
-        return (value, False) if value in CASES else (None, True)
+        known = vocab.case_word(value)
+        return (known, False) if known is not None else (None, True)
     if field == "intake_state":
         return (value if value in INTAKE_STATES else "other"), False
     if field == "verdict":  # only the evaluator's own words are a verdict
@@ -474,8 +475,8 @@ def _match(report: EvaluationReport, rows: list[sqlite3.Row] | None, cases: set[
     for row in rows:
         if any(row[column] != value for column, value in said.items()):
             return "differs"
-        case = row["case_id"]
-        if case not in CASES or any(case != known for known in cases):
+        case = vocab.case_word(row["case_id"])  # (an intake row of the old name is of the same case)
+        if case is None or any(case != vocab.case_word(known) for known in cases):
             return "differs"
     return "matches"
 
@@ -773,8 +774,8 @@ def _permit_ref(row: sqlite3.Row) -> em.EvaluationPermitRef:
     """One permit that names a report; a value that cannot be shown is refused alone and named."""
     permit, case, candidate, issued = (row[c] for c in ("permit_id", "case_id", "candidate", "issued_at"))
     refused: list[str] = []
-    known = isinstance(case, str) and case in CASES
-    if case is not None and not known:
+    known = vocab.case_word(case)  # (a permit of the old name is of the same case)
+    if case is not None and known is None:
         refused.append("case")
     if candidate is not None and not isinstance(candidate, str):
         refused.append("candidate")
@@ -783,7 +784,7 @@ def _permit_ref(row: sqlite3.Row) -> em.EvaluationPermitRef:
         refused.append("issued_at")
     return em.EvaluationPermitRef(
         permit_id=permit if isinstance(permit, str) and _PERMIT_ID.fullmatch(permit) else marker(permit),
-        case=case if known else None,
+        case=known,  # ty: ignore[invalid-argument-type]
         candidate=_digest_or_marker(candidate) if isinstance(candidate, str) else None,
         issued_at=at,
         refused_fields=refused,  # ty: ignore[invalid-argument-type]

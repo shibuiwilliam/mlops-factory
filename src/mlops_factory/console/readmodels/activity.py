@@ -50,6 +50,7 @@ from .inference_reads import NotRead, open_store
 from .models import Measure, PageQuery, ScopeOnlyQuery
 from .scope import global_scope
 from .tracking_models import TrackingQuery
+from .vocab import CASE_RECORD_NAMES, case_word
 from .wf_common import epoch_time, json_object, literal_words, word_or_none
 
 SOURCE_BOUND = 2000  # the newest runs of one ledger or job source that are listed
@@ -248,7 +249,7 @@ def _active_cases(conn: sqlite3.Connection) -> frozenset[str] | None:
         raise
     except sqlite3.Error:
         return None
-    return frozenset(r[0] for r in rows if r[0] in _CASES)
+    return frozenset(c for r in rows if (c := case_word(r[0])) is not None)
 
 
 @dataclass
@@ -298,9 +299,9 @@ def _read_pipelines(conn: sqlite3.Connection) -> tuple[list[Run], int | None]:
     lost: dict[object, int] = {}  # workflow -> its newest event that belongs to no run that can be told
     newest: dict[str, int] = {}  # case -> the newest workflow event of the case
     for seq, ts, wid, kind, raw in cursor:
-        for case in CASES:
-            if isinstance(wid, str) and wid.startswith(f"pipeline-{case}-"):
-                newest.setdefault(case, int(seq))
+        for name in CASE_RECORD_NAMES:  # (a workflow of the old name counts for the same case)
+            if isinstance(wid, str) and wid.startswith(f"pipeline-{name}-"):
+                newest.setdefault(str(case_word(name)), int(seq))
         detail = json_object(raw) if isinstance(raw, str) else None
         if detail is None:
             lost.setdefault(wid, int(seq))
@@ -345,7 +346,7 @@ def _loop_run(conn: sqlite3.Connection, lid: object, ts: object, raw: object) ->
     except Exception:  # noqa: BLE001 - a first event that cannot be read says nothing
         detail, searched = None, None
     kind = "tuning" if searched is True else "experiment_loop"
-    case = None if detail is None else word_or_none(detail.get("case"), _CASES)
+    case = None if detail is None else case_word(detail.get("case"))
     time = _time(ts)
     unsure = searched is None
     broken = Run(kind, "unreadable", ref, link, time, case, True, not unsure)
@@ -406,7 +407,7 @@ def _read_loops(conn: sqlite3.Connection) -> tuple[list[Run], int]:
 def _job_run(
     kind: str, ref: str, link: str | None, state: str | None, time: datetime | None, case: object
 ) -> Run:
-    known = case if isinstance(case, str) and case in _CASES else None
+    known = case_word(case)
     if state is None:
         return Run(kind, "unreadable", ref, link, time, known, True)
     return Run(kind, state, ref, link, time, known)

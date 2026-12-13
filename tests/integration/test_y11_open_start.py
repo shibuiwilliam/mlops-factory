@@ -183,7 +183,7 @@ def read_paths(c: httpx.Client, world: e2e.FixtureProject) -> list[str]:
                 "{case}": "anomaly_demo",
                 "{release}": world.release_id,
                 "{permit}": world.permits["fresh"],
-                "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+                "{workflow}": "pipeline-anomaly_demo-0000000007-0000000007-000000007",
                 "{run}": world.quick_run,
                 "{experiment}": world.tracking_experiment,
                 "{mlrun}": world.tracking_run,

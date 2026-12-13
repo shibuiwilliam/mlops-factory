@@ -13,7 +13,7 @@
  * is the exception: it is a part of a case, so its link SETS the selection to that case and model (`/models` filtered).
  */
 import type { CaseName } from "../api/client";
-import { CASE_NAMES } from "../components/CaseList";
+import { NAME_PATTERN, RECORD_CASE_NAMES } from "../components/CaseList";
 import type { MessageKey, Translate } from "../i18n/translate";
 import { parseLang } from "../i18n/locale";
 import { carriedSearch, isModelOf, isProject, selectionSearch } from "../scope/scope";
@@ -71,7 +71,7 @@ export function kindWord(kind: ResourceKind, t: Translate): string {
   return t(KIND_KEYS[kind]);
 }
 
-const CASES = CASE_NAMES.join("|");
+const CASES = RECORD_CASE_NAMES.join("|");
 
 /** The shape of the id of each kind that has one (a case and a model are checked against the closed vocabulary). */
 const SHAPES: Readonly<Record<Exclude<ResourceKind, "case" | "model">, RegExp>> = {
@@ -79,7 +79,7 @@ const SHAPES: Readonly<Record<Exclude<ResourceKind, "case" | "model">, RegExp>> 
   release: /^rel-[0-9a-f]{64}$/,
   permit: /^permit-[0-9a-f]{16}$/,
   workflow: new RegExp(`^pipeline-(?:${CASES})-[0-9]{10}-[0-9]{10}-[0-9]{9}$`),
-  experiment: /^[a-z0-9]+(?:-[a-z0-9]+){0,7}$/,
+  experiment: new RegExp(`^${NAME_PATTERN}$`),
   // a ledger job, an asynchronous inference job, a batch job (the reference the console shows for its key)
   job: /^(?:job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16})$/,
   // a quick modeling run: `{YYYYMMDD}-{uuid4}` (Y31)
@@ -90,7 +90,7 @@ const SHAPES: Readonly<Record<Exclude<ResourceKind, "case" | "model">, RegExp>> 
   // an evaluation report, named by the digest of its content (Y33); never guessed (a candidate has the same shape)
   evaluation: /^sha256:[0-9a-f]{64}$/,
   // an experiment loop (`exploop-<request>-<generation>`, Y34); a development loop has no screen
-  loop: /^exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}$/,
+  loop: new RegExp(`^exploop-${NAME_PATTERN}-[0-9]{1,4}$`),
 };
 const MARKER = /^text-sha256:[0-9a-f]{16}$/;
 const MAX_REQUEST = 64;
@@ -98,7 +98,7 @@ const MAX_LOOP_ID = 96;
 
 export function isResourceId(kind: ResourceKind, id: string): boolean {
   if (kind === "case") return isProject(id);
-  if (kind === "model") return /^[a-z0-9]+(?:-[a-z0-9]+){0,7}$/.test(id);
+  if (kind === "model") return new RegExp(`^${NAME_PATTERN}$`).test(id);
   if (kind === "experiment") return id.length <= MAX_REQUEST && SHAPES.experiment.test(id);
   if (kind === "loop") return id.length <= MAX_LOOP_ID && SHAPES.loop.test(id);
   return SHAPES[kind].test(id);
@@ -112,7 +112,7 @@ export function kindOfId(id: string): Exclude<ResourceKind, "case" | "model" | "
 
 /** The improvement request an experiment loop id belongs to (`exploop-<request>-<generation>`), or null (a development loop has none). */
 export function requestOfLoop(loopId: string): string | null {
-  const m = /^exploop-([a-z0-9]+(?:-[a-z0-9]+){0,7})-[0-9]{1,4}$/.exec(loopId);
+  const m = new RegExp(`^exploop-(${NAME_PATTERN})-[0-9]{1,4}$`).exec(loopId);
   return m?.[1] ?? null;
 }
 

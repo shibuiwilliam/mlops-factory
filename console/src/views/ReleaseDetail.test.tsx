@@ -20,7 +20,7 @@ describe("ReleaseDetail", () => {
     expect(calls.map((c) => c.url)).toContain(`/api/releases/${REL_A}`);
     const facts = document.querySelector("dl.facts") as HTMLElement;
     expect(facts.querySelector("[data-release-id]")?.textContent).toBe(REL_A);
-    expect(facts.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly");
+    expect(facts.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly_demo");
     expect(facts.querySelector("a[data-resource-kind='candidate']")?.getAttribute("data-resource-id")).toBe(DIGEST_A);
     expect(facts.querySelector("a[data-resource-kind='permit']")?.getAttribute("href")).toBe(`/permits/${PERMIT_A}`);
     expect(facts.textContent).toContain("the route serves this release now");
@@ -47,13 +47,13 @@ describe("ReleaseDetail", () => {
   });
 
   it("has the path back: Release > the release (the id is cut in the path, whole on the page)", async () => {
-    open(`/releases/${REL_A}?project=anomaly&model=iforest`);
+    open(`/releases/${REL_A}?project=anomaly_demo&model=iforest`);
     await screen.findByText("Operations that name this release, newest first");
     const path = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(within(path).getByRole("link", { name: "Release" }).getAttribute("href")).toBe("/release?project=anomaly&model=iforest");
+    expect(within(path).getByRole("link", { name: "Release" }).getAttribute("href")).toBe("/release?project=anomaly_demo&model=iforest");
     expect(path.querySelector("[aria-current='page']")?.textContent).toBe(`${REL_A.slice(0, 20)}…`);
     // a link of the page keeps the selection too
-    expect(document.querySelector("dl.facts a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly?project=anomaly&model=iforest");
+    expect(document.querySelector("dl.facts a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly_demo?project=anomaly_demo&model=iforest");
   });
 
   it("an id that is not a release id is refused before any request", async () => {

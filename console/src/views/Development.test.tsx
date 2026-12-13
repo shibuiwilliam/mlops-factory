@@ -79,9 +79,9 @@ describe("Development", () => {
     await waitFor(() => {
       expect(calls.map((c) => c.url)).toContain("/api/development?limit=50&offset=0&kind=development");
     });
-    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "fraud" } });
+    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "fraud_demo" } });
     await waitFor(() => {
-      expect(calls.map((c) => c.url)).toContain("/api/development?limit=50&offset=0&case=fraud&kind=development");
+      expect(calls.map((c) => c.url)).toContain("/api/development?limit=50&offset=0&case=fraud_demo&kind=development");
     });
     expect(screen.getByTestId("location").textContent).toContain("kind=development");
   });

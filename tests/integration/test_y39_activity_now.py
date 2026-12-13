@@ -38,7 +38,7 @@ REPORT = "sha256:" + "cd" * 32
 CANARY = "CANARY-now-5521"
 QUICK_RUN = "20261120-3b9f0e2a-6c1d-4f4e-9a57-0d8c2b1e7a10"
 QUICK_FAIL = "20261121-0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
-WORKFLOW = "pipeline-forecast-0000000001-0000000002-000000003"
+WORKFLOW = "pipeline-forecast_demo-0000000001-0000000002-000000003"
 JOB = "job-" + "1a" * 8
 STAGE_JOB = "job-" + "5e" * 8
 INTAKE = "eval-" + "2b" * 8
@@ -562,7 +562,7 @@ def test_s1_a_stale_or_unfinished_workflow_is_not_called_running(paths: FactoryP
 
 
 def finished_workflow(paths: FactoryPaths, n: int, state: str, ts: str) -> None:
-    wid = f"pipeline-anomaly-0000000001-{n:010d}-000000001"
+    wid = f"pipeline-anomaly_demo-0000000001-{n:010d}-000000001"
     workflow(paths, wid, ts, end=state, end_ts=ts)
 
 

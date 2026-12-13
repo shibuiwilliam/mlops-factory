@@ -65,7 +65,7 @@ test("(1) the language is never written to localStorage, sessionStorage, Indexed
         await page.goto(`/${withLang(`#${item.path}`, "en")}`);
         await settled(page, item.path);
       }
-      await page.goto("/#/models?lang=ja&project=anomaly");
+      await page.goto("/#/models?lang=ja&project=anomaly_demo");
       await settled(page, "models");
       await select(page).selectOption("en");
       await page.goBack();
@@ -220,7 +220,7 @@ test("(3) no request to the backend and no answer of it carries a language (addr
         await settled(page, `${lang} ${item.path}`);
       }
     }
-    await page.goto("/#/models?lang=ja&project=anomaly&model=iforest");
+    await page.goto("/#/models?lang=ja&project=anomaly_demo&model=iforest");
     await settled(page, "models with project");
     await select(page).selectOption("en");
     await settled(page, "models en");
@@ -269,7 +269,7 @@ test("(4) on every screen, in both languages, no data ran as script or became an
     const problems: string[] = [];
     let screens = 0;
     for (const lang of LANGS) {
-      for (const route of [...NAV.map((item) => item.path), "/models?project=anomaly", "/cases?project=anomaly&model=iforest", "/no-such-view"]) {
+      for (const route of [...NAV.map((item) => item.path), "/models?project=anomaly_demo", "/cases?project=anomaly_demo&model=iforest", "/no-such-view"]) {
         const where = `${lang} ${route}`;
         await page.goto(`/${withLang(`#${route}`, lang)}`);
         await settled(page, where);

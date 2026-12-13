@@ -9,12 +9,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -67,7 +67,7 @@
           },
           "ref": {
             "maxLength": 100,
-            "pattern": "^(?:[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}|exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}|job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}|eval-[0-9a-f]{16}|sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16})$",
+            "pattern": "^(?:[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}|exploop-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)(?:-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)){0,7}-[0-9]{1,4}|job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}|eval-[0-9a-f]{16}|sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16})$",
             "title": "Ref",
             "type": "string"
           },
@@ -186,12 +186,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -238,7 +238,7 @@
           },
           "resource_id": {
             "maxLength": 100,
-            "pattern": "^(?:[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}|exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}|job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}|eval-[0-9a-f]{16}|sha256:[0-9a-f]{64}|rel-[0-9a-f]{64}|text-sha256:[0-9a-f]{16})$",
+            "pattern": "^(?:[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}|exploop-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)(?:-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)){0,7}-[0-9]{1,4}|job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}|eval-[0-9a-f]{16}|sha256:[0-9a-f]{64}|rel-[0-9a-f]{64}|text-sha256:[0-9a-f]{16})$",
             "title": "Resource Id",
             "type": "string"
           },
@@ -826,12 +826,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -1194,12 +1194,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -1646,12 +1646,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -1698,7 +1698,7 @@
             "anyOf": [
               {
                 "maxLength": 64,
-                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+){0,7}$",
+                "pattern": "^(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)(?:-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)){0,7}$",
                 "type": "string"
               },
               {
@@ -1971,7 +1971,7 @@
           "card_path": {
             "anyOf": [
               {
-                "pattern": "^(?:docs/user/cards/data/(?:anomaly|fraud|forecast|recommendation|vision|nlp)\\.md|docs/dev/report/cards/(?:anomaly|fraud|forecast|recommendation|vision|nlp)/(?:data|model)-card\\.md|\\.factory/reports/model-cards/(?:anomaly|fraud|forecast|recommendation|vision|nlp)/(?:mobilenetv3-transfer|robust-distance|logreg-weighted|seasonal-naive|linear-pixels|minilm-logreg|hgb-weighted|tfidf-logreg|amount-rule|item-cosine|popularity|small-cnn|lightgbm|iforest|xgboost|hgb-lag|svd-32)-[0-9a-f]{16}\\.md)$",
+                "pattern": "^(?:docs/user/cards/data/(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)\\.md|docs/dev/report/cards/(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)/(?:data|model)-card\\.md|\\.factory/reports/model-cards/(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)/(?:mobilenetv3-transfer|robust-distance|logreg-weighted|seasonal-naive|linear-pixels|minilm-logreg|hgb-weighted|tfidf-logreg|amount-rule|item-cosine|popularity|small-cnn|lightgbm|iforest|xgboost|hgb-lag|svd-32)-[0-9a-f]{16}\\.md)$",
                 "type": "string"
               },
               {
@@ -1992,12 +1992,12 @@
           },
           "case": {
             "enum": [
-              "anomaly",
-              "fraud",
-              "forecast",
-              "recommendation",
-              "vision",
-              "nlp"
+              "anomaly_demo",
+              "fraud_demo",
+              "forecast_demo",
+              "recommendation_demo",
+              "vision_demo",
+              "nlp_demo"
             ],
             "title": "Case",
             "type": "string"
@@ -2386,12 +2386,12 @@
           },
           "case": {
             "enum": [
-              "anomaly",
-              "fraud",
-              "forecast",
-              "recommendation",
-              "vision",
-              "nlp"
+              "anomaly_demo",
+              "fraud_demo",
+              "forecast_demo",
+              "recommendation_demo",
+              "vision_demo",
+              "nlp_demo"
             ],
             "title": "Case",
             "type": "string"
@@ -2439,12 +2439,12 @@
         "properties": {
           "case": {
             "enum": [
-              "anomaly",
-              "fraud",
-              "forecast",
-              "recommendation",
-              "vision",
-              "nlp"
+              "anomaly_demo",
+              "fraud_demo",
+              "forecast_demo",
+              "recommendation_demo",
+              "vision_demo",
+              "nlp_demo"
             ],
             "title": "Case",
             "type": "string"
@@ -3150,12 +3150,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -3557,12 +3557,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -3659,12 +3659,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -4226,12 +4226,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -4330,7 +4330,7 @@
             "anyOf": [
               {
                 "items": {
-                  "pattern": "^pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
+                  "pattern": "^pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
                   "type": "string"
                 },
                 "type": "array"
@@ -4381,12 +4381,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -4633,12 +4633,12 @@
           },
           "case": {
             "enum": [
-              "anomaly",
-              "fraud",
-              "forecast",
-              "recommendation",
-              "vision",
-              "nlp"
+              "anomaly_demo",
+              "fraud_demo",
+              "forecast_demo",
+              "recommendation_demo",
+              "vision_demo",
+              "nlp_demo"
             ],
             "title": "Case",
             "type": "string"
@@ -4950,7 +4950,7 @@
             "anyOf": [
               {
                 "items": {
-                  "pattern": "^pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
+                  "pattern": "^pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
                   "type": "string"
                 },
                 "type": "array"
@@ -4989,12 +4989,12 @@
           },
           "case": {
             "enum": [
-              "anomaly",
-              "fraud",
-              "forecast",
-              "recommendation",
-              "vision",
-              "nlp"
+              "anomaly_demo",
+              "fraud_demo",
+              "forecast_demo",
+              "recommendation_demo",
+              "vision_demo",
+              "nlp_demo"
             ],
             "title": "Case",
             "type": "string"
@@ -5504,12 +5504,12 @@
           },
           "case": {
             "enum": [
-              "anomaly",
-              "fraud",
-              "forecast",
-              "recommendation",
-              "vision",
-              "nlp"
+              "anomaly_demo",
+              "fraud_demo",
+              "forecast_demo",
+              "recommendation_demo",
+              "vision_demo",
+              "nlp_demo"
             ],
             "title": "Case",
             "type": "string"
@@ -5591,12 +5591,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -5642,7 +5642,7 @@
           },
           "loop_id": {
             "maxLength": 96,
-            "pattern": "^exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}$",
+            "pattern": "^exploop-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)(?:-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)){0,7}-[0-9]{1,4}$",
             "title": "Loop Id",
             "type": "string"
           },
@@ -5978,12 +5978,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -6045,7 +6045,7 @@
             "type": "string"
           },
           "loop_id": {
-            "pattern": "^(?:exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}|devloop-[A-Z][0-9]{2}-[0-9]{1,4}|text-sha256:[0-9a-f]{16})$",
+            "pattern": "^(?:exploop-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)(?:-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)){0,7}-[0-9]{1,4}|devloop-[A-Z][0-9]{2}-[0-9]{1,4}|text-sha256:[0-9a-f]{16})$",
             "title": "Loop Id",
             "type": "string"
           },
@@ -6532,7 +6532,7 @@
           "workflow_id": {
             "anyOf": [
               {
-                "pattern": "^(?:pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -6962,7 +6962,7 @@
           "asset_id": {
             "anyOf": [
               {
-                "pattern": "^(?:fraud\\-transactions\\-v1\\-extended|fraud\\-transactions\\-v1\\-standard|recommendation\\-labels\\-review|model\\-mobilenetv3_small_100|fraud\\-transactions\\-v1\\-lite|forecast\\-labels\\-review|model\\-all\\-minilm\\-l6\\-v2|anomaly\\-labels\\-review|recommendation\\-split|vision\\-labels\\-review|fraud\\-labels\\-review|nlp\\-labels\\-review|forecast\\-split|anomaly\\-split|fashion\\-mnist|online\\-retail|bike\\-sharing|vision\\-split|fraud\\-split|nlp\\-split|ai4i2020|sms\\-spam|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:recommendation_demo\\-labels\\-review|fraud\\-transactions\\-v1\\-extended|fraud\\-transactions\\-v1\\-standard|forecast_demo\\-labels\\-review|model\\-mobilenetv3_small_100|anomaly_demo\\-labels\\-review|fraud\\-transactions\\-v1\\-lite|recommendation_demo\\-split|vision_demo\\-labels\\-review|fraud_demo\\-labels\\-review|model\\-all\\-minilm\\-l6\\-v2|nlp_demo\\-labels\\-review|forecast_demo\\-split|anomaly_demo\\-split|vision_demo\\-split|fraud_demo\\-split|nlp_demo\\-split|fashion\\-mnist|online\\-retail|bike\\-sharing|ai4i2020|sms\\-spam|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -6986,12 +6986,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -7051,7 +7051,7 @@
             "title": "Exclusion Count"
           },
           "file_asset_id": {
-            "pattern": "^(?:fraud\\-transactions\\-v1\\-extended|fraud\\-transactions\\-v1\\-standard|recommendation\\-labels\\-review|model\\-mobilenetv3_small_100|fraud\\-transactions\\-v1\\-lite|forecast\\-labels\\-review|model\\-all\\-minilm\\-l6\\-v2|anomaly\\-labels\\-review|recommendation\\-split|vision\\-labels\\-review|fraud\\-labels\\-review|nlp\\-labels\\-review|forecast\\-split|anomaly\\-split|fashion\\-mnist|online\\-retail|bike\\-sharing|vision\\-split|fraud\\-split|nlp\\-split|ai4i2020|sms\\-spam|text-sha256:[0-9a-f]{16})$",
+            "pattern": "^(?:recommendation_demo\\-labels\\-review|fraud\\-transactions\\-v1\\-extended|fraud\\-transactions\\-v1\\-standard|forecast_demo\\-labels\\-review|model\\-mobilenetv3_small_100|anomaly_demo\\-labels\\-review|fraud\\-transactions\\-v1\\-lite|recommendation_demo\\-split|vision_demo\\-labels\\-review|fraud_demo\\-labels\\-review|model\\-all\\-minilm\\-l6\\-v2|nlp_demo\\-labels\\-review|forecast_demo\\-split|anomaly_demo\\-split|vision_demo\\-split|fraud_demo\\-split|nlp_demo\\-split|fashion\\-mnist|online\\-retail|bike\\-sharing|ai4i2020|sms\\-spam|text-sha256:[0-9a-f]{16})$",
             "title": "File Asset Id",
             "type": "string"
           },
@@ -7958,12 +7958,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -8819,7 +8819,7 @@
           "report_path": {
             "anyOf": [
               {
-                "pattern": "^(?:obs\\.dashboard\\.collect\\.build|docs/user/cards/data|docs/dev/report/cards/anomaly|docs/dev/report/cards/fraud|docs/dev/report/cards/forecast|docs/dev/report/cards/recommendation|docs/dev/report/cards/vision|docs/dev/report/cards/nlp|\\.factory/inference\\-jobs/jobs\\.sqlite|\\.factory/events/explanations|(?:\\.factory|contracts)(?:/(?:explanation\\.report\\-v1|recommendation|candidate\\-v1|candidate\\-v2|model\\-cards|evaluation|manifests|forecast|anomaly|exports|history|lineage|reports|runtime|events|mlflow|routes|vision|cases|drift|fraud|quick|data|docs|nlp|[0-9a-f]{64}\\.json|(?:autonomy|business|data|deployment|evaluation|experiment)(?:\\.v[0-9]{1,2})?\\.yaml|[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9a-f]{16}\\.md|(?:anomaly|fraud|forecast|recommendation|vision|nlp)\\.json|[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:manifest|summary)\\.json|mlflow\\.db)){0,10})$",
+                "pattern": "^(?:obs\\.dashboard\\.collect\\.build|docs/user/cards/data|docs/dev/report/cards/anomaly|docs/dev/report/cards/fraud|docs/dev/report/cards/forecast|docs/dev/report/cards/recommendation|docs/dev/report/cards/vision|docs/dev/report/cards/nlp|docs/dev/report/cards/anomaly_demo|docs/dev/report/cards/fraud_demo|docs/dev/report/cards/forecast_demo|docs/dev/report/cards/recommendation_demo|docs/dev/report/cards/vision_demo|docs/dev/report/cards/nlp_demo|\\.factory/inference\\-jobs/jobs\\.sqlite|\\.factory/events/explanations|(?:\\.factory|contracts)(?:/(?:explanation\\.report\\-v1|recommendation_demo|recommendation|forecast_demo|anomaly_demo|candidate\\-v1|candidate\\-v2|model\\-cards|vision_demo|evaluation|fraud_demo|manifests|forecast|nlp_demo|anomaly|exports|history|lineage|reports|runtime|events|mlflow|routes|vision|cases|drift|fraud|quick|data|docs|nlp|[0-9a-f]{64}\\.json|(?:autonomy|business|data|deployment|evaluation|experiment)(?:\\.v[0-9]{1,2})?\\.yaml|[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9a-f]{16}\\.md|(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)\\.json|[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:manifest|summary)\\.json|mlflow\\.db)){0,10})$",
                 "type": "string"
               },
               {
@@ -8835,7 +8835,7 @@
           "run_path": {
             "anyOf": [
               {
-                "pattern": "^(?:obs\\.dashboard\\.collect\\.build|docs/user/cards/data|docs/dev/report/cards/anomaly|docs/dev/report/cards/fraud|docs/dev/report/cards/forecast|docs/dev/report/cards/recommendation|docs/dev/report/cards/vision|docs/dev/report/cards/nlp|\\.factory/inference\\-jobs/jobs\\.sqlite|\\.factory/events/explanations|(?:\\.factory|contracts)(?:/(?:explanation\\.report\\-v1|recommendation|candidate\\-v1|candidate\\-v2|model\\-cards|evaluation|manifests|forecast|anomaly|exports|history|lineage|reports|runtime|events|mlflow|routes|vision|cases|drift|fraud|quick|data|docs|nlp|[0-9a-f]{64}\\.json|(?:autonomy|business|data|deployment|evaluation|experiment)(?:\\.v[0-9]{1,2})?\\.yaml|[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9a-f]{16}\\.md|(?:anomaly|fraud|forecast|recommendation|vision|nlp)\\.json|[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:manifest|summary)\\.json|mlflow\\.db)){0,10})$",
+                "pattern": "^(?:obs\\.dashboard\\.collect\\.build|docs/user/cards/data|docs/dev/report/cards/anomaly|docs/dev/report/cards/fraud|docs/dev/report/cards/forecast|docs/dev/report/cards/recommendation|docs/dev/report/cards/vision|docs/dev/report/cards/nlp|docs/dev/report/cards/anomaly_demo|docs/dev/report/cards/fraud_demo|docs/dev/report/cards/forecast_demo|docs/dev/report/cards/recommendation_demo|docs/dev/report/cards/vision_demo|docs/dev/report/cards/nlp_demo|\\.factory/inference\\-jobs/jobs\\.sqlite|\\.factory/events/explanations|(?:\\.factory|contracts)(?:/(?:explanation\\.report\\-v1|recommendation_demo|recommendation|forecast_demo|anomaly_demo|candidate\\-v1|candidate\\-v2|model\\-cards|vision_demo|evaluation|fraud_demo|manifests|forecast|nlp_demo|anomaly|exports|history|lineage|reports|runtime|events|mlflow|routes|vision|cases|drift|fraud|quick|data|docs|nlp|[0-9a-f]{64}\\.json|(?:autonomy|business|data|deployment|evaluation|experiment)(?:\\.v[0-9]{1,2})?\\.yaml|[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9a-f]{16}\\.md|(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)\\.json|[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:manifest|summary)\\.json|mlflow\\.db)){0,10})$",
                 "type": "string"
               },
               {
@@ -9591,12 +9591,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -9877,7 +9877,7 @@
             "additionalProperties": {
               "anyOf": [
                 {
-                  "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})|http://127\\.0\\.0\\.1:[0-9]{1,5}|[0-9]{1,9}|job-[0-9a-f]{16}|op-[0-9a-f]{32}|permit-[0-9a-f]{16}|rel-[0-9a-f]{64}|infrastructure_transient|implementation_bug|labels_and_quality|llm_usd_estimated|compute_resource|recommendation|session:claude|batch_predict|not_yet_valid|policy_denied|waiting_human|Inconclusive|WaitingHuman|inconsistent|nonzero_exit|random_audit|runner_error|start_failed|submit_trial|unattributed|experiments|green_ready|interrupted|kill_switch|not_started|operational|rolled_back|uncertainty|Contracted|Evaluating|calibrated|cancel_job|comparison|data_error|experiment|operations|superseded|Deploying|Exploring|Operating|abandoned|cancelled|completed|cpu_hours|emergency|reconcile|simulated|succeeded|switching|treatment|undecided|Rejected|Restored|admitted|baseline|evaluate|forecast|pipeline|recorded|releases|reserved|retained|rollback|shadowed|workflow|Stopped|aborted|anomaly|checked|control|current|decided|default|expired|explain|exports|get_job|inspect|minutes|not_run|offline|pending|planned|predict|quality|release|revoked|running|serving|skipped|started|stopped|timeout|unknown|Frozen|active|budget|claude|deploy|export|failed|freeze|ledger|online|queues|replay|review|routed|router|trials|vision|worker|drift|ended|fraud|human|mixed|stage|train|done|live|lost|none|stop|tune|used|nlp|yes|no)$",
+                  "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})|http://127\\.0\\.0\\.1:[0-9]{1,5}|[0-9]{1,9}|job-[0-9a-f]{16}|op-[0-9a-f]{32}|permit-[0-9a-f]{16}|rel-[0-9a-f]{64}|infrastructure_transient|recommendation_demo|implementation_bug|labels_and_quality|llm_usd_estimated|compute_resource|session:claude|batch_predict|forecast_demo|not_yet_valid|policy_denied|waiting_human|Inconclusive|WaitingHuman|anomaly_demo|inconsistent|nonzero_exit|random_audit|runner_error|start_failed|submit_trial|unattributed|experiments|green_ready|interrupted|kill_switch|not_started|operational|rolled_back|uncertainty|vision_demo|Contracted|Evaluating|calibrated|cancel_job|comparison|data_error|experiment|fraud_demo|operations|superseded|Deploying|Exploring|Operating|abandoned|cancelled|completed|cpu_hours|emergency|reconcile|simulated|succeeded|switching|treatment|undecided|Rejected|Restored|admitted|baseline|evaluate|nlp_demo|pipeline|recorded|releases|reserved|retained|rollback|shadowed|workflow|Stopped|aborted|checked|control|current|decided|default|expired|explain|exports|get_job|inspect|minutes|not_run|offline|pending|planned|predict|quality|release|revoked|running|serving|skipped|started|stopped|timeout|unknown|Frozen|active|budget|claude|deploy|export|failed|freeze|ledger|online|queues|replay|review|routed|router|trials|worker|drift|ended|human|mixed|stage|train|done|live|lost|none|stop|tune|used|yes|no)$",
                   "type": "string"
                 },
                 {
@@ -10124,12 +10124,12 @@
           },
           "case": {
             "enum": [
-              "anomaly",
-              "fraud",
-              "forecast",
-              "recommendation",
-              "vision",
-              "nlp"
+              "anomaly_demo",
+              "fraud_demo",
+              "forecast_demo",
+              "recommendation_demo",
+              "vision_demo",
+              "nlp_demo"
             ],
             "title": "Case",
             "type": "string"
@@ -10208,7 +10208,7 @@
           "workflow_id": {
             "anyOf": [
               {
-                "pattern": "^(?:pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -10378,12 +10378,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -10463,12 +10463,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -10525,7 +10525,7 @@
             "type": "string"
           },
           "loop_id": {
-            "pattern": "^(?:exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}|text-sha256:[0-9a-f]{16})$",
+            "pattern": "^(?:exploop-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)(?:-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)){0,7}-[0-9]{1,4}|text-sha256:[0-9a-f]{16})$",
             "title": "Loop Id",
             "type": "string"
           },
@@ -10871,7 +10871,7 @@
           "path": {
             "anyOf": [
               {
-                "pattern": "^(?:obs\\.dashboard\\.collect\\.build|docs/user/cards/data|docs/dev/report/cards/anomaly|docs/dev/report/cards/fraud|docs/dev/report/cards/forecast|docs/dev/report/cards/recommendation|docs/dev/report/cards/vision|docs/dev/report/cards/nlp|\\.factory/inference\\-jobs/jobs\\.sqlite|\\.factory/events/explanations|(?:\\.factory|contracts)(?:/(?:explanation\\.report\\-v1|recommendation|candidate\\-v1|candidate\\-v2|model\\-cards|evaluation|manifests|forecast|anomaly|exports|history|lineage|reports|runtime|events|mlflow|routes|vision|cases|drift|fraud|quick|data|docs|nlp|[0-9a-f]{64}\\.json|(?:autonomy|business|data|deployment|evaluation|experiment)(?:\\.v[0-9]{1,2})?\\.yaml|[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9a-f]{16}\\.md|(?:anomaly|fraud|forecast|recommendation|vision|nlp)\\.json|[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:manifest|summary)\\.json|mlflow\\.db)){0,10})$",
+                "pattern": "^(?:obs\\.dashboard\\.collect\\.build|docs/user/cards/data|docs/dev/report/cards/anomaly|docs/dev/report/cards/fraud|docs/dev/report/cards/forecast|docs/dev/report/cards/recommendation|docs/dev/report/cards/vision|docs/dev/report/cards/nlp|docs/dev/report/cards/anomaly_demo|docs/dev/report/cards/fraud_demo|docs/dev/report/cards/forecast_demo|docs/dev/report/cards/recommendation_demo|docs/dev/report/cards/vision_demo|docs/dev/report/cards/nlp_demo|\\.factory/inference\\-jobs/jobs\\.sqlite|\\.factory/events/explanations|(?:\\.factory|contracts)(?:/(?:explanation\\.report\\-v1|recommendation_demo|recommendation|forecast_demo|anomaly_demo|candidate\\-v1|candidate\\-v2|model\\-cards|vision_demo|evaluation|fraud_demo|manifests|forecast|nlp_demo|anomaly|exports|history|lineage|reports|runtime|events|mlflow|routes|vision|cases|drift|fraud|quick|data|docs|nlp|[0-9a-f]{64}\\.json|(?:autonomy|business|data|deployment|evaluation|experiment)(?:\\.v[0-9]{1,2})?\\.yaml|[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9a-f]{16}\\.md|(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)\\.json|[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:manifest|summary)\\.json|mlflow\\.db)){0,10})$",
                 "type": "string"
               },
               {
@@ -10934,7 +10934,7 @@
             "additionalProperties": {
               "anyOf": [
                 {
-                  "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})|http://127\\.0\\.0\\.1:[0-9]{1,5}|[0-9]{1,9}|job-[0-9a-f]{16}|op-[0-9a-f]{32}|permit-[0-9a-f]{16}|rel-[0-9a-f]{64}|infrastructure_transient|implementation_bug|labels_and_quality|llm_usd_estimated|compute_resource|recommendation|session:claude|batch_predict|not_yet_valid|policy_denied|waiting_human|Inconclusive|WaitingHuman|inconsistent|nonzero_exit|random_audit|runner_error|start_failed|submit_trial|unattributed|experiments|green_ready|interrupted|kill_switch|not_started|operational|rolled_back|uncertainty|Contracted|Evaluating|calibrated|cancel_job|comparison|data_error|experiment|operations|superseded|Deploying|Exploring|Operating|abandoned|cancelled|completed|cpu_hours|emergency|reconcile|simulated|succeeded|switching|treatment|undecided|Rejected|Restored|admitted|baseline|evaluate|forecast|pipeline|recorded|releases|reserved|retained|rollback|shadowed|workflow|Stopped|aborted|anomaly|checked|control|current|decided|default|expired|explain|exports|get_job|inspect|minutes|not_run|offline|pending|planned|predict|quality|release|revoked|running|serving|skipped|started|stopped|timeout|unknown|Frozen|active|budget|claude|deploy|export|failed|freeze|ledger|online|queues|replay|review|routed|router|trials|vision|worker|drift|ended|fraud|human|mixed|stage|train|done|live|lost|none|stop|tune|used|nlp|yes|no)$",
+                  "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})|http://127\\.0\\.0\\.1:[0-9]{1,5}|[0-9]{1,9}|job-[0-9a-f]{16}|op-[0-9a-f]{32}|permit-[0-9a-f]{16}|rel-[0-9a-f]{64}|infrastructure_transient|recommendation_demo|implementation_bug|labels_and_quality|llm_usd_estimated|compute_resource|session:claude|batch_predict|forecast_demo|not_yet_valid|policy_denied|waiting_human|Inconclusive|WaitingHuman|anomaly_demo|inconsistent|nonzero_exit|random_audit|runner_error|start_failed|submit_trial|unattributed|experiments|green_ready|interrupted|kill_switch|not_started|operational|rolled_back|uncertainty|vision_demo|Contracted|Evaluating|calibrated|cancel_job|comparison|data_error|experiment|fraud_demo|operations|superseded|Deploying|Exploring|Operating|abandoned|cancelled|completed|cpu_hours|emergency|reconcile|simulated|succeeded|switching|treatment|undecided|Rejected|Restored|admitted|baseline|evaluate|nlp_demo|pipeline|recorded|releases|reserved|retained|rollback|shadowed|workflow|Stopped|aborted|checked|control|current|decided|default|expired|explain|exports|get_job|inspect|minutes|not_run|offline|pending|planned|predict|quality|release|revoked|running|serving|skipped|started|stopped|timeout|unknown|Frozen|active|budget|claude|deploy|export|failed|freeze|ledger|online|queues|replay|review|routed|router|trials|worker|drift|ended|human|mixed|stage|train|done|live|lost|none|stop|tune|used|yes|no)$",
                   "type": "string"
                 },
                 {
@@ -11413,12 +11413,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -11452,7 +11452,7 @@
             "anyOf": [
               {
                 "maxLength": 60,
-                "pattern": "^(?:Default|anomaly|fraud|forecast|recommendation|vision|nlp|quick/[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:Default|anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|quick/[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -11727,12 +11727,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -11765,7 +11765,7 @@
           },
           "model_name": {
             "maxLength": 64,
-            "pattern": "^(?:anomaly\\-robust\\-distance|anomaly\\-iforest|fraud\\-amount\\-rule|fraud\\-logreg\\-weighted|fraud\\-hgb\\-weighted|fraud\\-xgboost|fraud\\-lightgbm|forecast\\-seasonal\\-naive|forecast\\-hgb\\-lag|forecast\\-xgboost|forecast\\-lightgbm|recommendation\\-popularity|recommendation\\-item\\-cosine|recommendation\\-svd\\-32|vision\\-linear\\-pixels|vision\\-small\\-cnn|vision\\-mobilenetv3\\-transfer|nlp\\-tfidf\\-logreg|nlp\\-minilm\\-logreg|text-sha256:[0-9a-f]{16})$",
+            "pattern": "^(?:anomaly\\-robust\\-distance|anomaly\\-iforest|anomaly_demo\\-robust\\-distance|anomaly_demo\\-iforest|fraud\\-amount\\-rule|fraud\\-logreg\\-weighted|fraud\\-hgb\\-weighted|fraud\\-xgboost|fraud\\-lightgbm|fraud_demo\\-amount\\-rule|fraud_demo\\-logreg\\-weighted|fraud_demo\\-hgb\\-weighted|fraud_demo\\-xgboost|fraud_demo\\-lightgbm|forecast\\-seasonal\\-naive|forecast\\-hgb\\-lag|forecast\\-xgboost|forecast\\-lightgbm|forecast_demo\\-seasonal\\-naive|forecast_demo\\-hgb\\-lag|forecast_demo\\-xgboost|forecast_demo\\-lightgbm|recommendation\\-popularity|recommendation\\-item\\-cosine|recommendation\\-svd\\-32|recommendation_demo\\-popularity|recommendation_demo\\-item\\-cosine|recommendation_demo\\-svd\\-32|vision\\-linear\\-pixels|vision\\-small\\-cnn|vision\\-mobilenetv3\\-transfer|vision_demo\\-linear\\-pixels|vision_demo\\-small\\-cnn|vision_demo\\-mobilenetv3\\-transfer|nlp\\-tfidf\\-logreg|nlp\\-minilm\\-logreg|nlp_demo\\-tfidf\\-logreg|nlp_demo\\-minilm\\-logreg|text-sha256:[0-9a-f]{16})$",
             "title": "Model Name",
             "type": "string"
           },
@@ -11951,7 +11951,7 @@
               },
               {
                 "maxLength": 80,
-                "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{40}|[0-9]{1,5}(?:,[0-9]{1,5}){0,15}|true|false|score_desc,train_popularity_desc,stock_code_asc|derived_on_dev_from_the_proposed_review_cap|synthetic_assumption_pending_business_owner|class_weighted_hist_gradient_boosting|hist_gradient_boosting_regressor_lags|class_weighted_logistic_regression|lightgbm_classifier_native_booster|frozen_minilm_logistic_regression|lightgbm_regressor_native_booster|xgboost_classifier_native_booster|spam_if_spam_score_gte_threshold|xgboost_regressor_native_booster|proposal_pending_business_owner|argmax_of_class_probabilities|frozen_mobilenetv3_small_head|higher_is_more_likely_fraud|model\\-mobilenetv3_small_100|robust_mahalanobis_distance|higher_is_more_likely_spam|logistic_regression_pixels|tfidf_logistic_regression|higher_is_more_anomalous|recommendation\\-history/1|sparse_item_item_cosine|model\\-all\\-minilm\\-l6\\-v2|amount_threshold_rule|mobilenetv3_small_100|mobilenetv3\\-transfer|forecast\\-features/1|score_gte_threshold|seasonal_naive_168h|anomaly\\-features/1|vision\\-mobilenet/1|vision\\-mobilenet/2|average_precision|cluster_bootstrap|fraud\\-features/1|isolation_forest|paired_bootstrap|seasonal\\-naive/1|train_only_hflip|train_popularity|truncated_svd_32|block_bootstrap|linear_baseline|logreg\\-weighted|robust\\-distance|vision\\-pixels/1|log1p_invoices|recommendation|seasonal\\-naive|linear\\-pixels|minilm\\-logreg|squared_error|hgb\\-weighted|tfidf\\-logreg|amount\\-rule|item\\-cosine|apache\\-2\\.0|multiclass|nlp\\-text/1|popularity|regression|stratified|mobilenet|small\\-cnn|small_cnn|accuracy|approved|balanced|baseline|extended|forecast|lightgbm|log_loss|logistic|macro_f1|standard|anomaly|hgb\\-lag|iforest|pending|roc_auc|unknown|xgboost|binary|linear|logreg|minilm|random|svd\\-32|vision|dummy|final|fraud|group|ridge|tfidf|trial|lite|mean|none|rmse|time|timm|cnn|cpu|hgb|mae|mps|nlp|f1|ok|r2|(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))$",
+                "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{40}|[0-9]{1,5}(?:,[0-9]{1,5}){0,15}|true|false|score_desc,train_popularity_desc,stock_code_asc|derived_on_dev_from_the_proposed_review_cap|synthetic_assumption_pending_business_owner|class_weighted_hist_gradient_boosting|hist_gradient_boosting_regressor_lags|class_weighted_logistic_regression|lightgbm_classifier_native_booster|frozen_minilm_logistic_regression|lightgbm_regressor_native_booster|xgboost_classifier_native_booster|spam_if_spam_score_gte_threshold|xgboost_regressor_native_booster|proposal_pending_business_owner|argmax_of_class_probabilities|frozen_mobilenetv3_small_head|higher_is_more_likely_fraud|model\\-mobilenetv3_small_100|robust_mahalanobis_distance|higher_is_more_likely_spam|logistic_regression_pixels|tfidf_logistic_regression|higher_is_more_anomalous|recommendation\\-history/1|sparse_item_item_cosine|model\\-all\\-minilm\\-l6\\-v2|amount_threshold_rule|mobilenetv3_small_100|mobilenetv3\\-transfer|forecast\\-features/1|recommendation_demo|score_gte_threshold|seasonal_naive_168h|anomaly\\-features/1|vision\\-mobilenet/1|vision\\-mobilenet/2|average_precision|cluster_bootstrap|fraud\\-features/1|isolation_forest|paired_bootstrap|seasonal\\-naive/1|train_only_hflip|train_popularity|truncated_svd_32|block_bootstrap|linear_baseline|logreg\\-weighted|robust\\-distance|vision\\-pixels/1|log1p_invoices|recommendation|seasonal\\-naive|forecast_demo|linear\\-pixels|minilm\\-logreg|squared_error|anomaly_demo|hgb\\-weighted|tfidf\\-logreg|amount\\-rule|item\\-cosine|vision_demo|apache\\-2\\.0|fraud_demo|multiclass|nlp\\-text/1|popularity|regression|stratified|mobilenet|small\\-cnn|small_cnn|accuracy|approved|balanced|baseline|extended|forecast|lightgbm|log_loss|logistic|macro_f1|nlp_demo|standard|anomaly|hgb\\-lag|iforest|pending|roc_auc|unknown|xgboost|binary|linear|logreg|minilm|random|svd\\-32|vision|dummy|final|fraud|group|ridge|tfidf|trial|lite|mean|none|rmse|time|timm|cnn|cpu|hgb|mae|mps|nlp|f1|ok|r2|(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))$",
                 "type": "string"
               },
               {
@@ -12197,7 +12197,7 @@
             "anyOf": [
               {
                 "maxLength": 60,
-                "pattern": "^(?:Default|anomaly|fraud|forecast|recommendation|vision|nlp|quick/[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:Default|anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|quick/[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -12252,7 +12252,7 @@
             "anyOf": [
               {
                 "maxLength": 100,
-                "pattern": "^(?:(?:anomaly|fraud|forecast|recommendation|vision|nlp)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4}|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4}|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -12501,7 +12501,7 @@
             "anyOf": [
               {
                 "maxLength": 100,
-                "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9a-f]{32}|(?:anomaly|fraud|forecast|recommendation|vision|nlp)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4}|dvc-(?:(?:anomaly|fraud|forecast|recommendation|vision|nlp)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4})|job-[0-9a-f]{16}|true|false|[1-9][0-9]{0,8}|anomaly|fraud|forecast|recommendation|vision|nlp|baseline|cnn|hgb|iforest|item-cosine|lightgbm|logreg|minilm|mobilenet|svd-32|tfidf|xgboost|approved|derived_on_dev_from_the_proposed_review_cap|ok|pending|proposal_pending_business_owner|synthetic_assumption_pending_business_owner|unknown|none|cluster_bootstrap|paired_bootstrap|block_bootstrap|baseline|trial|final|spec_unclear|data_violation|implementation_bug|dependency_environment|compute_resource|device_error|no_statistical_improvement|policy_denied|timeout|cancelled|infrastructure_transient|lost|better|worse|no_detectable_difference|inconclusive|complete|fail|pruned|binary|multiclass|regression|time|group|stratified|random)$",
+                "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9a-f]{32}|(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4}|dvc-(?:(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4})|job-[0-9a-f]{16}|true|false|[1-9][0-9]{0,8}|anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|baseline|cnn|hgb|iforest|item-cosine|lightgbm|logreg|minilm|mobilenet|svd-32|tfidf|xgboost|approved|derived_on_dev_from_the_proposed_review_cap|ok|pending|proposal_pending_business_owner|synthetic_assumption_pending_business_owner|unknown|none|cluster_bootstrap|paired_bootstrap|block_bootstrap|baseline|trial|final|spec_unclear|data_violation|implementation_bug|dependency_environment|compute_resource|device_error|no_statistical_improvement|policy_denied|timeout|cancelled|infrastructure_transient|lost|better|worse|no_detectable_difference|inconclusive|complete|fail|pruned|binary|multiclass|regression|time|group|stratified|random)$",
                 "type": "string"
               },
               {
@@ -12512,7 +12512,7 @@
           },
           "tag_name": {
             "maxLength": 90,
-            "pattern": "^(?:factory\\.(?:trial_key|job_id|case_id|request_id|baseline|failure_class|signature_digest|duplicate_of)|factory\\.dataset\\.(?:(?:(?:anomaly|fraud|forecast|recommendation|vision|nlp)-features|(?:anomaly|fraud|forecast|recommendation|vision|nlp)-label-events)\\.(?:train|dev)|quick-data|quick-frame)|quick|task|split_strategy|step|trial_state|optimistic|verdict_vs_dummy|verdict_vs_linear|label\\.selective_review_suspected|loss_assumption\\.status|dev\\.(?:recall_at_daily_review_cap|ham_false_positive_rate|assumed_loss_per_day|recall_at_alert_rate|recall_at_threshold|average_precision|catalog_coverage|recall_at_10|review_rate|spam_recall|alert_rate|ndcg_at_10|delta_mae|accuracy|macro_f1|rmse|mae|f1|recall\\.class_[0-9]{1,2})\\.(?:status|ci)|dev\\.slice\\.(?:cold_start|known_customers|long|medium|short)\\.(?:recall_at_daily_review_cap|ham_false_positive_rate|assumed_loss_per_day|recall_at_alert_rate|recall_at_threshold|average_precision|catalog_coverage|recall_at_10|review_rate|spam_recall|alert_rate|ndcg_at_10|delta_mae|accuracy|macro_f1|rmse|mae|f1|recall\\.class_[0-9]{1,2})\\.status)$",
+            "pattern": "^(?:factory\\.(?:trial_key|job_id|case_id|request_id|baseline|failure_class|signature_digest|duplicate_of)|factory\\.dataset\\.(?:(?:(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-features|(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-label-events)\\.(?:train|dev)|quick-data|quick-frame)|quick|task|split_strategy|step|trial_state|optimistic|verdict_vs_dummy|verdict_vs_linear|label\\.selective_review_suspected|loss_assumption\\.status|dev\\.(?:recall_at_daily_review_cap|ham_false_positive_rate|assumed_loss_per_day|recall_at_alert_rate|recall_at_threshold|average_precision|catalog_coverage|recall_at_10|review_rate|spam_recall|alert_rate|ndcg_at_10|delta_mae|accuracy|macro_f1|rmse|mae|f1|recall\\.class_[0-9]{1,2})\\.(?:status|ci)|dev\\.slice\\.(?:cold_start|known_customers|long|medium|short)\\.(?:recall_at_daily_review_cap|ham_false_positive_rate|assumed_loss_per_day|recall_at_alert_rate|recall_at_threshold|average_precision|catalog_coverage|recall_at_10|review_rate|spam_recall|alert_rate|ndcg_at_10|delta_mae|accuracy|macro_f1|rmse|mae|f1|recall\\.class_[0-9]{1,2})\\.status)$",
             "title": "Tag Name",
             "type": "string"
           },
@@ -12594,7 +12594,7 @@
           },
           "model_name": {
             "maxLength": 64,
-            "pattern": "^(?:anomaly\\-robust\\-distance|anomaly\\-iforest|fraud\\-amount\\-rule|fraud\\-logreg\\-weighted|fraud\\-hgb\\-weighted|fraud\\-xgboost|fraud\\-lightgbm|forecast\\-seasonal\\-naive|forecast\\-hgb\\-lag|forecast\\-xgboost|forecast\\-lightgbm|recommendation\\-popularity|recommendation\\-item\\-cosine|recommendation\\-svd\\-32|vision\\-linear\\-pixels|vision\\-small\\-cnn|vision\\-mobilenetv3\\-transfer|nlp\\-tfidf\\-logreg|nlp\\-minilm\\-logreg|text-sha256:[0-9a-f]{16})$",
+            "pattern": "^(?:anomaly\\-robust\\-distance|anomaly\\-iforest|anomaly_demo\\-robust\\-distance|anomaly_demo\\-iforest|fraud\\-amount\\-rule|fraud\\-logreg\\-weighted|fraud\\-hgb\\-weighted|fraud\\-xgboost|fraud\\-lightgbm|fraud_demo\\-amount\\-rule|fraud_demo\\-logreg\\-weighted|fraud_demo\\-hgb\\-weighted|fraud_demo\\-xgboost|fraud_demo\\-lightgbm|forecast\\-seasonal\\-naive|forecast\\-hgb\\-lag|forecast\\-xgboost|forecast\\-lightgbm|forecast_demo\\-seasonal\\-naive|forecast_demo\\-hgb\\-lag|forecast_demo\\-xgboost|forecast_demo\\-lightgbm|recommendation\\-popularity|recommendation\\-item\\-cosine|recommendation\\-svd\\-32|recommendation_demo\\-popularity|recommendation_demo\\-item\\-cosine|recommendation_demo\\-svd\\-32|vision\\-linear\\-pixels|vision\\-small\\-cnn|vision\\-mobilenetv3\\-transfer|vision_demo\\-linear\\-pixels|vision_demo\\-small\\-cnn|vision_demo\\-mobilenetv3\\-transfer|nlp\\-tfidf\\-logreg|nlp\\-minilm\\-logreg|nlp_demo\\-tfidf\\-logreg|nlp_demo\\-minilm\\-logreg|text-sha256:[0-9a-f]{16})$",
             "title": "Model Name",
             "type": "string"
           },
@@ -12699,7 +12699,7 @@
             "anyOf": [
               {
                 "maxLength": 100,
-                "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9a-f]{32}|(?:anomaly|fraud|forecast|recommendation|vision|nlp)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4}|dvc-(?:(?:anomaly|fraud|forecast|recommendation|vision|nlp)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4})|job-[0-9a-f]{16}|true|false|[1-9][0-9]{0,8}|anomaly|fraud|forecast|recommendation|vision|nlp|baseline|cnn|hgb|iforest|item-cosine|lightgbm|logreg|minilm|mobilenet|svd-32|tfidf|xgboost|approved|derived_on_dev_from_the_proposed_review_cap|ok|pending|proposal_pending_business_owner|synthetic_assumption_pending_business_owner|unknown|none|cluster_bootstrap|paired_bootstrap|block_bootstrap|baseline|trial|final|spec_unclear|data_violation|implementation_bug|dependency_environment|compute_resource|device_error|no_statistical_improvement|policy_denied|timeout|cancelled|infrastructure_transient|lost|better|worse|no_detectable_difference|inconclusive|complete|fail|pruned|binary|multiclass|regression|time|group|stratified|random)$",
+                "pattern": "^(?:sha256:[0-9a-f]{64}|text-sha256:[0-9a-f]{16}|[0-9a-f]{32}|(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4}|dvc-(?:(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-(?:item\\-cosine|mobilenet|baseline|lightgbm|iforest|xgboost|logreg|minilm|svd\\-32|tfidf|cnn|hgb)-[0-9a-f]{20}|quick-[0-9]{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(?:baseline-(?:dummy|linear)|final|(?:(?:hgb|lightgbm|logistic|ridge|xgboost|[a-z][a-z0-9]{0,15}(?:_[a-z0-9]{1,15}){1,3}))-trial-[0-9]{3,5})|trial-toy-[0-9]{1,4})|job-[0-9a-f]{16}|true|false|[1-9][0-9]{0,8}|anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|baseline|cnn|hgb|iforest|item-cosine|lightgbm|logreg|minilm|mobilenet|svd-32|tfidf|xgboost|approved|derived_on_dev_from_the_proposed_review_cap|ok|pending|proposal_pending_business_owner|synthetic_assumption_pending_business_owner|unknown|none|cluster_bootstrap|paired_bootstrap|block_bootstrap|baseline|trial|final|spec_unclear|data_violation|implementation_bug|dependency_environment|compute_resource|device_error|no_statistical_improvement|policy_denied|timeout|cancelled|infrastructure_transient|lost|better|worse|no_detectable_difference|inconclusive|complete|fail|pruned|binary|multiclass|regression|time|group|stratified|random)$",
                 "type": "string"
               },
               {
@@ -12871,7 +12871,7 @@
           "workflow_id": {
             "anyOf": [
               {
-                "pattern": "^(?:pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}|text-sha256:[0-9a-f]{16})$",
+                "pattern": "^(?:pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}|text-sha256:[0-9a-f]{16})$",
                 "type": "string"
               },
               {
@@ -12899,7 +12899,7 @@
               {
                 "items": {
                   "maxLength": 96,
-                  "pattern": "^exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}$",
+                  "pattern": "^exploop-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)(?:-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)){0,7}-[0-9]{1,4}$",
                   "type": "string"
                 },
                 "type": "array"
@@ -12983,12 +12983,12 @@
             "anyOf": [
               {
                 "enum": [
-                  "anomaly",
-                  "fraud",
-                  "forecast",
-                  "recommendation",
-                  "vision",
-                  "nlp"
+                  "anomaly_demo",
+                  "fraud_demo",
+                  "forecast_demo",
+                  "recommendation_demo",
+                  "vision_demo",
+                  "nlp_demo"
                 ],
                 "type": "string"
               },
@@ -13113,7 +13113,7 @@
           "temporal_ui": {
             "anyOf": [
               {
-                "pattern": "^http://127\\.0\\.0\\.1:[0-9]{2,5}/namespaces/default/workflows/pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
+                "pattern": "^http://127\\.0\\.0\\.1:[0-9]{2,5}/namespaces/default/workflows/pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
                 "type": "string"
               },
               {
@@ -13126,7 +13126,7 @@
             "$ref": "#/components/schemas/Measure"
           },
           "workflow_id": {
-            "pattern": "^(?:pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}|text-sha256:[0-9a-f]{16})$",
+            "pattern": "^(?:pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}|text-sha256:[0-9a-f]{16})$",
             "title": "Workflow Id",
             "type": "string"
           }
@@ -13162,12 +13162,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -13295,12 +13295,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -13444,12 +13444,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -13593,12 +13593,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -13701,12 +13701,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -13775,12 +13775,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -13881,12 +13881,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -13955,12 +13955,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -14038,12 +14038,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -14171,12 +14171,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -14417,12 +14417,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -14566,12 +14566,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -14699,12 +14699,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -14848,12 +14848,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -14951,12 +14951,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -15143,12 +15143,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -15276,12 +15276,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -15409,12 +15409,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -15660,12 +15660,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -15867,12 +15867,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -16000,12 +16000,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -16133,12 +16133,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -16266,12 +16266,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -16399,12 +16399,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -16532,12 +16532,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -16724,12 +16724,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -16873,12 +16873,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -17022,12 +17022,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -17105,12 +17105,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -17242,12 +17242,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -17450,12 +17450,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -17533,12 +17533,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -17557,7 +17557,7 @@
               "anyOf": [
                 {
                   "maxLength": 80,
-                  "pattern": "^pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
+                  "pattern": "^pipeline-(?:anomaly|fraud|forecast|recommendation|vision|nlp|anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo)-[0-9]{10}-[0-9]{10}-[0-9]{9}$",
                   "type": "string"
                 },
                 {
@@ -17684,12 +17684,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -17876,12 +17876,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -18009,12 +18009,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -18142,12 +18142,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -18275,12 +18275,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -18467,12 +18467,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -18600,12 +18600,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -18749,12 +18749,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -18941,12 +18941,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -19074,12 +19074,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -19283,12 +19283,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -19432,12 +19432,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -19515,12 +19515,12 @@
               "anyOf": [
                 {
                   "enum": [
-                    "anomaly",
-                    "fraud",
-                    "forecast",
-                    "recommendation",
-                    "vision",
-                    "nlp"
+                    "anomaly_demo",
+                    "fraud_demo",
+                    "forecast_demo",
+                    "recommendation_demo",
+                    "vision_demo",
+                    "nlp_demo"
                   ],
                   "type": "string"
                 },
@@ -19539,7 +19539,7 @@
               "anyOf": [
                 {
                   "maxLength": 96,
-                  "pattern": "^exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}$",
+                  "pattern": "^exploop-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)(?:-(?:anomaly_demo|fraud_demo|forecast_demo|recommendation_demo|vision_demo|nlp_demo|[a-z0-9]+)){0,7}-[0-9]{1,4}$",
                   "type": "string"
                 },
                 {

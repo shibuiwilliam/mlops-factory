@@ -1,4 +1,4 @@
-import { CASE_NAMES } from "../components/CaseList";
+import { NAME_PATTERN, RECORD_CASE_NAMES } from "../components/CaseList";
 
 /**
  * The addresses outside the console that it may link to, and the one rule for them (Y41, ADR-0085 decision 3):
@@ -68,7 +68,7 @@ export type MlflowTarget =
 
 const EXPERIMENT_ID = /^[0-9]{1,19}$/;
 const RUN_ID = /^[0-9a-f]{32}$/;
-const MODEL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+){0,7}$/;
+const MODEL_NAME = new RegExp(`^${NAME_PATTERN}$`);
 const MAX_VERSION = 1_000_000_000;
 
 const joined = (...segments: readonly string[]): string => `/${segments.join("/")}`;
@@ -122,7 +122,7 @@ export function pathAddress(base: unknown, path: string): string | null {
 export type TemporalTarget = { readonly workflow: string; readonly run?: string | null | undefined };
 
 /** The workflow ids the factory makes: a pipeline's (`pipeline-<case>-<10>-<10>-<9>`, also a tuning trial's) and an asynchronous inference job's (`inference-ij-<10>-<10>-<9>`). */
-const WORKFLOW_ID = new RegExp(`^(?:pipeline-(?:${CASE_NAMES.join("|")})|inference-ij)-[0-9]{10}-[0-9]{10}-[0-9]{9}$`);
+const WORKFLOW_ID = new RegExp(`^(?:pipeline-(?:${RECORD_CASE_NAMES.join("|")})|inference-ij)-[0-9]{10}-[0-9]{10}-[0-9]{9}$`);
 /** A Temporal run id: a lower-case UUID. */
 const TEMPORAL_RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

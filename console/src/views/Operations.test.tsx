@@ -10,7 +10,7 @@ import { CATALOG_OF, placeholdersOf } from "../i18n/translate";
 import { killSwitch, readRoutes, rowsPage, type Routes } from "../testFixtures";
 
 const JOB = "job-0123456789abcdef";
-const WORKFLOW = "pipeline-anomaly-0123456789-0123456789-012345678";
+const WORKFLOW = "pipeline-anomaly_demo-0123456789-0123456789-012345678";
 const ITEM = `ri-${"0".repeat(24)}`;
 
 const action = (over: Record<string, unknown> = {}) => ({
@@ -898,31 +898,31 @@ describe("Operations in both languages (Y29)", () => {
   });
 
   it.each(["en", "ja"] as const)("%s: a Project says what an operation is not limited by", async (language) => {
-    const { container } = render(language, {}, ME, "/operations?project=fraud");
+    const { container } = render(language, {}, ME, "/operations?project=fraud_demo");
     await ready(container);
     const notes = Array.from(container.querySelectorAll("[data-scope-reach='true']")).map((n) => n.textContent);
     const expected = [
-      message(language, "views.operations.kill.scope", { project: "fraud" }),
-      message(language, "views.operations.cancel.scope", { project: "fraud" }),
-      message(language, "views.operations.review.scope", { project: "fraud" }),
+      message(language, "views.operations.kill.scope", { project: "fraud_demo" }),
+      message(language, "views.operations.cancel.scope", { project: "fraud_demo" }),
+      message(language, "views.operations.review.scope", { project: "fraud_demo" }),
     ];
     for (const sentence of expected) expect(notes.filter((n) => n.includes(sentence))).toHaveLength(1);
   });
 
   it.each(["en", "ja"] as const)("%s: the confirmation of Stop and of Cancel a job say they are not limited to the Project", async (language) => {
-    const { container } = render(language, {}, ME, "/operations?project=fraud");
+    const { container } = render(language, {}, ME, "/operations?project=fraud_demo");
     await ready(container);
     const stop = panelById(container, "ops-stop");
     fireEvent.change(field(stop, "reason"), { target: { value: "maintenance window" } });
     fireEvent.click(reviewButton(stop));
     const stopImpact = stop.querySelector("[data-impact]") as HTMLElement;
-    expect(stopImpact.textContent).toContain(message(language, "views.operations.stop.scope", { project: "fraud" }));
+    expect(stopImpact.textContent).toContain(message(language, "views.operations.stop.scope", { project: "fraud_demo" }));
     expect(stopImpact.textContent).toContain(message(language, "views.operations.stop.impact"));
     const job = panelById(container, "ops-cancel-job");
     fireEvent.change(field(job, "job_id"), { target: { value: JOB } });
     fireEvent.change(field(job, "reason"), { target: { value: "maintenance window" } });
     fireEvent.click(reviewButton(job));
-    expect(job.querySelector("[data-impact]")?.textContent).toContain(message(language, "views.operations.cancel_job.scope", { project: "fraud" }));
+    expect(job.querySelector("[data-impact]")?.textContent).toContain(message(language, "views.operations.cancel_job.scope", { project: "fraud_demo" }));
   });
 
   it.each(["en", "ja"] as const)("%s: the permit note keeps the command and the review screen address as typed", async (language) => {

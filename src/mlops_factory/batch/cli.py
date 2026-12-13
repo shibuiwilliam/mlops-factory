@@ -1,11 +1,11 @@
 """`factory batch ...` commands (S03). `cli/main.py` mounts them: `app.add_typer(batch_app, name="batch")`.
 
-    factory batch run --case anomaly --candidate sha256:<64 hex> --input <parquet> \
+    factory batch run --case anomaly_demo --candidate sha256:<64 hex> --input <parquet> \
         [--release-id <id>] [--chunk-rows 1000]
     factory batch status <job_key>
     factory batch cancel <job_key>
     factory batch purge-inputs [--older-than DAYS] [--dry-run]
-    factory batch submit --case anomaly --candidate sha256:<64 hex> --input <parquet> \
+    factory batch submit --case anomaly_demo --candidate sha256:<64 hex> --input <parquet> \
         [--release-id <id>] [--chunk-rows 1000] [--profile lite] [--wait]
 
 Also runnable as `python -m mlops_factory.batch.cli ...` (the crash scenarios start it this way).
@@ -36,6 +36,7 @@ from typing import Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 EXIT_OK, EXIT_FAIL, EXIT_BOUNDARY, EXIT_TOLERANCE, EXIT_CANCELLED = 0, 1, 3, 4, 5
@@ -70,7 +71,9 @@ def _rel(paths: FactoryPaths, p: Path | None) -> str | None:
 
 @batch_app.command("run")
 def run_cmd(
-    case: Annotated[str, typer.Option("--case", "-c", help="case id")],
+    case: Annotated[
+        str, typer.Option("--case", "-c", help="case id (<case>_demo)", callback=case_callback())
+    ],
     candidate: Annotated[str, typer.Option("--candidate", help="frozen candidate digest sha256:<64 hex>")],
     input_path: Annotated[Path, typer.Option("--input", help="Parquet with row_id + input columns")],
     release_id: Annotated[
@@ -165,7 +168,9 @@ def cancel_cmd(job_key: Annotated[str, typer.Argument(help="bj-<64 hex>")]) -> N
 
 @batch_app.command("submit")
 def submit_cmd(
-    case: Annotated[str, typer.Option("--case", "-c", help="case id")],
+    case: Annotated[
+        str, typer.Option("--case", "-c", help="case id (<case>_demo)", callback=case_callback())
+    ],
     candidate: Annotated[str, typer.Option("--candidate", help="frozen candidate digest sha256:<64 hex>")],
     input_path: Annotated[Path, typer.Option("--input", help="Parquet with row_id + input columns")],
     release_id: Annotated[

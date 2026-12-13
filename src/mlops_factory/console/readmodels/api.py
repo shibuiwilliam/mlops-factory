@@ -80,6 +80,7 @@ from .scope import (
     select,
     sql_where,
 )
+from .vocab import case_word
 
 FAMILY_OF = {
     "requests": "ledger",
@@ -505,13 +506,18 @@ def overview(rm: ReadModels, q: ScopeQuery | None = None) -> OverviewResponse:
             )
         ]
     else:
+        # a request written before the rename names its case by the old name: one case, one row per state
+        counted: dict[tuple[str, str], int] = {}
+        for r in req_rows:
+            key = (case_word(r["case_id"]) or str(r["case_id"]), str(r["state"]))
+            counted[key] = counted.get(key, 0) + int(r["n"])
         requests = [
             _own(
                 "requests",
-                {"case": r["case_id"], "state": r["state"]},
-                [measured_value("requests", int(r["n"]), "count", [rq], src, n=int(r["n"]))],
+                {"case": case, "state": state},
+                [measured_value("requests", n, "count", [rq], src, n=n)],
             )
-            for r in req_rows
+            for (case, state), n in sorted(counted.items())
         ]
     running: list[Row] | None = None
     if run_rows is not None:

@@ -58,7 +58,7 @@ describe("DataReports", () => {
     expect(row.querySelector("[data-file-state='operator_area']")?.textContent).toBe("operator area: not shown");
     expect(line(row, "operator-files").textContent).toBe("files in the operator area 1");
     // no manifest or digest is a link to a screen that does not exist; the case is a link
-    expect(row.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly");
+    expect(row.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly_demo");
   });
 
   it("tells a count that is not recorded, one that is invalid and a recorded 0 apart", async () => {
@@ -164,8 +164,8 @@ describe("DataReports", () => {
   it("shows the cards of the fixed places, a card with no file as not generated, and the headings only", async () => {
     open();
     await ready();
-    const model = one("table[data-cards] tr[data-card='model_card'][data-card-case='anomaly']");
-    expect(model.textContent).toContain("docs/dev/report/cards/anomaly/model-card.md");
+    const model = one("table[data-cards] tr[data-card='model_card'][data-card-case='anomaly_demo']");
+    expect(model.textContent).toContain("docs/dev/report/cards/anomaly_demo/model-card.md");
     expect([...model.querySelectorAll("[data-section]")].map((s) => s.textContent)).toEqual(["Identity", "Data", "Data limits"]);
     expect(model.querySelector("a[data-resource-kind='candidate']")?.getAttribute("href")).toBe(`/models/${DIGEST_A}`);
     expect(model.querySelector(`[data-digest='${DIGEST_B}']`)).not.toBeNull();
@@ -173,7 +173,7 @@ describe("DataReports", () => {
     expect(split.textContent).toContain("a Data Card names no model");
     expect(split.textContent).toContain("no candidate line in the form the generators write");
     expect(split.querySelector("[data-other-headings]")?.textContent).toBe("Other headings (not shown): 2");
-    const gone = one("table[data-cards] tr[data-card-case='fraud']");
+    const gone = one("table[data-cards] tr[data-card-case='fraud_demo']");
     expect(gone.getAttribute("data-card-state")).toBe("not_generated");
     expect(gone.textContent).toContain("not generated");
     expect([...gone.querySelectorAll("td .none")].map((n) => n.textContent)).toEqual(["no file", "no file", "no file", "no file", "no file"]);
@@ -183,34 +183,34 @@ describe("DataReports", () => {
   it("a candidate is a link only when its document verifies, and an unreadable one is not said to be absent", async () => {
     const slots = [
       cardItem({ candidate_state: "unreadable" }),
-      cardItem({ case: "fraud", candidate_state: "not_found", candidate: DIGEST_B }),
-      cardItem({ case: "vision", candidate_line: "several", candidate: null, candidate_state: null }),
-      cardItem({ case: "nlp", card_state: "refused", problem: "linked_file", title_state: null, section_ids: null, candidate_line: null, candidate: null, file_digest: null, size_bytes: null, model_id: null }),
-      cardItem({ case: "forecast", card_state: "unreadable", problem: "unreadable", title_state: null, section_ids: null, candidate_line: null, candidate: null, file_digest: null, size_bytes: null, model_id: null }),
-      cardItem({ case: "recommendation", title_state: "not_utf8", section_ids: null, other_heading_count: null, candidate_line: null, candidate: null, model_id: null }),
+      cardItem({ case: "fraud_demo", candidate_state: "not_found", candidate: DIGEST_B }),
+      cardItem({ case: "vision_demo", candidate_line: "several", candidate: null, candidate_state: null }),
+      cardItem({ case: "nlp_demo", card_state: "refused", problem: "linked_file", title_state: null, section_ids: null, candidate_line: null, candidate: null, file_digest: null, size_bytes: null, model_id: null }),
+      cardItem({ case: "forecast_demo", card_state: "unreadable", problem: "unreadable", title_state: null, section_ids: null, candidate_line: null, candidate: null, file_digest: null, size_bytes: null, model_id: null }),
+      cardItem({ case: "recommendation_demo", title_state: "not_utf8", section_ids: null, other_heading_count: null, candidate_line: null, candidate: null, model_id: null }),
     ];
     open({ "GET /api/data/cards": () => json(200, dataCards({ slots, local_cards: [] })) });
     await ready();
     const row = (name: string) => one(`table[data-cards] tr[data-card-case='${name}']`);
-    expect(row("anomaly").querySelector("a[data-resource-kind='candidate']")).toBeNull();
-    expect(row("anomaly").textContent).toContain("its document cannot be read");
-    expect(row("anomaly").textContent).not.toContain("no document of it was found");
-    expect(row("fraud").querySelector("a[data-resource-kind='candidate']")).toBeNull();
-    expect(row("fraud").textContent).toContain("no document of it was found");
-    expect(row("vision").textContent).toContain("several candidate lines: none is shown");
-    expect(row("nlp").textContent).toContain("refused: the file has a second name (a hard link)");
-    expect(row("nlp").textContent).not.toContain("not generated");
-    expect(row("forecast").textContent).toContain("cannot be read");
-    expect(row("forecast").textContent).not.toMatch(/not generated|no file/);
-    expect(row("recommendation").textContent).toContain("not readable as UTF-8 text");
-    expect(row("recommendation").textContent).not.toContain("no recognised heading");
-    expect(row("recommendation").textContent).not.toContain("no candidate line");
+    expect(row("anomaly_demo").querySelector("a[data-resource-kind='candidate']")).toBeNull();
+    expect(row("anomaly_demo").textContent).toContain("its document cannot be read");
+    expect(row("anomaly_demo").textContent).not.toContain("no document of it was found");
+    expect(row("fraud_demo").querySelector("a[data-resource-kind='candidate']")).toBeNull();
+    expect(row("fraud_demo").textContent).toContain("no document of it was found");
+    expect(row("vision_demo").textContent).toContain("several candidate lines: none is shown");
+    expect(row("nlp_demo").textContent).toContain("refused: the file has a second name (a hard link)");
+    expect(row("nlp_demo").textContent).not.toContain("not generated");
+    expect(row("forecast_demo").textContent).toContain("cannot be read");
+    expect(row("forecast_demo").textContent).not.toMatch(/not generated|no file/);
+    expect(row("recommendation_demo").textContent).toContain("not readable as UTF-8 text");
+    expect(row("recommendation_demo").textContent).not.toContain("no recognised heading");
+    expect(row("recommendation_demo").textContent).not.toContain("no candidate line");
   });
 
   it("a change time of a file that the console does not show is not shown, never said to be not recorded", async () => {
     open({ "GET /api/data/cards": () => json(200, dataCards({ slots: [cardItem({ modified_at: null })] })) });
     await ready();
-    expect(line(one("table[data-cards] tr[data-card-case='anomaly']"), "modified").textContent).toBe("file changed not shown");
+    expect(line(one("table[data-cards] tr[data-card-case='anomaly_demo']"), "modified").textContent).toBe("file changed not shown");
   });
 
   it("says when the candidate of a local card differs from the one in its file name", async () => {
@@ -220,22 +220,22 @@ describe("DataReports", () => {
   });
 
   it("an empty local list is said to be empty only when every directory could be looked at", async () => {
-    const stores = [localCardStore("anomaly", { store: "unreadable", problem: "unreadable", card_count: null, not_listed: null, unrecognised_count: null }), localCardStore("fraud", { card_count: 0 })];
+    const stores = [localCardStore("anomaly_demo", { store: "unreadable", problem: "unreadable", card_count: null, not_listed: null, unrecognised_count: null }), localCardStore("fraud_demo", { card_count: 0 })];
     open({ "GET /api/data/cards": () => json(200, dataCards({ local_stores: stores, local_cards: [] })) });
     await ready();
     expect(one("[data-panel='data-cards'] [data-empty-unknown]")).not.toBeNull();
     expect(one("[data-panel='data-cards'] [data-empty]")).toBeNull();
-    const bad = one("tr[data-card-store='anomaly']");
+    const bad = one("tr[data-card-store='anomaly_demo']");
     expect(bad.textContent).toContain("cannot be read: it cannot be read");
     expect(bad.querySelectorAll(".none")).toHaveLength(3);
     expect(bad.textContent).not.toMatch(/\b0\b/);
-    expect(one("tr[data-card-store='fraud']").textContent).toMatch(/listed000/);
+    expect(one("tr[data-card-store='fraud_demo']").textContent).toMatch(/listed000/);
   });
 
   it("a card directory that does not exist is said to be none, not 0 and not withheld", async () => {
     open();
     await ready();
-    const missing = one("tr[data-card-store='fraud']");
+    const missing = one("tr[data-card-store='fraud_demo']");
     expect([...missing.querySelectorAll("td .none")].map((n) => n.textContent)).toEqual(["no directory", "no directory", "no directory"]);
     expect(missing.textContent).not.toMatch(/\b0\b|not shown/);
   });
@@ -251,7 +251,7 @@ describe("DataReports", () => {
     ];
     open({ "GET /api/data/runs": () => json(200, caseRuns([caseRun({ steps, run_state: "unknown", done_count: null })])) });
     await ready();
-    const row = one("table[data-case-runs='case_run'] tr[data-run-case='anomaly']");
+    const row = one("table[data-case-runs='case_run'] tr[data-run-case='anomaly_demo']");
     const cell = (step: string) => row.querySelector(`td[data-step='${step}']`) as HTMLElement;
     expect(line(cell("setup"), "exit-code").textContent).toBe("exit code 0");
     expect(line(cell("setup"), "duration").querySelector(".num")?.textContent).toBe("12.346");
@@ -271,7 +271,7 @@ describe("DataReports", () => {
   it("shows a case with no record as not run, with no profile", async () => {
     open();
     await ready();
-    const row = one("table[data-case-runs='offline_replay'] tr[data-run-case='fraud']");
+    const row = one("table[data-case-runs='offline_replay'] tr[data-run-case='fraud_demo']");
     expect(row.getAttribute("data-run-profile")).toBe("none");
     expect(row.querySelector("[data-profile-basis='none']")?.textContent).toBe("no record of this case for this kind of run");
     expect(row.querySelector("[data-done]")?.textContent).toBe("0 of 2");
@@ -323,17 +323,17 @@ describe("DataReports", () => {
   it("says of each profile cell what was read: a record, none, only unlisted ones, or nothing that can be told", async () => {
     const empty = [caseStep("smoke", { step_state: "unknown", attempt_count: null }), caseStep("demo", { step_state: "unknown", attempt_count: null })];
     const rows = [
-      caseRun({ run_kind: "offline_replay", case: "anomaly", profile: null, profile_basis: "none", run_state: "not_run", done_count: 0, step_total: 2, steps: [caseStep("smoke"), caseStep("demo")] }),
-      caseRun({ run_kind: "offline_replay", case: "fraud", profile: null, profile_basis: "only_unlisted", run_state: "unknown", done_count: null, step_total: 2, steps: empty }),
-      caseRun({ run_kind: "offline_replay", case: "nlp", profile: "standard", profile_basis: "not_established", run_state: "unknown", done_count: null, step_total: 2, steps: empty }),
+      caseRun({ run_kind: "offline_replay", case: "anomaly_demo", profile: null, profile_basis: "none", run_state: "not_run", done_count: 0, step_total: 2, steps: [caseStep("smoke"), caseStep("demo")] }),
+      caseRun({ run_kind: "offline_replay", case: "fraud_demo", profile: null, profile_basis: "only_unlisted", run_state: "unknown", done_count: null, step_total: 2, steps: empty }),
+      caseRun({ run_kind: "offline_replay", case: "nlp_demo", profile: "standard", profile_basis: "not_established", run_state: "unknown", done_count: null, step_total: 2, steps: empty }),
     ];
     open({ "GET /api/data/runs": () => json(200, caseRuns(rows, { complete: false })) });
     await screen.findByRole("table", { name: "Recorded steps of the offline replays" });
     const row = (name: string) => one(`table[data-case-runs='offline_replay'] tr[data-run-case='${name}']`);
-    expect(row("anomaly").querySelector("[data-profile-basis]")?.textContent).toBe("no record of this case for this kind of run");
-    expect(row("fraud").querySelector("[data-profile-basis]")?.textContent).toBe("the records of this case name only profiles or steps that are not listed");
-    expect(row("nlp").querySelector("[data-profile-basis]")?.textContent).toBe("standard: no record of it was read; one may exist");
-    expect(row("nlp").textContent).not.toMatch(/no record of this case|not run/);
+    expect(row("anomaly_demo").querySelector("[data-profile-basis]")?.textContent).toBe("no record of this case for this kind of run");
+    expect(row("fraud_demo").querySelector("[data-profile-basis]")?.textContent).toBe("the records of this case name only profiles or steps that are not listed");
+    expect(row("nlp_demo").querySelector("[data-profile-basis]")?.textContent).toBe("standard: no record of it was read; one may exist");
+    expect(row("nlp_demo").textContent).not.toMatch(/no record of this case|not run/);
   });
 
   it.each([
@@ -395,16 +395,16 @@ describe("DataReports", () => {
   });
 
   it("is global: a selected Project is echoed and the screen says it does not filter", async () => {
-    const global = (body: object) => () => json(200, fx.withScope(body, { applied: "global", project: "anomaly" }));
+    const global = (body: object) => () => json(200, fx.withScope(body, { applied: "global", project: "anomaly_demo" }));
     const calls = open(
       { "GET /api/data/manifests": global(dataManifests()), "GET /api/data/cards": global(dataCards()), "GET /api/data/runs": global(caseRuns()) },
-      "/data?project=anomaly",
+      "/data?project=anomaly_demo",
     );
     await ready();
     const urls = calls.map((c) => c.url);
-    expect(urls).toContain("/api/data/manifests?limit=50&offset=0&project=anomaly");
-    expect(urls).toContain("/api/data/cards?project=anomaly");
-    expect(urls).toContain("/api/data/runs?project=anomaly");
+    expect(urls).toContain("/api/data/manifests?limit=50&offset=0&project=anomaly_demo");
+    expect(urls).toContain("/api/data/cards?project=anomaly_demo");
+    expect(urls).toContain("/api/data/runs?project=anomaly_demo");
     expect(view().querySelectorAll("[data-scope='global']").length).toBeGreaterThanOrEqual(3);
   });
 
@@ -435,22 +435,22 @@ const noContent = { title_state: null, section_ids: null, candidate_line: null, 
 const manyCards = dataCards({
   slots: [
     cardItem({ section_ids: [...allSections], other_heading_count: 1 }),
-    cardItem({ case: "fraud", title_state: "other", candidate_state: "digest_mismatch", model_id: null, modified_at: null }),
-    cardItem({ case: "forecast", card_kind: "data_card", place: "split_card", model_id: null, section_ids: [], candidate_state: "unreadable" }),
-    cardItem({ case: "vision", candidate_state: "not_found" }),
-    cardItem({ case: "nlp", candidate_state: "not_read" }),
-    cardItem({ case: "recommendation", candidate_line: "several", candidate: null, candidate_state: null }),
-    cardItem({ case: "anomaly", card_kind: "data_card", model_id: null, candidate_line: "none", candidate: null, candidate_state: null }),
-    cardItem({ case: "fraud", card_kind: "data_card", title_state: "not_utf8", section_ids: null, candidate_line: null, candidate: null, model_id: null }),
-    missingCard({ case: "forecast", card_kind: "data_card" }),
-    cardItem({ case: "vision", card_kind: "data_card", card_state: "unreadable", problem: "unreadable", ...noContent }),
-    ...(["symlink_in_path", "not_a_directory", "not_a_file", "linked_file", "too_large"] as const).map((problem) => cardItem({ case: "nlp", card_kind: "data_card", card_state: "refused", problem, ...noContent })),
+    cardItem({ case: "fraud_demo", title_state: "other", candidate_state: "digest_mismatch", model_id: null, modified_at: null }),
+    cardItem({ case: "forecast_demo", card_kind: "data_card", place: "split_card", model_id: null, section_ids: [], candidate_state: "unreadable" }),
+    cardItem({ case: "vision_demo", candidate_state: "not_found" }),
+    cardItem({ case: "nlp_demo", candidate_state: "not_read" }),
+    cardItem({ case: "recommendation_demo", candidate_line: "several", candidate: null, candidate_state: null }),
+    cardItem({ case: "anomaly_demo", card_kind: "data_card", model_id: null, candidate_line: "none", candidate: null, candidate_state: null }),
+    cardItem({ case: "fraud_demo", card_kind: "data_card", title_state: "not_utf8", section_ids: null, candidate_line: null, candidate: null, model_id: null }),
+    missingCard({ case: "forecast_demo", card_kind: "data_card" }),
+    cardItem({ case: "vision_demo", card_kind: "data_card", card_state: "unreadable", problem: "unreadable", ...noContent }),
+    ...(["symlink_in_path", "not_a_directory", "not_a_file", "linked_file", "too_large"] as const).map((problem) => cardItem({ case: "nlp_demo", card_kind: "data_card", card_state: "refused", problem, ...noContent })),
   ],
   local_stores: [
-    localCardStore("anomaly", { not_listed: 2, unrecognised_count: 1 }),
-    localCardStore("fraud", { store: "missing", card_count: null, not_listed: null, unrecognised_count: null }),
-    localCardStore("forecast", { store: "refused", problem: "symlink_in_path", card_count: null, not_listed: null, unrecognised_count: null }),
-    localCardStore("nlp", { store: "unreadable", problem: "unreadable", card_count: null, not_listed: null, unrecognised_count: null }),
+    localCardStore("anomaly_demo", { not_listed: 2, unrecognised_count: 1 }),
+    localCardStore("fraud_demo", { store: "missing", card_count: null, not_listed: null, unrecognised_count: null }),
+    localCardStore("forecast_demo", { store: "refused", problem: "symlink_in_path", card_count: null, not_listed: null, unrecognised_count: null }),
+    localCardStore("nlp_demo", { store: "unreadable", problem: "unreadable", card_count: null, not_listed: null, unrecognised_count: null }),
   ],
   local_cards: [cardItem({ place: "local_card", name_digest_prefix: "b".repeat(16), name_matches_candidate: false })],
 });
@@ -460,10 +460,10 @@ const everyStep = caseRuns(
       doneStep("setup"), caseStep("doctor", { step_state: "unfinished", attempt_count: null }), caseStep("fetch", { step_state: "waiting_human", attempt_count: 1, invalid_fields: ["updated_at"] }),
       caseStep("check", { step_state: "approved_not_rerun", attempt_count: 1 }), caseStep("demo", { step_state: "interrupted", attempt_count: 1 }), caseStep("acceptance", { step_state: "unknown" }),
     ] }),
-    caseRun({ case: "fraud", run_state: "partial" }),
-    caseRun({ case: "forecast", profile: null, profile_basis: "none", run_state: "not_run", done_count: 0 }),
-    caseRun({ case: "vision", profile: null, profile_basis: "only_unlisted", run_state: "unknown", done_count: null }),
-    caseRun({ case: "nlp", profile: "standard", profile_basis: "not_established", run_state: "unknown", done_count: null }),
+    caseRun({ case: "fraud_demo", run_state: "partial" }),
+    caseRun({ case: "forecast_demo", profile: null, profile_basis: "none", run_state: "not_run", done_count: 0 }),
+    caseRun({ case: "vision_demo", profile: null, profile_basis: "only_unlisted", run_state: "unknown", done_count: null }),
+    caseRun({ case: "nlp_demo", profile: "standard", profile_basis: "not_established", run_state: "unknown", done_count: null }),
     caseRun({ run_kind: "offline_replay", run_state: "all_done", done_count: 2, step_total: 2, steps: [doneStep("smoke"), doneStep("demo")] }),
   ],
   { truncated: true, complete: false },
@@ -556,7 +556,7 @@ const states: readonly ScreenState[] = [
     routes: {
       ...readRoutes(),
       "GET /api/data/manifests": () => json(200, dataManifests([])),
-      "GET /api/data/cards": () => json(200, dataCards({ local_stores: [localCardStore("nlp", { store: "unreadable", problem: "unreadable", card_count: null, not_listed: null, unrecognised_count: null })], local_cards: [] })),
+      "GET /api/data/cards": () => json(200, dataCards({ local_stores: [localCardStore("nlp_demo", { store: "unreadable", problem: "unreadable", card_count: null, not_listed: null, unrecognised_count: null })], local_cards: [] })),
     },
     ready: ["[data-panel='data-manifests'] [data-empty]", "[data-empty-unknown]"],
     expected: ["views.dataReports.manifests.empty", "views.dataReports.cards.local_unknown"],

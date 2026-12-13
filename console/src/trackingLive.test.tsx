@@ -61,7 +61,7 @@ describe.skipIf(recorded === null)("the Tracking screens on the real backend's a
     const row = table.querySelector(`tr[data-experiment-id='${r.ids.quick_experiment}']`) as HTMLElement;
     expect(row.getAttribute("data-kind")).toBe("quick");
     for (const cell of row.querySelectorAll("td:nth-child(7), td:nth-child(8)")) expect(cell.textContent).toMatch(TIME);
-    expect(view().querySelector("[data-model='anomaly-iforest'] tr[data-version='1'] [data-alias='live']")).not.toBeNull();
+    expect(view().querySelector("[data-model='anomaly_demo-iforest'] tr[data-version='1'] [data-alias='live']")).not.toBeNull();
     expect(view().textContent).not.toMatch(RULING);
     fireEvent.click(row.querySelector("a[data-resource-kind='quick']") as HTMLElement);
     await screen.findByRole("table", { name: "The ten steps and their state" });

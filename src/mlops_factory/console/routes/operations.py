@@ -62,7 +62,7 @@ TargetRef = Annotated[
     Field(
         pattern=(
             r"^(job-[0-9a-f]{16}|ri-[0-9a-f]{24}|kill-switch"
-            r"|pipeline-[a-z]+-[0-9]{10}-[0-9]{10}-[0-9]{9})$"
+            r"|pipeline-[a-z]+(?:_demo)?-[0-9]{10}-[0-9]{10}-[0-9]{9})$"
         )
     ),
 ]

@@ -49,7 +49,7 @@ export const PATTERNS = {
   requestId: /^[a-z0-9][a-z0-9._:-]{7,127}$/,
   jobId: /^job-[0-9a-f]{16}$/,
   itemId: /^ri-[0-9a-f]{24}$/,
-  workflowId: /^pipeline-[a-z]+-[0-9]{10}-[0-9]{10}-[0-9]{9}$/,
+  workflowId: /^pipeline-[a-z]+(?:_demo)?-[0-9]{10}-[0-9]{10}-[0-9]{9}$/,
 } as const;
 export const MAX_REASON_CHARS = 200;
 export const MIN_REASON_CHARS = 3;

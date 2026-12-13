@@ -345,13 +345,13 @@ def test_every_screen_the_browser_rendered_shows_rounded_numbers_and_formatted_t
 def test_the_project_selection_changes_what_the_screens_show_and_says_when_it_cannot(visit: Visit) -> None:
     assert visit.run.problems(SPECS) == []
     by_route = {p["route"]: p for p in (json.loads(t) for t in e2e.read_dumps(visit.run.out_dir).values())}
-    anomaly, fraud = by_route["/models?project=anomaly"], by_route["/models?project=fraud"]
+    anomaly, fraud = by_route["/models?project=anomaly_demo"], by_route["/models?project=fraud_demo"]
     assert anomaly["html"].count("data-integrity=") >= 3, "the fixture's candidates are anomaly's"
     assert fraud["html"].count("data-integrity=") == 0, "a Project with no candidate shows none"
     for digest in visit.project.candidates:  # (a digest is shortened in the text and whole in the element)
         assert digest in anomaly["html"] and digest not in fraud["html"]
     # a screen that is not about one Project says so, and does not look filtered
-    overview = by_route["/?project=fraud"]
+    overview = by_route["/?project=fraud_demo"]
     assert "not filtered by Project" in overview["text"]
     assert "Operating actor\noperator" in overview["text"]
 

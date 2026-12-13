@@ -268,7 +268,7 @@ def _ops_body(op: str) -> Callable[[Stack], dict[str, Any]]:
             "cancel_workflow": {
                 "request_id": "y07-cwf-0001",
                 "reason": "the stage is stuck",
-                "workflow_id": "pipeline-anomaly-0000000001-0000000001-000000001",
+                "workflow_id": "pipeline-anomaly_demo-0000000001-0000000001-000000001",
             },
             "review_decide": {
                 "request_id": "y07-review-0001",
@@ -398,8 +398,8 @@ def detail_ids(stack: Stack) -> dict[str, tuple[str, str, str]]:
         "/api/releases/{release}": (stack.project.release_id, "rel-" + "0" * 64, "rel-1"),
         "/api/permits/{permit}": (stack.project.permits["fresh"], "permit-" + "0" * 16, "permit-xyz"),
         "/api/pipelines/{workflow}": (
-            "pipeline-anomaly-0000000007-0000000007-000000007",
-            "pipeline-anomaly-0000000099-0000000099-000000099",
+            "pipeline-anomaly_demo-0000000007-0000000007-000000007",
+            "pipeline-anomaly_demo-0000000099-0000000099-000000099",
             "pipeline-nowhere-1",
         ),
         "/api/experiments/{request}": ("req-y07-forecast", "req-nobody", "Not%20A%20Request"),
@@ -637,7 +637,7 @@ def test_every_detail_route_answers_by_shape_and_by_existence_and_echoes_nothing
                 route,
             )  # (a case name that is not a case is "not found" too)
             # nothing but the id is accepted: a query parameter (also a Project filter) is refused
-            for query in ("project=anomaly", "model=iforest", "case=anomaly_demo", "zzz=1"):
+            for query in ("project=anomaly_demo", "model=iforest", "case=anomaly_demo", "zzz=1"):
                 stray = get(f"{real}?{query}")
                 assert stray.status == 422 and stray.json()["error"] == "invalid_request", (who, route, query)
             for bad in (wrong, markup, long):

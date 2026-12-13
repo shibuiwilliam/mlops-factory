@@ -9,10 +9,10 @@ import { en } from "../i18n/messages/en";
  * Y35 re-check: an empty list of which it is not known that there is none (a candidate document that is not read, so
  * the Model's candidates may be incomplete, or a candidate list whose size is not measured) is never said to be "none".
  */
-const CUT = { applied: "partial", project: "anomaly", model: "iforest", unfiltered_sections: ["candidate_scan"] } as const;
+const CUT = { applied: "partial", project: "anomaly_demo", model: "iforest", unfiltered_sections: ["candidate_scan"] } as const;
 const unknown = (metric: string) => fx.notMeasured(metric, "unavailable");
 const message = (key: keyof typeof en): string => en[key];
-const AT = "?project=anomaly&model=iforest";
+const AT = "?project=anomaly_demo&model=iforest";
 
 function open(path: string, over: Parameters<typeof fx.readRoutes>[0]) {
   const { fetch } = scriptedFetch(fx.readRoutes(over));
@@ -30,7 +30,7 @@ describe("an empty list under an incomplete selection", () => {
         json(200, fx.withScope(fx.releases({ items: [], total: unknown("total"), routes: [], operations_active: [], operations_active_total: unknown("operations_active_total") }), CUT)),
       "GET /api/releases/operations": page,
       "GET /api/releases/permits": page,
-      "GET /api/releases/experiments": () => json(200, fx.withScope(fx.rowsPage([]), { applied: "partial", project: "anomaly", model: "iforest", unfiltered_sections: ["model"] })),
+      "GET /api/releases/experiments": () => json(200, fx.withScope(fx.rowsPage([]), { applied: "partial", project: "anomaly_demo", model: "iforest", unfiltered_sections: ["model"] })),
     });
     // routes, active operations, release records, operations, permits (the experiments rest on no candidate)
     await waitFor(() => {
@@ -68,7 +68,7 @@ describe("an empty list under an incomplete selection", () => {
       fx.row(`row-00000000009${String(n)}`, {
         section: "routes",
         family: "release",
-        dimensions: { case: "anomaly", role: "retained", release_id: `rel-${String(n).repeat(64)}`, candidate: fx.DIGEST_A, upstream: `http://127.0.0.1:810${String(n)}` },
+        dimensions: { case: "anomaly_demo", role: "retained", release_id: `rel-${String(n).repeat(64)}`, candidate: fx.DIGEST_A, upstream: `http://127.0.0.1:810${String(n)}` },
         values: [fx.notMeasured("route_generation", "not_applicable", "generation")],
       });
     for (const rows of [[retained(2)], [retained(1), retained(2)]]) {

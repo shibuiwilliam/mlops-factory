@@ -241,8 +241,8 @@ def test_visible_text_and_wire_of_both_languages_hold_no_raw_data_secret_token_o
     }
     assert set(ja) == set(en) and len(ja) == per_language
     digests = re.compile(r"sha256:[0-9a-f]{12}")
-    assert sorted(digests.findall(ja["/models?project=anomaly"]["text"])) == sorted(
-        digests.findall(en["/models?project=anomaly"]["text"])
+    assert sorted(digests.findall(ja["/models?project=anomaly_demo"]["text"])) == sorted(
+        digests.findall(en["/models?project=anomaly_demo"]["text"])
     ), "the shortened digests of the candidates are the same in both languages"
 
 

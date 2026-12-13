@@ -32,6 +32,7 @@ from .files import directory_state, record_refused, there
 from .ledger import LedgerReader, open_reader
 from .models import Measure
 from .scope import scope_of, select
+from .vocab import WORKFLOW_PATTERN, case_names, case_word
 from .wf_common import (
     as_int,
     as_number,
@@ -64,7 +65,7 @@ ENTITY = "pipeline_workflow"
 STAGE_OPERATION = "pipeline.stage"  # `orchestration.activities.OPERATION_NAME` (a test compares them)
 STAGE_ORDER: tuple[str, ...] = literal_words(StageName)
 MAX_EVENTS_PER_WORKFLOW = 400
-WORKFLOW_RX = re.compile(r"pipeline-(?:" + "|".join(CASES) + r")-[0-9]{10}-[0-9]{10}-[0-9]{9}")
+WORKFLOW_RX = re.compile(WORKFLOW_PATTERN)
 DIGEST_RX = re.compile(r"sha256:[0-9a-f]{64}")
 # a Temporal run id (Y42)
 RUN_RX = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -82,12 +83,16 @@ _BUDGETS = literal_words(StageBudget)
 _CASES = frozenset(CASES)
 
 
+def _like(text: str) -> str:
+    """`text` as a literal in a LIKE pattern (`ESCAPE '\\'`): `_` is a wildcard there."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _case_of(workflow_id: str, detail_case: object) -> str | None:
     """The case a workflow belongs to: its id names it; the event's own `case` must agree."""
     if not WORKFLOW_RX.fullmatch(workflow_id):
-        return word_or_none(detail_case, _CASES)
-    named = workflow_id.split("-")[1]
-    return named
+        return case_word(detail_case)
+    return case_word(workflow_id.split("-")[1])  # (a workflow of the old name is a workflow of the same case)
 
 
 # ----------------------------------------------------------------------------- the Temporal server
@@ -150,15 +155,17 @@ def _active_stage_runs(led: LedgerReader) -> dict[str, int]:
     )
     out: dict[str, int] = {}
     for r in rows or []:
-        case = r["case_id"]
-        if case not in _CASES:
+        case = case_word(r["case_id"])
+        if case is None:
             continue
-        newest = led.count(
-            "SELECT MAX(seq) FROM events WHERE entity = ? AND entity_id LIKE ?",
-            [ENTITY, f"pipeline-{case}-%"],
-        )
-        if newest is not None:
-            out[str(case)] = newest
+        for name in case_names(case):
+            found = led.query(
+                "SELECT MAX(seq) AS newest FROM events WHERE entity = ? AND entity_id LIKE ? ESCAPE '\\'",
+                [ENTITY, f"pipeline-{_like(name)}-%"],
+            )
+            newest = found[0]["newest"] if found else None  # (NULL: no workflow of this name)
+            if isinstance(newest, int):
+                out[case] = max(out.get(case, 0), newest)
     return out
 
 
@@ -398,8 +405,9 @@ def pipelines(rm: ReadModels, q: PipelineQuery) -> PipelinesResponse:
         where.append("entity_id = ?")
         args.append(q.workflow)
     if sel.project is not None:  # a workflow id names its case; one named by `workflow` must be the project's
-        where.append("entity_id LIKE ?")
-        args.append(f"pipeline-{sel.project}-%")
+        names = case_names(sel.project)  # the workflows of the old name and of the new one
+        where.append("(" + " OR ".join("entity_id LIKE ? ESCAPE '\\'" for _ in names) + ")")
+        args.extend(f"pipeline-{_like(n)}-%" for n in names)
     clause = " AND ".join(where)
     items: list[WorkflowItem] | None = None
     total: Measure

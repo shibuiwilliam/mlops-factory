@@ -31,11 +31,11 @@ afterEach(() => {
 
 describe("the first-visit banner", () => {
   it("is shown on a first visit to any page but the Getting Started page, with a link to it that keeps the Project", async () => {
-    await open("/cases?project=fraud", "Cases");
+    await open("/cases?project=fraud_demo", "Cases");
     const shown = banner();
     expect(shown).not.toBeNull();
     const link = shown?.querySelector("a") as HTMLAnchorElement;
-    expect(link.getAttribute("href")).toBe("/getting-started?project=fraud");
+    expect(link.getAttribute("href")).toBe("/getting-started?project=fraud_demo");
     expect(shown?.querySelector("[data-info-chip='concept.start_banner']")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
   });
@@ -46,7 +46,7 @@ describe("the first-visit banner", () => {
   });
 
   it("closes, and what is kept is the one constant mark: nothing of the page, the Project or any value", async () => {
-    await open("/cases?project=fraud", "Cases");
+    await open("/cases?project=fraud_demo", "Cases");
     close();
     expect(banner()).toBeNull();
     expect(Object.fromEntries(Object.entries(window.localStorage))).toEqual({ [DISMISSED_KEY]: DISMISSED_VALUE });

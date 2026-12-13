@@ -70,7 +70,7 @@ export const ROUTE_CLASSES: Readonly<Record<string, "scoped" | "global" | "by_id
 };
 const NOT_SENT_A_SELECTION = new Set(["/api/kill-switch", "/api/activity/now", "/api/me", "/api/csrf", "/api/health"]);
 
-/** The route a concrete path belongs to: a path with an id in it is the route of its kind (`/api/cases/anomaly` is `/api/cases/{case}`). */
+/** The route a concrete path belongs to: a path with an id in it is the route of its kind (`/api/cases/anomaly_demo` is `/api/cases/{case}`). */
 const BY_ID: Readonly<Record<string, string>> = {
   candidates: "{digest}",
   cases: "{case}",
@@ -105,7 +105,7 @@ describe("every read carries the Project and Model of the address", () => {
     // the runs of one experiment are a list of a detail screen (Y32): it is opened too, so that list is read with a selection
     for (const item of [...NAV, { path: "/tracking/1" }]) {
       const { fetch, calls } = scriptedFetch(readRoutes({ "GET /api/tracking/experiments/1": () => json(200, trackingExperimentDetail()) }));
-      const { unmount } = renderApp(createApiClient(fetch), `${item.path}?project=fraud&model=xgboost`);
+      const { unmount } = renderApp(createApiClient(fetch), `${item.path}?project=fraud_demo&model=xgboost`);
       await settle(120);
       const sent = reads(calls);
       expect(sent.length, item.path).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ describe("every read carries the Project and Model of the address", () => {
         if (NOT_SENT_A_SELECTION.has(path) || ROUTE_CLASSES[path] === "by_id") {
           expect(query.has("project") || query.has("model"), `${item.path}: ${call.url}`).toBe(false);
         } else {
-          expect(query.getAll("project"), `${item.path}: ${call.url}`).toEqual(["fraud"]);
+          expect(query.getAll("project"), `${item.path}: ${call.url}`).toEqual(["fraud_demo"]);
           expect(query.getAll("model"), `${item.path}: ${call.url}`).toEqual(["xgboost"]);
           expect(query.has("case"), `the screen's own Case filter is locked to the project: ${call.url}`).toBe(false);
         }
@@ -133,10 +133,10 @@ describe("every read carries the Project and Model of the address", () => {
 
   it("sends a project alone when there is no model, and neither when nothing is selected", async () => {
     const withProject = scriptedFetch(readRoutes());
-    const a = renderApp(createApiClient(withProject.fetch), "/inference?project=nlp");
+    const a = renderApp(createApiClient(withProject.fetch), "/inference?project=nlp_demo");
     await settle(80);
     const url = reads(withProject.calls).find((c) => c.url.startsWith("/api/inference"))?.url;
-    expect(url).toBe("/api/inference?limit=50&offset=0&project=nlp");
+    expect(url).toBe("/api/inference?limit=50&offset=0&project=nlp_demo");
     a.unmount();
     const none = scriptedFetch(readRoutes());
     renderApp(createApiClient(none.fetch), "/inference");
@@ -146,23 +146,23 @@ describe("every read carries the Project and Model of the address", () => {
 
   it("keeps the other parameters of the screen: its page, and a filter that is not the Project's", async () => {
     const { fetch, calls } = scriptedFetch(readRoutes());
-    renderApp(createApiClient(fetch), "/ledger?project=anomaly&state=running&limit=25&offset=25");
+    renderApp(createApiClient(fetch), "/ledger?project=anomaly_demo&state=running&limit=25&offset=25");
     await screen.findByRole("heading", { name: "Jobs" });
     const call = reads(calls).find((c) => c.url.startsWith("/api/ledger/jobs"));
-    expect(queryOf(call as Call).toString()).toBe("limit=25&offset=25&state=running&project=anomaly");
+    expect(queryOf(call as Call).toString()).toBe("limit=25&offset=25&state=running&project=anomaly_demo");
   });
 
   it("locks the screen's own Case filter to the Project, says the ignored case, and does not bring it back with All projects", async () => {
     const { fetch, calls } = scriptedFetch(readRoutes());
-    renderApp(createApiClient(fetch), "/models?case=anomaly&project=fraud");
+    renderApp(createApiClient(fetch), "/models?case=anomaly_demo&project=fraud_demo");
     await screen.findByRole("table", { name: "Candidates" });
     const filter = screen.getByLabelText<HTMLSelectElement>("Case");
     expect(filter.disabled).toBe(true);
-    expect(filter.value).toBe("fraud");
+    expect(filter.value).toBe("fraud_demo");
     expect(reads(calls).filter((c) => c.url.startsWith("/api/candidates")).every((c) => !queryOf(c).has("case"))).toBe(true);
     // the hidden filter is not silent: the address says it is ignored
     const notice = document.querySelector<HTMLElement>("[data-scope-ignored]");
-    expect(notice?.querySelector("[data-problem='case_ignored']")?.textContent).toContain('case "anomaly" is ignored while the Project fraud is selected');
+    expect(notice?.querySelector("[data-problem='case_ignored']")?.textContent).toContain('case "anomaly_demo" is ignored while the Project fraud_demo is selected');
     fireEvent.change(screen.getByLabelText("Project"), { target: { value: "" } });
     await waitFor(() => {
       expect(screen.getByLabelText<HTMLSelectElement>("Case").disabled).toBe(false);
@@ -174,18 +174,18 @@ describe("every read carries the Project and Model of the address", () => {
     await waitFor(() => {
       expect(reads(calls).some((c) => c.url === "/api/candidates?limit=50&offset=0")).toBe(true);
     });
-    expect(reads(calls).some((c) => c.url.includes("case=anomaly"))).toBe(false);
+    expect(reads(calls).some((c) => c.url.includes("case=anomaly_demo"))).toBe(false);
   });
 
   it("keeps a Case that agrees with the Project (nothing was overridden), and the Case filter alone when no Project is selected", async () => {
     const { fetch, calls } = scriptedFetch(readRoutes());
-    renderApp(createApiClient(fetch), "/models?case=fraud&project=fraud");
+    renderApp(createApiClient(fetch), "/models?case=fraud_demo&project=fraud_demo");
     await screen.findByRole("table", { name: "Candidates" });
     expect(document.querySelector("[data-scope-ignored]")).toBeNull();
     fireEvent.change(screen.getByLabelText("Project"), { target: { value: "" } });
-    expect(screen.getByTestId("location").textContent).toBe("/models?case=fraud");
+    expect(screen.getByTestId("location").textContent).toBe("/models?case=fraud_demo");
     await waitFor(() => {
-      expect(reads(calls).some((c) => c.url === "/api/candidates?limit=50&offset=0&case=fraud")).toBe(true);
+      expect(reads(calls).some((c) => c.url === "/api/candidates?limit=50&offset=0&case=fraud_demo")).toBe(true);
     });
   });
 
@@ -195,26 +195,26 @@ describe("every read carries the Project and Model of the address", () => {
       return json(
         200,
         candidates([
-          project === "fraud"
-            ? candidateItem({ candidate: DIGEST_B, case: "fraud", model_id: "xgboost" })
-            : candidateItem({ candidate: DIGEST_A, case: "anomaly", model_id: "iforest" }),
+          project === "fraud_demo"
+            ? candidateItem({ candidate: DIGEST_B, case: "fraud_demo", model_id: "xgboost" })
+            : candidateItem({ candidate: DIGEST_A, case: "anomaly_demo", model_id: "iforest" }),
         ]),
       );
     };
     const { fetch } = scriptedFetch(readRoutes({ "GET /api/candidates": byProject }));
-    renderApp(createApiClient(fetch), "/models?project=anomaly");
+    renderApp(createApiClient(fetch), "/models?project=anomaly_demo");
     await waitFor(() => {
       expect(document.querySelector(`th code[title='${DIGEST_A}']`)).not.toBeNull();
     });
-    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "fraud" } });
-    // right after the change the anomaly row is not shown for fraud (another query, not the cached rows)
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "fraud_demo" } });
+    // right after the change the anomaly_demo row is not shown for fraud_demo (another query, not the cached rows)
     expect(document.querySelector(`th code[title='${DIGEST_A}']`)).toBeNull();
     await waitFor(() => {
       expect(document.querySelector(`th code[title='${DIGEST_B}']`)).not.toBeNull();
     });
     expect(document.querySelector(`th code[title='${DIGEST_A}']`)).toBeNull();
-    // and back: the rows of anomaly return only as anomaly's
-    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "anomaly" } });
+    // and back: the rows of anomaly_demo return only as anomaly_demo's
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "anomaly_demo" } });
     expect(document.querySelector(`th code[title='${DIGEST_B}']`)).toBeNull();
     await waitFor(() => {
       expect(document.querySelector(`th code[title='${DIGEST_A}']`)).not.toBeNull();
@@ -227,12 +227,12 @@ describe("every read carries the Project and Model of the address", () => {
         200,
         candidates([
           queryOf(call).get("model") === "lightgbm"
-            ? candidateItem({ candidate: DIGEST_B, case: "fraud", model_id: "lightgbm" })
-            : candidateItem({ candidate: DIGEST_A, case: "fraud", model_id: "xgboost" }),
+            ? candidateItem({ candidate: DIGEST_B, case: "fraud_demo", model_id: "lightgbm" })
+            : candidateItem({ candidate: DIGEST_A, case: "fraud_demo", model_id: "xgboost" }),
         ]),
       );
     const { fetch } = scriptedFetch(readRoutes({ "GET /api/candidates": byModel }));
-    renderApp(createApiClient(fetch), "/models?project=fraud&model=xgboost");
+    renderApp(createApiClient(fetch), "/models?project=fraud_demo&model=xgboost");
     await waitFor(() => {
       expect(document.querySelector(`th code[title='${DIGEST_A}']`)).not.toBeNull();
     });
@@ -245,12 +245,12 @@ describe("every read carries the Project and Model of the address", () => {
 
   it("keeps polling the selected scope on the interval", async () => {
     const { fetch, calls } = scriptedFetch(readRoutes());
-    renderApp(createApiClient(fetch), "/models?project=fraud&model=lightgbm", { defaultMs: 25, killSwitchMs: 3_600_000 });
+    renderApp(createApiClient(fetch), "/models?project=fraud_demo&model=lightgbm", { defaultMs: 25, killSwitchMs: 3_600_000 });
     await waitFor(
       () => {
         const polled = reads(calls).filter((c) => c.url.startsWith("/api/candidates"));
         expect(polled.length).toBeGreaterThanOrEqual(3);
-        expect(polled.every((c) => c.url === "/api/candidates?limit=50&offset=0&project=fraud&model=lightgbm")).toBe(true);
+        expect(polled.every((c) => c.url === "/api/candidates?limit=50&offset=0&project=fraud_demo&model=lightgbm")).toBe(true);
       },
       { timeout: 3000 },
     );
@@ -262,24 +262,24 @@ describe("every read carries the Project and Model of the address", () => {
         "GET /api/candidates": () => json(422, { error: "invalid_request", reasons: ["model is not a model of the project"] }),
       }),
     );
-    renderApp(createApiClient(fetch), "/models?project=fraud&model=xgboost");
+    renderApp(createApiClient(fetch), "/models?project=fraud_demo&model=xgboost");
     const panel = await screen.findByRole("alert");
     expect(panel.getAttribute("data-kind")).toBe("invalid");
     expect(within(panel).getByText("HTTP 422 · invalid_request")).toBeTruthy();
     expect(within(panel).getByText("model is not a model of the project")).toBeTruthy();
     // the selector is still there to change the selection
-    expect((screen.getByLabelText<HTMLSelectElement>("Project")).value).toBe("fraud");
+    expect((screen.getByLabelText<HTMLSelectElement>("Project")).value).toBe("fraud_demo");
   });
 
   it("does not make a request at all when the client is given a selection the backend would refuse", async () => {
     const { fetch, calls } = scriptedFetch(readRoutes());
     const api = createApiClient(fetch);
-    await expect(api.candidates({ limit: 10, offset: 0, project: "fraud", model: "iforest" })).rejects.toMatchObject({ status: 422, code: "invalid_scope" });
+    await expect(api.candidates({ limit: 10, offset: 0, project: "fraud_demo", model: "iforest" })).rejects.toMatchObject({ status: 422, code: "invalid_scope" });
     await expect(api.releases({ limit: 10, offset: 0, model: "xgboost" })).rejects.toMatchObject({ code: "invalid_scope" });
     await expect(api.cases({ project: "nowhere" as never })).rejects.toMatchObject({ code: "invalid_scope" });
-    await expect(api.ledgerJobs({ limit: 10, offset: 0, project: "fraud", case: "anomaly" })).rejects.toMatchObject({ code: "invalid_scope" });
+    await expect(api.ledgerJobs({ limit: 10, offset: 0, project: "fraud_demo", case: "anomaly_demo" })).rejects.toMatchObject({ code: "invalid_scope" });
     expect(calls).toEqual([]);
-    await api.ledgerJobs({ limit: 10, offset: 0, project: "fraud", case: "fraud" });
-    expect(calls.map((c) => c.url)).toEqual(["/api/ledger/jobs?limit=10&offset=0&case=fraud&project=fraud"]);
+    await api.ledgerJobs({ limit: 10, offset: 0, project: "fraud_demo", case: "fraud_demo" });
+    expect(calls.map((c) => c.url)).toEqual(["/api/ledger/jobs?limit=10&offset=0&case=fraud_demo&project=fraud_demo"]);
   });
 });

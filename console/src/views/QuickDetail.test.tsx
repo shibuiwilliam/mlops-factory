@@ -194,11 +194,11 @@ describe("QuickDetail", () => {
   });
 
   it("the path back is the Quick list, keeping the Project of the address", async () => {
-    open(`/quick/${QUICK_RUN_A}?project=anomaly`);
+    open(`/quick/${QUICK_RUN_A}?project=anomaly_demo`);
     await screen.findByRole("heading", { name: "Quick run" });
     await screen.findByRole("table", { name: "The ten steps and their state" });
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(within(crumbs).getByRole("link", { name: "Quick" }).getAttribute("href")).toBe("/quick?project=anomaly");
+    expect(within(crumbs).getByRole("link", { name: "Quick" }).getAttribute("href")).toBe("/quick?project=anomaly_demo");
   });
 
   it("a summary that records little shows not recorded, never 0 or false (counts, flags, resamples, test use)", async () => {

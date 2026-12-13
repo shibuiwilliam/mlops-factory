@@ -40,7 +40,7 @@ import {
  */
 
 /** The screens that are shown under a Project (and the one under a Project that has no data): the same as `m9.spec.ts`. */
-const PROJECT_ROUTES = ["/models?project=anomaly", "/models?project=fraud", "/?project=fraud", "/cases?project=anomaly&model=iforest"];
+const PROJECT_ROUTES = ["/models?project=anomaly_demo", "/models?project=fraud_demo", "/?project=fraud_demo", "/cases?project=anomaly_demo&model=iforest"];
 const MISSING_RELEASE = "/releases/rel-" + "0".repeat(64);
 const NOT_FOUND = "/no-such-view";
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -288,33 +288,33 @@ test("(3) the language select changes the address, <html lang>, the title and th
       const project = page.locator('[data-testid="scope-bar"] select').first();
       await page.goto("/#/models?lang=ja");
       await settled(page, "models");
-      await project.selectOption("anomaly");
-      await expect.poll(() => [...queryOf(page).entries()].sort().join("|")).toBe("lang,ja|project,anomaly");
+      await project.selectOption("anomaly_demo");
+      await expect.poll(() => [...queryOf(page).entries()].sort().join("|")).toBe("lang,ja|project,anomaly_demo");
       await select(page).selectOption("en");
-      await expect.poll(() => [...queryOf(page).entries()].sort().join("|")).toBe("lang,en|project,anomaly");
+      await expect.poll(() => [...queryOf(page).entries()].sort().join("|")).toBe("lang,en|project,anomaly_demo");
       await expect(navFirst(page)).toHaveText("Getting Started");
       await expect.poll(() => htmlLang(page)).toBe("en");
       await settled(page, "models en");
-      await expect(project).toHaveValue("anomaly");
+      await expect(project).toHaveValue("anomaly_demo");
       const model = page.locator('[data-testid="scope-bar"] select').nth(1);
       await model.selectOption("iforest");
-      await expect.poll(() => [...queryOf(page).entries()].sort().join("|")).toBe("lang,en|model,iforest|project,anomaly");
+      await expect.poll(() => [...queryOf(page).entries()].sort().join("|")).toBe("lang,en|model,iforest|project,anomaly_demo");
       await select(page).selectOption("ja");
-      await expect.poll(() => [...queryOf(page).entries()].sort().join("|")).toBe("lang,ja|model,iforest|project,anomaly");
+      await expect.poll(() => [...queryOf(page).entries()].sort().join("|")).toBe("lang,ja|model,iforest|project,anomaly_demo");
       await page.reload();
       await settled(page, "models reload");
-      await expect(project).toHaveValue("anomaly");
+      await expect(project).toHaveValue("anomaly_demo");
       await expect(model).toHaveValue("iforest");
       await expect(select(page)).toHaveValue("ja");
       // the links of a Project screen keep both
       const hrefs = await page.locator("main a[data-resource-kind='candidate']").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
       expect(hrefs.length).toBeGreaterThanOrEqual(1);
       for (const h of hrefs) {
-        expect(h, "a candidate link drops the Project").toContain("project=anomaly");
+        expect(h, "a candidate link drops the Project").toContain("project=anomaly_demo");
         expect(h, "a candidate link drops the language").toContain("lang=ja");
       }
       // the Project and Model names are identifiers: the same in both languages
-      await expect(project).toHaveValue("anomaly");
+      await expect(project).toHaveValue("anomaly_demo");
     });
 
     await test.step("the language is never sent to the backend", () => {
@@ -385,7 +385,7 @@ test("(5) the browser's own storage holds nothing of the language while the sele
     await settled(page, "start");
     await select(page).selectOption("en");
     await select(page).selectOption("ja");
-    await page.goto("/#/models?lang=en&project=anomaly");
+    await page.goto("/#/models?lang=en&project=anomaly_demo");
     await settled(page, "models");
     expect(storageProblems(await browserState(page), "after the select was used")).toEqual([]);
     expect(LANGS).toEqual(["en", "ja"]);

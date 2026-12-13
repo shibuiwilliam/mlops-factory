@@ -218,7 +218,7 @@ function named(routes: Routes): Routes {
 }
 
 const STATE_ROWS = ["running", "planned", "routed", "Operating", "active", "unknown"].map((state, i) =>
-  row(`row-00000000f${String(i)}`, { dimensions: { case: "fraud", state, provenance: "simulated" }, values: [measured("jobs", i), refused("jobs"), notMeasured("jobs", "not_arrived")] }),
+  row(`row-00000000f${String(i)}`, { dimensions: { case: "fraud_demo", state, provenance: "simulated" }, values: [measured("jobs", i), refused("jobs"), notMeasured("jobs", "not_arrived")] }),
 );
 
 const RICH: Routes = {
@@ -228,7 +228,7 @@ const RICH: Routes = {
   "GET /api/pipelines": () =>
     json(200, pipelines([
       workflow({ stages: [stage("validate", "hit"), stage("train", "ran"), stage("predict_dev", "failed"), stage("split", "pending"), stage("features", "unknown")] }),
-      workflow({ workflow_id: "pipeline-anomaly-0000000011-0000000011-000000011", status: "running", integrity: "ok" }),
+      workflow({ workflow_id: "pipeline-anomaly_demo-0000000011-0000000011-000000011", status: "running", integrity: "ok" }),
     ])),
   "GET /api/tuning": () => json(200, searches([search(), search({ loop_id: "exploop-req-fraud-1", status: "halted", study: { db: "too_large", refusal: "pickle_in_db", studies: refused("studies"), db_trials: notMeasured("db_trials", "unavailable") } })])),
   "GET /api/development": () => json(200, loops([loopItem(), loopItem({ loop_id: "devloop-1", kind: "development", status: "fixing", case: null, searched: false }), loopItem({ loop_id: "devloop-2", status: "waiting_human" })])),
@@ -248,7 +248,7 @@ const RICH: Routes = {
   "GET /api/tracking/models": () =>
     json(200, trackingModels([
       trackingModel({ versions: [trackingVersion(), trackingVersion({ version: 1, aliases: null, tags: null })], versions_more: true }),
-      trackingModel({ model_name: "fraud-xgboost", case: "fraud", versions: null, version_count: refused("version_count") }),
+      trackingModel({ model_name: "fraud-xgboost", case: "fraud_demo", versions: null, version_count: refused("version_count") }),
     ])),
   "GET /api/tracking/experiments/9": () => json(200, trackingExperimentDetail(unreadableExperiment())),
   [`GET /api/tracking/runs/${TRACKING_RUN_A}`]: () =>
@@ -287,7 +287,7 @@ const RICH: Routes = {
     json(200, activityRecent({ quick_store: "refused", recent_quick: notMeasured("recent_quick_run_count", "unavailable"), tracking_store: "missing", tracking_experiments: notMeasured("mlflow_experiment_count", "unavailable") })),
   // Data & Reports (Y35): read and refused manifests, every card state, runs with every step state
   "GET /api/data/manifests": () => json(200, dataManifests([manifestItem(), refusedManifest(), manifestItem({ file_asset_id: "sms-spam", invalid_fields: ["row_count"], row_count: null })], { not_listed: 2 })),
-  "GET /api/data/cards": () => json(200, dataCards({ slots: [cardItem(), missingCard({ case: "fraud" }), cardItem({ case: "nlp", candidate_state: "unreadable" })] })),
+  "GET /api/data/cards": () => json(200, dataCards({ slots: [cardItem(), missingCard({ case: "fraud_demo" }), cardItem({ case: "nlp_demo", candidate_state: "unreadable" })] })),
   "GET /api/data/runs": () =>
     json(200, caseRuns([caseRun({ run_state: "unknown", done_count: null, steps: [doneStep("setup"), caseStep("doctor", { step_state: "unknown", attempt_count: null }), caseStep("fetch", { step_state: "waiting_human" }), caseStep("check"), caseStep("demo", { step_state: "unfinished" }), caseStep("acceptance", { step_state: "interrupted" })] })], { truncated: true })),
 };
@@ -317,7 +317,7 @@ const SCREENS: readonly (readonly [string, string])[] = [
   ...NAV.map((n) => [n.label, n.path] as const),
   ["Candidate detail", `/models/${DIGEST_A}`],
   // the detail screens (Y18): each heading, fact label, column and word on them has its chip
-  ["Case detail", "/cases/anomaly"],
+  ["Case detail", "/cases/anomaly_demo"],
   ["Release detail", `/releases/${REL_A}`],
   ["Release detail (retained slot)", `/releases/${REL_B}`],
   ["Permit detail", `/permits/${PERMIT_A}`],
@@ -451,7 +451,7 @@ describe("Y13: every label, heading, state and operation of every screen has a c
     });
     for (const name of ["Stop", "Cancel a job", "Cancel a workflow", "Hold or reject an item"]) {
       const panel = (await screen.findByRole("heading", { name })).closest("section") as HTMLElement;
-      for (const [label, value] of [["Job id", "job-0123456789abcdef"], ["Workflow id", "pipeline-anomaly-0123456789-0123456789-012345678"], ["Item id", `ri-${"0".repeat(24)}`], ["Revision you saw", "0"], ["Reason", "maintenance window"]] as const) {
+      for (const [label, value] of [["Job id", "job-0123456789abcdef"], ["Workflow id", "pipeline-anomaly_demo-0123456789-0123456789-012345678"], ["Item id", `ri-${"0".repeat(24)}`], ["Revision you saw", "0"], ["Reason", "maintenance window"]] as const) {
         const field = within(panel).queryByLabelText(label);
         if (field !== null) fireEvent.change(field, { target: { value } });
       }
@@ -507,7 +507,7 @@ describe("Y13: every label, heading, state and operation of every screen has a c
   });
 
   it("a term of a table that has no entry fails the check and is listed by the legend as having none", async () => {
-    const odd = row("row-00000000d9", { dimensions: { case: "fraud", state: "running" }, values: [measured("a_metric_with_no_entry", 1)] });
+    const odd = row("row-00000000d9", { dimensions: { case: "fraud_demo", state: "running" }, values: [measured("a_metric_with_no_entry", 1)] });
     open("/inference", { "GET /api/inference": () => json(200, dashboardRows([odd])) });
     await settled();
     expect(chipProblems(document.body).some((p) => p.includes("legend mark names a term the glossary lacks: metric.a_metric_with_no_entry"))).toBe(true);
@@ -524,7 +524,7 @@ describe("Y13: a page of 100 rows has no more chips than a page of 1 row", () =>
   const manyRows = (n: number) =>
     Array.from({ length: n }, (_, i) =>
       row(`row-${String(i).padStart(12, "0")}`, {
-        dimensions: { case: "fraud", state: i % 2 === 0 ? "running" : "failed", provenance: "simulated", release_id: `rel-${"a".repeat(64)}` },
+        dimensions: { case: "fraud_demo", state: i % 2 === 0 ? "running" : "failed", provenance: "simulated", release_id: `rel-${"a".repeat(64)}` },
         values: [measured("jobs", i), notMeasured("jobs", "not_arrived"), refused("jobs", "unreadable"), measured("error_rate", 0.5, "ratio", { estimated: true })],
       }),
     );
@@ -562,12 +562,12 @@ describe("Y15: the Project and Model controls and the scope notes have their chi
 
   it.each(SCREENS)("%s (%s) with a Project and a Model selected, whatever the answers say they filtered", async (_label, path) => {
     for (const scope of [
-      { applied: "filtered", project: "fraud", model: "xgboost" },
-      { applied: "partial", project: "fraud", model: "xgboost", unfiltered_sections: [...WORDS] },
-      { applied: "global", project: "fraud", model: "xgboost" },
+      { applied: "filtered", project: "fraud_demo", model: "xgboost" },
+      { applied: "partial", project: "fraud_demo", model: "xgboost", unfiltered_sections: [...WORDS] },
+      { applied: "global", project: "fraud_demo", model: "xgboost" },
       { applied: "none" },
     ] as const) {
-      const { unmount } = open(`${path}${path.includes("?") ? "&" : "?"}project=fraud&model=xgboost`, scopedReads(scope));
+      const { unmount } = open(`${path}${path.includes("?") ? "&" : "?"}project=fraud_demo&model=xgboost`, scopedReads(scope));
       await settled();
       const found = chipProblems(document.body);
       expect(found, `${path} ${scope.applied}: ${found.join("\n")}`).toEqual([]);

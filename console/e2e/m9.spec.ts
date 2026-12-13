@@ -29,7 +29,7 @@ import {
  */
 
 /** The screens that are shown under a Project (and the ones under a Project that has no data): dumped for the scan. */
-const PROJECT_ROUTES = ["/models?project=anomaly", "/models?project=fraud", "/?project=fraud", "/cases?project=anomaly&model=iforest"];
+const PROJECT_ROUTES = ["/models?project=anomaly_demo", "/models?project=fraud_demo", "/?project=fraud_demo", "/cases?project=anomaly_demo&model=iforest"];
 const ZONE = "Asia/Tokyo";
 test.use({ timezoneId: ZONE });
 
@@ -100,48 +100,48 @@ test("(2) the Project and Model are chosen at the top, live in the address, surv
   await test.step("choosing a Project writes it to the address and the screen follows it", async () => {
     await expect(selectProject(page)).toHaveValue("");
     await expect(selectModel(page)).toHaveCount(0); // no Model until a Project is chosen
-    await selectProject(page).selectOption("fraud");
-    await expect(page).toHaveURL(/#\/models\?project=fraud$/);
+    await selectProject(page).selectOption("fraud_demo");
+    await expect(page).toHaveURL(/#\/models\?project=fraud_demo$/);
     await loaded(page, heading("/models"));
-    await expect(rows, "the fixture has no fraud candidate").toHaveCount(0);
-    await selectProject(page).selectOption("anomaly");
-    await expect(page).toHaveURL(/#\/models\?project=anomaly$/);
+    await expect(rows, "the fixture has no fraud_demo candidate").toHaveCount(0);
+    await selectProject(page).selectOption("anomaly_demo");
+    await expect(page).toHaveURL(/#\/models\?project=anomaly_demo$/);
     await expect(rows.first()).toBeVisible();
     expect(await rows.count()).toBeGreaterThanOrEqual(3);
     await expect(selectModel(page)).toBeVisible();
     await selectModel(page).selectOption("iforest");
-    await expect(page).toHaveURL(/#\/models\?project=anomaly&model=iforest$/);
+    await expect(page).toHaveURL(/#\/models\?project=anomaly_demo&model=iforest$/);
     // the links the screen offers keep the Project
     await loaded(page, heading("/models"));
     const hrefs = await page.locator("main a[data-resource-kind='candidate']").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
     expect(hrefs.length).toBeGreaterThanOrEqual(1);
-    for (const href of hrefs) expect(href, "a candidate link drops the Project").toContain("project=anomaly");
+    for (const href of hrefs) expect(href, "a candidate link drops the Project").toContain("project=anomaly_demo");
   });
 
   await test.step("the choice is the address only: a reload, back and forward and a shared link give the same screen; nothing is stored", async () => {
     const chosen = page.url();
     await page.reload();
     await loaded(page, heading("/models"));
-    await expect(selectProject(page)).toHaveValue("anomaly");
+    await expect(selectProject(page)).toHaveValue("anomaly_demo");
     await expect(selectModel(page)).toHaveValue("iforest");
     expect(page.url()).toBe(chosen);
     await page.goBack();
-    await expect(page).toHaveURL(/#\/models\?project=anomaly$/);
-    await expect(selectProject(page)).toHaveValue("anomaly");
+    await expect(page).toHaveURL(/#\/models\?project=anomaly_demo$/);
+    await expect(selectProject(page)).toHaveValue("anomaly_demo");
     await expect(selectModel(page)).toHaveValue("");
     await page.goBack();
-    await expect(page).toHaveURL(/#\/models\?project=fraud$/);
-    await expect(selectProject(page)).toHaveValue("fraud");
+    await expect(page).toHaveURL(/#\/models\?project=fraud_demo$/);
+    await expect(selectProject(page)).toHaveValue("fraud_demo");
     await page.goForward();
     await page.goForward();
-    await expect(page).toHaveURL(/#\/models\?project=anomaly&model=iforest$/);
+    await expect(page).toHaveURL(/#\/models\?project=anomaly_demo&model=iforest$/);
     // a shared link opened in a browser that has never been here
     const { page: guest, context } = await newPage(browser);
     try {
       const guestSeen = await watch(guest);
       await guest.goto(chosen);
       await loaded(guest, heading("/models"));
-      await expect(selectProject(guest)).toHaveValue("anomaly");
+      await expect(selectProject(guest)).toHaveValue("anomaly_demo");
       await expect(selectModel(guest)).toHaveValue("iforest");
       expect(await guest.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)).toBe(0);
       await finish(guestSeen, null);
@@ -152,7 +152,7 @@ test("(2) the Project and Model are chosen at the top, live in the address, surv
   });
 
   await test.step("a screen that is not about one Project says so instead of pretending to be filtered", async () => {
-    await go(page, "/?project=fraud", heading("/"));
+    await go(page, "/?project=fraud_demo", heading("/"));
     await expect(page.getByTestId("scope-bar")).toBeVisible();
     await expect(page.locator("main")).toContainText("not filtered by Project");
   });
@@ -162,16 +162,16 @@ test("(2) the Project and Model are chosen at the top, live in the address, surv
     await go(page, "/models?project=nope&model=x", heading("/models"));
     const announce = page.getByTestId("scope-announce");
     await expect(announce).toContainText("Part of the address was ignored");
-    await expect(announce).toContainText('project "nope" is not one of anomaly, fraud, forecast, recommendation, vision, nlp');
+    await expect(announce).toContainText('project "nope" is not one of anomaly_demo, fraud_demo, forecast_demo, recommendation_demo, vision_demo, nlp_demo');
     await expect(announce.locator("[data-scope-ignored]")).toBeVisible();
     await expect(selectProject(page)).toHaveValue("");
     expect(await page.locator("main tr[data-integrity]").count()).toBeGreaterThanOrEqual(3); // All projects is what is shown
-    await go(page, "/models?project=anomaly&model=zzz", heading("/models"));
-    await expect(announce).toContainText('model "zzz" is not a model of anomaly');
-    await expect(selectProject(page)).toHaveValue("anomaly");
+    await go(page, "/models?project=anomaly_demo&model=zzz", heading("/models"));
+    await expect(announce).toContainText('model "zzz" is not a model of anomaly_demo');
+    await expect(selectProject(page)).toHaveValue("anomaly_demo");
     await expect(selectModel(page)).toHaveValue("");
     expect(apiUrls.filter((u) => /nope|zzz|model=x/.test(u)), "a bad value was sent to the backend").toEqual([]);
-    expect(apiUrls.filter((u) => u.includes("project=anomaly")).length, "the valid Project is sent").toBeGreaterThan(0);
+    expect(apiUrls.filter((u) => u.includes("project=anomaly_demo")).length, "the valid Project is sent").toBeGreaterThan(0);
   });
   await finish(seen, "m9-project");
 });
@@ -246,7 +246,7 @@ test("(3) every chart the fixture has data for is drawn with a title, a descript
   // "no data" fails): `kind` is a drawn chart, `kind:empty` one that says it has no data (and `says` what it says).
   const screens: { path: string; charts: string[]; says?: [string, RegExp][] }[] = [
     { path: "#/", charts: ["bar-compare", "bar-compare", "meter"] },
-    { path: "#/cases?project=anomaly", charts: ["bar-compare"] },
+    { path: "#/cases?project=anomaly_demo", charts: ["bar-compare"] },
     { path: "#/search", charts: ["trend-line"] },
     { path: "#/pipelines", charts: ["stage-flow", "stage-flow", "stage-flow", "stage-flow", "stage-flow"] },
     // the dashboard's latency, and (Y36) one chart of the successful responses per breakdown: the fixture's one live
@@ -466,7 +466,7 @@ test("(7) every resource link goes to its own page, with the Project kept, and n
 
   const hrefs = new Set<string>();
   await test.step("every link of every screen, with and without a Project, is collected", async () => {
-    for (const route of [...NAV.map((item) => item.path), "/models?project=anomaly", "/cases?project=anomaly", "/release?project=anomaly"]) {
+    for (const route of [...NAV.map((item) => item.path), "/models?project=anomaly_demo", "/cases?project=anomaly_demo", "/release?project=anomaly_demo"]) {
       await go(page, route, heading(route.split("?")[0] ?? route));
       for (const href of await page.locator("main a[data-resource-kind]").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))) hrefs.add(href);
     }
@@ -476,10 +476,10 @@ test("(7) every resource link goes to its own page, with the Project kept, and n
   });
 
   await test.step("on a Project's screen the links keep the Project", async () => {
-    await go(page, "/models?project=anomaly", heading("/models"));
+    await go(page, "/models?project=anomaly_demo", heading("/models"));
     const carried = await page.locator("main a[data-resource-kind='candidate'], main a[data-resource-kind='case']").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
     expect(carried.length).toBeGreaterThanOrEqual(2);
-    for (const href of carried) expect(href).toContain("project=anomaly");
+    for (const href of carried) expect(href).toContain("project=anomaly_demo");
   });
 
   await test.step("opening each address in a fresh load: the address is the href, the screen's own read is made and answers, nothing else answers 400 or more, there is a heading and no error", async () => {

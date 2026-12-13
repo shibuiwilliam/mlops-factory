@@ -39,8 +39,8 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from mlops_factory import caseids
 from mlops_factory.canonical import canonical_bytes, digest_bytes, digest_json
-from mlops_factory.caseids import ACTIVE_CASES as CASES
 from mlops_factory.console.app import create_app
 from mlops_factory.console.readmodels import candidates, evaluations, vocab
 from mlops_factory.console.readmodels import evaluations_models as em
@@ -741,7 +741,7 @@ def test_s1_ids_of_another_shape_and_queries_of_a_detail_are_refused(
     for bad in ("not-a-digest", "sha256:abc", "sha256:" + "A" * 64, "sha256:" + "0" * 65):
         assert client.get(f"/api/evaluations/{bad}").status_code == 422, bad
         assert client.get(f"/api/devmetrics/{bad}").status_code == 422, bad
-    assert client.get(f"/api/evaluations/{world.first}?project=forecast").status_code == 422
+    assert client.get(f"/api/evaluations/{world.first}?project=forecast_demo").status_code == 422
     assert client.get("/api/evaluations?verdict=pass").status_code == 422
     assert client.get("/api/evaluations?limit=101").status_code == 422
     assert client.get("/api/evaluations/intakes?model=iforest").status_code == 422
@@ -847,7 +847,7 @@ def test_s1_a_link_on_the_way_to_the_candidate_documents_reads_none_of_them(
         model_total_is_not_known(c)
 
 
-FORECAST_MODEL = "/api/evaluations/intakes?project=forecast&model=hgb-lag"
+FORECAST_MODEL = "/api/evaluations/intakes?project=forecast_demo&model=hgb-lag"
 
 
 def model_total_is_not_known(client: TestClient) -> None:
@@ -893,7 +893,7 @@ def test_s1_a_candidate_document_that_cannot_be_read_is_unreadable_never_absent(
             assert get(c, f"/api/devmetrics/{world.forecast}", 503)["error"] == "candidate_unavailable"
             model_total_is_not_known(c)
             # without a model nothing rests on the documents: the ledger's own rows are counted
-            whole = get(c, "/api/evaluations/intakes?project=forecast")
+            whole = get(c, "/api/evaluations/intakes?project=forecast_demo")
             assert whole["total"]["value"] == 1
     finally:
         target.chmod(mode)
@@ -1256,20 +1256,20 @@ def test_s1_one_row_that_disagrees_is_enough_whatever_another_row_says(
 def test_s1_a_project_and_a_model_filter_by_the_candidates_own_document(
     world: World, client: TestClient
 ) -> None:
-    body = get(client, "/api/evaluations?project=forecast")
+    body = get(client, "/api/evaluations?project=forecast_demo")
     assert [i["report"] for i in body["items"]] == [world.first]
     assert body["total"]["value"] == 1 and body["scope"]["applied"] == "filtered"
-    body = get(client, "/api/evaluations?project=anomaly&model=iforest")
+    body = get(client, "/api/evaluations?project=anomaly_demo&model=iforest")
     assert [i["report"] for i in body["items"]] == [world.second]
-    assert get(client, "/api/evaluations?project=anomaly&model=robust-distance")["items"] == []
-    intakes = get(client, "/api/evaluations/intakes?project=anomaly")
+    assert get(client, "/api/evaluations?project=anomaly_demo&model=robust-distance")["items"] == []
+    intakes = get(client, "/api/evaluations/intakes?project=anomaly_demo")
     assert {i["case"] for i in intakes["items"]} == {"anomaly_demo"} and intakes["total"]["value"] == 2
     assert intakes["scope"]["applied"] == "filtered"
-    only = get(client, "/api/evaluations/intakes?project=anomaly&model=iforest")
+    only = get(client, "/api/evaluations/intakes?project=anomaly_demo&model=iforest")
     assert [i["candidate"] for i in only["items"]] == [world.anomaly]
     # a report that cannot be attributed is kept and named, never dropped silently
     put(world.paths, b"garbage", hexed(1))
-    body = get(client, "/api/evaluations?project=forecast")
+    body = get(client, "/api/evaluations?project=forecast_demo")
     assert {i["report"] for i in body["items"]} == {world.first, hexed(1)}
     assert body["scope"]["applied"] == "partial"
     assert body["scope"]["unfiltered_sections"] == ["unattributed_candidates"]
@@ -1293,9 +1293,11 @@ def test_s1_a_cut_list_says_so_and_pages_are_bounded(
     beyond = get(client, "/api/evaluations?limit=1&offset=1")  # a file is there, but it is not listed
     assert (beyond["items"], beyond["total"]["value"]) == ([], 2)
     assert (beyond["not_listed"], beyond["beyond_window"]) == (1, True)
-    none = get(client, "/api/evaluations?project=forecast")  # the first page of a selection is not "beyond"
+    none = get(
+        client, "/api/evaluations?project=forecast_demo"
+    )  # the first page of a selection is not "beyond"
     assert none["beyond_window"] is False and none["truncated"] is True
-    chosen = get(client, "/api/evaluations?project=forecast")
+    chosen = get(client, "/api/evaluations?project=forecast_demo")
     assert chosen["total"]["state"] == "not_measured" and chosen["total"]["value"] is None
     monkeypatch.setattr(evaluations, "MAX_METRICS", 2)
     monkeypatch.setattr(evaluations, "MAX_SLICES", 0)
@@ -1385,6 +1387,7 @@ def test_s1_the_reason_codes_are_the_evaluators() -> None:
         c
         for c in found
         if c.endswith("_changed")
+        or c == "case_not_supported"  # (V16: a record of an old case id: a problem of the evidence)
         or c.startswith(
             ("non_default", "not_from", "evaluator_", "contract_", "report_", "request_", "runtime")
         )
@@ -1443,7 +1446,7 @@ def test_s1_the_other_vocabularies_are_the_owners() -> None:
     assert set(get_args(em.EvaluationIsolation)) == set(get_args(fields["isolation"].annotation))
     assert set(get_args(em.EvaluationIntakeState)) == {*intake_module.STATES, "other"}
     # (V15) the contracts of the _demo ids sit next to the old ones, with the same values
-    known = set(CASES) | {f"{c}_demo" for c in CASES}
+    known = {*caseids.legacy_names(), *caseids.active_case_ids()}
     assert known >= {p.parts[-2] for p in contract_files() if p.parent.name != "history"}
 
 

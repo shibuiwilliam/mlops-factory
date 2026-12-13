@@ -22,7 +22,7 @@ import { detailApiPath, detailPath, isResourceId, type ResourceKind } from "./re
 
 /** What an external anchor may lead to (Y41, Y42): this machine's loopback, its own port, and either a hash path of plain segments (MLflow) or the workflow page of the Temporal UI (a workflow id and, if recorded, a run id). */
 const LOOPBACK_ADDRESS =
-  /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/(?:#\/[A-Za-z0-9._~/-]+|namespaces\/default\/workflows\/(?:pipeline-[a-z]+|inference-ij)-[0-9]{10}-[0-9]{10}-[0-9]{9}(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)$/;
+  /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[1-9][0-9]{0,4})?\/(?:#\/[A-Za-z0-9._~/-]+|namespaces\/default\/workflows\/(?:pipeline-[a-z]+(?:_demo)?|inference-ij)-[0-9]{10}-[0-9]{10}-[0-9]{9}(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)$/;
 
 interface Recorded {
   readonly answers: Record<string, { status: number; body: unknown }>;
@@ -191,7 +191,7 @@ function recordedRoutes(r: Recorded): Routes {
 const world: Routes = recorded === null ? linkWorldScoped() : recordedRoutes(recorded);
 const screens = NAV.map((n) => n.path);
 const withProject = (project: string) => screens.map((p) => `${p}?project=${project}`);
-const firstProject = recorded?.selections.find((s) => s.project !== null && s.model === null)?.project ?? "anomaly";
+const firstProject = recorded?.selections.find((s) => s.project !== null && s.model === null)?.project ?? "anomaly_demo";
 
 describe("the link crawl", () => {
   it("follows every link of every screen and each one leads to a screen that exists and answers", async () => {
@@ -224,7 +224,7 @@ describe("the link crawl", () => {
     expect(details.length).toBeGreaterThan(5);
     for (const l of details) expect(l.href, `${l.from} -> ${l.href}`).toContain(`project=${project}`);
     const models = report.links.filter((l) => l.kind === "model");
-    for (const l of models) expect(l.href).toMatch(/^\/models\?project=[a-z]+&model=[a-z0-9-]+$/);
+    for (const l of models) expect(l.href).toMatch(/^\/models\?project=[a-z]+_demo&model=[a-z0-9-]+$/);
   }, 240_000);
 
   it("every link is one of the kinds the console builds: the navigation, a resource, a list, a chart node", async () => {
@@ -237,12 +237,12 @@ describe("the checker is not blind", () => {
   it.each([
     ["/nowhere", "no screen has this address"],
     ["/cases", ""],
-    ["/cases/anomaly", ""],
+    ["/cases/anomaly_demo", ""],
     ["/models/sha256:abc", ""],
     ["//evil.example/x", "not an address of this console"],
     ["https://evil.example/x", "not an address of this console"],
     ["javascript:alert(1)", "not an address of this console"],
-    ["/cases/anomaly extra", "not an address of this console"],
+    ["/cases/anomaly_demo extra", "not an address of this console"],
     ["/jobs", "no screen has this address"],
     ["/cases?x=javascript:alert(1)", ""],
   ])("the address %s", (href, problem) => {

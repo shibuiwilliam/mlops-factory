@@ -27,6 +27,7 @@ from typing import Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 TOKEN_ENV = "FACTORY_OPERATOR_TOKEN"  # noqa: S105 - the variable's name, not a token
@@ -34,7 +35,12 @@ EXIT_FAIL, EXIT_BOUNDARY, EXIT_USAGE = 1, 3, 64
 
 review_app = typer.Typer(no_args_is_help=True, help="human review queue: requests, status, estimates (F02)")
 Case = Annotated[
-    str, typer.Option("--case", help="anomaly | fraud | forecast | recommendation | vision | nlp")
+    str,
+    typer.Option(
+        "--case",
+        help="anomaly_demo | fraud_demo | forecast_demo | recommendation_demo | vision_demo | nlp_demo",
+        callback=case_callback(),
+    ),
 ]
 
 
@@ -108,7 +114,9 @@ def request_cmd(
 
 @review_app.command("status")
 def status_cmd(
-    case: Annotated[str | None, typer.Option("--case", help="one case (default: all)")] = None,
+    case: Annotated[
+        str | None, typer.Option("--case", help="one case (default: all)", callback=case_callback())
+    ] = None,
 ) -> None:
     """Items per case, queue kind and state."""
     from .store import open_queue

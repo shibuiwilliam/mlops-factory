@@ -2,15 +2,15 @@
 
 `cli/main.py` mounts them: `app.add_typer(release_app, name="release")`.
 
-    factory release deploy --case anomaly --candidate sha256:<64 hex> --permit <permit id> \
+    factory release deploy --case anomaly_demo --candidate sha256:<64 hex> --permit <permit id> \
         --shadow-input <parquet> [--expected-generation N] [--router-url http://127.0.0.1:8000] \
         [--blue-port 8101] [--green-port 8102] [--no-registry]
-    factory release rollback --case anomaly --reason "<why>" [--expected-generation N]
-    factory release reconcile --case anomaly
-    factory release guard --case anomaly --op <op id> [--window-s 60] [--poll-s 0.5]
-    factory release status --case anomaly
-    factory release outcome --case anomaly --op <op id>
-    factory release retention --case anomaly
+    factory release rollback --case anomaly_demo --reason "<why>" [--expected-generation N]
+    factory release reconcile --case anomaly_demo
+    factory release guard --case anomaly_demo --op <op id> [--window-s 60] [--poll-s 0.5]
+    factory release status --case anomaly_demo
+    factory release outcome --case anomaly_demo --op <op id>
+    factory release retention --case anomaly_demo
 
 Also runnable as `python -m mlops_factory.release.cli ...`. Green workers are started as processes of
 this project (`slots.ProcessLauncher`); the Registry alias follow-up uses the factory MLflow server
@@ -36,6 +36,7 @@ from typing import Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 EXIT_OK, EXIT_FAIL, EXIT_BOUNDARY, EXIT_REFUSED, EXIT_BUSY = 0, 1, 3, 64, 73
@@ -99,7 +100,7 @@ def _finish(result: Any) -> None:
     raise typer.Exit(EXIT_OK if result.ok else EXIT_FAIL)
 
 
-CaseOpt = Annotated[str, typer.Option("--case", "-c", help="case id")]
+CaseOpt = Annotated[str, typer.Option("--case", "-c", help="case id (<case>_demo)", callback=case_callback())]
 RouterOpt = Annotated[str | None, typer.Option("--router-url", help="the router, for drain and confirmation")]
 BlueOpt = Annotated[int, typer.Option("--blue-port")]
 GreenOpt = Annotated[int, typer.Option("--green-port")]

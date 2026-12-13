@@ -41,7 +41,7 @@ describe("Tracking", () => {
     expect(link.textContent).toBe("(open the quick run)");
     expect(quick.textContent).toContain(`quick/${QUICK_RUN_A}`);
     const anomaly = table.querySelector("tr[data-experiment-id='1']") as HTMLElement;
-    expect(anomaly.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toContain("/cases/anomaly");
+    expect(anomaly.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toContain("/cases/anomaly_demo");
     expect(anomaly.querySelector("[data-metric='run_count'] .measure-value")?.textContent).toBe("2");
     expect(anomaly.querySelector("[data-metric='deleted_run_count'] .measure-value")?.textContent).toBe("1");
   });
@@ -147,13 +147,13 @@ describe("Tracking", () => {
   it("is global: a selected Project is echoed and the screen says it does not filter", async () => {
     const calls = open(
       {
-        "GET /api/tracking": () => json(200, fx.withScope(trackingExperiments(), { applied: "global", project: "anomaly" })),
-        "GET /api/tracking/models": () => json(200, fx.withScope(trackingModels(), { applied: "global", project: "anomaly" })),
+        "GET /api/tracking": () => json(200, fx.withScope(trackingExperiments(), { applied: "global", project: "anomaly_demo" })),
+        "GET /api/tracking/models": () => json(200, fx.withScope(trackingModels(), { applied: "global", project: "anomaly_demo" })),
       },
-      "/tracking?project=anomaly",
+      "/tracking?project=anomaly_demo",
     );
     await experiments();
-    expect(calls.map((c) => c.url)).toContain("/api/tracking?limit=50&offset=0&project=anomaly");
+    expect(calls.map((c) => c.url)).toContain("/api/tracking?limit=50&offset=0&project=anomaly_demo");
     expect(document.querySelector("[data-scope='global']")).not.toBeNull();
   });
 
@@ -175,8 +175,8 @@ describe("Tracking", () => {
 // ---- Y32: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
 const models = trackingModels([
   trackingModel({ versions: [trackingVersion(), trackingVersion({ version: 1, aliases: [], hidden_tag_count: 0 }), trackingVersion({ version: 3, aliases: null, tags: null, stage: null }), trackingVersion({ version: 4, aliases_more: true })], versions_more: true }),
-  trackingModel({ model_name: "fraud-xgboost", case: "fraud", versions: null, version_count: fx.refused("version_count", "unreadable"), integrity: "unreadable" }),
-  trackingModel({ model_name: "nlp-tfidf-logreg", case: "nlp", versions: [], version_count: fx.measured("version_count", 0) }),
+  trackingModel({ model_name: "fraud-xgboost", case: "fraud_demo", versions: null, version_count: fx.refused("version_count", "unreadable"), integrity: "unreadable" }),
+  trackingModel({ model_name: "nlp-tfidf-logreg", case: "nlp_demo", versions: [], version_count: fx.measured("version_count", 0) }),
 ]);
 const failing = (experimentsProblem: "symlink_in_path" | "not_a_database" | "locked" | "corrupt_db", modelsProblem: "not_a_file" | "unexpected_schema" | "needs_recovery" | "unreadable", store: "refused" | "unreadable"): ScreenState => ({
   name: `a store that is ${store}: ${experimentsProblem}, ${modelsProblem}`,

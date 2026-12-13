@@ -11,9 +11,9 @@ The oracle of a filter is independent of the filter: the rows of a filtered answ
 the unfiltered answer that belong to the project (read from the rows' own `case` dimension), in the same
 order, with the total and the pages computed on that set.
 
-S1: `project=anomaly` leaves only anomaly rows in every case-attributable list (models, releases and their
-sub-lists, pipelines, experiments, inference, drift, feedback, review, jobs, searches, loops, async and batch
-jobs); `model` narrows it to the models of that case.
+S1: `project=anomaly_demo` leaves only anomaly rows in every case-attributable list (models, releases and
+their sub-lists, pipelines, experiments, inference, drift, feedback, review, jobs, searches, loops, async
+and batch jobs); `model` narrows it to the models of that case.
 S2: what cannot be split by case (kill switch, budget, overview) is never filtered and says `global`; invalid
 `project`/`model` is a 422; a call without `project` returns what it returned before (golden digests taken
 from the answers of the code before this task, with `scope`, the clocks and the file size removed).
@@ -558,23 +558,28 @@ def fetch(client: TestClient, path: str, **params: Any) -> dict[str, Any]:
 
 
 # digests of the answers of the code BEFORE Y14 (project/model/scope) on this fixture, taken at HEAD of
-# the task's start; job ids are random, so /api/ledger/jobs and the async jobs are checked by the oracle below
+# the task's start; job ids are random, so /api/ledger/jobs and the async jobs are checked by the oracle
+# below.
+# V17 (ADR-0086): the cases are now `<case>_demo`. A candidate's digest holds its case id, so the answers
+# of the renamed fixture cannot be mapped back to the old digests: the values below (except
+# `/api/ledger/budget`, which names no case and kept its digest) are the answers of the code at V17 on the
+# renamed fixture, taken once after the rename. They guard the unfiltered answers from now on.
 GOLDEN: dict[str, str] = {
-    "/api/cases": "8a36476c37c8f77d",
-    "/api/candidates": "b6d15139b26d9fef",
-    "/api/releases": "ed663527917d27f3",
-    "/api/releases/operations": "f876ff6a988bad8b",
-    "/api/releases/permits": "6a10ee0d78ee166a",
-    "/api/releases/experiments": "c7bdfaa59cb45828",
-    "/api/inference": "a55660ebc5af2f3f",
-    "/api/drift": "6266aee51709caba",
-    "/api/feedback": "6af03a487bbeb34e",
-    "/api/review-queue": "da3796f130afc3e5",
+    "/api/cases": "49cd1670dbce3fb3",
+    "/api/candidates": "547ec49f883b65b6",
+    "/api/releases": "0e9baf88bcaa4838",
+    "/api/releases/operations": "c8e57d1b5df52ed2",
+    "/api/releases/permits": "9ee7618fdac7758c",
+    "/api/releases/experiments": "da59d9f27fab3b00",
+    "/api/inference": "ac8f3b2dd62af576",
+    "/api/drift": "7079034923ea179b",
+    "/api/feedback": "309792ca5981dfa9",
+    "/api/review-queue": "4832d21f44e5f959",
     "/api/ledger/budget": "c5b693c1d5bd5773",
-    "/api/batch-jobs": "54f700bb43e01faf",
-    "/api/pipelines": "451dbffad841b00a",
-    "/api/tuning": "b7816d33fa90a6be",
-    "/api/development": "343b799f7d965cc0",
+    "/api/batch-jobs": "c0a4544070e3055f",
+    "/api/pipelines": "980b0e9db7648ffd",
+    "/api/tuning": "5c3a227bfa632500",
+    "/api/development": "efd884b4b46b53f5",
 }
 
 GOLDEN_PATHS = (
@@ -644,7 +649,7 @@ def items_of(answer: dict[str, Any]) -> list[dict[str, Any]]:
     return items  # type: ignore[no-any-return]
 
 
-# what `scope` says for `project=anomaly` on each scoped route of this fixture (sections as a set)
+# what `scope` says for `project=anomaly_demo` on each scoped route of this fixture (sections as a set)
 EXPECTED_SCOPE: dict[str, tuple[str, set[str]]] = {
     "/api/cases": ("filtered", set()),
     "/api/candidates": ("filtered", set()),
@@ -1039,9 +1044,9 @@ def test_s2_a_misspelled_parameter_is_refused_on_every_scope_capable_route(
 @pytest.mark.parametrize(
     "query",
     [
-        "project=anomaly&project=fraud",
-        "project=anomaly&project=anomaly",
-        "project=anomaly&model=iforest&model=robust-distance",
+        "project=anomaly_demo&project=fraud_demo",
+        "project=anomaly_demo&project=anomaly_demo",
+        "project=anomaly_demo&model=iforest&model=robust-distance",
         "case=anomaly_demo&case=fraud_demo",
     ],
 )

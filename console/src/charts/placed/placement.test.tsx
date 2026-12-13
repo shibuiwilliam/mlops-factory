@@ -64,7 +64,7 @@ const world: Routes = recorded === null ? { ...richWorld(), "GET /api/me": () =>
 function pagesOf(): string[] {
   if (recorded === null) {
     return [
-      "/", "/cases", "/cases/anomaly", `/models/${DIGEST_A}`, "/release", `/releases/${REL_A}`, "/pipelines", `/pipelines/${WORKFLOW_ID}`, "/search",
+      "/", "/cases", "/cases/anomaly_demo", `/models/${DIGEST_A}`, "/release", `/releases/${REL_A}`, "/pipelines", `/pipelines/${WORKFLOW_ID}`, "/search",
       `/experiments/${REQUEST_A}`, "/monitoring", "/ledger", "/development", "/async-jobs", "/inference", "/models", "/operations",
       `/development/exploop-${REQUEST_A}-1`,
     ];
@@ -74,12 +74,12 @@ function pagesOf(): string[] {
   const ids = {
     candidate: first(/^GET \/api\/candidates\/(sha256:[0-9a-f]{64})\|/),
     release: first(/^GET \/api\/releases\/(rel-[0-9a-f]{64})\|/),
-    workflow: first(/^GET \/api\/pipelines\/(pipeline-[a-z]+-[0-9-]+)\|/),
+    workflow: first(/^GET \/api\/pipelines\/(pipeline-[a-z]+(?:_demo)?-[0-9-]+)\|/),
     request: first(/^GET \/api\/experiments\/([a-z0-9-]+)\|/),
     loop: first(/^GET \/api\/development\/(exploop-[a-z0-9-]+)\|/),
   };
   return [
-    "/", "/cases", "/cases/anomaly", ...(ids.candidate === undefined ? [] : [`/models/${ids.candidate}`]), "/release",
+    "/", "/cases", "/cases/anomaly_demo", ...(ids.candidate === undefined ? [] : [`/models/${ids.candidate}`]), "/release",
     ...(ids.release === undefined ? [] : [`/releases/${ids.release}`]), "/pipelines", ...(ids.workflow === undefined ? [] : [`/pipelines/${ids.workflow}`]),
     "/search", ...(ids.request === undefined ? [] : [`/experiments/${ids.request}`]), "/monitoring", "/ledger", "/development", "/async-jobs", "/inference", "/models", "/operations",
     ...(ids.loop === undefined ? [] : [`/development/${ids.loop}`]),
@@ -809,7 +809,7 @@ async function inspect(url: string): Promise<PageReport> {
 function targets(): string[] {
   const pages = pagesOf();
   const lists = pages.filter((p) => ["/", "/cases", "/release", "/pipelines", "/search", "/monitoring", "/ledger", "/development", "/async-jobs", "/inference", "/models"].includes(p));
-  if (recorded === null) return [...pages, ...["/", "/cases", "/release", "/ledger", "/search", "/monitoring"].map((p) => `${p}?project=anomaly`)];
+  if (recorded === null) return [...pages, ...["/", "/cases", "/release", "/ledger", "/search", "/monitoring"].map((p) => `${p}?project=anomaly_demo`)];
   const out = [...pages];
   const seen = new Set<string>();
   for (const sel of recorded.selections) {

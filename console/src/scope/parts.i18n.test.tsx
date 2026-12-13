@@ -198,7 +198,7 @@ const SOURCE = {
   id: "src-000000000001",
   kind: "ledger_table",
   table: "jobs",
-  where: { case_id: "anomaly" },
+  where: { case_id: "anomaly_demo" },
   row_count: 3,
   present: true,
 } as const;
@@ -390,13 +390,13 @@ describe("the parts of a list", () => {
         caption="Jobs"
         rows={[
           row("row-000000000001", { dimensions: {}, values: [] }),
-          row("row-000000000002", { values: [refused("jobs"), notMeasured("jobs", "not_arrived")], dimensions: { case: "anomaly", digest: DIGEST_A, note: "" } }),
+          row("row-000000000002", { values: [refused("jobs"), notMeasured("jobs", "not_arrived")], dimensions: { case: "anomaly_demo", digest: DIGEST_A, note: "" } }),
         ]}
       />
     ),
     en: ["Row", "Dimensions", "Values", "no dimensions", "no values", "refused row", "not provided"],
     ja: ["行", "次元", "値", "次元なし", "値なし", "拒否された行", "未提供"],
-    same: ["not arrived", "anomaly", "jobs"],
+    same: ["not arrived", "anomaly_demo", "jobs"],
   });
   runCase({
     name: "SourcesPanel: a source with its digest, one without, and none at all",
@@ -501,7 +501,7 @@ describe("the parts that say when an answer is from and what it is", () => {
     ui: () => <CandidateFacts item={candidateItem({ model_id: null, schema_version: null })} />,
     en: ["Digest", "Integrity", "verified: the stored bytes match the digest", "Model id", "not provided", "Schema version", "(legacy: frozen before backends were recorded; see schema version)", "Model Card (digest of the file)", "Explanation reports"],
     ja: ["digest値", "整合性", "verified: 保存されたバイト列がdigestと一致しています", "モデルid", "未提供", "スキーマ版", "（legacy: backendを記録する前に固定された候補です。schema versionを参照）", "Model Card（ファイルのdigest）", "説明の報告"],
-    same: ["anomaly", "anomaly-detector", "2026-11-21 07:30:00 (UTC)", "faithful"],
+    same: ["anomaly_demo", "anomaly-detector", "2026-11-21 07:30:00 (UTC)", "faithful"],
   });
   runCase({
     name: "CandidateFacts: a candidate whose bytes do not match",
@@ -522,9 +522,9 @@ describe("the parts that say when an answer is from and what it is", () => {
         </>
       );
     },
-    en: ["Baseline model", "Comparison models", "The API listed no comparison model.", "Route generation", "Contracts of fraud", "Contract", "Version", "none", "The API listed no contract for this case."],
-    ja: ["ベースラインのモデル", "比較のモデル", "APIは比較のモデルを返していません。", "ルートの世代", "fraud の契約", "契約", "版", "なし", "APIはこのケースの契約を返していません。"],
-    same: ["fraud-baseline", "data", "evaluation"],
+    en: ["Baseline model", "Comparison models", "The API listed no comparison model.", "Route generation", "Contracts of fraud_demo", "Contract", "Version", "none", "The API listed no contract for this case."],
+    ja: ["ベースラインのモデル", "比較のモデル", "APIは比較のモデルを返していません。", "ルートの世代", "fraud_demo の契約", "契約", "版", "なし", "APIはこのケースの契約を返していません。"],
+    same: ["fraud_demo-baseline", "data", "evaluation"],
   });
 });
 
@@ -652,49 +652,49 @@ describe("the Project and Model of the console", () => {
   runCase({
     name: "ScopeBar: an address that names a Project and a Model that cannot be used, on a detail",
     ui: () => <ScopeBar />,
-    path: "/cases/anomaly?project=fraud&model=iforest&project=anomaly",
-    en: ["Project and model", "Project", "All projects", "Part of the address was ignored; All projects is shown instead.", "project was given 2 times (\"fraud\", \"anomaly\"), so none of them was used.", "model \"iforest\" needs a valid project, and none is selected, so it was ignored."],
-    ja: ["プロジェクトとモデル", "プロジェクト", "すべてのプロジェクト", "アドレスの一部を無視しました。代わりに すべてのプロジェクト を表示しています。", "project が 2 回指定されたため（\"fraud\", \"anomaly\"）、どれも使いませんでした。", "model \"iforest\" には有効な project が必要ですが"],
-    same: ["anomaly", "fraud"],
+    path: "/cases/anomaly_demo?project=fraud_demo&model=iforest&project=anomaly_demo",
+    en: ["Project and model", "Project", "All projects", "Part of the address was ignored; All projects is shown instead.", "project was given 2 times (\"fraud_demo\", \"anomaly_demo\"), so none of them was used.", "model \"iforest\" needs a valid project, and none is selected, so it was ignored."],
+    ja: ["プロジェクトとモデル", "プロジェクト", "すべてのプロジェクト", "アドレスの一部を無視しました。代わりに すべてのプロジェクト を表示しています。", "project が 2 回指定されたため（\"fraud_demo\", \"anomaly_demo\"）、どれも使いませんでした。", "model \"iforest\" には有効な project が必要ですが"],
+    same: ["anomaly_demo", "fraud_demo"],
   });
   runCase({
     name: "ScopeBar: a Project with its Model, and what is addressed by its id",
     ui: () => <ScopeBar />,
-    path: "/cases/anomaly?project=fraud&model=xgboost",
-    en: ["Model", "All models of fraud", "This detail is addressed by its id and is not filtered by Project."],
-    ja: ["モデル", "fraud のすべてのモデル", "この詳細はidで指定されており、プロジェクトでは絞られません。"],
+    path: "/cases/anomaly_demo?project=fraud_demo&model=xgboost",
+    en: ["Model", "All models of fraud_demo", "This detail is addressed by its id and is not filtered by Project."],
+    ja: ["モデル", "fraud_demo のすべてのモデル", "この詳細はidで指定されており、プロジェクトでは絞られません。"],
     same: ["xgboost", "lightgbm"],
   });
   runCase({
     name: "ScopeNote: filtered, partial and global",
     ui: () => (
       <>
-        <ScopeNote scope={scopeOf("filtered", { project: "fraud", model: "xgboost" })} sent={{ project: "fraud", model: "xgboost" }} />
-        <ScopeNote scope={scopeOf("partial", { project: "fraud", unfiltered_sections: ["errors", "baseline_model"] })} sent={{ project: "fraud" }} />
-        <ScopeNote scope={scopeOf("global", { project: "fraud" })} sent={{ project: "fraud" }} />
+        <ScopeNote scope={scopeOf("filtered", { project: "fraud_demo", model: "xgboost" })} sent={{ project: "fraud_demo", model: "xgboost" }} />
+        <ScopeNote scope={scopeOf("partial", { project: "fraud_demo", unfiltered_sections: ["errors", "baseline_model"] })} sent={{ project: "fraud_demo" }} />
+        <ScopeNote scope={scopeOf("global", { project: "fraud_demo" })} sent={{ project: "fraud_demo" }} />
       </>
     ),
-    en: ["Filtered to fraud / xgboost", "Filtered to fraud, except:", "Global: not filtered by Project"],
-    ja: ["fraud / xgboost に絞り込み", "fraud に絞り込み。ただし次を除く:", "全体の情報（プロジェクトで絞られません）"],
+    en: ["Filtered to fraud_demo / xgboost", "Filtered to fraud_demo, except:", "Global: not filtered by Project"],
+    ja: ["fraud_demo / xgboost に絞り込み", "fraud_demo に絞り込み。ただし次を除く:", "全体の情報（プロジェクトで絞られません）"],
     same: ["errors", "baseline model"],
   });
   runCase({
     name: "ScopeNote: an answer that does not match the selection, and one that did not apply it",
     ui: () => (
       <>
-        <ScopeNote scope={scopeOf("filtered", { project: "fraud" })} sent={{ project: "anomaly", model: "iforest" }} />
+        <ScopeNote scope={scopeOf("filtered", { project: "fraud_demo" })} sent={{ project: "anomaly_demo", model: "iforest" }} />
         <ScopeNote scope={scopeOf("filtered", { model: "xgboost" })} sent={{}} />
-        <ScopeNote scope={scopeOf("none")} sent={{ project: "anomaly" }} />
+        <ScopeNote scope={scopeOf("none")} sent={{ project: "anomaly_demo" }} />
       </>
     ),
-    en: ["The answer does not match your selection (asked: anomaly / iforest, answered: fraud (all models) [filtered]); do not trust it.", "(asked: all projects, answered: all projects / xgboost [filtered])", "Not filtered: this answer says no Project was applied, although anomaly is selected."],
-    ja: ["応答が選択と一致しません（要求: anomaly / iforest、応答: fraud（すべてのモデル） [filtered]）。信用しないでください。", "要求: すべてのプロジェクト、応答: すべてのプロジェクト / xgboost", "絞り込みなし: anomaly が選ばれていますが"],
+    en: ["The answer does not match your selection (asked: anomaly_demo / iforest, answered: fraud_demo (all models) [filtered]); do not trust it.", "(asked: all projects, answered: all projects / xgboost [filtered])", "Not filtered: this answer says no Project was applied, although anomaly_demo is selected."],
+    ja: ["応答が選択と一致しません（要求: anomaly_demo / iforest、応答: fraud_demo（すべてのモデル） [filtered]）。信用しないでください。", "要求: すべてのプロジェクト、応答: すべてのプロジェクト / xgboost", "絞り込みなし: anomaly_demo が選ばれていますが"],
     same: ["filtered"],
   });
   runCase({
     name: "NotProjectScoped: what is not limited by the Project",
     ui: () => <NotProjectScoped what={(project) => `target-of-${project}`} />,
-    path: "/operations?project=fraud",
+    path: "/operations?project=fraud_demo",
     en: ["Global: not filtered by Project.", "target-of-fraud"],
     ja: ["全体の情報（プロジェクトで絞られません）。"],
     same: ["target-of-fraud"],
@@ -702,10 +702,10 @@ describe("the Project and Model of the console", () => {
   runCase({
     name: "KillSwitchScope",
     ui: () => <KillSwitchScope />,
-    path: "/?project=nlp",
-    en: ["Global: the kill switch is not filtered by Project (nlp is selected; it applies to every project)."],
-    ja: ["全体の情報: kill switchはプロジェクトで絞られません（nlp を選択中ですが"],
-    same: ["nlp"],
+    path: "/?project=nlp_demo",
+    en: ["Global: the kill switch is not filtered by Project (nlp_demo is selected; it applies to every project)."],
+    ja: ["全体の情報: kill switchはプロジェクトで絞られません（nlp_demo を選択中ですが"],
+    same: ["nlp_demo"],
   });
 });
 
@@ -716,14 +716,14 @@ describe("the links and the detail parts", () => {
       <>
         <ResourceLink kind="release" id={`rel-${"b".repeat(64)}`} />
         <ResourceLink kind="job" id="job-xyz" />
-        <ResourceLink kind="model" id="iforest" owner="fraud" />
+        <ResourceLink kind="model" id="iforest" owner="fraud_demo" />
         <ResourceLink kind="candidate" id="text-sha256:0123456789abcdef" />
         <ResourceLink kind="permit" id="" />
-        <ResourceLink kind="case" id="anomaly" unreadable="case-could-not-be-read" />
+        <ResourceLink kind="case" id="anomaly_demo" unreadable="case-could-not-be-read" />
       </>
     ),
-    en: ["(no detail screen opens: not shaped like a job id, so there is nothing to open)", "(no detail screen opens: iforest is not a model of fraud)", "(no detail screen opens: the console shows only a marker here: the value is not shaped like a candidate id)", "(no detail screen opens: no permit id was recorded)"],
-    ja: ["（開ける詳細画面はありません: ジョブのidの形ではないため、開く先がありません）", "iforest は fraud のモデルではありません", "コンソールはここにマーカーだけを表示しています", "permitのidが記録されていません"],
+    en: ["(no detail screen opens: not shaped like a job id, so there is nothing to open)", "(no detail screen opens: iforest is not a model of fraud_demo)", "(no detail screen opens: the console shows only a marker here: the value is not shaped like a candidate id)", "(no detail screen opens: no permit id was recorded)"],
+    ja: ["（開ける詳細画面はありません: ジョブのidの形ではないため、開く先がありません）", "iforest は fraud_demo のモデルではありません", "コンソールはここにマーカーだけを表示しています", "permitのidが記録されていません"],
     same: ["job-xyz", "iforest", "text-sha256:0123456789ab…", "case-could-not-be-read"],
     wait: () => {
       const link = document.querySelector("a[data-resource-kind='release']");
@@ -734,7 +734,7 @@ describe("the links and the detail parts", () => {
     name: "Breadcrumbs, Related and Part",
     ui: () => (
       <>
-        <Breadcrumbs trail={[{ label: "Cases", path: "/cases" }, { label: "anomaly" }]} />
+        <Breadcrumbs trail={[{ label: "Cases", path: "/cases" }, { label: "anomaly_demo" }]} />
         <Related id="rel">
           <p>x</p>
         </Related>
@@ -748,7 +748,7 @@ describe("the links and the detail parts", () => {
     ),
     en: ["Breadcrumb", "Related resources", "Unreadable: candidates could not be read, so nothing is said about them (this is not \"none\")."],
     ja: ["パンくずリスト", "関連するリソース", "読み取れません: candidatesを読み取れなかったため"],
-    same: ["anomaly", "No release."],
+    same: ["anomaly_demo", "No release."],
   });
   runCase({
     name: "CandidatesTable, WorkflowsTable and LoopsTable",

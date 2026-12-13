@@ -14,15 +14,15 @@ const link = (root: ParentNode, kind: string) => [...root.querySelectorAll<HTMLA
 
 describe("CaseDetail", () => {
   it("shows the facts of the case, its models and candidates as links, and what belongs to it", async () => {
-    const calls = open("/cases/anomaly");
+    const calls = open("/cases/anomaly_demo");
     await screen.findByRole("heading", { name: "Case" });
     await screen.findByText(/Newest candidates of anomaly/);
-    expect(calls.map((c) => c.url)).toContain("/api/cases/anomaly");
+    expect(calls.map((c) => c.url)).toContain("/api/cases/anomaly_demo");
     const main = screen.getByRole("main");
     // the models of the case are links that set the Project and Model (they are not details by id)
     const models = link(main, "model").map((a) => a.getAttribute("href"));
-    expect(models).toContain("/models?project=anomaly&model=robust-distance");
-    expect(models).toContain("/models?project=anomaly&model=iforest");
+    expect(models).toContain("/models?project=anomaly_demo&model=robust-distance");
+    expect(models).toContain("/models?project=anomaly_demo&model=iforest");
     // the candidates, the workflow and the loops are links to their own screens
     expect(link(main, "candidate").map((a) => a.getAttribute("data-resource-id"))).toEqual(expect.arrayContaining([DIGEST_A, DIGEST_C]));
     expect(link(main, "workflow").length).toBeGreaterThan(0);
@@ -33,26 +33,26 @@ describe("CaseDetail", () => {
   });
 
   it("has a path back: Cases > the case, and the list is a link", async () => {
-    open("/cases/anomaly?project=anomaly");
+    open("/cases/anomaly_demo?project=anomaly_demo");
     await screen.findByRole("heading", { name: "Case" });
     const path = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
-    expect(path.getByRole("link", { name: "Cases" }).getAttribute("href")).toBe("/cases?project=anomaly");
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toContain("anomaly");
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).querySelector("[aria-current='page']")?.textContent).toBe("anomaly");
+    expect(path.getByRole("link", { name: "Cases" }).getAttribute("href")).toBe("/cases?project=anomaly_demo");
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toContain("anomaly_demo");
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).querySelector("[aria-current='page']")?.textContent).toBe("anomaly_demo");
   });
 
   it("says a short list is short and links to the whole list of the Project", async () => {
-    open("/cases/anomaly");
+    open("/cases/anomaly_demo");
     await screen.findByText(/Newest candidates of anomaly/);
     const more = document.querySelector("[data-more]") as HTMLElement;
     expect(more.textContent).toContain("Only the newest are listed");
-    expect(more.querySelector("a[data-list-link='/models']")?.getAttribute("href")).toBe("/models?project=anomaly");
+    expect(more.querySelector("a[data-list-link='/models']")?.getAttribute("href")).toBe("/models?project=anomaly_demo");
   });
 
   it("says what is not there: no candidate, and a value that is not measured is not a link", async () => {
-    const base = caseDetail("anomaly");
-    open("/cases/anomaly", {
-      "GET /api/cases/anomaly": () =>
+    const base = caseDetail("anomaly_demo");
+    open("/cases/anomaly_demo", {
+      "GET /api/cases/anomaly_demo": () =>
         json(200, {
           ...base,
           candidates: [],
@@ -84,7 +84,7 @@ describe("CaseDetail", () => {
   });
 
   it("a 404 is a clear not-found panel with the way back, not a blank page", async () => {
-    open("/cases/fraud", { "GET /api/cases/fraud": () => json(404, { error: "not_found", reasons: ["no such case"] }) });
+    open("/cases/fraud_demo", { "GET /api/cases/fraud_demo": () => json(404, { error: "not_found", reasons: ["no such case"] }) });
     const alert = await screen.findByRole("alert");
     expect(alert.getAttribute("data-kind")).toBe("not_found");
     expect(alert.textContent).toContain("Not found");
@@ -94,7 +94,7 @@ describe("CaseDetail", () => {
   });
 
   it("a 503 is named and shows no case", async () => {
-    open("/cases/anomaly", { "GET /api/cases/anomaly": () => json(503, { error: "dashboard_unavailable", reasons: [] }) });
+    open("/cases/anomaly_demo", { "GET /api/cases/anomaly_demo": () => json(503, { error: "dashboard_unavailable", reasons: [] }) });
     await waitFor(() => {
       expect(document.querySelector("[role='alert'][data-kind='unavailable']")).not.toBeNull();
     });
@@ -102,16 +102,16 @@ describe("CaseDetail", () => {
   });
 
   it("says it is addressed by its id and not filtered by Project when a Project is selected", async () => {
-    open("/cases/anomaly?project=fraud");
+    open("/cases/anomaly_demo?project=fraud_demo");
     await screen.findByRole("heading", { name: "Case" });
     const note = document.querySelector("[data-scope-detail]") as HTMLElement;
     expect(note.textContent).toContain("not filtered by Project");
   });
 
   it("a list whose store could not be read is unreadable, not none", async () => {
-    const base = caseDetail("anomaly");
-    open("/cases/anomaly", {
-      "GET /api/cases/anomaly": () => json(200, { ...base, candidates: null, workflows: null, loops: null }),
+    const base = caseDetail("anomaly_demo");
+    open("/cases/anomaly_demo", {
+      "GET /api/cases/anomaly_demo": () => json(200, { ...base, candidates: null, workflows: null, loops: null }),
     });
     await screen.findByText(/Newest release records of anomaly/);
     for (const title of ["Newest candidates", "Newest pipeline workflows", "Newest experiment loops"]) {
@@ -122,7 +122,7 @@ describe("CaseDetail", () => {
   });
 
   it("says the release records are the newest, newest first", async () => {
-    open("/cases/anomaly");
+    open("/cases/anomaly_demo");
     await screen.findByRole("heading", { name: "Newest release records, newest first" });
   });
 });
@@ -130,9 +130,9 @@ describe("CaseDetail", () => {
 // ---- Y26: the texts of the view are messages of the catalog, in English and in Japanese -------------------------
 const world = (over: Record<string, () => Response> = {}) => ({ ...fx.readRoutes(), ...fx.linkWorld(), ...over });
 const caseAnswer = (over: Parameters<typeof fx.caseDetail>[1]) => ({
-  "GET /api/cases/anomaly": () => json(200, fx.caseDetail("anomaly", over)),
+  "GET /api/cases/anomaly_demo": () => json(200, fx.caseDetail("anomaly_demo", over)),
 });
-const anomaly = { case: "anomaly" } as const;
+const anomaly_demo = { case: "anomaly_demo" } as const;
 const states: readonly ScreenState[] = [
   {
     name: "the case with its lists",
@@ -144,17 +144,17 @@ const states: readonly ScreenState[] = [
       "views.case_detail.stages_title",
       "views.case_detail.newest_workflow",
       "views.case_detail.routes_title",
-      ["views.case_detail.routes_caption", anomaly],
+      ["views.case_detail.routes_caption", anomaly_demo],
       "views.case_detail.candidates_title",
-      ["views.case_detail.candidates_caption", anomaly],
+      ["views.case_detail.candidates_caption", anomaly_demo],
       "views.case_detail.only_newest",
-      ["views.case_detail.candidates_all", anomaly],
+      ["views.case_detail.candidates_all", anomaly_demo],
       "views.case_detail.releases_title",
-      ["views.case_detail.releases_caption", anomaly],
+      ["views.case_detail.releases_caption", anomaly_demo],
       "views.case_detail.workflows_title",
-      ["views.case_detail.workflows_caption", anomaly],
+      ["views.case_detail.workflows_caption", anomaly_demo],
       "views.case_detail.loops_title",
-      ["views.case_detail.loops_caption", anomaly],
+      ["views.case_detail.loops_caption", anomaly_demo],
     ],
   },
   {
@@ -162,10 +162,10 @@ const states: readonly ScreenState[] = [
     routes: world(caseAnswer({ candidates_more: true, releases_more: true, workflows_more: true, loops_more: true })),
     ready: ["[data-list-link='/development']"],
     expected: [
-      ["views.case_detail.candidates_all", anomaly],
-      ["views.case_detail.releases_all", anomaly],
-      ["views.case_detail.workflows_all", anomaly],
-      ["views.case_detail.loops_all", anomaly],
+      ["views.case_detail.candidates_all", anomaly_demo],
+      ["views.case_detail.releases_all", anomaly_demo],
+      ["views.case_detail.workflows_all", anomaly_demo],
+      ["views.case_detail.loops_all", anomaly_demo],
     ],
   },
   {
@@ -206,6 +206,6 @@ fx.describeScreenTexts({
   view: "CaseDetail",
   sources: ["src/views/CaseDetail.tsx"],
   prefix: "views.case_detail.",
-  path: "/cases/anomaly",
+  path: "/cases/anomaly_demo",
   states,
 });

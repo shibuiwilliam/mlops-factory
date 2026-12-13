@@ -27,7 +27,7 @@ describe("Candidates", () => {
     await screen.findByRole("table", { name: "Candidates" });
     const rowEl = document.querySelector(`tr[data-integrity='verified']`) as HTMLElement;
     expect(rowEl.querySelector("code")?.getAttribute("title")).toBe(DIGEST_A);
-    expect(rowEl.textContent).toContain("anomaly");
+    expect(rowEl.textContent).toContain("anomaly_demo");
     expect(rowEl.textContent).toContain("isolation-forest");
     expect(rowEl.querySelector("[data-metric='registry_version']")?.textContent).toContain("3");
     expect(rowEl.querySelector("[data-metric='model_card'] code")?.getAttribute("title")).toBe(DIGEST_B);
@@ -147,9 +147,9 @@ describe("Candidates", () => {
   it("filters by case in the request and in the address", async () => {
     const calls = open();
     await screen.findByRole("table", { name: "Candidates" });
-    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "fraud" } });
+    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "fraud_demo" } });
     await waitFor(() => {
-      expect(calls.map((c) => c.url)).toContain("/api/candidates?limit=50&offset=0&case=fraud");
+      expect(calls.map((c) => c.url)).toContain("/api/candidates?limit=50&offset=0&case=fraud_demo");
     });
   });
 

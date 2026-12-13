@@ -99,7 +99,7 @@ test("overview, models, release, pipelines, stop and resume with a confirmation 
     await expect(main).toContainText(/rel-[0-9a-f]{16}/);
     await expect(main).toContainText(/permit-[0-9a-f]{16}/);
     await expect(main).toContainText(/revoked/i);
-    await expect(main).toContainText("anomaly");
+    await expect(main).toContainText("anomaly_demo");
   });
 
   await test.step("pipelines: stages with their status, a cache hit that is not a training, Temporal's state", async () => {

@@ -93,7 +93,7 @@ describe("Pipelines", () => {
   it("a cache hit is not shown as a new training", async () => {
     const allHits = workflow({
       workflow_id: WORKFLOW_ID_B,
-      case: "anomaly",
+      case: "anomaly_demo",
       stages: [stage("validate", "hit"), stage("split", "hit"), stage("features", "hit"), stage("train", "hit"), stage("predict_dev", "hit")],
     });
     open({ "GET /api/pipelines": () => json(200, pipelines([allHits])) });
@@ -281,7 +281,7 @@ describe("Pipelines", () => {
           pipelines([workflow()], {
             last_runs: [
               {
-                case: "anomaly",
+                case: "anomaly_demo",
                 integrity: "ok",
                 workflow_id: WORKFLOW_ID_B,
                 status: "succeeded",
@@ -294,7 +294,7 @@ describe("Pipelines", () => {
                 source_ids: ["src-000000000001"],
               },
               {
-                case: "fraud",
+                case: "fraud_demo",
                 integrity: "unreadable",
                 workflow_id: null,
                 status: null,
@@ -329,11 +329,11 @@ describe("Pipelines", () => {
     await waitFor(() => {
       expect(calls.map((c) => c.url)).toContain("/api/pipelines?limit=50&offset=50");
     });
-    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "fraud" } });
+    fireEvent.change(screen.getByLabelText("Case"), { target: { value: "fraud_demo" } });
     await waitFor(() => {
-      expect(calls.map((c) => c.url)).toContain("/api/pipelines?limit=50&offset=0&case=fraud");
+      expect(calls.map((c) => c.url)).toContain("/api/pipelines?limit=50&offset=0&case=fraud_demo");
     });
-    expect(screen.getByTestId("location").textContent).toContain("case=fraud");
+    expect(screen.getByTestId("location").textContent).toContain("case=fraud_demo");
   });
 
   it("limit=500 in the address is not sent to the console", async () => {
@@ -389,12 +389,12 @@ function answer() {
     reason: "stage_failed",
     stages: [stage("validate", "ran", { reason: "executed", quarantined: true }), stage("train", "failed", { reason: "stage_failed", job_id: "job-fedcba9876543210" })],
   });
-  const unreadable = workflow({ workflow_id: "pipeline-anomaly-0000000009-0000000009-000000009", integrity: "unreadable", status: "unreadable", stages: [] });
+  const unreadable = workflow({ workflow_id: "pipeline-anomaly_demo-0000000009-0000000009-000000009", integrity: "unreadable", status: "unreadable", stages: [] });
   return pipelines([running, failed, unreadable], {
     temporal: { server: "running", ui_url: "http://127.0.0.1:17234", note: "recorded process alive; gRPC not probed" },
     last_runs: [
       {
-        case: "anomaly",
+        case: "anomaly_demo",
         integrity: "ok",
         workflow_id: WORKFLOW_ID_B,
         status: "failed",

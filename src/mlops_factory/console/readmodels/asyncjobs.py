@@ -28,6 +28,7 @@ from .dashboard import ReadModels, StoreUnreadable
 from .ledger import open_reader
 from .models import Measure
 from .scope import scope_of, select, sql_where
+from .vocab import case_names, case_word
 from .wf_common import (
     as_int,
     as_time,
@@ -95,7 +96,7 @@ def _job_item(r: Any, sid: str, src: Sources) -> AsyncJobItem:
     result_bytes = as_int(r["result_bytes"], 0, 10**12)
     return AsyncJobItem(
         job_id=shaped(job_id, [ASYNC_JOB_RX]) or marker(job_id),
-        case=word_or_none(r["case_id"], _CASES),  # ty: ignore[invalid-argument-type]
+        case=case_word(r["case_id"]),  # ty: ignore[invalid-argument-type]
         workflow_id=_workflow_of(job_id, r["workflow_id"]) if ASYNC_JOB_RX.fullmatch(job_id) else None,
         status=status,  # ty: ignore[invalid-argument-type]
         reason=None if reason is None else word_or(reason, _REASONS),  # ty: ignore[invalid-argument-type]
@@ -181,10 +182,12 @@ def async_jobs(rm: ReadModels, q: AsyncJobQuery) -> AsyncJobsResponse:
                     count_args,
                 )
                 if sel.digests is not None:  # jobs with no candidate yet: queued, running, failed, cancelled
+                    names = case_names(sel.project) if sel.project is not None else ()
                     none_yet = query(
                         conn,
-                        "SELECT COUNT(*) FROM inference_jobs WHERE case_id = ? AND candidate IS NULL",
-                        [sel.project],
+                        "SELECT COUNT(*) FROM inference_jobs"  # noqa: S608
+                        f" WHERE case_id IN ({','.join('?' for _ in names)}) AND candidate IS NULL",
+                        [*names],
                     )
                     unattributed = bool(none_yet and int(none_yet[0][0]) > 0)
                 if total_rows is not None and rows is not None and by_state is not None:
@@ -289,7 +292,7 @@ def _batch_item(r: Any, sid: str, src: Sources) -> BatchJobItem:
     failed = as_int(r["failed_rows"], 0, 10**9)
     return BatchJobItem(
         job_id=_batch_ref(str(r["job_key"])),
-        case=word_or_none(r["case_id"], _CASES),  # ty: ignore[invalid-argument-type]
+        case=case_word(r["case_id"]),  # ty: ignore[invalid-argument-type]
         status=state,  # ty: ignore[invalid-argument-type]
         candidate=shaped_or_none(r["candidate"], [DIGEST_RX]),
         release_id=shaped(r["release_id"], [RELEASE_RX]),

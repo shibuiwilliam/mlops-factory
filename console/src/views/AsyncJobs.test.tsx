@@ -47,10 +47,10 @@ describe("AsyncJobs", () => {
   });
 
   it("the status counts say what they cover: the case in the address, every status", async () => {
-    open({}, "/async-jobs?case=fraud");
+    open({}, "/async-jobs?case=fraud_demo");
     await screen.findByRole("table", { name: "Asynchronous inference jobs, newest first" });
     const counts = panel("async-jobs").querySelector("[data-status-counts]") as HTMLElement;
-    expect(counts.textContent).toContain("Counts cover every status of case fraud");
+    expect(counts.textContent).toContain("Counts cover every status of case fraud_demo");
     expect(counts.textContent).toContain("the status filter does not change them");
   });
 
@@ -287,10 +287,10 @@ describe("AsyncJobs in both languages (Y29)", () => {
   });
 
   it("Japanese: the case filter and the counts line name the case, and the store that does not exist is explained", async () => {
-    const withCase = render("ja", {}, "/async-jobs?case=fraud");
+    const withCase = render("ja", {}, "/async-jobs?case=fraud_demo");
     await ready(withCase.container);
     expect(withCase.container.querySelector("[data-status-counts] .hint")?.textContent).toBe(
-      "件数はケース fraud の全状態を対象とします。状態の絞り込みでは変わりません。",
+      "件数はケース fraud_demo の全状態を対象とします。状態の絞り込みでは変わりません。",
     );
     withCase.unmount();
     const absent = render("ja", { "GET /api/async-jobs": () => json(200, asyncJobs(null)) });

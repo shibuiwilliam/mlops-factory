@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
 from mlops_factory.paths import FactoryPaths, ProjectRootError, find_project_root
 
 if TYPE_CHECKING:  # the desk pulls in numpy and the lineage code: import it only when a command runs
@@ -205,7 +206,7 @@ def actor_add(
 
 @permit_app.command("settings")
 def settings(
-    case: Annotated[str, typer.Option("--case")],
+    case: Annotated[str, typer.Option("--case", callback=case_callback())],
     default_expiry_hours: Annotated[float | None, typer.Option("--default-expiry-hours")] = None,
     max_expiry_hours: Annotated[float | None, typer.Option("--max-expiry-hours")] = None,
 ) -> None:

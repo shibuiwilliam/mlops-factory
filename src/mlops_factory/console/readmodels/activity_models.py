@@ -13,10 +13,9 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from mlops_factory.caseids import ACTIVE_CASES as CASES
-
 from ..schemas import ConsoleResponse
 from .models import CaseName, Header, Measure, Paged, SourceId
+from .vocab import CASE_RECORD_NAMES, NAME_PATTERN
 
 ActivityKind = Literal[
     "quick", "pipeline", "tuning", "experiment_loop", "batch", "async_job", "case_run", "acceptance"
@@ -71,14 +70,14 @@ ActivityProblem = Literal[
     "changed_during_read",
 ]
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-_CASES = "|".join(CASES)
+_CASES = "|".join(CASE_RECORD_NAMES)
 ActivityRef = Annotated[
     str,
     Field(
         pattern=(
             rf"^(?:[0-9]{{8}}-{_UUID}"
             rf"|pipeline-(?:{_CASES})-[0-9]{{10}}-[0-9]{{10}}-[0-9]{{9}}"
-            r"|exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}"
+            rf"|exploop-{NAME_PATTERN}-[0-9]{{1,4}}"
             r"|job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}"
             r"|eval-[0-9a-f]{16}|sha256:[0-9a-f]{64}"
             r"|text-sha256:[0-9a-f]{16})$"
@@ -198,7 +197,7 @@ NowRef = Annotated[
         pattern=(
             rf"^(?:[0-9]{{8}}-{_UUID}"
             rf"|pipeline-(?:{_CASES})-[0-9]{{10}}-[0-9]{{10}}-[0-9]{{9}}"
-            r"|exploop-[a-z0-9]+(?:-[a-z0-9]+){0,7}-[0-9]{1,4}"
+            rf"|exploop-{NAME_PATTERN}-[0-9]{{1,4}}"
             r"|job-[0-9a-f]{16}|ij-[0-9]{10}-[0-9]{10}-[0-9]{9}|bj-[0-9a-f]{16}"
             r"|eval-[0-9a-f]{16}|sha256:[0-9a-f]{64}|rel-[0-9a-f]{64}"
             r"|text-sha256:[0-9a-f]{16})$"

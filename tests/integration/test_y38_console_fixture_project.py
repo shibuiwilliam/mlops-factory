@@ -47,9 +47,9 @@ POINTS = (
 KINDS = {"quick", "pipeline", "tuning", "experiment_loop", "batch", "async_job", "case_run", "acceptance"}
 SEARCH_LOOP = "exploop-req-y07-forecast-1"  # the parameter search of the base fixture
 CARDS = (  # the cards `e2efixture` plants, all naming the released candidate
-    "docs/user/cards/data/anomaly.md",
-    "docs/dev/report/cards/anomaly/data-card.md",
-    "docs/dev/report/cards/anomaly/model-card.md",
+    "docs/user/cards/data/anomaly_demo.md",
+    "docs/dev/report/cards/anomaly_demo/data-card.md",
+    "docs/dev/report/cards/anomaly_demo/model-card.md",
 )
 
 

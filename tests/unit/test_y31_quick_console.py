@@ -230,7 +230,7 @@ def test_s1_a_detail_takes_no_query_parameter_and_the_list_refuses_unknown_ones(
     paths: FactoryPaths, client: TestClient
 ) -> None:
     write_quick_run(paths, RUN_A)
-    for query in ("project=anomaly", "limit=5", "zzz=1", "model=iforest"):
+    for query in ("project=anomaly_demo", "limit=5", "zzz=1", "model=iforest"):
         r = client.get(f"/api/quick/{RUN_A}?{query}")
         assert r.status_code == 422 and r.json()["error"] == "invalid_request", query
     for params in (

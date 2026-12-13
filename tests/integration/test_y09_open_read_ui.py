@@ -302,7 +302,7 @@ def concrete_path(path: str, client: TestClient, project: e2e.FixtureProject) ->
         "{case}": "anomaly_demo",
         "{release}": project.release_id,
         "{permit}": project.permits["fresh"],
-        "{workflow}": "pipeline-anomaly-0000000007-0000000007-000000007",
+        "{workflow}": "pipeline-anomaly_demo-0000000007-0000000007-000000007",
         "{run}": project.quick_run,
         "{experiment}": project.tracking_experiment,
         "{mlrun}": project.tracking_run,
@@ -434,7 +434,7 @@ def test_the_writes_the_ui_could_make_are_refused_without_the_csrf_value_and_car
         ("/api/operations/kill-switch/stop", body),
         ("/api/operations/kill-switch/resume", body),
         ("/api/operations/jobs/cancel", {**body, "job_id": "job-0123456789abcdef"}),
-        ("/api/operations/workflows/cancel", {**body, "workflow_id": "pipeline-anomaly-1-2-3"}),
+        ("/api/operations/workflows/cancel", {**body, "workflow_id": "pipeline-anomaly_demo-1-2-3"}),
         ("/api/operations/review/decide", review),
     ]
 

@@ -21,7 +21,7 @@ describe("ExperimentDetail", () => {
     expect(main.querySelector("[data-request-id]")?.textContent).toBe(REQUEST_A);
     // the request is named by the address; the answer carries it only inside the ids of its loops
     expect(JSON.stringify(experimentDetail(REQUEST_A))).not.toContain('"request"');
-    expect(main.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/forecast");
+    expect(main.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/forecast_demo");
     // the dev value is marked optimistic on this screen too
     expect(main.querySelector("[data-testid='optimism-notice']")?.textContent).toContain("optimistic");
     expect(main.textContent).toContain("best dev value (optimistic)");

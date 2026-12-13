@@ -60,7 +60,7 @@ ValueText = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:/\-]{0,79}$"
 MetricName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$", max_length=64)]
 UnitName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$", max_length=64)]
 TableName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$", max_length=64)]
-ModelName = Annotated[str, Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+){0,7}$", max_length=64)]
+ModelName = Annotated[str, Field(pattern="^" + vocab.NAME_PATTERN + "$", max_length=64)]
 SourceId = Annotated[str, Field(pattern=r"^src-[0-9a-f]{12}$")]
 RowId = Annotated[str, Field(pattern=r"^row-[0-9a-f]{12}$")]
 SchemaName = Annotated[str, Field(pattern=r"^factory\.[a-z0-9_.]{1,60}/v[0-9]{1,3}$")]

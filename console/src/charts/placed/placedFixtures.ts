@@ -96,7 +96,7 @@ export function driftRows(): Row[] {
     row("row-d00000000001", {
       section: "drift",
       family: "quality",
-      dimensions: { case: "anomaly", target: "unattributed", window_end: "2026-11-20T10:00:00Z", config_status: "default" },
+      dimensions: { case: "anomaly_demo", target: "unattributed", window_end: "2026-11-20T10:00:00Z", config_status: "default" },
       values: [
         measured("verdict", "drift", "verdict", { n: 240 }),
         measured("quality_signal", "ok", "verdict"),
@@ -108,7 +108,7 @@ export function driftRows(): Row[] {
     row("row-d00000000002", {
       section: "drift",
       family: "quality",
-      dimensions: { case: "fraud" },
+      dimensions: { case: "fraud_demo" },
       values: [notMeasured("verdict", "not_measured", "verdict")],
     }),
   ];
@@ -120,16 +120,16 @@ export function inferenceRows(): Row[] {
     row("row-e00000000001", {
       section: "latency",
       family: "operational",
-      dimensions: { case: "anomaly" },
+      dimensions: { case: "anomaly_demo" },
       values: [measured("inference_latency_p50", 4.2, "ms", { n: 10 }), measured("inference_latency_p95", 12.5, "ms", { n: 10 }), measured("error_rate", 0.1, "ratio", { n: 10 })],
     }),
     row("row-e00000000002", {
       section: "latency",
       family: "operational",
-      dimensions: { case: "fraud" },
+      dimensions: { case: "fraud_demo" },
       values: [notMeasured("inference_latency_p50", "not_measured", "ms"), measured("inference_latency_p95", 9.87654321, "ms", { n: 3 })],
     }),
-    row("row-e00000000003", { section: "errors", family: "operational", dimensions: { case: "forecast" }, values: [measured("attempts", 4)] }),
+    row("row-e00000000003", { section: "errors", family: "operational", dimensions: { case: "forecast_demo" }, values: [measured("attempts", 4)] }),
   ];
 }
 
@@ -144,15 +144,15 @@ const route = (name: CaseName, role: "current" | "retained", release: string, up
 /** Routes: anomaly on Blue with a retained Green, fraud on a port that is neither (not placed), forecast with no route. */
 export function routeRows(): Row[] {
   return [
-    route("anomaly", "current", REL_A, "http://127.0.0.1:8101", 2),
-    route("anomaly", "retained", REL_B, "http://127.0.0.1:8102", null),
-    route("fraud", "current", REL_A, "http://127.0.0.1:9999", 4),
+    route("anomaly_demo", "current", REL_A, "http://127.0.0.1:8101", 2),
+    route("anomaly_demo", "retained", REL_B, "http://127.0.0.1:8102", null),
+    route("fraud_demo", "current", REL_A, "http://127.0.0.1:9999", 4),
     // two releases on the Blue port: the document records no slot to tell them apart
-    route("nlp", "current", REL_A, "http://127.0.0.1:8101", 3),
-    route("nlp", "retained", REL_B, "http://127.0.0.1:8101", null),
+    route("nlp_demo", "current", REL_A, "http://127.0.0.1:8101", 3),
+    route("nlp_demo", "retained", REL_B, "http://127.0.0.1:8101", null),
     // a route document that could not be read (the ledger's own row: a refused generation)
-    row("row-qvision", { section: "routes", family: "release", dimensions: { case: "vision", role: "current" }, values: [refused("route_generation", "unreadable", "generation")] }),
-    row("row-qforecast", { section: "routes", family: "release", dimensions: { case: "forecast", role: "current" }, values: [notMeasured("route_generation", "not_recorded", "generation")] }),
+    row("row-qvision", { section: "routes", family: "release", dimensions: { case: "vision_demo", role: "current" }, values: [refused("route_generation", "unreadable", "generation")] }),
+    row("row-qforecast", { section: "routes", family: "release", dimensions: { case: "forecast_demo", role: "current" }, values: [notMeasured("route_generation", "not_recorded", "generation")] }),
   ];
 }
 
@@ -161,7 +161,7 @@ export function operationRows(): Row[] {
     row(`row-o0000000000${String(n)}`, {
       section: "releases",
       family: "release",
-      dimensions: { op_id: `op-${String(n).repeat(32)}`, case: "anomaly", kind, state, from_release: REL_B, to_release: REL_A, ...(started === null ? {} : { started_at: started }) },
+      dimensions: { op_id: `op-${String(n).repeat(32)}`, case: "anomaly_demo", kind, state, from_release: REL_B, to_release: REL_A, ...(started === null ? {} : { started_at: started }) },
       values: [],
     });
   return [op(3, "rolled_back", "2026-11-22T10:00:00Z", "rollback"), op(2, "completed", "2026-11-21T09:30:00.123456+00:00"), op(1, "aborted", null)];

@@ -34,6 +34,8 @@ from typing import Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
+
 EXIT_BOUNDARY = 3
 
 tune_app = typer.Typer(no_args_is_help=True, help="Parameter search (Optuna) under the experiment loop (N02)")
@@ -55,7 +57,7 @@ def _print(data: Any) -> None:
 
 @tune_app.command("run")
 def run(
-    case: Annotated[str, typer.Argument(help="anomaly | forecast")],
+    case: Annotated[str, typer.Argument(help="anomaly_demo | forecast_demo", callback=case_callback())],
     request: Annotated[str, typer.Option(help="improvement request id (an Identifier)")],
     profile: Annotated[str, typer.Option(help="lite | standard | extended")] = "lite",
     model: Annotated[

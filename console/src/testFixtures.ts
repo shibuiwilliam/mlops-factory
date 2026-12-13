@@ -120,7 +120,7 @@ export const SOURCE: SourceItem = {
   id: "src-000000000001",
   kind: "ledger_table",
   table: "jobs",
-  where: { case_id: "anomaly" },
+  where: { case_id: "anomaly_demo" },
   row_count: 3,
   present: true,
 };
@@ -135,7 +135,7 @@ export const TIME_DIMENSION_VALUES: Readonly<Record<string, string>> = Object.fr
 
 /** A row whose dimensions are all the time-valued ones. */
 export function timeRow(id: string, over: Partial<Row> = {}): Row {
-  return row(id, { dimensions: { case: "anomaly", ...TIME_DIMENSION_VALUES }, ...over });
+  return row(id, { dimensions: { case: "anomaly_demo", ...TIME_DIMENSION_VALUES }, ...over });
 }
 
 export function row(id: string, over: Partial<Row> = {}): Row {
@@ -144,7 +144,7 @@ export function row(id: string, over: Partial<Row> = {}): Row {
     section: "jobs",
     family: "ledger",
     provenance: "live",
-    dimensions: { case: "anomaly", state: "running" },
+    dimensions: { case: "anomaly_demo", state: "running" },
     values: [measured("jobs", 2)],
     ...over,
   };
@@ -175,7 +175,7 @@ export function overview(over: Partial<Overview> = {}): Overview {
     kill_switch: measured("kill_switch", "clear", "flag"),
     claude_cost: [measured("claude_cost_usd", 0.4, "usd", { estimated: true }), notMeasured("claude_cost_limit", "unknown", "usd")],
     jobs: [row("row-000000000001")],
-    requests: [row("row-000000000002", { section: "requests", family: "operational", dimensions: { case: "anomaly" }, values: [measured("requests", 3)] })],
+    requests: [row("row-000000000002", { section: "requests", family: "operational", dimensions: { case: "anomaly_demo" }, values: [measured("requests", 3)] })],
     running: [row("row-000000000003", { section: "processes", dimensions: { job: "job-0123456789abcdef" }, values: [measured("pid", 4242, "pid")] })],
     running_total: measured("running_total", 1),
     release_operations_active: [],
@@ -188,7 +188,7 @@ export function candidateItem(over: Partial<CandidateItem> = {}): CandidateItem 
   return {
     candidate: DIGEST_A,
     integrity: "verified",
-    case: "anomaly",
+    case: "anomaly_demo",
     model_id: "isolation-forest",
     schema_version: "factory.candidate/v1",
     created_at: NOW,
@@ -221,7 +221,7 @@ export function candidate(item: CandidateItem = candidateItem(), over: Partial<C
 }
 
 export function cases(over: Partial<Cases> = {}): Cases {
-  const names = ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"] as const;
+  const names = ["anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo"] as const;
   return {
     ...dashboard,
     scanned: measured("scanned", 6),
@@ -248,8 +248,8 @@ export function releases(over: Partial<Releases> = {}): Releases {
   return {
     ...dashboard,
     ...paged(1),
-    items: [row("row-0000000000a1", { section: "releases", family: "release", dimensions: { case: "anomaly", release_id: "rel-1" }, values: [measured("release_version", 1, "version")] })],
-    routes: [row("row-0000000000a2", { section: "routes", family: "release", dimensions: { case: "anomaly", slot: "blue" }, values: [measured("route_generation", 2, "generation")] })],
+    items: [row("row-0000000000a1", { section: "releases", family: "release", dimensions: { case: "anomaly_demo", release_id: "rel-1" }, values: [measured("release_version", 1, "version")] })],
+    routes: [row("row-0000000000a2", { section: "routes", family: "release", dimensions: { case: "anomaly_demo", slot: "blue" }, values: [measured("route_generation", 2, "generation")] })],
     operations_active: [],
     operations_active_total: measured("operations_active_total", 0),
     ...over,
@@ -308,8 +308,8 @@ export function killSwitch(state: "clear" | "set" | "unmeasured" | "refused" = "
 
 // ----------------------------------------------------------------------------- the workflow views (Y05)
 
-export const WORKFLOW_ID = "pipeline-fraud-0000000007-0000000007-000000007";
-export const WORKFLOW_ID_B = "pipeline-anomaly-0000000011-0000000011-000000011";
+export const WORKFLOW_ID = "pipeline-fraud_demo-0000000007-0000000007-000000007";
+export const WORKFLOW_ID_B = "pipeline-anomaly_demo-0000000011-0000000011-000000011";
 export const OPTIMISM = "The dev value of a trial a search selected from is optimistic: it is a search result, never an acceptance result.";
 
 export function stage(name: StageItem["stage"], status: StageItem["status"], over: Partial<StageItem> = {}): StageItem {
@@ -348,7 +348,7 @@ export function workflow(over: Partial<WorkflowItem> = {}): WorkflowItem {
   return {
     workflow_id: WORKFLOW_ID,
     integrity: "ok",
-    case: "fraud",
+    case: "fraud_demo",
     status: "succeeded",
     reason: "completed",
     attempt: 1,
@@ -403,7 +403,7 @@ export function search(over: Partial<SearchItem> = {}): SearchItem {
   return {
     loop_id: "exploop-req-forecast-1",
     integrity: "ok",
-    case: "forecast",
+    case: "forecast_demo",
     status: "kept",
     stop_reason: "trial_cap",
     stop_state: "recorded",
@@ -464,7 +464,7 @@ export function loopItem(over: Partial<LoopItem> = {}): LoopItem {
     loop_id: "exploop-req-forecast-1",
     kind: "experiment",
     integrity: "ok",
-    case: "forecast",
+    case: "forecast_demo",
     status: "kept",
     stop_reason: "trial_cap",
     created_at: NOW,
@@ -499,7 +499,7 @@ export function asyncJob(over: Partial<AsyncJobItem> = {}): AsyncJobItem {
   return {
     job_id: "ij-0000000001-0000000001-000000001",
     integrity: "ok",
-    case: "fraud",
+    case: "fraud_demo",
     status: "succeeded",
     reason: "completed",
     record_count: measured("record_count", 3),
@@ -540,7 +540,7 @@ export function batchJob(over: Partial<BatchJobItem> = {}): BatchJobItem {
   return {
     job_id: `bj-${"a".repeat(16)}`,
     integrity: "ok",
-    case: "fraud",
+    case: "fraud_demo",
     status: "running",
     candidate: DIGEST_C,
     release_id: `rel-${"b".repeat(64)}`,
@@ -572,7 +572,7 @@ export function batchJobs(items: BatchJobItem[] | null = [batchJob()], over: Par
 
 // ----------------------------------------------------------------------------- Data & Reports (Y35)
 
-const CASE_NAMES = ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"] as const;
+const CASE_NAMES = ["anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo"] as const;
 
 /** A read manifest of the anomaly dataset as the backend answers it. */
 export function manifestItem(over: Partial<DataManifestItem> = {}): DataManifestItem {
@@ -588,7 +588,7 @@ export function manifestItem(over: Partial<DataManifestItem> = {}): DataManifest
     manifest_digest: DIGEST_A,
     file_digest: DIGEST_B,
     kind: "raw",
-    case: "anomaly",
+    case: "anomaly_demo",
     publisher: "UCI Machine Learning Repository",
     publisher_length: null,
     license_name: "CC BY 4.0",
@@ -649,10 +649,10 @@ export function cardItem(over: Partial<DataCardItem> = {}): DataCardItem {
   return {
     card_kind: "model_card",
     place: "report_card",
-    case: "anomaly",
+    case: "anomaly_demo",
     card_state: "present",
     problem: null,
-    card_path: "docs/dev/report/cards/anomaly/model-card.md",
+    card_path: "docs/dev/report/cards/anomaly_demo/model-card.md",
     name_digest_prefix: null,
     size_bytes: 4096,
     file_digest: DIGEST_B,
@@ -679,7 +679,7 @@ export function missingCard(over: Partial<DataCardItem> = {}): DataCardItem {
   });
 }
 
-export function localCardStore(name: LocalCardStore["case"] = "anomaly", over: Partial<LocalCardStore> = {}): LocalCardStore {
+export function localCardStore(name: LocalCardStore["case"] = "anomaly_demo", over: Partial<LocalCardStore> = {}): LocalCardStore {
   return { case: name, store: "present", problem: null, card_count: 1, not_listed: 0, unrecognised_count: 0, ...over };
 }
 
@@ -689,11 +689,11 @@ export function dataCards(over: Partial<DataCards> = {}): DataCards {
     scope: GLOBAL_SCOPE,
     slots: [
       cardItem(),
-      cardItem({ card_kind: "data_card", place: "split_card", card_path: "docs/user/cards/data/anomaly.md", model_id: null, candidate_line: "none", candidate: null, candidate_state: null, section_ids: ["facts", "known_limits"], other_heading_count: 2 }),
-      missingCard({ card_kind: "data_card", case: "fraud", card_path: "docs/dev/report/cards/fraud/data-card.md" }),
+      cardItem({ card_kind: "data_card", place: "split_card", card_path: "docs/user/cards/data/anomaly_demo.md", model_id: null, candidate_line: "none", candidate: null, candidate_state: null, section_ids: ["facts", "known_limits"], other_heading_count: 2 }),
+      missingCard({ card_kind: "data_card", case: "fraud_demo", card_path: "docs/dev/report/cards/fraud_demo/data-card.md" }),
     ],
-    local_stores: CASE_NAMES.map((name) => localCardStore(name, name === "anomaly" ? {} : { store: "missing", card_count: null, not_listed: null, unrecognised_count: null })),
-    local_cards: [cardItem({ place: "local_card", card_path: `.factory/reports/model-cards/anomaly/iforest-${"a".repeat(16)}.md`, name_digest_prefix: "a".repeat(16), name_matches_candidate: true })],
+    local_stores: CASE_NAMES.map((name) => localCardStore(name, name === "anomaly_demo" ? {} : { store: "missing", card_count: null, not_listed: null, unrecognised_count: null })),
+    local_cards: [cardItem({ place: "local_card", card_path: `.factory/reports/model-cards/anomaly_demo/iforest-${"a".repeat(16)}.md`, name_digest_prefix: "a".repeat(16), name_matches_candidate: true })],
     ...over,
   };
 }
@@ -708,10 +708,10 @@ export function doneStep(step: CaseStepItem["step"], over: Partial<CaseStepItem>
 
 export function caseRun(over: Partial<CaseRunItem> = {}): CaseRunItem {
   const steps = [doneStep("setup"), doneStep("doctor"), caseStep("fetch", { step_state: "failed", attempt_count: 2, exit_code: 1, updated_at: NOW }), caseStep("check"), caseStep("demo"), caseStep("acceptance")];
-  return { run_kind: "case_run", case: "anomaly", profile: "lite", profile_basis: "recorded", run_state: "partial", done_count: 2, step_total: 6, steps, ...over };
+  return { run_kind: "case_run", case: "anomaly_demo", profile: "lite", profile_basis: "recorded", run_state: "partial", done_count: 2, step_total: 6, steps, ...over };
 }
 
-export function caseRuns(items: CaseRunItem[] | null = [caseRun(), caseRun({ run_kind: "offline_replay", case: "fraud", profile: null, profile_basis: "none", run_state: "not_run", done_count: 0, step_total: 2, steps: [caseStep("smoke"), caseStep("demo")] })], over: Partial<CaseRuns> = {}): CaseRuns {
+export function caseRuns(items: CaseRunItem[] | null = [caseRun(), caseRun({ run_kind: "offline_replay", case: "fraud_demo", profile: null, profile_basis: "none", run_state: "not_run", done_count: 0, step_total: 2, steps: [caseStep("smoke"), caseStep("demo")] })], over: Partial<CaseRuns> = {}): CaseRuns {
   const count = (metric: string, n: number) => (items === null ? notMeasured(metric, "unavailable") : measured(metric, n));
   return {
     ...header,
@@ -731,7 +731,7 @@ export function caseRuns(items: CaseRunItem[] | null = [caseRun(), caseRun({ run
 // ----------------------------------------------------------------------------- Activity (Y37)
 
 export function activityItem(over: Partial<ActivityItem> = {}): ActivityItem {
-  return { kind: "batch", run_state: "completed", integrity: "ok", time: NOW, time_state: "usable", case: "anomaly", ref: "bj-0123456789abcdef", link: "job", search_established: true, source_ids: ["src-000000000001"], ...over };
+  return { kind: "batch", run_state: "completed", integrity: "ok", time: NOW, time_state: "usable", case: "anomaly_demo", ref: "bj-0123456789abcdef", link: "job", search_established: true, source_ids: ["src-000000000001"], ...over };
 }
 
 export function activityStore(origin: ActivityStoreItem["origin"], over: Partial<ActivityStoreItem> = {}): ActivityStoreItem {
@@ -821,7 +821,7 @@ export function activityRecent(over: Partial<ActivityRecent> = {}): ActivityRece
 export function inferenceGroup(over: Partial<InferenceGroupItem> = {}): InferenceGroupItem {
   return {
     id: "row-0000000000b1",
-    case: "anomaly",
+    case: "anomaly_demo",
     provenance: "live",
     candidate: DIGEST_A,
     candidate_document: "verified",
@@ -867,7 +867,7 @@ export function jobSummaryItem(over: Partial<JobSummaryItem> = {}): JobSummaryIt
   return {
     id: "row-0000000000c1",
     kind: "batch",
-    case: "anomaly",
+    case: "anomaly_demo",
     status: "completed",
     attribution: "not_applied",
     jobs: measured("summary_jobs", 2),
@@ -878,7 +878,7 @@ export function jobSummaryItem(over: Partial<JobSummaryItem> = {}): JobSummaryIt
   };
 }
 
-export function jobSummary(items: JobSummaryItem[] | null = [jobSummaryItem(), jobSummaryItem({ id: "row-0000000000c2", kind: "async", case: "fraud", status: "failed", failed_count: notMeasured("summary_failed", "not_applicable") })], over: Partial<JobSummary> = {}): JobSummary {
+export function jobSummary(items: JobSummaryItem[] | null = [jobSummaryItem(), jobSummaryItem({ id: "row-0000000000c2", kind: "async", case: "fraud_demo", status: "failed", failed_count: notMeasured("summary_failed", "not_applicable") })], over: Partial<JobSummary> = {}): JobSummary {
   const read = items !== null;
   const store = read ? "present" : "unreadable";
   const count = (metric: string, n: number) => (read ? measured(metric, n) : refused(metric, "unreadable"));
@@ -904,7 +904,7 @@ export function explanationItem(over: Partial<ExplanationItem> = {}): Explanatio
   return {
     id: "row-0000000000d9",
     candidate: DIGEST_A,
-    case: "anomaly",
+    case: "anomaly_demo",
     candidate_document: "verified",
     explanation: measured("explanation_status", "unfaithful", "status"),
     explanation_reports: measured("explanation_reports", 2),
@@ -948,10 +948,10 @@ export function readRoutes(over: Routes = {}, who: object = ME): Routes {
     "GET /api/releases/operations": ok(rowsPage([])),
     "GET /api/releases/permits": ok(rowsPage([row("row-0000000000d1", { section: "permits", family: "release", dimensions: { status: "unknown" }, values: [measured("permits", 1)] })])),
     "GET /api/releases/experiments": ok(rowsPage([])),
-    "GET /api/inference": ok(dashboardRows([row("row-0000000000e1", { section: "latency", family: "operational", dimensions: { case: "anomaly" }, values: [measured("latency_p95", 12.5, "ms")] })])),
-    "GET /api/drift": ok(dashboardRows([row("row-0000000000e2", { section: "drift", family: "quality", dimensions: { case: "anomaly" }, values: [measured("verdict", "no_drift", "status")] })])),
-    "GET /api/feedback": ok(dashboardRows([row("row-0000000000e3", { section: "labels", family: "quality", dimensions: { case: "anomaly" }, values: [notMeasured("label_coverage", "not_arrived", "ratio")] })])),
-    "GET /api/review-queue": ok(dashboardRows([row("row-0000000000e4", { section: "review", family: "human", dimensions: { case: "anomaly" }, values: [measured("queued", 4)] })])),
+    "GET /api/inference": ok(dashboardRows([row("row-0000000000e1", { section: "latency", family: "operational", dimensions: { case: "anomaly_demo" }, values: [measured("latency_p95", 12.5, "ms")] })])),
+    "GET /api/drift": ok(dashboardRows([row("row-0000000000e2", { section: "drift", family: "quality", dimensions: { case: "anomaly_demo" }, values: [measured("verdict", "no_drift", "status")] })])),
+    "GET /api/feedback": ok(dashboardRows([row("row-0000000000e3", { section: "labels", family: "quality", dimensions: { case: "anomaly_demo" }, values: [notMeasured("label_coverage", "not_arrived", "ratio")] })])),
+    "GET /api/review-queue": ok(dashboardRows([row("row-0000000000e4", { section: "review", family: "human", dimensions: { case: "anomaly_demo" }, values: [measured("queued", 4)] })])),
     "GET /api/ledger/jobs": ok(jobs([row("row-0000000000f1", { dimensions: { job: "job-0123456789abcdef", state: "running" }, values: [measured("age", 12, "s")] })])),
     "GET /api/ledger/budget": ok(budget()),
     "GET /api/kill-switch": ok(killSwitch("clear")),
@@ -1035,7 +1035,7 @@ export function releaseRow(release = REL_A, over: Partial<Row["dimensions"]> = {
   return row("row-0000000000r1", {
     section: "releases",
     family: "release",
-    dimensions: { case: "anomaly", release_id: release, candidate: DIGEST_A, permit_id: PERMIT_A, current: "yes", ...over },
+    dimensions: { case: "anomaly_demo", release_id: release, candidate: DIGEST_A, permit_id: PERMIT_A, current: "yes", ...over },
     values: [measured("route_generation", 2, "generation"), measured("candidate_model", "iforest", "model_id")],
   });
 }
@@ -1044,7 +1044,7 @@ export function operationRow(): Row {
   return row("row-0000000000o1", {
     section: "releases",
     family: "release",
-    dimensions: { op_id: OP_A, case: "anomaly", kind: "deploy", state: "completed", from_release: REL_B, to_release: REL_A, candidate: DIGEST_A, permit_id: PERMIT_A },
+    dimensions: { op_id: OP_A, case: "anomaly_demo", kind: "deploy", state: "completed", from_release: REL_B, to_release: REL_A, candidate: DIGEST_A, permit_id: PERMIT_A },
     values: [measured("from_generation", 1, "generation"), measured("to_generation", 2, "generation")],
   });
 }
@@ -1053,7 +1053,7 @@ export function permitRow(permit = PERMIT_A): Row {
   return row("row-0000000000p1", {
     section: "permits",
     family: "release",
-    dimensions: { permit_id: permit, case: "anomaly", candidate: DIGEST_A, status: "used", used_by_release: REL_A },
+    dimensions: { permit_id: permit, case: "anomaly_demo", candidate: DIGEST_A, status: "used", used_by_release: REL_A },
     values: [measured("validity_s", 3600, "s")],
   });
 }
@@ -1062,12 +1062,12 @@ export function routeRow(role: "current" | "retained" = "current", release = REL
   return row(role === "current" ? "row-0000000000q1" : "row-0000000000q2", {
     section: "routes",
     family: "release",
-    dimensions: { case: "anomaly", role, release_id: release, candidate: DIGEST_A },
+    dimensions: { case: "anomaly_demo", role, release_id: release, candidate: DIGEST_A },
     values: [measured("route_generation", 2, "generation")],
   });
 }
 
-export function caseDetail(name: CaseName = "anomaly", over: Partial<CaseDetail> = {}): CaseDetail {
+export function caseDetail(name: CaseName = "anomaly_demo", over: Partial<CaseDetail> = {}): CaseDetail {
   const item = cases().items.find((i) => i.case === name) ?? cases().items[0];
   if (item === undefined) throw new Error("no case");
   return {
@@ -1082,7 +1082,7 @@ export function caseDetail(name: CaseName = "anomaly", over: Partial<CaseDetail>
     releases_more: false,
     candidates: [candidateItem({ model_id: "iforest" }), candidateItem({ candidate: DIGEST_C, model_id: "robust-distance" })],
     candidates_more: true,
-    workflows: [workflow({ workflow_id: WORKFLOW_ID_B, case: "anomaly" })],
+    workflows: [workflow({ workflow_id: WORKFLOW_ID_B, case: "anomaly_demo" })],
     workflows_more: false,
     loops: [loopItem()],
     loops_more: false,
@@ -1095,7 +1095,7 @@ export function releaseDetail(release = REL_A, over: Partial<ReleaseDetail> = {}
     ...detailHeader,
     release,
     entry: releaseRow(release),
-    case: "anomaly",
+    case: "anomaly_demo",
     candidate: DIGEST_A,
     permit: PERMIT_A,
     slot: "current",
@@ -1112,7 +1112,7 @@ export function releaseDetail(release = REL_A, over: Partial<ReleaseDetail> = {}
 }
 
 export function permitDetail(permit = PERMIT_A, over: Partial<PermitDetail> = {}): PermitDetail {
-  return { ...detailHeader, permit, entry: permitRow(permit), operations: [operationRow()], operations_more: false, releases: [releaseRow()], releases_more: false, candidate: DIGEST_A, case: "anomaly", ...over };
+  return { ...detailHeader, permit, entry: permitRow(permit), operations: [operationRow()], operations_more: false, releases: [releaseRow()], releases_more: false, candidate: DIGEST_A, case: "anomaly_demo", ...over };
 }
 
 export function workflowDetail(item: WorkflowItem = workflow(), over: Partial<WorkflowDetail> = {}): WorkflowDetail {
@@ -1129,7 +1129,7 @@ export function workflowDetail(item: WorkflowItem = workflow(), over: Partial<Wo
 export function experimentDetail(request = REQUEST_A, over: Partial<ExperimentDetail> = {}): ExperimentDetail {
   return {
     ...detailHeader,
-    case: "forecast",
+    case: "forecast_demo",
     request_state: "Frozen",
     created_at: NOW,
     updated_at: NOW,
@@ -1240,7 +1240,7 @@ export function loopDetail(loop = LOOP_A, over: Partial<LoopDetail> = {}): LoopD
     loop_id: loop,
     integrity: "ok",
     summary: loopItem({ loop_id: loop }),
-    case: "forecast",
+    case: "forecast_demo",
     model_name: "hgb",
     proposer: "deterministic",
     primary_metric: "mae",
@@ -1432,15 +1432,15 @@ export function damagedLoopDetail(loop = LOOP_B): LoopDetail {
 
 export function jobDetail(kind: "ledger" | "async" | "batch" = "ledger", over: Partial<JobDetail> = {}): JobDetail {
   const ledger = row("row-0000000000j1", {
-    dimensions: { job_id: JOB_A, operation: "train", case: "anomaly", state: "succeeded" },
+    dimensions: { job_id: JOB_A, operation: "train", case: "anomaly_demo", state: "succeeded" },
     values: [measured("attempt", 1, "count")],
   });
   return {
     ...detailHeader,
     kind,
     ledger_job: kind === "ledger" ? ledger : null,
-    async_job: kind === "async" ? asyncJob({ job_id: ASYNC_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" }) : null,
-    batch_job: kind === "batch" ? batchJob({ job_id: BATCH_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" }) : null,
+    async_job: kind === "async" ? asyncJob({ job_id: ASYNC_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly_demo" }) : null,
+    batch_job: kind === "batch" ? batchJob({ job_id: BATCH_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly_demo" }) : null,
     workflows: kind === "ledger" ? [WORKFLOW_ID] : [],
     ...over,
   };
@@ -1694,9 +1694,9 @@ export function trackingExperiment(over: Partial<TrackingExperimentItem> = {}): 
   return {
     experiment_id: "1",
     integrity: "ok",
-    experiment_name: "anomaly",
+    experiment_name: "anomaly_demo",
     kind: "case",
-    case: "anomaly",
+    case: "anomaly_demo",
     quick_run: null,
     lifecycle: "active",
     run_count: measured("run_count", 2),
@@ -1790,7 +1790,7 @@ export function trackingRun(over: Partial<TrackingRunItem> = {}): TrackingRunIte
     run_id: TRACKING_RUN_A,
     integrity: "ok",
     experiment_id: "1",
-    experiment_name: "anomaly",
+    experiment_name: "anomaly_demo",
     quick_run: null,
     run_name: TRACKING_TRIAL_A,
     run_state: "finished",
@@ -1847,7 +1847,7 @@ export function trackingModel(over: Partial<TrackingModelItem> = {}): TrackingMo
   return {
     model_name: "anomaly-iforest",
     integrity: "ok",
-    case: "anomaly",
+    case: "anomaly_demo",
     version_count: measured("version_count", 2),
     versions: [trackingVersion(), trackingVersion({ version: 1, aliases: [], hidden_tag_count: 0, run_id: null })],
     versions_more: false,
@@ -1920,7 +1920,7 @@ export function trackingRunDetail(over: Partial<TrackingRunDetail> = {}): Tracki
     params_more: false,
     hidden_params: measured("hidden_params", 2),
     tags: [
-      { tag_name: "factory.case_id", setting: "anomaly", value_kind: "word" },
+      { tag_name: "factory.case_id", setting: "anomaly_demo", value_kind: "word" },
       { tag_name: "factory.trial_key", setting: TRACKING_TRIAL_A, value_kind: "word" },
     ],
     tags_more: false,
@@ -1957,8 +1957,8 @@ export function quickTrackingRunDetail(): TrackingRunDetail {
  */
 export function linkWorld(): Routes {
   const ok = (body: unknown): Handler => () => json(200, body);
-  const flow = workflow({ workflow_id: WORKFLOW_ID, case: "fraud" });
-  const flowB = workflow({ workflow_id: WORKFLOW_ID_B, case: "anomaly" });
+  const flow = workflow({ workflow_id: WORKFLOW_ID, case: "fraud_demo" });
+  const flowB = workflow({ workflow_id: WORKFLOW_ID_B, case: "anomaly_demo" });
   const world: Routes = {
     "GET /api/cases": ok(caseWorld()),
     "GET /api/candidates": ok(candidates([candidateItem({ model_id: "iforest" }), candidateItem({ candidate: DIGEST_C, model_id: "robust-distance" })])),
@@ -1967,20 +1967,20 @@ export function linkWorld(): Routes {
     "GET /api/releases": ok(releases({ items: [releaseRow()], routes: [routeRow(), routeRow("retained", REL_B)], ...{ total: measured("total", 1) } })),
     "GET /api/releases/operations": ok(rowsPage([operationRow()])),
     "GET /api/releases/permits": ok(rowsPage([permitRow(), permitRow(PERMIT_B)])),
-    "GET /api/ledger/jobs": ok(jobs([row("row-0000000000f1", { dimensions: { job_id: JOB_A, case: "anomaly", state: "running" }, values: [measured("age", 12, "s")] })])),
+    "GET /api/ledger/jobs": ok(jobs([row("row-0000000000f1", { dimensions: { job_id: JOB_A, case: "anomaly_demo", state: "running" }, values: [measured("age", 12, "s")] })])),
     "GET /api/pipelines": ok(pipelines([flow, flowB])),
     "GET /api/tuning": ok(searches([search()])),
     "GET /api/development": ok(loops([loopItem(), loopItem({ loop_id: "devloop-K01-1", kind: "development", case: null, searched: false })])),
-    "GET /api/async-jobs": ok(asyncJobs([asyncJob({ job_id: ASYNC_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" })])),
-    "GET /api/batch-jobs": ok(batchJobs([batchJob({ job_id: BATCH_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly" })])),
+    "GET /api/async-jobs": ok(asyncJobs([asyncJob({ job_id: ASYNC_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly_demo" })])),
+    "GET /api/batch-jobs": ok(batchJobs([batchJob({ job_id: BATCH_JOB_A, release_id: REL_A, candidate: DIGEST_A, case: "anomaly_demo" })])),
     "GET /api/quick": ok(quickRuns([quickRun(), runningQuickRun()])),
-    "GET /api/overview": ok(overview({ running: [row("row-000000000003", { section: "processes", dimensions: { job_id: JOB_A, case: "anomaly" }, values: [measured("pid", 4242, "pid")] })] })),
-    "GET /api/inference": ok(dashboardRows([row("row-0000000000e1", { section: "latency", family: "operational", dimensions: { case: "anomaly", candidate: DIGEST_A, release_id: REL_A }, values: [measured("inference_latency_p95", 12.5, "ms")] })])),
-    "GET /api/drift": ok(dashboardRows([row("row-0000000000e2", { section: "drift", family: "quality", dimensions: { case: "anomaly", candidate: DIGEST_A }, values: [measured("verdict", "no_drift", "status")] })])),
-    "GET /api/feedback": ok(dashboardRows([row("row-0000000000e3", { section: "labels", family: "quality", dimensions: { case: "anomaly" }, values: [notMeasured("coverage_due", "not_arrived", "ratio")] })])),
-    "GET /api/review-queue": ok(dashboardRows([row("row-0000000000e4", { section: "review", family: "human", dimensions: { case: "anomaly", candidate: DIGEST_A }, values: [measured("waiting", 4)] })])),
+    "GET /api/overview": ok(overview({ running: [row("row-000000000003", { section: "processes", dimensions: { job_id: JOB_A, case: "anomaly_demo" }, values: [measured("pid", 4242, "pid")] })] })),
+    "GET /api/inference": ok(dashboardRows([row("row-0000000000e1", { section: "latency", family: "operational", dimensions: { case: "anomaly_demo", candidate: DIGEST_A, release_id: REL_A }, values: [measured("inference_latency_p95", 12.5, "ms")] })])),
+    "GET /api/drift": ok(dashboardRows([row("row-0000000000e2", { section: "drift", family: "quality", dimensions: { case: "anomaly_demo", candidate: DIGEST_A }, values: [measured("verdict", "no_drift", "status")] })])),
+    "GET /api/feedback": ok(dashboardRows([row("row-0000000000e3", { section: "labels", family: "quality", dimensions: { case: "anomaly_demo" }, values: [notMeasured("coverage_due", "not_arrived", "ratio")] })])),
+    "GET /api/review-queue": ok(dashboardRows([row("row-0000000000e4", { section: "review", family: "human", dimensions: { case: "anomaly_demo", candidate: DIGEST_A }, values: [measured("waiting", 4)] })])),
     // the detail routes: exactly the ids the screens above show
-    ...Object.fromEntries((["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"] as const).map((name) => [`GET /api/cases/${name}`, ok(caseDetail(name))])),
+    ...Object.fromEntries(CASE_NAMES.map((name) => [`GET /api/cases/${name}`, ok(caseDetail(name))])),
     [`GET /api/releases/${REL_A}`]: ok(releaseDetail(REL_A)),
     [`GET /api/releases/${REL_B}`]: ok(releaseDetail(REL_B, { slot: "retained" })),
     [`GET /api/permits/${PERMIT_A}`]: ok(permitDetail(PERMIT_A)),
@@ -2005,7 +2005,7 @@ export function linkWorld(): Routes {
     "GET /api/evaluations": ok(evaluationReports()),
     "GET /api/evaluations/intakes": ok(evaluationIntakes()),
     [`GET /api/evaluations/${REPORT_A}`]: ok(evaluationDetail()),
-    [`GET /api/evaluations/${REPORT_B}`]: ok(evaluationDetail({ item: evaluationItem({ report: REPORT_B, candidate: DIGEST_C, case: "anomaly", model_id: "robust-distance" }) })),
+    [`GET /api/evaluations/${REPORT_B}`]: ok(evaluationDetail({ item: evaluationItem({ report: REPORT_B, candidate: DIGEST_C, case: "anomaly_demo", model_id: "robust-distance" }) })),
     [`GET /api/evaluations/${REPORT_REFUSED}`]: ok(evaluationDetail({ item: refusedReport(), contract: null, evaluator: null, data_manifest_digest: null, metrics: null, slices: null, intakes: [], permits: [] })),
     [`GET /api/devmetrics/${DIGEST_A}`]: ok(devMetrics()),
     [`GET /api/devmetrics/${DIGEST_B}`]: ok(devMetrics({ candidate: DIGEST_B, dev_state: "none_recorded", items: [] })),
@@ -2030,7 +2030,7 @@ function caseWorld(): Cases {
   return {
     ...base,
     items: base.items.map((item) =>
-      item.case === "anomaly"
+      item.case === "anomaly_demo"
         ? {
             ...item,
             baseline_model: measured("baseline_model", "robust-distance", "model_id"),
@@ -2095,7 +2095,7 @@ export function evaluationItem(over: Partial<EvaluationReportItem> = {}): Evalua
     problem: null,
     candidate: DIGEST_A,
     candidate_state: "verified",
-    case: "anomaly",
+    case: "anomaly_demo",
     model_id: "iforest",
     baseline: DIGEST_C,
     verdict: "inconclusive",
@@ -2158,7 +2158,7 @@ export function evaluationIntake(over: Partial<EvaluationIntakeItem> = {}): Eval
   return {
     intake_id: "eval-0123456789abcdef",
     candidate: DIGEST_A,
-    case: "anomaly",
+    case: "anomaly_demo",
     intake_state: "completed",
     verdict: "inconclusive",
     refusal: null,
@@ -2212,7 +2212,7 @@ export function evaluationDetail(over: Partial<EvaluationReportDetail> = {}): Ev
     slices_more: false,
     intakes: [evaluationIntake()],
     intakes_more: false,
-    permits: [{ permit_id: "permit-0123456789abcdef", case: "anomaly", candidate: DIGEST_A, issued_at: NOW, refused_fields: [] }],
+    permits: [{ permit_id: "permit-0123456789abcdef", case: "anomaly_demo", candidate: DIGEST_A, issued_at: NOW, refused_fields: [] }],
     permits_more: false,
     ...over,
     item,

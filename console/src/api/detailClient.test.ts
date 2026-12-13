@@ -9,7 +9,7 @@ describe("the reads by id (Y18)", () => {
     const { fetch, calls } = scriptedFetch(linkWorld());
     const api = createApiClient(fetch);
     await api.candidate(DIGEST_A);
-    await api.caseDetail("anomaly");
+    await api.caseDetail("anomaly_demo");
     await api.releaseDetail(REL_A);
     await api.permitDetail(PERMIT_A);
     await api.workflowDetail(WORKFLOW_ID);
@@ -36,7 +36,7 @@ describe("the reads by id (Y18)", () => {
   });
 
   it("show a console that answers 422 to a stray parameter as an invalid request", async () => {
-    const { fetch } = scriptedFetch({ [`GET /api/cases/anomaly`]: () => json(422, { error: "invalid_request", reasons: ["query.project: not accepted"] }) });
-    await expect(createApiClient(fetch).caseDetail("anomaly")).rejects.toMatchObject({ kind: "invalid", status: 422 });
+    const { fetch } = scriptedFetch({ [`GET /api/cases/anomaly_demo`]: () => json(422, { error: "invalid_request", reasons: ["query.project: not accepted"] }) });
+    await expect(createApiClient(fetch).caseDetail("anomaly_demo")).rejects.toMatchObject({ kind: "invalid", status: 422 });
   });
 });

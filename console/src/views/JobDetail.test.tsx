@@ -24,7 +24,7 @@ describe("JobDetail", () => {
     // the job's own id is the page (no link back to itself); the case and the workflow are links
     const table = screen.getByRole("table", { name: "Ledger job" });
     expect(table.querySelector(`a[data-resource-id='${JOB_A}']`)).toBeNull();
-    expect(table.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly");
+    expect(table.querySelector("a[data-resource-kind='case']")?.getAttribute("href")).toBe("/cases/anomaly_demo");
     expect(main.querySelector(`a[data-resource-kind='workflow'][data-resource-id='${WORKFLOW_ID}']`)).not.toBeNull();
   });
 
@@ -85,12 +85,12 @@ describe("JobDetail", () => {
     [ASYNC_JOB_A, "Inference jobs", "/async-jobs"],
     [BATCH_JOB_A, "Inference jobs", "/async-jobs"],
   ])("the path back of %s is the list it is on: %s", async (id, label, path) => {
-    open(`/jobs/${id}?project=anomaly`);
+    open(`/jobs/${id}?project=anomaly_demo`);
     await screen.findByRole("heading", { name: "Job" });
     await screen.findByText(/Kind of job/);
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     const back = within(crumbs).getByRole("link", { name: label });
-    expect(back.getAttribute("href")).toBe(`${path}?project=anomaly`);
+    expect(back.getAttribute("href")).toBe(`${path}?project=anomaly_demo`);
     expect(within(crumbs).queryAllByRole("link")).toHaveLength(1);
   });
 

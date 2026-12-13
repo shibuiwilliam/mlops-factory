@@ -622,9 +622,9 @@ def test_s1_no_data_body_operator_file_or_run_log_is_opened_or_listed(
     assert below, "the log saw nothing"
     allowed = re.compile(
         r"\.factory/data/manifests(/[^/]+\.manifest\.json)?|"
-        r"\.factory/reports/model-cards/[a-z]+(/[^/]+\.md)?|"
+        r"\.factory/reports/model-cards/[a-z]+(_demo)?(/[^/]+\.md)?|"
         r"\.factory/lineage/docs/[a-z0-9.\-]+(/[0-9a-f]{64}\.json)?|"
-        r"docs/user/cards/data/[a-z]+\.md|docs/dev/report/cards/[a-z]+/(data|model)-card\.md|"
+        r"docs/user/cards/data/[a-z]+(_demo)?\.md|docs/dev/report/cards/[a-z]+(_demo)?/(data|model)-card\.md|"
         r"\.factory/control\.sqlite"
     )
     assert [p for p in below if not allowed.fullmatch(p)] == []
@@ -701,7 +701,7 @@ def test_s2_the_cards_the_generators_wrote_are_listed_with_known_headings_and_th
     assert {c["card_state"] for c in answer["slots"] if c["case"] != "anomaly_demo"} == {"not_generated"}
     report = slot(answer, "model_card", "report_card")
     file = produced.root / report["card_path"]
-    assert report["card_path"] == "docs/dev/report/cards/anomaly/model-card.md"
+    assert report["card_path"] == "docs/dev/report/cards/anomaly_demo/model-card.md"
     assert report["file_digest"] == sha(file.read_bytes()) and report["size_bytes"] == len(file.read_bytes())
     assert report["modified_at"] is not None
     assert report["title_state"] == "as_generated" and report["model_id"] == "robust-distance"
@@ -759,7 +759,9 @@ def test_s2_the_cards_the_generators_wrote_are_listed_with_known_headings_and_th
     assert local["name_digest_prefix"] == digest[7:23] and local["name_matches_candidate"] is True
     assert local["candidate_state"] == "verified" and local["model_id"] == "robust-distance"
     assert local["title_state"] == "as_generated" and local["other_heading_count"] == 0
-    assert local["card_path"] == f".factory/reports/model-cards/anomaly/robust-distance-{digest[7:23]}.md"
+    assert (
+        local["card_path"] == f".factory/reports/model-cards/anomaly_demo/robust-distance-{digest[7:23]}.md"
+    )
     # nothing of the text of a card leaves: not a fact of the data, a column name or a sentence
     text = json.dumps(answer)
     for word in ("987654", "TWF", "Machine failure", "robust distance on dev", "Decision supported"):
@@ -803,17 +805,17 @@ def test_s2_a_card_that_is_not_what_the_generator_writes_says_so(paths: FactoryP
     other = "sha256:" + "cd" * 32
     write_card(
         paths,
-        "docs/dev/report/cards/anomaly/model-card.md",
+        "docs/dev/report/cards/anomaly_demo/model-card.md",
         "# Something else\n## Unknown one\n### Another\n## Data\n## Data\n",
     )
     write_card(
         paths,
-        "docs/dev/report/cards/fraud/model-card.md",
+        "docs/dev/report/cards/fraud_demo/model-card.md",
         model_card("fraud_demo", "my-own-model", extra=f"| candidate | `{other}` |\n"),
     )
-    write_card(paths, "docs/dev/report/cards/vision/model-card.md", model_card("nlp_demo"))
-    write_card(paths, "docs/dev/report/cards/nlp/model-card.md", b"\xff\xfe## Identity\n")
-    write_card(paths, "docs/user/cards/data/anomaly.md", "# Data card: anomaly\n")
+    write_card(paths, "docs/dev/report/cards/vision_demo/model-card.md", model_card("nlp_demo"))
+    write_card(paths, "docs/dev/report/cards/nlp_demo/model-card.md", b"\xff\xfe## Identity\n")
+    write_card(paths, "docs/user/cards/data/anomaly_demo.md", "# Data card: anomaly_demo\n")
     answer = cards(paths)
     odd = slot(answer, "model_card", "report_card", "anomaly_demo")
     assert (odd["title_state"], odd["section_ids"], odd["other_heading_count"]) == ("other", ["data"], 2)
@@ -840,10 +842,10 @@ def test_s2_a_heading_is_recognised_only_when_it_is_the_generators_to_the_charac
     paths: FactoryPaths,
 ) -> None:
     text = (
-        "# Data card: anomaly\n## Identity of a person\n## Data secret\n##  Data\n## data\n### Data\n"
+        "# Data card: anomaly_demo\n## Identity of a person\n## Data secret\n##  Data\n## data\n### Data\n"
         f"### Explanation report `{D}` and more\n## Split\r\n"
     )
-    write_card(paths, "docs/user/cards/data/anomaly.md", text)
+    write_card(paths, "docs/user/cards/data/anomaly_demo.md", text)
     card = slot(cards(paths), "data_card", "split_card")
     assert (card["section_ids"], card["other_heading_count"]) == (["split"], 6)
 
@@ -858,9 +860,9 @@ def test_s2_a_card_file_that_cannot_be_used_is_never_said_to_be_not_generated(
         (base / case).mkdir(parents=True)
     (base / "anomaly_demo" / "model-card.md").symlink_to(outside)
     os.mkfifo(base / "fraud_demo" / "model-card.md")
-    write_card(paths, "docs/dev/report/cards/forecast/model-card.md", "x" * (dr.CARD_LIMIT + 1))
+    write_card(paths, "docs/dev/report/cards/forecast_demo/model-card.md", "x" * (dr.CARD_LIMIT + 1))
     os.link(outside, base / "recommendation_demo" / "model-card.md")
-    locked = write_card(paths, "docs/dev/report/cards/vision/model-card.md", model_card("vision_demo"))
+    locked = write_card(paths, "docs/dev/report/cards/vision_demo/model-card.md", model_card("vision_demo"))
     locked.chmod(0)
     try:
         answer = cards(paths)
@@ -893,11 +895,11 @@ def test_s2_a_card_file_that_cannot_be_used_is_never_said_to_be_not_generated(
             assert card["file_digest"] is None and card["section_ids"] is None and card["candidate"] is None
 
 
-@pytest.mark.parametrize("linked", ["docs", "docs/dev/report/cards", "docs/dev/report/cards/anomaly"])
+@pytest.mark.parametrize("linked", ["docs", "docs/dev/report/cards", "docs/dev/report/cards/anomaly_demo"])
 def test_s2_a_link_down_to_a_card_directory_refuses_its_cards(
     paths: FactoryPaths, tmp_path: Path, linked: str
 ) -> None:
-    write_card(paths, "docs/dev/report/cards/anomaly/model-card.md", model_card())
+    write_card(paths, "docs/dev/report/cards/anomaly_demo/model-card.md", model_card())
     target = paths.root / linked
     moved = tmp_path / "moved"
     target.rename(moved)
@@ -913,13 +915,13 @@ def test_s2_a_link_down_to_a_card_directory_refuses_its_cards(
         ".factory",
         ".factory/reports",
         ".factory/reports/model-cards",
-        ".factory/reports/model-cards/anomaly",
+        ".factory/reports/model-cards/anomaly_demo",
     ],
 )
 def test_s2_a_link_down_to_a_local_card_directory_refuses_it(tmp_path: Path, linked: str) -> None:
     paths = make_project(tmp_path.resolve() / "real")
-    write_card(paths, f".factory/reports/model-cards/anomaly/iforest-{'ab' * 8}.md", model_card())
-    write_card(paths, "docs/user/cards/data/anomaly.md", "# Data card: anomaly\n")
+    write_card(paths, f".factory/reports/model-cards/anomaly_demo/iforest-{'ab' * 8}.md", model_card())
+    write_card(paths, "docs/user/cards/data/anomaly_demo.md", "# Data card: anomaly_demo\n")
     job_row(paths, "final:anomaly:lite:setup#1")
     if linked == "root":
         (tmp_path / "alias").symlink_to(paths.root)
@@ -943,8 +945,8 @@ def test_s2_an_unreadable_card_directory_is_unreadable_never_empty_or_not_genera
     paths: FactoryPaths,
 ) -> None:
     local = paths.reports / "model-cards" / "anomaly_demo"
-    write_card(paths, f".factory/reports/model-cards/anomaly/iforest-{'ab' * 8}.md", model_card())
-    write_card(paths, "docs/user/cards/data/anomaly.md", "# Data card: anomaly\n")
+    write_card(paths, f".factory/reports/model-cards/anomaly_demo/iforest-{'ab' * 8}.md", model_card())
+    write_card(paths, "docs/user/cards/data/anomaly_demo.md", "# Data card: anomaly_demo\n")
     split = paths.root / "docs/user/cards/data"
     local.chmod(0)
     split.chmod(0)
@@ -974,7 +976,7 @@ def test_s2_an_unreadable_card_directory_is_unreadable_never_empty_or_not_genera
 
 
 def test_s2_the_local_cards_are_bounded_and_every_other_file_is_counted(paths: FactoryPaths) -> None:
-    folder = ".factory/reports/model-cards/anomaly"
+    folder = ".factory/reports/model-cards/anomaly_demo"
     for n in range(dr.LOCAL_PER_CASE + 5):
         path = write_card(paths, f"{folder}/iforest-{n:016x}.md", model_card())
         os.utime(path, (1_700_000_000 + n, 1_700_000_000 + n))
@@ -1007,7 +1009,7 @@ def test_s2_the_local_cards_are_bounded_and_every_other_file_is_counted(paths: F
 def test_s2_a_card_file_with_an_implausible_change_time_is_listed_without_it(
     paths: FactoryPaths, mtime: int
 ) -> None:
-    path = write_card(paths, "docs/dev/report/cards/anomaly/model-card.md", model_card())
+    path = write_card(paths, "docs/dev/report/cards/anomaly_demo/model-card.md", model_card())
     os.utime(path, (mtime, mtime))
     card = slot(cards(paths), "model_card", "report_card")
     assert card["card_state"] == "present" and card["modified_at"] is None and card["file_digest"] is not None
@@ -1018,7 +1020,7 @@ def test_s2_a_local_card_whose_title_names_another_model_than_its_file_is_not_as
 ) -> None:
     write_card(
         paths,
-        f".factory/reports/model-cards/anomaly/iforest-{'ab' * 8}.md",
+        f".factory/reports/model-cards/anomaly_demo/iforest-{'ab' * 8}.md",
         model_card(model="robust-distance"),
     )
     (local,) = cards(paths)["local_cards"]
@@ -2077,7 +2079,7 @@ def test_review8_a_file_swapped_between_the_check_and_the_open_is_refused(
 def test_review8_a_local_card_that_vanishes_after_the_listing_is_unreadable(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = write_card(paths, f".factory/reports/model-cards/anomaly/iforest-{'ab' * 8}.md", model_card())
+    path = write_card(paths, f".factory/reports/model-cards/anomaly_demo/iforest-{'ab' * 8}.md", model_card())
     real = dr._local_names
 
     def listing(directory: Path) -> Any:
@@ -2112,7 +2114,7 @@ def test_review8_a_manifest_that_vanishes_after_the_listing_is_unreadable(
 def test_review8_a_candidate_lookup_that_fails_says_unreadable_not_not_found(
     paths: FactoryPaths, monkeypatch: pytest.MonkeyPatch, failing: str
 ) -> None:
-    write_card(paths, "docs/dev/report/cards/anomaly/model-card.md", model_card())
+    write_card(paths, "docs/dev/report/cards/anomaly_demo/model-card.md", model_card())
     assert slot(cards(paths), "model_card", "report_card")["candidate_state"] == "not_found"
 
     def boom(*_args: Any, **_kwargs: Any) -> Any:

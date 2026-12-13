@@ -32,13 +32,15 @@ from typing import Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
+
 EXIT_FAIL, EXIT_BOUNDARY, EXIT_REFUSED, EXIT_BUSY = 1, 3, 64, 75
 OPERATOR_TOKEN_ENV = "FACTORY_OPERATOR_TOKEN"  # noqa: S105 - the variable's name (the G03 apps' name)
 OPS_TOKEN_ENV = "FACTORY_OPS_TOKEN"  # noqa: S105 - the variable's name, not a token
 
 ops_app = typer.Typer(no_args_is_help=True, help="The operations and diagnosis loop (L02)")
 
-CaseOpt = Annotated[str, typer.Option(help="case id")]
+CaseOpt = Annotated[str, typer.Option(help="case id (<case>_demo)", callback=case_callback())]
 StreamOpt = Annotated[str, typer.Option(help="observation stream (one loop per case and stream)")]
 
 

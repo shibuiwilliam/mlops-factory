@@ -147,7 +147,7 @@ const points = (n: number, make: (i: number) => TrendPoint["datum"], kept: (i: n
 
 const trendProps = { title: "Dev", term: "concept.search" as const, xKind: "trial" as const, xName: "trial", axisName: "dev", direction: "higher_is_better" as const };
 
-const modelScope: Scope = { applied: "filtered", project: "anomaly", model: "iforest", unfiltered_sections: [] };
+const modelScope: Scope = { applied: "filtered", project: "anomaly_demo", model: "iforest", unfiltered_sections: [] };
 const route = (name: string, role: string, upstream: string, extra: Partial<Row["dimensions"]> = {}): Row =>
   row(`row-r-${name}-${role}`, { section: "routes", family: "release", dimensions: { case: name, role, release_id: REL_B, candidate: DIGEST_A, upstream, ...extra }, values: [measured("route_generation", 2, "generation")] });
 
@@ -644,7 +644,7 @@ const SCENARIOS: Scenario[] = [
       <>
         <JobStateBars rows={[...queueRows(), ...queueRows(), ...queueRows(), ...queueRows()]} />
         <AsyncStatusBars counts={[{ status: "failed", count: measured("count", 2) }, { status: "succeeded", count: measured("count", 5) }]} store="present" />
-        <AsyncStatusBars counts={[]} store="present" caseFilter="anomaly" />
+        <AsyncStatusBars counts={[]} store="present" caseFilter="anomaly_demo" />
         <AsyncStatusBars counts={null} store="absent" />
         <AsyncStatusBars counts={null} store="unreadable" />
         <CasesChart items={cases().items} />
@@ -657,7 +657,7 @@ const SCENARIOS: Scenario[] = [
       "The bars are the counts the queue reports: \"all jobs\" is the queue's own total, and the states are counted separately (waiting at the dashboard's time, the others by the jobs' recorded state), so the five states need not add up to it. No figure is derived from them here.",
       `Charts: the first ${String(MAX_CHARTS)} of the 8 queue rows of this answer are drawn; the table lists all of them.`,
       "Inference jobs by status (all cases)",
-      "Inference jobs by status (case anomaly)",
+      "Inference jobs by status (case anomaly_demo)",
       "The job store returned no count.",
       "The job store does not exist: the job API was not used here, so there is no count to draw (this is not an empty list).",
       "The job store cannot be read, so no count is drawn.",
@@ -671,7 +671,7 @@ const SCENARIOS: Scenario[] = [
       "棒はキューが報告する件数です。「すべてのジョブ」はキュー自身の総数で",
       "図: この応答のキューの行8件のうち、最初の6件を描画しています。",
       "状態ごとの推論ジョブ (すべてのケース)",
-      "状態ごとの推論ジョブ (ケース anomaly)",
+      "状態ごとの推論ジョブ (ケース anomaly_demo)",
       "ジョブの保存先が件数を返しませんでした。",
       "ジョブの保存先がありません。",
       "ジョブの保存先を読み取れないため、件数は描画していません。",
@@ -696,16 +696,16 @@ const SCENARIOS: Scenario[] = [
     ),
     english: [
       "Window rows behind each drift signal",
-      "Window rows behind each drift signal: case anomaly, target unattributed, config status default",
+      "Window rows behind each drift signal: case anomaly_demo, target unattributed, config status default",
       "rows in the window (n)",
-      "Not drawn for case anomaly, target unattributed, config status default: quality signal: ok (the report records no window size for it).",
+      "Not drawn for case anomaly_demo, target unattributed, config status default: quality signal: ok (the report records no window size for it).",
       "1 row has no drift report and is not drawn.",
       "No drift report on this page records the rows of a window, so no signal is drawn.",
       "This chart covers this page only: 2 rows of 9 in all. The other pages are not drawn.",
       "This chart covers this page only: 0 rows of an unmeasured total in all. The other pages are not drawn.",
       "Charts: the first 6 of the 7 drift reports of this page are drawn; the table lists the whole page.",
       "Latency of answered requests",
-      "Latency of answered requests: case anomaly",
+      "Latency of answered requests: case anomaly_demo",
       "latency of answered requests",
       "Latency is of the requests that were answered (status ok) only: errors, timeouts and rejections are not timed here, so this chart does not show them; see the error rate in the table.",
       "No row of this page carries a latency, so nothing is drawn.",
@@ -720,16 +720,16 @@ const SCENARIOS: Scenario[] = [
     ],
     japanese: [
       "各drift信号の根拠となる窓の行数",
-      "各drift信号の根拠となる窓の行数: ケース anomaly, 対象 unattributed, 設定の状態 default",
+      "各drift信号の根拠となる窓の行数: ケース anomaly_demo, 対象 unattributed, 設定の状態 default",
       "窓の行数 (n)",
-      "ケース anomaly, 対象 unattributed, 設定の状態 defaultは描画なし: quality_signal: ok (報告に窓の大きさの記録がありません)。",
+      "ケース anomaly_demo, 対象 unattributed, 設定の状態 defaultは描画なし: quality_signal: ok (報告に窓の大きさの記録がありません)。",
       "1行にdrift報告がなく、描画していません。",
       "このページのdrift報告に窓の行数の記録がないため、信号は描画していません。",
       "この図はこのページだけを対象とします: 全9件のうち、行2件。ほかのページは描画していません。",
       "総数は測定されていないため、このページの行0件のみです。ほかのページは描画していません。",
       "図: このページのdrift報告7件のうち、最初の6件を描画しています。表にはページ全体を一覧します。",
       "応答した要求の遅延",
-      "応答した要求の遅延: ケース anomaly",
+      "応答した要求の遅延: ケース anomaly_demo",
       "遅延は応答した要求 (statusがok) だけのものです。",
       "このページに遅延を持つ行がないため、描画するものがありません。",
       "実験ループごとの試行数",
@@ -739,7 +739,7 @@ const SCENARIOS: Scenario[] = [
       "全4件のうち、ループ2件",
       "値が小さいほど良い。",
     ],
-    ignore: /case anomaly|target unattributed|config status/,
+    ignore: /case anomaly_demo|target unattributed|config status/,
   },
   {
     name: "placed: the trials of a search (optimistic, one trial, none, cut), the loops of a request and the stages of a run",
@@ -812,22 +812,22 @@ const SCENARIOS: Scenario[] = [
     ui: () => (
       <>
         <RouteDiagrams rows={routeRows()} />
-        <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8102")]} scope={modelScope} />
-        <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8102"), route("anomaly", "retained", "http://127.0.0.1:8102", { release_id: REL_A }), route("anomaly", "retained", "http://127.0.0.1:9999", { release_id: REL_A })]} />
-        <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8102"), route("fraud", "retained", "http://127.0.0.1:8102")]} />
-        <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8101", { release_id: REL_A }), route("anomaly", "retained", "http://127.0.0.1:8102")]} />
-        <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8101", { release_id: REL_A }), route("anomaly", "retained", "http://127.0.0.1:8102")]} scope={modelScope} />
+        <RouteDiagrams rows={[route("anomaly_demo", "retained", "http://127.0.0.1:8102")]} scope={modelScope} />
+        <RouteDiagrams rows={[route("anomaly_demo", "retained", "http://127.0.0.1:8102"), route("anomaly_demo", "retained", "http://127.0.0.1:8102", { release_id: REL_A }), route("anomaly_demo", "retained", "http://127.0.0.1:9999", { release_id: REL_A })]} />
+        <RouteDiagrams rows={[route("anomaly_demo", "retained", "http://127.0.0.1:8102"), route("fraud_demo", "retained", "http://127.0.0.1:8102")]} />
+        <RouteDiagrams rows={[route("anomaly_demo", "retained", "http://127.0.0.1:8101", { release_id: REL_A }), route("anomaly_demo", "retained", "http://127.0.0.1:8102")]} />
+        <RouteDiagrams rows={[route("anomaly_demo", "retained", "http://127.0.0.1:8101", { release_id: REL_A }), route("anomaly_demo", "retained", "http://127.0.0.1:8102")]} scope={modelScope} />
         <RouteDiagrams rows={[]} scope={modelScope} />
-        <RouteDiagrams rows={[]} scope={{ applied: "partial", project: "anomaly", model: "iforest", unfiltered_sections: ["candidate_scan"] }} />
-        <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8102")]} scope={{ applied: "partial", project: "anomaly", model: "iforest", unfiltered_sections: ["candidate_scan"] }} />
-        <RouteDiagrams rows={[route("anomaly", "retained", "http://127.0.0.1:8101", { release_id: REL_A }), route("anomaly", "retained", "http://127.0.0.1:8102")]} scope={{ applied: "partial", project: "anomaly", model: "iforest", unfiltered_sections: ["candidate_scan"] }} />
+        <RouteDiagrams rows={[]} scope={{ applied: "partial", project: "anomaly_demo", model: "iforest", unfiltered_sections: ["candidate_scan"] }} />
+        <RouteDiagrams rows={[route("anomaly_demo", "retained", "http://127.0.0.1:8102")]} scope={{ applied: "partial", project: "anomaly_demo", model: "iforest", unfiltered_sections: ["candidate_scan"] }} />
+        <RouteDiagrams rows={[route("anomaly_demo", "retained", "http://127.0.0.1:8101", { release_id: REL_A }), route("anomaly_demo", "retained", "http://127.0.0.1:8102")]} scope={{ applied: "partial", project: "anomaly_demo", model: "iforest", unfiltered_sections: ["candidate_scan"] }} />
         <RouteDiagrams rows={[]} scope={{ applied: "filtered", project: null, model: "iforest", unfiltered_sections: [] }} />
-        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast", role: "retained" }, values: [] }), row("r2", { section: "routes", dimensions: { case: "nlp", role: "retained" }, values: [] })]} scope={modelScope} />
-        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast", role: "retained" }, values: [] })]} />
-        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast", role: "current" }, values: [] })]} />
-        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "vision", role: "current" }, values: [refused("route_generation", "unreadable", "generation")] })]} />
-        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "vision", role: "current" }, values: [refused("route_generation", "unreadable", "generation")] }), row("r2", { section: "routes", dimensions: { case: "nlp", role: "current" }, values: [refused("route_generation", "unreadable", "generation")] })]} />
-        <RouteDiagrams rows={[route("fraud", "current", "http://127.0.0.1:9999"), route("fraud", "current", "http://127.0.0.1:9998", { release_id: REL_A }), route("nlp", "current", "http://127.0.0.1:8101")]} />
+        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast_demo", role: "retained" }, values: [] }), row("r2", { section: "routes", dimensions: { case: "nlp_demo", role: "retained" }, values: [] })]} scope={modelScope} />
+        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast_demo", role: "retained" }, values: [] })]} />
+        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "forecast_demo", role: "current" }, values: [] })]} />
+        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "vision_demo", role: "current" }, values: [refused("route_generation", "unreadable", "generation")] })]} />
+        <RouteDiagrams rows={[row("r", { section: "routes", dimensions: { case: "vision_demo", role: "current" }, values: [refused("route_generation", "unreadable", "generation")] }), row("r2", { section: "routes", dimensions: { case: "nlp_demo", role: "current" }, values: [refused("route_generation", "unreadable", "generation")] })]} />
+        <RouteDiagrams rows={[route("fraud_demo", "current", "http://127.0.0.1:9999"), route("fraud_demo", "current", "http://127.0.0.1:9998", { release_id: REL_A }), route("nlp_demo", "current", "http://127.0.0.1:8101")]} />
         <ReleaseTimeline operations={operationRows()} />
         <ReleaseTimeline operations={null} />
         <ReleaseTimeline operations={[]} />
@@ -836,22 +836,22 @@ const SCENARIOS: Scenario[] = [
     ),
     english: [
       "Route: Blue and Green slots",
-      "Route of anomaly",
+      "Route of anomaly_demo",
       "The current release of this route is not in this response: it is not for the selected model, so only the retained release is drawn (the route generation is not recorded here).",
       "The current release of this route is not in this response, so only the retained releases are drawn (the route generation is not recorded here).",
       "The current release of this route is not in this response, so only the retained release is drawn (the route generation is not recorded here).",
       "1 release of this route is not placed: the slot is told by the default ports (Blue 8101, Green 8102) and the route names another port.",
       "1 release of this route shares its port with the release already placed, and the route document records no slot to tell them apart: it is not placed (see the table).",
-      "No route for the selected model is in this response (anomaly / iforest), so there is no slot to draw.",
+      "No route for the selected model is in this response (anomaly_demo / iforest), so there is no slot to draw.",
       "No route for the selected model is in this response (the project / iforest), so there is no slot to draw.",
       "No case has a published route, so there is no slot to draw.",
       "No route could be drawn: a route document could not be read (see below), and no other case has a published route.",
       "The route's upstream is not a default Blue or Green port, so the slot cannot be told.",
-      "The route document of vision could not be read: no diagram can be drawn for it (this is not \"no route is published\").",
-      "The route document of vision, nlp could not be read: no diagram can be drawn for them (this is not \"no route is published\").",
-      "This response has no current route row for forecast, nlp under the selected model: no diagram is drawn for them, and this does not say that no route is published.",
-      "This response has no current route row for forecast: no diagram is drawn for it, and this does not say that no route is published.",
-      "No route is published for forecast: no diagram is drawn for it.",
+      "The route document of vision_demo could not be read: no diagram can be drawn for it (this is not \"no route is published\").",
+      "The route document of vision_demo, nlp_demo could not be read: no diagram can be drawn for them (this is not \"no route is published\").",
+      "This response has no current route row for forecast_demo, nlp_demo under the selected model: no diagram is drawn for them, and this does not say that no route is published.",
+      "This response has no current route row for forecast_demo: no diagram is drawn for it, and this does not say that no route is published.",
+      "No route is published for forecast_demo: no diagram is drawn for it.",
       "Operations that name this release",
       "The operations could not be read, so nothing is said about them.",
       "No operation names this release.",
@@ -860,20 +860,20 @@ const SCENARIOS: Scenario[] = [
     ],
     japanese: [
       "ルート: BlueスロットとGreenスロット",
-      "anomalyのルート",
+      "anomaly_demoのルート",
       "このルートの現在のreleaseはこの応答にありません: 選択したモデルのものではないため、保持されたreleaseだけを描画しています",
       "このルートの現在のreleaseはこの応答にないため、保持されたreleaseだけを描画しています",
       "このルートの1件のreleaseは配置していません: スロットは既定のポート (Blue 8101、Green 8102) で判別しますが、ルートは別のポートを指しています。",
       "このルートの1件のreleaseは、配置済みのreleaseとポートが同じで",
-      "選択したモデルのルートがこの応答にないため (anomaly / iforest)、描画するスロットがありません。",
+      "選択したモデルのルートがこの応答にないため (anomaly_demo / iforest)、描画するスロットがありません。",
       "選択したモデルのルートがこの応答にないため (プロジェクト / iforest)、描画するスロットがありません。",
       "公開されたルートを持つケースがないため、描画するスロットがありません。",
       "描画できるルートがありません: ルートの文書を読み取れず (下を参照)、ほかのケースにも公開されたルートがありません。",
       "ルートの転送先が既定のBlueまたはGreenのポートではないため、スロットを判別できません。",
-      "visionのルートの文書を読み取れなかったため、図を描画できません (「ルートが公開されていない」という意味ではありません)。",
-      "vision, nlpのルートの文書を読み取れなかったため、図を描画できません",
-      "この応答には、選択したモデルでのforecast, nlpの現在のルートの行がないため、図を描画していません。ルートが公開されていないという意味ではありません。",
-      "forecastにはルートが公開されていないため、図を描画していません。",
+      "vision_demoのルートの文書を読み取れなかったため、図を描画できません (「ルートが公開されていない」という意味ではありません)。",
+      "vision_demo, nlp_demoのルートの文書を読み取れなかったため、図を描画できません",
+      "この応答には、選択したモデルでのforecast_demo, nlp_demoの現在のルートの行がないため、図を描画していません。ルートが公開されていないという意味ではありません。",
+      "forecast_demoにはルートが公開されていないため、図を描画していません。",
       "このreleaseを指す操作",
       "操作を読み取れなかったため、操作については何も示しません。",
       "このreleaseを指す操作はありません。",
@@ -985,23 +985,23 @@ const SCENARIOS: Scenario[] = [
           rows={[
             row("row-d1", {
               section: "drift",
-              dimensions: { case: "anomaly" },
+              dimensions: { case: "anomaly_demo" },
               values: [measured("verdict", "drift", "verdict", { n: 10 }), measured("quality_signal", "ok", "verdict"), measured("concept_signal", "ok", "verdict"), measured("input_signal", 5, "count", { n: 3 })],
             }),
           ]}
         />
         <RouteDiagrams
           rows={[
-            route("anomaly", "retained", "http://127.0.0.1:8102"),
-            route("anomaly", "retained", "http://127.0.0.1:8102", { release_id: REL_A }),
-            route("anomaly", "retained", "http://127.0.0.1:8102", { release_id: `rel-${"c".repeat(64)}` }),
-            row("f1", { section: "routes", dimensions: { case: "forecast", role: "retained" }, values: [] }),
-            row("n1", { section: "routes", dimensions: { case: "nlp", role: "retained" }, values: [] }),
-            row("v1", { section: "routes", dimensions: { case: "vision", role: "current" }, values: [] }),
-            row("r1", { section: "routes", dimensions: { case: "recommendation", role: "current" }, values: [] }),
+            route("anomaly_demo", "retained", "http://127.0.0.1:8102"),
+            route("anomaly_demo", "retained", "http://127.0.0.1:8102", { release_id: REL_A }),
+            route("anomaly_demo", "retained", "http://127.0.0.1:8102", { release_id: `rel-${"c".repeat(64)}` }),
+            row("f1", { section: "routes", dimensions: { case: "forecast_demo", role: "retained" }, values: [] }),
+            row("n1", { section: "routes", dimensions: { case: "nlp_demo", role: "retained" }, values: [] }),
+            row("v1", { section: "routes", dimensions: { case: "vision_demo", role: "current" }, values: [] }),
+            row("r1", { section: "routes", dimensions: { case: "recommendation_demo", role: "current" }, values: [] }),
           ]}
         />
-        <RouteDiagrams rows={[row("f1", { section: "routes", dimensions: { case: "forecast", role: "retained" }, values: [] })]} scope={modelScope} />
+        <RouteDiagrams rows={[row("f1", { section: "routes", dimensions: { case: "forecast_demo", role: "retained" }, values: [] })]} scope={modelScope} />
       </>
     ),
     english: [
@@ -1015,12 +1015,12 @@ const SCENARIOS: Scenario[] = [
       "weight not measured: not arrived",
       "used and limit are in different units",
       "2 other rows of the budget answer have no committed amount (the Claude cost, the kill switch) and are not drawn as a meter.",
-      "Not drawn for case anomaly: quality signal: ok; concept signal: ok (the report records no window size for them).",
+      "Not drawn for case anomaly_demo: quality signal: ok; concept signal: ok (the report records no window size for them).",
       "input signal: measured",
       "2 releases of this route share their port with the release already placed, and the route document records no slot to tell them apart: they are not placed (see the table).",
-      "This response has no current route row for forecast, nlp: no diagram is drawn for them, and this does not say that no route is published.",
-      "No route is published for recommendation, vision: no diagram is drawn for them.",
-      "This response has no current route row for forecast under the selected model: no diagram is drawn for it, and this does not say that no route is published.",
+      "This response has no current route row for forecast_demo, nlp_demo: no diagram is drawn for them, and this does not say that no route is published.",
+      "No route is published for recommendation_demo, vision_demo: no diagram is drawn for them.",
+      "This response has no current route row for forecast_demo under the selected model: no diagram is drawn for it, and this does not say that no route is published.",
     ],
     japanese: [
       "95%区間2件は、値を含まないため描画していません。",
@@ -1033,14 +1033,14 @@ const SCENARIOS: Scenario[] = [
       "重み 未測定: not_arrived",
       "使用と上限の単位が異なります",
       "予算の応答のほかの2行は確定額がなく (Claudeの費用、kill switch)、メーターとしては描画していません。",
-      "ケース anomalyは描画なし: quality_signal: ok; concept_signal: ok (報告に窓の大きさの記録がありません)。",
+      "ケース anomaly_demoは描画なし: quality_signal: ok; concept_signal: ok (報告に窓の大きさの記録がありません)。",
       "input_signal: 測定済み",
       "このルートの2件のreleaseは、配置済みのreleaseとポートが同じで",
-      "この応答にはforecast, nlpの現在のルートの行がないため、図を描画していません。",
-      "recommendation, visionにはルートが公開されていないため、図を描画していません。",
-      "この応答には、選択したモデルでのforecastの現在のルートの行がないため、図を描画していません。",
+      "この応答にはforecast_demo, nlp_demoの現在のルートの行がないため、図を描画していません。",
+      "recommendation_demo, vision_demoにはルートが公開されていないため、図を描画していません。",
+      "この応答には、選択したモデルでのforecast_demoの現在のルートの行がないため、図を描画していません。",
     ],
-    ignore: /case anomaly|used and limit a|quality signal|concept signal|input signal/,
+    ignore: /case anomaly_demo|used and limit a|quality signal|concept signal|input signal/,
   },
   {
     name: "a page note with an unmeasured total, and a time that is not a date",
@@ -1070,7 +1070,7 @@ const SCENARIOS: Scenario[] = [
           rows={[
             row("row-lat", {
               section: "latency",
-              dimensions: { case: "anomaly", release_id: REL_A, candidate: DIGEST_A, layer: "worker", operation: "predict", scope: "session:claude", dimension: "cpu_hours", kind: "deploy", role: "current", state: "running", status: "used", arm: "control", provenance: "live", evidence: "online", family: "release", odd_name: "x" },
+              dimensions: { case: "anomaly_demo", release_id: REL_A, candidate: DIGEST_A, layer: "worker", operation: "predict", scope: "session:claude", dimension: "cpu_hours", kind: "deploy", role: "current", state: "running", status: "used", arm: "control", provenance: "live", evidence: "online", family: "release", odd_name: "x" },
               values: [measured("inference_latency_p50", 4.2, "ms", { n: 10 })],
             }),
           ]}
@@ -1079,18 +1079,18 @@ const SCENARIOS: Scenario[] = [
       </>
     ),
     english: [
-      `Latency of answered requests: case anomaly, release id ${REL_A.slice(0, 12)}`,
+      `Latency of answered requests: case anomaly_demo, release id ${REL_A.slice(0, 12)}`,
       "layer worker, operation predict, scope session:claude, dimension cpu_hours, kind deploy, role current, state running, status used, arm control, provenance live, evidence online, family release, odd name x",
       "session:claude · llm usd estimated (estimated)",
       "of 10 llm usd estimated",
     ],
     japanese: [
-      `応答した要求の遅延: ケース anomaly, release の ID ${REL_A.slice(0, 12)}`,
+      `応答した要求の遅延: ケース anomaly_demo, release の ID ${REL_A.slice(0, 12)}`,
       "層 worker, 操作 predict, 範囲 session:claude, 次元 cpu_hours, 種類 deploy, 役割 current, 状態 running, 状態 used, 群 control, 由来 live, 証拠 online, 区分 release, odd_name x",
       "session:claude · llm_usd_estimated (推定)",
       "/ 上限 10 llm_usd_estimated",
     ],
-    ignore: /ケース anomaly|候補 sha256|層 worker|範囲 session/,
+    ignore: /ケース anomaly_demo|候補 sha256|層 worker|範囲 session/,
   },
   {
     name: "placed: the latency of the successful responses of each inference group (a cap, a page), and no data",
@@ -1107,7 +1107,7 @@ const SCENARIOS: Scenario[] = [
     ),
     english: [
       "Latency of successful responses",
-      `Latency of successful responses: anomaly / live / sha256:${DIGEST_A.slice(7, 19)}`,
+      `Latency of successful responses: anomaly_demo / live / sha256:${DIGEST_A.slice(7, 19)}`,
       "Successful responses of this group:",
       "Groups of this page with no measured latency, not drawn (the table says why):",
       "No data: no group of this page has a successful response, so nothing is drawn.",
@@ -1117,7 +1117,7 @@ const SCENARIOS: Scenario[] = [
     ],
     japanese: [
       "正常応答の遅延",
-      `正常応答の遅延: anomaly / live / sha256:${DIGEST_A.slice(7, 19)}`,
+      `正常応答の遅延: anomaly_demo / live / sha256:${DIGEST_A.slice(7, 19)}`,
       "このグループの正常応答の件数:",
       "このページの遅延を測定していないグループ（描画しません。理由は表にあります）:",
       "このページに正常応答のあるグループがないため、描画しません。データが無い状態です。",
@@ -1125,7 +1125,7 @@ const SCENARIOS: Scenario[] = [
       `図: このページの遅延を持つグループ${String(MAX_CHARTS + 1)}件のうち、最初の${String(MAX_CHARTS)}件を描画しています。`,
       "この図はこのページだけを対象とします: 全30件のうち、グループ7件。ほかのページは描画していません。",
     ],
-    ignore: /anomaly \/ live/,
+    ignore: /anomaly_demo \/ live/,
   },
 ];
 

@@ -29,6 +29,8 @@ from typing import Annotated, Any
 
 import typer
 
+from mlops_factory.cli.case_args import case_callback
+
 EXIT_BOUNDARY = 3
 TEST_HOOKS_ENV = (
     "FACTORY_EXPERIMENT_TEST_HOOKS"  # the same name as controller.TEST_HOOKS_ENV (no heavy import)
@@ -51,7 +53,7 @@ def _print(data: Any) -> None:
     print(json.dumps(data, sort_keys=True, ensure_ascii=False, default=str))
 
 
-CaseArg = Annotated[str, typer.Argument(help="anomaly | forecast")]
+CaseArg = Annotated[str, typer.Argument(help="anomaly_demo | forecast_demo", callback=case_callback())]
 RequestOpt = Annotated[str, typer.Option(help="improvement request id (an Identifier)")]
 ProfileOpt = Annotated[str, typer.Option(help="lite | standard | extended")]
 ModelOpt = Annotated[

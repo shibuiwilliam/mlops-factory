@@ -66,6 +66,6 @@ describe("a blank string never reaches a cell", () => {
     renderApp(createApiClient(fetch), "/models");
     await screen.findByRole("table", { name: "Candidates" });
     const cell = document.querySelector("table.rows tbody th + td") as HTMLElement;
-    expect(cell.textContent).toBe("case: anomaly · model: not provided · schema: not provided");
+    expect(cell.textContent).toBe("case: anomaly_demo · model: not provided · schema: not provided");
   });
 });

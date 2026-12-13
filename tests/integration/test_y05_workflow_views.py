@@ -348,7 +348,7 @@ def test_s1_lists_are_newest_first_filtered_and_bounded(project: tuple[FactoryPa
                 {"limit": 0},
                 {"offset": -1},
                 {"case": "nope"},
-                {"workflow": "pipeline-anomaly-1"},
+                {"workflow": "pipeline-anomaly_demo-1"},
                 {"workflow": "x' OR '1'='1"},
                 {"bogus": 1},
             ):
@@ -1219,8 +1219,8 @@ def hostile_project(paths: FactoryPaths) -> dict[str, Any]:
     world = search_world(paths, hostile=True)
     wf = {
         "ok": wid("anomaly_demo", 31),
-        "evil_id": "pipeline-anomaly-<script>alert(1)</script>",
-        "secret_id": f"pipeline-anomaly-{CANARIES['secret']}",
+        "evil_id": "pipeline-anomaly_demo-<script>alert(1)</script>",
+        "secret_id": f"pipeline-anomaly_demo-{CANARIES['secret']}",
     }
     sms = CANARIES["sms"]
     with Ledger(paths.control_db) as led:

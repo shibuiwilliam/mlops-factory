@@ -24,13 +24,13 @@ describe("ResourceLink", () => {
   });
 
   it("keeps the Project and Model of the address on a detail link", () => {
-    show(<ResourceLink kind="permit" id={PERMIT} />, "/release?project=fraud&model=xgboost&rel_offset=50");
-    expect(screen.getByRole("link").getAttribute("href")).toBe(`/permits/${PERMIT}?project=fraud&model=xgboost`);
+    show(<ResourceLink kind="permit" id={PERMIT} />, "/release?project=fraud_demo&model=xgboost&rel_offset=50");
+    expect(screen.getByRole("link").getAttribute("href")).toBe(`/permits/${PERMIT}?project=fraud_demo&model=xgboost`);
   });
 
   it("a model sets the selection to its case and itself", () => {
-    show(<ResourceLink kind="model" id="xgboost" owner="fraud" />, "/cases?project=anomaly");
-    expect(screen.getByRole("link").getAttribute("href")).toBe("/models?project=fraud&model=xgboost");
+    show(<ResourceLink kind="model" id="xgboost" owner="fraud_demo" />, "/cases?project=anomaly_demo");
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/models?project=fraud_demo&model=xgboost");
   });
 
   it("a digest is shown as a digest, linked, with its copy control beside the link and not in it", () => {
@@ -83,17 +83,17 @@ describe("ResourceLink", () => {
 
   it("shows the words it is given instead of the id, still as a link", () => {
     show(
-      <ResourceLink kind="case" id="anomaly">
-        the anomaly case
+      <ResourceLink kind="case" id="anomaly_demo">
+        the anomaly_demo case
       </ResourceLink>,
     );
-    expect(screen.getByRole("link", { name: "the anomaly case" }).getAttribute("href")).toBe("/cases/anomaly");
+    expect(screen.getByRole("link", { name: "the anomaly_demo case" }).getAttribute("href")).toBe("/cases/anomaly_demo");
   });
 
   it("following the link moves the router to the detail screen", () => {
-    show(<ResourceLink kind="case" id="fraud" />, "/cases?project=anomaly");
+    show(<ResourceLink kind="case" id="fraud_demo" />, "/cases?project=anomaly_demo");
     fireEvent.click(screen.getByRole("link"));
-    expect(screen.getByTestId("location").textContent).toBe("/cases/fraud?project=anomaly");
+    expect(screen.getByTestId("location").textContent).toBe("/cases/fraud_demo?project=anomaly_demo");
   });
 });
 

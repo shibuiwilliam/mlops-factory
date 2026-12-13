@@ -40,14 +40,14 @@ describe("read calls", () => {
   it("build the query string from limit, offset and the filters only", async () => {
     const { fetch, calls } = scriptedFetch(readRoutes());
     const api = createApiClient(fetch);
-    await api.candidates({ limit: 25, offset: 50, case: "fraud" });
+    await api.candidates({ limit: 25, offset: 50, case: "fraud_demo" });
     await api.candidates({ limit: 100, offset: 0 });
-    await api.ledgerJobs({ limit: 10, offset: 0, state: "failed", case: "nlp" });
+    await api.ledgerJobs({ limit: 10, offset: 0, state: "failed", case: "nlp_demo" });
     await api.permits({ limit: 50, offset: 100 });
     expect(calls.map((c) => c.url)).toEqual([
-      "/api/candidates?limit=25&offset=50&case=fraud",
+      "/api/candidates?limit=25&offset=50&case=fraud_demo",
       "/api/candidates?limit=100&offset=0",
-      "/api/ledger/jobs?limit=10&offset=0&case=nlp&state=failed",
+      "/api/ledger/jobs?limit=10&offset=0&case=nlp_demo&state=failed",
       "/api/releases/permits?limit=50&offset=100",
     ]);
   });

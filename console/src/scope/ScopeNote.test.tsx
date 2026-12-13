@@ -37,12 +37,12 @@ const loaded = () => screen.findAllByText(/^as of/, { exact: false }, { timeout:
 
 describe.each(SCREENS)("%s: what the Project did to the answer", (_name, path) => {
   it("filtered: says Filtered to <project> / <model>, once per answer, and never the global words", async () => {
-    open(`${path}?project=fraud&model=xgboost`, { applied: "filtered", project: "fraud", model: "xgboost" });
+    open(`${path}?project=fraud_demo&model=xgboost`, { applied: "filtered", project: "fraud_demo", model: "xgboost" });
     await waitFor(() => {
       expect(notes("filtered").length).toBeGreaterThan(0);
     });
     for (const note of notes("filtered")) {
-      expect(note.textContent).toContain("Filtered to fraud / xgboost");
+      expect(note.textContent).toContain("Filtered to fraud_demo / xgboost");
       expect(note.querySelector("[data-info-chip='concept.scope_filtered']")).not.toBeNull();
     }
     expect(textOutsideKillSwitch()).not.toContain("Global: not filtered");
@@ -50,18 +50,18 @@ describe.each(SCREENS)("%s: what the Project did to the answer", (_name, path) =
   });
 
   it("filtered by a project only: names the project and no model", async () => {
-    open(`${path}?project=nlp`, { applied: "filtered", project: "nlp" });
+    open(`${path}?project=nlp_demo`, { applied: "filtered", project: "nlp_demo" });
     await waitFor(() => {
       expect(notes("filtered").length).toBeGreaterThan(0);
     });
-    for (const note of notes("filtered")) expect(note.textContent.startsWith("Filtered to nlp")).toBe(true);
-    expect(main().textContent).not.toContain("nlp /");
+    for (const note of notes("filtered")) expect(note.textContent.startsWith("Filtered to nlp_demo")).toBe(true);
+    expect(main().textContent).not.toContain("nlp_demo /");
   });
 
   it("partial: says Filtered to ... and lists, in words with a chip each, what could not be filtered", async () => {
-    open(`${path}?project=fraud&model=lightgbm`, {
+    open(`${path}?project=fraud_demo&model=lightgbm`, {
       applied: "partial",
-      project: "fraud",
+      project: "fraud_demo",
       model: "lightgbm",
       unfiltered_sections: ["candidate_scan", "unattributed_candidates", "records"],
     });
@@ -69,7 +69,7 @@ describe.each(SCREENS)("%s: what the Project did to the answer", (_name, path) =
       expect(notes("partial").length).toBeGreaterThan(0);
     });
     for (const note of notes("partial")) {
-      expect(note.textContent).toContain("Filtered to fraud / lightgbm");
+      expect(note.textContent).toContain("Filtered to fraud_demo / lightgbm");
       const words = [...note.querySelectorAll("[data-section]")].map((el) => [el.getAttribute("data-section"), el.textContent.trim()]);
       expect(words).toEqual([
         ["candidate_scan", "candidate scan"],
@@ -82,7 +82,7 @@ describe.each(SCREENS)("%s: what the Project did to the answer", (_name, path) =
   });
 
   it("global with a project selected: says it is not filtered by Project, prominently, and never Filtered to", async () => {
-    open(`${path}?project=anomaly`, { applied: "global", project: "anomaly" });
+    open(`${path}?project=anomaly_demo`, { applied: "global", project: "anomaly_demo" });
     await waitFor(() => {
       expect(notes("global").length).toBeGreaterThan(0);
     });
@@ -105,11 +105,11 @@ describe.each(SCREENS)("%s: what the Project did to the answer", (_name, path) =
   });
 
   it("none while a project is selected: warns that the selection did not reach the answer (it is not shown as filtered)", async () => {
-    open(`${path}?project=vision`, { applied: "none" });
+    open(`${path}?project=vision_demo`, { applied: "none" });
     await waitFor(() => {
       expect(notes("none").length).toBeGreaterThan(0);
     });
-    expect(notes("none")[0]?.textContent).toContain("Not filtered: this answer says no Project was applied, although vision is selected.");
+    expect(notes("none")[0]?.textContent).toContain("Not filtered: this answer says no Project was applied, although vision_demo is selected.");
     expect(notes("filtered")).toEqual([]);
   });
 });
@@ -122,12 +122,12 @@ describe("a screen with a global part and a filtered part", () => {
       createApiClient(
         scriptedFetch(
           readRoutes({
-            ...scopedReads({ applied: "global", project: "fraud" }, budget),
-            ...scopedReads({ applied: "partial", project: "fraud", unfiltered_sections: ["aggregates"] }, jobs),
+            ...scopedReads({ applied: "global", project: "fraud_demo" }, budget),
+            ...scopedReads({ applied: "partial", project: "fraud_demo", unfiltered_sections: ["aggregates"] }, jobs),
           }),
         ).fetch,
       ),
-      "/ledger?project=fraud",
+      "/ledger?project=fraud_demo",
     );
     const panel = (name: string) => screen.getByRole("heading", { name }).closest("section") as HTMLElement;
     await screen.findByRole("heading", { name: "Queue aggregates" });
@@ -136,14 +136,14 @@ describe("a screen with a global part and a filtered part", () => {
     });
     expect(panel("Budget").querySelector("[data-scope='filtered'], [data-scope='partial']")).toBeNull();
     const aggregates = panel("Queue aggregates").querySelector("[data-scope='partial']") as HTMLElement;
-    expect(aggregates.textContent).toContain("Filtered to fraud, except:");
+    expect(aggregates.textContent).toContain("Filtered to fraud_demo, except:");
     expect(aggregates.textContent).toContain("aggregates");
     const jobsPanel = await screen.findByRole("heading", { name: "Jobs" });
     expect((jobsPanel.closest("section") as HTMLElement).querySelector("[data-scope='partial']")).not.toBeNull();
   });
 
   it("Overview: the kill switch read is shown as global when a project is selected, whatever else the page shows", async () => {
-    renderApp(createApiClient(scriptedFetch(readRoutes()).fetch), "/?project=fraud");
+    renderApp(createApiClient(scriptedFetch(readRoutes()).fetch), "/?project=fraud_demo");
     const section = (await screen.findByRole("heading", { name: "Kill switch, read now" })).closest("section") as HTMLElement;
     await waitFor(() => {
       expect(within(section).getByText(GLOBAL_WORDS)).toBeTruthy();
@@ -154,8 +154,8 @@ describe("a screen with a global part and a filtered part", () => {
 describe("the words of a partial answer", () => {
   it("has a glossary entry for every section the backend can leave unfiltered, and shows each in words with its chip", () => {
     for (const section of SCOPE_SECTIONS) {
-      const { unmount } = renderUi(<ScopeNote scope={{ applied: "partial", project: "fraud", model: null, unfiltered_sections: [section as ScopeSection] }} />, {
-        path: "/?project=fraud",
+      const { unmount } = renderUi(<ScopeNote scope={{ applied: "partial", project: "fraud_demo", model: null, unfiltered_sections: [section as ScopeSection] }} />, {
+        path: "/?project=fraud_demo",
       });
       const word = document.querySelector(`[data-section='${section}']`) as HTMLElement;
       expect(word.textContent.trim(), section).toBe(sectionWords(section));
@@ -168,9 +168,9 @@ describe("the words of a partial answer", () => {
 });
 
 describe("an answer whose scope contradicts what was sent", () => {
-  const SENT: ScopeQuery = { project: "anomaly", model: "iforest" };
+  const SENT: ScopeQuery = { project: "anomaly_demo", model: "iforest" };
   const warning = () => document.querySelector<HTMLElement>("[data-scope='mismatch']");
-  const draw = (scope: Scope, sent: ScopeQuery | undefined = SENT, path = "/?project=anomaly&model=iforest") =>
+  const draw = (scope: Scope, sent: ScopeQuery | undefined = SENT, path = "/?project=anomaly_demo&model=iforest") =>
     renderUi(<ScopeNote scope={scope} sent={sent} />, { path });
   const scope = (applied: Scope["applied"], project: NonNullable<Scope["project"]> | null, model: NonNullable<Scope["model"]> | null, sections: ScopeSection[] = []): Scope => ({
     applied,
@@ -180,20 +180,20 @@ describe("an answer whose scope contradicts what was sent", () => {
   });
 
   it.each([
-    ["filtered", scope("filtered", "fraud", "xgboost"), "another project and model"],
-    ["filtered", scope("filtered", "fraud", null), "another project, no model"],
-    ["filtered", scope("filtered", "anomaly", null), "the project right, the model dropped"],
-    ["filtered", scope("filtered", "anomaly", "robust-distance"), "the project right, another model"],
+    ["filtered", scope("filtered", "fraud_demo", "xgboost"), "another project and model"],
+    ["filtered", scope("filtered", "fraud_demo", null), "another project, no model"],
+    ["filtered", scope("filtered", "anomaly_demo", null), "the project right, the model dropped"],
+    ["filtered", scope("filtered", "anomaly_demo", "robust-distance"), "the project right, another model"],
     ["filtered", scope("filtered", null, null), "no project at all"],
-    ["partial", scope("partial", "fraud", "xgboost", ["model"]), "another project and model"],
-    ["partial", scope("partial", "anomaly", null, ["records"]), "the model dropped"],
-    ["global", scope("global", "fraud", null), "a global answer that echoes another project"],
-    ["global", scope("global", "anomaly", null), "a global answer that dropped the model"],
+    ["partial", scope("partial", "fraud_demo", "xgboost", ["model"]), "another project and model"],
+    ["partial", scope("partial", "anomaly_demo", null, ["records"]), "the model dropped"],
+    ["global", scope("global", "fraud_demo", null), "a global answer that echoes another project"],
+    ["global", scope("global", "anomaly_demo", null), "a global answer that dropped the model"],
     ["global", scope("global", null, null), "a global answer that echoes nothing"],
-    ["none", scope("none", "fraud", null), "an answer of no filter that echoes a project (nothing asked: see below)"],
+    ["none", scope("none", "fraud_demo", null), "an answer of no filter that echoes a project (nothing asked: see below)"],
   ])("%s, %s: a strong warning with asked and answered, no claim of filtering", (applied, answered) => {
     const sent = applied === "none" ? {} : SENT;
-    draw(answered, sent, applied === "none" ? "/" : "/?project=anomaly&model=iforest");
+    draw(answered, sent, applied === "none" ? "/" : "/?project=anomaly_demo&model=iforest");
     const box = warning();
     expect(box, "a warning").not.toBeNull();
     expect(box?.getAttribute("role")).toBe("alert");
@@ -201,7 +201,7 @@ describe("an answer whose scope contradicts what was sent", () => {
     expect(box?.textContent).toContain("The answer does not match your selection");
     expect(box?.textContent).toContain("do not trust it");
     expect(box?.textContent).toContain(`[${applied}]`);
-    expect(box?.textContent).toContain(applied === "none" ? "asked: all projects" : "asked: anomaly / iforest");
+    expect(box?.textContent).toContain(applied === "none" ? "asked: all projects" : "asked: anomaly_demo / iforest");
     expect(box?.querySelector("[data-info-chip='concept.scope_mismatch']")).not.toBeNull();
     expect(document.body.textContent).not.toContain("Filtered to");
     expect(document.body.textContent).not.toContain("Global: not filtered");
@@ -215,9 +215,9 @@ describe("an answer whose scope contradicts what was sent", () => {
   });
 
   it.each([
-    ["filtered", scope("filtered", "anomaly", "iforest")],
-    ["partial", scope("partial", "anomaly", "iforest", ["model"])],
-    ["global", scope("global", "anomaly", "iforest")],
+    ["filtered", scope("filtered", "anomaly_demo", "iforest")],
+    ["partial", scope("partial", "anomaly_demo", "iforest", ["model"])],
+    ["global", scope("global", "anomaly_demo", "iforest")],
   ])("a %s answer that echoes the selection is not a mismatch", (kind, answered) => {
     draw(answered);
     expect(warning()).toBeNull();
@@ -225,20 +225,20 @@ describe("an answer whose scope contradicts what was sent", () => {
   });
 
   it("compares with what was SENT, not with the address now (the address may have moved while the answer was on its way)", () => {
-    // sent: fraud. the address now says anomaly/iforest. the answer is fraud's, and says so: no alarm
-    draw(scope("filtered", "fraud", null), { project: "fraud" });
+    // sent: fraud. the address now says anomaly/iforest. the answer is fraud_demo's, and says so: no alarm
+    draw(scope("filtered", "fraud_demo", null), { project: "fraud_demo" });
     expect(warning()).toBeNull();
-    expect(document.body.textContent).toContain("Filtered to fraud");
-    // sent: anomaly. the answer is fraud's: alarm, whatever the address says
+    expect(document.body.textContent).toContain("Filtered to fraud_demo");
+    // sent: anomaly. the answer is fraud_demo's: alarm, whatever the address says
   });
 
   it("warns when the selection is none and the answer says it filtered", () => {
-    draw(scope("filtered", "fraud", null), {}, "/");
-    expect(warning()?.textContent).toContain("asked: all projects, answered: fraud (all models) [filtered]");
+    draw(scope("filtered", "fraud_demo", null), {}, "/");
+    expect(warning()?.textContent).toContain("asked: all projects, answered: fraud_demo (all models) [filtered]");
   });
 
   it.each(SCREENS)("%s: a contradicting answer is a warning on the screen too, and the screen claims no filtering", async (_name, path) => {
-    open(`${path}?project=anomaly&model=iforest`, { applied: "filtered", project: "fraud", model: "xgboost" });
+    open(`${path}?project=anomaly_demo&model=iforest`, { applied: "filtered", project: "fraud_demo", model: "xgboost" });
     await waitFor(() => {
       expect(main().querySelector("[data-scope='mismatch']")).not.toBeNull();
     });
@@ -246,26 +246,26 @@ describe("an answer whose scope contradicts what was sent", () => {
     expect(main().querySelector("[data-scope='filtered'], [data-scope='partial']")).toBeNull();
   });
 
-  it("Models: asked anomaly / iforest, answered fraud: the table is still the answer's, marked as not trusted", async () => {
+  it("Models: asked anomaly_demo / iforest, answered fraud_demo: the table is still the answer's, marked as not trusted", async () => {
     const routes = readRoutes({
       "GET /api/candidates": () =>
-        json(200, withScope(candidates([candidateItem({ case: "fraud", model_id: "xgboost" })]), { applied: "filtered", project: "fraud" })),
+        json(200, withScope(candidates([candidateItem({ case: "fraud_demo", model_id: "xgboost" })]), { applied: "filtered", project: "fraud_demo" })),
     });
-    renderApp(createApiClient(scriptedFetch(routes).fetch), "/models?project=anomaly&model=iforest");
+    renderApp(createApiClient(scriptedFetch(routes).fetch), "/models?project=anomaly_demo&model=iforest");
     const box = await screen.findByRole("alert");
-    expect(box.textContent).toContain("asked: anomaly / iforest, answered: fraud (all models) [filtered]");
+    expect(box.textContent).toContain("asked: anomaly_demo / iforest, answered: fraud_demo (all models) [filtered]");
   });
 });
 
 describe("the header of a dashboard answer under a Project", () => {
-  const rows = () => dashboardRows([row("row-0000000000e1", { section: "latency", family: "operational", dimensions: { case: "fraud" }, values: [measured("latency_p95", 12.5, "ms")] })]);
+  const rows = () => dashboardRows([row("row-0000000000e1", { section: "latency", family: "operational", dimensions: { case: "fraud_demo" }, values: [measured("latency_p95", 12.5, "ms")] })]);
   const openInference = (path: string) =>
     renderApp(
       createApiClient(
         scriptedFetch(
           readRoutes({
             "GET /api/inference": () =>
-              json(200, withScope({ ...rows(), problems: ["ledger_busy"], ledger: { present: false } }, { applied: "filtered", project: "fraud" })),
+              json(200, withScope({ ...rows(), problems: ["ledger_busy"], ledger: { present: false } }, { applied: "filtered", project: "fraud_demo" })),
           }),
         ).fetch,
       ),
@@ -273,7 +273,7 @@ describe("the header of a dashboard answer under a Project", () => {
     );
 
   it("says the ledger and problem lines describe the whole read, not the Project, with a chip", async () => {
-    openInference("/inference?project=fraud");
+    openInference("/inference?project=fraud_demo");
     await screen.findByText(/ledger: not present/);
     const labels = [...main().querySelectorAll("[data-whole-read]")];
     expect(labels).toHaveLength(2); // the freshness line, and the problems notice
@@ -293,7 +293,7 @@ describe("the header of a dashboard answer under a Project", () => {
   });
 
   it("a list that is not a dashboard answer (the candidates) has no such label", async () => {
-    open("/models?project=fraud", { applied: "filtered", project: "fraud" });
+    open("/models?project=fraud_demo", { applied: "filtered", project: "fraud_demo" });
     await screen.findByRole("table", { name: "Candidates" });
     expect(main().querySelector("[data-whole-read]")).toBeNull();
   });
@@ -301,7 +301,7 @@ describe("the header of a dashboard answer under a Project", () => {
   it("the label goes with the Project: selecting one adds it", async () => {
     openInference("/inference");
     await screen.findByText(/ledger: not present/);
-    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "fraud" } });
+    fireEvent.change(screen.getByLabelText("Project"), { target: { value: "fraud_demo" } });
     await waitFor(() => {
       expect(main().querySelectorAll("[data-whole-read]").length).toBe(2);
     });

@@ -87,8 +87,8 @@ test("(1) the activity pane is under the header of every screen, reads one light
   });
 
   await test.step("the pane is not filtered by the Project, and the route it reads has no Project in it", async () => {
-    await open(page, "#/cases?project=anomaly");
-    expect(await paneProblems(page, "/cases?project=anomaly")).toEqual([]);
+    await open(page, "#/cases?project=anomaly_demo");
+    expect(await paneProblems(page, "/cases?project=anomaly_demo")).toEqual([]);
     await seen.settled();
     const nowReads = seen.responses.filter((r) => r.url.startsWith("/api/activity/now"));
     expect(nowReads.length, "the pane never read /api/activity/now").toBeGreaterThan(0);
@@ -251,7 +251,7 @@ test("(3) stubbed server answers: the links are loopback only, open a new tab, a
     const temporal = await openLinks(page, "temporal");
     expect(temporal.length, "/pipelines offers no Temporal link").toBeGreaterThan(0);
     for (const href of temporal) {
-      expect(href).toMatch(/^http:\/\/127\.0\.0\.1:8333\/namespaces\/default\/workflows\/pipeline-[a-z]+-[0-9]{10}-[0-9]{10}-[0-9]{9}(\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/);
+      expect(href).toMatch(/^http:\/\/127\.0\.0\.1:8333\/namespaces\/default\/workflows\/pipeline-[a-z]+(?:_demo)?-[0-9]{10}-[0-9]{10}-[0-9]{9}(\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/);
       expect(href, "a Temporal address of the hash form").not.toContain("#");
     }
     expect(await externalLinkProblems(page, "/pipelines (stubbed)")).toEqual([]);

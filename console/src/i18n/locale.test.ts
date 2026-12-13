@@ -6,7 +6,7 @@ describe("parseLang", () => {
     ["?lang=en", "en"],
     ["?lang=ja", "ja"],
     ["lang=ja", "ja"],
-    ["?project=fraud&lang=ja&model=xgboost", "ja"],
+    ["?project=fraud_demo&lang=ja&model=xgboost", "ja"],
   ])("reads %s as %s", (search, expected) => {
     expect(parseLang(search)).toBe(expected);
   });
@@ -26,7 +26,7 @@ describe("parseLang", () => {
     "?lang=ja&lang=ja",
     "?lang=ja&lang=en",
     "?lang=ja&lang=",
-    "?project=fraud",
+    "?project=fraud_demo",
   ])("ignores %s (no usable language)", (search) => {
     expect(parseLang(search)).toBeUndefined();
   });
@@ -78,29 +78,29 @@ describe("withLang", () => {
   });
 
   it("keeps project, model and the other parameters", () => {
-    const next = new URLSearchParams(withLang("?project=fraud&model=xgboost&limit=25", "ja"));
-    expect(Object.fromEntries(next)).toEqual({ project: "fraud", model: "xgboost", limit: "25", lang: "ja" });
+    const next = new URLSearchParams(withLang("?project=fraud_demo&model=xgboost&limit=25", "ja"));
+    expect(Object.fromEntries(next)).toEqual({ project: "fraud_demo", model: "xgboost", limit: "25", lang: "ja" });
   });
 
   it("replaces an old language, and every repeat of it, by the one new value", () => {
-    expect(new URLSearchParams(withLang("?lang=en&project=fraud&lang=ja", "ja")).getAll("lang")).toEqual(["ja"]);
+    expect(new URLSearchParams(withLang("?lang=en&project=fraud_demo&lang=ja", "ja")).getAll("lang")).toEqual(["ja"]);
     expect(new URLSearchParams(withLang("?lang=garbage", "en")).getAll("lang")).toEqual(["en"]);
   });
 
   it("removes the language with undefined and gives an empty query when nothing is left", () => {
     expect(withLang("?lang=ja", undefined)).toBe("");
-    expect(withLang("?lang=ja&project=fraud", undefined)).toBe("?project=fraud");
+    expect(withLang("?lang=ja&project=fraud_demo", undefined)).toBe("?project=fraud_demo");
   });
 
   it("round-trips with parseLang for every language", () => {
     for (const locale of LOCALES) {
-      expect(parseLang(withLang("?project=anomaly", locale))).toBe(locale);
+      expect(parseLang(withLang("?project=anomaly_demo", locale))).toBe(locale);
       expect(parseLang(withLang(withLang("?x=1", "en"), locale))).toBe(locale);
     }
   });
 
   it("is idempotent", () => {
-    for (const search of ["", "?project=fraud&model=xgboost", "?lang=en&limit=10"]) {
+    for (const search of ["", "?project=fraud_demo&model=xgboost", "?lang=en&limit=10"]) {
       expect(withLang(withLang(search, "ja"), "ja")).toBe(withLang(search, "ja"));
     }
   });

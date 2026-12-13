@@ -119,7 +119,7 @@ Outcome = Literal["done", "already_done", "replayed"]
 
 JOB_ID = r"^job-[0-9a-f]{16}$"
 ITEM_ID = r"^ri-[0-9a-f]{24}$"
-WORKFLOW_ID = r"^pipeline-[a-z]+-[0-9]{10}-[0-9]{10}-[0-9]{9}$"
+WORKFLOW_ID = r"^pipeline-[a-z]+(?:_demo)?-[0-9]{10}-[0-9]{10}-[0-9]{9}$"
 REQUEST_ID = r"^[a-z0-9][a-z0-9._:\-]{7,127}$"
 SECRET_LIKE = re.compile(r"fct_[A-Za-z0-9_\-]{16,}")
 HOLD_REASONS = ("needs_context", "unsure", "escalate")

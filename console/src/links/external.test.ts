@@ -98,7 +98,7 @@ describe("hashAddress and mlflowAddress", () => {
 });
 
 describe("pathAddress and temporalAddress (Y42): the Temporal UI routes on the path itself", () => {
-  const PIPELINE = "pipeline-fraud-0000000007-0000000007-000000007";
+  const PIPELINE = "pipeline-fraud_demo-0000000007-0000000007-000000007";
   const INFERENCE = "inference-ij-0000000001-0000000001-000000001";
   const RUN = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
 
@@ -117,7 +117,7 @@ describe("pathAddress and temporalAddress (Y42): the Temporal UI routes on the p
     expect(temporalPath({ workflow: PIPELINE, run: null })).toBe(`/namespaces/default/workflows/${PIPELINE}`);
     expect(temporalPath({ workflow: INFERENCE })).toBe(`/namespaces/default/workflows/${INFERENCE}`);
     expect(temporalAddress("http://127.0.0.1:17234", { workflow: INFERENCE, run: RUN })).toBe(`http://127.0.0.1:17234/namespaces/default/workflows/${INFERENCE}/${RUN}`);
-    for (const name of ["anomaly", "fraud", "forecast", "recommendation", "vision", "nlp"]) {
+    for (const name of ["anomaly_demo", "fraud_demo", "forecast_demo", "recommendation_demo", "vision_demo", "nlp_demo"]) {
       expect(isWorkflowId(`pipeline-${name}-0000000007-0000000007-000000007`), name).toBe(true);
     }
   });
@@ -136,7 +136,7 @@ describe("pathAddress and temporalAddress (Y42): the Temporal UI routes on the p
       `/${PIPELINE}`,
       PIPELINE.toUpperCase(),
       "pipeline-other-0000000007-0000000007-000000007",
-      "pipeline-fraud-7-7-7",
+      "pipeline-fraud_demo-7-7-7",
       "inference-ij-0000000001-0000000001-0000000012",
       "inference-job-0000000001-0000000001-000000001",
       "batch-fraud-0000000007-0000000007-000000007",

@@ -169,19 +169,19 @@ def plant(root: Path) -> FactoryPaths:
         f"| candidate | `{D}` |\n| candidate | {c['sms']} |\n| case / model | {c['name']} / {c['phone']} |\n\n"
         f"## {c['japanese']}\n### {c['sms']}\n## Facts from the files\n- **{c['name']}**: {c['card']}\n{c['url']}\n{c['secret']}\n"
     )
-    write("docs/user/cards/data/anomaly.md", body)
-    write("docs/user/cards/data/fraud.md", f"# {c['sms']}\n")
-    write("docs/dev/report/cards/anomaly/model-card.md", body)
+    write("docs/user/cards/data/anomaly_demo.md", body)
+    write("docs/user/cards/data/fraud_demo.md", f"# {c['sms']}\n")
+    write("docs/dev/report/cards/anomaly_demo/model-card.md", body)
     write(
-        "docs/dev/report/cards/anomaly/data-card.md",
+        "docs/dev/report/cards/anomaly_demo/data-card.md",
         f"# Data Card: anomaly {c['sms']}\n## Identity {c['name']}\n",
     )
-    write(f".factory/reports/model-cards/anomaly/{c['name']}-{'a' * 16}.md", body)
-    write(f".factory/reports/model-cards/anomaly/iforest-{'b' * 16}.md", body)
-    write(f".factory/reports/model-cards/anomaly/{c['sms']}.txt", body)
+    write(f".factory/reports/model-cards/anomaly_demo/{c['name']}-{'a' * 16}.md", body)
+    write(f".factory/reports/model-cards/anomaly_demo/iforest-{'b' * 16}.md", body)
+    write(f".factory/reports/model-cards/anomaly_demo/{c['sms']}.txt", body)
     write(f".factory/reports/model-cards/{c['name']}/iforest-{'c' * 16}.md", body)
-    (root / "docs/user/cards/data/vision.md").symlink_to(secret_file)
-    os.link(secret_file, root / "docs/user/cards/data/nlp.md")
+    (root / "docs/user/cards/data/vision_demo.md").symlink_to(secret_file)
+    os.link(secret_file, root / "docs/user/cards/data/nlp_demo.md")
 
     # the ledger: every column the case runs are made of, and columns they are not made of
     def job(key: str, state: str, **over: Any) -> None:
@@ -265,7 +265,7 @@ def client(world: FactoryPaths) -> Iterator[TestClient]:
 def requests() -> list[str]:
     pages = [f"/api/data/manifests?limit=1&offset={n}" for n in range(10)]
     pages += ["/api/data/manifests", "/api/data/manifests?offset=5000", "/api/data/cards", "/api/data/runs"]
-    pages += [f"{route}?project=anomaly&model=iforest" for route in ROUTES]
+    pages += [f"{route}?project=anomaly_demo&model=iforest" for route in ROUTES]
     return pages
 
 

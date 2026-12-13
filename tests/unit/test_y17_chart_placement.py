@@ -393,7 +393,7 @@ def test_s1_every_screen_with_a_chart_is_rendered_and_each_chart_switches_to_its
         "/inference:",
         "/models:",
         "/operations:",
-        "/cases?project=anomaly:",
+        "/cases?project=anomaly_demo:",
     ):
         assert screen in names, screen
     passed(

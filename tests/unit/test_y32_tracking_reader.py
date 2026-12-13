@@ -815,7 +815,7 @@ def test_s1_ids_at_the_edges_are_not_found_or_refused(client: TestClient) -> Non
         assert client.get(route, params={"project": "anomaly_demo"}).status_code == 422, route
         assert client.post(route).status_code in (403, 405), route
     for route in LISTS:
-        body = get(client, f"{route}?project=anomaly")
+        body = get(client, f"{route}?project=anomaly_demo")
         assert body["scope"] == {
             "project": "anomaly_demo",
             "model": None,

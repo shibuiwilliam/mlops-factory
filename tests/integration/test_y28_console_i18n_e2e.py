@@ -311,7 +311,7 @@ def test_every_screen_was_read_in_both_languages_and_holds_the_right_words(visit
     routes = {p["route"] for p in by_lang["en"]}
     for route in (
         *e2e.nav_routes(CONSOLE),
-        "/models?project=anomaly (Project)",
+        "/models?project=anomaly_demo (Project)",
         "unknown route",
         "operations (confirmation step)",
     ):

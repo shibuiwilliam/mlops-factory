@@ -469,7 +469,7 @@ def fold(loop: str, read: Read) -> Folded | None:
         raise StoreUnreadable("the loop's first event cannot be read")
     request, generation = loop.removeprefix("exploop-").rsplit("-", 1)
     detail = created.detail
-    case = None if detail is None else word_or_none(detail.get("case"), _CASES)
+    case = None if detail is None else vocab.case_word(detail.get("case"))
     view = store.ExpView(loop, request, case or "", int(generation), 0)
     view.created = dict(detail or {})
     f = Folded(view, created_readable=detail is not None, truncated=read.truncated)

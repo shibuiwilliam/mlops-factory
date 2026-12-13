@@ -936,7 +936,7 @@ export interface components {
          */
         readonly ActivityItem: {
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /**
              * Integrity
              * @default ok
@@ -993,7 +993,7 @@ export interface components {
          */
         readonly ActivityNowItem: {
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Ended At */
             readonly ended_at?: string | null;
             /**
@@ -1217,7 +1217,7 @@ export interface components {
             /** Candidate */
             readonly candidate?: string | null;
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Created At */
             readonly created_at?: string | null;
             /** Deadline At */
@@ -1318,7 +1318,7 @@ export interface components {
             /** Candidate */
             readonly candidate?: string | null;
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             readonly chunk_count: components["schemas"]["Measure"];
             readonly committed_chunk_count: components["schemas"]["Measure"];
             /** Created At */
@@ -1478,7 +1478,7 @@ export interface components {
             /** Candidate */
             readonly candidate: string;
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Created At */
             readonly created_at?: string | null;
             readonly explanation: components["schemas"]["Measure"];
@@ -1594,7 +1594,7 @@ export interface components {
              * Case
              * @enum {string}
              */
-            readonly case: "anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp";
+            readonly case: "anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo";
             /** File Digest */
             readonly file_digest?: string | null;
             /** Model Id */
@@ -1703,7 +1703,7 @@ export interface components {
              * Case
              * @enum {string}
              */
-            readonly case: "anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp";
+            readonly case: "anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo";
             /** Comparison Models */
             readonly comparison_models: readonly components["schemas"]["Measure"][];
             /** Contracts */
@@ -1724,7 +1724,7 @@ export interface components {
              * Case
              * @enum {string}
              */
-            readonly case: "anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp";
+            readonly case: "anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo";
             /** Done Count */
             readonly done_count?: number | null;
             /** Profile */
@@ -1962,7 +1962,7 @@ export interface components {
             /** Candidate */
             readonly candidate?: string | null;
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Evaluation Contract */
             readonly evaluation_contract?: string | null;
             /** Evaluator */
@@ -2064,7 +2064,7 @@ export interface components {
             /** Candidate */
             readonly candidate?: string | null;
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Issued At */
             readonly issued_at?: string | null;
             /** Permit Id */
@@ -2088,7 +2088,7 @@ export interface components {
             /** Candidate State */
             readonly candidate_state?: ("verified" | "digest_mismatch" | "unreadable" | "not_found" | "not_read") | null;
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Contract State */
             readonly contract_state?: ("found" | "not_found" | "unreadable") | null;
             /** Created At */
@@ -2250,7 +2250,7 @@ export interface components {
             /** Budget */
             readonly budget: readonly components["schemas"]["Row"][] | null;
             /** Case */
-            readonly case: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Created At */
             readonly created_at: string | null;
             /**
@@ -2296,7 +2296,7 @@ export interface components {
              */
             readonly candidate_document: "verified" | "digest_mismatch" | "unreadable" | "not_found";
             /** Case */
-            readonly case: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             readonly explanation: components["schemas"]["Measure"];
             readonly explanation_reports: components["schemas"]["Measure"];
             /** Id */
@@ -2390,7 +2390,7 @@ export interface components {
              * Case
              * @enum {string}
              */
-            readonly case: "anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp";
+            readonly case: "anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo";
             /** Complete */
             readonly complete: boolean;
             readonly error_rate: components["schemas"]["Measure"];
@@ -2560,7 +2560,7 @@ export interface components {
              * Case
              * @enum {string}
              */
-            readonly case: "anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp";
+            readonly case: "anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo";
             /** Complete */
             readonly complete: boolean;
             readonly failed_count: components["schemas"]["Measure"];
@@ -2685,7 +2685,7 @@ export interface components {
              * Case
              * @enum {string}
              */
-            readonly case: "anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp";
+            readonly case: "anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo";
             /** Not Listed */
             readonly not_listed?: number | null;
             /** Problem */
@@ -2714,7 +2714,7 @@ export interface components {
             /** Best Trial */
             readonly best_trial?: number | null;
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /**
              * Events Truncated
              * @default false
@@ -2857,7 +2857,7 @@ export interface components {
         readonly LoopItem: {
             readonly attempts: components["schemas"]["Measure"];
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Created At */
             readonly created_at?: string | null;
             readonly fixes: components["schemas"]["Measure"];
@@ -3130,7 +3130,7 @@ export interface components {
             /** Asset Id Length */
             readonly asset_id_length?: number | null;
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Contract Check */
             readonly contract_check?: ("valid" | "invalid") | null;
             /** Created At */
@@ -3400,7 +3400,7 @@ export interface components {
             /** Candidate */
             readonly candidate: string | null;
             /** Case */
-            readonly case: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             readonly entry: components["schemas"]["Row"];
             /**
              * Generated At
@@ -3866,7 +3866,7 @@ export interface components {
             /** Candidate */
             readonly candidate: string | null;
             /** Case */
-            readonly case: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             readonly entry: components["schemas"]["Row"] | null;
             /**
              * Generated At
@@ -4033,7 +4033,7 @@ export interface components {
              * Case
              * @enum {string}
              */
-            readonly case: "anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp";
+            readonly case: "anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo";
             readonly exit_code: components["schemas"]["Measure"];
             /**
              * Integrity
@@ -4120,7 +4120,7 @@ export interface components {
             /** Model */
             readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
             /** Project */
-            readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /**
              * Unfiltered Sections
              * @default []
@@ -4179,7 +4179,7 @@ export interface components {
             /** Best Trial */
             readonly best_trial?: number | null;
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /**
              * Decisions Unreadable
              * @default false
@@ -4430,7 +4430,7 @@ export interface components {
          */
         readonly TrackingExperimentItem: {
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Created At */
             readonly created_at?: string | null;
             readonly deleted_run_count: components["schemas"]["Measure"];
@@ -4538,7 +4538,7 @@ export interface components {
          */
         readonly TrackingModelItem: {
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Created At */
             readonly created_at?: string | null;
             /**
@@ -4929,7 +4929,7 @@ export interface components {
             readonly attempt?: number | null;
             readonly cache_hits: components["schemas"]["Measure"];
             /** Case */
-            readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+            readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             /** Ended At */
             readonly ended_at?: string | null;
             /**
@@ -4976,7 +4976,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5030,7 +5030,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5084,7 +5084,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5133,11 +5133,11 @@ export interface operations {
     readonly async_jobs_api_async_jobs_get: {
         readonly parameters: {
             readonly query?: {
-                readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled" | "expired" | "deleted") | null;
             };
             readonly header?: never;
@@ -5187,11 +5187,11 @@ export interface operations {
     readonly batch_jobs_api_batch_jobs_get: {
         readonly parameters: {
             readonly query?: {
-                readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly status?: ("running" | "failed" | "completed" | "tolerance_exceeded" | "cancelled") | null;
             };
             readonly header?: never;
@@ -5241,11 +5241,11 @@ export interface operations {
     readonly candidates_api_candidates_get: {
         readonly parameters: {
             readonly query?: {
-                readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5348,7 +5348,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5489,7 +5489,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5541,7 +5541,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5595,7 +5595,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5644,12 +5644,12 @@ export interface operations {
     readonly development_api_development_get: {
         readonly parameters: {
             readonly query?: {
-                readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly kind?: ("experiment" | "development") | null;
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5799,7 +5799,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5851,7 +5851,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -5952,7 +5952,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6053,7 +6053,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6181,7 +6181,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6233,7 +6233,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6285,7 +6285,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6337,7 +6337,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6389,7 +6389,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6441,7 +6441,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6544,7 +6544,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6598,7 +6598,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6647,11 +6647,11 @@ export interface operations {
     readonly ledger_jobs_api_ledger_jobs_get: {
         readonly parameters: {
             readonly query?: {
-                readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly state?: ("planned" | "reserved" | "running" | "succeeded" | "failed" | "cancelled" | "lost") | null;
             };
             readonly header?: never;
@@ -6744,7 +6744,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -6842,11 +6842,11 @@ export interface operations {
     readonly pipelines__api_pipelines_get: {
         readonly parameters: {
             readonly query?: {
-                readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly workflow?: string | null;
             };
             readonly header?: never;
@@ -6948,7 +6948,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7049,7 +7049,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7150,7 +7150,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7202,7 +7202,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7254,7 +7254,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7306,7 +7306,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7360,7 +7360,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7412,7 +7412,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7513,7 +7513,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7566,7 +7566,7 @@ export interface operations {
                 readonly limit?: number;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7669,7 +7669,7 @@ export interface operations {
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 /** @description accepted and ignored: not a list */
                 readonly offset?: number | null;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -7718,12 +7718,12 @@ export interface operations {
     readonly tuning_api_tuning_get: {
         readonly parameters: {
             readonly query?: {
-                readonly case?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly case?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
                 readonly limit?: number;
                 readonly loop?: string | null;
                 readonly model?: ("robust-distance" | "iforest" | "amount-rule" | "logreg-weighted" | "hgb-weighted" | "xgboost" | "lightgbm" | "seasonal-naive" | "hgb-lag" | "popularity" | "item-cosine" | "svd-32" | "linear-pixels" | "small-cnn" | "mobilenetv3-transfer" | "tfidf-logreg" | "minilm-logreg") | null;
                 readonly offset?: number;
-                readonly project?: ("anomaly" | "fraud" | "forecast" | "recommendation" | "vision" | "nlp") | null;
+                readonly project?: ("anomaly_demo" | "fraud_demo" | "forecast_demo" | "recommendation_demo" | "vision_demo" | "nlp_demo") | null;
             };
             readonly header?: never;
             readonly path?: never;

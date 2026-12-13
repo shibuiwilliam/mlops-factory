@@ -894,7 +894,7 @@ def test_s1_an_unknown_loop_is_404_a_wrong_shape_422_and_nothing_writes(
         "req-plain",
     ):
         assert route(client, bad) == 422, bad
-    assert client.get(f"/api/development/{PLAIN}?project=anomaly").status_code == 422
+    assert client.get(f"/api/development/{PLAIN}?project=anomaly_demo").status_code == 422
     for method in ("post", "put", "patch", "delete"):
         got = client.request(method.upper(), f"/api/development/{PLAIN}", headers={"Origin": BASE})
         assert got.status_code in (403, 404, 405), (method, got.status_code)

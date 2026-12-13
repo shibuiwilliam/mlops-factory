@@ -93,6 +93,8 @@ def dim_value(name: str, raw: object) -> str | None:
         return text
     if name in vocab.DIM_ALWAYS_MARKER:
         return marker(text)
+    if name == "case":  # a record from before the rename holds the old name: one case, one name
+        return vocab.case_word(text) or marker(text)
     words = vocab.DIM_VOCAB.get(name)
     if words is not None and text in words:
         return text

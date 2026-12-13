@@ -38,7 +38,8 @@ from .models import (
 )
 
 _MARK = r"text-sha256:[0-9a-f]{16}"
-_CASES = "(?:" + "|".join(vocab.CASE_MODELS) + ")"
+# (a card of a case may lie under its old name: the reports written before the rename)
+_CASES = "(?:" + "|".join(vocab.CASE_RECORD_NAMES) + ")"
 _MODELS = "(?:" + "|".join(sorted(vocab.ALL_MODELS, key=len, reverse=True)) + ")"
 
 

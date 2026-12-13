@@ -173,7 +173,7 @@ def extend(project: e2e.FixtureProject) -> dict[str, str]:
             )
         ],
     )
-    corrupt = paths.root / ".factory" / "runtime" / "routes" / "vision.json"
+    corrupt = paths.root / ".factory" / "runtime" / "routes" / "vision_demo.json"
     corrupt.parent.mkdir(parents=True, exist_ok=True)
     corrupt.write_text("{ this is not a route document", encoding="utf-8")
     store = JobStore.open(paths, limits=JobLimits(max_active_jobs=20, max_active_per_owner=20))
@@ -386,7 +386,7 @@ def test_every_screen_with_a_chart_was_opened_under_every_project_and_each_chart
     seen = {m for p in pages for m in p["markers"] if p["charts"] > 0}
     assert seen == MARKERS, seen ^ MARKERS
     # a screen that names a Model is opened under a Model of its Project too
-    assert any(re.search(r"\?project=[a-z]+&model=[a-z0-9-]+$", u) for u in urls)
+    assert any(re.search(r"\?project=[a-z]+_demo&model=[a-z0-9-]+$", u) for u in urls)
     assert sum(p["checked"] for p in pages) > 300
     assert sum(p["charts"] for p in pages) > 150
 
@@ -578,7 +578,7 @@ def expected_cells(
                 out[("stage-flow", wf["workflow_id"], f"{stage['stage']}:seconds")] = measure_text(
                     stage["wall_seconds"]
                 )
-    detail = re.fullmatch(r"/cases/([a-z]+)", path)
+    detail = re.fullmatch(r"/cases/([a-z]+_demo)", path)
     if detail is not None:
         workflows = body(f"/api/cases/{detail.group(1)}", selected=False)["workflows"]
         newest = (workflows or [None])[0]
@@ -773,7 +773,10 @@ def test_a_route_that_cannot_be_read_is_said_so_and_is_not_no_route_published(
         "not_recorded",
     )
     problems = {n["value"]: n["text"] for n in notes_of(out, "/release", "data-route-problem")}
-    assert "The route document of vision could not be read: no diagram can be drawn" in problems["unreadable"]
+    assert (
+        "The route document of vision_demo could not be read: no diagram can be drawn"
+        in problems["unreadable"]
+    )
     assert "forecast_demo" not in problems["unreadable"] and "vision_demo" not in problems["absent"]
     assert (
         "No route is published for" in problems["absent"]

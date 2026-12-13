@@ -77,8 +77,8 @@ def ids_of(
         "/api/releases/{release}": (project.release_id,),
         "/api/permits/{permit}": tuple(project.permits.values()),
         "/api/pipelines/{workflow}": (
-            "pipeline-anomaly-0000000007-0000000007-000000007",
-            "pipeline-anomaly-0000000008-0000000008-000000008",
+            "pipeline-anomaly_demo-0000000007-0000000007-000000007",
+            "pipeline-anomaly_demo-0000000008-0000000008-000000008",
         ),
         "/api/experiments/{request}": ("req-y07-forecast", e2efixture.LOOP_REQUEST),
         "/api/jobs/{job}": (*jobs, data.async_job, "bj-" + e2efixture.BATCH_KEY[3:19]),
@@ -714,7 +714,7 @@ def test_a_route_document_that_is_not_a_plain_file_is_unreadable_not_absent(
 ) -> None:
     paths = copy_of(world, tmp_path)
     routes = paths.runtime / "routes"
-    record = routes / "anomaly.json"
+    record = routes / "anomaly_demo.json"
 
     def anomaly(body: dict[str, Any]) -> list[dict[str, Any]]:
         return [r for r in body["routes"] if r["dimensions"].get("case") == "anomaly_demo"]

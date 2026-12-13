@@ -16,8 +16,7 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from mlops_factory.caseids import ACTIVE_CASES as CASES
-
+from .vocab import CASE_RECORD_NAMES, WORKFLOW_PATTERN
 from .wf_common import as_int, as_number
 
 MAX_NUMBER = 1e15  # a metric value beyond this is not a value the console shows
@@ -29,7 +28,7 @@ EFFECT_DIRECTIONS = ("increase", "decrease")
 VERDICTS = ("supported", "refuted", "inconclusive")
 TRIAL_STATES = ("complete", "failed", "cancelled", "pruned", "running")
 KINDS = ("int", "float", "choice")
-WORKFLOW_RX = re.compile(r"pipeline-(?:" + "|".join(CASES) + r")-[0-9]{10}-[0-9]{10}-[0-9]{9}")
+WORKFLOW_RX = re.compile(WORKFLOW_PATTERN)
 DIGEST_RX = re.compile(r"sha256:[0-9a-f]{64}")
 
 Check = Callable[[object], bool]
@@ -111,7 +110,7 @@ _INTERVAL: Spec = {"value": number, "low": number, "high": number}
 
 SPECS: dict[str, Spec] = {
     "created": {
-        "case": _word(*CASES),
+        "case": _word(*CASE_RECORD_NAMES),
         "model": _text,
         "proposer": _text,
         "primary_metric": _text,
