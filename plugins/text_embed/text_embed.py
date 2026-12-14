@@ -4,8 +4,10 @@ ADR-0087 decision 5, design 19 §4).
 The plugin host starts this file in a separate process (`python -I -S -B`, `environment = "project"`: the
 host puts the site-packages directory of the factory's locked environment on the path, which provides numpy,
 scipy and threadpoolctl; the factory's own package is not on the path by default, and this file does not
-import it). The process has no network at all: the manifest says `network = false` and this file imports no
-networking module and opens no socket. It exchanges files only, in its input and output directories.
+import it). The process is DECLARED network-free and reviewed: the manifest says `network = false` and this
+file imports no networking module and opens no socket, but the host does not block sockets, so this is not
+enforced (the control is a person reading this code and approving its digest). It exchanges files only, in
+its input and output directories.
 
 Inputs (all of them, no other file):
 

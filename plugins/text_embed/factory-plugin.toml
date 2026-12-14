@@ -22,7 +22,7 @@ network = false
 deterministic = true
 entry = "text_embed.py"
 environment = "project"
-distribution_digest = "sha256:c41fdd8ed1bac39a354fc8dd96af771cb89b1aaa9546c36c7f9c5d03391456cd"
+distribution_digest = "sha256:6d17cae8a410a4e9b099d46ed23a0241e483dbfdd1c1b3a384cdb6546b62507a"
 
 [isolation]
 process = "separate"

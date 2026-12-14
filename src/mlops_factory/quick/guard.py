@@ -259,6 +259,8 @@ def start_run(
         check_kill_switch(fpaths, rid)
         with acquire(fpaths, rid):
             paths = QuickPaths(fpaths, rid)
+            # D07: sentences a killed earlier run left staged are removed before any data is read
+            text_embed.sweep_stale_texts(paths.quick_root)
             # hashed before the run directory exists: a refusal here leaves no half-made run behind
             data_sha256 = intake.hash_data_file(real, limits)
             if resolved is not None and data_sha256 != resolved.provenance.data_sha256:
@@ -352,6 +354,8 @@ def start_resume(fpaths: FactoryPaths, run_id: str) -> Generator[RunSession]:
             raise QuickError(Reason.not_resumable)
         check_kill_switch(fpaths, run_id, attempt=manifest.attempt + 1, run_created=True)
         with acquire(fpaths, run_id):
+            # D07: sentences a killed run left staged (this run's or another's) go before any data is read
+            text_embed.sweep_stale_texts(paths.quick_root)
             manifest = store.read_manifest()  # re-read under the lease: another resume may have finished
             action = decide_resume(manifest)
             request = store.read_request()

@@ -29,6 +29,7 @@ D07-S2  A plugin whose digest the project's allow-list does not approve (not lis
 from __future__ import annotations
 
 import ast
+import dataclasses
 import importlib.util
 import io
 import json
@@ -527,6 +528,9 @@ def test_the_manifest_states_the_current_digest_and_a_plugin_without_network() -
 
 
 def test_the_plugin_source_has_no_network_pickle_or_remote_code() -> None:
+    """A dev-time review aid, not an admission check and not a sandbox: it reads the import statements and a
+    few bare names of this one file. The plugin host does not block sockets; the real controls are the
+    manifest's declaration (`network = false`), a person's reading of the code and the digest they approve."""
     tree = ast.parse((plugin_root() / "text_embed.py").read_text(encoding="utf-8"))
     imported: set[str] = set()
     for node in ast.walk(tree):
@@ -1393,3 +1397,241 @@ def test_plugin_allow_list_of_the_real_project_is_read_only_by_this_task() -> No
     allow = load_allow_list(path)
     for plugin in allow.plugins:
         assert plugin.id != "text-embed" or plugin.distribution_digest == approved_digest()
+
+
+# ============================================================================ review fixes (D07 follow-up)
+
+
+KILL_SCRIPT = textwrap.dedent(
+    """
+    import os, sys
+    from pathlib import Path
+
+    from mlops_factory.paths import FactoryPaths
+    from mlops_factory.plugins import host
+    from mlops_factory.quick import pipeline, text_embed
+    from mlops_factory.quick.request import QuickRequest
+
+    root, plugin = Path(sys.argv[1]), Path(sys.argv[2])
+    text_embed.TEXT_PLUGIN_ROOT = plugin
+
+
+    def die(*args, **kwargs):
+        os._exit(9)  # as a SIGKILL, out of memory or a power loss: no `finally` runs
+
+
+    host.PluginHost._execute = die  # the host has copied the inputs; the plugin has not run
+    request = QuickRequest(
+        data=str(root / "input" / "reviews.csv"), target="label", text_column="review",
+        encoder="hf:tiny-enc", trials=2, minutes=2,
+    )
+    pipeline.run_quick(FactoryPaths(root), request)
+    """
+)
+
+
+def files_with_canary(root: Path) -> list[str]:
+    """The files below `.factory` (outside the fetched encoder) that hold the canary text."""
+    base = root / ".factory"
+    return sorted(
+        p.relative_to(base).as_posix()
+        for p in base.rglob("*")
+        if p.is_file()
+        and not p.relative_to(base).as_posix().startswith("data/raw/")
+        and CANARY.encode() in p.read_bytes().lower()
+    )
+
+
+def killed_run(tmp: Path, name: str) -> tuple[Path, str]:
+    """A project whose run was killed (`os._exit`) in the middle of the plugin call: (root, run id)."""
+    root = make_root(tmp, name)
+    script = tmp / f"{name}-kill.py"
+    script.write_text(KILL_SCRIPT, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k != "FACTORY_QUICK_DISABLE_BOOSTERS"}
+    env.update({"FACTORY_NO_NETWORK": "1", "FACTORY_QUICK_DISABLE_BOOSTERS": "1"})
+    proc = subprocess.run(
+        [sys.executable, "-I", str(script), str(root), str(plugin_root())],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+        env=env,
+    )
+    assert proc.returncode == 9, proc.stderr[-3000:]
+    (run_id,) = run_dirs(root)
+    return root, run_id
+
+
+def test_a_killed_run_leaves_the_texts_and_every_start_or_resume_removes_them(tmp_path: Path) -> None:
+    root, run_id = killed_run(tmp_path, "killed")
+    work = root / ".factory" / "quick" / run_id / "work" / "text_embed"
+    # the finally never ran: the staged copy of the texts and the host's copy are on disk (the premise)
+    assert (work / "inputs" / "texts.json").is_file()
+    assert (work / "000-embed" / "in" / "texts.json").is_file()
+    assert len(files_with_canary(root)) >= 2
+    # a resume sweeps before any step runs (nothing of the run has been read yet) ...
+    seen: list[bool] = []
+
+    class Stop(BaseException):
+        pass
+
+    def before(step: str) -> None:
+        seen.append(work.exists())
+        raise Stop
+
+    from mlops_factory.quick import pipeline
+
+    with pytest.raises(Stop):
+        pipeline.resume_quick(FactoryPaths(root), run_id, before_step=before)
+    assert seen == [False]
+    assert not work.exists() and files_with_canary(root) == []
+    # ... and so does the start of ANOTHER run that has no text column at all
+    root2, run_id2 = killed_run(tmp_path, "killed-other")
+    assert files_with_canary(root2)
+    rng = np.random.default_rng(5)
+    x1 = rng.normal(size=160)
+    plain = pd.DataFrame({"x1": x1, "label": np.where(x1 + 0.5 * rng.normal(size=160) > 0, "pos", "neg")})
+    plain.to_csv(root2 / "input" / "plain.csv", index=False)
+    r = quick(
+        root2,
+        "run",
+        "--data",
+        str(root2 / "input" / "plain.csv"),
+        "--target",
+        "label",
+        "--trials",
+        "2",
+        "--minutes",
+        "2",
+    )
+    assert r.code == 0 and r.json["run_id"] != run_id2, (r.out, r.err)
+    assert not (root2 / ".factory" / "quick" / run_id2 / "work").exists()
+    assert files_with_canary(root2) == []
+
+
+def test_a_resume_after_a_kill_finishes_and_leaves_no_text(tmp_path: Path) -> None:
+    root, run_id = killed_run(tmp_path, "killed-resume")
+    r = quick(root, "run", "--resume", run_id)
+    assert r.code == 0 and r.json["state"] == "succeeded", (r.out, r.err)
+    assert files_with_canary(root) == []
+    assert not (root / ".factory" / "quick" / run_id / "work").exists()
+
+
+def test_a_leftover_that_cannot_be_removed_stops_the_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    quick_root = tmp_path / "quick"
+    stale = quick_root / "20261214-aaaaaaaa" / "work" / "text_embed" / "inputs"
+    stale.mkdir(parents=True)
+    (stale / "texts.json").write_text("x")
+    link_run = quick_root / "20261214-bbbbbbbb" / "work"
+    link_run.mkdir(parents=True)
+    (link_run / "text_embed").symlink_to(tmp_path)  # a link is unlinked, never followed
+    monkeypatch.setattr(shutil, "rmtree", lambda *a, **k: None)  # a removal that does nothing
+    with pytest.raises(text_embed.QuickError) as err:
+        text_embed.sweep_stale_texts(quick_root)
+    assert err.value.detail["why"] == "text_work_not_removed"
+    monkeypatch.undo()
+    swept = text_embed.sweep_stale_texts(quick_root)
+    assert swept == ["20261214-aaaaaaaa", "20261214-bbbbbbbb"] or "20261214-bbbbbbbb" in swept
+    assert not stale.exists() and not (link_run / "text_embed").is_symlink() and tmp_path.is_dir()
+    assert text_embed.sweep_stale_texts(tmp_path / "missing") == []
+
+
+def test_the_chunks_are_cut_by_encoded_bytes_and_carry_the_texts_unchanged() -> None:
+    emoji = "\U0001f600" * 4000  # 16000 bytes in UTF-8, 48000 as `\ud83d\ude00` escapes
+    texts: list[str | None] = [emoji] * 30 + [None, "caf\u00e9 \u597d", "lone \ud800 surrogate", "plain"]
+    budget = 100_000
+    chunks = text_embed.chunk_texts(texts, budget)
+    assert len(chunks) > 1 and sum(n for n, _ in chunks) == len(texts)
+    assert all(len(doc) <= budget for _, doc in chunks)
+    rebuilt = [t for _, doc in chunks for t in json.loads(doc)["texts"]]
+    assert rebuilt == texts  # the same texts in the same order, whatever the cut
+    assert all(n <= text_embed.CHUNK_ROWS for n, _ in chunks)
+    # UTF-8 is used, not escapes: an escaped form (12 bytes per character here) would not fit the budget
+    assert len(json.dumps(emoji)) > 3 * len(emoji.encode("utf-8"))
+    assert any(len(doc) > 90_000 for _, doc in chunks[:-1]) or len(chunks) > 1
+    # the row bound still applies
+    many = text_embed.chunk_texts(["a"] * (2 * text_embed.CHUNK_ROWS + 1), 10_000_000)
+    assert [n for n, _ in many] == [text_embed.CHUNK_ROWS, text_embed.CHUNK_ROWS, 1]
+    with pytest.raises(text_embed.QuickError) as err:
+        text_embed.chunk_texts(["a" * 500], 100)
+    assert err.value.detail["why"] == "text_input_too_large"
+
+
+def test_a_call_that_would_exceed_the_hosts_input_limit_is_split_not_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mlops_factory.plugins import host as plugin_host
+
+    root = make_root(tmp_path, "split")
+    prepared = text_embed.prepare("hf:tiny-enc", FactoryPaths(root))
+    texts = cast("list[str | None]", reviews(60)["review"].tolist())
+    work = tmp_path / "work"
+    kwargs: dict[str, Any] = {"work": work, "threads": 1, "seconds_left": lambda: 120.0}
+    whole, whole_counts = text_embed.embed(prepared, texts, **kwargs)
+    assert whole_counts.n_calls == 1
+    budgets: list[int] = []
+    real = text_embed.chunk_texts
+    monkeypatch.setattr(text_embed, "chunk_texts", lambda t, b: (budgets.append(b), real(t, b))[1])
+    text_embed.embed(prepared, texts[:1], **kwargs)
+    static = plugin_host.MAX_INPUT_BYTES - budgets[-1]
+    monkeypatch.setattr(plugin_host, "MAX_INPUT_BYTES", static + 1500)  # room for ~20 of the 60 texts
+    monkeypatch.setattr(text_embed, "MIN_TEXT_BUDGET", 1024)
+    split, counts = text_embed.embed(prepared, texts, **kwargs)
+    assert counts.n_calls >= 2 and counts.n_texts == 60
+    np.testing.assert_allclose(split, whole, atol=1e-5)  # row-wise: the cut does not change an embedding
+    assert not work.exists() or not list(work.rglob("texts.json"))
+    # an encoder that leaves no room for texts is refused by name before any call
+    monkeypatch.setattr(plugin_host, "MAX_INPUT_BYTES", static + 100)
+    with pytest.raises(text_embed.QuickError) as err:
+        text_embed.embed(prepared, texts, **kwargs)
+    assert err.value.detail["why"] == "encoder_too_large"
+
+
+def test_a_host_input_refusal_has_its_own_reason(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from mlops_factory.plugins import PluginRefused
+    from mlops_factory.plugins import host as plugin_host
+
+    def refuse(*args: Any, **kwargs: Any) -> Any:
+        raise PluginRefused("input_refused", "the inputs exceed 5 bytes")
+
+    prepared = cast("Any", SimpleNamespace(host=SimpleNamespace(run=refuse), admitted=None))
+    big = tmp_path / "texts.json"
+    big.write_bytes(b"x" * 200)
+    monkeypatch.setattr(plugin_host, "MAX_INPUT_BYTES", 100)
+    with pytest.raises(text_embed.QuickError) as over:
+        text_embed._plugin_call(prepared, {"texts.json": big}, tmp_path / "w1", "000-embed", 10.0)
+    assert over.value.detail["why"] == "text_input_too_large"
+    monkeypatch.setattr(plugin_host, "MAX_INPUT_BYTES", 10_000)  # within the limit: another input rule
+    with pytest.raises(text_embed.QuickError) as other:
+        text_embed._plugin_call(prepared, {"texts.json": big}, tmp_path / "w2", "000-embed", 10.0)
+    assert other.value.detail["why"] == "plugin_input_refused"
+
+
+def test_the_intake_memory_rule_is_checked_before_the_plugin_is_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mlops_factory.quick.limits import limits_for
+
+    root = make_root(tmp_path, "memory")
+    prepared = text_embed.prepare("hf:tiny-enc", FactoryPaths(root))
+    assert text_embed._declared_width(prepared) == HIDDEN
+
+    def never(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("the plugin must not be asked")
+
+    monkeypatch.setattr(text_embed, "embed", never)
+    tight = dataclasses.replace(limits_for("lite"), rss_target_gib=0.000001)
+    with pytest.raises(text_embed.QuickError) as err:
+        text_embed.apply(
+            reviews(), "review", prepared, limits=tight, work=tmp_path / "w", seconds_left=lambda: 60.0
+        )
+    assert err.value.reason.value == "too_large_for_profile"
+    # a config that changed after the verification is refused, never read as a width
+    (root / ".factory" / "data" / "raw" / "hf-tiny-enc" / "config.json").write_bytes(b'{"hidden_size": 4}')
+    with pytest.raises(text_embed.QuickError) as changed:
+        text_embed._declared_width(prepared)
+    assert changed.value.detail["why"] == "encoder_changed"

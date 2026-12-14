@@ -6,10 +6,12 @@ What this module does, and what it never does:
 
 - It resolves `hf:<id>` against the human-held Hugging Face allow-list (`contracts/hf/allow-list.yaml`) and
   the tree that `factory fetch --asset hf:<id>` published under `.factory/data/raw/hf-<id>/`. It never
-  fetches and never opens a connection; the plugin process has no network at all (`network = false` in its
-  manifest, and its code imports no networking module). The entry must be a `model` that lists
-  `model.safetensors`, `config.json` and `tokenizer.json` (each at the root; other listed files are
-  verified but not used). The encoder formats the plugin supports are stated precisely in
+  fetches and never opens a connection; the plugin is declared network-free
+  (`network = false` in its manifest) and reviewed: a person reads its code before approving its digest, and
+  a dev-time test looks for networking imports. The plugin host does NOT block sockets, so none of this is
+  enforced at run time; the controls are the declaration, the review and the digest approval. The entry must
+  be a `model` that lists `model.safetensors`, `config.json` and `tokenizer.json` (each at the root; other
+  listed files are verified but not used). The encoder formats the plugin supports are stated precisely in
   `plugins/text_embed/text_embed.py`; anything else is refused there (by closed code), never guessed.
 - The plugin is admitted against the PROJECT's plugin allow-list (`contracts/plugins/allow-list.yaml`) at the
   start of the run, before a run directory exists: an id that is not listed, another digest (a changed
@@ -26,9 +28,17 @@ What this module does, and what it never does:
   only float32 arrays come back (the plugin's outputs are checked by the host before they are read here,
   and again here: shape, dtype and finiteness).
 - Bounds, all refused and never truncated or skipped: at most `MAX_ROWS` rows, `MAX_TEXT_CHARS` characters
-  per text and `MAX_DIM` embedding columns; at most `CHUNK_ROWS` rows per plugin call (a run makes
-  `ceil(rows / CHUNK_ROWS)` calls); the model file at most `MAX_MODEL_BYTES`; the plugin's own bounds
-  (tokens per text, supported architecture) are reported back as closed codes. A missing text (an empty
+  per text and `MAX_DIM` embedding columns; at most `CHUNK_ROWS` rows per plugin call and the chunk's texts
+  (UTF-8 JSON) within what is left of the host's input limit after the encoder's files (so a run makes at
+  least `ceil(rows / CHUNK_ROWS)` calls); the model file at most `MAX_MODEL_BYTES`; the plugin's own bounds
+  (tokens per text, supported architecture) are reported back as closed codes. The token bound is the
+  plugin's: it is found by the call that holds the text, after the earlier calls have run (fail-closed, not
+  early; an early check needs a separate op of the plugin, which is a person's decision because it changes
+  the digest).
+- The staged copies of the texts (`<run>/work/text_embed/`) are removed after every call and in a `finally`.
+  A process that is killed (SIGKILL, out of memory, power loss) cannot run a `finally`: so every start of a
+  run and every resume removes the leftover `work/text_embed` of every quick run, under the training lease
+  and before any data is read (`sweep_stale_texts`). A missing text (an empty
   cell) is embedded as the empty text and counted (`n_missing`), not dropped.
 - The provenance (`TextEmbeddingProvenance`) holds the entry as the person registered it (id, repo, commit,
   the three files' sizes and digests, license, approver, date, digest of the entry), the plugin's id, version
@@ -42,6 +52,7 @@ evaluation like any other run of quick.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 from collections.abc import Callable, Sequence
@@ -304,6 +315,56 @@ def check_texts(values: Sequence[object]) -> list[str | None]:
     return texts
 
 
+def _host_input_limit() -> int:
+    """The host's limit on the bytes of all input files of one call (read when asked, never copied)."""
+    from mlops_factory.plugins import host
+
+    return int(host.MAX_INPUT_BYTES)
+
+
+_JSON_FRAME = len(b'{"texts": []}')
+MIN_TEXT_BUDGET = (
+    64 * 1024
+)  # what must be left for texts after the encoder's files, or the encoder is too large
+
+
+def _piece(text: str | None) -> bytes:
+    """One text as a JSON value in UTF-8 (a text that UTF-8 cannot carry, a lone surrogate, in the escaped
+    ASCII form: the plugin reads it as the same text)."""
+    try:
+        return json.dumps(text, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(text, ensure_ascii=True).encode("ascii")
+
+
+def chunk_texts(texts: Sequence[str | None], budget: int) -> list[tuple[int, bytes]]:
+    """(the number of texts, the `texts.json` contents) of each call: consecutive texts, at most `CHUNK_ROWS`
+    each and at most `budget` bytes each (UTF-8 JSON, so non-ASCII characters are not inflated by escapes).
+
+    The cut is by the encoded bytes, so a call never exceeds the host's input limit. A text that alone does
+    not fit is `text_input_too_large` (it cannot happen within `MAX_TEXT_CHARS` unless the budget is tiny)."""
+    out: list[tuple[int, bytes]] = []
+    pieces: list[bytes] = []
+    size = _JSON_FRAME
+
+    def flush() -> None:
+        nonlocal pieces, size
+        if pieces:
+            out.append((len(pieces), b'{"texts": [' + b", ".join(pieces) + b"]}"))
+        pieces, size = [], _JSON_FRAME
+
+    for text in texts:
+        piece = _piece(text)
+        if _JSON_FRAME + len(piece) > budget:
+            raise _refused("text_input_too_large")
+        if pieces and (len(pieces) >= CHUNK_ROWS or size + len(piece) + 2 > budget):
+            flush()
+        pieces.append(piece)
+        size += len(piece) + 2
+    flush()
+    return out
+
+
 def _plugin_call(
     prepared: PreparedEncoder,
     inputs: dict[str, Path],
@@ -320,6 +381,13 @@ def _plugin_call(
         for sub in ("in", "out", "plugin", "home", "tmp"):  # the copy of the texts goes; the log stays
             shutil.rmtree(run_dir / sub, ignore_errors=True)
         if isinstance(exc, PluginRefused):
+            if exc.code == "input_refused":
+                # the host's input rules: a call that is over the host's byte limit has its own reason
+                over = (
+                    sum(path.stat().st_size for path in inputs.values() if path.is_file())
+                    > _host_input_limit()
+                )
+                raise _refused("text_input_too_large" if over else "plugin_input_refused") from None
             raise _refused("plugin_refused") from None
         if isinstance(exc, PluginFailed):
             raise QuickError(Reason.internal_error, step="intake", why=f"plugin_failed_{exc.code}") from None
@@ -387,7 +455,9 @@ def embed(
     """The embeddings of `texts` (float32, one row each, in order) and their counts.
 
     The three files are read and checked against their registered digests once; each call of the plugin
-    gets `CHUNK_ROWS` texts. The staged copies of the texts are removed after every call, also on a failure.
+    gets at most `CHUNK_ROWS` texts, and fewer when their UTF-8 JSON would not fit the host's input limit
+    next to the encoder's files (`chunk_texts`). The staged copies of the texts are removed after every call,
+    also on a failure (not after a kill: `sweep_stale_texts` removes those at the next start).
     `seconds_left()` bounds a call by the run's own time; `before_call()` is the kill switch."""
     import numpy as np
 
@@ -405,14 +475,19 @@ def embed(
         }
         for name, content in static.items():
             (staged / name).write_bytes(content)
+        budget = _host_input_limit() - sum(path.stat().st_size for path in staged.iterdir())
+        if budget < MIN_TEXT_BUDGET:
+            raise _refused("encoder_too_large")  # the encoder's files leave no room for texts
+        documents = chunk_texts(texts, budget)
         parts: list[np.ndarray] = []
         dim: int | None = None
-        longest = calls = 0
-        for start in range(0, len(texts), CHUNK_ROWS):
+        longest = calls = start = 0
+        for n_chunk, document in documents:
             if before_call is not None:
                 before_call()
-            chunk = list(texts[start : start + CHUNK_ROWS])
-            (staged / "texts.json").write_text(json.dumps({"texts": chunk}), encoding="utf-8")
+            chunk = list(texts[start : start + n_chunk])
+            start += n_chunk
+            (staged / "texts.json").write_bytes(document)
             inputs = {name: staged / name for name in (*static, "texts.json")}
             timeout = min(PLUGIN_TIMEOUT_S, max(10.0, seconds_left()))
             try:
@@ -440,6 +515,59 @@ def embed(
     return embeddings, counts
 
 
+def _declared_width(prepared: PreparedEncoder) -> int | None:
+    """`hidden_size` of the encoder's `config.json` (read and checked against its registered digest), or None
+    when it is not a plausible width (the plugin refuses such a config with its own code)."""
+    from mlops_factory.canonical import digest_bytes
+
+    registered = next(f for f in prepared.provenance.files if f.name == "config.json")
+    try:
+        content = (prepared.base / "config.json").read_bytes()
+    except OSError:
+        raise _refused("encoder_changed") from None
+    if len(content) != registered.size or digest_bytes(content) != registered.sha256:
+        raise _refused("encoder_changed")
+    try:
+        width = json.loads(content.decode("utf-8")).get("hidden_size")
+    except (UnicodeDecodeError, ValueError, AttributeError):
+        return None
+    if isinstance(width, int) and not isinstance(width, bool) and 1 <= width <= MAX_DIM:
+        return width
+    return None
+
+
+# ------------------------------------------------------------------ leftovers of a killed process
+
+WORK_DIR = ("work", "text_embed")
+
+
+def sweep_stale_texts(quick_root: Path) -> list[str]:
+    """Remove `<run>/work/text_embed` of every quick run below `quick_root`; the run ids that had one.
+
+    The staged texts are removed in a `finally`, which a killed process (SIGKILL, out of memory, power loss)
+    never reaches, so they can outlive the run. The caller holds the exclusive training lease (no run is
+    executing) and calls this at every start and resume, before reading any data, whether or not the new
+    run has a text column. A leftover that cannot be removed is `internal_error` `text_work_not_removed`
+    (the sentences must not stay; the run does not start). Nothing is read: only removed."""
+    swept: list[str] = []
+    if not quick_root.is_dir():
+        return swept
+    for run_dir in sorted(quick_root.iterdir()):
+        target = run_dir.joinpath(*WORK_DIR)
+        if not (target.exists() or target.is_symlink()):
+            continue
+        if target.is_symlink() or not target.is_dir():
+            target.unlink(missing_ok=True)
+        else:
+            shutil.rmtree(target, ignore_errors=True)
+        if target.exists() or target.is_symlink():
+            raise QuickError(Reason.internal_error, step="intake", why="text_work_not_removed")
+        with contextlib.suppress(OSError):
+            target.parent.rmdir()  # `work/`, when nothing else of the run is in it
+        swept.append(run_dir.name)
+    return swept
+
+
 def embedded_column_names(dim: int) -> list[str]:
     return [f"{EMBED_COLUMN_PREFIX}{k:04d}" for k in range(dim)]
 
@@ -456,9 +584,12 @@ def apply(
 ) -> tuple[pd.DataFrame, EmbeddingCounts]:
     """The frame with `column` replaced, at its position, by the embedding columns (and the counts).
 
-    Refused before anything runs: the column is not in the frame, it holds a cell that is not text, the
+    Refused before the plugin runs: the column is not in the frame, it holds a cell that is not text, the
     bounds (rows, characters), a name collision with an embedding column, or the intake memory rule for the
-    wider table. The other columns are untouched."""
+    wider table (checked with the encoder's `hidden_size` from its verified `config.json`, which is the
+    embedding width; the width the plugin reports is checked again). The token bound and the supported
+    architecture are the plugin's: they are refused by the call that meets them (see the module docstring).
+    The other columns are untouched."""
     import pandas as pd
 
     if column not in frame.columns:
@@ -469,6 +600,9 @@ def apply(
         raise _refused("encoder_column_name")
     texts = check_texts(frame[column].tolist())
     position = list(frame.columns).index(column)
+    declared = _declared_width(prepared)
+    if declared is not None:
+        limits.check_intake_memory(len(frame), frame.shape[1] - 1 + declared)  # before any call
     embeddings, counts = embed(
         prepared,
         texts,
@@ -499,4 +633,5 @@ __all__ = [
     "embed",
     "embedded_column_names",
     "prepare",
+    "sweep_stale_texts",
 ]
