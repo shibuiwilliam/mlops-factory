@@ -38,6 +38,24 @@ class Reason(StrEnum):
     decision_invalid = "decision_invalid"  # decision.json does not load or its digest differs (exit 1)
     options_digest_required = "options_digest_required"  # decide without --options-digest (exit 64)
     decision_stale = "decision_stale"  # the decision was made on other goal, profile or options (exit 1)
+    # stages 5 to 7 (A10): scaffold, evaluate, report of a tabular template
+    option_not_ml = "option_not_ml"  # the chosen option is do-nothing, non-ML or collect-data (exit 1)
+    option_not_supported = "option_not_supported"  # the chosen option is a search idea: no scaffold (exit 1)
+    template_mismatch = "template_mismatch"  # the chosen option's kind does not fit the template (exit 1)
+    data_not_profiled = "data_not_profiled"  # the file is not the table that was profiled (exit 1)
+    data_changed = "data_changed"  # the file differs from the one the project was made on (exit 1)
+    column_not_found = "column_not_found"  # a named column is not in the table (exit 64)
+    column_unsuitable = "column_unsuitable"  # the profile says a named column cannot play its role (exit 1)
+    project_missing = "project_missing"  # no project.json: scaffold first (exit 1)
+    project_invalid = "project_invalid"  # project.json does not load or its digest differs (exit 1)
+    project_stale = "project_stale"  # the project was made on another decision or run (exit 1)
+    project_busy = "project_busy"  # another scaffold or evaluate of this project is running (exit 1)
+    project_evaluated = "project_evaluated"  # a scaffold would replace a project that has an evaluation (1)
+    already_evaluated = (
+        "already_evaluated"  # an evaluation of this project succeeded: scaffold again (exit 1)
+    )
+    evaluation_not_succeeded = "evaluation_not_succeeded"  # the quick run failed or stopped (exit 1)
+    not_evaluated = "not_evaluated"  # no succeeded evaluation: evaluate first (exit 1)
 
 
 DEFAULT_EXIT: dict[Reason, int] = {
@@ -60,6 +78,21 @@ DEFAULT_EXIT: dict[Reason, int] = {
     Reason.decision_invalid: EXIT_FAIL,
     Reason.decision_stale: EXIT_FAIL,
     Reason.options_digest_required: EXIT_USAGE,
+    Reason.option_not_ml: EXIT_FAIL,
+    Reason.option_not_supported: EXIT_FAIL,
+    Reason.template_mismatch: EXIT_FAIL,
+    Reason.data_not_profiled: EXIT_FAIL,
+    Reason.data_changed: EXIT_FAIL,
+    Reason.column_not_found: EXIT_USAGE,
+    Reason.column_unsuitable: EXIT_FAIL,
+    Reason.project_missing: EXIT_FAIL,
+    Reason.project_invalid: EXIT_FAIL,
+    Reason.project_stale: EXIT_FAIL,
+    Reason.project_busy: EXIT_FAIL,
+    Reason.project_evaluated: EXIT_FAIL,
+    Reason.already_evaluated: EXIT_FAIL,
+    Reason.evaluation_not_succeeded: EXIT_FAIL,
+    Reason.not_evaluated: EXIT_FAIL,
 }
 
 

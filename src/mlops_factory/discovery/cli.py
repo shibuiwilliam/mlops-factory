@@ -1,5 +1,5 @@
-"""`factory discover init|profile|propose|decide` (ADR-0088, A08, A09). A module in `cli/commands/` mounts
-`discover_app`.
+"""`factory discover init|profile|propose|decide|scaffold|evaluate|report` (ADR-0088, A08, A09, A10). A module
+in `cli/commands/` mounts `discover_app`.
 
 - `factory discover init [--kpi-name T] [--kpi-definition T] [--direction increase|decrease] [--decision T]
   [--population T] [--lever T]... [--data T]`: creates `.factory/discovery/<id>/goal.json`. A field that is
@@ -14,6 +14,23 @@
   operation. The operator token (`FACTORY_OPERATOR_TOKEN` or hidden input, never an argument)
   authenticates a registered human actor; refused inside an agent session. Writes `decision.json`.
   Not offered to agents by the broker.
+
+- `factory discover scaffold --id ID --data FILE --target COL [--template tabular]
+  [--task binary|multiclass|regression] [--time-column COL] [--group-column COL] [--exclude COL]...
+  [--metric M]`: refuses unless a person's decision for exactly this goal, profile and options stands
+  (`gate.require_decision_for`) and the chosen option is an ML option that fits the template (a do-nothing,
+  non-ML, collect-data or search option is refused with its own reason). `--data` must be the table that was
+  profiled (its SHA-256 is compared); the columns are checked against the table and the profile without being
+  printed. Writes `project.json` (template, columns, planned split, baselines, metric, the digests of the
+  goal, profile, options and decision, quick settings). Template `tabular` only; A11 adds `ranking`.
+- `factory discover evaluate --id ID [--trials N] [--minutes M] [--seed S]
+  [--profile lite|standard|extended]`: runs the quick pipeline (dev evaluation only) for the project and
+  records the quick run id in
+  `project.json` and in an audit event. One succeeded evaluation per project. It never connects to
+  acceptance, a holdout, a permit, serving or the Registry and creates no job row or budget reservation.
+- `factory discover report --id ID`: `report.json` and `report.md`: the dev values (the search value marked
+  optimistic), the limits, the unverified chain of assumptions up to the KPI, the plan for what must be
+  checked online and the decision that stays with a person. It never says that the KPI improves.
 
 Output: ONE line of JSON on stdout (sorted keys): the id, the project-relative location, digests, counts, the
 exit code and the reason code. stderr carries one short line with a reason code. Neither a goal word nor a
@@ -342,5 +359,182 @@ def profile(
             raise DiscoveryError(Reason.invalid_argument, why="required", fields=missing)
         assert discovery_id is not None and data is not None
         return _do_profile(discovery_id, data, profile_name)
+
+    _handled(body)
+
+
+def _do_scaffold(
+    discovery_id: str,
+    template: str,
+    data: str,
+    target: str,
+    task: str | None,
+    time_column: str | None,
+    group_column: str | None,
+    exclude: list[str] | None,
+    metric: str | None,
+) -> int:
+    from mlops_factory.discovery import project as project_mod
+    from mlops_factory.discovery.ids import DiscoveryPaths
+
+    paths = _fpaths()
+    doc = project_mod.scaffold(
+        paths,
+        discovery_id,
+        template=template,
+        data=data,
+        target=target,
+        task=task,
+        time_column=time_column,
+        group_column=group_column,
+        exclude=exclude,
+        metric=metric,
+    )
+    where = DiscoveryPaths(paths, discovery_id)
+    _print(
+        {
+            "discovery_id": discovery_id,
+            "project": where.relative(where.project_path),
+            "project_digest": doc.digest,
+            "design_digest": doc.design_digest,
+            "decision_digest": doc.decision_digest,
+            "template": doc.template,
+            "option_id": doc.option.id,
+            "option_kind": doc.option.kind,
+            "task": doc.task,
+            "planned_strategy": doc.split.planned_strategy,
+            "metric": doc.metric.name,
+            "excluded_count": len(doc.columns.exclude),
+            "profile_cautions": doc.profile_cautions,
+            "exit_code": 0,
+            "reason": None,
+        }
+    )
+    return 0
+
+
+@discover_app.command("scaffold")
+def scaffold(
+    discovery_id: Annotated[str | None, typer.Option("--id", help="a discovery id: YYYYMMDD-uuid")] = None,
+    data: Annotated[
+        str | None, typer.Option("--data", help="the table that was profiled (CSV, TSV or Parquet)")
+    ] = None,
+    target: Annotated[str | None, typer.Option("--target", help="the column to predict")] = None,
+    template: Annotated[str, typer.Option("--template", help="tabular")] = "tabular",
+    task: Annotated[
+        str | None, typer.Option("--task", help="binary | multiclass | regression (default: quick decides)")
+    ] = None,
+    time_column: Annotated[
+        str | None, typer.Option("--time-column", help="split by time order on this column")
+    ] = None,
+    group_column: Annotated[
+        str | None, typer.Option("--group-column", help="keep each group of this column in one split")
+    ] = None,
+    exclude: Annotated[
+        list[str] | None, typer.Option("--exclude", help="a column not to use (repeatable)")
+    ] = None,
+    metric: Annotated[str | None, typer.Option("--metric", help="the primary metric of the task")] = None,
+) -> None:
+    """Make project.json from the option a person chose (needs the decision; tabular ML options only)."""
+
+    def body() -> int:
+        missing = [n for n, v in (("id", discovery_id), ("data", data), ("target", target)) if v is None]
+        if missing:
+            raise DiscoveryError(Reason.invalid_argument, why="required", fields=missing)
+        assert discovery_id is not None and data is not None and target is not None
+        return _do_scaffold(
+            discovery_id, template, data, target, task, time_column, group_column, exclude, metric
+        )
+
+    _handled(body)
+
+
+def _do_evaluate(
+    discovery_id: str, trials: int | None, minutes: int | None, seed: int | None, profile_name: str | None
+) -> int:
+    from mlops_factory.discovery import evaluate as evaluate_mod
+    from mlops_factory.discovery.ids import DiscoveryPaths
+
+    paths = _fpaths()
+    project, evaluation, summary = evaluate_mod.evaluate(
+        paths, discovery_id, trials=trials, minutes=minutes, seed=seed, profile=profile_name
+    )
+    where = DiscoveryPaths(paths, discovery_id)
+    payload: dict[str, Any] = {
+        "discovery_id": discovery_id,
+        "project": where.relative(where.project_path),
+        "project_digest": project.digest,
+        "quick_run_id": evaluation.run_id,
+        "quick_run": evaluation.location,
+        "quick_report": evaluation.report,
+        "state": evaluation.state,
+        "task": summary.get("task"),
+        "primary_metric": summary.get("primary_metric"),
+        "test_value": summary.get("test_value"),
+        "dummy_value": summary.get("dummy_value"),
+        "linear_value": summary.get("linear_value"),
+        "verdict_vs_dummy": summary.get("verdict_vs_dummy"),
+        "verdict_vs_linear": summary.get("verdict_vs_linear"),
+        "evaluation_count": len(project.evaluations),
+    }
+    if evaluation.state != "succeeded":
+        err = evaluate_mod.not_succeeded(evaluation)
+        return _stop(err.reason, err.exit_code, {**payload, "detail": err.detail})
+    _print({**payload, "exit_code": 0, "reason": None})
+    return 0
+
+
+@discover_app.command("evaluate")
+def evaluate(
+    discovery_id: Annotated[str | None, typer.Option("--id", help="a discovery id: YYYYMMDD-uuid")] = None,
+    trials: Annotated[int | None, typer.Option("--trials", help="search trials in total (1-200)")] = None,
+    minutes: Annotated[int | None, typer.Option("--minutes", help="time limit of the quick run")] = None,
+    seed: Annotated[int | None, typer.Option("--seed", help="seed")] = None,
+    profile_name: Annotated[
+        str | None, typer.Option("--profile", help="lite | standard | extended (default lite)")
+    ] = None,
+) -> None:
+    """Run the quick pipeline for the project (dev evaluation only) and record the quick run id."""
+
+    def body() -> int:
+        if discovery_id is None:
+            raise DiscoveryError(Reason.invalid_argument, why="required", fields=["id"])
+        return _do_evaluate(discovery_id, trials, minutes, seed, profile_name)
+
+    _handled(body)
+
+
+def _do_report(discovery_id: str) -> int:
+    from mlops_factory.discovery import report as report_mod
+    from mlops_factory.discovery.ids import DiscoveryPaths
+
+    paths = _fpaths()
+    report, run = report_mod.make_report(paths, discovery_id)
+    where = DiscoveryPaths(paths, discovery_id)
+    _print(
+        {
+            "discovery_id": discovery_id,
+            "report": where.relative(where.report_path),
+            "report_markdown": where.relative(where.report_md_path),
+            "report_digest": report["digest"],
+            "quick_run_id": run.run_id,
+            "dev_values_optimistic": True,
+            "exit_code": 0,
+            "reason": None,
+        }
+    )
+    return 0
+
+
+@discover_app.command("report")
+def report(
+    discovery_id: Annotated[str | None, typer.Option("--id", help="a discovery id: YYYYMMDD-uuid")] = None,
+) -> None:
+    """Write the report: dev values, limits, the unverified chain, the online plan, the next decision."""
+
+    def body() -> int:
+        if discovery_id is None:
+            raise DiscoveryError(Reason.invalid_argument, why="required", fields=["id"])
+        return _do_report(discovery_id)
 
     _handled(body)
