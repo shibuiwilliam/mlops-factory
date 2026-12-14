@@ -42,3 +42,13 @@ T21（M21の全件回帰）の2回目で、`discovery.project`と`discovery.rank
 - `data_changed`（評価中に表が入れ替わった）の実行は、設計を消費しない扱いにした（方針の選択で、確認してよい）。
 - 日本語の文書・skillの文言は人の確認が要る。
 - 保護pathの変更（依頼者の承認済み）：`.claude/skills/discover-measures/`、`factory-case`のskill、`contract.md`と生成物（`CLAUDE.md`・`AGENTS.md`・`generated.json`）、`src/mlops_factory/approval/tokens.py`・`agents/broker.py`（A09）。
+
+## 回帰T22の経過
+
+| 回 | 結果 | 備考 |
+|---|---|---|
+| 1 | **合格** | 13,532件。`test_release`の1件とOpenAPI系7試験が並列で落ち、直列の再実行で合格 |
+
+## 未解決：OpenAPI系の試験が並列でだけ落ちる（M20のT20には無かった）
+
+`test_y01_console_app`・`test_y03_web_scaffold`・`test_y04_views`・`test_y09_open_read_ui`のOpenAPI比較（`console/openapi.json`と`openapi_document()`の一致）が、並列（`-n 14`）の1回目で落ち、レーンの直列の再実行で合格する（T21の3回目とT22で、静かな機械でも出た）。落ちた差分は`metric_direction`等のenumの並び（`maximize`・`minimize`の順）。`quick`は`Literal["minimize","maximize"]`、他は`Literal["maximize","minimize"]`で、`Literal`は集合として等しいため、どこかのcacheが先に作られた並びを共有する疑いがある。**再現できていない**：import順を変えた新しいprocess（6通り）、ハッシュseed（0〜5）、新しい試験を全て同じprocessで走らせた後のOpenAPI試験、のどれでも一致した。並びを統一する変更も試したが、再現しなかったので入れていない（根拠が無いため）。T22・T21の判定はレーンの規則（1回の直列の再実行で合格）による。次の人は、並列の全件で落ちるworkerのtest順（`-n 14`のlog）から汚染源を探す。

@@ -1,0 +1,182 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "T22",
+  "kind": "verify",
+  "task_spec_digest": "sha256:3170580477fb3e67e42ebc4d39913fde6fd198106e1319e8f32f0755c08d5a8e",
+  "source_digest": "sha256:67b43a2e7959e56c6c9410bc03b3bdc098c0b9271c2c360ffcf353dca62412eb",
+  "verified_digest": "sha256:4065c70bf3ca900e8c27f05cc11381df76c93cc5e9dcfb36980238f6cceb2deb",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:da78fabc69d579eeaa1583d90521f261f9d2ddc070020b9ff59528978c596077",
+  "git_head": "6cbacad887009050c4085238aaf2291f5320306b",
+  "git_dirty": false,
+  "started_at": "2026-12-14T14:01:20.182892Z",
+  "ended_at": "2026-12-14T14:46:47.048704Z",
+  "commands": [
+    {
+      "name": "pytest (offline, all tiers)",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "auto",
+        "--maxprocesses=14",
+        "tests",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp2i6tt2mq/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp2i6tt2mq/collection-0.json"
+      ],
+      "exit_code": 1,
+      "duration_seconds": 2523.482,
+      "log_ref": ".factory/evidence/T22/logs/20261214T140120182892-df6ad07d-0-pytest-offline-all-tiers-.log",
+      "retried_by": "pytest (offline, all tiers) [serial rerun of failed]",
+      "failed_tests": [
+        "tests/integration/test_release.py::test_switch_checks_permit_and_generation_and_drains_inflight",
+        "tests/integration/test_y01_console_app.py::test_the_openapi_route_returns_the_same_document_as_the_cli",
+        "tests/integration/test_y04_views.py::test_every_route_the_views_call_exists_with_a_matching_response_shape",
+        "tests/integration/test_y09_open_read_ui.py::test_the_generated_client_and_the_snapshot_are_the_backends_openapi_document",
+        "tests/unit/test_y03_web_scaffold.py::test_a_hand_edited_generated_file_fails_the_drift_check",
+        "tests/unit/test_y03_web_scaffold.py::test_changing_the_api_schema_fails_the_drift_check",
+        "tests/unit/test_y03_web_scaffold.py::test_generated_client_is_in_sync_with_a_fresh_openapi",
+        "tests/unit/test_y03_web_scaffold.py::test_openapi_snapshot_equals_the_backend_document"
+      ],
+      "passed_tests": [],
+      "error_count": 0
+    },
+    {
+      "name": "pytest (offline, all tiers) [serial rerun of failed]",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "0",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp2i6tt2mq/rerun-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp2i6tt2mq/rerun-collection-0.json",
+        "--",
+        "tests/integration/test_release.py::test_switch_checks_permit_and_generation_and_drains_inflight",
+        "tests/integration/test_y01_console_app.py::test_the_openapi_route_returns_the_same_document_as_the_cli",
+        "tests/integration/test_y04_views.py::test_every_route_the_views_call_exists_with_a_matching_response_shape",
+        "tests/integration/test_y09_open_read_ui.py::test_the_generated_client_and_the_snapshot_are_the_backends_openapi_document",
+        "tests/unit/test_y03_web_scaffold.py::test_a_hand_edited_generated_file_fails_the_drift_check",
+        "tests/unit/test_y03_web_scaffold.py::test_changing_the_api_schema_fails_the_drift_check",
+        "tests/unit/test_y03_web_scaffold.py::test_generated_client_is_in_sync_with_a_fresh_openapi",
+        "tests/unit/test_y03_web_scaffold.py::test_openapi_snapshot_equals_the_backend_document"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 170.112,
+      "log_ref": ".factory/evidence/T22/logs/20261214T140120182892-df6ad07d-0-pytest-offline-all-tiers-serial-rerun-of-failed-.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [
+        "tests/integration/test_release.py::test_switch_checks_permit_and_generation_and_drains_inflight",
+        "tests/integration/test_y01_console_app.py::test_the_openapi_route_returns_the_same_document_as_the_cli",
+        "tests/integration/test_y04_views.py::test_every_route_the_views_call_exists_with_a_matching_response_shape",
+        "tests/integration/test_y09_open_read_ui.py::test_the_generated_client_and_the_snapshot_are_the_backends_openapi_document",
+        "tests/unit/test_y03_web_scaffold.py::test_a_hand_edited_generated_file_fails_the_drift_check",
+        "tests/unit/test_y03_web_scaffold.py::test_changing_the_api_schema_fails_the_drift_check",
+        "tests/unit/test_y03_web_scaffold.py::test_generated_client_is_in_sync_with_a_fresh_openapi",
+        "tests/unit/test_y03_web_scaffold.py::test_openapi_snapshot_equals_the_backend_document"
+      ],
+      "error_count": 0
+    },
+    {
+      "name": "factory check (static)",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "mlops_factory.cli.main",
+        "check",
+        "--static",
+        "--workers",
+        "8"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 28.009,
+      "log_ref": ".factory/evidence/T22/logs/20261214T140120182892-df6ad07d-1-factory-check-static-.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "T22-S1",
+      "status": "pass",
+      "tests_matched": 9314,
+      "tests_passed": 9314,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T22-S2",
+      "status": "pass",
+      "tests_matched": 3389,
+      "tests_passed": 3389,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T22-S3",
+      "status": "pass",
+      "tests_matched": 87,
+      "tests_passed": 87,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "T22-S4",
+      "status": "pass",
+      "tests_matched": 742,
+      "tests_passed": 742,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A08": "done",
+    "A09": "done",
+    "A10": "done",
+    "A11": "done",
+    "A12": "done",
+    "A13": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 2726.414,
+    "cpu_seconds": 18041.166,
+    "tests": 13532.0
+  },
+  "selection": [],
+  "flaky_rerun": [
+    "tests/integration/test_release.py::test_switch_checks_permit_and_generation_and_drains_inflight",
+    "tests/integration/test_y01_console_app.py::test_the_openapi_route_returns_the_same_document_as_the_cli",
+    "tests/integration/test_y04_views.py::test_every_route_the_views_call_exists_with_a_matching_response_shape",
+    "tests/integration/test_y09_open_read_ui.py::test_the_generated_client_and_the_snapshot_are_the_backends_openapi_document",
+    "tests/unit/test_y03_web_scaffold.py::test_a_hand_edited_generated_file_fails_the_drift_check",
+    "tests/unit/test_y03_web_scaffold.py::test_changing_the_api_schema_fails_the_drift_check",
+    "tests/unit/test_y03_web_scaffold.py::test_generated_client_is_in_sync_with_a_fresh_openapi",
+    "tests/unit/test_y03_web_scaffold.py::test_openapi_snapshot_equals_the_backend_document"
+  ],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/T22/verify-20261214T144647048704Z-598dc174.json",
+  "verified_at_rev": "6cbacad887009050c4085238aaf2291f5320306b",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/handoff/2026-12-14-m22.md"
+  ]
+}

@@ -29,3 +29,15 @@
 - **plugin `text-embed`のdigestは人が承認する**（`contracts/plugins/allow-list.yaml`には入れていない。承認の前は`quick --encoder`が`path_refused plugin_not_allowed`ではなく、先に`encoder_not_listed`で拒否される）。現在のdigestは`plugins/text_embed/factory-plugin.toml`の`distribution_digest`（ヘッダの文言を直したので、2026-12-14の引継ぎの値から変わった）。
 - token数の上限は、pluginの呼び出しごとに見つかる（早期ではない）。大きな入力の埋め込み時間は未計測。
 - 保護pathの変更（承認済み）：D05・D07で`contracts/`・`src/mlops_factory/{data,quick}/`等。
+
+## 回帰T21の経過
+
+| 回 | 結果 | 原因と対処 |
+|---|---|---|
+| 1 | 不合格 | 並走作業の負荷で3600秒の期限に達した（直列の再実行と静的検査が走れなかった）。落ちた実試験は`test_v07_s3_objectstore`の1件（再実行では合格）とOpenAPI系 |
+| 2 | 不合格 | `discovery.project`↔`discovery.ranking`のimport循環（層の試験の上限49→51）。登録方式に直した |
+| 3 | **合格** | 9,314＋3,389＋87＋742件。OpenAPI系7試験は並列で落ち、直列の再実行で合格（下の未解決を参照） |
+
+## 未解決：OpenAPI系の試験が並列でだけ落ちる（M20のT20には無かった）
+
+`test_y01_console_app`・`test_y03_web_scaffold`・`test_y04_views`・`test_y09_open_read_ui`のOpenAPI比較（`console/openapi.json`と`openapi_document()`の一致）が、並列（`-n 14`）の1回目で落ち、レーンの直列の再実行で合格する（T21の3回目とT22で、静かな機械でも出た）。落ちた差分は`metric_direction`等のenumの並び（`maximize`・`minimize`の順）。`quick`は`Literal["minimize","maximize"]`、他は`Literal["maximize","minimize"]`で、`Literal`は集合として等しいため、どこかのcacheが先に作られた並びを共有する疑いがある。**再現できていない**：import順を変えた新しいprocess（6通り）、ハッシュseed（0〜5）、新しい試験を全て同じprocessで走らせた後のOpenAPI試験、のどれでも一致した。並びを統一する変更も試したが、再現しなかったので入れていない（根拠が無いため）。T22・T21の判定はレーンの規則（1回の直列の再実行で合格）による。次の人は、並列の全件で落ちるworkerのtest順（`-n 14`のlog）から汚染源を探す。
