@@ -81,6 +81,6 @@ MLOps Factoryは、改善要求を入力として、Claude Codeがコード・ML
 
 - このファイルは`factory agents render`の生成物で、正本は`src/mlops_factory/agents/instructions/contract.md`。手で変えない（`factory agents render --check`が差分で失敗する）。Claude Code向けの`CLAUDE.md`も同じ正本から作る。M7以降の各マイルストーンの注意は`CLAUDE.md` §7以降にある。
 - 保証はcontrollerかOSの境界が強制するものだけを数える（[設計20](docs/design/20-agent-interfaces.md) §1、[ADR-0080](docs/dev/adr/0080-agent-neutral-operation.md)）。**対話のCodex・OpenCodeでは、このファイルは助言であり、保護pathへの書込みも`task done`も止めるものは無い**。hookやpluginが動いても早い通知にとどまる。強制するのはcontroller（固定したdigest・証拠・台帳）、人の操作者token、OSの境界だけ。能力の足りないagentには、その段（T0対話・T1提案・T2限定loop・T3並列）を許さない。
-- 人の操作（permitの発行・失効、`permit actor-add`、`resume`、開発loopの`human-resume`／`abandon`、人としての受入評価）は人の操作者tokenを要する。agentはこれを実行しない。人が起動した対話のCodex・OpenCodeのsessionはagentのsessionとして検出されない（印は工場が起動したprocessにだけ付く）ので、tokenを読める環境では技術的には止まらない。
+- 人の操作（permitの発行・失効、`permit actor-add`、`discover decide`、`resume`、開発loopの`human-resume`／`abandon`、人としての受入評価）は人の操作者tokenを要する。agentはこれを実行しない。人が起動した対話のCodex・OpenCodeのsessionはagentのsessionとして検出されない（印は工場が起動したprocessにだけ付く）ので、tokenを読める環境では技術的には止まらない。
 - 実agentの試験は`real_codex`・`real_opencode` markerの明示だけで実行し、通常の検査に含めない。CodexとOpenCodeでの動作は、人が記録した実行があるまで「未確認」として扱う。
 - M7以降も変わらない規則：評価基準・承認policy・予算上限・契約v1・M5の証拠を変えない。M7〜M12では受入評価を実行しない。pytestのprocessでxgboost・lightgbmをimportしない（子processで試験する）。管理コンソールの書込みAPI（`/api/operations`）をagentが呼ばない。Quick modelingはdevの評価だけで、受入・配備に接続しない。
