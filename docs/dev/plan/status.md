@@ -235,7 +235,7 @@
 | A10 | 表形式の雛形：scaffold・evaluate・report（quickへの橋渡し） | [m22.md](m22.md) | done | A09 | [A10](../../../tasks/evidence/A10.json) |
 | A11 | 推薦の雛形（user・item・時刻、人気順・item cosine・SVD、時間分割） | [m22.md](m22.md) | done | A10 | [A11](../../../tasks/evidence/A11.json) |
 | A12 | 目的の形の依頼を受けるskill（discover-measures）と作業ルールの入口 | [m22.md](m22.md) | done | A11 | [A12](../../../tasks/evidence/A12.json) |
-| A13 | 設計21と手順書、合成データでの通しの例（日本語・英語版） | [m22.md](m22.md) | todo | A12 |  |
+| A13 | 設計21と手順書、合成データでの通しの例（日本語・英語版） | [m22.md](m22.md) | done | A12 | [A13](../../../tasks/evidence/A13.json) |
 | T22 | M22の全件回帰検査 | [m22.md](m22.md) | todo | A08、A09、A10、A11、A12、A13 |  |
 | H18 | M23の土台（milestoneの一覧の一元化・件数の固定の解消・planの検査の汎用化・ADR-0089） | [m23.md](m23.md) | done | H17 | [H18](../../../tasks/evidence/H18.json) |
 | H19 | 検証レーン（verify --lane と done --at） | [m23.md](m23.md) | done | H18 | [H19](../../../tasks/evidence/H19.json) |
@@ -245,4 +245,4 @@
 | H23 | 手順書とagent定義の更新、実測の報告 | [m23.md](m23.md) | done | H20、H21、H22 | [H23](../../../tasks/evidence/H23.json) |
 | T23 | M23の全件回帰検査 | [m23.md](m23.md) | done | H18、H19、H20、H21、H22、H23 | [T23](../../../tasks/evidence/T23.json) |
 
-集計：done 236、todo 4
+集計：done 237、todo 3

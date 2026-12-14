@@ -1,0 +1,81 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A13",
+  "kind": "verify",
+  "task_spec_digest": "sha256:bcb210f9829d47de454f11ef2c6bc5d989d29eefdd911628efb846896c666831",
+  "source_digest": "sha256:da384c4561a92b3933aa1bae80c05380f71511a90003ded7e0233dc4762b1997",
+  "verified_digest": "sha256:b5d79516db5cf6c1ac6436ddc4d132273498abde5100b9c1720963c1de0c8afa",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:da78fabc69d579eeaa1583d90521f261f9d2ddc070020b9ff59528978c596077",
+  "git_head": "fbb1039a738048173f57a5038661bc01ccbc855e",
+  "git_dirty": false,
+  "started_at": "2026-12-14T13:14:43.961843Z",
+  "ended_at": "2026-12-14T13:15:37.755278Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_a13_discovery_walkthrough.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp2hsh93i9/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp2hsh93i9/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 49.65,
+      "log_ref": ".factory/evidence/A13/logs/20261214T131443961843-b9162111-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A13-S1",
+      "status": "pass",
+      "tests_matched": 29,
+      "tests_passed": 29,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A12": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 53.285,
+    "cpu_seconds": 86.178,
+    "tests": 29.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_a13_discovery_walkthrough.py"
+      ],
+      "run": [
+        "tests/integration/test_a13_discovery_walkthrough.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A13/verify-20261214T131537755278Z-e4441c9a.json",
+  "verified_at_rev": "fbb1039a738048173f57a5038661bc01ccbc855e",
+  "bookkeeping_changed_after_verify": []
+}

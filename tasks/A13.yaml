@@ -5,7 +5,7 @@ title: 設計21と手順書、合成データでの通しの例（日本語・�
 milestone: M22
 depends_on:
 - A12
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -38,4 +38,5 @@ budget:
 protected_digests: {}
 notes:
 - 2026-12-11に定義（ADR-0088）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/A13.json
