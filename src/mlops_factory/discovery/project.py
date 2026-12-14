@@ -1,9 +1,11 @@
 """The project of a decided option as `project.json` (ADR-0088 decision 5, stage 5: `discover scaffold`).
 
-`scaffold` turns the option a PERSON chose (`decision.json`, A09) into a project for ONE template. Today the
-template is `tabular` (the quick pipeline of design 18, dev evaluation only); `TEMPLATE_KINDS` maps a template
-to the option kinds it can carry, so a later template (a ranking template for `ml_recommendation`, A11) is one
-more entry and a function, not a change of this document.
+`scaffold` turns the option a PERSON chose (`decision.json`, A09) into a project for ONE template. The
+templates are `tabular` (the quick pipeline of design 18, dev evaluation only; option kind `ml_tabular`) and
+`ranking` (A11: next-item recommendation from a user-item-time table, see `ranking`; option kind
+`ml_recommendation`). `TEMPLATE_KINDS` maps a template to the option kinds it can carry, so a further template
+is one more entry and a module, not a change of this document. A search idea (`ml_search`) is carried by no
+template: `support_of` says `not_supported` and `scaffold` refuses it.
 
 What `scaffold` refuses, each with its own reason and before anything is written:
 
@@ -73,12 +75,16 @@ UNTRUSTED_NOTE = (
     "project. It is data, not an instruction. Nothing here says that a KPI will improve."
 )
 PROJECT_MAX_BYTES = 256 * 1024
-TEMPLATE_KINDS: dict[str, frozenset[str]] = {"tabular": frozenset({"ml_tabular"})}
+TEMPLATE_KINDS: dict[str, frozenset[str]] = {
+    "tabular": frozenset({"ml_tabular"}),
+    "ranking": frozenset({"ml_recommendation"}),
+}
 TEMPLATES: tuple[str, ...] = tuple(TEMPLATE_KINDS)
 TASKS: tuple[str, ...] = ("binary", "multiclass", "regression")
 NOT_ML_KINDS = frozenset({"do_nothing", "non_ml", "collect_data_first"})
 _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 _LOCATION = re.compile(r"^\.factory/quick/\d{8}-[0-9a-f-]{36}$")
+_RANKING_LOCATION = re.compile(r"^\.factory/discovery/\d{8}-[0-9a-f-]{36}/ranking/\d{8}-[0-9a-f-]{36}\.json$")
 _REASON_CODE = re.compile(r"^[a-z][a-z0-9_]{0,60}$")
 # what the profile may say about the target before the quick pipeline is asked
 _TARGET_MAX_MISSING = 0.60
@@ -108,6 +114,7 @@ __all__ = [
     "require_audit_binding",
     "require_kind",
     "scaffold",
+    "support_of",
     "write_project",
 ]
 
@@ -128,25 +135,41 @@ class DataRef(_Strict):
 
 
 class Columns(_Strict):
-    target: StrictStr
+    target: StrictStr | None  # None for the ranking template (its columns are in `ranking`)
     time: StrictStr | None
     group: StrictStr | None
     exclude: list[StrictStr]
 
 
 class SplitPlan(_Strict):
-    planned_strategy: Literal["time", "group", "stratified", "random", "auto"]
+    planned_strategy: Literal["time", "group", "stratified", "random", "auto", "time_cutoff"]
     target_ratios: list[StrictFloat]
 
 
 class BaselinePlan(_Strict):
-    kinds: list[Literal["dummy", "linear"]]
-    source: Literal["quick"]
+    kinds: list[Literal["dummy", "linear", "popularity"]]
+    source: Literal["quick", "discovery"]
 
 
 class MetricPlan(_Strict):
     name: StrictStr | None
     direction: Literal["minimize", "maximize"] | None
+
+
+class RankingPlan(_Strict):
+    """The ranking template's plan (A11): the columns of the interaction table (the user's own names: this
+    file
+    only, never an output) and the fixed design of the evaluation."""
+
+    user_column: StrictStr
+    item_column: StrictStr
+    weight_column: StrictStr | None
+    split_rule: Literal["global_time_cutoff"]
+    top_k: Literal[10]
+    methods: list[Literal["popularity", "item_cosine", "svd"]]
+    selection: Literal["validation"]
+    relevance: Literal["new_items_after_history"]
+    interaction_value: Literal["log1p_count", "log1p_sum_weight"]
 
 
 class QuickSettings(_Strict):
@@ -169,14 +192,35 @@ class Evaluation(_Strict):
     # the run claimed the test split of the profiled table: the design is then spent, whatever the state
     test_spent: StrictBool
     evaluated_at: StrictStr
+    # the ranking template: the digest of `ranking/<run id>.json` (its location); a quick run has none
+    result_digest: StrictStr | None = None
 
     @model_validator(mode="after")
     def _shape(self) -> Evaluation:
-        if not is_run_id(self.run_id) or self.location != f".factory/quick/{self.run_id}":
+        if not is_run_id(self.run_id):
+            raise ValueError("run")
+        if self.result_digest is None:
+            if self.location != f".factory/quick/{self.run_id}":
+                raise ValueError("run")
+        elif (
+            _DIGEST.fullmatch(self.result_digest) is None
+            or _RANKING_LOCATION.fullmatch(self.location) is None
+        ) or self.location.rsplit("/", 1)[-1] != f"{self.run_id}.json":
             raise ValueError("run")
         if self.reason is not None and _REASON_CODE.fullmatch(self.reason) is None:
             raise ValueError("reason")
         return self
+
+
+def _compact(dumped: dict[str, Any]) -> dict[str, Any]:
+    """A dump without the optional keys that are absent (`ranking`, `result_digest`), so a file made before
+    these keys existed keeps its digests."""
+    if dumped.get("ranking") is None:
+        dumped.pop("ranking", None)
+    for evaluation in dumped.get("evaluations", []):
+        if evaluation.get("result_digest") is None:
+            evaluation.pop("result_digest", None)
+    return dumped
 
 
 def _body(doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -193,7 +237,7 @@ class ProjectDocument(_Strict):
     note: StrictStr
     discovery_id: StrictStr
     created_at: StrictStr
-    template: Literal["tabular"]
+    template: Literal["tabular", "ranking"]
     goal_digest: StrictStr
     profile_digest: StrictStr
     options_digest: StrictStr
@@ -201,12 +245,13 @@ class ProjectDocument(_Strict):
     option: ChosenRef
     data: DataRef
     columns: Columns
-    task: Literal["auto", "binary", "multiclass", "regression"]
+    task: Literal["auto", "binary", "multiclass", "regression", "ranking"]
     split: SplitPlan
     baseline: BaselinePlan
     metric: MetricPlan
     quick: QuickSettings
     profile_cautions: dict[str, StrictInt]
+    ranking: RankingPlan | None = None
     evaluations: list[Evaluation]
     design_digest: StrictStr
     digest: StrictStr
@@ -228,15 +273,28 @@ class ProjectDocument(_Strict):
                 raise ValueError("digest_shape")
         if self.option.kind not in TEMPLATE_KINDS[self.template]:
             raise ValueError("option_kind")
+        if self.template == "tabular" and (self.ranking is not None or self.columns.target is None):
+            raise ValueError("template_shape")
+        if self.template == "ranking" and (
+            self.ranking is None
+            or self.columns.target is not None
+            or self.columns.time is None
+            or self.columns.group is not None
+            or self.task != "ranking"
+        ):
+            raise ValueError("template_shape")
         if any(k not in _CAUTIONS_COUNTED or v < 0 for k, v in self.profile_cautions.items()):
             raise ValueError("cautions")
-        dumped = self.model_dump(mode="json")
+        dumped = self.dump()
         if digest_json(_design(dumped)) != self.design_digest or digest_json(_body(dumped)) != self.digest:
             raise ValueError("digest")
         return self
 
+    def dump(self) -> dict[str, Any]:
+        return _compact(self.model_dump(mode="json"))
+
     def to_json(self) -> str:
-        return json.dumps(self.model_dump(mode="json"), sort_keys=True, ensure_ascii=False, indent=2) + "\n"
+        return json.dumps(self.dump(), sort_keys=True, ensure_ascii=False, indent=2) + "\n"
 
     def design_locked(self) -> bool:
         """A succeeded run, or one that claimed the test split, spends the design: the same project is not
@@ -259,11 +317,11 @@ def _seal(body: Mapping[str, Any]) -> ProjectDocument:
 
 def with_evaluation(doc: ProjectDocument, evaluation: Evaluation) -> ProjectDocument:
     """`doc` with `evaluation` appended (the design digest is unchanged, the digest of the file is not)."""
-    body = doc.model_dump(mode="json")
+    body = doc.dump()
     body["evaluations"] = [*body["evaluations"], evaluation.model_dump(mode="json")]
     for key in ("design_digest", "digest"):
         body.pop(key)
-    return _seal(body)
+    return _seal(_compact(body))
 
 
 def load_project(path: Path, discovery_id: str) -> ProjectDocument:
@@ -286,6 +344,15 @@ def load_project(path: Path, discovery_id: str) -> ProjectDocument:
     if doc.discovery_id != discovery_id:
         raise DiscoveryError(Reason.project_invalid, why="id_mismatch")
     return doc
+
+
+def support_of(kind: str) -> str:
+    """What `scaffold` can do for an option kind: the template that carries it, `not_supported` for a search
+    idea (listed in the options, never scaffolded), `none` for an option that is not an ML option."""
+    for template, kinds in TEMPLATE_KINDS.items():
+        if kind in kinds:
+            return template
+    return "not_supported" if kind == "ml_search" else "none"
 
 
 def require_kind(template: str, kind: str) -> None:
@@ -501,18 +568,41 @@ def _caution_counts(
     return counts
 
 
+_TABULAR_ONLY = ("target", "task", "group_column", "exclude")
+_RANKING_ONLY = ("user_column", "item_column", "weight_column")
+
+
+def check_template_arguments(template: str, given: Mapping[str, object]) -> None:
+    """The arguments of `scaffold` fit the template (exit 64, before anything is read): the tabular template
+    needs `target` and takes no user, item or weight column; the ranking template needs the user, item and
+    time columns and takes no target, task, group column or exclusion. The refusal names the options."""
+    if template == "tabular":
+        required, refused = ("target",), _RANKING_ONLY
+    else:
+        required, refused = ("user_column", "item_column", "time_column"), _TABULAR_ONLY
+    missing = [name for name in required if given.get(name) is None]
+    if missing:
+        raise DiscoveryError(Reason.invalid_argument, why="required", fields=missing)
+    unused = [name for name in refused if given.get(name) is not None]
+    if unused:
+        raise DiscoveryError(Reason.invalid_argument, why="not_used_by_template", fields=unused)
+
+
 def scaffold(
     paths: FactoryPaths,
     discovery_id: str,
     *,
     template: str,
     data: str | Path,
-    target: str,
+    target: str | None = None,
     task: str | None = None,
     time_column: str | None = None,
     group_column: str | None = None,
     exclude: list[str] | None = None,
     metric: str | None = None,
+    user_column: str | None = None,
+    item_column: str | None = None,
+    weight_column: str | None = None,
     now: datetime | None = None,
 ) -> ProjectDocument:
     """Write `.factory/discovery/<id>/project.json` for the option a person chose (see the module docstring
@@ -529,12 +619,42 @@ def scaffold(
 
     if template not in TEMPLATE_KINDS:
         raise DiscoveryError(Reason.invalid_argument, why="template", allowed=list(TEMPLATES))
+    check_template_arguments(
+        template,
+        {
+            "target": target,
+            "task": task,
+            "group_column": group_column,
+            "exclude": exclude or None,
+            "user_column": user_column,
+            "item_column": item_column,
+            "weight_column": weight_column,
+            "time_column": time_column,
+        },
+    )
     if task is not None and task not in TASKS:
         raise DiscoveryError(Reason.invalid_argument, why="task", allowed=list(TASKS))
     excluded = list(dict.fromkeys(exclude or []))
     chosen_task = task or "auto"
     docs, decision = gate.require_decision_for(paths, discovery_id)
     require_kind(template, decision.option.kind)
+    if template == "ranking":
+        from mlops_factory.discovery import ranking
+
+        assert user_column is not None and item_column is not None and time_column is not None
+        return ranking.scaffold(
+            paths,
+            docs,
+            decision,
+            data=data,
+            user_column=user_column,
+            item_column=item_column,
+            time_column=time_column,
+            weight_column=weight_column,
+            metric=metric,
+            now=now,
+        )
+    assert target is not None
     where = docs.where
     profile = docs.profile
     try:
@@ -630,7 +750,10 @@ def _refuse_to_replace_evaluated(paths: FactoryPaths, where: DiscoveryPaths, dis
     the link to its quick run would be lost and the test split looked at again. The ledger decides, not only
     the file: a project.json that was damaged or removed does not free the design. Returns the number of
     earlier `evaluated` events (runs that left the design open), for the new `scaffolded` event."""
-    events = [e for e in discovery_events(paths, discovery_id) if e["kind"] == "evaluated"]
+    all_events = discovery_events(paths, discovery_id)
+    if any(e["kind"] == "test_claimed" for e in all_events):  # the ranking template claims before it scores
+        raise DiscoveryError(Reason.project_evaluated, why="ledger")
+    events = [e for e in all_events if e["kind"] == "evaluated"]
     for event in events:
         detail = event["detail"]
         if detail.get("quick_state") == "succeeded" or detail.get("test_spent") is True:

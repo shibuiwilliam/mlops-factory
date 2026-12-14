@@ -91,6 +91,16 @@ class DiscoveryPaths:
     def report_md_path(self) -> Path:
         return self.directory / "report.md"
 
+    @property
+    def ranking_directory(self) -> Path:
+        """The results of the ranking template's evaluations (`ranking/<run id>.json`, A11)."""
+        return self.directory / "ranking"
+
+    def ranking_result_path(self, run_id: str) -> Path:
+        if not is_run_id(run_id):
+            raise ValueError("not a run id")
+        return self.ranking_directory / f"{run_id}.json"
+
     def exists(self) -> bool:
         """The directory exists and neither it, `.factory/discovery` nor `.factory` is a link. Every entry
         point (`open_discovery`, so `profile` too) asks this, so a link cannot redirect a read or a write."""

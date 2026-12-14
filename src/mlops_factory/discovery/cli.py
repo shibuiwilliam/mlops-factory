@@ -22,7 +22,10 @@ in `cli/commands/` mounts `discover_app`.
   non-ML, collect-data or search option is refused with its own reason). `--data` must be the table that was
   profiled (its SHA-256 is compared); the columns are checked against the table and the profile without being
   printed. Writes `project.json` (template, columns, planned split, baselines, metric, the digests of the
-  goal, profile, options and decision, quick settings). Template `tabular` only; A11 adds `ranking`.
+  goal, profile, options and decision, quick settings). Template `tabular` (`--target`) or `ranking`
+  (A11: `--user-column`, `--item-column`, `--time-column`,
+  optionally `--weight-column`; next-item recommendation from an interaction table, option kind
+  `ml_recommendation`; a search idea is `option_not_supported`).
 - `factory discover evaluate --id ID [--trials N] [--minutes M] [--seed S]
   [--profile lite|standard|extended]`: runs the quick pipeline (dev evaluation only) for the project and
   records the quick run id in
@@ -181,6 +184,7 @@ def init(
 
 
 def _do_propose(discovery_id: str, file: str) -> int:
+    from mlops_factory.discovery import project as project_mod
     from mlops_factory.discovery import store
     from mlops_factory.discovery.ids import DiscoveryPaths
 
@@ -196,6 +200,7 @@ def _do_propose(discovery_id: str, file: str) -> int:
             "profile_digest": doc.profile_digest,
             "option_count": len(doc.options),
             "option_kinds": [o.kind for o in doc.options],
+            "option_support": [{"id": o.id, "support": project_mod.support_of(o.kind)} for o in doc.options],
             "exit_code": 0,
             "reason": None,
         }
@@ -367,12 +372,15 @@ def _do_scaffold(
     discovery_id: str,
     template: str,
     data: str,
-    target: str,
+    target: str | None,
     task: str | None,
     time_column: str | None,
     group_column: str | None,
     exclude: list[str] | None,
     metric: str | None,
+    user_column: str | None = None,
+    item_column: str | None = None,
+    weight_column: str | None = None,
 ) -> int:
     from mlops_factory.discovery import project as project_mod
     from mlops_factory.discovery.ids import DiscoveryPaths
@@ -389,6 +397,9 @@ def _do_scaffold(
         group_column=group_column,
         exclude=exclude,
         metric=metric,
+        user_column=user_column,
+        item_column=item_column,
+        weight_column=weight_column,
     )
     where = DiscoveryPaths(paths, discovery_id)
     _print(
@@ -419,8 +430,8 @@ def scaffold(
     data: Annotated[
         str | None, typer.Option("--data", help="the table that was profiled (CSV, TSV or Parquet)")
     ] = None,
-    target: Annotated[str | None, typer.Option("--target", help="the column to predict")] = None,
-    template: Annotated[str, typer.Option("--template", help="tabular")] = "tabular",
+    target: Annotated[str | None, typer.Option("--target", help="the column to predict (tabular)")] = None,
+    template: Annotated[str, typer.Option("--template", help="tabular | ranking")] = "tabular",
     task: Annotated[
         str | None, typer.Option("--task", help="binary | multiclass | regression (default: quick decides)")
     ] = None,
@@ -433,17 +444,42 @@ def scaffold(
     exclude: Annotated[
         list[str] | None, typer.Option("--exclude", help="a column not to use (repeatable)")
     ] = None,
-    metric: Annotated[str | None, typer.Option("--metric", help="the primary metric of the task")] = None,
+    metric: Annotated[
+        str | None, typer.Option("--metric", help="the primary metric (ranking: ndcg_at_10 | recall_at_10)")
+    ] = None,
+    user_column: Annotated[
+        str | None, typer.Option("--user-column", help="ranking: the user id column")
+    ] = None,
+    item_column: Annotated[
+        str | None, typer.Option("--item-column", help="ranking: the item id column")
+    ] = None,
+    weight_column: Annotated[
+        str | None, typer.Option("--weight-column", help="ranking: an event weight column (optional)")
+    ] = None,
 ) -> None:
-    """Make project.json from the option a person chose (needs the decision; tabular ML options only)."""
+    """Make project.json from the option a person chose (needs the decision; tabular or ranking options)."""
 
     def body() -> int:
-        missing = [n for n, v in (("id", discovery_id), ("data", data), ("target", target)) if v is None]
+        needed = [("id", discovery_id), ("data", data)]
+        if template == "tabular":
+            needed.append(("target", target))
+        missing = [n for n, v in needed if v is None]
         if missing:
             raise DiscoveryError(Reason.invalid_argument, why="required", fields=missing)
-        assert discovery_id is not None and data is not None and target is not None
+        assert discovery_id is not None and data is not None
         return _do_scaffold(
-            discovery_id, template, data, target, task, time_column, group_column, exclude, metric
+            discovery_id,
+            template,
+            data,
+            target,
+            task,
+            time_column,
+            group_column,
+            exclude,
+            metric,
+            user_column,
+            item_column,
+            weight_column,
         )
 
     _handled(body)
@@ -460,6 +496,8 @@ def _do_evaluate(
         paths, discovery_id, trials=trials, minutes=minutes, seed=seed, profile=profile_name
     )
     where = DiscoveryPaths(paths, discovery_id)
+    if project.template == "ranking":
+        return _ranking_evaluated(project, evaluation, summary, where)
     payload: dict[str, Any] = {
         "discovery_id": discovery_id,
         "project": where.relative(where.project_path),
@@ -475,6 +513,36 @@ def _do_evaluate(
         "linear_value": summary.get("linear_value"),
         "verdict_vs_dummy": summary.get("verdict_vs_dummy"),
         "verdict_vs_linear": summary.get("verdict_vs_linear"),
+        "evaluation_count": len(project.evaluations),
+    }
+    if evaluation.state != "succeeded":
+        err = evaluate_mod.not_succeeded(evaluation)
+        return _stop(err.reason, err.exit_code, {**payload, "detail": err.detail})
+    _print({**payload, "exit_code": 0, "reason": None})
+    return 0
+
+
+def _ranking_evaluated(project: Any, evaluation: Any, summary: dict[str, Any], where: Any) -> int:
+    """The line of `evaluate` for the ranking template: aggregates only."""
+    from mlops_factory.discovery import evaluate as evaluate_mod
+
+    payload: dict[str, Any] = {
+        "discovery_id": project.discovery_id,
+        "project": where.relative(where.project_path),
+        "project_digest": project.digest,
+        "template": "ranking",
+        "run_id": evaluation.run_id,
+        "result": evaluation.location,
+        "state": evaluation.state,
+        "primary_metric": summary.get("primary_metric"),
+        "chosen_method": summary.get("chosen_method"),
+        "test_value": summary.get("test_value"),
+        "popularity_value": summary.get("popularity_value"),
+        "difference": summary.get("difference"),
+        "verdict_vs_popularity": summary.get("verdict_vs_popularity"),
+        "n_users_test": summary.get("n_users_test"),
+        "n_users_validation": summary.get("n_users_validation"),
+        "catalog_size": summary.get("catalog_size"),
         "evaluation_count": len(project.evaluations),
     }
     if evaluation.state != "succeeded":
@@ -517,7 +585,7 @@ def _do_report(discovery_id: str) -> int:
             "report": where.relative(where.report_path),
             "report_markdown": where.relative(where.report_md_path),
             "report_digest": report["digest"],
-            "quick_run_id": run.run_id,
+            ("run_id" if report["evaluation"].get("template") == "ranking" else "quick_run_id"): run.run_id,
             "dev_values_optimistic": True,
             "exit_code": 0,
             "reason": None,

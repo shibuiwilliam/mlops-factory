@@ -8,6 +8,10 @@ model as Markdown).
 
 What it says, in this order:
 
+(A11: for the `ranking` template the same sections come from the stored result of the ranking evaluation, see
+`ranking.report_evaluation`, `dev_lines` and `limits`: the test values of popularity and of the chosen
+method, the validation values marked optimistic, the interval of the difference, and the limits.)
+
 1. the dev values of the quick run: the test metric with its interval, the two baselines, the verdict words of
    quick, the sizes of the splits; the value of the search is marked optimistic (quick marks it so);
 2. the limits, fixed sentences plus the ones this run triggers (a small test split, a search cut by time, a
@@ -231,7 +235,16 @@ def build_report(
     chosen = docs.options.option(decision.option.id)
     if chosen is None:
         raise DiscoveryError(Reason.project_stale, which="option")
-    evaluation = _evaluation(project, run, inputs)
+    if project.template == "ranking":
+        from mlops_factory.discovery import ranking
+
+        evaluation = ranking.report_evaluation(project, run, inputs)
+        dev_summary = _checked(ranking.dev_lines(evaluation))
+        limits = _checked(ranking.limits(project, evaluation))
+    else:
+        evaluation = _evaluation(project, run, inputs)
+        dev_summary = _dev_lines(evaluation)
+        limits = _limits(project, evaluation)
     kpi = docs.goal.fields.kpi_name
     kpi_name = kpi.value if kpi.status == "confirmed" else None  # type: ignore[union-attr]
     body: dict[str, Any] = {
@@ -263,8 +276,8 @@ def build_report(
             "cost": chosen.cost,
         },
         "evaluation": evaluation,
-        "dev_summary": _dev_lines(evaluation),
-        "limits": _limits(project, evaluation),
+        "dev_summary": dev_summary,
+        "limits": limits,
         "unverified_chain": {
             "kpi_name": kpi_name,
             "lever": chosen.lever,
@@ -298,7 +311,8 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     out: list[str] = [
         "# Discovery report (dev evaluation)",
         "",
-        f"Discovery {report['discovery_id']}, option {opt['id']} ({opt['kind']}), run {ev['quick_run_id']}.",
+        f"Discovery {report['discovery_id']}, option {opt['id']} ({opt['kind']}), "
+        f"run {ev.get('quick_run_id') or ev['run_id']}.",
         "",
         "## The chosen option (the caller's words)",
         "",
@@ -344,20 +358,22 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     return "\n".join(out)
 
 
-def make_report(
-    paths: FactoryPaths, discovery_id: str, *, now: datetime | None = None
-) -> tuple[dict[str, Any], project_mod.Evaluation]:
-    """Write `report.json` and `report.md` of the project's last succeeded evaluation (one `reported` audit
-    event; a second call replaces the files, the events stay). Refused without a succeeded evaluation
-    (`not_evaluated`) or when the run does not belong to the project's table (`project_stale`)."""
+def _inputs(
+    paths: FactoryPaths,
+    docs: gate.Documents,
+    project: project_mod.ProjectDocument,
+    run: project_mod.Evaluation,
+) -> Any:
+    """The verified, stored results of the succeeded evaluation: the steps of the quick run (tabular) or the
+    stored result of the ranking evaluation (read only, checked against the project)."""
+    if project.template == "ranking":
+        from mlops_factory.discovery import ranking
+
+        return ranking.load_result(docs.where, project, run)
     from mlops_factory.quick.ids import QuickPaths
     from mlops_factory.quick.manifest import RunStore
     from mlops_factory.quick.report import load_report_inputs
 
-    docs, decision, project = project_mod.open_project(paths, discovery_id)
-    run = project.last_succeeded()
-    if run is None:
-        raise DiscoveryError(Reason.not_evaluated)
     try:
         quick_paths = QuickPaths(paths, run.run_id)
         if not quick_paths.exists():
@@ -367,6 +383,20 @@ def make_report(
         raise project_mod.from_quick_error(err) from None
     if inputs.intake.data_sha256 != project.data.sha256:
         raise DiscoveryError(Reason.project_stale, which="run_data")
+    return inputs
+
+
+def make_report(
+    paths: FactoryPaths, discovery_id: str, *, now: datetime | None = None
+) -> tuple[dict[str, Any], project_mod.Evaluation]:
+    """Write `report.json` and `report.md` of the project's last succeeded evaluation (one `reported` audit
+    event; a second call replaces the files, the events stay). Refused without a succeeded evaluation
+    (`not_evaluated`) or when the run does not belong to the project's table (`project_stale`)."""
+    docs, decision, project = project_mod.open_project(paths, discovery_id)
+    run = project.last_succeeded()
+    if run is None:
+        raise DiscoveryError(Reason.not_evaluated)
+    inputs = _inputs(paths, docs, project, run)
     report = build_report(docs, decision, project, run, inputs, now=now)
     where = docs.where
     text_json = json.dumps(report, sort_keys=True, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
@@ -383,6 +413,7 @@ def make_report(
             project_design_digest=project.design_digest,
             decision_digest=decision.digest,
             quick_run_id=run.run_id,
+            template=project.template,
             dev_values_optimistic=True,
         )
         for tmp, final in staged:

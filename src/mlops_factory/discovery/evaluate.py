@@ -1,11 +1,17 @@
 """`factory discover evaluate`: the quick pipeline on the project's table, dev evaluation only (ADR-0088
 decision 5, stage 6).
 
-The project (`project.json`, made by `scaffold` on a person's decision) is turned into a `QuickRequest` and
-run by `quick.pipeline.run_quick`, the machinery of `factory quick run`: the same ten steps, the same
+The project (`project.json`, made by `scaffold` on a person's decision) of the `tabular` template is turned
+into a `QuickRequest` and run by `quick.pipeline.run_quick`, the machinery of `factory quick run`: the same
+ten steps, the same
 exclusive training lease, the same kill switch, the same run directory `.factory/quick/<run id>/`, MLflow
 experiment, audit events and quick report. The test split is used once per quick run and the searched values
 are optimistic, as quick says.
+
+A project of the `ranking` template (A11) is handed to `ranking.evaluate_project` after the same gate, design
+and
+data checks: it takes no `--trials`, has no quick run, and its result is `ranking/<run id>.json` (see there).
+Every safeguard below holds for it too (`test_spent` and the `test_claimed` event make the design spent).
 
 What this stage adds, and what it does not:
 
@@ -117,6 +123,15 @@ def evaluate(
         if project.design_locked():
             raise DiscoveryError(Reason.already_evaluated)
         _check_data_unchanged(paths, project)
+        if project.template == "ranking":
+            from mlops_factory.discovery import ranking
+
+            if trials is not None:  # a ranking evaluation has no search
+                raise DiscoveryError(Reason.invalid_argument, why="not_used_by_template", fields=["trials"])
+            ranked = _settings(project, None, minutes, seed, profile)
+            if not 1 <= ranked.minutes <= ranking.MINUTES_MAX:
+                raise DiscoveryError(Reason.invalid_argument, why="quick_settings")
+            return ranking.evaluate_project(paths, where, project, ranked, now=now)
         settings = _settings(project, trials, minutes, seed, profile)
         try:
             request = _request(project, settings)

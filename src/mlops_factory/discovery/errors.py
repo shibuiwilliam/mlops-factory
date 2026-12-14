@@ -56,6 +56,12 @@ class Reason(StrEnum):
     )
     evaluation_not_succeeded = "evaluation_not_succeeded"  # the quick run failed or stopped (exit 1)
     not_evaluated = "not_evaluated"  # no succeeded evaluation: evaluate first (exit 1)
+    # stages 5 to 7 of the ranking template (A11)
+    ranking_limit_exceeded = "ranking_limit_exceeded"  # more rows, users or items than the profile allows (1)
+    ranking_data_unusable = "ranking_data_unusable"  # the table cannot be split or evaluated as asked (1)
+    ranking_time_limit = (
+        "ranking_time_limit"  # the evaluation ran past its time limit before the test split (1)
+    )
 
 
 DEFAULT_EXIT: dict[Reason, int] = {
@@ -93,6 +99,9 @@ DEFAULT_EXIT: dict[Reason, int] = {
     Reason.already_evaluated: EXIT_FAIL,
     Reason.evaluation_not_succeeded: EXIT_FAIL,
     Reason.not_evaluated: EXIT_FAIL,
+    Reason.ranking_limit_exceeded: EXIT_FAIL,
+    Reason.ranking_data_unusable: EXIT_FAIL,
+    Reason.ranking_time_limit: EXIT_FAIL,
 }
 
 

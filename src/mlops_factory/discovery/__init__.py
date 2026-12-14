@@ -19,7 +19,10 @@ improves.
 - `wording`, `options`: the options of a discovery (`discover propose`) and the check against asserting
   that the KPI will improve
 - `gate`: the person's decision (`discover decide`) and `require_decision`, the gate of the later stages
-- `cli`: `factory discover init|profile|propose|decide`
+- `project`, `evaluate`, `report`: the project of a decided option (`scaffold`), its dev evaluation and the
+  report; templates `tabular` (quick pipeline) and `ranking` (`ranking`, `ranking_core`: a time split,
+  popularity against item cosine and SVD, Recall@10, NDCG@10 and coverage by the repository's metric library)
+- `cli`: `factory discover init|profile|propose|decide|scaffold|evaluate|report`
 
 Decision record: docs/dev/adr/0088-goal-driven-discovery.md.
 """
