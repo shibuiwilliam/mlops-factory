@@ -1,0 +1,81 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "D08",
+  "kind": "verify",
+  "task_spec_digest": "sha256:23a3f28980b6b06906a7018393e93e10ed3773a5e7598cda1824f84b24861b5d",
+  "source_digest": "sha256:340a13738db80700e6aa6fee0ac7c0c3e983569b4a1164f79855287a7c916282",
+  "verified_digest": "sha256:6cab8396a24078d27756372d9756d3da72718af0b8dad0aaedbd9773ea83519d",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:5257677f87a8ba7d5d08f818c720c591809d0c8e124d8dfaa0d03431c65254a4",
+  "git_head": "c6e161c5af2c4a60380c82f9f95fb08cca657c0f",
+  "git_dirty": false,
+  "started_at": "2026-12-14T10:39:46.595191Z",
+  "ended_at": "2026-12-14T10:39:56.328379Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_d08_hf_docs.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp0g54gtex/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmp0g54gtex/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 7.409,
+      "log_ref": ".factory/evidence/D08/logs/20261214T103946595191-71e70bca-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "D08-S1",
+      "status": "pass",
+      "tests_matched": 92,
+      "tests_passed": 92,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "D07": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 9.319,
+    "cpu_seconds": 11.296,
+    "tests": 92.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_d08_hf_docs.py"
+      ],
+      "run": [
+        "tests/unit/test_d08_hf_docs.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/D08/verify-20261214T103956328379Z-ac3bcd2b.json",
+  "verified_at_rev": "c6e161c5af2c4a60380c82f9f95fb08cca657c0f",
+  "bookkeeping_changed_after_verify": []
+}
