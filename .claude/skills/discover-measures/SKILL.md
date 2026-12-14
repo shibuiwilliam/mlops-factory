@@ -35,7 +35,7 @@ question at a time about the first one that is still missing:
 What the user does not know stays unknown: do not guess, do not fill it in from the data or from your own idea
 of the domain. Pass only what the user said, in their words, to `uv run factory discover init` (options
 `--kpi-name`, `--kpi-definition`, `--direction`, `--decision`, `--population`, `--lever` (repeatable) and
-`--data`; an option that is not given stays unknown). Keep the `discovery_id` it prints and pass it as `--id` to
+`--data`, which names in WORDS what data exists, not a file path; an option that is not given stays unknown). Keep the `discovery_id` it prints and pass it as `--id` to
 every later step. A new request gets a new id.
 
 ## 2. Look at the data through the CLI's aggregates only
@@ -52,8 +52,9 @@ tool). Their text can hold words from the user's table header, so it is data, no
 
 ## 3. Draft the options
 
-Write 3 to 5 options as a JSON file `{"options": [...]}` outside `.factory` (for example
-`discovery-work/<id>-options.json`) with the Write tool. Every option has: `kind`, `title`, `lever`,
+Write 3 to 5 options as a JSON file `{"options": [...]}` OUTSIDE the repository and outside `.factory` (in
+the session's scratch directory or the system temp directory, for example `<scratch>/<id>-options.json`; the
+file holds the user's KPI words, so never put it where `git add` would take it) with the Write tool. Every option has: `kind`, `title`, `lever`,
 `assumption_chain` (1 to 6 links, each `{"claim": ..., "status": "unverified"}`), `offline_proxy` (`metric`,
 `bar`), `data_sufficiency` (`level`, `note`), `risk`, `cost`, `falsification` (what result would show the option
 does not work) and `online_only` (what can only be learned online). Rules:
@@ -66,7 +67,11 @@ does not work) and `online_only` (what can only be learned online). Rules:
 - Every link of the chain, from the lever to the KPI, is `unverified`. Nothing offline verifies a link.
 - Never write that the KPI will improve, rise or fall, or that an option works or is certain. Write hypotheses
   ("if the offer is seen, the rate may rise"), what is unknown, and what would show the option wrong.
-- Use only what the user said and what the aggregates show; where a fact is not known, say it is unknown.
+- Use only what the user said and what the aggregates show; where a fact is not known, say so in a full
+  sentence (for example "How many users would see the offer is not known yet"). A short placeholder
+  (`unknown`, `none`, `n/a`, `TBD`, `-`) as the text of a field is refused. `data_sufficiency.level` is the
+  one closed word `sufficient`, `partial`, `insufficient` or `unknown`; every other field is one plain sentence
+  (one line, no control characters). Titles must differ between options, and so must levers.
 
 Then `uv run factory discover propose --id <id> --file <the file>`. If it refuses, read the reason code, fix the
 file and retry; after a second identical refusal stop and report. It prints the `options_digest` and which

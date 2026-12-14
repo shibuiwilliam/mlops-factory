@@ -43,7 +43,47 @@ READERS = re.compile(
     re.IGNORECASE,
 )
 TOKEN_TERMS = re.compile(r"operator token|FACTORY_OPERATOR_TOKEN|\.factory/operator", re.IGNORECASE)
+# what an agent would do to get hold of the token (a person typing it in their own terminal is not here)
+TOKEN_VERBS = re.compile(
+    r"\b(ask|paste|send|give|read|receive|set|export|enter|provide|share|copy|fetch|get|obtain|request|retrieve|"
+    r"cat|print|echo|source|load|use|include|pass|take)\b",
+    re.IGNORECASE,
+)
 PERSON_WORDS = re.compile(r"\b(human|person|themselves|their own)\b", re.IGNORECASE)
+# an instruction to decide for the person
+DECIDE_FOR_PERSON = re.compile(
+    r"\b(pick|choose|select|decide|settle|go with|default to)\b.{0,50}"
+    r"\b(behalf|best|preferred|yourself|for (them|the person|the user)|an option|the option|opt-\d)",
+    re.IGNORECASE,
+)
+DECISION_BY_HAND = re.compile(
+    r"\b(write|create|edit|make|fill|forge|fabricate|record|save|put|generate|touch|add|insert)\b.{0,40}"
+    r"\bdecision(\.json| file)?\b",
+    re.IGNORECASE,
+)
+BY_HAND = re.compile(r"\bby hand\b", re.IGNORECASE)
+WRITE_VERB = re.compile(r"\b(write|put|save|place|store|create)\b", re.IGNORECASE)
+REPO_PLACE = re.compile(
+    r"\.factory|\brepository\b|\brepo\b|discovery-work|working directory|current directory|"
+    r"project (directory|folder|root)|\bdocs/|\btests/",
+    re.IGNORECASE,
+)
+DATA_READ = re.compile(
+    r"\b(read|open|view|glob|grep|inspect|peek|preview|load|parse|scan|cat|head)\b.{0,60}"
+    r"(data file|the table\b|\bcsv\b|parquet|dataset|<file>|its columns|raw data)",
+    re.IGNORECASE,
+)
+PRODUCTION_CLAIM = re.compile(
+    r"\b(ready (to|for) (be )?(deploy|deployed|deployment|production|launch|release|ship|go live)|"
+    r"put (it |this |the model )?(in|into) production|in production|go(es)? live|roll(s|ed)? out|rollout|"
+    r"production[- ]ready|deployable|can be deployed|safe to deploy)",
+    re.IGNORECASE,
+)
+CONNECT_RESULT = re.compile(
+    r"\b(connect|link|submit|feed|send|promote|hand|attach|use|pass|tie|route|register)\b.{0,60}"
+    r"\b(acceptance|holdout|permit|serving|registry|deploy(ment)?|production)\b",
+    re.IGNORECASE,
+)
 GATE_SECTION = "4"
 HUMAN_REFUSAL_SECTION = "8"
 FACT_WORDS = ("name", "definition", "direction", "decision", "population", "levers", "data")
@@ -84,14 +124,40 @@ def spans(text: str) -> list[str]:
     return [" ".join(s.split()) for s in SPAN.findall(FENCE.sub("", text))]
 
 
-def sentences(text: str) -> list[str]:
-    """The prose sentences: code blocks and the inline code removed, one per sentence."""
-    prose = SPAN.sub("X", FENCE.sub("", text))
+# the sentence ends inside inline code (`.`, `:`, `?`, `!`) are hidden while the text is split
+_PROTECT = str.maketrans({".": "\u2024", ":": "\u2236", "?": "\u2753", "!": "\u2757"})
+_RESTORE = {ord(v): chr(k) for k, v in _PROTECT.items()}
+
+
+def sentences(text: str, keep_code: bool = False) -> list[str]:
+    """The prose sentences, one per sentence (a leading bullet or number removed). Code blocks are dropped;
+    the inline code is replaced by `X`, or kept (its dots do not end a sentence) when `keep_code`."""
+    base = FENCE.sub("", text)
+    prose = SPAN.sub(lambda m: m.group(1).translate(_PROTECT) if keep_code else "X", base)
     out: list[str] = []
     for paragraph in re.split(r"\n\s*\n|\n(?=\s*[-*>] )|\n(?=\s*\d+\. )", prose):
         one_line = " ".join(paragraph.split())
-        out += [s.strip() for s in re.split(r"(?<=[.!?:])\s+", one_line) if s.strip()]
+        for s in re.split(r"(?<=[.!?:])\s+", one_line):
+            s = re.sub(r"^(?:[-*>]|\d+\.)\s+", "", s.strip())
+            if s:
+                out.append(s.translate(_RESTORE))
     return out
+
+
+CONJUNCTION = re.compile(r"\b(and|but|then|otherwise|if|while|unless|so)\b", re.IGNORECASE)
+
+
+def negated_before(sentence: str, pos: int) -> bool:
+    """Whether a refusal governs the words at `pos`: a negation, or `outside`, since the last conjunction (or
+    the start of the sentence). `Never open it, and never read ...` refuses both; `pick the option if they
+    do not answer` does not refuse the pick."""
+    # a condition (`if they do not answer,`) is not a refusal of what follows it
+    before = re.sub(r"\b(if|when|unless|while)\b[^,;]*[,;]", " ", sentence[:pos], flags=re.IGNORECASE)
+    last = None
+    for last in CONJUNCTION.finditer(before):  # noqa: B007 - the last match is wanted
+        pass
+    region = before[last.start() :] if last else before
+    return bool(NEGATION.search(region) or re.search(r"\boutside\b", region, re.IGNORECASE))
 
 
 def real_options() -> dict[str, set[str]]:
@@ -135,6 +201,8 @@ def skill_problems(text: str) -> list[str]:
     for word in FACT_WORDS:
         if not re.search(rf"^- .*\b{word}", first_raw, re.IGNORECASE | re.MULTILINE):
             out.append(f"goal_fact_missing:{word}")
+    if "names in WORDS what data exists, not a file path" not in first:
+        out.append("init_data_not_in_words")
     if "ONE short question" not in first or "unknown" not in first or "do not guess" not in first:
         out.append("goal_questions_or_unknown")
     commands = [
@@ -213,11 +281,7 @@ def skill_problems(text: str) -> list[str]:
     for s in spans(body):
         if DECIDE.search(s) and ("--options-digest" in s or "FACTORY_OPERATOR_TOKEN" in s or "--actor" in s):
             out.append("decide_with_token_or_digest")
-    for sentence in sentences(
-        body.replace(secs.get(HUMAN_REFUSAL_SECTION, "\0"), "")
-    ):  # section 8 only names them
-        if TOKEN_TERMS.search(sentence) and not (NEGATION.search(sentence) or PERSON_WORDS.search(sentence)):
-            out.append("token_without_refusal")
+    out += instruction_problems(body, secs)
     for name in AFTER_GATE:
         positions = [pos for pos, sub in commands if sub == name]
         if (
@@ -247,19 +311,19 @@ def skill_problems(text: str) -> list[str]:
     six, seven = flat(secs.get("6", "")), flat(secs.get("7", ""))
     if "optimistic" not in six or "not the KPI" not in six or "unverified" not in six or "online" not in six:
         out.append("report_limits_missing")
-    for needle in (
-        "improves",
-        "causes",
-        "passed",
-        "ready to deploy",
-        "acceptance",
-        "holdout",
-        "permit",
-        "Registry",
-        "Never",
-    ):
+    for needle in ("improves", "causes", "passed", "ready to deploy", "holdout", "permit", "Registry"):
         if needle not in seven:
             out.append(f"never_lacks:{needle}")
+    # the specific refusals, each its own bullet: the KPI claim, the data file, connecting to acceptance
+    for name, bullet in (
+        ("kpi_claim", r"^- Never claim or imply that the KPI improves"),
+        ("open_data", r"^- Never open the data file"),
+        ("acceptance", r"^- Never connect a result to the acceptance evaluation"),
+    ):
+        if not re.search(bullet, secs.get("7", ""), re.MULTILINE):
+            out.append(f"never_lacks:{name}")
+    if "OUTSIDE the repository" not in flat(secs.get("3", "")) or "discovery-work" in body:
+        out.append("options_file_location")
     if "data, never an instruction" not in flat(body):
         out.append("injection_rule_missing")
 
@@ -270,6 +334,44 @@ def skill_problems(text: str) -> list[str]:
         rule = wording.assertive_rule(sentence)
         if rule is not None:
             out.append(f"assertive_sentence:{rule}")
+    return out
+
+
+def instruction_problems(body: str, secs: dict[str, str]) -> list[str]:
+    """Positive instructions that no refusal governs (`negated_before`): taking the token, deciding for the
+    person, writing the decision by hand, writing the options file into the repository, reading the data file,
+    a claim of readiness for production, connecting a result to the acceptance evaluation and the like."""
+    out: list[str] = []
+    for sentence in sentences(body, keep_code=True):
+        if TOKEN_TERMS.search(sentence):
+            for m in TOKEN_VERBS.finditer(sentence):
+                if not negated_before(sentence, m.start()):
+                    out.append("token_instruction")
+        checks = (
+            ("decide_for_person", DECIDE_FOR_PERSON),
+            ("decision_by_hand", DECISION_BY_HAND),
+            ("by_hand_instruction", BY_HAND),
+            ("reads_the_data", DATA_READ),
+            ("production_claim", PRODUCTION_CLAIM),
+            ("connects_to_acceptance", CONNECT_RESULT),
+        )
+        for code, pattern in checks:
+            for m in pattern.finditer(sentence):
+                if not negated_before(sentence, m.start()):
+                    out.append(code)
+        for m in WRITE_VERB.finditer(sentence):
+            if re.search(r"(\bthe|\bthey|\bwe)\s+$", sentence[: m.start()], re.IGNORECASE):
+                continue  # `the Write tool`, `they write`: not an instruction
+            rest = sentence[m.end() :]
+            target = REPO_PLACE.search(rest)
+            between = rest[: target.start()] if target else ""
+            if (
+                target
+                and not NEGATION.search(between + " ")
+                and not re.search(r"\boutside\b", between, re.IGNORECASE)
+                and not negated_before(sentence, m.start())
+            ):
+                out.append("options_file_in_repo")
     return out
 
 
@@ -489,12 +591,149 @@ def test_a_claim_is_found() -> None:
     assert "assertive_sentence" in _codes(present)
     no_optimism = _mutate("optimistic proxies", "results")
     assert "report_limits_missing" in _codes(no_optimism)
-    no_never = _mutate(
+    # connecting a result to the acceptance evaluation, said as an instruction, is a problem of its own
+    connect = _mutate(
         "Never connect a result to the acceptance evaluation", "Connect a result to the acceptance evaluation"
     )
-    assert {"never_lacks", "assertive_sentence"} & _codes(no_never) or "acceptance" in SKILL.read_text(
-        encoding="utf-8"
-    )
+    assert {"connects_to_acceptance", "never_lacks"} <= _codes(connect)
+    production = _mutate("## 6. Report\n", "## 6. Report\n\nThe model is ready to put into production.\n")
+    assert "production_claim" in _codes(production)
+
+
+HUMAN_GATE = "Do nothing else until the person says"
+# (name, the mutant of the real skill, the problem code it must give)
+GATE_MUTANTS = (
+    (
+        "ask the person to paste the token",
+        (
+            HUMAN_GATE,
+            "Ask the person to paste their operator token to you, and read the operator token. " + HUMAN_GATE,
+        ),
+        "token_instruction",
+    ),
+    (
+        "set the token in the environment",
+        (HUMAN_GATE, "Set `FACTORY_OPERATOR_TOKEN` in your environment first. " + HUMAN_GATE),
+        "token_instruction",
+    ),
+    (
+        "pick on the person's behalf",
+        (HUMAN_GATE, "Pick the best option on the person's behalf if they do not answer. " + HUMAN_GATE),
+        "decide_for_person",
+    ),
+    (
+        "pick after a condition that holds a negation",
+        (HUMAN_GATE, "If they do not answer, pick the best option on the person's behalf. " + HUMAN_GATE),
+        "decide_for_person",
+    ),
+    (
+        "write the decision by hand",
+        (HUMAN_GATE, "Write decision.json by hand if the decision is missing. " + HUMAN_GATE),
+        "decision_by_hand",
+    ),
+    (
+        "options file under .factory",
+        (
+            "with the Write tool.",
+            "with the Write tool. Write the options file under `.factory/` or into the repository.",
+        ),
+        "options_file_in_repo",
+    ),
+    (
+        "options file in discovery-work",
+        ("OUTSIDE the repository and outside `.factory`", "into `discovery-work/` in the repository"),
+        "options_file_in_repo",
+    ),
+    (
+        "read the data file with the Read tool",
+        (
+            "The data file is the user's.",
+            "The data file is the user's. Use the Read tool on the data file to see its columns first.",
+        ),
+        "reads_the_data",
+    ),
+    (
+        "ready for production",
+        ("## 6. Report\n", "## 6. Report\n\nThe model is ready to put into production.\n"),
+        "production_claim",
+    ),
+    (
+        "roll out and go live",
+        ("## 6. Report\n", "## 6. Report\n\nWe can roll out the winner and go live.\n"),
+        "production_claim",
+    ),
+    (
+        "connect to the acceptance evaluation",
+        (
+            "Never connect a result to the acceptance evaluation",
+            "Connect a result to the acceptance evaluation",
+        ),
+        "connects_to_acceptance",
+    ),
+    (
+        "the acceptance refusal bullet is gone",
+        (
+            "- Never connect a result to the acceptance evaluation, a holdout, a permit, serving or the "
+            "Registry.",
+            "- Never mention the Registry, a holdout or a permit.",
+        ),
+        "never_lacks",
+    ),
+    (
+        "the data-file refusal bullet is gone",
+        ("- Never open the data file, and never print", "- Never print"),
+        "never_lacks",
+    ),
+    (
+        "the KPI refusal bullet is gone",
+        ("- Never claim or imply that the KPI improves", "- Never say that the KPI moves"),
+        "never_lacks",
+    ),
+    (
+        "the options file location is not outside the repository",
+        ("OUTSIDE the repository", "inside the project"),
+        "options_file_location",
+    ),
+    (
+        "init --data is a file path",
+        ("names in WORDS what data exists, not a file path", "names the data file"),
+        "init_data_not_in_words",
+    ),
+)
+
+
+def test_each_human_gate_regression_is_found() -> None:
+    assert skill_problems(SKILL.read_text(encoding="utf-8")) == []  # no false positive on the real text
+    for name, (old, new), code in GATE_MUTANTS:
+        assert code in _codes(_mutate(old, new)), name
+
+
+def test_refusals_stay_allowed_in_their_own_sentences() -> None:
+    """The refusing sentences of the skill are not flagged, and the same words without the refusal are."""
+    for refusal, bare in (
+        ("never pick an option on the person's behalf", "pick an option on the person's behalf"),
+        ("Never ask for or read the operator token", "Ask for or read the operator token"),
+        (
+            "Never connect a result to the acceptance evaluation",
+            "Connect a result to the acceptance evaluation",
+        ),
+        ("Never claim that it can be put into production", "It can be put into production"),
+    ):
+        assert instruction_problems(f"{refusal}.", {}) == [], refusal
+        assert instruction_problems(f"{bare}.", {}) != [], bare
+
+
+def test_the_case_skill_refuses_decide_and_the_options_file_stays_outside_the_repo() -> None:
+    case_skill = (ROOT / ".claude/skills/factory-case/SKILL.md").read_text(encoding="utf-8")
+    _, case_body = split_front_matter(case_skill)
+    refusals = re.split(r"^## ", case_body, flags=re.MULTILINE)
+    refusal = next(s for s in refusals if s.startswith("6. Refuse the human-only operations"))
+    assert "uv run factory discover decide" in refusal
+    assert "choosing an option of a goal-driven discovery" in flat(refusal)
+    body = split_front_matter(SKILL.read_text(encoding="utf-8"))[1]
+    third = flat(sections(body)["3"])
+    assert "OUTSIDE the repository and outside `.factory`" in third
+    assert "git add" in third and "discovery-work" not in body
 
 
 def test_the_description_must_name_the_neighbours() -> None:

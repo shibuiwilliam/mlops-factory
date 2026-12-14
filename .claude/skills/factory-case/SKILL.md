@@ -98,6 +98,7 @@ human operation and where to read how: `docs/user/guides/cases/README.md` (secti
 - acceptance evaluation (`uv run factory acceptance`, `make acceptance`), also a re-run after a change
 - permit issue and revoke (`uv run factory permit`), and recording an approval (`uv run factory report case --approve`)
 - entering an operator token, and registering an actor (`uv run factory permit actor-add`)
+- choosing an option of a goal-driven discovery (`uv run factory discover decide`)
 - releasing the kill switch (`uv run factory resume`) and the loop decisions (`python -m mlops_factory.loops.dev human-resume`, `python -m mlops_factory.loops.dev abandon`, `uv run factory factory-loop resume`, `uv run factory factory-loop promote`)
 - deploying or rolling back (`uv run factory release deploy`, `uv run factory release rollback`, `make demo`)
 - exporting review labels (`uv run factory review export`)

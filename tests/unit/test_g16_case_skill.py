@@ -61,6 +61,7 @@ HUMAN_ONLY_PATHS: tuple[tuple[str, ...], ...] = (
     ("factory-loop", "promote"),
     ("review", "export"),
     ("demo",),
+    ("discover", "decide"),  # A12: choosing an option of a goal-driven discovery is a person's operation
 )
 HUMAN_ONLY_MAKE = {"acceptance", "demo", "loop", "done", "verify"}
 
