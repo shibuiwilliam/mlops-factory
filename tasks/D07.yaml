@@ -5,7 +5,7 @@ title: 固定したencoderで文章の列を埋め込むpluginと、quickから�
 milestone: M21
 depends_on:
 - D06
-status: todo
+status: done
 kind: feature
 owner_role: agent
 allowed_paths:
@@ -45,4 +45,5 @@ notes:
 - 保護pathの変更を含む。開始の前に人の承認が要る
 - pluginのdigestの承認は人が行う
 - 2026-12-11に定義（ADR-0087）。状態の正本はこのファイル。計画であり、実装済みを主張しない
-evidence_refs: []
+evidence_refs:
+- tasks/evidence/D07.json

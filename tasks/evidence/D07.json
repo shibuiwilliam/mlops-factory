@@ -1,0 +1,91 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "D07",
+  "kind": "verify",
+  "task_spec_digest": "sha256:1b2075fbb218b60a4170648c689c3bbb33bc5cfd12be0336b3260d65b47532b3",
+  "source_digest": "sha256:63307cdd1f95508387d02ce4eb7f90d5f9b1c40c78bd83a9f2c8f44bd30c499b",
+  "verified_digest": "sha256:0352e06f8c409f6730333fbe334235db58689c722ab80adadf4724f5b4adb47b",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:a1b0d5dea4cbcc85279f883b71f8dd9887906660d59f9dc85eab141007f49f7d",
+  "git_head": "774f32554fbf00a569809802aa6eec0dfc37ea11",
+  "git_dirty": false,
+  "started_at": "2026-12-14T09:54:41.823621Z",
+  "ended_at": "2026-12-14T09:58:03.748635Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_d07_text_embed.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpn8ugsphw/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpn8ugsphw/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 189.729,
+      "log_ref": ".factory/evidence/D07/logs/20261214T095441823621-28d1e47f-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "D07-S1",
+      "status": "pass",
+      "tests_matched": 50,
+      "tests_passed": 50,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "D07-S2",
+      "status": "pass",
+      "tests_matched": 50,
+      "tests_passed": 50,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "D06": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 201.379,
+    "cpu_seconds": 157.795,
+    "tests": 50.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_d07_text_embed.py"
+      ],
+      "run": [
+        "tests/integration/test_d07_text_embed.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/D07/verify-20261214T095803748635Z-e2c7659f.json",
+  "verified_at_rev": "774f32554fbf00a569809802aa6eec0dfc37ea11",
+  "bookkeeping_changed_after_verify": [
+    "docs/dev/handoff/2026-12-14-m21-m22-midway.md"
+  ]
+}
