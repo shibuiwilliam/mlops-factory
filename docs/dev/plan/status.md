@@ -233,7 +233,7 @@
 | A08 | 目的の整理と、目的変数なしのデータ調査（factory discover init・profile） | [m22.md](m22.md) | done | V18 | [A08](../../../tasks/evidence/A08.json) |
 | A09 | 施策の案の検査と、人が選ぶ関門（discover propose・decide） | [m22.md](m22.md) | done | A08 | [A09](../../../tasks/evidence/A09.json) |
 | A10 | 表形式の雛形：scaffold・evaluate・report（quickへの橋渡し） | [m22.md](m22.md) | done | A09 | [A10](../../../tasks/evidence/A10.json) |
-| A11 | 推薦の雛形（user・item・時刻、人気順・item cosine・SVD、時間分割） | [m22.md](m22.md) | todo | A10 |  |
+| A11 | 推薦の雛形（user・item・時刻、人気順・item cosine・SVD、時間分割） | [m22.md](m22.md) | done | A10 | [A11](../../../tasks/evidence/A11.json) |
 | A12 | 目的の形の依頼を受けるskill（discover-measures）と作業ルールの入口 | [m22.md](m22.md) | todo | A11 |  |
 | A13 | 設計21と手順書、合成データでの通しの例（日本語・英語版） | [m22.md](m22.md) | todo | A12 |  |
 | T22 | M22の全件回帰検査 | [m22.md](m22.md) | todo | A08、A09、A10、A11、A12、A13 |  |
@@ -245,4 +245,4 @@
 | H23 | 手順書とagent定義の更新、実測の報告 | [m23.md](m23.md) | done | H20、H21、H22 | [H23](../../../tasks/evidence/H23.json) |
 | T23 | M23の全件回帰検査 | [m23.md](m23.md) | done | H18、H19、H20、H21、H22、H23 | [T23](../../../tasks/evidence/T23.json) |
 
-集計：done 234、todo 6
+集計：done 235、todo 5

@@ -1,0 +1,89 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A11",
+  "kind": "verify",
+  "task_spec_digest": "sha256:e7a45e3fb26514b564a413f96cf3f0033e1f0bc47611d8d1d2255b56ffe08828",
+  "source_digest": "sha256:5fd0abec0a7315ef0d12c1f00ad17e83c6062e10557979050d8c28d6db402e2d",
+  "verified_digest": "sha256:ca91bed6bca8ce3fdb349c0300a5086f130cdb078f7702f82a42edb69475dff3",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:1e80bf71697b2242b0fb2e7b06ea79a5934e3c70cc7ffce49bf753a23196022f",
+  "git_head": "92b4b618077a277cf0b839ea3b5f42f330d9f4ce",
+  "git_dirty": false,
+  "started_at": "2026-12-14T11:29:38.984152Z",
+  "ended_at": "2026-12-14T11:30:42.768518Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_a11_discovery_ranking.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmps9gaxpw_/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmps9gaxpw_/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 27.974,
+      "log_ref": ".factory/evidence/A11/logs/20261214T112938984152-b9aaaf63-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A11-S1",
+      "status": "pass",
+      "tests_matched": 52,
+      "tests_passed": 52,
+      "not_passed": [],
+      "unmatched_checks": []
+    },
+    {
+      "id": "A11-S2",
+      "status": "pass",
+      "tests_matched": 52,
+      "tests_passed": 52,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A10": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 62.985,
+    "cpu_seconds": 34.713,
+    "tests": 52.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_a11_discovery_ranking.py"
+      ],
+      "run": [
+        "tests/integration/test_a11_discovery_ranking.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A11/verify-20261214T113042768518Z-44b25c04.json",
+  "verified_at_rev": "92b4b618077a277cf0b839ea3b5f42f330d9f4ce",
+  "bookkeeping_changed_after_verify": []
+}
