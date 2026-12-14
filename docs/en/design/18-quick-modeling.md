@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/18-quick-modeling.md sha256:7203c5bbc70c44d6d19ef247441a11a5c0788d19fe1bb61ef8f914af36354efb -->
+<!-- translation-of: docs/design/18-quick-modeling.md sha256:2e4b3211421738b2281310f5d5bcc607710a9f080cb4b9e4bd4c5675b338c1f3 -->
 > English translation of [docs/design/18-quick-modeling.md](../../design/18-quick-modeling.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Quick modeling (quickly checking local tabular data)
@@ -15,7 +15,7 @@
 ## 2. Scope and non-goals
 
 - **In scope**: tabular binary classification, multiclass classification and regression.
-- **Non-goals**: dedicated time-series forecasting features, text and image features, deep learning, multiple target variables, ensembling and stacking, search over feature selection, model deployment and serving, running from the management console (the viewing screen was placed, separately from this specification, in §8.1 of [design 17](17-management-console.md). The canonical source of status is `tasks/<ID>.yaml`), data acquisition (`fetch`), replacing the existing 6 cases.
+- **Non-goals** (in M21, only the embedding of a text column by a fixed encoder was added, in §12A; nothing else was changed): dedicated time-series forecasting features, text and image features, deep learning, multiple target variables, ensembling and stacking, search over feature selection, model deployment and serving, running from the management console (the viewing screen was placed, separately from this specification, in §8.1 of [design 17](17-management-console.md). The canonical source of status is `tasks/<ID>.yaml`), data acquisition (`fetch`), replacing the existing 6 cases.
 
 ## 3. Entry points (CLI, arguments, output, exit codes)
 
@@ -820,6 +820,89 @@ On 2026-11-28, the decisions of the specification's owner (1–20 of decisions.m
 - Integration: add `app.add_typer(quick_app, name="quick")` to `src/mlops_factory/cli/main.py` (a shared file. The main session integrates it). Registration in `cli/panels.py` is A06.
 - Tests: `tests/unit/test_a0N_*`, `tests/integration/…`, `tests/security/test_a07_quick_security.py`.
 - Public names: `QuickRequest`, `RunManifest` and the module names follow this table. The names of other functions are not fixed by this specification. They are decided in the implementation, and making one public is treated as a change that adds it to this document.
+
+## 12A. Hugging Face datasets and text embedding (M21)
+
+> Added on 2026-12-14 ([ADR-0087](../../dev/adr/0087-huggingface-import.md), D05 to D08). **This chapter describes what is in the code.** The source of truth for status is `tasks/<ID>.yaml` (D05 to D08 and T21). The allow-list, the gates and fetching are in [design 04](04-cases-data.md), the threats and boundaries are in [design 10](10-security.md), and the steps for users are in the [guide](../user/guides/huggingface.md). **A real connection to the hub is unverified** (12A.7). The non-goal "text and image features" of §2 had only **the embedding of a text column by a fixed encoder** added by this chapter. Nothing else was changed.
+
+### 12A.1 Entry points
+
+Three options were added to `uv run factory quick run` (the code is `asset.py`, `text_embed.py`, `request.py` and `cli.py` under `src/mlops_factory/quick/`).
+
+| Option | Meaning |
+|---|---|
+| `--asset hf:<id>` | Use a dataset that has been fetched and is on the allow-list as the input, instead of `--data`. Specify exactly one of it and `--data`. It does not fetch (`factory fetch --asset hf:<id>` is a separate command) |
+| `--text-column <column>` | Turn a text column into the embeddings of a fixed encoder and use them as features. One column only. Specify it together with `--encoder` |
+| `--encoder hf:<id>` | An encoder (`kind: model`) that has been fetched and is on the allow-list. Specify it together with `--text-column`. It needs the plugin's approval (a person gives it) |
+
+- `--asset` and `--encoder` only read and verify the tree under `.factory/data/raw/hf-<id>/` and the allow-list, and do not fetch (fetching is `factory fetch --asset hf:<id>`). This means the code of this route has no connection; it does not mean communication is technically blocked.
+- Neither is connected to the six cases, acceptance evaluation, the holdout, permits, deployment or the Registry. It stays a dev-evaluation sandbox: values chosen by search are optimistic, and the test is used only once.
+
+### 12A.2 `--asset`
+
+- Resolution is offline, and it is redone at the start and at every intake step of a resume. A resumed run reads the same bytes or stops with `asset_changed`.
+- The entry must be `kind: dataset` with exactly one data file (Parquet or CSV). Several files are refused rather than concatenated (`asset_file_count`).
+- The gates are the same as when fetching (license, gated, personal data, file name and size; the reasons are `asset_license`, `asset_gated`, `asset_personal_data`, `asset_file_kind`, `asset_file_too_large` and `asset_file_collision`).
+- It is `asset_changed` unless the tree is exactly the same as the entry (no extra file, no link, no other commit or license, and every digest matches). It is `asset_not_fetched` if it has not been fetched, `asset_not_listed` if it is not on the list, `asset_allow_list_invalid` if the list cannot be read, `asset_not_a_dataset` if it is not a dataset, `asset_linked` if a file has another name (a hard link), and `asset_repo` if the repo name contains `..`.
+- **Record of origin** (`AssetProvenance`): `asset`, `repo`, `commit`, the `name`, `size` and `sha256` of the file, `license`, `approver`, `approved_on` and the digest of the entry. It holds no data value and no path (the approver is shown only when it consists of safe characters, and `purpose` and `personal_data` are not held). It goes into the run manifest, the start audit event, the report, the summary and the tracking params. `approver` is shown only when it consists of safe characters, and otherwise as `<redacted>`.
+
+### 12A.3 `--text-column` and `--encoder`
+
+- **Rules for combinations** (exit 64, `invalid_argument`): giving only one of the two, the same column as `--time-column` or `--group-column` (`split_column`), a column in `--exclude` (`excluded`) and a reference that is not of the form `hf:<id>` (`bad_ref`) are refused. If the column is not in the table it is `column_not_found` (exit 64).
+- **The encoder**: an entry of `kind: model` that has all of `model.safetensors`, `config.json` and `tokenizer.json` (at the root). The other files are verified but not used. If `model.safetensors` is over 192 MiB it is `encoder_too_large`. The plugin handles only an encoder whose `model_type` is `bert`, which has a WordPiece tokenizer, and whose weights are F32, F16 or BF16; anything else is refused with `encoder_unsupported_config`, `encoder_unsupported_weights` or `encoder_unsupported_tokenizer` (nothing is guessed).
+- **The plugin**: `text-embed` (`plugins/text_embed/`) is checked against the project's plugin allow-list (`contracts/plugins/allow-list.yaml`) before the run (before a run directory is made). If it is not listed, the digest differs, the plugin is missing or its environment cannot be provided, it is refused with `plugin_not_allowed`, `plugin_digest_mismatch`, `plugin_missing`, `plugin_environment` or `plugin_refused`. **The order of refusals is the input (`--asset`, file, columns), the encoder (`encoder_*`), and then the plugin (`plugin_*`)** (`text_embed.prepare` checks the encoder first and only then checks the plugin against the allow-list). **The plugin's entry is not in the allow-list as of the time this chapter was written (2026-12-14).** At that time the Hugging Face allow-list (`contracts/hf/allow-list.yaml`) is also empty, so the first refusal for `--encoder` is `encoder_not_listed`, and `plugin_not_allowed` appears only after an encoder has been registered and fetched. A person adds the plugin's entry after reading the plugin's code and approving its digest.
+- **Nature of the plugin**: it runs in a separate process and is "declared network-free and reviewed". **The host does not block communication, so this is not enforced. The real control is a person reading the code and approving its digest.** The plugin only reads input files and writes output files, and fetches nothing.
+- **Embedding**: it is done once, in the intake step. The text column is replaced, at its position, by numeric columns starting with `text_emb_0000` (width `dim`, at most 1,024), and the later steps see an ordinary numeric table. It is the mean of the BERT tokens normalized to unit L2 norm (`mean_l2`). The encoder is fixed and each text does not depend on other rows, so nothing leaks across the splits. A missing cell is embedded as an empty text and counted in `n_missing`. The original text is stored nowhere in this run and is not output (the embeddings go only into the run's `data/frame.parquet`). A name starting with `text_emb_` in another column is refused with `encoder_column_name`.
+- **Record of origin** (`TextEmbeddingProvenance`): the entry of the encoder (id, repo, commit, the `size` and `sha256` of the three files, license, approver, date, digest of the entry), the plugin's `id`, `version` and distribution digest, and the counts (`n_texts`, `n_missing`, `dim`, `max_tokens`, `n_calls`). It holds no text, no embedding value and no path.
+
+### 12A.4 Bounds (refused, not truncated)
+
+| Bound | Value | `why` when exceeded |
+|---|---|---|
+| Rows (number of texts) | 50,000 | `text_too_many_rows` |
+| Characters per text | 4,000 | `text_too_long` |
+| Tokens per text (including `[CLS]` and `[SEP]`) | 512 (or the encoder's `max_position_embeddings` if that is smaller) | `text_too_many_tokens` |
+| Embedding width | 1,024 | refused by the encoder's config (`encoder_unsupported_config`) |
+| `model.safetensors` | 192 MiB | `encoder_too_large` |
+| Rows per plugin call | 2,000 | split into several calls when exceeded |
+
+- **The profile limits of quick, and time**: the limits of the profile of `quick run` (`_SIZE_LIMITS` in `limits.py`) also apply to the file of `--asset`. File size, rows and columns are `lite`: 100 MiB, 500,000 rows and 300 columns; `standard`: 500 MiB, 2,000,000 rows and 500 columns; `extended`: 1,024 MiB, 5,000,000 rows and 1,000 columns. They are smaller than the limit of fetching (512 MiB per dataset file), so **a dataset that could be fetched can still be refused by `quick run --asset` with `too_large_for_profile` (the `reason`; exit 1)** (for example, when it is over 100 MiB under `lite`). It is also refused with the same `reason` when rows x used columns x 8 bytes x 4 exceeds half of `rss_target_gib` (for `lite`, half of 2.0 GiB, which is 33,554,432 cells). In embedding, the columns become `dim` columns, so it is checked with the encoder's `hidden_size` before the calls and with the real `dim` afterwards. The same applies when the matrix after features, train rows x number of features x 8 bytes, exceeds 35% of `rss_target_gib`.
+- **Time**: the limit of one plugin call is the shorter of `PLUGIN_TIMEOUT_S` (900 seconds) and what is left of the run's `--minutes` (10 minutes by default, up to 30 minutes for `lite`; 10 seconds even if less than 10 seconds is left). If it is exceeded, the plugin is stopped and it becomes an `internal_error` (`plugin_failed_timeout`). The time it takes to embed 50,000 rows with numpy has not been measured, so whether it fits in `--minutes` is unverified.
+- **Rule for splitting**: the texts are cut by their size in bytes as UTF-8 JSON, and one call has at most 2,000 rows and a size that fits in what is left of the plugin host's input limit (256 MiB) after the encoder's files. So the number of calls is at least `ceil(rows / 2000)`. If what is left is under 64 KiB, there is no room for the texts because the encoder is too large, and it is refused with `encoder_too_large`. If a single text does not fit one call's budget it is `text_input_too_large`.
+- **The token bound is found inside a call**: the number of characters and the number of rows are checked before the calls, but the number of tokens is counted by the plugin that ran the tokenizer. So a text that exceeds it is refused by the call that holds that text, and the earlier calls have already run (it is not checked early; checking beforehand would need another operation added to the plugin, which changes the digest and so is a human decision). It fails closed.
+- **Work copies of texts**: they are placed in `<run>/work/text_embed/` for each call and removed after the call and in a `finally`. A kill or a power loss cannot remove them, so **at every start and resume**, after the training lease is taken and before any data is read, the `work/text_embed` of all runs is removed (`sweep_stale_texts`; this is done even for a run without a text column). If it cannot be removed it is an `internal_error` (`text_work_not_removed`) and the run does not start.
+
+### 12A.5 Reason codes
+
+The JSON on standard output holds only the `reason` and the exit code. The one line on standard error is `quick: <reason> <why>`, and `why` is shown only when it is an identifier that starts with `asset_`, `encoder_`, `plugin_` or `text_` (`_refusal` in `cli.py`). In the table below, `bad_ref`, `split_column` and `excluded` of `invalid_argument`, and the option name of `column_not_found`, exist only in the error's detail and are shown neither on standard output nor on standard error.
+
+| `reason` (exit code) | `why` |
+|---|---|
+| `invalid_argument` (64) | only the `reason` is shown. The values in the detail are `bad_ref` (`field` is `asset` or `encoder`), `split_column` and `excluded` (`field` is `text_column`). A wrong specification of `--asset` and `--data`, or only one of `--text-column` and `--encoder` |
+| `column_not_found` (64) | the column of `--text-column` is missing (the option name `text_column` is only in the detail and is not shown) |
+| `path_refused` (1) | `asset_not_listed`, `asset_not_fetched`, `asset_changed`, `asset_allow_list_invalid`, `asset_not_a_dataset`, `asset_file_count`, `asset_linked`, `asset_repo`, `asset_license`, `asset_gated`, `asset_personal_data`, `asset_file_kind`, `asset_file_too_large`, `asset_file_collision` |
+| `path_refused` (1) | `encoder_not_listed`, `encoder_not_a_model`, `encoder_files`, `encoder_too_large`, `encoder_not_fetched`, `encoder_linked`, `encoder_changed`, `encoder_allow_list_invalid`, `encoder_repo`, `encoder_column_name`, `encoder_license`, `encoder_gated`, `encoder_personal_data`, `encoder_file_kind`, `encoder_file_too_large`, `encoder_file_collision`, `encoder_unsupported_config`, `encoder_unsupported_weights`, `encoder_unsupported_tokenizer` |
+| `path_refused` (1) | `plugin_not_allowed`, `plugin_digest_mismatch`, `plugin_missing`, `plugin_environment`, `plugin_refused`, `plugin_input_refused` |
+| `path_refused` (1) | `text_too_many_rows`, `text_too_long`, `text_too_many_tokens`, `text_not_text`, `text_input_too_large` |
+| `internal_error` (1) | `plugin_failed_<code>` (the plugin ended abnormally), `plugin_outputs` (the plugin's output fails the checks of shape, type and finiteness), `text_work_not_removed` |
+
+- `text_input_too_large` and `plugin_input_refused`: a refusal because a call's input exceeds the plugin host's limit (256 MiB) is `text_input_too_large`, and a refusal by the host under any other rule on inputs is `plugin_input_refused`.
+- `encoder_too_large` means both the case where `model.safetensors` is over 192 MiB and the case where, once the encoder's files are passed, no room is left for the texts.
+
+### 12A.6 What is not done
+
+- Fine-tuning of the encoder. The embedding is the output of a fixed encoder and is not trained to fit the data.
+- Images and audio, nested columns, and several text columns.
+- Private and gated repos (no token is sent).
+- Connecting an imported dataset or model to the six cases, freezing, acceptance evaluation, permits, deployment or the Registry.
+- The `datasets` library, loading scripts and `trust_remote_code`.
+
+### 12A.7 Unverified
+
+- **A real connection to the hub has not been confirmed.** The allow-list is empty. The ordinary checks use a fake transfer and do not communicate.
+- The hosts the files redirect to (`HF_DOWNLOAD_HOSTS`) and the shape of the answer of the metadata API that `factory hf inspect` reads are unmeasured assumptions.
+- A person confirms the real connection by registering one public repo in the allow-list. The steps and the items to record are written at the end of the [guide](../user/guides/huggingface.md).
+- There is no record of Claude Code's response to a request, or of running text embedding on a user's real data (unverified).
 
 ## 13. Implementation status
 

@@ -12,7 +12,7 @@
 ## 2. 範囲と非目的
 
 - **対象**：表形式の二値分類・多クラス分類・回帰。
-- **非目的**：時系列予測の専用機能、文章・画像の特徴量、深層学習、複数の目的変数、アンサンブル・スタッキング、特徴量選択の探索、モデルの配備・serve、管理コンソールからの実行（閲覧の画面は、この仕様とは別に[設計17](17-management-console.md)の§8.1に置いた。状態の正本は`tasks/<ID>.yaml`）、データの取得（`fetch`）、既存の6ケースの置き換え。
+- **非目的**（M21で、固定したencoderによる文章の列の埋め込みだけを§12Aで足した。ほかは変えていない）：時系列予測の専用機能、文章・画像の特徴量、深層学習、複数の目的変数、アンサンブル・スタッキング、特徴量選択の探索、モデルの配備・serve、管理コンソールからの実行（閲覧の画面は、この仕様とは別に[設計17](17-management-console.md)の§8.1に置いた。状態の正本は`tasks/<ID>.yaml`）、データの取得（`fetch`）、既存の6ケースの置き換え。
 
 ## 3. 入口（CLI と引数・出力・終了コード）
 
@@ -817,6 +817,89 @@ test の使用は、次の宣言と保存の順序で守る（B1）。
 - 統合：`src/mlops_factory/cli/main.py` に `app.add_typer(quick_app, name="quick")` を足す（共有ファイル。主セッションが統合する）。`cli/panels.py` への登録は A06。
 - 試験：`tests/unit/test_a0N_*`、`tests/integration/…`、`tests/security/test_a07_quick_security.py`。
 - 公開の名前：`QuickRequest`・`RunManifest` とモジュールの名前は、この表に従う。その他の関数の名前は、この仕様が固定しない。実装で決め、公開するなら、この文書へ追記する変更として扱う。
+
+## 12A. Hugging Faceのdatasetと文章の埋め込み（M21）
+
+> 2026-12-14に追加（[ADR-0087](../dev/adr/0087-huggingface-import.md)、D05〜D08）。**この章は、コードにあるものを書く。** 状態の正本は`tasks/<ID>.yaml`（D05〜D08・T21）。取り込みの許可一覧・関門・取得は[設計04](04-cases-data.md)、脅威と境界は[設計10](10-security.md)、利用者向けの手順は[手順書](../user/guides/huggingface.md)。**hubへの実接続は未確認である**（12A.7）。§2の「文章・画像の特徴量」の非目的は、この章で、固定したencoderによる**文章の列の埋め込みだけ**を足した。ほかは変えていない。
+
+### 12A.1 入口
+
+`uv run factory quick run`に、次の3つのオプションを足した（コードは`src/mlops_factory/quick/`の`asset.py`・`text_embed.py`・`request.py`・`cli.py`）。
+
+| オプション | 意味 |
+|---|---|
+| `--asset hf:<id>` | `--data`の代わりに、取得済みで許可一覧にあるdatasetを入力にする。`--data`とはちょうど一方だけを指定する。取得はしない（`factory fetch --asset hf:<id>`は別の命令） |
+| `--text-column <column>` | 文章の列を、固定したencoderの埋め込みにして特徴量にする。1列だけ。`--encoder`と一緒に指定する |
+| `--encoder hf:<id>` | 取得済みで許可一覧にあるencoder（`kind: model`）。`--text-column`と一緒に指定する。pluginの承認が要る（人が行う） |
+
+- `--asset`と`--encoder`は、`.factory/data/raw/hf-<id>/`の木と許可一覧を読んで検証するだけで、取得はしない（取得は`factory fetch --asset hf:<id>`）。これは、この経路のcodeが接続を持たないという意味であり、通信を技術的に塞ぐ意味ではない。
+- どちらも、6ケース・受入評価・holdout・permit・配備・Registryに接続しない。dev評価の砂場のままで、探索の値は楽観的、testは1回だけである。
+
+### 12A.2 `--asset`
+
+- 解決はオフラインで、開始時と、再開のintake手順のたびにやり直す。再開したrunは同じbytesを読むか、`asset_changed`で止まる。
+- 項目は`kind: dataset`で、data fileがちょうど1つ（ParquetまたはCSV）でなければならない。複数のfileは、連結せずに拒否する（`asset_file_count`）。
+- 関門は取得のときと同じ（ライセンス・gated・個人データ・file名と大きさ。理由は`asset_license`・`asset_gated`・`asset_personal_data`・`asset_file_kind`・`asset_file_too_large`・`asset_file_collision`）。
+- 木が項目と完全に同じ（余分なfile・link・別のcommit・別のライセンスが無く、全digestが一致）でなければ`asset_changed`。取得していなければ`asset_not_fetched`、一覧に無ければ`asset_not_listed`、一覧が読めなければ`asset_allow_list_invalid`、datasetでなければ`asset_not_a_dataset`、fileに別の名前（hard link）があれば`asset_linked`、repo名が`..`を含めば`asset_repo`。
+- **出所の記録**（`AssetProvenance`）：`asset`・`repo`・`commit`・fileの`name`・`size`・`sha256`・`license`・`approver`・`approved_on`・項目のdigest。データの値とpathは持たない（承認者は安全な文字のときだけ表示し、`purpose`と`personal_data`は持たない）。run manifest・開始の監査イベント・レポート・要約・trackingのparamsに入る。`approver`は、安全な文字だけのときに限り表示し、それ以外は`<redacted>`。
+
+### 12A.3 `--text-column`と`--encoder`
+
+- **組合せの規則**（終了64、`invalid_argument`）：片方だけの指定、`--time-column`・`--group-column`と同じ列（`split_column`）、`--exclude`にある列（`excluded`）、`hf:<id>`の形でない参照（`bad_ref`）は拒否する。列がtableに無ければ`column_not_found`（終了64）。
+- **encoder**：`kind: model`で、`model.safetensors`・`config.json`・`tokenizer.json`を全て（rootに）持つ項目。ほかのfileは検証するが使わない。`model.safetensors`が192 MiBを超えれば`encoder_too_large`。pluginが扱うのは、`model_type`が`bert`で、WordPieceのtokenizerを持ち、重みがF32・F16・BF16のencoderだけで、ほかは`encoder_unsupported_config`・`encoder_unsupported_weights`・`encoder_unsupported_tokenizer`で拒否する（推測しない）。
+- **plugin**：`text-embed`（`plugins/text_embed/`）を、projectのplugin許可一覧（`contracts/plugins/allow-list.yaml`）で、runの前（run directoryを作る前）に検査する。載っていない・digestが違う・pluginが無い・環境を用意できない場合は、`plugin_not_allowed`・`plugin_digest_mismatch`・`plugin_missing`・`plugin_environment`・`plugin_refused`で拒否する。**拒否の順は、入力（`--asset`・file・列）、encoder（`encoder_*`）、plugin（`plugin_*`）である**（`text_embed.prepare`は、encoderを先に検査し、その後にpluginを許可一覧と照らす）。**このpluginの項目は、この章を書いた時点（2026-12-14）の許可一覧には無い**。この時点では、Hugging Faceの許可一覧（`contracts/hf/allow-list.yaml`）も空なので、`--encoder`の最初の拒否は`encoder_not_listed`で、`plugin_not_allowed`は、encoderを登録して取得した後に初めて現れる。pluginの項目は、人が、pluginのcodeを読み、そのdigestを承認して追加する。
+- **pluginの性質**：別processで動き、「network無しと宣言し、レビューする」もの。**hostは通信を塞がないので、強制ではない。本当の管理は、人がcodeを読んでdigestを承認すること。** pluginは入力のfileを読み、出力のfileを書くだけで、何も取得しない。
+- **埋め込み**：intake手順で1回だけ行う。文章の列は、その位置で、`text_emb_0000`から始まる数値の列（幅`dim`、最大1,024）に置き換わり、以降の手順は普通の数値のtableを見る。BERT tokenの平均をL2正規化したもの（`mean_l2`）。encoderは固定で、各文章は他の行に依存しないので、分割をまたいだ漏れは起きない。欠けたセルは空の文章として埋め込み、`n_missing`に数える。元の文章は、このrunのどこにも保存せず、出力しない（埋め込みは、runの`data/frame.parquet`にだけ入る）。ほかの列に`text_emb_`で始まる名前があれば`encoder_column_name`で拒否する。
+- **出所の記録**（`TextEmbeddingProvenance`）：encoderの項目（id・repo・commit・3つのfileの`size`と`sha256`・ライセンス・承認者・日付・項目のdigest）、pluginの`id`・`version`・distribution digest、件数（`n_texts`・`n_missing`・`dim`・`max_tokens`・`n_calls`）。文章・埋め込みの値・pathは持たない。
+
+### 12A.4 上限（拒否し、切り捨てない）
+
+| 上限 | 値 | 超えたときの`why` |
+|---|---|---|
+| 行（文章の件数） | 50,000 | `text_too_many_rows` |
+| 1文の文字数 | 4,000 | `text_too_long` |
+| 1文のtoken数（`[CLS]`・`[SEP]`を含む） | 512（encoderの`max_position_embeddings`が小さければそれ） | `text_too_many_tokens` |
+| 埋め込みの幅 | 1,024 | encoderの設定で拒否（`encoder_unsupported_config`） |
+| `model.safetensors` | 192 MiB | `encoder_too_large` |
+| 1回のplugin呼び出しの行 | 2,000 | 超えるときは分けて呼ぶ |
+
+- **quickのprofileの上限と時間**：`--asset`のfileにも、`quick run`のprofileの上限（`limits.py`の`_SIZE_LIMITS`）が掛かる。ファイル・行・列は、`lite`が100 MiB・500,000行・300列、`standard`が500 MiB・2,000,000行・500列、`extended`が1,024 MiB・5,000,000行・1,000列である。取得の上限（datasetの1fileは512 MiB）より小さいので、**取得できたdatasetでも、`quick run --asset`が`too_large_for_profile`（`reason`。終了1）で拒否されうる**（`lite`で100 MiBを超えるとき、など）。さらに、行×使う列×8 bytes×4が`rss_target_gib`の半分（`lite`は2.0 GiBの半分で、33,554,432セル）を超えると、同じ`reason`で拒否する。埋め込みでは、列が`dim`列になるので、呼び出しの前にencoderの`hidden_size`で、後に実際の`dim`で検査する。特徴量にした後の行列がtrainの行×特徴量の数×8 bytesで`rss_target_gib`の35%を超える場合も同じである。
+- **時間**：1回のplugin呼び出しの上限は、`PLUGIN_TIMEOUT_S`（900秒）と、runの`--minutes`の残り（既定10分、`lite`は30分まで。残りが10秒より少なくても10秒）の短いほうである。超えるとpluginが止められ、`internal_error`（`plugin_failed_timeout`）になる。50,000行をnumpyで埋め込むのに掛かる時間は測っていないので、`--minutes`に収まるかは未確認である。
+- **分割の規則**：文章は、UTF-8のJSONにしたbytesで区切り、1回の呼び出しは2,000行以下で、plugin hostの入力上限（256 MiB）からencoderのfileを引いた残りに収まる大きさにする。したがって呼び出しの回数は、少なくとも`ceil(rows / 2000)`である。残りが64 KiB未満なら、encoderが大きすぎて文章の置き場が無いので`encoder_too_large`で拒否する。1つの文章が1回の予算に入らなければ`text_input_too_large`。
+- **token数の上限は呼び出しの中で見つかる**：文字数と行数は呼び出しの前に検査するが、token数はtokenizerを動かしたpluginが数える。だから、超える文章は、その文章を含む呼び出しで拒否され、それより前の呼び出しは実行済みである（早くは検査しない。前もって検査するにはpluginに別の操作を足す必要があり、digestが変わるので人の決定になる）。失敗して閉じる（fail-closed）。
+- **文章の作業copy**：呼び出しごとに`<run>/work/text_embed/`へ置き、呼び出しの後と`finally`で消す。killや電源断では消せないので、**開始と再開のたびに**、学習の排他を取った後・データを読む前に、全runの`work/text_embed`を消す（`sweep_stale_texts`。文章の列が無いrunでも行う）。消せなければ`internal_error`（`text_work_not_removed`）で、runは始まらない。
+
+### 12A.5 理由コード
+
+標準出力のJSONには`reason`と終了コードだけが出る。標準エラーの1行は`quick: <reason> <why>`で、`why`が出るのは、`asset_`・`encoder_`・`plugin_`・`text_`で始まる識別子のときだけである（`cli.py`の`_refusal`）。次の表の`invalid_argument`の`bad_ref`・`split_column`・`excluded`と、`column_not_found`のオプション名は、エラーのdetailにだけあり、標準出力にも標準エラーにも出ない。
+
+| `reason`（終了コード） | `why` |
+|---|---|
+| `invalid_argument`（64） | 画面に出るのは`reason`だけ。detailの値は、`bad_ref`（`field`が`asset`または`encoder`）、`split_column`・`excluded`（`field`が`text_column`）。`--asset`と`--data`の指定の誤り、`--text-column`と`--encoder`の片方だけ |
+| `column_not_found`（64） | `--text-column`の列が無い（オプション名`text_column`はdetailにだけあり、画面には出ない） |
+| `path_refused`（1） | `asset_not_listed`・`asset_not_fetched`・`asset_changed`・`asset_allow_list_invalid`・`asset_not_a_dataset`・`asset_file_count`・`asset_linked`・`asset_repo`・`asset_license`・`asset_gated`・`asset_personal_data`・`asset_file_kind`・`asset_file_too_large`・`asset_file_collision` |
+| `path_refused`（1） | `encoder_not_listed`・`encoder_not_a_model`・`encoder_files`・`encoder_too_large`・`encoder_not_fetched`・`encoder_linked`・`encoder_changed`・`encoder_allow_list_invalid`・`encoder_repo`・`encoder_column_name`・`encoder_license`・`encoder_gated`・`encoder_personal_data`・`encoder_file_kind`・`encoder_file_too_large`・`encoder_file_collision`・`encoder_unsupported_config`・`encoder_unsupported_weights`・`encoder_unsupported_tokenizer` |
+| `path_refused`（1） | `plugin_not_allowed`・`plugin_digest_mismatch`・`plugin_missing`・`plugin_environment`・`plugin_refused`・`plugin_input_refused` |
+| `path_refused`（1） | `text_too_many_rows`・`text_too_long`・`text_too_many_tokens`・`text_not_text`・`text_input_too_large` |
+| `internal_error`（1） | `plugin_failed_<code>`（pluginが異常終了）・`plugin_outputs`（pluginの出力が形・型・有限性の検査に通らない）・`text_work_not_removed` |
+
+- `text_input_too_large`と`plugin_input_refused`：呼び出しの入力がplugin hostの上限（256 MiB）を超える拒否は`text_input_too_large`、hostがそれ以外の入力の規則で拒否したものは`plugin_input_refused`。
+- `encoder_too_large`は、`model.safetensors`が192 MiBを超えるときと、encoderのfileを渡すと文章の置き場が残らないときの両方を指す。
+
+### 12A.6 扱わないこと
+
+- encoderのfine-tuning。埋め込みは固定のencoderの出力で、データに合わせて学習しない。
+- 画像・音声、入れ子の列、複数の文章の列。
+- private・gatedのrepo（tokenを送らない）。
+- 取り込んだdataset・modelを、6ケース・固定・受入評価・permit・配備・Registryへ接続すること。
+- `datasets`ライブラリ、loading script、`trust_remote_code`。
+
+### 12A.7 未確認
+
+- **hubへの実接続は確認していない。** 許可一覧は空である。通常の検査は偽の転送を使い、通信しない。
+- fileのredirect先のhost（`HF_DOWNLOAD_HOSTS`）と、`factory hf inspect`が読むmetadata APIの応答の形は、実測していない仮定である。
+- 実接続の確認は、人が許可一覧に公開repoを1つ登録して行う。手順と記録する項目は[手順書](../user/guides/huggingface.md)の末尾に書いた。
+- Claude Codeからの依頼への応答、利用者の実データでの文章の埋め込みの実行は、記録が無い（未確認）。
 
 ## 13. 実装状況
 

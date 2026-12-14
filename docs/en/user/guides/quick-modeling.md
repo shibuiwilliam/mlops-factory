@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/quick-modeling.md sha256:53a369b0ae3cf87a031dcff44ebe4da5275348cf1f99bbd22c7807194caad482 -->
+<!-- translation-of: docs/user/guides/quick-modeling.md sha256:0ee00841814368ccc575950c073f4fb5228de2a67f10dcd5a90cbbc36fdb3898 -->
 > English translation of [docs/user/guides/quick-modeling.md](../../../user/guides/quick-modeling.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Guide to quick verification of tabular data (quick modeling)
@@ -83,6 +83,8 @@ The options of `run` are as shown by `uv run factory quick run --help`.
 | `--asset` | None | Uses an already imported Hugging Face dataset as the input (exclusive with `--data`). Never fetches |
 | `--text-column` | None | Embeds a text column with a fixed encoder into features (given together with `--encoder`) |
 | `--encoder` | None | A fetched encoder (`hf:<id>`) of the allow-list. The plugin must be approved (a person does that) |
+
+The steps for importing and using a Hugging Face dataset and encoder are in [Importing from Hugging Face](huggingface.md) (a person registers the allow-list entries and approves the plugin).
 
 The metrics per task are as follows.
 

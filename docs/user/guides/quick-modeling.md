@@ -81,6 +81,8 @@ uv run factory quick report <run id>
 | `--text-column` | なし | 文章の列を、固定した encoder で埋め込んで特徴量にする（`--encoder` と一緒に指定する） |
 | `--encoder` | なし | 取得済みで許可一覧にある encoder（`hf:<id>`）。plugin の承認が要る（人が行う） |
 
+Hugging Face の dataset と encoder を取り込んで使う手順は、[Hugging Face の取込み](huggingface.md)にあります（許可一覧の登録と plugin の承認は人が行います）。
+
 課題ごとの指標は次のとおりです。
 
 | 課題 | 既定の主指標 | 選べる指標 | 向き |

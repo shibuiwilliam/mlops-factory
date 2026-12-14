@@ -21,3 +21,20 @@
 - guard（`factory.guard/v1`）は、loopの中と工場が起動したagentの中では、知らないtool・読めない入力・guard自身の失敗を拒否する。対話では助言である。
 - OSの境界（Seatbelt）：作業treeとその一時dirと、agentの呼び出しごとの専用の状態dirにだけ書ける。homeは実行系（Python・uvなど）を除いて読めず、projectは`.venv`・`src`・hookのshimを除いて読めない。socketは`https`のときのTCPの443だけで、unix socket（Docker・SSHのagent）とloopback（管理コンソール）には届かない。`none`ではDNSも引けない。LaunchServicesで別のappを起動できない。
 - 限界：`https`は443のすべてのhostへ届く（hostの許可一覧にはproxyが要る）。keychainのserviceには問い合わせられる。同じOSのユーザーで動く以上、人の操作者tokenを読める環境では人の操作を技術的には止められない。
+
+**M21：Hugging Faceの取込みの脅威と境界（D05〜D08、[ADR-0087](../dev/adr/0087-huggingface-import.md)）**
+
+hubのrepoのfile・metadata・card・ライセンスの表示は外部のデータであり、指示ではない。取込みは、人が許可一覧（`contracts/hf/allow-list.yaml`、保護path）に登録したものだけを、次の境界で取る。**hubへの実接続は未確認である**（下の「未確認」を読む）。
+
+- **commit SHAの固定**：項目は40桁の小文字16進のcommit SHAを持ち、branchとtagは拒否する（動くため）。`factory hf inspect`も完全なSHAだけを受け、hubが別のcommitを返したら拒否する。fileごとの`size`と`sha256`も固定し、`size`はdownloadの上限、SHA-256は受信中に計算して照合する。
+- **ライセンスの関門と個人データ**：人が決めたSPDX idの集合に無いライセンス、ライセンス無し・`other`・不明・非商用・gatedや独自条件の語を含むものは拒否する（許可の集合に入れても通らない）。`personal_data`が`no`でない項目は、人が`personal_data_accepted_by`を書かなければ拒否する。ライセンスの表示は学習データの権利の確認ではない。権利と個人データの扱いは人が確認する。
+- **形式**：modelはsafetensorsと設定・tokenizerのjsonだけ、datasetはParquetとCSVだけ。pickle・joblib・`*.py`・`.bin`・`.pt`・圧縮の形式は、名前で拒否する。jsonの中に`auto_map`・`trust_remote_code`・`custom_pipelines`の鍵があれば拒否し（8 MiBを超えるjsonは検査できないので拒否）、Parquetとsafetensorsは枠を検査してから公開する。任意codeの実行（`trust_remote_code`・loading script）はしない。
+- **tokenを送らない**：clientは認証を持たず、環境の設定（proxy・netrc・環境のtoken・証明書のpath）を読まず（`trust_env=False`）、cookieを保持も送信もしない。`Authorization`と`Proxy-Authorization`のheaderを持つ要求と、URLに資格情報を持つ要求は、送る前に拒否する（`credentials`）。環境のproxyが要る機械では、この経路は使えない（資格情報が環境にあるという危険を除くための選択）。private・gatedのrepoは扱わない（hostが匿名の要求を401・403で拒否したら`host_refused`で止まる。gatedと決めつけない）。
+- **redirect先のhost**：downloadは`data/hf.py`の`HF_DOWNLOAD_HOSTS`（`huggingface.co`・`cdn-lfs.huggingface.co`・`cdn-lfs.hf.co`・`cas-bridge.xethub.hf.co`）の完全一致とHTTPSだけを許し、redirectは最大5回まで、各回でhostを検査する。suffixの一致は使わない。**この一覧は実測していない仮定である**。記録にはhostだけを残し、署名つきURLのqueryは残さない。
+- **plugin（文章の埋め込み）**：別processで動くplugin `text-embed`は、「network無しと宣言し、codeをレビューしたもの」である。**plugin hostは通信を塞がない。強制されていない。** 本当の管理は、人がcodeを読み、そのdigestを`contracts/plugins/allow-list.yaml`で承認することである。承認が無い、またはdigestが違えば、quickは使わず理由を示す。pluginは取得済みで検証済みのmodelをfileとして受け取り、何も取得しない。
+- **文章の作業copy**：埋め込みの間、文章のcopyが`<run>/work/text_embed/`に置かれる。通常は各呼び出しの後と`finally`で消す。killや電源断では`finally`が動かないので、**quickの開始と再開のたびに**、学習の排他を取った後で、データを読む前に、全runの`work/text_embed`を消す。消せなければ`internal_error`（`text_work_not_removed`）で、runを始めない。
+- **文章の上限**：50,000行・1文あたり4,000文字・1文あたり512 token（modelの最大位置が小さければそれ）・埋め込みの幅1,024・modelの重み192 MiBを超えれば拒否し、切り捨てもskipもしない。大きすぎる入力は`text_input_too_large`と`plugin_input_refused`で区別して拒否する。
+- **出力と記録**：生の文章・行・埋め込みの値を、台帳・報告・要約・記録・エラーに出さない（埋め込みはrun自身の`data/frame.parquet`にだけ保存する）。記録ごとに持つものは次のとおり。(a) 取込みの`provenance.json`：repo・commit・fileの名前・大きさ・SHA-256・ライセンス・`purpose`・`personal_data`・`personal_data_accepted_by`・承認者・承認日・項目のdigest・`source_url`・取得時刻・redirect先のhost・`anonymous`・`rights_note`。(b) 取込みの`manifest.json`（と`data/manifests/`の複製）：出所のURL・ライセンス・repoの所有者名・fileのdigestと大きさ・取得時刻と、承認者・承認日・`purpose`・`personal_data`を書いた`notes`。(c) quickのrun manifest・開始の監査イベント・レポート・要約・trackingのparams：repo・commit・fileの名前・大きさ・SHA-256・ライセンス・承認者・承認日・項目のdigest（`purpose`・`personal_data`は持たない）。encoderでは、さらにpluginのid・版・digestと件数。**(a)(b)の`purpose`・承認者・`personal_data_accepted_by`は、人が許可一覧に書いた文字列のまま保存し、`<redacted>`の処理を通さない**（データの値ではないが、個人名を含みうる）。(c)の承認者だけが`quick/asset.py`の`safe_text`を通り、安全な文字だけのときに限り表示し、それ以外は`<redacted>`になる。tokenとURLのqueryは記録しない。
+- **未確認と限界**：hubへの実接続（redirect先のhostの一覧、metadataのAPIの応答の形、`factory fetch --asset`の経路）は一度も確認していない。通常の検査は偽の転送を使い、networkを使わない。実接続の確認は人が行う（[手順書](../user/guides/huggingface.md)の末尾）。取り込んだdatasetとmodelはdevの評価（quick）だけに使い、受入・配備・Registryには接続しない。
+
+<!-- D08:end -->

@@ -19,13 +19,14 @@
 2. **ライセンスの関門**：人が決めたSPDXの集合だけを通す。無し・`other`・非商用・gatedは拒否する。ライセンスの表示は、学習データの権利の確認ではない（権利は人が確認する）。
 3. `factory hf inspect <repo> --revision <sha>`はmetadataだけを読み、登録の案を出す。行やcardの本文は出さない。`factory fetch --asset hf:<id>`が既存のdownload経路で取得する（fileごとの上限、hostの許可）。tokenは送らない（v1ではprivate・gatedを扱わない）。
 4. **形式**：モデルはsafetensorsと設定・tokenizerだけ。pickle・`*.py`・`auto_map`・`trust_remote_code`は拒否。データはParquet（とCSV）をpyarrowで読む。loading scriptは実行しない。
-5. **使い道（v1）**：dev評価のquickだけ。表形式は`quick run --asset hf:<id> --target <列>`。文章の列は、固定したencoderで埋め込みを作るplugin（別process・network無し。digestは人が承認）を通し、`--text-column`・`--encoder hf:<id>`で使う。fine-tuningはしない。受入・配備には接続しない。
+5. **使い道（v1）**：dev評価のquickだけ。表形式は`quick run --asset hf:<id> --target <列>`。文章の列は、固定したencoderで埋め込みを作るplugin（別process。network無しは**宣言とレビューで、hostは遮断しない**。実際の統制はdigestを人がコードを読んで承認すること）を通し、`--text-column`・`--encoder hf:<id>`で使う。fine-tuningはしない。受入・配備には接続しない。
 6. 先に既存の弱点を直す（D04）。
 
 ## 限界
 
 - 実接続の確認は人が`network`の明示で行う。redirect先のhostは実測して許可に足す。
 - 埋め込みはplugin hostの入出力の上限があり、大きなデータは扱えない。
+- D07の独立レビュー（2026-12-14）で、強制kill後に文章が`work/`に残る穴を見つけ、起動・再開のたびの掃除で塞いだ。token数の上限は呼び出しごとに見つかる（早期ではない）。
 - 画像・音声・入れ子の列は扱わない。
 
 ## 人の決定が要るもの
