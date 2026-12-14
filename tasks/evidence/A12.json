@@ -1,0 +1,81 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A12",
+  "kind": "verify",
+  "task_spec_digest": "sha256:62fec9d43eb0e8f2e5e0125a8baa76d964c52350f62ef7c40df46628e75e60ca",
+  "source_digest": "sha256:1cc2c84225aa761bddeaa38b549f64506d6fb1ecf36ae192e0fcf133a60681df",
+  "verified_digest": "sha256:1361da997c14faed2f10f01ab61c8d508c1c9b53669d701ca3328b1bdad9cb58",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:7a385499eb75f1745c39936e0bf3b4a133fafc26700d31713b83eabb256748f1",
+  "git_head": "9cb9fabc2dad832414a9cd4061501c4772e284b1",
+  "git_dirty": false,
+  "started_at": "2026-12-14T11:55:54.229309Z",
+  "ended_at": "2026-12-14T11:56:00.714437Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/unit/test_a12_discovery_skill.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpsm0tya6x/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpsm0tya6x/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 4.063,
+      "log_ref": ".factory/evidence/A12/logs/20261214T115554229309-e130a8c8-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A12-S1",
+      "status": "pass",
+      "tests_matched": 19,
+      "tests_passed": 19,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A11": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 6.074,
+    "cpu_seconds": 7.239,
+    "tests": 19.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/unit/test_a12_discovery_skill.py"
+      ],
+      "run": [
+        "tests/unit/test_a12_discovery_skill.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A12/verify-20261214T115600714437Z-3a1ea505.json",
+  "verified_at_rev": "9cb9fabc2dad832414a9cd4061501c4772e284b1",
+  "bookkeeping_changed_after_verify": []
+}
