@@ -1,4 +1,4 @@
-<!-- translation-of: ARCHITECTURE.md sha256:acd45450b1ba5936ffadb27a49f41a27b164b621bf3e077c0d4d11761bd949d6 -->
+<!-- translation-of: ARCHITECTURE.md sha256:855906adad5eb31a7af24e3d55e3ca4530beddc1128a64f7ad3a9b314daa46a7 -->
 > English translation of [ARCHITECTURE.md](../../ARCHITECTURE.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Overview of the MLOps Factory architecture (for developers)
@@ -485,6 +485,7 @@ flowchart LR
 | [18-quick-modeling.md](design/18-quick-modeling.md) | Quick validation of tabular data (quick). A sandbox for dev evaluation only |
 | [19-ports-and-plugins.md](design/19-ports-and-plugins.md) | Ports to external connections, adapters, plugins, layer boundaries, changes that raise versions |
 | [20-agent-interfaces.md](design/20-agent-interfaces.md) | The agent-neutral operation surface (guard protocol, tiers, Codex and OpenCode) |
+| [21-discovery.md](design/21-discovery.md) | Goal-driven development (organising the goal, looking at the data, options, a person's choice, dev evaluation, report. Dev only. M22) |
 
 ### 9.2 Design decisions (`docs/dev/adr/`)
 

@@ -920,3 +920,6 @@ def limits(project: project_mod.ProjectDocument, ev: Mapping[str, Any]) -> list[
             "A person looks at them."
         )
     return lines
+
+
+project_mod.register_template_scaffold("ranking", scaffold)

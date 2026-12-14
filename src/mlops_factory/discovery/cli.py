@@ -385,6 +385,9 @@ def _do_scaffold(
     from mlops_factory.discovery import project as project_mod
     from mlops_factory.discovery.ids import DiscoveryPaths
 
+    if template == "ranking":
+        from mlops_factory.discovery import ranking  # noqa: F401 - registers the ranking scaffold on import
+
     paths = _fpaths()
     doc = project_mod.scaffold(
         paths,

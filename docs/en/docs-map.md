@@ -1,4 +1,4 @@
-<!-- translation-of: docs/README.md sha256:3f2947ec5d4e9c52ab034af9132563fd6cff92f7a8e7759065745a10d8c7990d -->
+<!-- translation-of: docs/README.md sha256:dc2f8e6926e8e3f71968c075d1bf2436e4a6dda838cf64c89ddec18b617591d3 -->
 > English translation of [docs/README.md](../README.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Guide to docs/: users and developers
@@ -17,6 +17,7 @@ To read from the overall picture, see [MLOPS_FACTORY.md](MLOPS_FACTORY.md) (the 
 4. [Per-case guides](user/guides/cases/README.md): building, training, evaluating, running, stopping and deleting for the 6 cases (used with Claude Code).
 5. [Advanced](user/guides/advanced.md): tuning, experiment loop, batch inference, asynchronous inference, management console.
 6. [Quick validation of tabular data (quick)](user/guides/quick-modeling.md): quickly look at the target variable of your own CSV as a dev evaluation. A sandbox separate from the 6 cases. The steps for Hugging Face datasets and encoders are in [Importing from Hugging Face](user/guides/huggingface.md).
+   The steps from a goal-shaped request such as improving a KPI to options and a dev evaluation are in [Starting from a goal (discovery)](user/guides/discovery.md).
 7. [Management console](user/guides/console.md): in addition to viewing state, read quick, MLflow records, evaluation reports, data and records, inference, and the timeline of runs.
 8. [Operations runbook](user/runbooks/operations.md): start, stop, resume, rollback, human approval, kill switch, recovery. The other runbooks are in `docs/user/runbooks/`.
 9. [Data Card](user/cards/data/): a summary of each case's data sources, split and EDA.

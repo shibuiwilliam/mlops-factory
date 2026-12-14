@@ -45,7 +45,7 @@ import json
 import os
 import re
 import sqlite3
-from collections.abc import Generator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -588,6 +588,15 @@ def check_template_arguments(template: str, given: Mapping[str, object]) -> None
         raise DiscoveryError(Reason.invalid_argument, why="not_used_by_template", fields=unused)
 
 
+# Template scaffolds that live in their own module: that module registers its function when it is imported
+# (the CLI imports it before it scaffolds that template), so this module never imports it.
+_TEMPLATE_SCAFFOLDS: dict[str, Callable[..., ProjectDocument]] = {}
+
+
+def register_template_scaffold(template: str, function: Callable[..., ProjectDocument]) -> None:
+    _TEMPLATE_SCAFFOLDS[template] = function
+
+
 def scaffold(
     paths: FactoryPaths,
     discovery_id: str,
@@ -639,10 +648,12 @@ def scaffold(
     docs, decision = gate.require_decision_for(paths, discovery_id)
     require_kind(template, decision.option.kind)
     if template == "ranking":
-        from mlops_factory.discovery import ranking
-
+        # the ranking module registers its scaffold on import (no import of it here: that was an import cycle)
+        ranking_scaffold = _TEMPLATE_SCAFFOLDS.get("ranking")
+        if ranking_scaffold is None:
+            raise RuntimeError("template_not_registered")
         assert user_column is not None and item_column is not None and time_column is not None
-        return ranking.scaffold(
+        return ranking_scaffold(
             paths,
             docs,
             decision,

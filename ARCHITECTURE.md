@@ -482,6 +482,7 @@ flowchart LR
 | [18-quick-modeling.md](docs/design/18-quick-modeling.md) | 表形式データの素早い検証（quick）。dev の評価だけの砂場 |
 | [19-ports-and-plugins.md](docs/design/19-ports-and-plugins.md) | 外部接続の口、adapter、plugin、層の境界、版を上げる変更 |
 | [20-agent-interfaces.md](docs/design/20-agent-interfaces.md) | agent に依存しない操作面（guard protocol、段、Codex・OpenCode） |
+| [21-discovery.md](docs/design/21-discovery.md) | 目的から始める開発（KPIの整理・データの調査・案・人の選択・devの評価・報告。devだけ。M22） |
 
 ### 9.2 設計判断（`docs/dev/adr/`）
 

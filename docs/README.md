@@ -14,6 +14,7 @@
 4. [ケース別の手順書](user/guides/cases/README.md)：6ケースの構築・学習・評価・実行・停止・削除（Claude Code 併用）。
 5. [応用](user/guides/advanced.md)：探索、実験ループ、バッチ推論、非同期の推論、管理コンソール。
 6. [表形式データの素早い検証（quick）](user/guides/quick-modeling.md)：手元の CSV の目的変数を、dev の評価として素早く見る。6 ケースとは別の砂場です。Hugging Face の dataset・encoder を使う手順は[Hugging Face の取込み](user/guides/huggingface.md)。
+   KPI の改善など目的の形の依頼から施策の案と dev の評価へ進む手順は[目的から始める検討（discovery）](user/guides/discovery.md)。
 7. [管理コンソール](user/guides/console.md)：状態の閲覧に加えて、quick・MLflow の記録・評価の報告・データと記録・推論・実行の時系列を読む。
 8. [運用のrunbook](user/runbooks/operations.md)：起動・停止・再開・rollback・人の承認・kill switch・復旧。ほかのrunbookは`docs/user/runbooks/`。
 9. [Data Card](user/cards/data/)：ケースごとのデータの出典・分割・EDAの要約。
