@@ -1,0 +1,81 @@
+{
+  "schema_version": "factory.evidence/v1",
+  "task": "A10",
+  "kind": "verify",
+  "task_spec_digest": "sha256:d2a68fefe65008560a50ccc0fa101e95a93db7491f48203a705b6edea3682cb0",
+  "source_digest": "sha256:14ff4f38a75a852dc490f65736ba5f851cb02349a64158ccb0e61ff712647f52",
+  "verified_digest": "sha256:76865e2dad5ced4c753290e07309e4d8a7b6af09a41b141829ed72afc627b6c7",
+  "bookkeeping_changed": [],
+  "code_digest": "sha256:b18563ab2674528d816c953a8ab1bbc3196c2db7b32b90904c165a2c5114d59c",
+  "git_head": "69f2051a7677ab5e9b4ee08a1fa36a49bf58fed7",
+  "git_dirty": false,
+  "started_at": "2026-12-14T10:11:12.937798Z",
+  "ended_at": "2026-12-14T10:13:35.982476Z",
+  "commands": [
+    {
+      "name": "pytest",
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "mlops_factory.harness.pytest_report",
+        "-m",
+        "not network and not real_claude and not real_codex and not real_opencode and not isolated",
+        "-n",
+        "4",
+        "tests/integration/test_a10_discovery_tabular.py",
+        "--factory-report=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpdeu9vvrb/report-0.json",
+        "-p",
+        "mlops_factory.harness.rerun",
+        "--factory-collection=/var/folders/x4/1v5m360n3jbf6kh_yjjgnf4w0000gn/T/tmpdeu9vvrb/collection-0.json"
+      ],
+      "exit_code": 0,
+      "duration_seconds": 64.99,
+      "log_ref": ".factory/evidence/A10/logs/20261214T101112937798-e34e774c-0-pytest.log",
+      "retried_by": null,
+      "failed_tests": [],
+      "passed_tests": [],
+      "error_count": 0
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "A10-S1",
+      "status": "pass",
+      "tests_matched": 27,
+      "tests_passed": 27,
+      "not_passed": [],
+      "unmatched_checks": []
+    }
+  ],
+  "dependencies": {
+    "A09": "done"
+  },
+  "protected_mismatch": [],
+  "resources": {
+    "wall_seconds": 142.452,
+    "cpu_seconds": 82.497,
+    "tests": 27.0
+  },
+  "selection": [
+    {
+      "command": "pytest",
+      "requested": [
+        "tests/integration/test_a10_discovery_tabular.py"
+      ],
+      "run": [
+        "tests/integration/test_a10_discovery_tabular.py"
+      ],
+      "narrowed": [],
+      "dropped": []
+    }
+  ],
+  "flaky_rerun": [],
+  "status": "pass",
+  "reasons": [],
+  "local_evidence_ref": ".factory/evidence/A10/verify-20261214T101335982476Z-7bfcd13b.json",
+  "verified_at_rev": "69f2051a7677ab5e9b4ee08a1fa36a49bf58fed7",
+  "bookkeeping_changed_after_verify": []
+}
