@@ -1,4 +1,4 @@
-<!-- translation-of: docs/design/21-discovery.md sha256:b23dde20b183fefd03ea6e36eff91fcc8a511288b1cc9af35da74952d3af9683 -->
+<!-- translation-of: docs/design/21-discovery.md sha256:fa6f263250fb522073731c52302a2f78dccea925e0d43173ba84dcdcda8f5b67 -->
 > English translation of [docs/design/21-discovery.md](../../design/21-discovery.md). The Japanese original is canonical; if they differ, the original is right.
 
 # 21. Goal-driven discovery
@@ -82,6 +82,7 @@ The directory is created with mode 0700 and the files with mode 0600. A file is 
 - **What binds a decision**: `decision.json` carries the digests of the goal, the profile and the options. The later stage (`scaffold`) goes on only when (1) `decision.json` loads and its digest matches, (2) the three documents are the same as the current ones, (3) the chosen option is in the options, (4) the hash chain of the approval audit passes its check and holds the person's authentication for this digest and the record of `decide`, and (5) the operator is still a registered human actor. A file written by hand has no audit record and is refused.
 - **Refusal on the agent side**: it is refused in an environment that has the mark of an agent session. `factory agents broker` treats `discover_decide` as a human-only operation and does not offer it to an agent. The `discover-measures` skill of Claude Code has steps that never run `decide` and stop at the human gate. All three stop an agent that follows the contract; they do not protect against another process of the same OS user (§13).
 - Role: no particular role of the approval policy is needed; any registered human actor will do (`actor` and `role` are recorded in the decision and the audit). An actor that is an agent or a loop is refused as self-approval (`self_approval`).
+- **How the token is passed**: the route that passes the token in `FACTORY_OPERATOR_TOKEN` is only for a person's own automation. An agent (Claude Code, Codex, OpenCode) must never read, set, ask for or paste `FACTORY_OPERATOR_TOKEN` or `.factory/operator`, and must never run `discover decide`. It is refused in an agent session, but a different process of the same OS user that goes around the gate cannot be stopped (§13).
 
 ## 8. Templates (stages 5 to 7)
 
@@ -103,9 +104,10 @@ The directory is created with mode 0700 and the files with mode 0600. A file is 
 
 - **Input**: `--user-column`, `--item-column`, `--time-column`, and optionally `--weight-column`. The time is an ISO 8601 string or a number (epoch seconds and so on). `dd/mm/yyyy` is ambiguous to read, so it is refused without guessing (`ranking_data_unusable`, and `why` in the detail is `time_format_not_iso`).
 - **Split**: all events are ordered by time and divided at **global time cutoffs** into train 70 %, validation 15 % and test 15 %. An event with the same time as a cutoff goes to the earlier split. There is no "last one per user" split (it would learn from the future of other users).
+- **Time granularity and the real shares**: an event with the same time as a cutoff goes to the earlier split, so with coarse times (dates only, for example) the real shares drift from 70/15/15. Only the minimum size of each split is checked. Example: 100 events spread as 20 on each of 5 dates give train, validation and test of 80/20/0, and the run is refused because the test split is empty (`ranking_data_unusable`, and `why` in the detail is `split_too_small`).
 - **Models**: popularity (`popularity`, the baseline), item cosine (it keeps the 50 most similar items), and a truncated SVD (at most 32 components). The model of each split learns only from events before that split.
 - **Relevance**: in that split, the items a user touched for the first time (items touched before are not counted). A user with no earlier event is not evaluated (it is counted). An item that has not appeared before cannot be recommended, so it stays in the relevant items as a miss.
-- **Metrics**: Recall@10, NDCG@10 and the coverage of the catalog. **The implementation uses `evaluation.metrics` read only** (the repository has one definition of the metrics; `evaluation/` is not changed). The primary metric is `ndcg_at_10` (the default) or `recall_at_10`.
+- **Metrics**: Recall@10, NDCG@10 and the coverage of the catalog. **The implementation uses `evaluation.metrics` read only** (the repository has one definition of the metrics; `evaluation/` is not changed). The primary metric is `ndcg_at_10` (the default) or `recall_at_10`, chosen with `--metric` of `scaffold` (`evaluate` has none).
 - **Choice and spending**: the two methods are compared on validation and the one that is better on the primary metric is chosen (the validation values are optimistic). **After every model is fitted**, the test split is "claimed" (the `test_claimed` event is recorded and then the scoring is done). A failure while fitting, the kill switch or a time limit before the claim does not spend the design. A failure after the claim is recorded as failed and spent. The test split is scored once per project.
 - **Difference to popularity**: an interval by a paired bootstrap over users (500 resamples, level 95 %), and a verdict word decided only by that interval.
 - **Caps** (rows, users, items. They change with `--profile`. A table over a cap is refused and **not sampled**. `ranking_limit_exceeded`):
@@ -116,7 +118,7 @@ The directory is created with mode 0700 and the files with mode 0600. A file is 
 | standard | 1,000,000 | 100,000 | 6,000 |
 | extended | 2,000,000 | 300,000 | 10,000 |
 
-- **Minimum size**: at least 100 usable events, at least 20 users, at least 10 items, at least 20 evaluable users in each of the validation and test windows, at least 50 events in train, and at least 20 events in each split. If unusable rows (a missing user, item or time, an unreadable time, a weight that is not positive) are more than half, it is refused (`ranking_data_unusable`).
+- **Minimum size**: at least 100 usable events, at least 20 users, at least 10 items in the train window, at least 20 evaluable users in each of the validation and test windows, at least 50 events in train, and at least 20 events in each split. If unusable rows (a missing user, item or time, an unreadable time, a weight that is not positive) are more than half, it is refused (`ranking_data_unusable`).
 - The time limit is 5 minutes by default (at most 30 minutes). `ranking` does not take `--trials`. It makes neither an MLflow run nor a quick run. **The result of ranking is `ranking/<run id>.json`**, tied to `project.json`.
 
 ### 8.3 Search
@@ -198,6 +200,8 @@ A refusal of `decide` comes out with a code of the approval layer (`inside_agent
 
 - **Dev only**: an improvement of an offline proxy does not mean that the KPI improves. No cause is claimed. It is not connected to acceptance evaluation, the holdout, permits or deployment. The value of the search is optimistic, the test split is used once, and it describes one sample.
 - **"Next basket" is not implemented**: recommendation is the next item only. Search is `not_supported`.
+- **Where this differs from ADR-0088**: decision 5 of ADR-0088 says "next product or next basket", but only the next item is built. Stage 2 of ADR-0088 lists the role candidates as user, item, time, query and label, but the candidates that `profile` gives are `id`, `time`, `category`, `numeric`, `text` and `boolean`; a person (or Claude Code) picks the user and item columns from `id` and the others.
+- **The signal of the synthetic example is planted**: in the example of the guide, `repeat_30d` is generated from `visits_90d`, `avg_spend` and `coupon_used`, and the view log is built so that members choose products from one of 3 clusters with a 90 % chance. The values and the verdict words of the example say nothing about real data.
 - **An agent can read the CSV with its tools**: the existing limit of [design 18](18-quick-modeling.md). The skill forbids it in its steps, but this is not enforced. An agent can also read `goal.json`, `profile.json` and `project.json` (which holds column names).
 - **A process of the same OS user can go around the human gate**: the digest of `decision.json` and the hash chain of the audit detect an accident, and do not prevent forgery. The mark of an agent session is a cooperative signal. What this gate keeps out is an agent that follows the contract, not a process that attacks it ([ADR-0080](../../dev/adr/0080-agent-neutral-operation.md), [design 10](10-security.md)).
 - **The wording check is an aid** (§10).

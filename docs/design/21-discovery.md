@@ -79,6 +79,7 @@ directoryは0700、fileは0600で作る。fileは一時fileへ書いてから`re
 - **決定の拘束**：`decision.json`はgoal・profile・optionsのdigestを持つ。後段（`scaffold`）は、(1) `decision.json`が読めてdigestが一致し、(2) 三つの文書がいまの文書と同じで、(3) 選ばれた案がoptionsにあり、(4) approval auditのhash連鎖が検査を通り、その中にこのdigestの人の認証と`decide`の記録があり、(5) 操作者がまだ登録済みの人のactorであるときだけ、先へ進む。fileを手で書いても、監査の記録が無いので拒否される。
 - **agent側の拒否**：agentのsessionの印がある環境では拒否する。`factory agents broker`は`discover_decide`を人だけの操作として扱い、agentへ提供しない。Claude Codeの`discover-measures` skillは`decide`を実行しない手順で、人の関門で止まる。三つとも、契約に従うagentを止めるもので、同じOSのユーザーの別processを防ぐものではない（§13）。
 - 役割：承認policyの特定の役割は要らず、登録済みの人のactorなら役割を問わない（`actor`と`role`はdecision・auditに記録する）。agentとloopのactorは自己承認として拒否する（`self_approval`）。
+- **tokenの渡し方**：`FACTORY_OPERATOR_TOKEN`で渡す経路は、人が自分で書く自動化のためだけにある。agent（Claude Code・Codex・OpenCode）は、`FACTORY_OPERATOR_TOKEN`と`.factory/operator`を読まず、設定せず、求めず、貼らず、`discover decide`も実行してはいけない。agentのsessionでは拒否されるが、同じOSのユーザーの別processが迂回することは止められない（§13）。
 
 ## 8. template（段階5〜7）
 
@@ -100,9 +101,10 @@ directoryは0700、fileは0600で作る。fileは一時fileへ書いてから`re
 
 - **入力**：`--user-column`・`--item-column`・`--time-column`、任意の`--weight-column`。時刻は、ISO 8601の文字列か数値（epoch秒など）。`dd/mm/yyyy`は読み方が曖昧なので推測せず拒否する（`ranking_data_unusable`、detailの`why`は`time_format_not_iso`）。
 - **分割**：全eventを時刻順に並べ、**全体の時刻の切れ目**で train 70 %・validation 15 %・test 15 %に分ける。切れ目の値と同じ時刻のeventは、早い方の分割に入る。user ごとの「最後の1件」の分割はしない（他のuserの未来で学ぶことになるため）。
+- **時刻の粒度と実際の割合**：切れ目と同じ時刻のeventは早い方の分割に入るので、時刻が粗い（日付だけなど）と、実際の割合は70/15/15からずれる。検査は各分割の最小の大きさだけを見る。例：5つの日付に20件ずつの100 eventでは、train・validation・testは80/20/0になり、testが空なので拒否される（`ranking_data_unusable`、detailの`why`は`split_too_small`）。
 - **模型**：人気順（`popularity`。基準）、item cosine（類似の上位50 itemを保つ）、切り詰めたSVD（成分は最大32）。各分割の模型は、その分割より前のeventだけで学ぶ。
 - **関連**：その分割で、userが初めて触れたitem（それ以前に触れたitemは含めない）。以前のeventが無いuserは評価しない（数える）。それまでに一度も出ていないitemは推薦できないので、関連に残ったまま外れとして数える。
-- **指標**：Recall@10・NDCG@10・catalogのcoverage。**実装は`evaluation.metrics`を読み取りで使う**（リポジトリの指標の定義は一つ。`evaluation/`は変えない）。主指標は`ndcg_at_10`（既定）か`recall_at_10`。
+- **指標**：Recall@10・NDCG@10・catalogのcoverage。**実装は`evaluation.metrics`を読み取りで使う**（リポジトリの指標の定義は一つ。`evaluation/`は変えない）。主指標は`ndcg_at_10`（既定）か`recall_at_10`で、`scaffold`の`--metric`で選ぶ（`evaluate`には無い）。
 - **選択と使い切り**：二つの方式をvalidationで比べて、主指標のよい方を選ぶ（validationの値は楽観的）。**すべての模型を学習してから**testを「主張」する（`test_claimed` eventを記録してから採点）。学習中の失敗・kill switch・時間切れは、主張の前なら設計を使い切らない。主張の後の失敗は、失敗かつ使い切りとして記録する。testは1つのprojectで1回だけ採点する。
 - **人気順との差**：user ごとの対応のあるbootstrap（500回、水準95 %）の区間と、その区間だけで決まる判定語。
 - **上限**（行数・user数・item数。`--profile`で変わる。超える表は**標本抽出せず**拒否する。`ranking_limit_exceeded`）：
@@ -113,7 +115,7 @@ directoryは0700、fileは0600で作る。fileは一時fileへ書いてから`re
 | standard | 1,000,000 | 100,000 | 6,000 |
 | extended | 2,000,000 | 300,000 | 10,000 |
 
-- **最小の大きさ**：使えるeventが100件以上、userが20以上、itemが10以上、評価できるuserがvalidationとtestの各窓で20以上、trainが50event以上、各分割が20event以上。使えない行（user・item・時刻の欠損、読めない時刻、正でない重み）が半数を超えると拒否する（`ranking_data_unusable`）。
+- **最小の大きさ**：使えるeventが100件以上、userが20以上、trainの窓のitemが10以上、評価できるuserがvalidationとtestの各窓で20以上、trainが50event以上、各分割が20event以上。使えない行（user・item・時刻の欠損、読めない時刻、正でない重み）が半数を超えると拒否する（`ranking_data_unusable`）。
 - 時間の上限は既定5分（最大30分）。`ranking`は`--trials`を取らない。MLflowの実行もquickの実行も作らない。**ranking の結果は`ranking/<run id>.json`**で、`project.json`に結びつく。
 
 ### 8.3 検索
@@ -195,6 +197,8 @@ directoryは0700、fileは0600で作る。fileは一時fileへ書いてから`re
 
 - **devだけ**：オフラインの代理指標の改善は、KPIの改善を意味しない。因果は主張しない。受入評価・holdout・permit・配備には接続しない。探索の値は楽観的で、testは1回だけ、一つの標本の記述である。
 - **「次の買物かご」は未実装**：推薦は、次のitemだけ。検索は`not_supported`。
+- **ADR-0088との差**：ADR-0088 の決定5は「次の商品・次の買物かご」と書くが、作ったのは次のitemだけである。また、ADR-0088の段階2は役割の候補を「user・item・時刻・query・label」と書くが、`profile`が出す役割の候補は`id`・`time`・`category`・`numeric`・`text`・`boolean`で、userとitemは`id`などから人（またはClaude Code）が選ぶ。
+- **合成の例の信号は仕込んだもの**：手順書の例では、`repeat_30d`は`visits_90d`・`avg_spend`・`coupon_used`から生成し、閲覧の履歴は商品の3つのまとまりを90 %の確率で選ぶように作っている。例の値と判定語は、実際のデータについて何も言わない。
 - **agentはCSVを道具で読める**：[設計18](18-quick-modeling.md)の既存の限界。skillは手順で禁じるが、強制ではない。agentは`goal.json`・`profile.json`・`project.json`（列名を持つ）も読める。
 - **同じOSのユーザーのprocessは人の関門を迂回できる**：`decision.json`のdigestと監査のhash連鎖は事故の検出で、改ざんの防止ではない。agentのsessionの印は協調の信号である。この関門が止めるのは、契約に従うagentであり、攻撃するprocessではない（[ADR-0080](../dev/adr/0080-agent-neutral-operation.md)、[設計10](10-security.md)）。
 - **文言の検査は補助**（§10）。

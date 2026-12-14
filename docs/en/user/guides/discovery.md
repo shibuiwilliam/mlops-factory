@@ -1,4 +1,4 @@
-<!-- translation-of: docs/user/guides/discovery.md sha256:dae5e5e17d941be2e8051735f250da4c3b24d9c4aa1bc10bcdd70451fecc1bbd -->
+<!-- translation-of: docs/user/guides/discovery.md sha256:64dcbec8b14db77e503313196baf998f1364849589f764db3b8abc72da7eeff8 -->
 > English translation of [docs/user/guides/discovery.md](../../../user/guides/discovery.md). The Japanese original is canonical; if they differ, the original is right.
 
 # Guide to goal-driven discovery: from "improve the KPI" to options, a dev evaluation and a report
@@ -97,6 +97,7 @@ PY
 ```
 
 - The identifier used in the next examples (`<ID>`) is the `discovery_id` that `init` prints (in the form `{YYYYMMDD}-{UUID}`). Replace `<ID>` in the later commands with the `discovery_id` of the output.
+- **The signal in this example is planted.** `repeat_30d` is generated from `visits_90d`, `avg_spend` and `coupon_used`, and the view log is built so that members choose products from one of 3 clusters with a 90 % chance. The values and the verdict words of this example say nothing about real data.
 - The output is one line of JSON. Success is exit 0, a refusal is exit 1 (a usage error is 64, outside a project is 3), and a reason code goes to standard error. Neither the user's words, the data values, the column names nor the path of the data are printed.
 
 ## 5. Example 1: tabular (predict a repeat purchase within 30 days from a customer table)
@@ -199,6 +200,8 @@ uv run factory discover decide --id <ID> --option opt-3
 ```
 
 In a terminal, the id, kind and title of the chosen option and the digest of the options file are shown, and you are asked to type the digest. Then the operator token is asked for with hidden input. The token is never written as an argument of the command. In a run that is not at a terminal (automation and so on), pass the digest that `propose` printed as an argument, and pass the token in the environment variable `FACTORY_OPERATOR_TOKEN` or with hidden input at a terminal.
+
+**The route that passes the token in `FACTORY_OPERATOR_TOKEN` is only for a person's own automation.** An agent (Claude Code, Codex, OpenCode) must never read, set, ask for or paste `FACTORY_OPERATOR_TOKEN` or `.factory/operator`, and must never run `discover decide`. It is refused in an agent session, but a different process of the same OS user that goes around the gate cannot be stopped ([chapter 13 of design 21](../../design/21-discovery.md)).
 
 ```bash
 uv run factory discover decide --id <ID> --option opt-3 --options-digest <DIGEST>
@@ -338,11 +341,11 @@ uv run factory discover evaluate --id <ID>
 uv run factory discover report --id <ID>
 ```
 
-- **Split**: all events are ordered by time and split at global time cutoffs into train 70 %, validation 15 % and test 15 %. The model of each split learns only from events before that split. There is no "last one per user" split.
+- **Split**: all events are ordered by time and split at global time cutoffs into train 70 %, validation 15 % and test 15 %. The model of each split learns only from events before that split. There is no "last one per user" split. With coarse times (dates only, for example), events at the same time as a cutoff go to the earlier split, so the real shares drift from 70/15/15. Only the minimum size of each split is checked, and a split that is too small is refused ([8.2 of design 21](../../design/21-discovery.md)).
 - **What is compared**: popularity (the baseline), item cosine and SVD. The method is chosen on the validation window, and the test window is scored once (the use of the test window is recorded before scoring).
-- **Metrics**: Recall@10, NDCG@10 and catalog coverage. It uses the repository's metric implementation (`evaluation.metrics`) read only. The primary metric is `--metric ndcg_at_10` (the default) or `recall_at_10`.
+- **Metrics**: Recall@10, NDCG@10 and catalog coverage. It uses the repository's metric implementation (`evaluation.metrics`) read only. The primary metric is chosen with `--metric ndcg_at_10` (the default) or `--metric recall_at_10` of `scaffold` (`evaluate` has no `--metric`).
 - **Main fields of the output**: `chosen_method` (the chosen method), `test_value` and `popularity_value`, `difference` (the difference to popularity), `verdict_vs_popularity` (a verdict word decided only by the interval of the difference), `n_users_test` and `catalog_size`.
-- **Caps** (rows, users, items. A table over a cap is refused, not sampled. `ranking_limit_exceeded`): lite is 200,000 rows, 20,000 users and 3,000 items; standard is 1,000,000, 100,000 and 6,000; extended is 2,000,000, 300,000 and 10,000. A table that is too small (fewer than 100 usable events, fewer than 20 users or fewer than 10 items) is also refused.
+- **Caps** (rows, users, items. A table over a cap is refused, not sampled. `ranking_limit_exceeded`): lite is 200,000 rows, 20,000 users and 3,000 items; standard is 1,000,000, 100,000 and 6,000; extended is 2,000,000, 300,000 and 10,000. A table that is too small (fewer than 100 usable events, fewer than 20 users or fewer than 10 items in the train window) is also refused.
 
 ## 7. What the output files mean
 

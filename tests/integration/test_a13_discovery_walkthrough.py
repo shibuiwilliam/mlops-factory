@@ -45,6 +45,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 import typer
 from typer.testing import CliRunner
@@ -56,7 +57,7 @@ from mlops_factory.discovery import options as options_mod
 from mlops_factory.discovery import profile as profile_mod
 from mlops_factory.discovery import project as project_mod
 from mlops_factory.discovery import ranking, ranking_core
-from mlops_factory.discovery.errors import DEFAULT_EXIT, Reason
+from mlops_factory.discovery.errors import DEFAULT_EXIT, DiscoveryError, Reason
 from mlops_factory.discovery.goal import LEVER_MAX as GOAL_LEVER_MAX
 from mlops_factory.discovery.goal import LEVERS_MAX
 from mlops_factory.discovery.goal import TEXT_MAX as GOAL_TEXT_MAX
@@ -335,8 +336,8 @@ def number_pairs() -> list[tuple[str, str, str]]:
         ),
         (
             "minimum events",
-            f"使えるeventが{ranking.MIN_EVENTS}件以上、userが{ranking.MIN_USERS}以上、itemが{ranking.MIN_ITEMS}以上",
-            f"at least {ranking.MIN_EVENTS} usable events, at least {ranking.MIN_USERS} users, at least {ranking.MIN_ITEMS} items",
+            f"使えるeventが{ranking.MIN_EVENTS}件以上、userが{ranking.MIN_USERS}以上、trainの窓のitemが{ranking.MIN_ITEMS}以上",
+            f"at least {ranking.MIN_EVENTS} usable events, at least {ranking.MIN_USERS} users, at least {ranking.MIN_ITEMS} items in the train window",
         ),
         (
             "minimum windows",
@@ -399,11 +400,11 @@ def number_problems(texts: dict[str, str]) -> list[str]:
         ),
         (
             GUIDE_JA,
-            f"使える event が {ranking.MIN_EVENTS} 件未満、user が {ranking.MIN_USERS} 未満、item が {ranking.MIN_ITEMS} 未満",
+            f"使える event が {ranking.MIN_EVENTS} 件未満、user が {ranking.MIN_USERS} 未満、train の窓にある item が {ranking.MIN_ITEMS} 未満",
         ),
         (
             GUIDE_EN,
-            f"fewer than {ranking.MIN_EVENTS} usable events, fewer than {ranking.MIN_USERS} users or fewer than {ranking.MIN_ITEMS} items",
+            f"fewer than {ranking.MIN_EVENTS} usable events, fewer than {ranking.MIN_USERS} users or fewer than {ranking.MIN_ITEMS} items in the train window",
         ),
         (
             GUIDE_JA,
@@ -457,38 +458,83 @@ OVERCLAIMS = (
     r"causal(ly)? (effect|impact)",
     r"\bready to deploy\b",
     r"\b100 ?%",
-    r"保証されています",
+    r"\bwill (?:\w+ )?(?:increase|raise|improve|boost|lift|reduce)",
+    r"\bincreases? (?:the )?sales\b",
+    r"\bensures?\b",
+    r"\bimproves\b",
+    r"\braises? the [\w ]{0,30}\brate\b",
+    r"保証され",
     r"因果(が|は)(ある|示)",
-    r"確実に(改善|向上|上が)",
+    r"確実",
+    r"証明",
     r"合格(です|した)",
     r"配備(してよい|できます|可能です)",
     r"必ず(改善|向上|上が)",
+    r"(上げ|改善し|向上し|増や)ます",
 )
-# a sentence that names the claim only to refuse it (the rules of wording.py are conservative: they also fire on these)
-REFUSAL_MARKER = re.compile(
-    r"示さ(?:ない|ません)|断言|主張|言わ(?:ない|ません)|意味しない|ではありません|ではない|拒否|ません|ない。|なし|"
-    r"\bdoes not\b|\bdo not\b|\bnot\b|\brefus|\bassert|\bclaims?\b|\bno\b|\bnever\b|\bwithout\b|\bcannot\b",
-    re.I,
+# The EXPLICIT refusal forms of the documents: a claim phrase is allowed only as part of one of these exact
+# phrases (they are cut out of the text before the checks). Nothing else is exempt: a negation elsewhere in a
+# sentence does not hide a claim in it. Every entry must occur in a document (a stale entry fails a test).
+ALLOWED_REFUSALS = (
+    "KPIが改善することを示さない",
+    "KPIが改善するという断言",
+    "KPIが改善すると断言する文を拒否する",
+    "KPIが改善する・した、因果、合格・不合格、配備してよい",
+    "「KPIが改善する」と断言する文があれば",
+    "証明ではない",
+    "証明ではありません",
+    "KPI が改善することも、案が原因で何かが変わることも、示しません",
+    "「合格」や「配備してよい」という判定も出ません",
+    "KPI が改善すると断言する文は拒否されます",
+    "does not show that the KPI improves",
+    "An assertion that the KPI improves",
+    "a sentence that asserts that the KPI improves is refused",
+    'has a sentence that asserts that "the KPI improves"',
+    "a sentence that asserts that the KPI will improve is refused",
+    "that the KPI improves or improved, a cause, passing or failing, that it may go live",
+    "does not mean that the KPI improves",
+    "do not guarantee a response",
+    "is not guaranteed",
+    'No verdict such as "passed" or "ready to deploy" comes out',
+    "it is not evidence that the KPI improves",
+    "Do not treat it as a result that shows the KPI improves",
 )
+REPORT_REFUSALS: tuple[str, ...] = ()  # the report's own sentences need no exemption
 SENTENCE = re.compile(r"(?<=[。！？])|(?<=\.)\s+|(?<=\?)\s+|\n")
+CLAUSE = re.compile(r"[,、;；]|\band\b|\bbut\b|\bwhich\b|ただし|であり|が、|ので")
+
+
+def normalise(text: str) -> str:
+    return re.sub(r"[ \t]+", " ", SPAN.sub("X", prose(text)).replace("*", ""))
+
+
+def claim_hits(text: str, allowed: tuple[str, ...] = ALLOWED_REFUSALS) -> list[str]:
+    """Every clause of `text` that claims an improvement, a cause, a pass or deployability: a clause (a part
+    between commas, `and`, `but`, `which`, ...) that matches an overclaim pattern or that the wording rules of
+    `discovery/wording.py` flag. The only exemption is an exact refusal phrase of `ALLOWED_REFUSALS`."""
+    body = normalise(text)
+    for phrase in allowed:
+        body = re.sub(re.escape(phrase), " ", body, flags=re.I)
+    out: list[str] = []
+    for sentence in SENTENCE.split(body):
+        for clause in CLAUSE.split(sentence):
+            clause = clause.strip()
+            if not clause:
+                continue
+            hit = next((p for p in OVERCLAIMS if re.search(p, clause, re.I)), None)
+            rule = assertive_rule(clause)
+            if hit is not None or rule is not None:
+                out.append(f"{hit or rule}: {clause[:90]!r}")
+    return out
 
 
 def claim_problems(texts: dict[str, str]) -> list[str]:
-    """No overclaim, and every sentence that the wording rules of `discovery/wording.py` flag is a sentence
-    that refuses or names the claim as a refusal (it carries a refusal marker)."""
-    out: list[str] = []
-    for name, text in texts.items():
-        body = SPAN.sub("X", prose(text))
-        for sentence in SENTENCE.split(body):
-            sentence = sentence.strip()
-            if not sentence:
-                continue
-            for pattern in OVERCLAIMS:
-                if re.search(pattern, sentence, re.I) and REFUSAL_MARKER.search(sentence) is None:
-                    out.append(f"{name}: overclaim {pattern!r}: {sentence[:80]!r}")
-            rule = assertive_rule(sentence)
-            if rule is not None and REFUSAL_MARKER.search(sentence) is None:
-                out.append(f"{name}: {rule}: {sentence[:90]!r}")
+    """No clause of any document claims an improvement, a cause, a pass or deployability, except inside an
+    enumerated refusal phrase; and every enumerated phrase is still used."""
+    out = [f"{name}: {hit}" for name, text in texts.items() for hit in claim_hits(text)]
+    joined = "\n".join(normalise(t) for t in texts.values())
+    if len(texts) == len(ALL_DOCS):
+        out += [f"stale refusal phrase: {p!r}" for p in ALLOWED_REFUSALS if p.lower() not in joined.lower()]
     return out
 
 
@@ -1070,12 +1116,8 @@ def test_report_says_what_the_guide_says_it_says(walk: dict[str, Any]) -> None:
         assert "comparison group" in md  # the online plan
         assert "no change" in md.lower() or "including no change" in md.lower()
         # the report never says the KPI improves, a cause or a pass; its own sentences pass the wording rules
-        for pattern in OVERCLAIMS:
-            assert not re.search(pattern, md, re.I), pattern
         body = md.split("## Chain of assumptions")[0] + md.split("## To be checked online")[1]
-        for sentence in SENTENCE.split(body):
-            rule = assertive_rule(sentence.strip())
-            assert rule is None or REFUSAL_MARKER.search(sentence), (rule, sentence[:100])
+        assert claim_hits(body, REPORT_REFUSALS) == []
         for word in ("passed", "ready to deploy", "accepted"):
             assert word not in md.lower()
     # the five parts of the guide (chapter 8) are in the report
@@ -1431,6 +1473,164 @@ def test_the_exit_codes_the_guide_states(
     )
 
 
+# ================================================================================ review of A13: what the documents must say
+
+
+PLANTED = {
+    GUIDE_JA: "**この例の信号は、作り物に仕込んだものです。** `repeat_30d`は`visits_90d`・`avg_spend`・`coupon_used`から生成していて、閲覧の履歴は商品の 3 つのまとまりを 90 % の確率で選ぶように作っています。この例の値や判定語は、実際のデータについて何も言いません。",
+    GUIDE_EN: "**The signal in this example is planted.** `repeat_30d` is generated from `visits_90d`, `avg_spend` and `coupon_used`, and the view log is built so that members choose products from one of 3 clusters with a 90 % chance. The values and the verdict words of this example say nothing about real data.",
+    DESIGN_JA: "**合成の例の信号は仕込んだもの**：手順書の例では、`repeat_30d`は`visits_90d`・`avg_spend`・`coupon_used`から生成し、閲覧の履歴は商品の3つのまとまりを90 %の確率で選ぶように作っている。例の値と判定語は、実際のデータについて何も言わない。",
+    DESIGN_EN: "**The signal of the synthetic example is planted**: in the example of the guide, `repeat_30d` is generated from `visits_90d`, `avg_spend` and `coupon_used`, and the view log is built so that members choose products from one of 3 clusters with a 90 % chance. The values and the verdict words of the example say nothing about real data.",
+}
+TOKEN_ROUTE = {
+    GUIDE_JA: "agent（Claude Code・Codex・OpenCode）は、`FACTORY_OPERATOR_TOKEN`と`.factory/operator`を読まず、設定せず、求めず、貼らず、`discover decide`も実行してはいけません。agent の session では拒否されますが、同じ OS のユーザーの別 process が迂回することは止められません",
+    GUIDE_EN: "An agent (Claude Code, Codex, OpenCode) must never read, set, ask for or paste `FACTORY_OPERATOR_TOKEN` or `.factory/operator`, and must never run `discover decide`. It is refused in an agent session, but a different process of the same OS user that goes around the gate cannot be stopped",
+    DESIGN_JA: "`FACTORY_OPERATOR_TOKEN`で渡す経路は、人が自分で書く自動化のためだけにある。agent（Claude Code・Codex・OpenCode）は、`FACTORY_OPERATOR_TOKEN`と`.factory/operator`を読まず、設定せず、求めず、貼らず、`discover decide`も実行してはいけない。agentのsessionでは拒否されるが、同じOSのユーザーの別processが迂回することは止められない",
+    DESIGN_EN: "the route that passes the token in `FACTORY_OPERATOR_TOKEN` is only for a person's own automation. An agent (Claude Code, Codex, OpenCode) must never read, set, ask for or paste `FACTORY_OPERATOR_TOKEN` or `.factory/operator`, and must never run `discover decide`. It is refused in an agent session, but a different process of the same OS user that goes around the gate cannot be stopped",
+}
+
+
+def test_the_documents_say_that_the_signal_of_the_example_is_planted_and_it_is() -> None:
+    texts = all_texts()
+    for name, sentence in PLANTED.items():
+        assert sentence in texts[name], name
+    # the snippet of the guide really plants it: the target comes from visits, spend and the coupon, and the
+    # view log has 3 groups that pick their own group's products with probability 0.9
+    source = next(s.fields["source"] for s in guide_steps(4) if s.kind == "python")
+    assert "score = 0.35 * (visits - 6) + 0.03 * (spend - 60) + 0.5 * coupon + rng.gauss(0, 1)" in source
+    assert "int(score > 0)" in source
+    assert (
+        "for group in range(3):" in source
+        and "home = group if rng.random() < 0.9 else rng.randrange(3)" in source
+    )
+
+
+def test_the_documents_say_that_an_agent_never_touches_the_operator_token() -> None:
+    texts = all_texts()
+    for name, sentence in TOKEN_ROUTE.items():
+        assert sentence in texts[name], name
+    # the names are the real ones: the env variable the token reader looks at, and the skill that forbids it
+    assert TOKEN_ENV == "FACTORY_OPERATOR_TOKEN" and f'TOKEN_ENV = "{TOKEN_ENV}"' in read(
+        "src/mlops_factory/approval/tokens.py"
+    )
+    skill = read(".claude/skills/discover-measures/SKILL.md")
+    assert (
+        "FACTORY_OPERATOR_TOKEN" in skill
+        and ".factory/operator" in skill
+        and "Never run this command yourself" in skill
+    )
+
+
+def _ranking_case(project: Project, name: str, rows: list[tuple[str, str, str]]) -> Result:
+    """The guide's own ranking steps (init, profile, options, decide, scaffold) on a table of these rows; returns
+    the result of `evaluate`."""
+    path = project.demo / f"{name}.csv"
+    path.write_text(
+        "member_id,product_id,viewed_at\n" + "".join(f"{u},{i},{w}\n" for u, i, w in rows), encoding="utf-8"
+    )
+    factory = [s for s in guide_steps(6) if s.kind == "factory"]
+    write = next(s for s in guide_steps(6) if s.kind == "write")
+    project.run_step(factory[0])
+    assert project.discover("profile", "--id", project.id, "--data", str(path)).code == 0
+    project.run_step(write)
+    project.run_step(factory[2])
+    assert (
+        project.discover(
+            "decide",
+            "--id",
+            project.id,
+            "--option",
+            "opt-3",
+            "--options-digest",
+            project.digest,
+            token=project.token,
+        ).code
+        == 0
+    )
+    columns = ("--user-column", "member_id", "--item-column", "product_id", "--time-column", "viewed_at")
+    scaffold = project.discover(
+        "scaffold", "--id", project.id, "--data", str(path), "--template", "ranking", *columns
+    )
+    assert scaffold.code == 0, scaffold.err
+    return project.discover("evaluate", "--id", project.id)
+
+
+def test_coarse_times_change_the_real_shares_and_the_example_keeps_70_15_15(walk: dict[str, Any]) -> None:
+    from datetime import datetime
+
+    # the example of the guide: minute resolution, so the shares are the documented ones
+    frame = (walk["project"].demo / "views.csv").read_text(encoding="utf-8").splitlines()[1:]
+    times = np.array(
+        [datetime.strptime(line.split(",")[2], "%Y-%m-%d %H:%M:%S").timestamp() for line in frame]
+    )
+    shares = np.array(ranking_core.time_split(times).counts()) / len(times)
+    assert np.allclose(shares, ranking_core.SPLIT_SHARES, atol=0.01), shares
+    # coarse times: 100 events, 20 on each of 5 dates -> 80/20/0 (the cutoff's own time goes to the earlier split)
+    dates = np.repeat(np.arange(5, dtype=float), 20)
+    assert ranking_core.time_split(dates).counts() == (80, 20, 0)
+    with pytest.raises(DiscoveryError) as err:
+        ranking._check_split(ranking_core.time_split(dates))
+    assert err.value.reason == "ranking_data_unusable" and err.value.detail["why"] == "split_too_small"
+    # and the same table through the guide's commands is refused as the documents say
+    rows = [(f"U{i % 25:02d}", f"P{i % 12:02d}", f"2024-01-{1 + i // 20:02d}") for i in range(100)]
+    result = _ranking_case(walk["project"], "five-dates", rows)
+    refused(result, "ranking_data_unusable", 1)
+    assert result.json["detail"]["why"] == "split_too_small"
+    assert "80/20/0" in read(DESIGN_JA) and "80/20/0" in read(DESIGN_EN)
+    assert "70/15/15 からずれます" in read(GUIDE_JA) and "drift from 70/15/15" in read(GUIDE_EN)
+
+
+def test_the_item_minimum_is_checked_on_the_train_catalog_and_the_metric_is_a_scaffold_option(
+    walk: dict[str, Any], tree: Any
+) -> None:
+    # 12 items in the table, but only 5 of them before the train cutoff: refused with `too_few_items`
+    rows = [
+        (
+            f"U{i % 60:02d}",
+            f"P{i % 5:02d}" if i < 420 else f"P{i % 12:02d}",
+            f"2024-01-01 {i // 60:02d}:{i % 60:02d}:00",
+        )
+        for i in range(600)
+    ]
+    result = _ranking_case(walk["project"], "late-items", rows)
+    refused(result, "ranking_data_unusable", 1)
+    assert result.json["detail"]["why"] == "too_few_items"
+    for name, text in (
+        (GUIDE_JA, "train の窓にある item が"),
+        (GUIDE_EN, "fewer than 10 items in the train window"),
+    ):
+        assert text in read(name), name
+    assert "trainの窓のitemが" in read(DESIGN_JA) and "10 items in the train window" in read(DESIGN_EN)
+    # `--metric` is an option of `scaffold`, not of `evaluate`
+    commands = tree.commands["discover"].commands
+    assert "--metric" in {o for p in commands["scaffold"].params for o in getattr(p, "opts", [])}
+    assert "--metric" not in {o for p in commands["evaluate"].params for o in getattr(p, "opts", [])}
+    assert (
+        "`scaffold`の`--metric ndcg_at_10`（既定）か`--metric recall_at_10`で選びます（`evaluate`には`--metric`がありません）"
+        in read(GUIDE_JA)
+    )
+    assert (
+        "`--metric ndcg_at_10` (the default) or `--metric recall_at_10` of `scaffold` (`evaluate` has no `--metric`)"
+        in read(GUIDE_EN)
+    )
+
+
+def test_design_21_says_where_it_departs_from_adr_0088() -> None:
+    assert (
+        "basket"
+        not in "".join(
+            p.read_text(encoding="utf-8") for p in (ROOT / "src/mlops_factory/discovery").glob("*.py")
+        ).lower()
+    )
+    assert profile_mod.ROLES == ("id", "time", "category", "numeric", "text", "boolean")
+    assert "query" not in profile_mod.ROLES and "label" not in profile_mod.ROLES
+    assert "**ADR-0088との差**" in read(DESIGN_JA) and "**Where this differs from ADR-0088**" in read(
+        DESIGN_EN
+    )
+    for name in (DESIGN_JA, DESIGN_EN):
+        assert "`id`" in read(name) and "`boolean`" in read(name)
+
+
 # ================================================================================ doctored documents are caught
 
 
@@ -1490,9 +1690,21 @@ def test_a_causal_or_improvement_claim_is_caught() -> None:
         "\nThis result proves that the option works.\n",
         "\nこの案が原因でKPIが上がります。\n",
         "\n評価は合格です。\n",
+        # a negation word elsewhere in the sentence must not hide the claim (review of A13)
+        "\nThe model will increase repeat purchases, which is not in doubt.\n",
+        "\nThis proves the lever works for no one else.\n",
+        "\nThe reminder raises the repeat rate and does not need a test.\n",
+        "\nリマインダーは再購入率を上げます。ただし他は変わりません。\n",
+        "\nThe offer ensures more sales, never fewer.\n",
+        "\nThe list improves the number of views without any risk.\n",
     ):
         for name in (GUIDE_JA, GUIDE_EN):
             assert claim_problems(doctored("\n## 9.", sentence + "\n## 9.", (name,))), (name, sentence)
+    # an exact refusal phrase is still allowed, and so is a hedged hypothesis
+    assert claim_hits("The guide does not show that the KPI improves.") == []
+    assert claim_hits("A reminder to low scorers may change what they do.") == []
+    # but a phrase of refusal does not shield a second claim in the same sentence
+    assert claim_hits("The guide does not show that the KPI improves, and the offer ensures more sales.")
 
 
 def test_a_stale_or_changed_english_edition_is_caught(tmp_path: Path) -> None:

@@ -94,6 +94,7 @@ PY
 ```
 
 - 次の例で使う識別子（`<ID>`）は、`init`が出す`discovery_id`（`{YYYYMMDD}-{UUID}`の形）です。出力の`discovery_id`を、以降のコマンドの`<ID>`に置き換えます。
+- **この例の信号は、作り物に仕込んだものです。** `repeat_30d`は`visits_90d`・`avg_spend`・`coupon_used`から生成していて、閲覧の履歴は商品の 3 つのまとまりを 90 % の確率で選ぶように作っています。この例の値や判定語は、実際のデータについて何も言いません。
 - 出力は 1 行の JSON です。成功は終了 0、拒否は終了 1（使い方の誤りは 64、プロジェクトの外は 3）で、標準エラーに reason code が出ます。利用者の言葉・データの値・列名・データの path は出ません。
 
 ## 5. 例 1：表形式（顧客の表で、30 日以内の再購入を予測する）
@@ -196,6 +197,8 @@ uv run factory discover decide --id <ID> --option opt-3
 ```
 
 端末では、選んだ案の id・kind・title と、案の file の digest が表示され、digest の入力が求められます。続いて、操作者の token が隠した入力で求められます。token はコマンドの引数に書きません。端末でない実行（自動化など）では、`propose`が出した digest を引数で渡し、token は環境変数`FACTORY_OPERATOR_TOKEN`か端末の隠した入力で渡します。
+
+**`FACTORY_OPERATOR_TOKEN`で渡す経路は、人が自分で書く自動化のためだけにあります。** agent（Claude Code・Codex・OpenCode）は、`FACTORY_OPERATOR_TOKEN`と`.factory/operator`を読まず、設定せず、求めず、貼らず、`discover decide`も実行してはいけません。agent の session では拒否されますが、同じ OS のユーザーの別 process が迂回することは止められません（[設計 21 の 13 章](../../design/21-discovery.md)）。
 
 ```bash
 uv run factory discover decide --id <ID> --option opt-3 --options-digest <DIGEST>
@@ -335,11 +338,11 @@ uv run factory discover evaluate --id <ID>
 uv run factory discover report --id <ID>
 ```
 
-- **分割**：全 event を時刻順に並べ、全体の時刻の切れ目で、train 70 %・validation 15 %・test 15 %に分けます。各分割の模型は、その分割より前の event だけで学びます。user ごとの「最後の 1 件」の分割はしません。
+- **分割**：全 event を時刻順に並べ、全体の時刻の切れ目で、train 70 %・validation 15 %・test 15 %に分けます。各分割の模型は、その分割より前の event だけで学びます。user ごとの「最後の 1 件」の分割はしません。時刻の粒度が粗い表（日付だけなど）では、切れ目と同じ時刻の event が早い方の分割に入るので、実際の割合は 70/15/15 からずれます。検査されるのは各分割の最小の大きさだけで、小さすぎる分割は拒否されます（[設計 21 の 8.2](../../design/21-discovery.md)）。
 - **比べるもの**：人気順（基準）、item cosine、SVD。validation で方式を選び、test は 1 回だけ採点します（採点の前に、test の使用を記録します）。
-- **指標**：Recall@10、NDCG@10、catalog の coverage。リポジトリの指標の実装（`evaluation.metrics`）を読み取りで使います。主指標は`--metric ndcg_at_10`（既定）か`recall_at_10`です。
+- **指標**：Recall@10、NDCG@10、catalog の coverage。リポジトリの指標の実装（`evaluation.metrics`）を読み取りで使います。主指標は、`scaffold`の`--metric ndcg_at_10`（既定）か`--metric recall_at_10`で選びます（`evaluate`には`--metric`がありません）。
 - **出力の主な欄**：`chosen_method`（選ばれた方式）、`test_value`と`popularity_value`、`difference`（人気順との差）、`verdict_vs_popularity`（差の区間だけで決まる判定語）、`n_users_test`、`catalog_size`。
-- **上限**（行・user・item。超える表は標本抽出せず拒否します。`ranking_limit_exceeded`）：lite は 200,000 行・20,000 user・3,000 item、standard は 1,000,000・100,000・6,000、extended は 2,000,000・300,000・10,000。小さすぎる表（使える event が 100 件未満、user が 20 未満、item が 10 未満）も拒否します。
+- **上限**（行・user・item。超える表は標本抽出せず拒否します。`ranking_limit_exceeded`）：lite は 200,000 行・20,000 user・3,000 item、standard は 1,000,000・100,000・6,000、extended は 2,000,000・300,000・10,000。小さすぎる表（使える event が 100 件未満、user が 20 未満、train の窓にある item が 10 未満）も拒否します。
 
 ## 7. 出力のファイルの意味
 
